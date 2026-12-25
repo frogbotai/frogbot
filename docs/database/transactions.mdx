@@ -64,6 +64,35 @@ const afterChange: CollectionAfterChangeHook = async ({ req }) => {
 }
 ```
 
+## Your Own Transaction
+
+To make several writes all-or-nothing inside a hook, endpoint or job, start a transaction on the request with `initTransaction` from `frogbot`. It returns `true` only when it started one. When the request already carries a transaction, it returns `false`, your writes join it, and the operation that started it commits or rolls it back.
+
+```ts
+import { commitTransaction, initTransaction, killTransaction, type Endpoint } from 'frogbot'
+
+export const placeOrders: Endpoint = {
+  path: '/place-orders',
+  method: 'post',
+  handler: async (req) => {
+    const owns = await initTransaction(req)
+
+    try {
+      await req.frogbot.create({ collection: 'orders', data: { total: 10 }, req })
+      await req.frogbot.create({ collection: 'orders', data: { total: 20 }, req })
+
+      if (owns) await commitTransaction(req)
+    } catch (error) {
+      if (owns) await killTransaction(req)
+
+      throw error
+    }
+
+    return Response.json({ ok: true })
+  },
+}
+```
+
 ## Direct Transaction Access
 
 When writing your own scripts or custom endpoints, you may wish to have direct control over transactions. This is useful for interacting with your database outside of FrogBot's Local API.

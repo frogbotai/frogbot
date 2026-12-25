@@ -11,7 +11,7 @@ import { unwrapRetryError } from './unwrapRetryError.js';
  * upstream statuses.
  */
 export function headersForError(err: unknown, status: number): Record<string, string> {
-  let upstreamHeaders: Headers | Record<string, string> | undefined;
+  let upstreamHeaders: Record<string, string> | undefined;
 
   if (
     typeof err === 'object' &&
@@ -31,9 +31,8 @@ export function headersForError(err: unknown, status: number): Record<string, st
   }
 
   const filtered = filterResponseHeaders(upstreamHeaders);
-  const retry = buildRetryHeaders({ status, upstreamHeaders });
 
-  return { ...filtered, ...retry };
+  return { ...filtered, ...buildRetryHeaders({ status, upstreamHeaders: filtered }) };
 }
 
 export function isRetryableError(err: unknown, status: number): boolean {

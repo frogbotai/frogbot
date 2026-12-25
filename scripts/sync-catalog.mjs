@@ -158,7 +158,10 @@ function mapModel({ id, model, provider, npm }) {
     reasoningOptions: reasoningOptionsFor(model.reasoning_options),
     vision: modalities.input.includes('image') || undefined,
     promptCaching: model.cost?.cache_read !== undefined || undefined,
-    streaming: modalities.output.includes('text') || undefined,
+    streaming:
+      (modalities.output.includes('text') &&
+        modeFor(operationsFor(modalities), modalities) !== 'audio_transcription') ||
+      undefined,
   });
 
   return compact({

@@ -32,11 +32,11 @@ export const getFile = defineAction({
   }),
   output: file,
   idempotent: true,
-  async run({ client, input }) {
+  async run({ client, input, signal }) {
     const value = await client.request(
       `${projectPath(input.project)}/repository/files/${encodeURIComponent(input.filePath)}`,
       file,
-      { query: { ref: input.ref } },
+      { query: { ref: input.ref }, signal },
     );
 
     return value.encoding === 'base64'

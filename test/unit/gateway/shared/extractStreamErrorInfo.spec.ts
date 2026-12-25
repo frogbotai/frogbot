@@ -26,6 +26,24 @@ describe('extractStreamErrorInfo', () => {
     expect(anthropic).toEqual({ message: 'Invalid JSON response', type: 'api_error', code: '502' });
   });
 
+  it.each([
+    ['a string', 'boom', null],
+    ['a plain object', { message: 'boom', code: 'E_BOOM' }, 'E_BOOM'],
+  ])('reports %s as a server fault', (_, error, code) => {
+    const opts = { production: false };
+
+    expect(extractOpenAIStreamErrorInfo(error, opts)).toEqual({
+      message: 'boom',
+      type: 'server_error',
+      code,
+    });
+    expect(extractAnthropicStreamErrorInfo(error, opts)).toEqual({
+      message: 'boom',
+      type: 'api_error',
+      code,
+    });
+  });
+
   it('unwraps a RetryError to the last attempt status', () => {
     const wrapped = apiCallError({ statusCode: 429, message: 'Rate limit exceeded' });
     const err = new RetryError({

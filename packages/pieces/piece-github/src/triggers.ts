@@ -2,8 +2,10 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import { z } from 'zod';
 
+import { repoPath } from './client.js';
 import { defineWebhookTrigger } from './define.js';
 import { githubObject, repositoryInput, userOutput } from './schemas.js';
+import { validSignature } from './webhook.js';
 
 const input = z.object({ repository: repositoryInput });
 const output = githubObject;
@@ -40,11 +42,11 @@ function trigger<const TSlug extends string>({
     type: 'webhook',
     input,
     output,
-    async onEnable({ client, input: values, webhookUrl }): Promise<WebhookState> {
+    async onEnable({ client, input: values, signal, webhookUrl }): Promise<WebhookState> {
       const secret = randomBytes(32).toString('hex');
       const events = Array.isArray(event) ? event : [event];
       const hook = await client.request(
-        `/repos/${values.repository.owner}/${values.repository.repo}/hooks`,
+        `${repoPath(values.repository)}/hooks`,
         z.looseObject({ id: z.number().int() }),
         {
           method: 'POST',
@@ -59,10 +61,11 @@ function trigger<const TSlug extends string>({
               secret,
             },
           },
+          signal,
         },
       );
 
-      const account = username ? await client.request('/user', userOutput) : undefined;
+      const account = username ? await client.request('/user', userOutput, { signal }) : undefined;
 
       return {
         events,
@@ -73,22 +76,18 @@ function trigger<const TSlug extends string>({
         username: account?.login,
       };
     },
-    async onDisable({ client, state }) {
-      await client.request(
-        `/repos/${state.owner}/${state.repo}/hooks/${state.hookId}`,
-        z.object({}),
-        {
-          method: 'DELETE',
-        },
-      );
+    async onDisable({ client, signal, state }) {
+      await client.request(`${repoPath(state)}/hooks/${state.hookId}`, z.object({}), {
+        method: 'DELETE',
+        signal,
+      });
     },
-    async run({ client, req, state }) {
+    async run({ req, state }) {
       if (!req.arrayBuffer) throw new Error('GitHub webhook raw body is unavailable.');
 
       const body = Buffer.from(await req.arrayBuffer());
-      const signature = req.headers.get('x-hub-signature-256');
 
-      if (!client.verify(body, signature, state.secret)) {
+      if (!validSignature({ body, headers: req.headers, secret: state.secret })) {
         throw new Error('GitHub webhook signature is invalid.');
       }
 

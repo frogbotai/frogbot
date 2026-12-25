@@ -37,8 +37,6 @@ export type PieceAdmin = { description?: string; icon?: object | string; group?:
 export type PieceJSON =
   boolean | null | number | string | PieceJSON[] | { [key: string]: PieceJSON };
 
-export type PieceResult = unknown;
-
 export type PieceCallArgs<TInput, TRequireRequest extends boolean> = {
   input: TInput;
   overrideAccess?: boolean;
@@ -58,16 +56,23 @@ export type PieceRunArgs<TInput, TOptions, TClient> = {
   client: TClient;
   options: TOptions;
   req: FrogBotRequest;
+  /** Aborts when the run stops or the request is cancelled. Pass it to every vendor call. */
+  signal?: AbortSignal;
   /**
    * Whether the run is trusted: the agent run's flag when an agent calls the action, the call's
    * `overrideAccess` (default `false`) on a direct call. Forward it to Local API calls.
    */
   overrideAccess: boolean;
+  /**
+   * The instance's slug: the factory's `slug`, or the piece's own. Use it to key what the action
+   * stores.
+   */
+  instanceSlug: string;
 };
 
 type PieceTriggerArgs<TInput, TOptions, TClient> = Omit<
   PieceRunArgs<TInput, TOptions, TClient>,
-  'overrideAccess'
+  'overrideAccess' | 'instanceSlug'
 >;
 
 export type PieceActionDefinition<
@@ -75,7 +80,7 @@ export type PieceActionDefinition<
   TOutput extends z.ZodType | undefined = z.ZodType | undefined,
   TOptions = Record<string, never>,
   TClient = never,
-  TResult = TOutput extends z.ZodType ? z.output<TOutput> : PieceResult,
+  TResult = TOutput extends z.ZodType ? z.output<TOutput> : unknown,
 > = {
   slug: string;
   /** The action's name, such as `Search`. Its tool's label is the piece label and this one. */
@@ -104,6 +109,8 @@ export type PieceActionDefinition<
       client: TClient;
       options: TOptions;
       req: FrogBotRequest;
+      /** Aborts when the request is cancelled. Pass it to every vendor call. */
+      signal?: AbortSignal;
     }) => Promise<PieceOption[]>;
   }>;
   run(args: PieceRunArgs<z.output<TInput>, TOptions, TClient>): Promise<TResult>;
@@ -123,7 +130,7 @@ export type PieceWebhookTrigger<
   TOutput extends z.ZodType | undefined = z.ZodType | undefined,
   TOptions = Record<string, never>,
   TClient = never,
-  TState extends PieceResult = PieceJSON,
+  TState = PieceJSON,
 > = PieceTriggerBase<TInput, TOutput> & {
   type: 'webhook';
   onEnable(
@@ -174,7 +181,7 @@ export type PiecePollingTrigger<
   TOutput extends z.ZodType | undefined = z.ZodType | undefined,
   TOptions = Record<string, never>,
   TClient = never,
-  TCursor extends PieceResult = PieceJSON,
+  TCursor = PieceJSON,
 > = PieceTriggerBase<TInput, TOutput> & {
   type: 'polling';
   schedule?: string;
@@ -189,7 +196,7 @@ export type PieceTriggerDefinition<
   TOutput extends z.ZodType | undefined = z.ZodType | undefined,
   TOptions = Record<string, never>,
   TClient = never,
-  TState extends PieceResult = unknown,
+  TState = unknown,
 > =
   | PieceAppTrigger<TInput, TOutput, TOptions, TClient>
   | PiecePollingTrigger<TInput, TOutput, TOptions, TClient>
@@ -203,7 +210,7 @@ export type PieceHelpers<TClient, TOptions> = {
     const TSlug extends string,
     TInput extends z.ZodType,
     TOutput extends z.ZodType | undefined = undefined,
-    TResult = PieceResult,
+    TResult = unknown,
   >(
     action: AfterOutputInference<
       TOutput,
@@ -246,7 +253,7 @@ export type PieceHelpers<TClient, TOptions> = {
     const TSlug extends string,
     TInput extends z.ZodType,
     TOutput extends z.ZodType | undefined = undefined,
-    TState extends PieceResult = PieceJSON,
+    TState = PieceJSON,
   >(
     trigger: PieceWebhookTrigger<TInput, TOutput, TOptions, TClient, TState> & { slug: TSlug },
   ): PieceWebhookTrigger<TInput, TOutput, TOptions, TClient, TState> & { slug: TSlug };
@@ -381,7 +388,7 @@ export type PieceEmail<TOptions, TClient> = {
     client: TClient;
     options: TOptions;
     req: FrogBotRequest;
-  }): Promise<PieceResult>;
+  }): Promise<unknown>;
 };
 
 export type PieceChannel<TAuth, TOptions, TClient> = {
@@ -616,12 +623,6 @@ export type ChannelPieceInstance = PieceInstance & {
 export type SignInMethod = PieceInstance & {
   readonly [pieceCapabilities]: PieceCapabilities & { factoryOAuth: true; signIn: true };
 };
-
-export type SecondFactor = never;
-
-export type Piece = PieceInstance;
-
-export type PieceConfig = PieceInstance;
 
 export type SanitizedPiecesConfig = {
   instances: PieceInstance[];

@@ -183,7 +183,6 @@ export {
   DropdownMenuTrigger,
 } from './components/dropdown-menu.js';
 export { Dropzone, type DropzoneProps } from './components/dropzone.js';
-export { EditableText, type EditableTextProps } from './components/editable-text.js';
 export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
 export {
   PersonChip,
@@ -232,12 +231,7 @@ export {
   SheetTitle,
   SheetTrigger,
 } from './components/sheet.js';
-export {
-  ShimmerEffect,
-  type ShimmerEffectProps,
-  StaggeredShimmers,
-  type StaggeredShimmersProps,
-} from './components/shimmer-effect.js';
+export { ShimmerEffect } from './components/shimmer-effect.js';
 export { Shortcut, type ShortcutProps } from './components/shortcut.js';
 export {
   SidePanelBar,
@@ -259,35 +253,22 @@ export {
   type SidePanelOpenResult,
   SidePanelProvider,
   useSidePanel,
+  useSidePanelExpand,
   useSidePanelLayer,
-  useSidePanelSheet,
 } from './components/side-panel-host.js';
 export {
   clampSidePanelWidth,
   SIDE_PANEL_WIDTH,
   useResizeHandle,
 } from './components/side-panel-resize.js';
-export {
-  Sidebar,
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-  useSidebar,
-} from './components/sidebar.js';
 export { Skeleton } from './components/skeleton.js';
 export type { Slide } from './components/slide.js';
 export { Slider, type SliderProps } from './components/slider.js';
 export { Stat, StatGrid, type StatGridProps, type StatProps } from './components/stat.js';
 export { StatusBadge, type StatusBadgeProps, type StatusTone } from './components/status-badge.js';
-export {
-  StatusIconWithText,
-  type StatusIconWithTextProps,
-} from './components/status-icon-with-text.js';
 export { Switch, type SwitchProps } from './components/switch.js';
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './components/tabs.js';
-export { TextWithIcon, type TextWithIconProps } from './components/text-with-icon.js';
 export { Textarea, type TextareaProps } from './components/textarea.js';
-export { Toggle, type ToggleProps } from './components/toggle.js';
 export { Tooltip, type TooltipProps } from './components/tooltip.js';
 export {
   UploadProgress,
@@ -305,7 +286,9 @@ export {
 export { useControlledState } from './hooks/use-controlled-state.js';
 export { useHotkey } from './hooks/use-hotkey.js';
 export { useIsMobile } from './hooks/use-mobile.js';
-export { useScrollToBottom } from './hooks/use-scroll-to-bottom.js';
+export { copyText } from './lib/copy-text.js';
+export { downloadBlob } from './lib/download-blob.js';
+export { formatBytes } from './lib/format-bytes.js';
 export { composeRefs } from './lib/utils.js';
 export {
   AccountMenu,
@@ -339,7 +322,6 @@ export {
   type RecentChatsProps,
 } from './nav/RecentChats.js';
 export { type SidebarState, useSidebarState } from './nav/sidebarState.js';
-export { Placeholder } from './placeholder.js';
 export {
   getTimelineRange,
   layoutTimelineBars,

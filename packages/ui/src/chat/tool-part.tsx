@@ -1,6 +1,7 @@
 import { type DynamicToolUIPart, getToolName, type ToolUIPart, type UITools } from 'ai';
 
 import { isIconName } from '../icons/registry.js';
+import { prettyJson } from '../lib/pretty-json.js';
 import { PanelToolCard } from './panel/tool-panel.js';
 import { useChatProvider } from './provider.js';
 import { useToolActions } from './tool-actions.js';
@@ -12,6 +13,7 @@ import {
 } from './tool-card.js';
 import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
 import { resolveToolRenderer } from './tool-registry.js';
+import { useWaitingDecisions } from './waiting-decisions.js';
 
 const SUMMARY_KEYS = ['description', 'query', 'url', 'path', 'pattern', 'name'];
 const SUMMARY_FIELDS = 3;
@@ -24,15 +26,6 @@ function clip(value: string | number | boolean) {
   return chars.length <= SUMMARY_VALUE_MAX
     ? flat
     : `${chars.slice(0, SUMMARY_VALUE_MAX - 1).join('')}…`;
-}
-
-function serialize(value: unknown) {
-  if (typeof value === 'string') return value;
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
 }
 
 function deniedReason(approval: { reason?: string } | undefined) {
@@ -88,7 +81,7 @@ function summarize(input: unknown) {
 
 function ToolOutput({ name, output }: { name: string; output: unknown }) {
   if (!isRecord(output) || !Array.isArray(output.content)) {
-    return <pre className="fb-tool-part__content">{serialize(output)}</pre>;
+    return <pre className="fb-tool-part__content">{prettyJson(output)}</pre>;
   }
 
   const { content, ...rest } = output;
@@ -123,12 +116,12 @@ function ToolOutput({ name, output }: { name: string; output: unknown }) {
 
         return (
           <pre key={index} className="fb-tool-part__content">
-            {serialize(item)}
+            {prettyJson(item)}
           </pre>
         );
       })}
       {Object.keys(rest).length > 0 && (
-        <pre className="fb-tool-part__content">{serialize(rest)}</pre>
+        <pre className="fb-tool-part__content">{prettyJson(rest)}</pre>
       )}
     </>
   );
@@ -141,28 +134,52 @@ export function ToolPart({
   part: DynamicToolUIPart | ToolUIPart<UITools>;
   renderers?: readonly ToolRenderer[];
 }) {
+  const { inline, docked } = useWaitingDecisions();
+
+  if (docked.has(part.toolCallId)) return null;
+
+  const card = <ToolPartCard part={part} renderers={renderers} />;
+
+  if (!inline.has(part.toolCallId)) return card;
+
+  return (
+    <div className="fb-tool-part__waiting" data-waiting-tool-call={part.toolCallId} tabIndex={-1}>
+      {card}
+    </div>
+  );
+}
+
+/** One tool call's card. `'composer'` draws a waiting call in the composer's place. */
+export function ToolPartCard({
+  part,
+  renderers,
+  placement,
+}: {
+  part: DynamicToolUIPart | ToolUIPart<UITools>;
+  renderers?: readonly ToolRenderer[];
+  placement?: 'composer';
+}) {
   const actions = useToolActions();
-
-  if (actions?.dockedToolCallIds?.has(part.toolCallId)) return null;
-
   const name = getToolName(part);
   const icon = actions?.toolIcons?.[name];
 
   return (
     <ToolCardIconContext value={icon !== undefined && isIconName(icon) ? icon : undefined}>
-      <ToolPartCard name={name} part={part} renderers={renderers} />
+      <ToolPartBody name={name} part={part} renderers={renderers} placement={placement} />
     </ToolCardIconContext>
   );
 }
 
-function ToolPartCard({
+function ToolPartBody({
   name,
   part,
   renderers,
+  placement,
 }: {
   name: string;
   part: DynamicToolUIPart | ToolUIPart<UITools>;
   renderers?: readonly ToolRenderer[];
+  placement?: 'composer';
 }) {
   const provider = useChatProvider();
   const actions = useToolActions();
@@ -180,6 +197,8 @@ function ToolPartCard({
               actions.addToolOutput({ tool: name, toolCallId: part.toolCallId, output }),
             dismiss: dismissToolCall ? () => dismissToolCall(part.toolCallId) : undefined,
           };
+
+    if (placement === 'composer') return <renderer.render {...props} placement="composer" />;
 
     if (renderer.panel) {
       return (
@@ -214,7 +233,7 @@ function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) 
     >
       <div className="fb-tool-part__body">
         {part.input !== undefined && (
-          <pre className="fb-tool-part__content">{serialize(part.input)}</pre>
+          <pre className="fb-tool-part__content">{prettyJson(part.input)}</pre>
         )}
         {part.state === 'output-available' ? (
           <ToolOutput name={name} output={part.output} />

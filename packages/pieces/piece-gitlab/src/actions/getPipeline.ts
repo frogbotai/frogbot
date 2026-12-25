@@ -19,6 +19,8 @@ export const getPipeline = defineAction({
   input: z.object({ project, pipelineId }),
   output: pipeline,
   idempotent: true,
-  run: ({ client, input }) =>
-    client.request(`${projectPath(input.project)}/pipelines/${input.pipelineId}`, pipeline),
+  run: ({ client, input, signal }) =>
+    client.request(`${projectPath(input.project)}/pipelines/${input.pipelineId}`, pipeline, {
+      signal,
+    }),
 });

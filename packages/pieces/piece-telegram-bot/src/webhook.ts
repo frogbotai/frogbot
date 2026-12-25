@@ -1,28 +1,24 @@
 import { timingSafeEqual } from 'node:crypto';
 
-import type { FrogBotRequest } from 'frogbot';
+import type { PieceWebhook } from 'frogbot/pieces';
 
-export function verifyTelegramWebhook({
-  req,
-  options,
-}: {
-  req: FrogBotRequest;
-  options: { webhookSecret?: string };
-}) {
-  if (!options.webhookSecret) return Promise.resolve(false);
+import type { TelegramBotOptions } from './config.js';
 
-  const supplied = req.headers.get('x-telegram-bot-api-secret-token');
+export const telegramWebhook = {
+  verify({ req, options }) {
+    if (!options.webhookSecret) return Promise.resolve(false);
 
-  if (!supplied) return Promise.resolve(false);
+    const supplied = req.headers.get('x-telegram-bot-api-secret-token');
 
-  const suppliedBytes = Buffer.from(supplied);
-  const expectedBytes = Buffer.from(options.webhookSecret);
+    if (!supplied) return Promise.resolve(false);
 
-  return Promise.resolve(
-    suppliedBytes.length === expectedBytes.length && timingSafeEqual(suppliedBytes, expectedBytes),
-  );
-}
+    const suppliedBytes = Buffer.from(supplied);
+    const expectedBytes = Buffer.from(options.webhookSecret);
 
-export function parseTelegramWebhook() {
-  return { event: 'update' };
-}
+    return Promise.resolve(
+      suppliedBytes.length === expectedBytes.length &&
+        timingSafeEqual(suppliedBytes, expectedBytes),
+    );
+  },
+  parse: () => ({ event: 'update' }),
+} satisfies PieceWebhook<TelegramBotOptions>;

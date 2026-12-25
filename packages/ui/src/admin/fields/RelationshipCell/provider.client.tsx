@@ -25,15 +25,15 @@ import {
 export type RelationshipDocuments = Record<string, Record<string, false | null | TypeWithID>>;
 
 /** A related value to load. */
-export type RelationshipRequest = { relationTo: string; value: number | string };
+export type RelatedValue = { relationTo: string; value: number | string };
 
 type RelationshipContext = {
   documents: RelationshipDocuments;
-  getRelationships: (docs: RelationshipRequest[]) => void;
+  getRelationships: (docs: RelatedValue[]) => void;
 };
 
 type Action =
-  | { docs: RelationshipRequest[]; type: 'REQUEST' }
+  | { docs: RelatedValue[]; type: 'REQUEST' }
   | { docs: TypeWithID[]; idsToLoad: string[]; relationTo: string; type: 'ADD_LOADED' };
 
 const Context = createContext<RelationshipContext | undefined>(undefined);
@@ -127,7 +127,7 @@ export function RelationshipProvider({ children }: { children?: ReactNode }) {
   }, [api, collections, debounced, i18n, locale]);
 
   const getRelationships = useCallback(
-    (docs: RelationshipRequest[]) => dispatch({ docs, type: 'REQUEST' }),
+    (docs: RelatedValue[]) => dispatch({ docs, type: 'REQUEST' }),
     [],
   );
 

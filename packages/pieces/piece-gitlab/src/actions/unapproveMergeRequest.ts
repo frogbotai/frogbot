@@ -18,11 +18,11 @@ export const unapproveMergeRequest = defineAction({
   input: z.object({ project, mergeRequestIid }),
   output: z.object({ unapproved: z.literal(true) }),
   idempotent: true,
-  async run({ client, input }) {
+  async run({ client, input, signal }) {
     await client.request(
       `${projectPath(input.project)}/merge_requests/${input.mergeRequestIid}/unapprove`,
       z.unknown(),
-      { method: 'POST' },
+      { method: 'POST', signal },
     );
 
     return { unapproved: true as const };

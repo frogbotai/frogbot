@@ -8,6 +8,6 @@ export const maximizeIcon: IconNode = [
   ['path', { d: 'M9 21H3v-6' }],
 ];
 
-const MaximizeIcon = createLucideIcon('Maximize', maximizeIcon);
+const MaximizeIcon = createLucideIcon('MaximizeIcon', maximizeIcon);
 
 export default MaximizeIcon;

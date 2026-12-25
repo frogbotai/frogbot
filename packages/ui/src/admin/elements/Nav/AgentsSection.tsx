@@ -1,16 +1,15 @@
 import { getCachedFrogBot } from 'frogbot';
-import { attachRegisteredFrogBot, listAgents, PERSON_CHATS } from 'frogbot/internal';
+import { attachRegisteredFrogBot, listAgents } from 'frogbot/internal';
 import type { PayloadRequest, ServerProps } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
-import type { ChatDocument } from '../../../chat/adapter.js';
 import { NavSection } from '../../../nav/NavSection.js';
 import { AgentsSectionClient, type AgentsSectionLink } from './AgentsSection.client.js';
+import { findRecentChats } from './findRecentChats.js';
 
 export type AgentsSectionProps = { req?: PayloadRequest } & ServerProps;
 
-/** How many of the open agent's chats the section lists under it. */
-export const AGENT_RECENTS_LIMIT = 10;
+const AGENT_RECENTS_LIMIT = 10;
 
 function openAgentSlug(params: ServerProps['params']): string | undefined {
   const segments = params?.segments;
@@ -34,26 +33,16 @@ export async function AgentsSection({ params, payload, req }: AgentsSectionProps
 
   const adminRoute = payload.config.routes.admin;
   const open = openAgentSlug(params);
-  let recents: ChatDocument[] = [];
-
-  if (open && pages.some(({ slug }) => slug === open)) {
-    const result = await payload.find({
-      collection: chat.chatsSlug,
-      depth: 0,
-      limit: AGENT_RECENTS_LIMIT,
-      overrideAccess: false,
-      req,
-      sort: '-lastMessageAt',
-      where: { and: [PERSON_CHATS, { agent: { equals: open } }] },
-    });
-
-    recents = result.docs.map((doc) => ({
-      id: doc.id,
-      title: typeof doc.title === 'string' && doc.title ? doc.title : 'Untitled',
-      agent: open,
-      lastMessageAt: typeof doc.lastMessageAt === 'string' ? doc.lastMessageAt : null,
-    }));
-  }
+  const recents =
+    open && pages.some(({ slug }) => slug === open)
+      ? await findRecentChats({
+          agent: open,
+          chatsSlug: chat.chatsSlug,
+          limit: AGENT_RECENTS_LIMIT,
+          payload,
+          req,
+        })
+      : [];
 
   const agents: AgentsSectionLink[] = pages.map(({ profile, slug }) => ({
     slug,
@@ -67,7 +56,6 @@ export async function AgentsSection({ params, payload, req }: AgentsSectionProps
       <AgentsSectionClient
         agents={agents}
         chatsSlug={chat.chatsSlug}
-        messagesSlug={chat.messagesSlug}
         openAgent={open}
         recents={recents}
       />
