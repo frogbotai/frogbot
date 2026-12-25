@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { deepResearchPlugin } from '../../../packages/plugins/plugin-deep-research/src/index.js';
 import { searcher } from '../../../packages/plugins/plugin-deep-research/src/job.js';
+import type { DeepResearchPluginOptions } from '../../../packages/plugins/plugin-deep-research/src/types.js';
 
 const settings = {
   allowPrivateNetwork: false,
@@ -14,6 +15,66 @@ const settings = {
   timeoutMinutes: 1,
   users: 'users',
 };
+
+type ModelCall = { maxOutputTokens?: number; prompt: string };
+
+type CreateCall = { collection: string; data: Record<string, unknown> };
+
+async function runJob(
+  options: Partial<DeepResearchPluginOptions>,
+  collections: Array<Record<string, unknown>> = [],
+) {
+  const plugin = deepResearchPlugin({
+    search: () => Promise.resolve([{ url: 'http://127.0.0.1:9/a', title: 'A', text: 't' }]),
+    breadth: 1,
+    depth: 1,
+    ...options,
+  });
+
+  const config = plugin({
+    collections: [
+      { slug: 'users', auth: true, fields: [] },
+      { slug: 'files', file: true, fields: [] },
+      ...collections,
+    ],
+    ai: { defaultModel: 'test/chat' },
+  } as never) as {
+    jobs: { tasks: Array<{ slug: string; handler: (args: unknown) => Promise<unknown> }> };
+  };
+
+  const task = config.jobs.tasks.find((each) => each.slug.includes('research'));
+  const run = { id: 'r', status: 'running', user: 1, question: 'q', title: 'T' };
+
+  const create = vi.fn(({ collection }: CreateCall) => Promise.resolve({ id: `${collection}-1` }));
+
+  const generateText = vi.fn(({ prompt }: ModelCall) =>
+    Promise.resolve(
+      prompt.startsWith('Write a detailed')
+        ? { text: 'Report [1].', finishReason: 'stop' }
+        : {
+            output: { queries: [{ query: 'q', goal: 'g' }], learnings: ['l'], followUps: [] },
+          },
+    ),
+  );
+
+  const req = {
+    frogbot: {
+      config: { chat: { enabled: false } },
+      create,
+      createRequest: () => Promise.resolve(req),
+      find: ({ collection }: { collection: string }) =>
+        Promise.resolve({ docs: collection === 'deep-research-runs' ? [run] : [] }),
+      findByID: () => Promise.resolve(run),
+      generateText,
+      logger: { warn: () => undefined, error: () => undefined },
+      update: () => Promise.resolve({}),
+    },
+  } as Record<string, unknown>;
+
+  await task?.handler({ input: { run: 'r' }, req });
+
+  return { create, generateText };
+}
 
 describe('deep research guards', () => {
   it("leaves every agent's tools as the agent lists them", () => {
@@ -91,57 +152,20 @@ describe('deep research guards', () => {
   });
 
   it("passes maxOutputTokens from the plugin options to the run's report call", async () => {
-    const plugin = deepResearchPlugin({
-      search: () => Promise.resolve([{ url: 'http://127.0.0.1:9/a', title: 'A', text: 't' }]),
-      breadth: 1,
-      depth: 1,
-      maxOutputTokens: 32_000,
-    });
+    const { generateText } = await runJob({ maxOutputTokens: 32_000 });
+    const [report] = generateText.mock.calls.at(-1)!;
 
-    const config = plugin({
-      collections: [
-        { slug: 'users', auth: true, fields: [] },
-        { slug: 'files', file: true, fields: [] },
-      ],
-      ai: { defaultModel: 'test/chat' },
-    } as never) as {
-      jobs: { tasks: Array<{ slug: string; handler: (args: unknown) => Promise<unknown> }> };
-    };
+    expect(report.prompt).toMatch(/^Write a detailed/);
+    expect(report.maxOutputTokens).toBe(32_000);
+  });
 
-    const task = config.jobs.tasks.find((each) => each.slug.includes('research'));
-    const reportCalls: Array<Record<string, unknown>> = [];
-    const generateText = (args: { prompt: string }) => {
-      if (args.prompt.startsWith('Write a detailed')) {
-        reportCalls.push(args);
+  it('files the report under the folders collection, whatever its slug', async () => {
+    const { create } = await runJob({}, [{ slug: 'directories', folders: true, fields: [] }]);
 
-        return Promise.reject(new Error('stop after the report call'));
-      }
-
-      return Promise.resolve({
-        output: args.prompt.startsWith('Write at most')
-          ? { queries: [{ query: 'q', goal: 'g' }] }
-          : { learnings: ['l'], followUps: [] },
-      });
-    };
-
-    const run = { id: 'r', status: 'running', user: 1, question: 'q', title: 'T' };
-    const req = {
-      frogbot: {
-        config: { chat: { enabled: false } },
-        findByID: () => Promise.resolve(run),
-        find: () => Promise.resolve({ docs: [run] }),
-        update: () => Promise.resolve({}),
-        generateText,
-        logger: { warn: () => undefined, error: () => undefined },
-      },
-    } as Record<string, unknown> & { frogbot: Record<string, unknown> };
-
-    req.frogbot.createRequest = () => Promise.resolve(req);
-
-    await task?.handler({ input: { run: 'r' }, req });
-
-    expect(reportCalls).toHaveLength(1);
-    expect(reportCalls[0].maxOutputTokens).toBe(32_000);
+    expect(create.mock.calls.map(([{ collection, data }]) => ({ collection, data }))).toEqual([
+      { collection: 'directories', data: { name: 'Research' } },
+      { collection: 'files', data: { _h_directories: 'directories-1' } },
+    ]);
   });
 
   it('keeps its cards in the import map when no agent lists the tools', () => {

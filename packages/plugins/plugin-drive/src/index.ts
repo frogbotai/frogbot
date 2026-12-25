@@ -6,7 +6,7 @@ import type {
   OnInit,
   TaskConfig,
 } from 'frogbot';
-import { defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
+import { createFolderField, defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
 
 import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
 import { withDrive } from './collections.js';
@@ -140,7 +140,7 @@ export const drivePlugin = definePlugin<DrivePluginOptions | undefined>({
       foldersSlug,
       artifactKinds: [],
       hideFilesCollection: options.hideFilesCollection ?? options.admin !== false,
-      folderField: `_h_${foldersSlug}`,
+      folderField: createFolderField({ relationTo: foldersSlug }).name,
       usersSlug,
       userTitle: config.collections.find((collection) => collection.slug === usersSlug)?.admin
         ?.useAsTitle,

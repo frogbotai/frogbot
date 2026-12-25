@@ -1,4 +1,4 @@
-import { definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
+import { createFolderField, definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
 import { question } from 'frogbot/tools';
 
 import { researchTask } from './job.js';
@@ -16,8 +16,6 @@ declare module 'frogbot' {
     'plugin-deep-research': DeepResearchPluginOptions;
   }
 }
-
-const FOLDER_FIELD = '_h_folders';
 
 function fail(message: string): never {
   throw new Error(`[plugin-deep-research] ${message}`);
@@ -76,7 +74,7 @@ const plugin = definePlugin<DeepResearchPluginOptions>({
     const folders = config.collections.find((collection) => collection.folders)?.slug ?? 'folders';
     const folder = options.folder?.trim() || 'Research';
     const users = userSlug(config);
-    const store = { files, folders, folderField: FOLDER_FIELD };
+    const store = { files, folders, folderField: createFolderField({ relationTo: folders }).name };
     const maxActiveRuns = whole('maxActiveRuns', options.maxActiveRuns, 2, 100);
 
     return {
