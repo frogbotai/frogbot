@@ -6,8 +6,6 @@ import type { ComponentType } from 'react';
 
 import type { ChatDocument } from '../../../chat/adapter.js';
 import type { ArtifactKinds, ArtifactViewProps } from '../../../chat/artifacts/types.js';
-import type { ChatProps, MessageActionsSlotProps } from '../../../chat/chat.js';
-import type { GreetingProps } from '../../../chat/greeting.js';
 import { messageSummaries } from '../../../chat/messages.js';
 import type { FileViewer, FileViewerProps } from '../../../chat/panel/file-viewers.js';
 import type { ToolRenderer, ToolRendererProps } from '../../../chat/tool-registry.js';
@@ -78,16 +76,6 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
         })
       : undefined;
 
-  const ChatComponent = resolveChatComponent<ChatProps>(chatComponents?.Chat);
-  const GreetingComponent = resolveChatComponent<GreetingProps>(chatComponents?.Greeting);
-  const UserMessageActions = resolveChatComponent<MessageActionsSlotProps>(
-    chatComponents?.UserMessageActions,
-  );
-
-  const AssistantMessageActions = resolveChatComponent<MessageActionsSlotProps>(
-    chatComponents?.AssistantMessageActions,
-  );
-
   const toolRenderersByAgent = Object.fromEntries(
     Object.entries(chatComponents?.toolComponents ?? {}).map(([agent, components]) => [
       agent,
@@ -135,10 +123,6 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
   const graphicsIcon = adminComponents?.graphics?.Icon;
   const graphicsLogo = adminComponents?.graphics?.Logo;
   const chatUser = user as { firstName?: unknown; name?: unknown } | undefined;
-  const chatComponentProps = clientProps(chatComponents?.Chat);
-  const greetingProps = clientProps(chatComponents?.Greeting);
-  const userMessageActionsProps = clientProps(chatComponents?.UserMessageActions);
-  const assistantMessageActionsProps = clientProps(chatComponents?.AssistantMessageActions);
 
   const slot = <TProps extends object>(
     component: PayloadComponent | undefined,
@@ -173,39 +157,38 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
       AddMenu: slot(chatComponents?.AddMenu, 'AddMenu'),
       afterAddMenu: slotList(chatComponents?.afterAddMenu, 'afterAddMenu'),
       AgentPicker: slot(chatComponents?.AgentPicker, 'AgentPicker'),
+      AssistantMessageActions: slot(
+        chatComponents?.AssistantMessageActions,
+        'AssistantMessageActions',
+      ),
       beforeModelPicker: slotList(chatComponents?.beforeModelPicker, 'beforeModelPicker'),
+      Chat: slot(chatComponents?.Chat, 'Chat'),
       ChatTitle: slot(chatComponents?.ChatTitle, 'ChatTitle'),
       composerMenuItems: slotList(chatComponents?.composerMenuItems, 'composerMenuItems'),
+      Greeting: slot(chatComponents?.Greeting, 'Greeting'),
       MicButton: slot(chatComponents?.MicButton, 'MicButton'),
       ModelPicker: slot(chatComponents?.ModelPicker, 'ModelPicker'),
       SendButton: slot(chatComponents?.SendButton, 'SendButton'),
+      UserMessageActions: slot(chatComponents?.UserMessageActions, 'UserMessageActions'),
     }).filter(([, value]) => (Array.isArray(value) ? value.length > 0 : value !== undefined)),
   );
 
   const componentProps = {
-    ...(ChatComponent ? { ChatComponent } : {}),
-    ...(GreetingComponent ? { GreetingComponent } : {}),
     ...(faviconUrl === false ? {} : { faviconTemplate: faviconUrl ?? DEFAULT_FAVICON_URL }),
     ...(fileViewers.length > 0 ? { fileViewers } : {}),
     ...(Object.keys(artifactKinds).length > 0 ? { artifactKinds } : {}),
-    ...(UserMessageActions ? { UserMessageActions } : {}),
-    ...(AssistantMessageActions ? { AssistantMessageActions } : {}),
     ...(Object.keys(toolRenderersByAgent).length > 0 ? { toolRenderersByAgent } : {}),
-    ...(chatComponentProps ? { chatComponentProps } : {}),
-    ...(greetingProps ? { greetingProps } : {}),
     ...(graphicsIcon
       ? { icon: RenderServerComponent({ Component: graphicsIcon, importMap: payload.importMap }) }
       : {}),
     ...(graphicsLogo
       ? { logo: RenderServerComponent({ Component: graphicsLogo, importMap: payload.importMap }) }
       : {}),
-    ...(userMessageActionsProps ? { userMessageActionsProps } : {}),
     ...(typeof chatUser?.name === 'string'
       ? { userName: chatUser.name }
       : typeof chatUser?.firstName === 'string'
         ? { userName: chatUser.firstName }
         : {}),
-    ...(assistantMessageActionsProps ? { assistantMessageActionsProps } : {}),
     ...(Object.keys(slots).length > 0 ? { slots } : {}),
   };
 
