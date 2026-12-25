@@ -36,16 +36,20 @@ const stage = {
   signature: 'y',
 };
 
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const day = (iso: string) => {
+  const date = new Date(iso);
+  const year = date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const };
 
-function call(changes: unknown[] | undefined) {
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...year });
+};
+
+function call(changes: unknown[] | undefined, data: Record<string, unknown> = {}) {
   return {
     type: 'dynamic-tool' as const,
     toolName: 'update_records',
     toolCallId: 'call-1',
     state: 'output-available' as const,
-    input: { collection: 'deals', id: 1, data: {} },
+    input: { collection: 'deals', id: 1, data },
     output: { docs: [{ id: 1 }], errors: [], ...(changes ? { changes } : {}) },
   };
 }
@@ -242,6 +246,36 @@ describe('UpdateRecordsToolRender', () => {
 
     expect(screen.getByText('Close date')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
+  });
+
+  it('shows a field the call sent that can’t be undone, with no Undo', () => {
+    render(
+      <ToolActionsContext value={actions({ undoChange: vi.fn() })}>
+        <UpdateRecordsToolRender part={call([stage], { stage: 'proposal', owner: 7 })} />
+      </ToolActionsContext>,
+    );
+
+    expect(screen.getByText('2 fields changed')).toBeTruthy();
+    expect(screen.getByText('Owner')).toBeTruthy();
+    expect(screen.getByText("Can't undo")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Undo Owner' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Undo Stage' })).toBeTruthy();
+  });
+
+  it('names a changed option by its label in the conflict line', async () => {
+    const undoChange = vi.fn(() =>
+      Promise.resolve({
+        status: 'conflict' as const,
+        reason: 'changed' as const,
+        current: 'won',
+        currentLabel: 'Won',
+      }),
+    );
+
+    draw([stage], actions({ undoChange }));
+    await act(() => click(screen.getByRole('button', { name: 'Undo Stage' })));
+
+    expect(screen.getByText('Now Won. Left as it is.')).toBeTruthy();
   });
 
   it('names a field saved without a label from its name', () => {

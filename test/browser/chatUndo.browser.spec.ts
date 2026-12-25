@@ -88,6 +88,13 @@ async function startEdit(page: Page) {
   await fillComposer(page, 'Move Harbor renewal to Proposal, closing Dec 18.');
   await composerInput(page).press('Enter');
   await expect(page.getByText('Moved the close date to Dec 18')).toBeVisible();
+
+  return id;
+}
+
+async function agentEdits(page: Page) {
+  const id = await startEdit(page);
+
   await expect(
     row(page, 'Close date').getByRole('button', { name: 'Undo Close date' }),
   ).toBeEnabled();
@@ -100,8 +107,8 @@ test('Undo sets back one field, keeps the other edit and a later note, and stays
 }) => {
   const id = await agentEdits(page);
 
-  await expect(row(page, 'Close date')).toContainText('Dec 16, 2026');
-  await expect(row(page, 'Close date')).toContainText('Dec 18, 2026');
+  await expect(row(page, 'Close date')).toContainText('Dec 16');
+  await expect(row(page, 'Close date')).toContainText('Dec 18');
   await expect(row(page, 'Stage')).toContainText('Qualified');
   await expect(row(page, 'Stage')).toContainText('Proposal');
 
@@ -131,7 +138,7 @@ test('leaves a field a teammate changed since, and says what it holds now', asyn
   await row(page, 'Close date').getByRole('button', { name: 'Undo Close date' }).click();
 
   await expect(row(page, 'Close date').getByText('Changed since')).toBeVisible();
-  await expect(row(page, 'Close date')).toContainText('Now Dec 21, 2026. Left as it is.');
+  await expect(row(page, 'Close date')).toContainText('Now Dec 21. Left as it is.');
   await expect(row(page, 'Close date').getByText('✓ Undone')).toHaveCount(0);
 
   expect((await deal(page, id)).closeDate).toBe('2026-12-21T12:00:00.000Z');

@@ -418,6 +418,18 @@ describe('undo an agent edit', () => {
       expect((await storedChange(messageId, change.id)).state).toBe('undoable');
     });
 
+    it('names the option a changed select holds now by its label', async () => {
+      const deal = await createDeal();
+      const { messageId, output } = await editDealDate(deal.id);
+
+      await saveDeal(deal.id, { stage: 'won' });
+
+      await expect(undo(messageId, changeOf(output, 'stage'))).rejects.toMatchObject({
+        code: 'chat.undo-conflict',
+        data: { field: 'stage', reason: 'changed', current: 'won', currentLabel: 'Won' },
+      });
+    });
+
     it('is a conflict when the record was deleted', async () => {
       const deal = await createDeal();
       const { messageId, output } = await editDealDate(deal.id);
