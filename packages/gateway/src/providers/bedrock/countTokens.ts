@@ -11,8 +11,7 @@ import {
   postCount,
   type TokenCounter,
 } from '../countTokens.js';
-
-const INFERENCE_PROFILE_PREFIX = /^(?:us|us-gov|eu|apac|jp|au|ca|global)\./;
+import { baseModelId } from './regions.js';
 
 function toBase64(text: string): string {
   const bytes = new TextEncoder().encode(text);
@@ -37,8 +36,8 @@ export function bedrockTokenCounter(args: {
   let mantle: ReturnType<typeof createBedrockMantle> | undefined;
 
   return async (count) => {
-    const baseModelId = count.modelId.replace(INFERENCE_PROFILE_PREFIX, '');
-    if (!baseModelId.startsWith('anthropic.claude')) {
+    const modelId = baseModelId(count.modelId);
+    if (!modelId.startsWith('anthropic.claude')) {
       throw new Error(`Bedrock has no token counter for ${count.modelId}.`);
     }
 
@@ -52,7 +51,7 @@ export function bedrockTokenCounter(args: {
     try {
       const result = await postCount({
         connection: runtime,
-        url: `${runtime.baseUrl?.()}/model/${encodeURIComponent(baseModelId)}/count-tokens`,
+        url: `${runtime.baseUrl?.()}/model/${encodeURIComponent(modelId)}/count-tokens`,
         headers: await connectionHeaders(runtime, {}),
         body: { input: { invokeModel: { body: toBase64(JSON.stringify(invokeBody)) } } },
         signal: count.signal,
@@ -72,12 +71,12 @@ export function bedrockTokenCounter(args: {
       baseURL: `https://bedrock-mantle.${region}.api.aws/anthropic/v1`,
     });
 
-    const connection = modelConnection(mantle.chat(baseModelId));
+    const connection = modelConnection(mantle.chat(modelId));
 
     return countAnthropicTokens({
       connection,
-      url: connection.url!({ path: '/messages/count_tokens', modelId: baseModelId }),
-      count: { ...count, modelId: baseModelId },
+      url: connection.url!({ path: '/messages/count_tokens', modelId }),
+      count: { ...count, modelId },
     });
   };
 }

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-import { RequestValidationError } from '../../errors/gatewayError.js';
-import { formatZodPath } from '../../shared/formatZodPath.js';
+import { parseWithSchema } from '../../shared/parseWithSchema.js';
 
 const cacheControlSchema = z
   .object({
@@ -277,12 +276,5 @@ export const messagesRequestSchema = z
 export type MessagesRequest = z.infer<typeof messagesRequestSchema>;
 
 export function parseMessagesRequest(body: unknown): MessagesRequest {
-  const result = messagesRequestSchema.safeParse(body);
-  if (!result.success) {
-    const first = result.error.issues[0];
-    const path = formatZodPath(first.path);
-    throw new RequestValidationError({ message: first.message, param: path });
-  }
-
-  return result.data;
+  return parseWithSchema(messagesRequestSchema, body);
 }
