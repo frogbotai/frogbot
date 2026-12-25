@@ -95,6 +95,10 @@
   color: var(--muted-foreground);
   font-size: 0.8125rem;
   margin: 0;
+}
+
+.slides__notes dd {
+  margin: 0.25rem 0 0;
   white-space: pre-wrap;
 }
 

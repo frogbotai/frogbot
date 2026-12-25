@@ -168,7 +168,12 @@ export function SlidesPanel({
       <div className="slides__stage">
         {face}
         {readOnly ? (
-          current.notes && <p className="slides__notes">{current.notes}</p>
+          current.notes && (
+            <dl className="slides__notes">
+              <dt>Notes</dt>
+              <dd>{current.notes}</dd>
+            </dl>
+          )
         ) : (
           <>
             <label>

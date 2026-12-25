@@ -117,7 +117,7 @@ export function replaceText(
   text: string,
   { find, replace, all }: { find: string; replace: string; all?: boolean },
 ): string {
-  const matches = text.split(find).length - 1;
+  const matches = find ? text.split(find).length - 1 : 0;
 
   if (matches === 0) {
     throw new Error('`find` matched nothing. Read the artifact and copy the text exactly.');

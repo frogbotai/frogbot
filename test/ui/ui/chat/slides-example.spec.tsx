@@ -115,7 +115,8 @@ describe('the slides example kind', () => {
     render(<SlidesPanel {...props({ content })} readOnly />);
 
     expect(screen.getByRole('heading', { name: 'Why now' })).toBeTruthy();
-    expect(screen.getByText('Pause here')).toBeTruthy();
+    expect(screen.getByRole('definition').textContent).toBe('Pause here');
+    expect(screen.getByRole('term').textContent).toBe('Notes');
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add slide' })).toBeNull();
   });

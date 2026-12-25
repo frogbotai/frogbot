@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { versionConflict } from '../../../../packages/frogbot/src/artifacts/collection.js';
 import {
   artifactTools,
+  replaceText,
   updateChatArtifact,
 } from '../../../../packages/frogbot/src/artifacts/tools.js';
 import type { AnyArtifactKind } from '../../../../packages/frogbot/src/artifacts/types.js';
@@ -44,11 +45,21 @@ function tool(slug: string) {
 
 describe('artifact tool conflicts', () => {
   it('a version_conflict from a write passes the latest content through the kind’s toModel', async () => {
-    const ctx = ctxWith(() => Promise.reject(versionConflict(stored as never)));
+    const save = vi.fn(() => Promise.reject(versionConflict(stored as never)));
 
     expect(
-      await tool('artifact_write')({ id: 7, baseRevision: 2, content: 'mine' }, ctx),
+      await tool('artifact_write')({ id: 7, baseRevision: 3, content: 'mine' }, ctxWith(save)),
     ).toMatchObject({ code: 'version_conflict', latestContent: 'compact:17' });
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('a stale artifact_write answers with the conflict before it checks the content', async () => {
+    const save = vi.fn(() => Promise.reject(new Error('unreachable')));
+
+    expect(
+      await tool('artifact_write')({ id: 7, baseRevision: 2, content: 5 }, ctxWith(save)),
+    ).toMatchObject({ code: 'version_conflict', latestContent: 'compact:17' });
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('a stale artifact_edit passes the latest content through the kind’s toModel', async () => {
@@ -86,5 +97,20 @@ describe('artifact tool conflicts', () => {
 
     expect(await tool('artifact_read')({ id: 'artifact:7' }, ctx)).toMatchObject({ id: 7 });
     await expect(tool('artifact_read')({ id: 'asset:7' }, ctx)).rejects.toThrow();
+  });
+});
+
+describe('replaceText', () => {
+  it('replaces one exact match, and every match with `all`', () => {
+    expect(replaceText('a b', { find: 'a', replace: '$&' })).toBe('$& b');
+    expect(replaceText('a a', { find: 'a', replace: 'b', all: true })).toBe('b b');
+  });
+
+  it.each(['', 'x'])('refuses to find %j, which matches nothing', (find) => {
+    expect(() => replaceText('ab', { find, replace: '-', all: true })).toThrow('matched nothing');
+  });
+
+  it('refuses more than one match without `all`', () => {
+    expect(() => replaceText('a a', { find: 'a', replace: 'b' })).toThrow('matched 2 times');
   });
 });
