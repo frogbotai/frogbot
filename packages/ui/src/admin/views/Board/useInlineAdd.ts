@@ -31,14 +31,14 @@ export type BoardDraft = {
  */
 export function useInlineAdd({
   create,
-  isReady = () => true,
-  keepSavedAbove = false,
+  isReady,
+  keepSavedAbove,
   onCreated,
 }: {
   create: (draft: BoardDraft) => Promise<BoardRow>;
-  isReady?: (draft: BoardDraft) => boolean;
-  keepSavedAbove?: boolean;
-  onCreated: (doc: BoardRow, draft: BoardDraft, after?: BoardRow['id']) => Promise<void> | void;
+  isReady: (draft: BoardDraft) => boolean;
+  keepSavedAbove: boolean;
+  onCreated: (doc: BoardRow, draft: BoardDraft, after?: BoardRow['id']) => Promise<void>;
 }) {
   const [drafts, setDrafts] = useState<BoardDraft[]>([]);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -127,9 +127,7 @@ export function useInlineAdd({
         remove(id);
         if (keep) keepSaved({ ...savedRef.current, [draft.columnKey]: [...run, doc.id] });
 
-        await Promise.resolve(onCreated(doc, saving, keep ? run.at(-1) : undefined)).catch(
-          () => undefined,
-        );
+        await onCreated(doc, saving, keep ? run.at(-1) : undefined).catch(() => undefined);
       } catch (error) {
         patch(id, {
           error: error instanceof Error ? error.message : 'Could not save the card',

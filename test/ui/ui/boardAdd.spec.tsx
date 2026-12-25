@@ -89,8 +89,15 @@ vi.mock('../../../packages/ui/src/admin/views/Board/useBoardRecords.js', () => (
 
         return Promise.resolve();
       },
+      removeRow: (id: Row['id']) => setRows((current) => current.filter((row) => row.id !== id)),
       rows,
       setRows,
+      upsertRow: (doc: Row) =>
+        setRows((current) =>
+          current.some((row) => row.id === doc.id)
+            ? current.map((row) => (row.id === doc.id ? doc : row))
+            : [...current, doc],
+        ),
     };
   },
 }));
