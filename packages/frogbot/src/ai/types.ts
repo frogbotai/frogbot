@@ -327,7 +327,6 @@ export type GenerateTextOpts<O extends AIOutput = AIOutput> = BaseAIOpts &
   };
 
 export type StreamTextOpts<O extends AIOutput = AIOutput> = GenerateTextOpts<O> & {
-  onFinish?: (event: unknown) => void | Promise<void>;
   onEnd?: (event: unknown) => void | Promise<void>;
   onError?: (event: { error: unknown }) => void | Promise<void>;
   onAbort?: (event: unknown) => void | Promise<void>;

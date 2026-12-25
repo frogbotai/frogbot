@@ -354,7 +354,6 @@ Every options type includes these shared options.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `onEnd` | `(event: unknown) => void \| Promise<void>` | — | Called once when the stream finishes, after FrogBot records usage and runs `afterOperation`. |
-| `onFinish` | `(event: unknown) => void \| Promise<void>` | — | Alias of `onEnd`. Ignored when `onEnd` is set. |
 | `onError` | `(event: { error: unknown }) => void \| Promise<void>` | — | Called when the stream fails, after `afterOperation` runs with the error. |
 | `onAbort` | `(event: unknown) => void \| Promise<void>` | — | Called when `abortSignal` aborts the stream, after `afterOperation` runs with the abort reason. |
 
