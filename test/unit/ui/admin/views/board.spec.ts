@@ -4,21 +4,15 @@ import { aiField } from '../../../../../packages/frogbot/src/fields/baseFields/a
 import {
   buildBoardReorderBody,
   describeBoardSort,
-  getBoardCardColumns,
   getBoardGroupBy,
-  getBoardPreferenceKey,
-  getBoardPreferenceUpdate,
-  getPath,
   isBoardOrderField,
   parseSort,
-  resolveBoardColumnPreferences,
   resolveBoardGroupBy,
   resolveBoardSort,
   serializeSort,
-  setPath,
   syncSortRows,
 } from '../../../../../packages/ui/src/admin/views/Board/data.js';
-import { resolveActiveViewSlug } from '../../../../../packages/ui/src/admin/views/Board/resolveActiveView.js';
+import { getPath, setPath } from '../../../../../packages/ui/src/admin/views/cells.js';
 import {
   buildGroupWhere,
   getGroupKey,
@@ -27,6 +21,10 @@ import {
   resolveGroupField,
   resolveGroups,
 } from '../../../../../packages/ui/src/admin/views/groups/resolve.js';
+import {
+  getViewCardColumns,
+  resolveViewColumnPreferences,
+} from '../../../../../packages/ui/src/admin/views/preferences.js';
 
 describe('collection board', () => {
   it('identifies hidden order fields for sort-option filtering', () => {
@@ -51,18 +49,6 @@ describe('collection board', () => {
       orderableFieldName: '_order_board',
       target: { id: '2', key: 'a0' },
     });
-  });
-
-  it('resolves repeated board instances by slug and route path', () => {
-    const views = [
-      { path: '/planning', slug: 'planning' },
-      { path: '/archive', slug: 'archive' },
-    ];
-
-    expect(resolveActiveViewSlug({ viewType: 'archive', views })).toBe('archive');
-    expect(
-      resolveActiveViewSlug({ routeSegments: ['collections', 'posts', 'planning'], views }),
-    ).toBe('planning');
   });
 
   it('resolves select columns in option order', async () => {
@@ -280,22 +266,14 @@ describe('collection board', () => {
     expect(getBoardGroupBy('workflow.stage')).toBe('workflow.stage');
   });
 
-  it('resolves groupBy from URL, preference, then board configuration', () => {
+  it('resolves groupBy from the URL, then board configuration', () => {
     expect(
       resolveBoardGroupBy({
         configuredGroupBy: 'configured',
         hasQueryGroupBy: true,
-        preferenceGroupBy: 'saved',
         queryGroupBy: '-query',
       }),
     ).toBe('-query');
-    expect(
-      resolveBoardGroupBy({
-        configuredGroupBy: 'configured',
-        hasQueryGroupBy: false,
-        preferenceGroupBy: '-saved',
-      }),
-    ).toBe('-saved');
     expect(resolveBoardGroupBy({ configuredGroupBy: 'configured', hasQueryGroupBy: false })).toBe(
       'configured',
     );
@@ -340,77 +318,25 @@ describe('collection board', () => {
     ]);
   });
 
-  it('resolves sort from URL, preference, then board configuration', () => {
+  it('resolves sort from the URL, then board configuration, then the manual order', () => {
     expect(
       resolveBoardSort({
         defaultSort: ['configured', '-createdAt'],
-        preferenceSort: 'saved',
         querySort: ['query', '-priority'],
       }),
     ).toBe('query,-priority');
-    expect(resolveBoardSort({ defaultSort: 'configured', preferenceSort: '-saved' })).toBe(
-      '-saved',
-    );
     expect(resolveBoardSort({ defaultSort: ['configured', '-createdAt'] })).toBe(
       'configured,-createdAt',
     );
+    expect(resolveBoardSort({ defaultSort: 'configured', querySort: '' })).toBe('configured');
     expect(resolveBoardSort({})).toBeUndefined();
-    expect(resolveBoardSort({ orderField: '_order' })).toBe('_order');
+    expect(resolveBoardSort({ defaultSort: [], orderField: '_order' })).toBe('_order');
     expect(resolveBoardSort({ defaultSort: '-priority', orderField: '_order' })).toBe('-priority');
-    expect(
-      resolveBoardSort({ orderField: '_order', preferenceSort: '_order_board', viewSlug: 'board' }),
-    ).toBe('_order');
-    expect(
-      resolveBoardSort({
-        orderField: '_order',
-        querySort: 'priority,-_order_by_stage',
-        viewSlug: 'by-stage',
-      }),
-    ).toBe('priority,-_order');
-    expect(
-      resolveBoardSort({
-        orderField: '_order',
-        preferenceSort: '-_order_total,_order_board',
-        viewSlug: 'board',
-      }),
-    ).toBe('-_order_total,_order');
-    expect(
-      resolveBoardSort({
-        orderField: '_order',
-        preferenceSort: '_order_boards',
-        viewSlug: 'board',
-      }),
-    ).toBe('_order_boards');
-  });
-
-  it('builds per-view merged preference updates', () => {
-    expect(getBoardPreferenceKey('posts', 'planning')).toBe('collection-posts-view-planning');
-    expect(
-      getBoardPreferenceUpdate('posts', 'planning', { groupBy: '-stage', sort: 'priority,-name' }),
-    ).toEqual([
-      'collection-posts-view-planning',
-      { groupBy: '-stage', sort: 'priority,-name' },
-      true,
-    ]);
-    expect(getBoardPreferenceUpdate('posts', 'planning', { sort: '' })).toEqual([
-      'collection-posts-view-planning',
-      { sort: '' },
-      true,
-    ]);
-    expect(
-      getBoardPreferenceUpdate('posts', 'planning', {
-        columns: [{ accessor: 'title', active: true }],
-      }),
-    ).toEqual([
-      'collection-posts-view-planning',
-      { columns: [{ accessor: 'title', active: true }] },
-      true,
-    ]);
   });
 
   it('normalizes the raw URL columns string into column preferences', () => {
     expect(
-      resolveBoardColumnPreferences({
+      resolveViewColumnPreferences({
         defaultFields: ['title', 'stage'],
         queryColumns: '["title","-stage","workflow.owner"]',
         useAsTitle: 'title',
@@ -421,7 +347,7 @@ describe('collection board', () => {
       { accessor: 'workflow.owner', active: true },
     ]);
     expect(
-      resolveBoardColumnPreferences({
+      resolveViewColumnPreferences({
         queryColumns: ['title', '-stage'],
         useAsTitle: 'title',
       }),
@@ -438,7 +364,7 @@ describe('collection board', () => {
     ];
 
     expect(
-      resolveBoardColumnPreferences({
+      resolveViewColumnPreferences({
         defaultFields: ['title', 'stage'],
         preferenceColumns,
         queryColumns: '["stage"]',
@@ -446,14 +372,14 @@ describe('collection board', () => {
       }),
     ).toEqual([{ accessor: 'stage', active: true }]);
     expect(
-      resolveBoardColumnPreferences({
+      resolveViewColumnPreferences({
         defaultFields: ['title', 'stage'],
         preferenceColumns,
         useAsTitle: 'title',
       }),
     ).toEqual(preferenceColumns);
     expect(
-      resolveBoardColumnPreferences({
+      resolveViewColumnPreferences({
         defaultFields: ['title', 'stage'],
         useAsTitle: 'title',
       }),
@@ -464,17 +390,17 @@ describe('collection board', () => {
   });
 
   it('seeds board columns from useAsTitle when the board declares no defaultFields', () => {
-    expect(resolveBoardColumnPreferences({ useAsTitle: 'title' })).toEqual([
+    expect(resolveViewColumnPreferences({ useAsTitle: 'title' })).toEqual([
       { accessor: 'title', active: true },
     ]);
-    expect(resolveBoardColumnPreferences({ defaultFields: [] })).toEqual([
+    expect(resolveViewColumnPreferences({ defaultFields: [] })).toEqual([
       { accessor: 'id', active: true },
     ]);
   });
 
   it('ignores the list view columns when resolving board columns', () => {
     expect(
-      resolveBoardColumnPreferences({
+      resolveViewColumnPreferences({
         defaultFields: ['stage'],
         preferenceColumns: undefined,
         queryColumns: undefined,
@@ -491,11 +417,11 @@ describe('collection board', () => {
       { accessor: 'workflow.owner', active: true },
     ];
 
-    expect(getBoardCardColumns(columns, 'title')).toEqual([
+    expect(getViewCardColumns(columns, 'title')).toEqual([
       { accessor: 'stage', active: true },
       { accessor: 'workflow.owner', active: true },
     ]);
-    expect(getBoardCardColumns(columns, 'id')).toEqual([
+    expect(getViewCardColumns(columns, 'id')).toEqual([
       { accessor: 'title', active: true },
       { accessor: 'stage', active: true },
       { accessor: 'workflow.owner', active: true },
@@ -504,7 +430,7 @@ describe('collection board', () => {
 
   it('renders the doc title alone when no other column is active', () => {
     expect(
-      getBoardCardColumns(
+      getViewCardColumns(
         [
           { accessor: 'title', active: true },
           { accessor: 'stage', active: false },
@@ -512,8 +438,8 @@ describe('collection board', () => {
         'title',
       ),
     ).toEqual([]);
-    expect(getBoardCardColumns(undefined, 'title')).toEqual([]);
-    expect(getBoardCardColumns([{ accessor: '', active: true }], 'title')).toEqual([]);
+    expect(getViewCardColumns(undefined, 'title')).toEqual([]);
+    expect(getViewCardColumns([{ accessor: '', active: true }], 'title')).toEqual([]);
   });
 
   it('merges shared filters with categorized and uncategorized columns', () => {

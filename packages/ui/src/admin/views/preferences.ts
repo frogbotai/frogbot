@@ -1,10 +1,6 @@
 import type { ColumnPreference, ServerFunctionClient } from 'payload';
 import { transformColumnsToPreferences } from 'payload/shared';
 
-export type ViewPreferenceValue = Record<string, unknown> & {
-  columns?: ColumnPreference[];
-};
-
 export type ViewColumnsSource = ColumnPreference[] | string | string[] | undefined;
 
 /** The preference that remembers the view a user last chose for a collection. */
@@ -22,14 +18,6 @@ export function getViewPreferenceKey(collectionSlug: string, viewSlug: string): 
  */
 export function getGroupsPreferenceKey(collectionSlug: string, viewSlug: string): string {
   return `${getViewPreferenceKey(collectionSlug, viewSlug)}:groups`;
-}
-
-export function getViewPreferenceUpdate<T extends ViewPreferenceValue>(
-  collectionSlug: string,
-  viewSlug: string,
-  value: T,
-): [string, T, true] {
-  return [getViewPreferenceKey(collectionSlug, viewSlug), value, true];
 }
 
 export function resolveViewColumnPreferences({

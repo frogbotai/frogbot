@@ -76,7 +76,6 @@ export async function BoardView(input: AdminViewServerProps) {
     defaultSort: board.defaultSort,
     orderField,
     querySort,
-    viewSlug: board.slug,
   });
 
   const groupBy = getBoardGroupBy(selectedGroupBy);
