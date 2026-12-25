@@ -132,14 +132,6 @@ jobs:
               files: 'breadcrumbs.browser.spec.ts',
               grep: '(a new chat label follows the placeholder, generated, and renamed titles)$',
             }
-          - {
-              name: 'title-1',
-              project: 'crm',
-              cache: 'crm',
-              browsers: 'chromium',
-              files: 'cellEdit.browser.spec.ts',
-              grep: '(the title opens the record, its pencil renames, and Space opens the panel|signs in to the admin)$',
-            }
     name: proof (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v5

@@ -430,11 +430,51 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
     const w = window as unknown as { zz: string[] };
     w.zz = [];
 
+    const at = () => Math.round(performance.timeOrigin + performance.now()) % 1_000_000;
+    const own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+
+    Object.defineProperty(HTMLInputElement.prototype, 'value', {
+      ...own,
+      set(this: HTMLInputElement, next: string) {
+        if (this.getAttribute('aria-label') === 'Chat title') {
+          const stack = (new Error().stack ?? '').replace(/https?:[^ \n]*chunks/g, '').split('\n');
+
+          w.zz.push(
+            `${at()} SET ${next} | was ${own.get!.call(this)} | ${stack.slice(1, 12).join(' < ')}`,
+          );
+        }
+
+        own.set!.call(this, next);
+      },
+    });
+
+    let last = '';
+
+    setInterval(() => {
+      const el = document.querySelector<HTMLInputElement>('input[aria-label="Chat title"]');
+      if (!el) return;
+
+      const key = Object.keys(el).find((name) => name.startsWith('__reactProps'));
+      const props = key ? (el as unknown as Record<string, { value?: string }>)[key] : undefined;
+      const tracker = (el as unknown as { _valueTracker?: { getValue: () => string } })
+        ._valueTracker;
+
+      const line = `dom=${own.get!.call(el)} props=${props?.value} tracker=${tracker?.getValue()}`;
+
+      if (line === last) return;
+      last = line;
+      w.zz.push(`${at()} ${line}`);
+    }, 4);
+
     for (const type of [
       'focusin',
       'focusout',
       'select',
       'input',
+      'change',
+      'beforeinput',
+      'compositionstart',
+      'compositionend',
       'pointerdown',
       'pointerup',
       'click',
@@ -444,6 +484,7 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
         type,
         (e) => {
           const el = e.target as HTMLInputElement;
+
           w.zz.push(
             `${Date.now() % 1_000_000} ${type} ${el.tagName} ${(el.getAttribute?.('aria-label') ?? el.textContent ?? '').slice(0, 24)} ${el.value ?? ''}`,
           );
@@ -523,8 +564,9 @@ test('a new chat label follows the placeholder, generated, and renamed titles', 
     .toBeVisible()
     .catch(async (error) => {
       const events = await page.evaluate(() =>
-        (window as unknown as { zz: string[] }).zz.slice(-45),
+        (window as unknown as { zz: string[] }).zz.slice(-80),
       );
+
       console.log(`DIAG\n${diag.slice(-24).join('\n')}\n--\n${events.join('\n')}\nEND`);
       throw error;
     });
