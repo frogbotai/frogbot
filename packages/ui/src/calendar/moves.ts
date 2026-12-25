@@ -34,8 +34,12 @@ export function resolveCalendarDrop(
   return point && data?.slotAt ? data.slotAt(point.x, point.y) : null;
 }
 
-export function sameInstant(a: string, b: string): boolean {
-  return Date.parse(a) === Date.parse(b);
+/** Whether a range is the one the event already has; an event without an end ends at its start. */
+export function sameRange(range: { end: string; start: string }, event: CalendarEvent): boolean {
+  return (
+    Date.parse(range.start) === Date.parse(event.start) &&
+    Date.parse(range.end) === Date.parse(event.end ?? event.start)
+  );
 }
 
 export function moveCalendarEvent<T extends CalendarEvent>(

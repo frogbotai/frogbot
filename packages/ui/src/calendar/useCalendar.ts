@@ -26,7 +26,7 @@ import {
   moveCalendarEvent,
   resizeCalendarEvent,
   resolveCalendarDrop,
-  sameInstant,
+  sameRange,
 } from './moves.js';
 import { cancelDrag, useLivePointer, useSnapKeys } from './useGesture.js';
 
@@ -169,8 +169,7 @@ export function useCalendar<T extends CalendarEvent>({
   const { overrides, run } = usePendingOverrides<T, { end: string; start: string }>({
     getId: (event) => event.id,
     items: events,
-    matches: (event, value) =>
-      sameInstant(event.start, value.start) && sameInstant(event.end ?? event.start, value.end),
+    matches: (event, value) => sameRange(value, event),
   });
 
   const displayedEvents = events.map((event) => {
@@ -280,6 +279,8 @@ export function useCalendar<T extends CalendarEvent>({
     change: CalendarChange<T>,
     handler: ((change: CalendarChange<T>) => Promise<void> | void) | undefined,
   ) => {
+    if (sameRange(change, change.event)) return;
+
     await run(change.event.id, { end: change.end, start: change.start }, () => handler?.(change));
   };
 
@@ -328,13 +329,6 @@ export function useCalendar<T extends CalendarEvent>({
       return;
     }
 
-    if (
-      sameInstant(change.start, change.event.start) &&
-      sameInstant(change.end, change.event.end ?? change.event.start)
-    ) {
-      return;
-    }
-
     await commit(change, onResize);
   };
 
@@ -365,13 +359,6 @@ export function useCalendar<T extends CalendarEvent>({
       snap: step,
       timeZone: range.timeZone,
     });
-
-    if (
-      sameInstant(change.start, event.start) &&
-      sameInstant(change.end, event.end ?? event.start)
-    ) {
-      return;
-    }
 
     await commit(change, onResize);
   };
