@@ -1,46 +1,27 @@
 @layer frogbot {
   .fb-skill-tool__preview {
-    display: flex;
     min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
     gap: 0.5rem;
   }
 
-  .fb-skill-tool__text {
+  .fb-skill-tool__preview .fb-read-more__text {
     width: 100%;
     min-width: 0;
-    color: var(--color-text);
-    font-size: var(--fb-text-sm);
-    line-height: var(--fb-text-sm--line-height);
+    white-space: normal;
   }
 
-  .fb-skill-tool__text > :first-child {
+  .fb-skill-tool__preview .fb-read-more__text > :first-child {
     margin-top: 0;
   }
 
-  .fb-skill-tool__text--collapsed {
+  /* Cut by height: a line clamp doesn't count tables or code blocks. */
+  .fb-skill-tool__preview .fb-read-more__text--clamped {
+    display: block;
     max-height: 10rem;
-    overflow: hidden;
   }
 
-  .fb-skill-tool__text--cut {
+  .fb-skill-tool__preview .fb-read-more__text--clamped:not(:only-child) {
     mask-image: linear-gradient(to bottom, #000 60%, transparent);
-  }
-
-  .fb-skill-tool__toggle {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    font: inherit;
-    font-size: var(--fb-text-sm);
-    font-weight: 500;
-  }
-
-  .fb-skill-tool__toggle:hover {
-    color: var(--color-text);
   }
 
   .fb-skill-tool__note {

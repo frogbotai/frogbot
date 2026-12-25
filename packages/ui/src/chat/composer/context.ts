@@ -2,8 +2,10 @@
 
 import { createContext, type ReactNode, type RefObject, use } from 'react';
 
+import type { ComposerAttachment } from '../attachments.js';
 import type { TranscriptionUpdate } from '../dictation.js';
 import type { ComposerHistory } from './history.js';
+import type { ComposerPrompt } from './prompt.js';
 
 /** A `/` command. Picking one without `arguments` runs it; with `arguments`, `/id rest` runs it on send. */
 export interface ComposerCommand {
@@ -16,6 +18,22 @@ export interface ComposerCommand {
   queue?: boolean;
   execute: (input: string) => void | Promise<void>;
 }
+
+/** A prompt about to be sent, with the attachments that go with it. */
+export type ComposerSubmission = ComposerPrompt & { attachments: readonly ComposerAttachment[] };
+
+/**
+ * A send held back while a turn runs. A message's `keys` name the attachment cards the composer
+ * keeps, hidden, until the entry is sent, edited back or removed.
+ */
+export type ComposerQueued =
+  | {
+      kind: 'message';
+      prompt: ComposerPrompt;
+      attachments: ComposerAttachment[];
+      keys: number[];
+    }
+  | { kind: 'command'; command: ComposerCommand; input: string; text: string };
 
 /** One result an `@` mention source offers. */
 export interface MentionItem {

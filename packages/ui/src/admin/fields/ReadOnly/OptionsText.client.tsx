@@ -1,5 +1,7 @@
 'use client';
 
+import '../OptionPills/index.css';
+
 import { useTranslation } from '@payloadcms/ui';
 import type { ClientField, Option } from 'payload';
 
