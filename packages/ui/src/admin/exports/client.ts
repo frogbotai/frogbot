@@ -26,7 +26,8 @@ export {
 } from '../elements/SignInButtons/index.client.js';
 export { StepNavReset, type StepNavResetProps } from '../elements/StepNavReset/index.client.js';
 export { type ViewTab, ViewTabs, type ViewTabsProps } from '../elements/ViewTabs/index.client.js';
-export { AICell, AIField } from '../fields/AI/index.client.js';
+export { AICell } from '../fields/AI/Cell.client.js';
+export { AIField } from '../fields/AI/index.client.js';
 export { AvatarField } from '../fields/Avatar/index.client.js';
 export { BarcodeCell } from '../fields/Barcode/index.client.js';
 export { ChannelCell, type ChannelCellProps } from '../fields/Channel/index.client.js';
