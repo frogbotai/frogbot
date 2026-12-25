@@ -1,3 +1,5 @@
+import type { Where } from 'payload';
+
 import type { Access, CollectionAccess } from '../../collections/config/types.js';
 import type { CollectionConfig } from '../../collections/config/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -8,6 +10,9 @@ import { messageText } from '../messageText.js';
 import { type RunPart, summarizeRuns, summaryTools } from '../turn/summaries.js';
 
 export const MESSAGE_USAGE_CONTEXT_KEY = 'frogbotMessageUsage';
+
+/** Matches the messages that are part of the chat, leaving out the ones still queued to send. */
+export const SENT_MESSAGES: Where = { status: { not_equals: 'queued' } };
 
 export type StoredMessageUsage = Record<string, unknown> & {
   inputTokens?: number;

@@ -7,7 +7,7 @@ import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { StoredMessageUsage } from '../collections/messages.js';
-import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY } from '../collections/messages.js';
+import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY, SENT_MESSAGES } from '../collections/messages.js';
 import { messagesToUIMessages, type PersistedMessage } from '../messagesToUIMessages.js';
 import { messageText } from '../messageText.js';
 import { validateChatMessages } from '../validateMessages.js';
@@ -131,7 +131,7 @@ export async function findTurnMessage({
 
   const result = await req.frogbot.find({
     collection: chat.messagesSlug,
-    where: { and: [{ chat: { equals: chatId } }, { status: { not_equals: 'queued' } }] },
+    where: { and: [{ chat: { equals: chatId } }, SENT_MESSAGES] },
     sort: ['-createdAt', '-id'],
     limit: 1,
     depth: 0,
@@ -144,6 +144,29 @@ export async function findTurnMessage({
   return message?.role === 'assistant' ? message : undefined;
 }
 
+/** A chat's messages, oldest first, without the ones still queued to send. */
+export async function findSentMessages({
+  req,
+  chatId,
+  overrideAccess,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  overrideAccess: boolean;
+}): Promise<TurnMessageDocument[]> {
+  const { docs } = await req.frogbot.find({
+    collection: messagesConfig(req).messagesSlug,
+    where: { and: [{ chat: { equals: chatId } }, SENT_MESSAGES] },
+    sort: ['createdAt', 'id'],
+    pagination: false,
+    depth: 0,
+    req,
+    overrideAccess,
+  });
+
+  return docs as TurnMessageDocument[];
+}
+
 export async function loadChatHistory({
   req,
   chatId,
@@ -153,22 +176,9 @@ export async function loadChatHistory({
   chatId: DocID;
   tools: unknown;
 }): Promise<UIMessage[]> {
-  const chat = messagesConfig(req);
+  const history = await findSentMessages({ req, chatId, overrideAccess: true });
 
-  const history = await req.frogbot.find({
-    collection: chat.messagesSlug,
-    where: { and: [{ chat: { equals: chatId } }, { status: { not_equals: 'queued' } }] },
-    sort: ['createdAt', 'id'],
-    pagination: false,
-    depth: 0,
-    req,
-    overrideAccess: true,
-  });
-
-  return validateChatMessages(
-    messagesToUIMessages((history.docs as TurnMessageDocument[]).map(withUsage)),
-    toolSet(tools),
-  );
+  return validateChatMessages(messagesToUIMessages(history.map(withUsage)), toolSet(tools));
 }
 
 function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage {

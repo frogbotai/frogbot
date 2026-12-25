@@ -8,7 +8,8 @@ import type { ModelId } from '../ai/types.js';
 import type { DocID } from '../collections/config/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { firstUserText, type TextMessage } from './firstUserText.js';
-import { messagesToUIMessages, type PersistedMessage } from './messagesToUIMessages.js';
+import { messagesToUIMessages } from './messagesToUIMessages.js';
+import { findSentMessages } from './turn/messages.js';
 
 type SuggestChatTitleProps = {
   req: FrogBotRequest;
@@ -50,21 +51,12 @@ export async function suggestChatTitleForChat({
     return undefined;
   }
 
-  const messages = await req.frogbot.find({
-    collection: config.messagesSlug,
-    where: { and: [{ chat: { equals: chatId } }, { status: { not_equals: 'queued' } }] },
-    sort: ['createdAt', 'id'],
-    pagination: false,
-    depth: 0,
-    req,
-    overrideAccess: false,
-  });
-
+  const messages = await findSentMessages({ req, chatId, overrideAccess: false });
   const agent = getAgent({ req, slug: chat.agent ?? undefined });
   try {
     return await suggestChatTitle({
       req,
-      history: messagesToUIMessages(messages.docs as PersistedMessage[]),
+      history: messagesToUIMessages(messages),
       mainModel: resolveModel(agent.config.model.default, req.frogbot.config.ai!),
     });
   } catch (error) {

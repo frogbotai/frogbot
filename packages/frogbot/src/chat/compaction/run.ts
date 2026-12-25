@@ -23,6 +23,7 @@ import type { FrogBotRequest } from '../../types/request.js';
 import { toAgentModelMessages } from '../../uploads/toAgentModelMessages.js';
 import { toModelInput } from '../../uploads/toModelInput.js';
 import type { ToolFileCache } from '../../uploads/toolFiles.js';
+import { SENT_MESSAGES } from '../collections/messages.js';
 import { messagesConfig, type TurnMessageDocument } from '../turn/messages.js';
 import { compactionCeiling } from './ceiling.js';
 import { checkpointMessage } from './checkpoint.js';
@@ -463,7 +464,7 @@ async function newestMeasuredReply(run: CompactionRun): Promise<TurnMessageDocum
       and: [
         { chat: { equals: run.chatId } },
         { role: { equals: 'assistant' } },
-        { status: { not_equals: 'queued' } },
+        SENT_MESSAGES,
         { 'usage.lastStepInputTokens': { exists: true } },
       ],
     },

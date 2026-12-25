@@ -8,6 +8,7 @@ import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { ChannelChatAccess } from './channelAccess.js';
 import type { ChatKind } from './collections/chats.js';
+import { SENT_MESSAGES } from './collections/messages.js';
 import type { ChatDocument } from './findChat.js';
 import { findWritableChat } from './findChat.js';
 import { placeholderChatTitle } from './title.js';
@@ -269,7 +270,7 @@ async function persistIncoming({
             and: [
               { chat: { equals: chatId } },
               { createdAt: { greater_than: existing.createdAt } },
-              { status: { not_equals: 'queued' } },
+              SENT_MESSAGES,
             ],
           },
           req,
