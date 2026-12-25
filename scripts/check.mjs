@@ -341,14 +341,12 @@ function bin(tool) {
   return path.join(ROOT, 'node_modules', '.bin', tool);
 }
 
+function cacheArgs(file) {
+  return ['--cache', '--cache-strategy', 'content', '--cache-location', path.join(TMP, file)];
+}
+
 async function prettier(log) {
-  const result = await run(log, bin('prettier'), [
-    '--check',
-    '--cache',
-    '--cache-location',
-    path.join(TMP, '.prettiercache'),
-    '.',
-  ]);
+  const result = await run(log, bin('prettier'), ['--check', ...cacheArgs('.prettiercache'), '.']);
 
   const found = prettierLines(result.output);
 
@@ -365,9 +363,9 @@ async function eslint(log) {
     '--max-warnings=0',
     '--format',
     'json',
-    '--cache',
-    '--cache-location',
-    path.join(TMP, '.eslintcache'),
+    '--concurrency',
+    'auto',
+    ...cacheArgs('.eslintcache'),
   ]);
 
   return eslintResult(result);
@@ -572,34 +570,29 @@ export async function runChecks({ checks, heavy, run }) {
 async function runAll(log, { checks, full }) {
   const packages = workspacePackages(log);
   const changed = changedPackages({ files: changedFiles(log), packages });
-  const [built, ...stages] = await Promise.all([
-    build(log, { packages, changed }),
-    prettier(log),
-    eslint(log),
-  ]);
+  const afterBuild = async () => {
+    const built = await build(log, { packages, changed });
 
-  const generated = built.ok ? await importMaps(log) : built;
+    if (!built.ok) return [built];
 
-  if (!generated.ok) {
-    return {
-      ok: false,
-      groups: [...stages, generated].flatMap(({ groups }) => groups),
-      summary: [],
-    };
-  }
+    const types = full ? await typecheckAll(log) : await typecheckChanged(log, changed);
 
-  stages.push(full ? await typecheckAll(log) : await typecheckChanged(log, changed));
+    const results = await runChecks({
+      checks,
+      heavy: heavyChecks(),
+      run: (name) => check(log, { name, args: [] }),
+    });
 
-  const results = await runChecks({
-    checks,
-    heavy: heavyChecks(),
-    run: (name) => check(log, { name, args: [] }),
-  });
+    return [types, ...results, { ok: true, groups: [], summary: `${checks.length} checks` }];
+  };
+
+  const [format, lint, results] = await Promise.all([prettier(log), eslint(log), afterBuild()]);
+  const stages = [format, lint, ...results];
 
   return {
-    ok: [...stages, ...results].every(({ ok }) => ok),
-    groups: [...stages, ...results].flatMap(({ groups }) => groups),
-    summary: [...stages.map(({ summary }) => summary), `${checks.length} checks`],
+    ok: stages.every(({ ok }) => ok),
+    groups: stages.flatMap(({ groups }) => groups),
+    summary: stages.map(({ summary }) => summary),
   };
 }
 
