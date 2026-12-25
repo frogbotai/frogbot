@@ -8,7 +8,6 @@ import type { AgentModelMessagesProps } from '../modelInput/toAgentModelMessages
 import { toAgentModelMessages } from '../modelInput/toAgentModelMessages.js';
 import { checkpointMessage } from './checkpoint.js';
 import type { CompactedHistory } from './split.js';
-import { lastIndex } from './split.js';
 
 export type CompactionPartData = {
   status: 'running' | 'completed' | 'failed';
@@ -107,24 +106,17 @@ export async function toCompactedModelMessages(props: AgentModelMessagesProps) {
 export function latestCompaction(
   messages: readonly UIMessage[],
 ): { index: number; part: CompactionPart } | undefined {
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index];
+  const index = messages.findLastIndex(
+    ({ role, parts }) => role === 'assistant' && parts.some(isSummary),
+  );
 
-    if (message.role !== 'assistant') continue;
+  const part = messages[index]?.parts.findLast(isSummary);
 
-    const found = lastIndex(
-      message.parts,
-      (candidate) =>
-        isCompactionPart(candidate) &&
-        candidate.data.status === 'completed' &&
-        typeof candidate.data.summary === 'string' &&
-        candidate.data.summary.length > 0,
-    );
+  return part && { index, part };
+}
 
-    if (found >= 0) return { index, part: message.parts[found] as CompactionPart };
-  }
-
-  return undefined;
+function isSummary(part: UIPart): part is CompactionPart {
+  return isCompactionPart(part) && part.data.status === 'completed' && !!part.data.summary;
 }
 
 function onlyCompaction(message: UIMessage): boolean {

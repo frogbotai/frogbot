@@ -32,7 +32,7 @@ import type { CompactionPartData } from './history.js';
 import { beforeLatestCompaction, compactedHistory, replayHistory } from './history.js';
 import { isOverflowError } from './overflow.js';
 import type { CompactedHistory } from './split.js';
-import { lastIndex, splitHistory } from './split.js';
+import { splitHistory } from './split.js';
 import type { CompactionEvent } from './stream.js';
 import { summarize } from './summarize.js';
 import { contextWindow } from './window.js';
@@ -445,7 +445,7 @@ async function estimate({
   }
 
   const message = run.history.messages[index];
-  const lastStep = lastIndex(message.parts, (part) => part.type === 'step-start');
+  const lastStep = message.parts.findLastIndex(({ type }) => type === 'step-start');
 
   return (
     tokens +
