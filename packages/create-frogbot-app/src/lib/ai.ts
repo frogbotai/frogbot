@@ -39,7 +39,7 @@ export const AI_PROVIDERS: Record<
     keyEnv: 'ANTHROPIC_API_KEY',
     env: [],
     config:
-      "{\n  defaultModel: 'anthropic/claude-haiku-4-5',\n  providers: { anthropic: true },\n}",
+      "{\n  defaultModel: 'anthropic/claude-haiku-5-5',\n  providers: { anthropic: true },\n}",
   },
   google: {
     label: 'Google Gemini',
@@ -53,7 +53,7 @@ export const AI_PROVIDERS: Record<
     keyEnv: 'AWS_BEARER_TOKEN_BEDROCK',
     env: ['AWS_REGION=us-east-1'],
     config:
-      "{\n  defaultModel: 'bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0',\n  providers: { bedrock: { region: process.env.AWS_REGION || 'us-east-1' } },\n}",
+      "{\n  defaultModel: 'bedrock/global.anthropic.claude-haiku-5-5',\n  providers: { bedrock: { region: process.env.AWS_REGION || 'us-east-1' } },\n}",
   },
   zen: {
     label: 'OpenCode Zen',

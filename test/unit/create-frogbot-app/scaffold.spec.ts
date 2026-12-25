@@ -301,7 +301,7 @@ export default buildConfig({
 
     const kept = readConfig(withAI);
 
-    expect(kept).toContain("defaultModel: 'anthropic/claude-haiku-4-5'");
+    expect(kept).toContain("defaultModel: 'anthropic/claude-haiku-5-5'");
     expect(kept).toContain('agents: [general(), writer]');
     expect(kept).toContain(
       "plugins: [seoPlugin({ collections: ['posts'] }), aiPolicyPlugin(), dojo()]",
@@ -732,6 +732,15 @@ describe('gateway scaffold output', () => {
     expect(config).toContain('roles,');
     expect(readPackage(dest).dependencies).toHaveProperty('@frogbotai/plugin-api-keys');
   });
+
+  it.each(Object.entries(getTemplate('gateway').ai!.defaultModels))(
+    'lists the model it starts on with %s',
+    (provider, model) => {
+      const config = readConfig(templatePath('gateway'));
+
+      expect(config).toContain(`'${model.replace(`${provider}/`, '')}'`);
+    },
+  );
 
   it('refuses to scaffold without AI', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'create-frogbot-app-scaffold-'));
