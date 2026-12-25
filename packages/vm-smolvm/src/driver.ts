@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { posix } from 'node:path';
 
 import { frogbotError } from 'frogbot';
 import type { VMDriver, VMExec, VMExecExit, VMExecRead } from 'frogbot/vm';
@@ -30,18 +31,20 @@ export type SmolvmDriverOptions = {
 
 function exitOf(
   session: SmolvmExecSession,
-  { killed, timed }: { killed: boolean; timed: boolean },
+  { killed, timedOut }: { killed: boolean; timedOut: boolean },
 ): VMExecExit {
   if (killed) return { code: session.exitCode ?? KILLED_CODE, reason: 'killed' };
   if (session.exitCode === undefined) return { code: -1, reason: 'error' };
-  if (timed && session.exitCode === TIMEOUT_CODE) return { code: TIMEOUT_CODE, reason: 'timeout' };
+  if (timedOut && session.exitCode === TIMEOUT_CODE) {
+    return { code: TIMEOUT_CODE, reason: 'timeout' };
+  }
 
   return { code: session.exitCode };
 }
 
 function readOf(
   session: SmolvmExecSession,
-  flags: { killed: boolean; timed: boolean },
+  flags: { killed: boolean; timedOut: boolean },
 ): VMExecRead {
   return {
     chunks: session.output.map(({ data, offset, stream }) => ({
@@ -62,11 +65,18 @@ function notFound(execId: string): never {
   );
 }
 
-function smolvmExec(client: SmolvmMachineClient): VMExec {
+function smolvmExec(client: SmolvmMachineClient, workdir: string): VMExec {
   const killed = new Set<string>();
-  const timed = new Set<string>();
+  const deadlines = new Map<string, number>();
   const named = new Map<string, string>();
-  const flags = (execId: string) => ({ killed: killed.has(execId), timed: timed.has(execId) });
+
+  function flagsOf(execId: string, { done }: SmolvmExecSession) {
+    const timedOut = performance.now() >= (deadlines.get(execId) ?? Infinity);
+
+    if (done && !timedOut) deadlines.set(execId, Infinity);
+
+    return { killed: killed.has(execId), timedOut };
+  }
 
   function idOf(execId: string): string {
     const id = smolvmId(execId);
@@ -78,18 +88,21 @@ function smolvmExec(client: SmolvmMachineClient): VMExec {
 
   return {
     async start({ command, cwd, env, execId, stdin, timeoutMs, tty }) {
-      if (timeoutMs !== undefined) timed.add(execId);
+      const timeoutSeconds =
+        timeoutMs === undefined ? undefined : Math.max(1, Math.ceil(timeoutMs / 1_000));
+
+      if (timeoutSeconds !== undefined && !deadlines.has(execId)) {
+        deadlines.set(execId, performance.now() + timeoutSeconds * 1_000);
+      }
 
       try {
         await client.execs.start({
           execId: idOf(execId),
           command,
           autoStart: false,
-          ...(cwd ? { cwd } : {}),
+          cwd: posix.resolve('/', workdir, cwd ?? '.'),
           ...(env ? { env } : {}),
-          ...(timeoutMs === undefined
-            ? {}
-            : { timeoutSeconds: Math.max(1, Math.ceil(timeoutMs / 1_000)) }),
+          ...(timeoutSeconds === undefined ? {} : { timeoutSeconds }),
           ...(stdin ? { interactive: true } : {}),
           ...(tty ? { tty: true, cols: tty.cols, rows: tty.rows } : {}),
         });
@@ -111,7 +124,7 @@ function smolvmExec(client: SmolvmMachineClient): VMExec {
           ...(signal ? { signal } : {}),
         });
 
-        return readOf(session, flags(execId));
+        return readOf(session, flagsOf(execId, session));
       } catch (error) {
         if (!isSmolvmError(error, 404)) throw error;
         if (killed.has(execId)) {
@@ -163,7 +176,7 @@ export function smolvmDriver(
 
   return {
     cwd,
-    exec: smolvmExec(client),
+    exec: smolvmExec(client, cwd),
     files: smolvmFiles(client, cwd),
     ...(options.endpoint ? { endpoint: options.endpoint } : {}),
     close: () => Promise.resolve(),
