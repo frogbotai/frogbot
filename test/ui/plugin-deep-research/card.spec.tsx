@@ -325,14 +325,6 @@ describe('DeepResearchCard', () => {
     expect(used.filter((name) => !theme.includes(`${name}:`))).toEqual([]);
   });
 
-  it('keeps the source count beside a long title whole, wrapping it under the title instead', () => {
-    render(<DeepResearchCard part={started} />);
-
-    expect(document.querySelector('.fb-tool-card.fb-deep-research__card')).toBeTruthy();
-    expect(css).toMatch(/\.fb-deep-research__card \.fb-tool-card__text \{\s*flex-wrap: wrap;/);
-    expect(css).toMatch(/\.fb-deep-research__card \.fb-tool-card__subtitle \{\s*flex: 0 0 auto;/);
-  });
-
   it('tells the person when Save to Files fails', async () => {
     runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
 

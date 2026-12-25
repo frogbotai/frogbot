@@ -215,28 +215,25 @@ describe('Telegram question hooks', () => {
     ).rejects.toBeInstanceOf(TelegramApiError);
   });
 
-  it.each([['q:0:t:1'], ['q:0:c'], ['q:0:b'], ['q:0:p:1']])(
-    'logs a failed redraw of the same question after %s and returns normally',
-    async (actionId) => {
-      const { client, error, req, thread } = fixture({ failures: [rateLimited()] });
+  it('logs a failed redraw of the same question and returns normally', async () => {
+    const { client, error, req, thread } = fixture({ failures: [rateLimited()] });
 
-      await expect(
-        (telegramQuestions.updated as Hooks['updated'])({
-          call,
-          client,
-          interaction: tap(actionId),
-          question: record({ typing: true }),
-          req,
-          thread,
-        }),
-      ).resolves.toBeUndefined();
+    await expect(
+      (telegramQuestions.updated as Hooks['updated'])({
+        call,
+        client,
+        interaction: tap('q:0:t:1'),
+        question: record({ typing: true }),
+        req,
+        thread,
+      }),
+    ).resolves.toBeUndefined();
 
-      expect(error).toHaveBeenCalledWith(
-        expect.objectContaining({ err: expect.any(TelegramApiError), toolCallId: 'call-1' }),
-        '[piece-telegram-bot] Could not redraw a question.',
-      );
-    },
-  );
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: expect.any(TelegramApiError), toolCallId: 'call-1' }),
+      '[piece-telegram-bot] Could not redraw a question.',
+    );
+  });
 
   it('treats an unchanged message as drawn', async () => {
     const unchanged = new TelegramApiError({

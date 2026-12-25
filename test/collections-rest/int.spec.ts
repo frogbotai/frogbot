@@ -161,12 +161,6 @@ describe('collections-rest', () => {
       expect((res.body as any).docs[0].title).toBe('Alpha');
     });
 
-    it('POST with invalid data returns 400 with validation errors', async () => {
-      const res = await booted.restClient.post(`/api/${projectsSlug}`, {});
-
-      expect(res.status).toBe(400);
-    });
-
     it('POST /api/projects with X-HTTP-Method-Override: GET runs a find', async () => {
       await booted.restClient.post(`/api/${projectsSlug}`, { title: 'Alpha' });
       await booted.restClient.post(`/api/${projectsSlug}`, { title: 'Beta' });

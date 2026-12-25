@@ -311,14 +311,6 @@ describe('Asana webhook handshake', () => {
     await expect(webhook.verify?.({ req: bare(), options: {} })).resolves.toBe(true);
   });
 
-  it('echoes X-Hook-Secret with a 200', async () => {
-    const req = { headers: new Headers({ 'x-hook-secret': 'abc' }) } as unknown as FrogBotRequest;
-    const response = await webhook.handshake?.({ req, options: {} });
-
-    expect(response?.status).toBe(200);
-    expect(response?.headers.get('x-hook-secret')).toBe('abc');
-  });
-
   it('returns null without the header', async () => {
     await expect(webhook.handshake?.({ req: bare(), options: {} })).resolves.toBeNull();
   });

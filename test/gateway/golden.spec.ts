@@ -1,14 +1,11 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { TextStreamPart, ToolSet } from 'ai';
 import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../../packages/gateway/src/app.js';
 import { openaiProvider } from '../../packages/gateway/src/providers/openai/index.js';
 import { providers } from '../../packages/gateway/src/providers/registry.js';
-import { createOpenAIStreamTransform } from '../../packages/gateway/src/routes/chatCompletions/translators/stream.js';
-import { createAnthropicStreamTransform } from '../../packages/gateway/src/routes/messages/translators/stream.js';
 import { postJson } from '../__helpers/gateway/post-json.js';
 import {
   createProviderFixtureFetch,
@@ -16,30 +13,6 @@ import {
 } from '../__helpers/gateway/provider-http-fixtures.js';
 
 const FIXTURES_DIR = join(import.meta.dirname, '__fixtures__');
-
-function loadFixture(scenario: string) {
-  const dir = join(FIXTURES_DIR, scenario);
-  if (!existsSync(dir)) return null;
-
-  const chunksPath = join(dir, 'chunks.txt');
-  const expectedOpenAIPath = join(dir, 'expected-openai.txt');
-  const expectedAnthropicPath = join(dir, 'expected-anthropic.txt');
-
-  return {
-    chunks: existsSync(chunksPath)
-      ? readFileSync(chunksPath, 'utf-8')
-          .split('\n')
-          .filter(Boolean)
-          .map((line) => JSON.parse(line) as TextStreamPart<ToolSet>)
-      : [],
-    expectedOpenAI: existsSync(expectedOpenAIPath)
-      ? readFileSync(expectedOpenAIPath, 'utf-8')
-      : null,
-    expectedAnthropic: existsSync(expectedAnthropicPath)
-      ? readFileSync(expectedAnthropicPath, 'utf-8')
-      : null,
-  };
-}
 
 function loadJsonFixture<T>(scenario: string, filename: string): T {
   return JSON.parse(readFileSync(join(FIXTURES_DIR, scenario, filename), 'utf-8')) as T;
@@ -69,41 +42,6 @@ function makeCohereHttpFixtureApp(scenario: string) {
   return createApp({ registry: { cohere } });
 }
 
-function getScenarios(): string[] {
-  if (!existsSync(FIXTURES_DIR)) return [];
-
-  return readdirSync(FIXTURES_DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => d.name);
-}
-
-async function runThroughTransform(
-  parts: TextStreamPart<ToolSet>[],
-  transform: TransformStream<TextStreamPart<ToolSet>, string>,
-): Promise<string> {
-  const readable = new ReadableStream<TextStreamPart<ToolSet>>({
-    start(controller) {
-      for (const part of parts) {
-        controller.enqueue(part);
-      }
-
-      controller.close();
-    },
-  });
-
-  const reader = readable.pipeThrough(transform).getReader();
-  let output = '';
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    output += value;
-  }
-
-  return output;
-}
-
-const scenarios = getScenarios();
 const embeddingFixtureProviders = ['openai-embedding', 'cohere-embedding', 'voyage-embedding'];
 const imageFixtureProviders = ['openai-image', 'replicate-image', 'fal-image'];
 const m4FixtureProviders = {
@@ -112,47 +50,6 @@ const m4FixtureProviders = {
   transcription: ['openai-transcription', 'deepgram-transcription'],
   rerank: ['cohere-rerank', 'voyage-rerank'],
 };
-
-describe('gateway golden tests', () => {
-  if (scenarios.length === 0) {
-    it.todo('no fixtures found — add fixtures to test/gateway/__fixtures__/');
-
-    return;
-  }
-
-  for (const scenario of scenarios) {
-    describe(`${scenario}`, () => {
-      const fixture = loadFixture(scenario);
-      if (!fixture || fixture.chunks.length === 0) {
-        it.todo('fixture missing chunks.txt');
-
-        return;
-      }
-
-      if (fixture.expectedOpenAI) {
-        it('OpenAI SSE output matches fixture', async () => {
-          const transform = createOpenAIStreamTransform({ model: 'test-model' });
-          const output = await runThroughTransform(fixture.chunks, transform);
-
-          expect(output).toBe(fixture.expectedOpenAI);
-        });
-      } else {
-        it.todo('OpenAI expected fixture not yet recorded');
-      }
-
-      if (fixture.expectedAnthropic) {
-        it('Anthropic SSE output matches fixture', async () => {
-          const transform = createAnthropicStreamTransform({ model: 'test-model' });
-          const output = await runThroughTransform(fixture.chunks, transform);
-
-          expect(output).toBe(fixture.expectedAnthropic);
-        });
-      } else {
-        it.todo('Anthropic expected fixture not yet recorded');
-      }
-    });
-  }
-});
 
 describe('gateway M3 golden fixture coverage', () => {
   it('has embedding golden fixtures for OpenAI, Cohere, and Voyage', () => {

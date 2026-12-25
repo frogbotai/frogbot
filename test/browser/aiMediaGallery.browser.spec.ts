@@ -182,23 +182,6 @@ async function openGallery(page: Page) {
   }).toPass({ timeout: 15_000 });
 }
 
-async function shoot(page: Page, name: string) {
-  for (const theme of ['light', 'dark'] as const) {
-    await page.evaluate(
-      (value) => document.documentElement.setAttribute('data-theme', value),
-      theme,
-    );
-
-    for (const width of [1280, 375]) {
-      await page.setViewportSize({ width, height: 800 });
-      await page.screenshot({ path: test.info().outputPath(`${name}-${width}-${theme}.png`) });
-    }
-  }
-
-  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
-  await page.setViewportSize({ width: 1280, height: 720 });
-}
-
 function choiceSent(): unknown {
   for (const request of chat.requests) {
     for (const message of request.messages) {
@@ -234,7 +217,6 @@ test('compares two candidates beside the chat, survives a reload, takes the seco
   await gallery.getByRole('button', { name: 'Compare' }).click();
   await expect(gallery.locator('.fb-media-gallery__tile')).toHaveCount(2);
   await expect(gallery.locator('img').first()).toHaveJSProperty('complete', true);
-  await shoot(page, 'gallery-compare');
 
   await page.reload();
 
@@ -250,8 +232,6 @@ test('compares two candidates beside the chat, survives a reload, takes the seco
   const chosen = page.locator('.fb-choose-media[data-state="chosen"]');
 
   await expect(chosen.getByRole('heading')).toHaveText('Chose option 2');
-  await chosen.scrollIntoViewIfNeeded();
-  await shoot(page, 'chosen');
   await expect(page.getByRole('button', { name: /^Use (this|option)/ })).toHaveCount(0);
 
   expect(imageCalls).toBe(1);
@@ -285,7 +265,6 @@ test('with an unsaved editor open, the gallery leaves the panel alone, and Use t
   await expect(choice).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.fb-media-gallery')).toHaveCount(0);
   await expect(title).toHaveValue('Launch post, unsaved');
-  await shoot(page, 'choose-card');
 
   await choice.getByRole('button', { name: 'Use option 2' }).click();
   await expect(page.getByText('Using the second one.')).toBeVisible({ timeout: 30_000 });

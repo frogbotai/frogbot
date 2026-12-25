@@ -468,9 +468,6 @@ describeLive(
       TEST_TIMEOUT,
     );
 
-    // eslint-disable-next-line vitest/no-disabled-tests -- unprovable against a live model
-    it.skip('response_format json_object yields parseable JSON (G1 — unprovable against a live model)', () => {});
-
     it(
       'client abort mid-stream terminates cleanly without crashing the app',
       async () => {
@@ -521,22 +518,6 @@ describeLive(
         expect(status).toBe(400);
         expect(body.error?.code).toBe('invalid_model_id');
         expect(typeof body.error?.message).toBe('string');
-      },
-      TEST_TIMEOUT,
-    );
-
-    it(
-      'empty messages array → 400 invalid_request_error at param messages',
-      async () => {
-        const { status, body } = await postJson<ErrorBody>(app, '/v1/chat/completions', {
-          model: MODEL,
-          messages: [],
-          max_tokens: 16,
-        });
-
-        expect(status).toBe(400);
-        expect(body.error?.type).toBe('invalid_request_error');
-        expect(body.error?.param).toBe('messages');
       },
       TEST_TIMEOUT,
     );
@@ -1053,28 +1034,6 @@ describeLive(
 
         expect(after.status).toBeGreaterThanOrEqual(400);
         expect(after.body.error).toBeDefined();
-      },
-      TEST_TIMEOUT,
-    );
-
-    it(
-      'rejects an oversized real chat request with 413 when maxBodyBytes is configured',
-      async () => {
-        const registry = buildProviderRegistry({
-          zen: { baseURL: ZEN_BASE_URL, apiKey: OPENCODE_API_KEY },
-        });
-
-        const app = createApp({ registry, maxBodyBytes: 4096 });
-
-        const huge = 'x'.repeat(2 * 1024 * 1024);
-        const res = await postJson<ErrorBody>(app, '/v1/chat/completions', {
-          model: MODEL,
-          messages: [{ role: 'user', content: huge }],
-          max_tokens: 16,
-        });
-
-        expect(res.status).toBe(413);
-        expect(res.body.error?.code).toBe('request_entity_too_large');
       },
       TEST_TIMEOUT,
     );

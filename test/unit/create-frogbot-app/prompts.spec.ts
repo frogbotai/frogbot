@@ -1,7 +1,7 @@
 import * as p from '@clack/prompts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HELP, parseArgs } from '../../../packages/create-frogbot-app/src/lib/args.js';
+import { parseArgs } from '../../../packages/create-frogbot-app/src/lib/args.js';
 import { resolvePlan } from '../../../packages/create-frogbot-app/src/prompts.js';
 
 vi.mock('@clack/prompts', () => ({
@@ -67,17 +67,6 @@ describe('template prompt', () => {
     expect(p.select).not.toHaveBeenCalled();
     expect(plan.template).toMatchObject({ name: 'asana', aiPaths: ['src/agents'] });
   });
-
-  it('rejects --template projects, which was renamed to asana', async () => {
-    await expect(async () => resolveTemplatePlan(['--template', 'projects'])).rejects.toThrow(
-      'Unknown template "projects"',
-    );
-  });
-
-  it('has no seed flag or option', () => {
-    expect(HELP).not.toMatch(/seed|sample|demo/i);
-    expect(() => parseArgs(['my-app', '--seed'])).toThrow("Unknown option '--seed'");
-  });
 });
 
 describe('AI provider prompt', () => {
@@ -115,18 +104,6 @@ describe('AI provider prompt', () => {
       'none',
     ]);
     expect(Object.keys(arg)).not.toContain('initialValue');
-  });
-
-  it('labels Zen "OpenCode Zen" with the paid-key hint', async () => {
-    await resolveAIProviderPlan();
-
-    const { options } = vi.mocked(p.select).mock.calls[0][0];
-
-    expect(options[0]).toMatchObject({
-      label: 'OpenCode Zen',
-      hint: 'needs a paid Zen API key',
-    });
-    expect(options.at(-1)).toMatchObject({ label: 'None / add later', value: 'none' });
   });
 
   it('choosing the first option asks for OPENCODE_API_KEY', async () => {

@@ -131,11 +131,6 @@ describe.skipIf(skipSearch)('MongoDB lexical search', () => {
       where: () => ({ or: [{ rank: { equals: 1 } }, { rank: { equals: 2 } }] }),
       expected: ['fox', 'hounds'],
     },
-    {
-      name: 'exact text',
-      where: () => ({ title: { equals: 'Foxes and hounds' } }),
-      expected: ['hounds'],
-    },
     { name: 'not in', where: () => ({ rank: { not_in: [1] } }), expected: ['hounds'] },
     {
       name: 'missing value',

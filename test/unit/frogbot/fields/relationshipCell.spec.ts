@@ -33,7 +33,7 @@ describe('relationship cells', () => {
     });
   });
 
-  it("gives a preview: 'large' upload both the large class and the FieldCell", () => {
+  it("gives a preview: 'large' upload the FieldCell and drops the preview key", () => {
     const field = sanitize({
       name: 'photo',
       type: 'upload',
@@ -43,7 +43,7 @@ describe('relationship cells', () => {
 
     expect(field).not.toHaveProperty('preview');
     expect(field).toMatchObject({
-      admin: { className: 'fb-upload-preview--large', components: { Cell: FIELD_CELL } },
+      admin: { components: { Cell: FIELD_CELL } },
     });
   });
 

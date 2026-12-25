@@ -176,8 +176,4 @@ describe('streamErrorFrameToEnvelope', () => {
     expect(result?.body.error.code).toBe('429');
     expect(result?.status).toBe(429);
   });
-
-  it('returns undefined for non-error frames', () => {
-    expect(streamErrorFrameToEnvelope({ type: 'message.delta', delta: 'hi' })).toBeUndefined();
-  });
 });

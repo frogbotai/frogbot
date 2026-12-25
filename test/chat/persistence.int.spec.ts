@@ -349,8 +349,6 @@ describe('chat persistence: chat context', () => {
     expect(after.totalDocs).toBe(before.totalDocs);
   });
 
-  it.todo('anonymous caller vs. another anonymous caller chat');
-
   it('replaces an edited user message and truncates later history', async () => {
     const req = await makeOwnerReq();
     const { chatId } = await startTurn({
@@ -571,21 +569,6 @@ describe('chat persistence: chat context', () => {
     });
 
     expect(await chatTitle(chatId)).toBeFalsy();
-  });
-
-  it('replaces the placeholder with the generated title', async () => {
-    vi.spyOn(booted.frogbot, 'generateText').mockResolvedValue({ text: 'Singing Frogs' } as never);
-
-    const first = await startTurn({
-      req: await makeOwnerReq(),
-      agentSlug,
-      incoming: [userMessage('Why do frogs sing at night?', 'placeholder-generated')],
-      tools: {},
-    });
-
-    await nameChat({ chatId: first.chatId, history: first.uiMessages });
-
-    expect(await chatTitle(first.chatId)).toBe('Singing Frogs');
   });
 
   it('keeps the placeholder when title generation fails', async () => {

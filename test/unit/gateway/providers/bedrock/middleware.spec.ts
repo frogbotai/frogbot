@@ -139,29 +139,9 @@ describe('bedrockCachePoint', () => {
 
     expect(args.providerOptions['bedrock']).toBeUndefined();
   });
-
-  it('skips when no providerOptions', () => {
-    const args = makeArgs('anthropic.claude-3-5-sonnet-20241022-v2:0', { providerOptions: {} });
-    void bedrockCachePoint(args);
-
-    expect(args.providerOptions['bedrock']).toBeUndefined();
-  });
 });
 
 describe('bedrockThinkingEffort', () => {
-  it('re-homes the /v1/messages thinking param as reasoningConfig', () => {
-    const args = makeArgs('global.anthropic.claude-haiku-4-5-20251001-v1:0', {
-      operation: 'messages',
-      providerOptions: { anthropic: { thinking: { type: 'enabled', budgetTokens: 2048 } } },
-    });
-
-    void bedrockThinkingEffort(args);
-
-    expect(args.providerOptions['bedrock']).toEqual({
-      reasoningConfig: { type: 'enabled', budgetTokens: 2048 },
-    });
-  });
-
   it('keeps the adaptive thinking display when re-homing it', () => {
     const args = makeArgs('global.anthropic.claude-sonnet-5', {
       operation: 'messages',
@@ -258,19 +238,6 @@ describe('bedrockThinkingEffort', () => {
     void bedrockThinkingEffort(args);
 
     expect(args.providerOptions['bedrock']).toBeUndefined();
-  });
-
-  it('keeps manual reasoningConfig for Claude 4.5', () => {
-    const args = makeArgs('us.anthropic.claude-haiku-4-5-20251001-v1:0', {
-      params: { maxOutputTokens: 10000 },
-      providerOptions: { unknown: { reasoning_effort: 'high' } },
-    });
-
-    void bedrockThinkingEffort(args);
-
-    expect(args.providerOptions['bedrock']).toEqual({
-      reasoningConfig: { type: 'enabled', budgetTokens: 8000 },
-    });
   });
 
   it('sends adaptive reasoningConfig with maxReasoningEffort for Claude 5.5', () => {

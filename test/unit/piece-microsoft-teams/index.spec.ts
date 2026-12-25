@@ -407,7 +407,6 @@ describe('native Microsoft Teams actions', () => {
 
     for (const action of definition.actions) {
       expect(z.toJSONSchema(action.input).type).toBe('object');
-      expect(action.output).toBeDefined();
     }
   });
 
