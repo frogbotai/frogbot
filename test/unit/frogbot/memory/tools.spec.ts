@@ -58,14 +58,18 @@ describe('memory tools', () => {
     );
   });
 
-  it('does not treat a marked run copied to another agent as that agent’s own', async () => {
+  it.each([
+    {
+      agent: { ...markMemoryAgentRun({ slug: 'support' }), slug: 'billing' },
+      name: 'a marked run copied to another agent',
+    },
+    { agent: { runId: 'run-1' }, name: 'an unmarked agent without a slug' },
+  ])('does not treat $name as an own run', async ({ agent }) => {
     const req = {
       frogbot: { config: { memory: databaseMemory() } },
     } as unknown as FrogBotRequest;
 
-    const agent = { ...markMemoryAgentRun({ slug: 'support' }), slug: 'billing' };
-
-    const { callArgs } = await memoryRun({ req, agent, overrideAccess: false });
+    const { callArgs } = await memoryRun({ req, agent: agent as never, overrideAccess: false });
 
     expect(callArgs).toEqual({ req, overrideAccess: false });
   });

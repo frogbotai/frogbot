@@ -47,7 +47,7 @@ export function markMemoryAgentRun<T extends MemoryRunSource['agent']>(agent: T)
 }
 
 function isOwnRun(agent: MemoryRunSource['agent']): boolean {
-  return agent[ownRun] === agent.slug;
+  return agent[ownRun] !== undefined && agent[ownRun] === agent.slug;
 }
 
 async function loadChat({
