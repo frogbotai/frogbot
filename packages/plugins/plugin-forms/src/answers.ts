@@ -1,5 +1,6 @@
-import { type FormRule, rulePasses, visibleQuestions } from '@frogbotai/ui/forms/rules';
+import { rulePasses, visibleQuestions } from '@frogbotai/ui/forms/rules';
 
+import { toRules } from './definition.js';
 import type { FormTarget, QuestionField } from './questions.js';
 import type {
   FormDocument,
@@ -34,7 +35,8 @@ function isEmpty(value: unknown): boolean {
   return value === null || value === undefined || value === '';
 }
 
-function unanswered(value: unknown): boolean {
+/** True for no value, an empty string or an empty list. */
+export function unanswered(value: unknown): boolean {
   return isEmpty(value) || (Array.isArray(value) && value.length === 0);
 }
 
@@ -115,7 +117,7 @@ function ruleState(
       return {
         key: field,
         type: usable?.type,
-        rules: usable?.required === true ? [] : ruleList(rules),
+        rules: usable?.required === true ? [] : toRules(rules),
         match: match ?? undefined,
       };
     }),
@@ -124,16 +126,8 @@ function ruleState(
   return { answers, shown: visibleQuestions(steps, answers) };
 }
 
-function ruleList(rules: FormQuestionConfig['rules']): FormRule[] {
-  return (rules ?? []).map(({ question, operator, value }) => ({
-    question,
-    operator,
-    value: value ?? '',
-  }));
-}
-
 function hiddenReason(question: Question, questions: Question[], state: RuleState): string {
-  const failed = ruleList(question.config.rules).filter(
+  const failed = toRules(question.config.rules).filter(
     (rule) =>
       !rulePasses(
         rule,

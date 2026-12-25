@@ -1,6 +1,7 @@
 import type { FrogBotConfig, FrogBotRequest, UploadField } from 'frogbot';
 
 import { createFormSubmission } from './access.js';
+import { unanswered } from './answers.js';
 import type { FormError } from './checkForm.js';
 import {
   DEFAULT_UPLOAD_LIMITS,
@@ -226,12 +227,6 @@ function filesFor(files: FrogBotRequest['files'], key: string): RequestFile[] {
   return Array.isArray(value) ? value : [value];
 }
 
-function isEmptyAnswer(value: unknown): boolean {
-  return (
-    value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)
-  );
-}
-
 /**
  * Checks the attached files against each question before anything is saved. A value in `data`
  * for a file question, such as an existing file's ID, is refused: visitors send files only.
@@ -244,7 +239,7 @@ export function checkFiles(
   const errors: FormFieldError[] = [];
 
   for (const { key, required, rules } of questions) {
-    if (Object.hasOwn(answers, key) && !isEmptyAnswer(answers[key])) {
+    if (Object.hasOwn(answers, key) && !unanswered(answers[key])) {
       errors.push({ field: key, message: "Attach the file itself. File IDs aren't accepted." });
 
       continue;
