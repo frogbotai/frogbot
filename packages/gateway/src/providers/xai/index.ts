@@ -1,10 +1,6 @@
 import { createXai, type XaiProvider, type XaiProviderSettings } from '@ai-sdk/xai';
 
-import type { ProviderDefinition } from '../types.js';
-
-export type XaiConfig = Omit<XaiProviderSettings, 'apiKey' | 'fetch'> & {
-  apiKey?: string;
-};
+import { apiKeyProvider } from '../apiKeyProvider.js';
 
 type GenerateResult = {
   finishReason: { unified: string; raw?: string };
@@ -37,29 +33,18 @@ export function fixIncompleteFinishReason<
   });
 }
 
-export const xaiProvider = {
-  name: 'xai',
-  credentials: [{ apiKey: 'XAI_API_KEY' }],
-  envVars: ['XAI_API_KEY', 'XAI_BASE_URL'],
-  fromEnv: (env) => {
-    if (!env.XAI_API_KEY) return undefined;
+function createXaiProvider(settings?: XaiProviderSettings): XaiProvider {
+  const xai = createXai(settings);
+  const languageModel: XaiProvider['languageModel'] = (modelId) =>
+    fixIncompleteFinishReason(xai.languageModel(modelId));
 
-    return {
-      apiKey: env.XAI_API_KEY,
-      ...(env.XAI_BASE_URL && { baseURL: env.XAI_BASE_URL }),
-    };
-  },
-  build: (cfg): XaiProvider => {
-    const xai = createXai(cfg);
-    const languageModel: XaiProvider['languageModel'] = (modelId) =>
-      fixIncompleteFinishReason(xai.languageModel(modelId));
+  const provider = ((modelId: Parameters<XaiProvider['languageModel']>[0]) =>
+    languageModel(modelId)) as XaiProvider;
 
-    const provider = ((modelId: Parameters<XaiProvider['languageModel']>[0]) =>
-      languageModel(modelId)) as XaiProvider;
+  return Object.assign(provider, xai, {
+    languageModel,
+    responses: languageModel,
+  });
+}
 
-    return Object.assign(provider, xai, {
-      languageModel,
-      responses: languageModel,
-    });
-  },
-} satisfies ProviderDefinition<'xai', XaiConfig, XaiProvider>;
+export const xaiProvider = apiKeyProvider(createXaiProvider, 'XAI_API_KEY', 'XAI_BASE_URL');

@@ -12,6 +12,18 @@
     white-space: nowrap;
   }
 
+  .fb-mention--denied,
+  .mention--denied {
+    color: var(--color-text-tertiary);
+    font-style: italic;
+    padding-left: 0.35em;
+  }
+
+  .fb-mention--agent .fb-mention__avatar,
+  .mention--agent .fb-mention__avatar {
+    border-radius: var(--radius-small);
+  }
+
   .fb-mention__avatar {
     align-items: center;
     background: var(--color-bg-secondary, var(--color-bg));

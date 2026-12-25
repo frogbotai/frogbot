@@ -229,8 +229,27 @@ describe('manifest endpoint', () => {
 
     const response = await buildManifestEndpoint().handler(req);
 
-    expect(await response.json()).toMatchObject({
-      ai: { transcribe: { model: 'openai/gpt-4o-mini-transcribe' } },
+    expect((await response.json()).ai.transcribe).toEqual({
+      model: 'openai/gpt-4o-mini-transcribe',
+      stream: false,
+    });
+  });
+
+  it('reports a model that streams, with the transcription language', async () => {
+    const req = makeRequest({
+      ai: {
+        providers: { openai: true },
+        transcriptionModel: 'openai/gpt-realtime-whisper',
+        transcriptionLanguage: 'es-US',
+      },
+    });
+
+    const response = await buildManifestEndpoint().handler(req);
+
+    expect((await response.json()).ai.transcribe).toEqual({
+      model: 'openai/gpt-realtime-whisper',
+      stream: true,
+      language: 'es-US',
     });
   });
 
