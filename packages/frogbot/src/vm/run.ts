@@ -235,6 +235,18 @@ export async function bound({
   return { ref: { vmId: current.id, binding: current.binding }, vm: current };
 }
 
+/**
+ * The VM with its machine's binding, asking the adapter when none is saved, as after a `create` whose answer was lost.
+ * It never makes a machine, and leaves a `create` that is still running to save its own.
+ */
+export async function findMachine({ adapter, vm }: { adapter: VMAdapter; vm: VM }): Promise<VM> {
+  if (vm.binding || !adapter.lookup) return vm;
+
+  const machine = await adapter.lookup({ vmId: vm.id, labels: vmLabels(vm.id) });
+
+  return machine && !provisioning.has(vm.id) ? { ...vm, binding: machine.binding } : vm;
+}
+
 /** Asks the adapter for the machine's state and saves it, with the binding when it is new. */
 export async function refresh({
   adapter,
