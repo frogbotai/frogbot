@@ -19,7 +19,7 @@ import {
 } from './messages.js';
 import { promoteQueuedMessage } from './queue.js';
 import { assertStoredSelection } from './selection.js';
-import { messageSourceIds, toolSources } from './sources.js';
+import { toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
@@ -164,7 +164,7 @@ export async function streamTurn({
           agent: { slug: agent.slug, runId, chatId },
           overrideAccess,
         },
-        seen: messageSourceIds(last?.role === 'assistant' ? last : undefined),
+        ...(last?.role === 'assistant' ? { resumed: last } : {}),
       }),
     );
 

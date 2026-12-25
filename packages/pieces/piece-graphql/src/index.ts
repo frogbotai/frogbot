@@ -131,6 +131,7 @@ export const graphqlActions = ['sendRequest'] as const;
 export const createGraphql = definePiece({
   slug: 'graphql',
   label: 'GraphQL',
+  icon: 'hierarchy',
   admin: { description: 'Send GraphQL queries and mutations', group: 'Core' },
   actions: [sendRequest],
 });

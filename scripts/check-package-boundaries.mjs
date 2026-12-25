@@ -90,6 +90,7 @@ export const KNOWN_GAPS = {
   },
   'packages/plugins/plugin-api-keys/src/rsc.tsx': { 'props.payload': 1 },
   'packages/plugins/plugin-comments/src/rsc/RecordComments.tsx': { 'req.payload': 1 },
+  'packages/plugins/plugin-drive/src/rsc.tsx': { 'props.payload': 1 },
   'packages/plugins/plugin-notifications/src/rsc/InboxView.tsx': {
     attachRegisteredFrogBot: 1,
     'req.payload': 1,

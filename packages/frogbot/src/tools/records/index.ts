@@ -5,7 +5,7 @@ import { createRecord, deleteRecords, updateRecords } from './write.js';
 
 export type { DescribedCollection, DescribedField, RecordPermission } from './describe.js';
 export { describeCollection } from './describe.js';
-export type { RecordAggregate } from './read.js';
+export type { OpenRecordOptions, OpenRecordOutput, RecordAggregate } from './read.js';
 export { aggregateRecords, countRecords, findRecords, getRecord, openRecord } from './read.js';
 export type { RecordDoc, RecordToolOptions, RecordToolsOptions } from './shared.js';
 export { createRecord, deleteRecords, updateRecords } from './write.js';

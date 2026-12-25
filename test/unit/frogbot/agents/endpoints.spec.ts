@@ -255,6 +255,50 @@ describe('agent endpoints', () => {
     expect(agents[0]?.toolLabels).toEqual({ fetch_url: 'Read web page' });
   });
 
+  it("sends each piece tool's built-in icon by tool slug, and nothing for other tools", async () => {
+    const agent = makeAgent();
+    const action = <TSlug extends string>(slug: TSlug) => ({
+      slug,
+      label: slug,
+      summary: slug,
+      description: slug,
+      input: z.object({}),
+      run: () => Promise.resolve('ok'),
+    });
+
+    const notion = definePiece({
+      slug: 'notion',
+      label: 'Notion',
+      icon: 'brand-notion',
+      actions: [action('search')],
+    })();
+
+    const bare = definePiece({ slug: 'bare', label: 'Bare', actions: [action('run')] })();
+
+    const custom = definePiece({
+      slug: 'custom',
+      label: 'Custom',
+      icon: './src/Logo#Logo',
+      actions: [action('go')],
+    })();
+
+    agent.config.tools = [
+      notion.search,
+      bare.run,
+      custom.go,
+      { slug: 'plain', description: 'Plain', inputSchema: z.object({}), execute: () => 'ok' },
+    ];
+
+    const req = makeRequest({ agent });
+
+    req.i18n = { language: 'en', fallbackLanguage: 'en', t: (key: string) => key } as never;
+
+    const response = await listHandler()(req);
+    const { agents } = (await response.json()) as { agents: { toolIcons?: unknown }[] };
+
+    expect(agents[0]?.toolIcons).toEqual({ [notion.search.slug]: 'brand-notion' });
+  });
+
   it('names tools in the caller’s language and sends the agent’s detail level', async () => {
     const agent = makeAgent();
 

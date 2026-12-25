@@ -1,5 +1,5 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { aiMediaPlugin, imageTools, videoTools } from '@frogbotai/plugin-ai-media';
+import { aiMediaPlugin, imageTools, mediaGallery, videoTools } from '@frogbotai/plugin-ai-media';
 import { buildConfig } from 'frogbot';
 
 import {
@@ -9,6 +9,7 @@ import {
   imagePort,
   messagesSlug,
   modelPort,
+  notesSlug,
   usersSlug,
   videoPort,
 } from '../shared';
@@ -36,7 +37,10 @@ export default buildConfig({
   db: sqliteAdapter({ client: { url: process.env.DATABASE_URL || 'file:./frogbot.db' } }),
   typescript: { autoGenerate: false },
   admin: { avatar: 'default', importMap: { autoGenerate: false } },
-  collections: [{ slug: usersSlug, auth: true, fields: [] }],
+  collections: [
+    { slug: usersSlug, auth: true, fields: [] },
+    { slug: notesSlug, fields: [{ name: 'title', type: 'text' }] },
+  ],
   ai: {
     defaultModel: 'chat/chat',
     providers: {
@@ -54,6 +58,7 @@ export default buildConfig({
         ...imageTools({ models: ['images/image'] }),
         ...videoTools({ models: ['xai/grok-imagine-video'] }),
       ],
+      artifacts: [mediaGallery],
       access: ({ req }) => Boolean(req.user),
     },
   ],
@@ -64,7 +69,7 @@ export default buildConfig({
       handler: async (req) => {
         if (!req.user) return new Response(null, { status: 401 });
 
-        for (const collection of [assetsSlug, messagesSlug, chatsSlug] as const) {
+        for (const collection of [assetsSlug, messagesSlug, chatsSlug, notesSlug] as const) {
           await req.frogbot.delete({ collection, where: {}, overrideAccess: true, req });
         }
 

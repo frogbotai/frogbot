@@ -591,7 +591,7 @@ describe('Chat', () => {
     ];
 
     state.fetch.mockResolvedValue(
-      new Response(new ReadableStream({ start: (controller) => controller.close() }), {
+      new Response('data: {"type":"finish"}\n\n', {
         headers: { 'X-FrogBot-Chat-Id': 'created' },
       }),
     );
@@ -599,13 +599,15 @@ describe('Chat', () => {
     const { rerender } = render(<Chat agent="support" />);
     const transport = (state.options as ChatInit<UIMessage>).transport;
 
-    await transport?.sendMessages({
+    const stream = await transport?.sendMessages({
       trigger: 'submit-message',
       chatId: 'new:support',
       messageId: undefined,
       messages: state.messages,
       abortSignal: undefined,
     });
+
+    await stream?.pipeTo(new WritableStream());
 
     state.options?.onFinish?.({
       message: state.messages[0],

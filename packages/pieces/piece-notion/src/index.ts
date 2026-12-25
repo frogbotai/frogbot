@@ -58,6 +58,7 @@ export const notionTriggers = [
 export const createNotion = definePiece({
   slug: 'notion',
   label: 'Notion',
+  icon: 'brand-notion',
   admin: {
     description: 'Create, find, update, and monitor Notion pages and databases',
     group: 'Productivity',

@@ -169,12 +169,6 @@ export type ToolSource = {
   collection: CollectionSlug;
   id: number | string;
   title?: string;
-  /**
-   * Show this record to the person: a chat with a record panel opens it beside the answer while
-   * the reply streams, in Live Preview where its collection has it. Set by `open_record`; saving a
-   * record never opens it.
-   */
-  open?: boolean;
 };
 
 /** Decides whether a run is offered a server tool. */
@@ -189,7 +183,16 @@ export type ClientToolAccess = (args: {
   call: PendingCall;
 }) => boolean | Promise<boolean>;
 
-export type ClientToolValidate = (args: { input: unknown; output: unknown }) => true | string;
+/**
+ * Checks a parsed answer against the stored call, with the answering person's `req` for what only
+ * the server knows, such as whether they may read the record the answer names. Returns `true` to
+ * accept or a message to refuse it with.
+ */
+export type ClientToolValidate = (args: {
+  req: FrogBotRequest;
+  input: unknown;
+  output: unknown;
+}) => true | string | Promise<true | string>;
 
 export type ClientToolConfig = {
   kind: string;
@@ -215,6 +218,16 @@ export type ClientTool<
 
   outputSchema: TOutputSchema;
   client: ClientToolConfig;
+  /**
+   * The records an answered call drew on, read from the answer once the turn goes on. Each shows
+   * as a source under the answer, as a server tool's do. Runs with the turn's `ctx`; the model never
+   * sees what it returns. When it throws, the error is logged and the call adds no sources.
+   */
+  sources?: (
+    output: z.infer<TOutputSchema>,
+    ctx: ToolCtx,
+    input: z.infer<TSchema>,
+  ) => ToolSource[] | Promise<ToolSource[]>;
   execute?: never;
   approval?: never;
   access?: never;

@@ -13,6 +13,7 @@ import { asItems, failure, isDocID, readBody, requireUser } from './endpoints/sh
 import { driveError } from './errors.js';
 import { forgetMarks } from './marks.js';
 import {
+  activeKinds,
   assertAllowed,
   collectionOf,
   type DriveItemDoc,
@@ -68,7 +69,7 @@ async function liveInside(
 
   const live: DriveItem[] = [];
 
-  for (const kind of ['folder', 'file'] as const) {
+  for (const kind of activeKinds(runtime)) {
     const ids = byKind(inside, kind);
 
     if (ids.length === 0) continue;
@@ -108,11 +109,11 @@ export async function trashItems(
   const inside = await liveInside(runtime, req, byKind(live, 'folder'));
   const all = unique([...live, ...inside]);
 
-  for (const kind of ['folder', 'file'] as const) {
+  for (const kind of activeKinds(runtime)) {
     await assertAllowed(runtime, req, kind, 'update', byKind(all, kind));
   }
 
-  for (const kind of ['folder', 'file'] as const) {
+  for (const kind of activeKinds(runtime)) {
     await writeEach(req, collectionOf(runtime, kind), byKind(all, kind), { deletedAt });
   }
 
@@ -142,7 +143,7 @@ export async function deleteItems(
   const trees = selected.filter(({ item }) => !nested.has(keyOf(item)));
   const all = trees.flatMap(({ item, levels }) => [item, ...levels.flat()]);
 
-  for (const kind of ['folder', 'file'] as const) {
+  for (const kind of activeKinds(runtime)) {
     await assertAllowed(runtime, req, kind, 'delete', byKind(all, kind));
   }
 
@@ -169,8 +170,12 @@ async function deleteTree(
 ): Promise<number> {
   let count = 0;
 
+  const deleteOrder: DriveItem['kind'][] = runtime.artifactsSlug
+    ? ['artifact', 'file', 'folder']
+    : ['file', 'folder'];
+
   for (const level of [...levels.reverse(), [item]]) {
-    for (const kind of ['file', 'folder'] as const) {
+    for (const kind of deleteOrder) {
       const ids = byKind(level, kind);
 
       if (ids.length === 0) continue;
@@ -216,7 +221,7 @@ export async function restoreItems(
 
     if (item.kind === 'folder') {
       for (const level of await subtree(runtime, req, item.id)) {
-        for (const kind of ['folder', 'file'] as const) {
+        for (const kind of activeKinds(runtime)) {
           const ids = byKind(level, kind);
 
           if (ids.length === 0) continue;
@@ -255,11 +260,11 @@ export async function restoreItems(
 
   const all = unique(restored);
 
-  for (const kind of ['folder', 'file'] as const) {
+  for (const kind of activeKinds(runtime)) {
     await assertAllowed(runtime, req, kind, 'update', byKind(all, kind));
   }
 
-  for (const kind of ['folder', 'file'] as const) {
+  for (const kind of activeKinds(runtime)) {
     await writeEach(req, collectionOf(runtime, kind), byKind(all, kind), { deletedAt: null });
   }
 
@@ -361,7 +366,11 @@ async function deleteExpired(runtime: DriveRuntime, req: FrogBotRequest): Promis
   const before = new Date(Date.now() - TRASH_DAYS * 24 * 60 * 60 * 1000).toISOString();
   let count = 0;
 
-  for (const kind of ['file', 'folder'] as const) {
+  const purgeOrder: DriveItem['kind'][] = runtime.artifactsSlug
+    ? ['artifact', 'file', 'folder']
+    : ['file', 'folder'];
+
+  for (const kind of purgeOrder) {
     const collection = collectionOf(runtime, kind);
 
     for (;;) {

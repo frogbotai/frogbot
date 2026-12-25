@@ -718,7 +718,7 @@ export interface Comment {
 export interface DriveMark {
   id: number;
   user: number | User;
-  kind: 'file' | 'folder';
+  kind: 'file' | 'folder' | 'artifact';
   item: string;
   starred?: boolean | null;
   openedAt?: string | null;
@@ -1221,7 +1221,6 @@ export interface CollectionQueryWidget {
       | 'projects'
       | 'tasks'
       | 'users'
-      | 'files'
       | 'exports'
       | 'imports'
       | 'audit-logs'
@@ -1255,7 +1254,6 @@ export interface ActivityWidget {
           | 'projects'
           | 'tasks'
           | 'users'
-          | 'files'
           | 'exports'
           | 'imports'
           | 'audit-logs'
@@ -1273,7 +1271,7 @@ export interface ActivityWidget {
  */
 export interface UploadDropzoneWidget {
   data?: {
-    excludedCollections?: ('files' | 'exports' | 'imports')[] | null;
+    excludedCollections?: ('exports' | 'imports')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
