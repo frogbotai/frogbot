@@ -103,11 +103,7 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
         call: { context, via: 'http' },
       });
 
-      const model = requireTranscriptionModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireTranscriptionModel(resolved);
 
       hooks = mergeHooks(getProviderHooks(resolved.providerName), ctx.hooks ?? {});
 

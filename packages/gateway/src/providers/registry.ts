@@ -1,3 +1,26 @@
+import { createAlibaba } from '@ai-sdk/alibaba';
+import { createAssemblyAI } from '@ai-sdk/assemblyai';
+import { createBaseten } from '@ai-sdk/baseten';
+import { createBlackForestLabs } from '@ai-sdk/black-forest-labs';
+import { createByteDance } from '@ai-sdk/bytedance';
+import { createCerebras } from '@ai-sdk/cerebras';
+import { createCohere } from '@ai-sdk/cohere';
+import { createDeepgram } from '@ai-sdk/deepgram';
+import { createDeepInfra } from '@ai-sdk/deepinfra';
+import { createDeepSeek } from '@ai-sdk/deepseek';
+import { createElevenLabs } from '@ai-sdk/elevenlabs';
+import { createFireworks } from '@ai-sdk/fireworks';
+import { createGladia } from '@ai-sdk/gladia';
+import { createGoogle } from '@ai-sdk/google';
+import { createGroq } from '@ai-sdk/groq';
+import { createHuggingFace } from '@ai-sdk/huggingface';
+import { createHume } from '@ai-sdk/hume';
+import { createLMNT } from '@ai-sdk/lmnt';
+import { createLuma } from '@ai-sdk/luma';
+import { createMistral } from '@ai-sdk/mistral';
+import { createMoonshotAI } from '@ai-sdk/moonshotai';
+import { createPerplexity } from '@ai-sdk/perplexity';
+import { createProdia } from '@ai-sdk/prodia';
 import type {
   EmbeddingModelV3,
   EmbeddingModelV4,
@@ -13,6 +36,9 @@ import type {
   TranscriptionModelV3,
   TranscriptionModelV4,
 } from '@ai-sdk/provider';
+import { createTogetherAI } from '@ai-sdk/togetherai';
+import { createTypeSafeAi } from '@ai-sdk/typesafe-ai';
+import { createVoyage } from '@ai-sdk/voyage';
 
 import {
   ModelIdError,
@@ -22,18 +48,13 @@ import {
   ProviderNotConfiguredError,
   UnsupportedModalityError,
 } from '../errors/gatewayError.js';
-import { alibabaProvider } from './alibaba/index.js';
 import { anthropicProvider } from './anthropic/index.js';
 import { resolveAnthropicAwsModelId } from './anthropic-aws/canonical.js';
 import { anthropicAwsProvider } from './anthropic-aws/index.js';
-import { assemblyaiProvider } from './assemblyai/index.js';
-import { resolveAzureModelId } from './azure/canonical.js';
+import { apiKeyProvider } from './apiKeyProvider.js';
 import { azureProvider } from './azure/index.js';
-import { basetenProvider } from './baseten/index.js';
 import { resolveBedrockModelId } from './bedrock/canonical.js';
 import { bedrockProvider } from './bedrock/index.js';
-import { blackForestLabsProvider } from './black-forest-labs/index.js';
-import { bytedanceProvider } from './bytedance/index.js';
 import {
   bindCallCredential,
   type CallCredential,
@@ -41,80 +62,59 @@ import {
   withCallCredential,
 } from './callCredential.js';
 import { type ModelCatalog, type Operation, supportsOperation } from './catalog.js';
-import { cerebrasProvider } from './cerebras/index.js';
-import { cohereProvider } from './cohere/index.js';
 import type { TokenCounter } from './countTokens.js';
-import { deepgramProvider } from './deepgram/index.js';
-import { deepinfraProvider } from './deepinfra/index.js';
-import { deepseekProvider } from './deepseek/index.js';
-import { elevenlabsProvider } from './elevenlabs/index.js';
 import { falProvider } from './fal/index.js';
-import { fireworksProvider } from './fireworks/index.js';
-import { gladiaProvider } from './gladia/index.js';
-import { googleProvider } from './google/index.js';
-import { groqProvider } from './groq/index.js';
-import { huggingfaceProvider } from './huggingface/index.js';
-import { humeProvider } from './hume/index.js';
 import { klingaiProvider } from './klingai/index.js';
-import { lmntProvider } from './lmnt/index.js';
-import { lumaProvider } from './luma/index.js';
-import { mistralProvider } from './mistral/index.js';
 import type { ModelAliases } from './modelAlias.js';
-import { moonshotaiProvider } from './moonshotai/index.js';
 import { openaiProvider } from './openai/index.js';
 import {
   buildOpenAICompatibleProvider,
   type OpenAICompatibleConfig,
 } from './openai-compatible/index.js';
 import { openrouterProvider } from './openrouter/index.js';
-import { perplexityProvider } from './perplexity/index.js';
-import { prodiaProvider } from './prodia/index.js';
 import { replicateProvider } from './replicate/index.js';
-import { togetheraiProvider } from './togetherai/index.js';
-import { typeSafeAiProvider } from './typesafe-ai/index.js';
 import { vercelProvider } from './vercel/index.js';
 import { vertexProvider } from './vertex/index.js';
-import { voyageProvider } from './voyage/index.js';
 import { xaiProvider } from './xai/index.js';
 
 export const providers = {
-  alibaba: alibabaProvider,
+  alibaba: apiKeyProvider(createAlibaba, 'ALIBABA_API_KEY', 'ALIBABA_BASE_URL'),
   anthropic: anthropicProvider,
   'anthropic-aws': anthropicAwsProvider,
-  assemblyai: assemblyaiProvider,
+  assemblyai: apiKeyProvider(createAssemblyAI, 'ASSEMBLYAI_API_KEY'),
   bedrock: bedrockProvider,
   azure: azureProvider,
-  baseten: basetenProvider,
-  'black-forest-labs': blackForestLabsProvider,
-  bytedance: bytedanceProvider,
-  cerebras: cerebrasProvider,
-  cohere: cohereProvider,
-  deepgram: deepgramProvider,
-  deepinfra: deepinfraProvider,
-  deepseek: deepseekProvider,
-  elevenlabs: elevenlabsProvider,
+  baseten: apiKeyProvider(createBaseten, 'BASETEN_API_KEY', 'BASETEN_BASE_URL'),
+  'black-forest-labs': apiKeyProvider(createBlackForestLabs, 'BFL_API_KEY', 'BFL_BASE_URL'),
+  bytedance: apiKeyProvider(createByteDance, 'ARK_API_KEY', 'ARK_BASE_URL'),
+  cerebras: apiKeyProvider(createCerebras, 'CEREBRAS_API_KEY', 'CEREBRAS_BASE_URL'),
+  cohere: apiKeyProvider(createCohere, 'COHERE_API_KEY', 'COHERE_BASE_URL'),
+  deepgram: apiKeyProvider(createDeepgram, 'DEEPGRAM_API_KEY'),
+  deepinfra: apiKeyProvider(createDeepInfra, 'DEEPINFRA_API_KEY', 'DEEPINFRA_BASE_URL'),
+  deepseek: apiKeyProvider(createDeepSeek, 'DEEPSEEK_API_KEY', 'DEEPSEEK_BASE_URL'),
+  elevenlabs: apiKeyProvider(createElevenLabs, 'ELEVENLABS_API_KEY'),
   fal: falProvider,
-  fireworks: fireworksProvider,
-  gladia: gladiaProvider,
-  google: googleProvider,
-  groq: groqProvider,
-  hume: humeProvider,
-  huggingface: huggingfaceProvider,
+  fireworks: apiKeyProvider(createFireworks, 'FIREWORKS_API_KEY', 'FIREWORKS_BASE_URL'),
+  gladia: apiKeyProvider(createGladia, 'GLADIA_API_KEY'),
+  google: apiKeyProvider(createGoogle, 'GOOGLE_GENERATIVE_AI_API_KEY', 'GOOGLE_BASE_URL'),
+  groq: apiKeyProvider(createGroq, 'GROQ_API_KEY', 'GROQ_BASE_URL'),
+  hume: apiKeyProvider(createHume, 'HUME_API_KEY'),
+  huggingface: apiKeyProvider(createHuggingFace, 'HUGGINGFACE_API_KEY', 'HUGGINGFACE_BASE_URL'),
   klingai: klingaiProvider,
-  lmnt: lmntProvider,
-  luma: lumaProvider,
-  mistral: mistralProvider,
-  moonshotai: moonshotaiProvider,
+  lmnt: apiKeyProvider(createLMNT, 'LMNT_API_KEY'),
+  luma: apiKeyProvider(createLuma, 'LUMA_API_KEY', 'LUMA_BASE_URL'),
+  mistral: apiKeyProvider(createMistral, 'MISTRAL_API_KEY', 'MISTRAL_BASE_URL'),
+  moonshotai: apiKeyProvider(createMoonshotAI, 'MOONSHOT_API_KEY', 'MOONSHOT_BASE_URL'),
   openai: openaiProvider,
   openrouter: openrouterProvider,
-  perplexity: perplexityProvider,
-  prodia: prodiaProvider,
+  perplexity: apiKeyProvider(createPerplexity, 'PERPLEXITY_API_KEY', 'PERPLEXITY_BASE_URL'),
+  prodia: apiKeyProvider(createProdia, 'PRODIA_TOKEN', 'PRODIA_BASE_URL'),
   replicate: replicateProvider,
-  togetherai: togetheraiProvider,
-  'typesafe-ai': typeSafeAiProvider,
+  togetherai: apiKeyProvider(createTogetherAI, 'TOGETHER_API_KEY', 'TOGETHER_BASE_URL'),
+  'typesafe-ai': apiKeyProvider(createTypeSafeAi, 'TYPESAFE_AI_API_KEY'),
   vercel: vercelProvider,
   vertex: vertexProvider,
-  voyage: voyageProvider,
+  voyage: apiKeyProvider(createVoyage, 'VOYAGE_API_KEY', 'VOYAGE_BASE_URL'),
   xai: xaiProvider,
 } as const;
 
@@ -285,7 +285,6 @@ export function buildProviderRegistry(configProviders: ProviderConfigMap): Provi
 const canonicalIdResolvers = new Map<string, (modelId: string) => string>([
   ['bedrock', resolveBedrockModelId],
   ['anthropic-aws', resolveAnthropicAwsModelId],
-  ['azure', resolveAzureModelId],
   ['typesafe-ai', (modelId) => (modelId === 'jev' ? 'jev-latest' : modelId)],
 ]);
 
@@ -343,7 +342,7 @@ export type ResolvedProvider = {
   providerName: string;
   /**
    * The model segment after the provider prefix, with friendly aliases
-   * resolved to the provider's canonical form (Bedrock/Azure/Anthropic-AWS).
+   * resolved to the provider's canonical form (Bedrock, Anthropic on AWS).
    */
   modelName: string;
   /** The AI SDK provider instance. */
@@ -417,82 +416,46 @@ export function resolveProvider(args: ResolveProviderArgs): ResolvedProvider {
   };
 }
 
-export function requireVideoModel(args: {
-  provider: AIProvider;
-  providerName: string;
-  modelName: string;
-}): Experimental_VideoModelV4 {
-  if (!args.provider.videoModel) {
-    throw new UnsupportedModalityError({
-      provider: args.providerName,
-      modality: 'video',
-      param: 'model',
-    });
-  }
-
-  return args.provider.videoModel(args.modelName);
+function unsupported(provider: string, modality: string): never {
+  throw new UnsupportedModalityError({ provider, modality, param: 'model' });
 }
 
-export function requireSpeechModel(args: {
-  provider: AIProvider;
-  providerName: string;
-  modelName: string;
-}): GatewaySpeechModel {
-  if (!args.provider.speechModel) {
-    throw new UnsupportedModalityError({
-      provider: args.providerName,
-      modality: 'speech',
-      param: 'model',
-    });
-  }
-
-  return args.provider.speechModel(args.modelName);
+export function requireVideoModel({
+  instance,
+  providerName,
+  modelName,
+}: ResolvedProvider): Experimental_VideoModelV4 {
+  return instance.videoModel?.(modelName) ?? unsupported(providerName, 'video');
 }
 
-export function requireTranscriptionModel(args: {
-  provider: AIProvider;
-  providerName: string;
-  modelName: string;
-}): GatewayTranscriptionModel {
-  if (!args.provider.transcriptionModel) {
-    throw new UnsupportedModalityError({
-      provider: args.providerName,
-      modality: 'transcription',
-      param: 'model',
-    });
-  }
-
-  return args.provider.transcriptionModel(args.modelName);
+export function requireSpeechModel({
+  instance,
+  providerName,
+  modelName,
+}: ResolvedProvider): GatewaySpeechModel {
+  return instance.speechModel?.(modelName) ?? unsupported(providerName, 'speech');
 }
 
-export function requireRerankingModel(args: {
-  provider: AIProvider;
-  providerName: string;
-  modelName: string;
-}): GatewayRerankingModel {
-  if (!args.provider.rerankingModel) {
-    throw new UnsupportedModalityError({
-      provider: args.providerName,
-      modality: 'rerank',
-      param: 'model',
-    });
-  }
-
-  return args.provider.rerankingModel(args.modelName);
+export function requireTranscriptionModel({
+  instance,
+  providerName,
+  modelName,
+}: ResolvedProvider): GatewayTranscriptionModel {
+  return instance.transcriptionModel?.(modelName) ?? unsupported(providerName, 'transcription');
 }
 
-export function requireEvaluationModel(args: {
-  provider: AIProvider;
-  providerName: string;
-  modelName: string;
-}): Experimental_EvaluationModelV4 {
-  if (!args.provider.evaluationModel) {
-    throw new UnsupportedModalityError({
-      provider: args.providerName,
-      modality: 'evaluate',
-      param: 'model',
-    });
-  }
+export function requireRerankingModel({
+  instance,
+  providerName,
+  modelName,
+}: ResolvedProvider): GatewayRerankingModel {
+  return instance.rerankingModel?.(modelName) ?? unsupported(providerName, 'rerank');
+}
 
-  return args.provider.evaluationModel(args.modelName);
+export function requireEvaluationModel({
+  instance,
+  providerName,
+  modelName,
+}: ResolvedProvider): Experimental_EvaluationModelV4 {
+  return instance.evaluationModel?.(modelName) ?? unsupported(providerName, 'evaluate');
 }

@@ -93,11 +93,7 @@ export function speechRoute(ctx: SpeechRouteContext) {
         call: { context, via: 'http' },
       });
 
-      const model = requireSpeechModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireSpeechModel(resolved);
 
       hooks = mergeHooks(getProviderHooks(resolved.providerName), ctx.hooks ?? {});
 

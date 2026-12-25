@@ -86,11 +86,7 @@ export function videosRoute(ctx: VideosRouteContext) {
         call: { context, via: 'http' },
       });
 
-      const model = requireVideoModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireVideoModel(resolved);
 
       hooks = mergeHooks(getProviderHooks(resolved.providerName), ctx.hooks ?? {});
 

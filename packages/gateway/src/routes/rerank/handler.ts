@@ -81,11 +81,7 @@ export function rerankRoute(ctx: RerankRouteContext) {
         call: { context, via: 'http' },
       });
 
-      const model = requireRerankingModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireRerankingModel(resolved);
 
       hooks = mergeHooks(getProviderHooks(resolved.providerName), ctx.hooks ?? {});
 

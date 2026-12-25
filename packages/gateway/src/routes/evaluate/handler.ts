@@ -83,11 +83,7 @@ export function evaluateRoute(ctx: EvaluateRouteContext) {
         call: { context, via: 'http' },
       });
 
-      const model = requireEvaluationModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireEvaluationModel(resolved);
 
       hooks = mergeHooks(getProviderHooks(resolved.providerName), ctx.hooks ?? {});
 
