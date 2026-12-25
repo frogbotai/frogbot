@@ -1,49 +1,49 @@
 import type { SanitizedChatConfig } from '../chat/types.js';
 import type { CollectionConfig, DocID } from '../collections/config/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import type { VM, VMAdapter } from './types.js';
-
-const PAGE_SIZE = 100;
-
-async function vmsOf(req: FrogBotRequest, collection: string, id: DocID): Promise<VM[]> {
-  const vms: VM[] = [];
-
-  for (let page = 1; ; page += 1) {
-    const found = await req.frogbot.vm.find({
-      req,
-      contextRef: { collection, id },
-      limit: PAGE_SIZE,
-      page,
-    });
-
-    vms.push(...found.docs.filter(({ contextRefs }) => contextRefs.length === 1));
-
-    if (!found.hasNextPage) return vms;
-  }
-}
+import { vmsOf, vmsUnder } from './chatVMs.js';
+import type { VMAdapter } from './types.js';
+import { stopKeepingWork } from './unsavedWork.js';
 
 function withHooks(collection: CollectionConfig): CollectionConfig {
   const { slug } = collection;
+
+  async function requireReachable(req: FrogBotRequest, id: DocID): Promise<void> {
+    for (const { vm } of await vmsUnder(req, slug, [{ id, title: null }])) {
+      await req.frogbot.vm.inspect({ req, id: vm.id });
+    }
+  }
 
   return {
     ...collection,
     hooks: {
       ...collection.hooks,
+      beforeChange: [
+        async ({ data, operation, originalDoc, req }) => {
+          if (operation === 'update' && data.deletedAt && !originalDoc?.deletedAt) {
+            await requireReachable(req, originalDoc.id);
+          }
+
+          return data;
+        },
+        ...(collection.hooks?.beforeChange ?? []),
+      ],
       afterChange: [
         ...(collection.hooks?.afterChange ?? []),
         async ({ doc, operation, previousDoc, req }) => {
           if (operation !== 'update' || !doc.deletedAt || previousDoc?.deletedAt) return doc;
 
           for (const { id } of await vmsOf(req, slug, doc.id)) {
-            const { state } = await req.frogbot.vm.inspect({ req, id });
+            const vm = await req.frogbot.vm.inspect({ req, id });
 
-            if (state === 'running' || state === 'paused') await req.frogbot.vm.stop({ req, id });
+            if (vm.state === 'running' || vm.state === 'paused') await stopKeepingWork(req, vm);
           }
 
           return doc;
         },
       ],
       beforeDelete: [
+        ({ id, req }) => requireReachable(req, id),
         ...(collection.hooks?.beforeDelete ?? []),
         async ({ id, req }) => {
           for (const vm of await vmsOf(req, slug, id)) {
@@ -57,8 +57,8 @@ function withHooks(collection: CollectionConfig): CollectionConfig {
 
 /**
  * Stops a chat's VMs when the chat is trashed, and deletes them before the chat is deleted, unless a VM belongs to
- * something else too. A VM that fails to stop or delete fails the chat's trash or delete, so it can be retried, as the
- * chat's assets do.
+ * something else too. When a VM's server can't be reached, the chat's trash or delete fails before anything changes, so
+ * it can be retried.
  */
 export function withChatVMs({
   chat,

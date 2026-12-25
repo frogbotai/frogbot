@@ -11,7 +11,7 @@ const Users: CollectionConfig = {
   fields: [],
 };
 
-const Chats: CollectionConfig = { slug: 'chats', chat: true, access: openAccess, fields: [] };
+const Chats: CollectionConfig = { slug: 'chats', chat: true, fields: [] };
 
 const agent = (slug: string, environment?: AgentConfig['environment']): AgentConfig => ({
   slug,

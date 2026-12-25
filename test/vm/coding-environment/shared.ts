@@ -15,8 +15,15 @@ export const environments: Record<string, VMMachine> = {
   python: { image: 'python:3.14' },
 };
 
+/** What the check for unsaved work prints in every VM. */
+export const workspace = { stdout: '0 0\n' };
+
 const fake = fakeVMAdapter({
-  handler: ({ argv }) => (argv[0] === 'bash' ? { stdout: `${argv[2]}\n` } : undefined),
+  handler: ({ argv }) => {
+    if (argv[0] === 'bash') return { stdout: `${argv[2]}\n` };
+
+    return argv[0] === 'sh' ? { ...workspace } : undefined;
+  },
 });
 
 function answer(): void {

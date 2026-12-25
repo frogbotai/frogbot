@@ -249,5 +249,10 @@ export async function refresh({
 
   const { reason, state } = await adapter.inspect({ vmId: vm.id, binding: vm.binding });
 
-  return updateRecord(req, vm.id, { binding: vm.binding, state, stateReason: reason ?? null });
+  return updateRecord(req, vm.id, {
+    binding: vm.binding,
+    state,
+    stateReason: reason ?? null,
+    ...(state === 'running' ? { unsaved: null } : {}),
+  });
 }

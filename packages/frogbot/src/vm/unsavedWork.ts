@@ -1,0 +1,76 @@
+import type { FrogBotRequest } from '../types/request.js';
+import { findUnsaved, updateRecord } from './records.js';
+import type { UnsavedWork, VM } from './types.js';
+
+const CHECK_TIMEOUT_MS = 10_000;
+
+/**
+ * Prints `<files> <commits>` for the Git repositories under the current folder. A file outside every repository counts
+ * as uncommitted, and a stash counts as commits. It exits non-zero when a repository can't be read.
+ */
+export const UNSAVED_WORK_SCRIPT = `
+find . -name node_modules -prune -o -type d -exec test -e '{}/.git' \\; -print -prune -o -type f -print | {
+  files=0
+  commits=0
+  while IFS= read -r path; do
+    if [ -d "$path" ]; then
+      changed=$(git --no-optional-locks -C "$path" status --porcelain -uall) || exit 1
+      [ -z "$changed" ] || files=$((files + $(printf '%s\\n' "$changed" | wc -l)))
+      head=$(git -C "$path" rev-parse -q --verify HEAD)
+      stash=$(git -C "$path" rev-parse -q --verify refs/stash)
+      ahead=$(git -C "$path" rev-list --count $head $stash --branches --not --remotes) || exit 1
+      commits=$((commits + ahead))
+    else
+      files=$((files + 1))
+    fi
+  done
+  echo "$files $commits"
+}`;
+
+async function checkRunning(req: FrogBotRequest, id: string): Promise<UnsavedWork | null> {
+  const decoder = new TextDecoder();
+  let output = '';
+
+  try {
+    const events = req.frogbot.vm.exec.run({
+      req,
+      id,
+      command: ['sh', '-c', UNSAVED_WORK_SCRIPT],
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+
+    for await (const event of events) {
+      if (event.type === 'exit' && event.code !== 0) return null;
+
+      if (event.type === 'output' && event.stream === 'stdout') {
+        output += decoder.decode(event.data, { stream: true });
+      }
+    }
+  } catch (error) {
+    req.frogbot.logger.warn(
+      `[frogbot] Couldn't check VM '${id}' for unsaved work: ${error instanceof Error ? error.message : String(error)}`,
+    );
+
+    return null;
+  }
+
+  const [, files, commits] = /^(\d+) (\d+)\s*$/.exec(output) ?? [];
+
+  return files && commits ? { files: Number(files), commits: Number(commits) } : null;
+}
+
+/**
+ * What deleting the VM would lose, or `null` when that can't be told. A running VM is asked. One that is off answers
+ * what `stopKeepingWork` found, and is never started for this.
+ */
+export async function unsavedWork(req: FrogBotRequest, vm: VM): Promise<UnsavedWork | null> {
+  return vm.state === 'running' ? checkRunning(req, vm.id) : findUnsaved(req, vm.id);
+}
+
+/** Stops a running or paused VM, first noting what deleting it would lose, for `unsavedWork` to answer while it is off. */
+export async function stopKeepingWork(req: FrogBotRequest, vm: VM): Promise<void> {
+  const unsaved = vm.state === 'running' ? await checkRunning(req, vm.id) : null;
+
+  await req.frogbot.vm.stop({ req, id: vm.id });
+  await updateRecord(req, vm.id, { unsaved });
+}
