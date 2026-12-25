@@ -32,6 +32,18 @@ jobs:
           fetch-depth: 0
       # `pnpm check` diffs against a local main to find changed workspaces.
       - run: git branch -f main origin/main 2>/dev/null || true
+      # ESLint and Prettier skip a file whose content they passed before. The key covers what else
+      # decides the result: their versions, their config and the repo's own lint rules. It is its own
+      # step because a cache step works its key out again at the end, when node_modules is there too.
+      - id: lint
+        run: echo "key=lint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', '.prettierrc.json', '.prettierignore', 'scripts/eslint-plugin/**', 'scripts/lib/eslint-react-a11y.mjs', '**/VENDORED.md') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .idea/tmp/.eslintcache
+            .idea/tmp/.prettiercache
+          key: ${{ steps.lint.outputs.key }}-${{ github.sha }}
+          restore-keys: ${{ steps.lint.outputs.key }}-
       - uses: ./.github/actions/setup
       - run: mkdir -p .idea/tmp
       - run: pnpm check
