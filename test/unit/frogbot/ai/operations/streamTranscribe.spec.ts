@@ -1,6 +1,5 @@
 import {
   type Experimental_TranscriptionModelV4StreamPart as TranscriptionModelV4StreamPart,
-  InvalidArgumentError,
   type TranscriptionModelV4,
   UnsupportedFunctionalityError,
 } from '@ai-sdk/provider';
@@ -21,13 +20,7 @@ function streamOf<T>(parts: T[]) {
   });
 }
 
-function dictate({
-  model,
-  doStream,
-}: {
-  model: 'openai/whisper-1' | 'google/gemini-3.5-transcribe';
-  doStream: NonNullable<TranscriptionModelV4['doStream']>;
-}) {
+function dictate(doStream: NonNullable<TranscriptionModelV4['doStream']>) {
   const finish = vi.fn(() => Promise.resolve());
   const operation = () => ({
     start: () => Promise.resolve(),
@@ -42,7 +35,7 @@ function dictate({
       logger: {} as Logger,
     },
     {
-      model,
+      model: 'openai/whisper-1',
       audio: streamOf([new Uint8Array(4800)]),
       inputAudioFormat: { type: 'audio/pcm', rate: 24_000 },
     },
@@ -58,35 +51,22 @@ describe('streamTranscribeOperation', () => {
       { type: 'finish', text: 'Hello there', segments: [], language: 'en', durationInSeconds: 1 },
     ];
 
-    const { result } = dictate({
-      model: 'openai/whisper-1',
-      doStream: () => Promise.resolve({ stream: streamOf(parts) }),
-    });
+    const { result } = dictate(() => Promise.resolve({ stream: streamOf(parts) }));
 
     expect(await (await result).text).toBe('Hello there');
   });
 
-  it("rejects a clip-only Google model with the AI SDK's error, as the other providers do", async () => {
-    const { result, finish } = dictate({
-      model: 'google/gemini-3.5-transcribe',
-      doStream: () =>
-        Promise.reject(
-          new InvalidArgumentError({
-            argument: 'modelId',
-            message: 'This model does not support streaming transcription.',
-          }),
-        ),
-    });
+  it("rejects with the AI SDK's error when the provider can't stream the model", async () => {
+    const { result, finish } = dictate(() =>
+      Promise.reject(new UnsupportedFunctionalityError({ functionality: 'streaming' })),
+    );
 
     await expect(result).rejects.toSatisfy(UnsupportedFunctionalityError.isInstance);
     expect(finish).toHaveBeenCalled();
   });
 
   it('leaves any other failure to the stream', async () => {
-    const { result } = dictate({
-      model: 'openai/whisper-1',
-      doStream: () => Promise.reject(new Error('No connection.')),
-    });
+    const { result } = dictate(() => Promise.reject(new Error('No connection.')));
 
     await expect((await result).text).rejects.toThrow('No connection.');
   });

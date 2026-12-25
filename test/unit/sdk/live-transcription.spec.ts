@@ -9,7 +9,15 @@ async function* speech() {
   yield await Promise.resolve(new Uint8Array(4800));
 }
 
-function dictate({ status, reply }: { status: number; reply?: string }) {
+function dictate({
+  audio = speech(),
+  status = 204,
+  reply,
+}: {
+  audio?: AsyncIterable<Uint8Array>;
+  status?: number;
+  reply?: string;
+}) {
   const send = (path: string, { signal }: RequestInit) => {
     if (!path.endsWith('/live')) {
       const body = { error: { message: 'No live dictation with this id.' } };
@@ -25,10 +33,13 @@ function dictate({ status, reply }: { status: number; reply?: string }) {
 
         signal?.addEventListener('abort', () => controller.error(signal.reason), { once: true });
 
-        if (reply === undefined) return;
+        if (status !== 404) return;
 
         setTimeout(() => {
-          controller.enqueue(encoder.encode(`event: error\ndata: {"code":"${reply}"}\n\n`));
+          if (reply) {
+            controller.enqueue(encoder.encode(`event: error\ndata: {"code":"${reply}"}\n\n`));
+          }
+
           controller.close();
         }, 50);
       },
@@ -40,7 +51,7 @@ function dictate({ status, reply }: { status: number; reply?: string }) {
   return async () => {
     for await (const _ of liveTranscription(send, {
       model: 'openai/gpt-realtime-whisper',
-      audio: speech(),
+      audio,
       sampleRate: 24_000,
     })) {
       void _;
@@ -55,8 +66,14 @@ describe('liveTranscription', () => {
     });
   });
 
-  it('fails when a chunk finds no dictation and the server never says why', async () => {
+  it('fails when a chunk finds no dictation and the server closes without saying why', async () => {
     await expect(dictate({ status: 404 })).rejects.toMatchObject({ code: 'failed' });
+  });
+
+  it('fails at once when the audio stops with an error that has no reason', async () => {
+    const audio = new ReadableStream<Uint8Array>({ start: (controller) => controller.error() });
+
+    await expect(dictate({ audio })).rejects.toMatchObject({ code: 'failed' });
   });
 
   it('fails at once when a chunk is refused for another reason', async () => {

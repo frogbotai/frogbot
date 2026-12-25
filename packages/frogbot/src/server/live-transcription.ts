@@ -160,6 +160,8 @@ export async function openLiveTranscription({
     audio.close();
   };
 
+  request.signal.addEventListener('abort', () => abort.abort(), { once: true });
+
   const result = await frogbot
     .streamTranscribe({
       model: resolved as ModelId,
@@ -198,7 +200,6 @@ export async function openLiveTranscription({
   });
 
   touch();
-  request.signal.addEventListener('abort', () => abort.abort(), { once: true });
 
   const encoder = new TextEncoder();
   let cancelled = false;

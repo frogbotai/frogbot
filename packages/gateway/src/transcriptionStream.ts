@@ -1,7 +1,9 @@
-import type {
-  Experimental_TranscriptionModelV4StreamOptions,
-  Experimental_TranscriptionModelV4StreamPart,
-  Experimental_TranscriptionModelV4StreamResult,
+import {
+  type Experimental_TranscriptionModelV4StreamOptions,
+  type Experimental_TranscriptionModelV4StreamPart,
+  type Experimental_TranscriptionModelV4StreamResult,
+  InvalidArgumentError,
+  UnsupportedFunctionalityError,
 } from '@ai-sdk/provider';
 
 import { type CallOptions, createModelHooks, type ModelHookOptions } from './modelHooks.js';
@@ -106,10 +108,21 @@ function wrapTranscriptionStream(args: {
   });
 }
 
+function clipOnlyError(error: unknown): unknown {
+  return InvalidArgumentError.isInstance(error) && error.argument === 'modelId'
+    ? new UnsupportedFunctionalityError({
+        functionality: 'streaming transcription',
+        message: error.message,
+      })
+    : error;
+}
+
 /**
  * Hooks a streamed transcription: `beforeUpstream` at the call, then one `afterUpstream` with the
  * seconds of audio sent when the stream finishes. When it fails or is cancelled after audio was
- * sent, the `afterUpstream` comes first, so the audio is billed, then one `afterError`.
+ * sent, the `afterUpstream` comes first, so the audio is billed, then one `afterError`. A clip-only
+ * model rejects with `UnsupportedFunctionalityError`, including Google's, which calls it a bad
+ * `modelId`.
  */
 export async function streamTranscription(args: {
   doStream: (
@@ -146,7 +159,9 @@ export async function streamTranscription(args: {
         stream: result.stream,
       }),
     };
-  } catch (error) {
+  } catch (cause) {
+    const error = clipOnlyError(cause);
+
     await hooks.afterError(error);
     throw error;
   }

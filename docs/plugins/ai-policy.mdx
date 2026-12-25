@@ -97,7 +97,7 @@ The budget is checked when a call runs, before every AI call that a signed-in us
 
 ## Spend
 
-After each AI call by a signed-in user, the plugin adds its cost to that user's spend, priced from the model catalog or your [custom model prices](/ai/overview#custom-model-options). Calls that cost nothing add nothing. A call that fails after it was billed, such as a dictation cut off partway, adds what it used. If the spend update fails, FrogBot logs the error and the call still succeeds.
+After each AI call by a signed-in user, the plugin adds its cost to that user's spend, priced from the model catalog or your [custom model prices](/ai/overview#custom-model-options). Failed calls and calls that cost nothing add nothing. If the spend update fails, FrogBot logs the error and the call still succeeds.
 
 Each update is one atomic add to the counter, outside any transaction the call runs in, so parallel calls and several server processes add up exactly, and spend is kept even if the caller's transaction rolls back. Inside a transaction, the call doesn't wait for the update. Spend updates don't run collection hooks. The budget check reads the counter, not the signed-in user, outside any transaction, and adds the cost of this request's calls whose update hasn't finished, so it sees spend from calls earlier in the same request, inside a transaction too. If the counter can't be read, the call fails. Calls already running when the budget is reached still finish, so treat the budget as a limit that can be exceeded by a few calls, not an exact cap.
 

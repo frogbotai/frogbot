@@ -1,7 +1,6 @@
 import type { GatewayOperation } from '@frogbotai/gateway';
 import {
   experimental_streamTranscribe as aiStreamTranscribe,
-  InvalidArgumentError,
   type TranscriptionModel,
   UnsupportedFunctionalityError,
 } from 'ai';
@@ -77,23 +76,6 @@ function withFinish(
   });
 }
 
-function clipOnlyError(error: unknown): UnsupportedFunctionalityError | undefined {
-  if (UnsupportedFunctionalityError.isInstance(error)) return error;
-
-  if (
-    InvalidArgumentError.isInstance(error) &&
-    'argument' in error &&
-    error.argument === 'modelId'
-  ) {
-    return new UnsupportedFunctionalityError({
-      functionality: 'streaming transcription',
-      message: error.message,
-    });
-  }
-
-  return undefined;
-}
-
 /**
  * Streams live audio to `model` and returns the AI SDK's `streamTranscribe` result. Access works as
  * `transcribe`'s, and a call that names no `language` uses `ai.transcriptionLanguage`. The usage row
@@ -141,12 +123,9 @@ export async function streamTranscribeOperation(
       const result = aiStreamTranscribe({
         ...aiSdkOpts,
         providerOptions: toProviderOptions(withLanguage({ modelId, language, providerOptions })),
-        model: withFinish(op.transcribeModel(), finish, (error) => {
-          const refusal = clipOnlyError(error);
-
-          if (refusal) reject(refusal);
-          else resolve(result);
-        }),
+        model: withFinish(op.transcribeModel(), finish, (error) =>
+          UnsupportedFunctionalityError.isInstance(error) ? reject(error) : resolve(result),
+        ),
       });
     });
   } catch (error) {

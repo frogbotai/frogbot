@@ -1,6 +1,8 @@
-import type {
-  Experimental_TranscriptionModelV4StreamPart as StreamPart,
-  TranscriptionModelV4,
+import {
+  type Experimental_TranscriptionModelV4StreamPart as StreamPart,
+  InvalidArgumentError,
+  type TranscriptionModelV4,
+  UnsupportedFunctionalityError,
 } from '@ai-sdk/provider';
 import { describe, expect, it } from 'vitest';
 
@@ -156,6 +158,23 @@ describe('streamed transcription hooks', () => {
     await drain(result.stream);
 
     expect(events[1]?.usage?.audioSeconds).toBeCloseTo(2000 / (2 * 16_000), 6);
+  });
+
+  it('reject a clip-only Google model as the other providers do', async () => {
+    const refusal = new InvalidArgumentError({
+      argument: 'modelId',
+      message: 'This model does not support streaming transcription.',
+    });
+
+    const { events, wrapped } = hooked({
+      ...model(() => streamOf([])),
+      doStream: () => Promise.reject(refusal),
+    });
+
+    await expect(
+      wrapped.doStream!({ audio: audio(0), inputAudioFormat: format }),
+    ).rejects.toSatisfy(UnsupportedFunctionalityError.isInstance);
+    expect(events.map(({ phase }) => phase)).toEqual(['beforeUpstream', 'afterError']);
   });
 
   it('leave doStream unset on a model without one', () => {

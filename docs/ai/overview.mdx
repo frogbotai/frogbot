@@ -421,7 +421,7 @@ for await (const part of result.fullStream) {
 }
 ```
 
-The model's provider decides what can stream: any transcription model you configure works if its provider streams it, such as `openai/gpt-realtime-whisper` and [`bedrock/transcribe`](#amazon-transcribe). A model that only takes a recorded clip rejects with the AI SDK's `UnsupportedFunctionalityError`, and the [live route](#call-over-http) answers `422` with code `model_cannot_stream`. The chat microphone uses this path on its own when the model catalog says `transcriptionModel` streams, and records a clip for `transcribe` otherwise.
+The model's provider decides what can stream: any transcription model you configure works if its provider streams it, such as `openai/gpt-realtime-whisper` and [`bedrock/transcribe`](#amazon-transcribe). A model that only takes a recorded clip rejects with the AI SDK's `UnsupportedFunctionalityError`, and the [live route](#call-over-http) answers `422` with code `model_cannot_stream`. A clip-only model behind a relay, such as `vercel/google/gemini-3.5-transcribe`, fails in the stream instead. The chat microphone uses this path on its own when the model catalog says `transcriptionModel` streams, and records a clip for `transcribe` otherwise.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
