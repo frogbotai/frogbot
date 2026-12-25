@@ -113,6 +113,7 @@ describe('capture index', () => {
       slug: 'captures',
       storage: {} as CaptureStorage,
     });
+
     const names = collection.fields.flatMap((field) => ('name' in field ? [field.name] : []));
 
     expect(names).toEqual(
@@ -146,7 +147,7 @@ describe('capture hooks', () => {
         id: 'user-1',
         _strategy: 'api-key',
         apiKeyId: 'key-1',
-        apiKey: { id: 'key-1', capture: true },
+        apiKey: { id: 'key-1', capture: 'enabled' },
       },
       frogbot: {
         create,
@@ -203,7 +204,7 @@ describe('capture hooks', () => {
         id: 'user-1',
         _strategy: 'api-key',
         apiKeyId: 'key-1',
-        apiKey: { id: 'key-1', capture: true },
+        apiKey: { id: 'key-1', capture: 'enabled' },
       },
       frogbot: { create: vi.fn(), logger },
     });
@@ -243,13 +244,14 @@ describe('capture hooks', () => {
 
   it.each([
     ['reads sampling from the API key, not its owner', 'api-key', false],
-    ['reads sampling from a session user', 'local-jwt', true],
+    ['ignores capture settings on a session user', 'local-jwt', true],
   ])('%s', async (_name, strategy, captured) => {
     const req = request({
       user: {
         id: 'user-1',
         _strategy: strategy,
-        captureSampleRate: 1,
+        capture: 'disabled',
+        captureSampleRate: 0,
         apiKey: { id: 'key-1', capture: 'enabled', captureSampleRate: 0 },
       },
       frogbot: { create: vi.fn(), logger: { error: vi.fn() } },
@@ -287,7 +289,7 @@ describe('capture hooks', () => {
 
     const create = vi.fn((_args: { data: Record<string, unknown> }) => Promise.resolve({}));
     const req = request({
-      user: { id: 'user-1', _strategy: strategy, apiKeyId: 3, capture: true },
+      user: { id: 'user-1', _strategy: strategy, apiKeyId: 3 },
       frogbot: { create, logger: { error: vi.fn() } },
     });
 
@@ -337,12 +339,12 @@ describe('capture hooks', () => {
     const create = vi.fn();
     const logger = { error: vi.fn() };
     const req = request({
-      user: { id: 'user-1', capture: true },
+      user: { id: 'user-1' },
       frogbot: { create, logger },
     });
 
     const hooks = createCaptureHooks({
-      enabled: false,
+      enabled: true,
       sampleRate: 1,
       maxBodyBytes: 1_000,
       collectionSlug: 'captures',
