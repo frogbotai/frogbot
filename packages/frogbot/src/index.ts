@@ -191,15 +191,21 @@ export type {
   TranscribeAudio,
   TranscribeOpts,
 } from './ai/types.js';
-export type { ArtifactToolResult } from './artifacts/tools.js';
+export type { ArtifactReviewAction } from './artifacts/review.js';
+export { reviewArtifactSuggestion } from './artifacts/review.js';
+export type { ArtifactProposedResult, ArtifactToolResult } from './artifacts/tools.js';
 export { ARTIFACT_TOOL_CARD, readChatArtifact, updateChatArtifact } from './artifacts/tools.js';
 export type {
   AnyArtifactKind,
   ArtifactAuthor,
   ArtifactConflict,
   ArtifactDocument,
+  ArtifactEdits,
   ArtifactKind,
   ArtifactKindInstructions,
+  ArtifactMode,
+  ArtifactSuggestion,
+  ArtifactSuggestionAnchor,
 } from './artifacts/types.js';
 export type { ExecuteAccessProps } from './auth/executeAccess.js';
 export { executeAccess } from './auth/executeAccess.js';

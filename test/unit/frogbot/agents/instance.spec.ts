@@ -384,7 +384,12 @@ describe('agent hook lifecycle', () => {
     hooks.beforeOperation.push(beforeOperation);
     hooks.afterOperation.push(afterOperation);
     const config = makeConfig(hooks);
-    const req = { user: { id: 'user-1' }, payload: { db: {} } } as unknown as FrogBotRequest;
+    const req = {
+      user: { id: 'user-1' },
+      context: {},
+      payload: { db: {} },
+    } as unknown as FrogBotRequest;
+
     const tool = {
       slug: 'lookup',
       description: 'Look up data',
@@ -437,7 +442,7 @@ describe('agent hook lifecycle', () => {
     const hooks = emptyHooks();
     hooks.afterOperation.push(afterOperation);
     const config = makeConfig(hooks);
-    const req = { user: { id: 'user-1' } } as FrogBotRequest;
+    const req = { user: { id: 'user-1' }, context: {} } as FrogBotRequest;
     const agent = createAgentInstance(
       {
         slug: 'support',
@@ -474,7 +479,7 @@ describe('agent hook lifecycle', () => {
     const hooks = emptyHooks();
     hooks.afterOperation.push(afterOperation);
     const config = makeConfig(hooks);
-    const req = { user: { id: 'user-1' } } as FrogBotRequest;
+    const req = { user: { id: 'user-1' }, context: {} } as FrogBotRequest;
     const agent = createAgentInstance(
       {
         slug: 'support',

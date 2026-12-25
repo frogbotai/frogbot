@@ -62,7 +62,7 @@ export function withArtifactRevisionClaims(adapter: DatabaseAdapterResult): Data
 
         const { id, base, original } = claim;
         const req = updateArgs.req;
-        const { content, title, updatedBy, updatedAt } = updateArgs.data;
+        const { content, title, updatedBy, updatedAt, suggestions } = updateArgs.data;
 
         const conflict = async () => {
           const latest = (await this.findOne({
@@ -93,7 +93,7 @@ export function withArtifactRevisionClaims(adapter: DatabaseAdapterResult): Data
           .call(this, {
             collection: CHAT_ARTIFACTS_SLUG,
             where: { and: [{ id: { equals: id } }, { revision: { equals: base } }] },
-            data: { content, title, updatedBy, updatedAt, revision: base + 1 },
+            data: { content, title, updatedBy, updatedAt, suggestions, revision: base + 1 },
             options: { atomic: true },
             req,
           })

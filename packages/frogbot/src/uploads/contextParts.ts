@@ -74,8 +74,8 @@ function artifactRef(id: string): string | undefined {
 /**
  * The `data-panel-context` part as an escaped pointer to what the side panel showed, with the
  * person's selection capped. A chat asset's id becomes its pointer, `asset:12`, a files
- * collection file's `file:7`, and an artifact's `artifact:7`. A part with a missing or oversized
- * `kind` or `id`, or an id that isn't its kind's pointer, is dropped.
+ * collection file's `file:7`, and an artifact's `artifact:7`, with its mode in the panel. A part
+ * with a missing or oversized `kind` or `id`, or an id that isn't its kind's pointer, is dropped.
  */
 export function panelContextText(data: unknown): string | undefined {
   if (!isFields(data)) return undefined;
@@ -88,6 +88,7 @@ export function panelContextText(data: unknown): string | undefined {
     id: kind && id ? panelId(kind, id) : undefined,
     label: clip(data.label, MAX_LABEL),
     selection: clip(data.selection, MAX_SELECTION),
+    mode: kind === 'artifact' ? text(data.mode, MAX_NAME) : undefined,
   };
 
   if (!fields.kind || !fields.id) return undefined;
