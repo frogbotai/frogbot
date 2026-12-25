@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sanitize } from '../../../../packages/frogbot/src/config/sanitize.js';
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
 import type { MapVectorFieldArgs } from '../../../../packages/frogbot/src/database/types.js';
-import { sanitizeVectorFields } from '../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
+import { sanitizeFields } from '../../../../packages/frogbot/src/fields/config/sanitize.js';
 import type {
   JSONField,
   VectorField,
@@ -103,7 +103,7 @@ describe('vector fields', () => {
       validate,
     };
 
-    const result = sanitizeVectorFields({
+    const result = sanitizeFields({
       collection: 'documents',
       fields: [field],
     })[0] as JSONField;
@@ -139,7 +139,7 @@ describe('vector fields', () => {
   });
 
   it('lowers vectors inside groups, tabs, rows, collapsibles, arrays and blocks', () => {
-    const nested = sanitizeVectorFields({
+    const nested = sanitizeFields({
       collection: 'documents',
       fields: [
         {

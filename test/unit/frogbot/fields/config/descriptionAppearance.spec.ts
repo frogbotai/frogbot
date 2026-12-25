@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sanitize } from '../../../../../packages/frogbot/src/config/sanitize.js';
 import type { FrogBotConfig } from '../../../../../packages/frogbot/src/config/types.js';
-import { sanitizeVectorFields } from '../../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
+import { sanitizeFields } from '../../../../../packages/frogbot/src/fields/config/sanitize.js';
 import type { Field } from '../../../../../packages/frogbot/src/fields/config/types.js';
 
 const LABEL = '@frogbotai/ui/admin/rsc#FieldDescriptionLabel';
@@ -11,7 +11,7 @@ const READ_ONLY_FIELD = '@frogbotai/ui/admin#ReadOnlyField';
 const READ_ONLY_CUSTOM = { frogbot: { readOnlyField: true } };
 
 function sanitizeOne(field: Field): Record<string, any> {
-  return sanitizeVectorFields({ collection: 'tasks', fields: [field] })[0];
+  return sanitizeFields({ collection: 'tasks', fields: [field] })[0];
 }
 
 describe('admin.descriptionAppearance', () => {
@@ -113,7 +113,7 @@ describe('admin.descriptionAppearance', () => {
   });
 
   it('reaches fields inside groups and tabs', () => {
-    const [group] = sanitizeVectorFields({
+    const [group] = sanitizeFields({
       collection: 'tasks',
       fields: [
         {
@@ -180,7 +180,7 @@ describe('admin.descriptionAppearance', () => {
 
   it('names the block for an unknown value in a block', () => {
     expect(() =>
-      sanitizeVectorFields({
+      sanitizeFields({
         block: 'hero',
         fields: [
           {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sanitize as sanitizeConfig } from '../../../../packages/frogbot/src/config/sanitize.js';
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
-import { sanitizeVectorFields } from '../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
+import { sanitizeFields } from '../../../../packages/frogbot/src/fields/config/sanitize.js';
 import type { Field } from '../../../../packages/frogbot/src/fields/config/types.js';
 
 const READ_ONLY_FIELD = '@frogbotai/ui/admin#ReadOnlyField';
@@ -15,7 +15,7 @@ const DEFAULT = {
 };
 
 function sanitize(fields: Field[]): Field[] {
-  return sanitizeVectorFields({ collection: 'deals', fields });
+  return sanitizeFields({ collection: 'deals', fields });
 }
 
 describe('the read-only field default', () => {

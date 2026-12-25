@@ -1,3 +1,4 @@
+import { FIELD_CELL_PATH } from './fieldCell.js';
 import {
   type Field,
   optionColors,
@@ -6,23 +7,15 @@ import {
   type SelectField,
 } from './types.js';
 
-type SanitizeOptionColorsArgs = (
-  { block?: undefined; collection: string } | { block: string; collection?: undefined }
-) & {
+type SanitizeOptionColorsArgs = {
   field: RadioField | SelectField;
+  owner: string;
   path: string;
 };
 
-export const FIELD_CELL_PATH = '@frogbotai/ui/admin#FieldCell';
-
 const knownColors = new Set<unknown>(optionColors);
 
-export function sanitizeOptionColors({
-  block,
-  collection,
-  field,
-  path,
-}: SanitizeOptionColorsArgs): Field {
+export function sanitizeOptionColors({ field, owner, path }: SanitizeOptionColorsArgs): Field {
   const colored = field.options.filter(
     (option): option is Required<OptionObject> =>
       typeof option === 'object' && option !== null && option.color !== undefined,
@@ -34,7 +27,6 @@ export function sanitizeOptionColors({
 
   if (unknown) {
     const kind = field.type === 'radio' ? 'Radio' : 'Select';
-    const owner = collection ? `collection '${collection}'` : `block '${block}'`;
 
     throw new Error(
       `[frogbot] ${kind} field '${path}' in ${owner}: option '${unknown.value}' has unknown color '${String(unknown.color)}'. Use one of: ${optionColors.join(', ')}.`,
