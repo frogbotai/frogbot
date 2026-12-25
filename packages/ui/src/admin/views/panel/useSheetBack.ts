@@ -2,10 +2,10 @@
 
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 
+import { isMobile } from '../../../hooks/use-mobile.js';
 import { shallowPopEvent } from '../../utilities/shallowRoute.js';
 import { formatRecordParam, onSheetEntry, replaceRecordParam } from './panelNavigation.js';
 import type { RecordPanelForm, RecordPanelState } from './types.js';
-import { isPhone } from './usePhone.js';
 
 /**
  * Back on a phone pops the entry the sheet pushed, so the sheet closes the way ✕ does: unsaved
@@ -51,7 +51,7 @@ export function useSheetBack({
     const stay = () => {
       replaceRecordParam(
         id === undefined ? undefined : formatRecordParam(collectionSlug, collection, id),
-        { push: isPhone() },
+        { push: isMobile() },
       );
 
       askToLeave(close, id, collection);
@@ -79,7 +79,7 @@ export function useSheetBack({
     const onPop = () => {
       const record = new URL(window.location.href).searchParams.get('record');
 
-      if (isPhone() && !onSheetEntry() && record === null) closeFromBack();
+      if (isMobile() && !onSheetEntry() && record === null) closeFromBack();
     };
 
     window.addEventListener('popstate', onPop);

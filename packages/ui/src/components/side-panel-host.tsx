@@ -11,9 +11,9 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 
+import { useMediaQuery } from '../hooks/use-mobile.js';
 import { useSidePanelEscape } from './side-panel-bar.js';
 import { clampSidePanelWidth, SIDE_PANEL_WIDTH, useResizeHandle } from './side-panel-resize.js';
 
@@ -331,21 +331,9 @@ export function EnsureSidePanel({ children }: { children: ReactNode }) {
   return <SidePanelProvider>{children}</SidePanelProvider>;
 }
 
-function subscribeSheet(callback: () => void) {
-  const media = window.matchMedia(SIDE_PANEL_SHEET_QUERY);
-
-  media.addEventListener('change', callback);
-
-  return () => media.removeEventListener('change', callback);
-}
-
 /** Whether the viewport is narrow enough for the panel to cover it as a sheet. */
 export function useSidePanelSheet(): boolean {
-  return useSyncExternalStore(
-    subscribeSheet,
-    () => window.matchMedia(SIDE_PANEL_SHEET_QUERY).matches,
-    () => false,
-  );
+  return useMediaQuery(SIDE_PANEL_SHEET_QUERY);
 }
 
 function readWidth(key: string): number {

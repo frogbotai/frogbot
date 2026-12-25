@@ -58,7 +58,7 @@
     margin-inline-start: var(--spacer-1);
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .fb-filter-builder {
       padding: var(--spacer-2);
     }

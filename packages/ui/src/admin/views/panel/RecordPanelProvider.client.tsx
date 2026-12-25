@@ -3,6 +3,7 @@
 import { useAuth, useConfig, useRouter, useSearchParams, useTranslation } from '@payloadcms/ui';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { isMobile } from '../../../hooks/use-mobile.js';
 import { useNotify } from '../notify.js';
 import { useRefreshHold } from '../records/useLiveRefresh.js';
 import { getPanelSettings } from './config.js';
@@ -39,7 +40,6 @@ import type {
 import { useCellEdit } from './useCellEdit.js';
 import { useLeaveConfirm } from './useLeaveConfirm.client.js';
 import { useLinkedRecord } from './useLinkedRecord.js';
-import { isPhone } from './usePhone.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
 
 export {
@@ -171,7 +171,7 @@ export function RecordPanelProvider({
             : undefined,
           {
             keep: next.mode === 'create',
-            push: next.mode !== 'closed' && was === 'closed' && isPhone(),
+            push: next.mode !== 'closed' && was === 'closed' && isMobile(),
           },
         );
       } else if (next.mode === 'closed') onCloseRef.current?.();

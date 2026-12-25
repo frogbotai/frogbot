@@ -4,6 +4,7 @@ import { type RefObject, useMemo, useRef, useState } from 'react';
 
 import { useEdgeAutoScroll } from '../calendar/useEdgeAutoScroll.js';
 import { useChangeHold } from '../hooks/use-change-hold.js';
+import { isMobile } from '../hooks/use-mobile.js';
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import {
   moveTimelineItem,
@@ -32,8 +33,6 @@ export type UseTimelineProps<T extends TimelineItem> = {
 const MOUSE_THRESHOLD = 4;
 const TOUCH_THRESHOLD = 8;
 const DRAGGING = 'frog-timeline__bar--dragging';
-
-const PHONE_QUERY = '(max-width: 767px)';
 
 /**
  * Drag state for a timeline. A press on a bar becomes a drag after 4px, or 8px for a touch, which
@@ -121,7 +120,7 @@ export function useTimeline<T extends TimelineItem>({
     if (pointer.button !== 0 || !canEdit(item) || dayWidth <= 0) return;
     const touch = pointer.pointerType === 'touch';
 
-    if (touch && window.matchMedia(PHONE_QUERY).matches) return;
+    if (touch && isMobile()) return;
     const threshold = touch ? TOUCH_THRESHOLD : MOUSE_THRESHOLD;
     const startX = pointer.clientX;
     const scrolled = () => scroller?.current?.scrollLeft ?? 0;

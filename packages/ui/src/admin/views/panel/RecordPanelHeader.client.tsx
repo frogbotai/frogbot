@@ -22,6 +22,7 @@ import {
   SidePanelMenuNote,
   SidePanelMenuProbe,
 } from '../../../components/side-panel-bar.js';
+import { useIsMobile } from '../../../hooks/use-mobile.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import EyeIcon from '../../../icons/icons/EyeIcon.js';
@@ -43,7 +44,6 @@ import { useSaveDraft } from './saveDraft.js';
 import { panelSaveMode } from './status.js';
 import { useJoinParent } from './useJoinParent.js';
 import { useOnline } from './useOnline.js';
-import { usePhone } from './usePhone.js';
 
 const baseClass = 'fb-record-panel-header';
 
@@ -155,7 +155,7 @@ export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) 
   const [completing, setCompleting] = useState<'idle' | 'pending' | 'saving'>('idle');
   const completed = useRef(false);
   const [hasActions, setHasActions] = useState(false);
-  const narrow = usePhone();
+  const narrow = useIsMobile();
   const phone = narrow && !panel.embedded;
   const {
     collectionSlug = panel.collectionSlug,

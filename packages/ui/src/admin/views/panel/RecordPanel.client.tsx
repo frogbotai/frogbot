@@ -17,6 +17,7 @@ import {
   useSidePanelEscape,
 } from '../../../components/side-panel-bar.js';
 import { useResizeHandle } from '../../../components/side-panel-resize.js';
+import { useIsMobile } from '../../../hooks/use-mobile.js';
 import { PANEL_WIDTH } from './config.js';
 import { PanelConfig } from './PanelConfig.client.js';
 import { usePanelWidth, useTitleFocusRequests } from './panelHooks.js';
@@ -35,7 +36,6 @@ import { useDelayed } from './useDelayed.js';
 import { useOnline } from './useOnline.js';
 import { usePanelPlacement } from './usePanelPlacement.js';
 import { usePanelSheet } from './usePanelSheet.js';
-import { usePhone } from './usePhone.js';
 import { useRecordStepKeys } from './useRecordStepKeys.js';
 
 const RENDER_RECORD_PANEL = 'frogbot-render-record-panel';
@@ -421,7 +421,7 @@ export function RecordPanel({
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
   }, [open, viewRef]);
 
-  const phone = usePhone() && !panel.embedded;
+  const phone = useIsMobile() && !panel.embedded;
   const { clampToView, layout, shownWidth } = usePanelPlacement({
     embedded: panel.embedded,
     phone,

@@ -138,7 +138,7 @@
     color: var(--color-text-danger);
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .usage-reports {
       padding: 20px;
     }

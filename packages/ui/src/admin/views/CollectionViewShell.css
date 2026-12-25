@@ -37,7 +37,7 @@
    * grouped list scrolls the view, and each group's table keeps its own sideways scroll. The list
    * takes what the window leaves under the app header, whatever that header's height.
    */
-  @media (min-width: 769px) and (min-height: 480px) {
+  @media (min-width: 768px) and (min-height: 480px) {
     .template-default__wrap:has(> .collection-view--list) {
       height: 100dvh;
     }

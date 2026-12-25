@@ -177,11 +177,14 @@ test('a long press the browser cancels leaves the next checkbox tap working', as
   await expect(checked(page)).toHaveCount(0);
 });
 
-test('at exactly 768px the list is still the table', async ({ page }) => {
+test('at exactly 768px the list is still the table, with its title frozen', async ({ page }) => {
   await page.setViewportSize({ height: 1024, width: 768 });
   await page.goto(list);
   await expect(rows(page).first()).toBeVisible();
   await expect(grid(page).locator('.table thead').first()).toBeVisible();
+  await expect(
+    rows(page).first().locator('td:not(.cell-_select):not(.cell-_dragHandle)').first(),
+  ).toHaveCSS('position', 'sticky');
 });
 
 test('line 2 shows a value in full while the line has room, and ends one that does not fit with an ellipsis', async ({
