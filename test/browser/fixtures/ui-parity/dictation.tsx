@@ -81,8 +81,6 @@ createRoot(document.getElementById('root')!).render(
           onError={(error, source) => window.errors.push(`${source}: ${error.message}`)}
           onSubmit={noop}
           placeholder="Message"
-          submitContent="Send"
-          stopContent="Stop"
         />
       </div>
     </ChatProvider>

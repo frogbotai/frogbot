@@ -1,22 +1,18 @@
-import type { FrogBotRequest } from 'frogbot';
 import { z } from 'zod';
 
 export const dropboxAuth = z.object({
   accessToken: z.string().min(1).meta({ secret: true }),
-  refreshToken: z.string().min(1).optional().meta({ secret: true }),
 });
 
 export type DropboxAuth = z.output<typeof dropboxAuth>;
 
 type RequestOptions = {
-  method?: string;
   headers?: HeadersInit;
   body?: BodyInit;
   signal?: AbortSignal;
 };
 
-export type DropboxResponse = {
-  status: number;
+type DropboxResponse = {
   headers: Record<string, string>;
   body: unknown;
 };
@@ -47,7 +43,7 @@ export class DropboxClient {
     signal.throwIfAborted();
 
     const response = await fetch(path, {
-      method: options.method ?? 'POST',
+      method: 'POST',
       headers,
       body: options.body,
       redirect: 'error',
@@ -62,7 +58,6 @@ export class DropboxClient {
     if (!response.ok) throw new Error(errorMessage(body, response.status));
 
     return {
-      status: response.status,
       headers: Object.fromEntries(response.headers.entries()),
       body,
     };
@@ -87,20 +82,19 @@ export class DropboxClient {
     return schema.parse(response.body);
   }
 
-  async content<T>({
+  /** Calls a content endpoint, which takes its arguments in a header and file bytes in the body. */
+  content({
     path,
     args,
     body,
-    schema,
     signal,
   }: {
     path: string;
     args: unknown;
     body?: BodyInit;
-    schema: z.ZodType<T>;
     signal?: AbortSignal;
-  }): Promise<T> {
-    const response = await this.request(`https://content.dropboxapi.com/2/${path}`, {
+  }): Promise<DropboxResponse> {
+    return this.request(`https://content.dropboxapi.com/2/${path}`, {
       headers: {
         'content-type': 'application/octet-stream',
         'dropbox-api-arg': asciiJson(args),
@@ -108,12 +102,10 @@ export class DropboxClient {
       body,
       signal,
     });
-
-    return schema.parse(response.body);
   }
 }
 
-export function asciiJson(value: unknown): string {
+function asciiJson(value: unknown): string {
   return JSON.stringify(value).replace(/[\u007f-\uffff]/g, (character) => {
     return `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`;
   });
@@ -121,10 +113,4 @@ export function asciiJson(value: unknown): string {
 
 export function createDropboxClient({ auth }: { auth: unknown }): DropboxClient {
   return new DropboxClient(dropboxAuth.parse(auth));
-}
-
-export function requestSignal(req: FrogBotRequest): AbortSignal | undefined {
-  req.signal?.throwIfAborted();
-
-  return req.signal ?? undefined;
 }

@@ -1,11 +1,11 @@
 'use client';
 
 import type { HTMLAttributes } from 'react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId } from 'react';
 
+import { useCopy } from '../hooks/use-copy.js';
 import CheckIcon from '../icons/icons/CheckIcon.js';
 import CopyIcon from '../icons/icons/CopyIcon.js';
-import { copyText } from '../lib/copy-text.js';
 import { Tooltip } from './tooltip.js';
 
 /** Props for {@link CommandBlock}. */
@@ -18,24 +18,11 @@ export interface CommandBlockProps extends Omit<HTMLAttributes<HTMLDivElement>, 
   onCopy?: () => void;
 }
 
-const COPIED_MS = 1500;
-
 /** A monospace box holding one command or snippet, with a button that copies it exactly. */
 export function CommandBlock({ className, code, label, onCopy, ...props }: CommandBlockProps) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { copy, result } = useCopy();
   const labelId = useId();
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const copy = async () => {
-    if (!(await copyText(code))) return;
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), COPIED_MS);
-    setCopied(true);
-    onCopy?.();
-  };
-
+  const copied = result === 'copied';
   const action = copied ? 'Copied' : 'Copy';
 
   return (
@@ -60,7 +47,9 @@ export function CommandBlock({ className, code, label, onCopy, ...props }: Comma
             aria-label={label ? `${action} ${label}` : action}
             className="fb-command-block__copy fb-slide-up-1"
             data-copied={copied || undefined}
-            onClick={copy}
+            onClick={async () => {
+              if (await copy(code)) onCopy?.();
+            }}
             type="button"
           >
             {copied ? (

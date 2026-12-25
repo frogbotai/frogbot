@@ -3,51 +3,6 @@
     display: none;
   }
 
-  .fb-app-sidebar__bottom .nav__log-out {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    border-radius: 8px;
-    color: var(--color-text);
-    cursor: pointer;
-    display: flex;
-    font: inherit;
-    font-size: 14px;
-    font-weight: 500;
-    justify-content: flex-start;
-    line-height: 20px;
-    min-height: 32px;
-    padding: 6px 8px;
-    text-align: start;
-    transition:
-      background 200ms ease-out,
-      color 200ms ease-out,
-      transform 200ms ease-out;
-    width: 100%;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .fb-app-sidebar__bottom .nav__log-out:hover {
-      transform: translateX(4px);
-    }
-  }
-
-  .fb-app-sidebar__bottom .nav__log-out:hover {
-    background: var(--color-bg-secondary-hover);
-    color: var(--color-text);
-  }
-
-  .fb-app-sidebar--collapsed .fb-app-sidebar__bottom .nav__log-out {
-    justify-content: center;
-    padding: 6px 8px;
-  }
-
-  .fb-app-sidebar__bottom .nav__log-out svg {
-    flex: 0 0 auto;
-    height: var(--sidebar-icon-size);
-    width: var(--sidebar-icon-size);
-  }
-
   .fb-nav .usage-reports-nav-link {
     color: var(--color-text);
     display: flex;
@@ -60,24 +15,6 @@
   .fb-nav .usage-reports-nav-link:hover {
     background: var(--color-bg-hover);
     border-radius: 8px;
-    color: var(--color-text);
-  }
-
-  .fb-account-menu .nav__log-out {
-    align-items: center;
-    border-radius: 8px;
-    color: var(--color-text);
-    display: flex;
-    font-size: 14px;
-    font-weight: 500;
-    gap: 8px;
-    padding: 8px 10px;
-    text-decoration: none;
-    width: 100%;
-  }
-
-  .fb-account-menu .nav__log-out:hover {
-    background: var(--color-bg-hover);
     color: var(--color-text);
   }
 

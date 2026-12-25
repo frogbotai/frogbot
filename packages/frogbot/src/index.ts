@@ -522,13 +522,11 @@ export type {
   KVSetOptions,
 } from './kv/types.js';
 export { createPieceHelpers, definePiece } from './pieces/definePiece.js';
-export type { EmailPiece } from './pieces/email.js';
 export type {
   ChannelPieceInstance,
   EmailPieceInstance,
   OAuthApp,
   OAuthTokens,
-  Piece,
   PieceAction,
   PieceActionDefinition,
   PieceActionTypes,
@@ -536,7 +534,6 @@ export type {
   PieceAppTrigger,
   PieceCapabilities,
   PieceChannel,
-  PieceConfig,
   PieceDefinition,
   PieceEmail,
   PieceFactory,
@@ -547,7 +544,6 @@ export type {
   PieceOAuthRecipe,
   PieceOption,
   PiecePollingTrigger,
-  PieceResult,
   PieceRunArgs,
   PieceTriggerDefinition,
   PieceTriggerReference,
@@ -555,7 +551,6 @@ export type {
   PieceWebhook,
   PieceWebhookTrigger,
   SanitizedPiecesConfig,
-  SecondFactor,
   SignInClaims,
   SignInMethod,
 } from './pieces/types.js';
@@ -651,6 +646,7 @@ export {
   headersWithCors,
 } from './utilities/request.js';
 export { commitTransaction, initTransaction, killTransaction } from './utilities/transactions.js';
+export { truncate } from './utilities/truncate.js';
 export type {
   CountVersionsArgs,
   FindVersionByIDArgs,

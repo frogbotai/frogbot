@@ -3,10 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import {
-  braveSearchActions,
-  createBraveSearch,
-} from '../../../packages/pieces/piece-brave-search/src/index.js';
+import { createBraveSearch } from '../../../packages/pieces/piece-brave-search/src/index.js';
 
 const req = (auth = { apiKey: 'brave-test-key' }) =>
   ({
@@ -30,14 +27,6 @@ const respond = (body: unknown) =>
   );
 
 describe('brave-search', () => {
-  it('exposes every upstream action under semantic names', () => {
-    const brave = createBraveSearch({ auth: { apiKey: 'brave-test-key' } });
-
-    expect(pieceInstanceTools(brave)?.map(({ slug }) => slug)).toEqual(
-      braveSearchActions.map((slug) => `brave-search_${slug}`),
-    );
-  });
-
   it('names the web search card for searchWeb only', () => {
     const tools = pieceInstanceTools(createBraveSearch({ auth: { apiKey: 'brave-test-key' } }));
 

@@ -1,19 +1,11 @@
-import type { FrogBotRequest } from 'frogbot';
 import type { PieceOption } from 'frogbot/pieces';
-import { quoted } from 'frogbot/pieces';
+import { quoted, savedPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type GoogleDriveClient, requestOptions } from '../client.js';
 import { defineAction } from '../define.js';
 import { downloadDriveFile } from '../files.js';
-import {
-  type DriveFile,
-  fileOutput,
-  folderMimeType,
-  id,
-  savedFileOutput,
-  sharedDrive,
-} from '../schemas.js';
+import { type DriveFile, fileOutput, folderMimeType, id, sharedDrive } from '../schemas.js';
 
 export function queryLiteral(value: string): string {
   return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
@@ -21,12 +13,12 @@ export function queryLiteral(value: string): string {
 
 async function listPages({
   client,
-  req,
+  signal,
   query,
   includeSharedDrives,
 }: {
   client: GoogleDriveClient;
-  req: FrogBotRequest;
+  signal?: AbortSignal;
   query: string;
   includeSharedDrives: boolean;
 }): Promise<{ files: DriveFile[]; incompleteSearch: boolean }> {
@@ -46,7 +38,7 @@ async function listPages({
         pageSize: 1000,
         pageToken,
       },
-      requestOptions(req),
+      requestOptions(signal),
     );
 
     files.push(...z.array(fileOutput).parse(response.data.files ?? []));
@@ -63,16 +55,16 @@ async function listPages({
 
 export async function folderOptions({
   client,
-  req,
+  signal,
   input,
 }: {
   client: GoogleDriveClient;
-  req: FrogBotRequest;
+  signal?: AbortSignal;
   input: { includeSharedDrives?: boolean };
 }): Promise<PieceOption[]> {
   const result = await listPages({
     client,
-    req,
+    signal,
     query: `mimeType = '${folderMimeType}' and trashed = false`,
     includeSharedDrives: input.includeSharedDrives ?? false,
   });
@@ -93,13 +85,11 @@ const listFilesInput = z.object({
 const listFilesOutput = z.object({
   files: z.array(fileOutput),
   incompleteSearch: z.boolean(),
-  downloadedFiles: z.array(savedFileOutput).optional(),
+  downloadedFiles: z.array(savedPieceFile).optional(),
   downloadErrors: z.array(z.object({ fileId: z.string(), message: z.string() })).optional(),
 });
 
-export type ListFilesInput = z.input<typeof listFilesInput>;
-
-export type ListFilesOutput = z.output<typeof listFilesOutput>;
+type ListFilesOutput = z.output<typeof listFilesOutput>;
 
 export const listFiles = defineAction({
   slug: 'listFiles',
@@ -113,7 +103,7 @@ export const listFiles = defineAction({
   input: listFilesInput,
   output: listFilesOutput,
   idempotent: false,
-  async run({ client, input, req, overrideAccess }): Promise<ListFilesOutput> {
+  async run({ client, input, req, signal, overrideAccess }): Promise<ListFilesOutput> {
     const result: ListFilesOutput = { files: [], incompleteSearch: false };
     const pending = [{ folderId: input.folderId, level: 1 }];
     const visited = new Set<string>();
@@ -125,7 +115,7 @@ export const listFiles = defineAction({
       const query = `${queryLiteral(folder.folderId)} in parents${input.includeTrashed ? '' : ' and trashed = false'}`;
       const page = await listPages({
         client,
-        req,
+        signal,
         query,
         includeSharedDrives: input.includeSharedDrives,
       });
@@ -154,6 +144,7 @@ export const listFiles = defineAction({
             await downloadDriveFile({
               client,
               req,
+              signal,
               overrideAccess,
               fileId: file.id,
               metadata: file,
@@ -161,7 +152,7 @@ export const listFiles = defineAction({
             }),
           );
         } catch (error) {
-          req.signal?.throwIfAborted();
+          signal?.throwIfAborted();
 
           result.downloadErrors.push({
             fileId: file.id ?? '',
@@ -184,8 +175,6 @@ const searchFilesInput = z.object({
   ...sharedDrive,
 });
 
-export type SearchFilesInput = z.input<typeof searchFilesInput>;
-
 export const searchFiles = defineAction({
   slug: 'searchFiles',
   label: { en: 'Search files' },
@@ -202,7 +191,7 @@ export const searchFiles = defineAction({
   output: z.array(fileOutput),
   idempotent: true,
   options: { parentFolderId: folderOptions },
-  async run({ client, input, req }): Promise<DriveFile[]> {
+  async run({ client, input, signal }): Promise<DriveFile[]> {
     const query = [`${input.queryTerm} ${input.operator} ${queryLiteral(input.query)}`];
     if (input.parentFolderId) query.push(`${queryLiteral(input.parentFolderId)} in parents`);
     if (input.type !== 'all') {
@@ -212,7 +201,7 @@ export const searchFiles = defineAction({
     return (
       await listPages({
         client,
-        req,
+        signal,
         query: query.join(' and '),
         includeSharedDrives: input.includeSharedDrives,
       })

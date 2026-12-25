@@ -1,21 +1,18 @@
 import type { FrogBotRequest } from 'frogbot';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import {
   createDropbox,
-  dropboxActions,
   dropboxAuth,
   dropboxOAuth,
   dropboxScopes,
 } from '../../../packages/pieces/piece-dropbox/src/index.js';
 
-const auth = { accessToken: 'dropbox-access', refreshToken: 'dropbox-refresh' };
+const auth = { accessToken: 'dropbox-access' };
 const file = {
   '.tag': 'file',
   id: 'id:file',
@@ -115,16 +112,14 @@ function request(stored?: Uint8Array): FrogBotRequest {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('native Dropbox contract', () => {
-  it('exposes exactly 14 actions and one polling trigger', () => {
-    const definition = pieceFactoryDefinition(createDropbox);
-    const dropbox = createDropbox({ auth });
-
-    expect(definition.actions.map((action) => action.slug)).toEqual(dropboxActions);
-    expect(definition.triggers?.map((trigger) => trigger.slug)).toEqual(['newFolder']);
-    expect(pieceInstanceTools(dropbox)?.map((tool) => tool.slug)).toEqual(
-      dropboxActions.map((slug) => `dropbox_${slug}`),
+  it('tells the model how to point at the file to upload', () => {
+    const upload = pieceFactoryDefinition(createDropbox).actions.find(
+      ({ slug }) => slug === 'uploadFile',
     );
-    expect(dropboxActions).toHaveLength(14);
+
+    expect(z.toJSONSchema(upload!.input)).toMatchObject({
+      properties: { file: { description: expect.stringContaining('asset:12') } },
+    });
   });
 
   it('declares the exact OAuth recipe and executes stored-token and account mapping', async () => {
@@ -149,7 +144,7 @@ describe('native Dropbox contract', () => {
     });
     expect(
       dropboxOAuth.toAuth({ tokens: { access_token: 'stored', refresh_token: 'refresh' } }),
-    ).toEqual({ accessToken: 'stored', refreshToken: 'refresh' });
+    ).toEqual({ accessToken: 'stored' });
     await expect(
       dropboxOAuth.account({ tokens: { access_token: 'stored' }, client, req: request() }),
     ).resolves.toEqual({
@@ -194,7 +189,7 @@ describe('native Dropbox contract', () => {
     const results = await Promise.all([
       dropbox.searchFiles({ req, input: { query: 'report' } }),
       dropbox.createTextFile({ req, input: { path: '/text.txt', text: 'text' } }),
-      dropbox.uploadFile({ req, input: { path: '/upload.txt', file: { fileId: 'source' } } }),
+      dropbox.uploadFile({ req, input: { path: '/upload.txt', file: 'source' } }),
       dropbox.downloadFile({ req, input: { path: '/report.txt' } }),
       dropbox.getTemporaryLink({ req, input: { path: '/report.txt' } }),
       dropbox.deleteFile({ req, input: { path: '/report.txt' } }),
@@ -252,13 +247,22 @@ describe('Dropbox transport details', () => {
 
     await dropbox.uploadFile({
       req: request(new Uint8Array([0, 255])),
-      input: { path: '/café.bin', file: { fileId: 'source' } },
+      input: { path: '/café.bin', file: 'source' },
     });
 
     const upload = requests.find((item) => item.url.pathname.endsWith('/upload'));
 
     expect(upload?.headers.get('dropbox-api-arg')).toContain('/caf\\u00e9.bin');
     expect(upload?.body).toEqual(Buffer.from([0, 255]));
+  });
+
+  it('downloads a path with non-ASCII characters', async () => {
+    const requests = requestFixture(() => new Response('text'));
+
+    await createDropbox({ auth }).downloadFile({ req: request(), input: { path: '/日本.txt' } });
+
+    expect(requests[0]?.url.href).toBe('https://content.dropboxapi.com/2/files/download');
+    expect(requests[0]?.headers.get('dropbox-api-arg')).toBe('{"path":"/\\u65e5\\u672c.txt"}');
   });
 
   it('stores downloaded bytes through the access-checked files collection', async () => {
@@ -276,7 +280,7 @@ describe('Dropbox transport details', () => {
     await expect(dropbox.downloadFile({ req, input: { path: '/binary.dat' } })).resolves.toEqual({
       file: {
         id: 'saved',
-        name: 'binary.dat',
+        filename: 'binary.dat',
         mimeType: 'application/octet-stream',
         size: 2,
         url: '/api/files/saved/report.txt',

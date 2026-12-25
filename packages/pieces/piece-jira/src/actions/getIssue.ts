@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { aboutIssue, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { mapFieldNames } from '../fields.js';
@@ -23,7 +22,7 @@ export const getIssue = defineAction({
   label: { en: 'Get issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? aboutIssue(calls[0].input.issueKey, (key) => `got Jira issue ${key}`, 'got a Jira issue')
+      ? aboutIssue(calls[0].input.issueKey, 'got')
       : `got ${calls.length} Jira issues`,
   description:
     'Get one Jira issue by key or id, optionally with rendered fields, transitions, edit metadata or changelog. Rich text comes back as ADF.',
@@ -42,7 +41,7 @@ export const getIssue = defineAction({
   output: issue,
   idempotent: true,
   options: { issueKey: issueOptions },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const expanded = new Set(input.expand);
 
     if (input.mapNames) expanded.add('names');
@@ -52,13 +51,13 @@ export const getIssue = defineAction({
         names: z.record(z.string(), z.string()).optional(),
         renderedFields: record.optional(),
         schema: record.optional(),
-        editmeta: z.object({ fields: record }).passthrough().optional(),
-        transitions: z.array(z.object({ name: z.string() }).passthrough()).optional(),
+        editmeta: z.looseObject({ fields: record }).optional(),
+        transitions: z.array(z.looseObject({ name: z.string() })).optional(),
       }),
       {
         path: issuePath(input.issueKey),
         query: { expand: expanded.size ? [...expanded] : undefined },
-        signal: signal(req),
+        signal,
       },
     );
 

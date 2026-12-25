@@ -7,13 +7,14 @@ import {
   type FieldType,
   RenderCustomComponent,
 } from '@payloadcms/ui';
+import { mergeFieldStyles } from '@payloadcms/ui/shared';
 import type {
   NumberFieldClientProps,
   SelectFieldClientProps,
   TextFieldClientProps,
   UploadFieldClientProps,
 } from 'payload';
-import { type CSSProperties, type ReactNode, useMemo } from 'react';
+import type { ReactNode } from 'react';
 
 export type KindFieldLayoutProps = {
   base: 'number' | 'select' | 'text' | 'upload';
@@ -38,20 +39,13 @@ export function KindFieldLayout({
   className,
   customComponents: { AfterInput, BeforeInput, Description, Error, Label } = {},
   errorMessage,
-  field: { admin, label, localized, required },
+  field,
   labelAs,
   path,
   readOnly,
   showError,
 }: KindFieldLayoutProps) {
-  const style = useMemo<CSSProperties>(
-    () => ({
-      ...admin?.style,
-      ...(admin?.width ? { '--field-width': admin.width } : { flex: '1 1 auto' }),
-      ...(admin?.style?.flex ? { flex: admin.style.flex } : {}),
-    }),
-    [admin?.style, admin?.width],
-  );
+  const { admin, label, localized, required } = field;
 
   const wrapperClassName = [
     'field-type',
@@ -65,7 +59,7 @@ export function KindFieldLayout({
     .join(' ');
 
   return (
-    <div className={wrapperClassName} style={style}>
+    <div className={wrapperClassName} style={mergeFieldStyles(field)}>
       <RenderCustomComponent
         CustomComponent={Label}
         Fallback={

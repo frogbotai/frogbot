@@ -1,3 +1,4 @@
+import { mentionedInField } from '@frogbotai/plugin-mentions';
 import type { CollectionConfig } from 'frogbot';
 import { urlField } from 'frogbot';
 
@@ -71,5 +72,6 @@ export const Companies: CollectionConfig = {
       access: reassignAccess,
     },
     { name: 'notes', type: 'richText' },
+    mentionedInField({ admin: { position: 'sidebar' } }),
   ],
 };

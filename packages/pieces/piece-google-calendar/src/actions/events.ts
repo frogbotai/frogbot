@@ -18,31 +18,26 @@ import { defineAction } from '../define.js';
 import { calendars, colors } from './options.js';
 
 function eventBody(input: z.output<typeof eventFields>): calendar_v3.Schema$Event {
-  const body: calendar_v3.Schema$Event = {};
-  if (input.title !== undefined) body.summary = input.title;
-  if (input.startDateTime !== undefined) body.start = { dateTime: input.startDateTime };
-  if (input.endDateTime !== undefined) body.end = { dateTime: input.endDateTime };
-  if (input.attendees !== undefined) body.attendees = input.attendees.map((email) => ({ email }));
-
-  for (const field of ['location', 'description', 'colorId'] as const) {
-    if (input[field] !== undefined) body[field] = input[field];
-  }
-
-  for (const field of [
-    'guestsCanModify',
-    'guestsCanInviteOthers',
-    'guestsCanSeeOtherGuests',
-  ] as const) {
-    if (input[field] !== undefined) body[field] = input[field];
-  }
-
-  if (input.createMeetLink) {
-    body.conferenceData = {
-      createRequest: { requestId: randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } },
-    };
-  }
-
-  return body;
+  return {
+    summary: input.title,
+    location: input.location,
+    description: input.description,
+    colorId: input.colorId,
+    start: input.startDateTime ? { dateTime: input.startDateTime } : undefined,
+    end: input.endDateTime ? { dateTime: input.endDateTime } : undefined,
+    attendees: input.attendees?.map((email) => ({ email })),
+    guestsCanModify: input.guestsCanModify,
+    guestsCanInviteOthers: input.guestsCanInviteOthers,
+    guestsCanSeeOtherGuests: input.guestsCanSeeOtherGuests,
+    conferenceData: input.createMeetLink
+      ? {
+          createRequest: {
+            requestId: randomUUID(),
+            conferenceSolutionKey: { type: 'hangoutsMeet' },
+          },
+        }
+      : undefined,
+  };
 }
 
 const createInput = eventFields
@@ -77,7 +72,7 @@ export const createEvent = defineAction({
   output: eventOutput,
   idempotent: false,
   options: { calendarId: calendars('writer'), colorId: colors },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const body = eventBody(input);
 
     body.end ??= {
@@ -92,7 +87,7 @@ export const createEvent = defineAction({
           conferenceDataVersion: input.createMeetLink ? 1 : 0,
           requestBody: body,
         },
-        requestOptions(req),
+        requestOptions(signal),
       )
     ).data as z.output<typeof eventOutput>;
   },
@@ -125,9 +120,9 @@ export const updateEvent = defineAction({
   output: eventOutput,
   idempotent: false,
   options: { calendarId: calendars('writer'), colorId: colors },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const reference = { calendarId: input.calendarId, eventId: input.eventId };
-    const { data: existing } = await client.events.get(reference, requestOptions(req));
+    const { data: existing } = await client.events.get(reference, requestOptions(signal));
     const body = eventBody(input);
     if (body.start) body.start = { date: null, timeZone: existing.start?.timeZone, ...body.start };
     if (body.end) body.end = { date: null, timeZone: existing.end?.timeZone, ...body.end };
@@ -149,7 +144,7 @@ export const updateEvent = defineAction({
           requestBody: body,
         },
         {
-          ...requestOptions(req),
+          ...requestOptions(signal),
           headers: existing.etag ? { 'If-Match': existing.etag } : undefined,
         },
       )
@@ -184,9 +179,9 @@ export const addAttendees = defineAction({
   output: eventOutput,
   idempotent: false,
   options: { calendarId: calendars('writer') },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const reference = { calendarId: input.calendarId, eventId: input.eventId };
-    const { data: existing } = await client.events.get(reference, requestOptions(req));
+    const { data: existing } = await client.events.get(reference, requestOptions(signal));
 
     return (
       await client.events.patch(
@@ -201,7 +196,7 @@ export const addAttendees = defineAction({
           },
         },
         {
-          ...requestOptions(req),
+          ...requestOptions(signal),
           headers: existing.etag ? { 'If-Match': existing.etag } : undefined,
         },
       )
@@ -228,8 +223,8 @@ export const createQuickEvent = defineAction({
   output: eventOutput,
   idempotent: false,
   options: { calendarId: calendars('writer') },
-  async run({ client, input, req }) {
-    const { data } = await client.events.quickAdd(input, requestOptions(req));
+  async run({ client, input, signal }) {
+    const { data } = await client.events.quickAdd(input, requestOptions(signal));
 
     return data as z.output<typeof eventOutput>;
   },
@@ -248,8 +243,8 @@ export const deleteEvent = defineAction({
   output: z.object({ deleted: z.literal(true) }),
   idempotent: true,
   options: { calendarId: calendars('writer') },
-  async run({ client, input, req }) {
-    await client.events.delete(input, requestOptions(req));
+  async run({ client, input, signal }) {
+    await client.events.delete(input, requestOptions(signal));
 
     return { deleted: true as const };
   },
