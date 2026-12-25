@@ -52,4 +52,6 @@ export type ConnectionsViewClientProps = {
   initialError?: string;
   /** App slots, shown only when the config declares some. */
   slots?: ConnectionSlot[];
+  /** Shown in place of the app slots when they couldn't be read. */
+  slotsError?: string;
 };

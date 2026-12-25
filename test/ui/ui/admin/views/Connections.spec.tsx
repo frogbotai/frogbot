@@ -481,6 +481,20 @@ describe('linked accounts', () => {
       );
     });
 
+    it('reconnects an OAuth account through the key form once the service takes only a key', async () => {
+      render(
+        <ConnectionsViewClient
+          {...props}
+          pieces={[{ slug: 'mail', label: 'Mail', oauth: false, secretSchema: { type: 'string' } }]}
+        />,
+      );
+
+      fireEvent.click(within(await openMenu('Work')).getByRole('menuitem', { name: 'Reconnect' }));
+
+      expect(assign).not.toHaveBeenCalled();
+      expect(await screen.findByLabelText('Credential')).toBeTruthy();
+    });
+
     it('shows an error and keeps the list when setting a default fails', async () => {
       fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
       render(<ConnectionsViewClient {...several} />);
@@ -823,30 +837,47 @@ describe('app accounts', () => {
     expect(screen.queryByRole('heading', { name: 'App accounts' })).toBeNull();
   });
 
-  it('fails when the app accounts can not be read', async () => {
+  it.each([
+    {
+      own: 'with entries of their own',
+      entries: { mail: { piece: { piece: 'mail' }, oauth: true } },
+    },
+    { own: 'with only app entries', entries: {} },
+  ])("shows an error when the app's accounts can not be read, $own", async ({ entries }) => {
     const req = {
       user: { id: 1 },
       frogbot: {
         config: {
           connections: {
             enabled: true,
-            entries: {},
+            entries,
             apps: { teamMailbox: { mail: { piece: { piece: 'mail' }, oauth: true } } },
           },
         },
         connections: {
-          list: vi.fn().mockResolvedValue([]),
+          list: vi.fn().mockResolvedValue(Object.keys(entries).length ? [row] : []),
           slots: vi.fn().mockRejectedValue(new Error('database is locked')),
         },
       },
     };
 
-    await expect(
-      ConnectionsView({
-        initPageResult: { req },
-        payload: { config: { routes: { api: '/custom-api', admin: '/control' } } },
-      } as never),
-    ).rejects.toThrow('database is locked');
+    const view = await ConnectionsView({
+      initPageResult: { req },
+      payload: { config: { routes: { api: '/custom-api', admin: '/control' } } },
+    } as never);
+
+    render(view as never);
+
+    const section = screen.getByRole('region', { name: 'App accounts' });
+
+    expect(within(section).getByRole('alert').textContent).toBe(
+      "Could not load the app's accounts. Reload the page to try again.",
+    );
+    expect(within(section).queryByText('not linked')).toBeNull();
+    expect(screen.queryAllByText('Work')).toHaveLength(Object.keys(entries).length);
+    expect(screen.queryAllByLabelText('Search connections')).toHaveLength(
+      Object.keys(entries).length,
+    );
   });
 
   it('lists slots under the user accounts with their status', () => {

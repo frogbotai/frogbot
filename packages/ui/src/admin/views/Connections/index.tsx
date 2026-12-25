@@ -67,19 +67,27 @@ export async function ConnectionsView({ initPageResult, payload }: AdminViewServ
   }
 
   const apps = Object.entries(connections.apps);
-  const rows = apps.length ? await frogbot.connections.slots({ req }) : [];
+  let slots: ConnectionSlot[] = [];
+  let slotsError: string | undefined;
+  try {
+    const rows = apps.length ? await frogbot.connections.slots({ req }) : [];
 
-  const slots: ConnectionSlot[] = apps.flatMap(([app, entries]) =>
-    Object.values(entries).map((entry) => {
-      const row = rows.find(({ app: name, piece }) => name === app && piece === entry.piece.piece);
+    slots = apps.flatMap(([app, entries]) =>
+      Object.values(entries).map((entry) => {
+        const row = rows.find(
+          ({ app: name, piece }) => name === app && piece === entry.piece.piece,
+        );
 
-      return {
-        app,
-        piece: projectPiece(entry),
-        ...(row ? { connection: projectRow(row) } : {}),
-      };
-    }),
-  );
+        return {
+          app,
+          piece: projectPiece(entry),
+          ...(row ? { connection: projectRow(row) } : {}),
+        };
+      }),
+    );
+  } catch {
+    slotsError = "Could not load the app's accounts. Reload the page to try again.";
+  }
 
   const view = (
     <ConnectionsViewClient
@@ -92,6 +100,7 @@ export async function ConnectionsView({ initPageResult, payload }: AdminViewServ
       initialConnections={initialConnections}
       initialError={initialError}
       slots={slots}
+      slotsError={slotsError}
     />
   );
 

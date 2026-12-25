@@ -75,17 +75,19 @@ function SlotRow({
 export function AppConnections({
   apiPath,
   returnTo,
+  initialError,
   slots: initialSlots,
 }: {
   apiPath: string;
   returnTo: string;
+  initialError?: string;
   slots: ConnectionSlot[];
 }) {
   const [slots, setSlots] = useState(initialSlots);
   const [linking, setLinking] = useState<ConnectionSlot>();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<string>();
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError ?? '');
   const removing = useRef(false);
   const slotPath = (app: string) => `${apiPath}/app/${encodeURIComponent(app)}`;
 
