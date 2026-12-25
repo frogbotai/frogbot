@@ -1,7 +1,7 @@
 import type { Dirent } from 'node:fs';
 import { mkdtemp, readdir, realpath, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 
 import type { DatabaseAdapter, DatabaseSnapshot } from 'frogbot';
 import { isInternalCollection } from 'frogbot/internal';
@@ -10,7 +10,7 @@ import type { SanitizedCollectionConfig, SanitizedConfig } from 'payload';
 import { formatLabels } from 'payload/shared';
 import toSnakeCase from 'to-snake-case';
 
-import { neverShared } from '../files.js';
+import { inside, neverShared } from '../files.js';
 
 const laptopTables = [
   'payload_jobs',
@@ -204,7 +204,7 @@ async function uploadedFiles(
 
     if (!folder) continue;
 
-    if (!isInside(realRoot, folder)) {
+    if (inside(realRoot, folder) === undefined) {
       found.leftFolders.push(`${collection.slug} (${staticDir})`);
       continue;
     }
@@ -228,12 +228,6 @@ async function uploadedFiles(
   }
 
   return found;
-}
-
-function isInside(root: string, folder: string): boolean {
-  const path = relative(root, folder);
-
-  return path !== '' && path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
 }
 
 function refusedByDojo(key: string): boolean {

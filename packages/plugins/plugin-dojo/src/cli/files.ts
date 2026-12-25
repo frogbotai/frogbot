@@ -162,7 +162,8 @@ function databasePath(root: string, url: string | undefined): string | undefined
   }
 }
 
-function inside(root: string, path: string): string | undefined {
+/** `path` relative to `root` with `/` separators, or undefined when it isn't inside it. */
+export function inside(root: string, path: string): string | undefined {
   const rel = relative(root, path);
 
   if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return undefined;
