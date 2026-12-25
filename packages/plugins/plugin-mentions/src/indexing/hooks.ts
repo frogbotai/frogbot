@@ -6,6 +6,7 @@ import type {
 } from 'frogbot';
 
 import { queueWakes } from '../agents/queue.js';
+import { idFor } from '../idFor.js';
 import { notifyPeople } from '../people.js';
 import type { MentionsConfig } from '../types.js';
 import { scanDocument } from './scan.js';
@@ -39,12 +40,10 @@ export function originOf(
   if (typeof target !== 'string' || !config.sources.includes(target)) return null;
   if (typeof documentId !== 'string' && typeof documentId !== 'number') return null;
 
-  const { collections, db } = req.frogbot;
-  const idField = collections[target]?.config.flattenedFields.find(({ name }) => name === 'id');
-  const idType = idField?.type ?? db.defaultIDType;
-  const value = idType === 'number' ? Number(documentId) : String(documentId);
-
-  return { comment: doc.id, source: { relationTo: target, value } };
+  return {
+    comment: doc.id,
+    source: { relationTo: target, value: idFor(req, target, documentId) },
+  };
 }
 
 async function setTrashed(

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
 import type { AgentInstance, FrogBotConfig, FrogBotRequest } from 'frogbot';
-import { canUseAgent, isClientTool, toPayloadRequest } from 'frogbot/internal';
+import { canUseAgent, isClientTool } from 'frogbot/internal';
 
+import { idFor } from '../idFor.js';
 import type { MentionsConfig } from '../types.js';
 import { type AnswerAgent, settleAnswer, writeAnswer } from './answer.js';
 import { agentName, chatAgent, MENTIONS_RUN, WAKE_TASK, type WakeInput } from './queue.js';
@@ -24,15 +25,8 @@ function valueAt(doc: Record<string, unknown>, path: string): unknown {
     );
 }
 
-function idFor(req: FrogBotRequest, collection: string, id: Id): Id {
-  const payload = toPayloadRequest(req).payload;
-  const type = payload.collections[collection]?.customIDType ?? payload.db.defaultIDType;
-
-  return type === 'number' ? Number(id) : String(id);
-}
-
 function titleOf(req: FrogBotRequest, collection: string, doc: Doc | null): string | undefined {
-  const field = toPayloadRequest(req).payload.collections[collection]?.config.admin?.useAsTitle;
+  const field = req.frogbot.collections[collection]?.config.admin?.useAsTitle;
   const value = field && doc ? doc[field] : undefined;
 
   return typeof value === 'string' && value.trim() ? value : undefined;

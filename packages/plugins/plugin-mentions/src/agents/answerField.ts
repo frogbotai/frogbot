@@ -1,5 +1,4 @@
 import type { Access, CollectionConfig, Field, Where } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
 
 const STATUSES = ['working', 'needs-you', 'done', 'failed'] as const;
 
@@ -28,7 +27,7 @@ const agentField: Field = {
 
             if (typeof chat !== 'string' || !chat || !config.enabled) return null;
 
-            const admin = toPayloadRequest(req).payload.config.routes.admin;
+            const admin = req.frogbot.config.routes.admin;
 
             return `${admin === '/' ? '' : admin}/collections/${config.chatsSlug}/${chat}`;
           },
