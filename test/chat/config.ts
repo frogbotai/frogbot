@@ -169,8 +169,8 @@ const editNotes: Tool<typeof notesInput, string> = {
       collection: notesSlug,
       id: doc.id,
       status: 'saved' as const,
-      before: doc,
-      after: { ...doc, text: 'Members meet on Saturday.' },
+      before: { text: doc.text },
+      after: { text: 'Members meet on Saturday.' },
     }));
   },
 };
