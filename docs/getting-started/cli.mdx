@@ -364,7 +364,7 @@ const countUsers: CLICommand = Object.assign(
 | `group` | `string` | `Plugins` | The heading `frogbot --help` lists the command under, after Generate and before Contributing. |
 
 <Accordion title="Execution lifecycle, overrides, and error handling">
-  - **Completion & exit codes:** `frogbot` exits when your handler's promise resolves (using `process.exitCode` if set, otherwise `0`), so `await` all async work. Throwing an error prints the message and exits with code `1`.
+  - **Completion & exit codes:** `frogbot` exits when your handler's promise resolves (using `process.exitCode` if set, otherwise `0`), so `await` all async work. Throwing an error prints the message and exits with code `1`, or `2` when it is a flag that Node's `parseArgs` refused.
   - **Overriding & merging:** A `cli.commands` entry with the same name as a built-in command replaces it. Plugins should spread existing commands (`cli: { ...config.cli, commands: { ...config.cli?.commands, 'my:command': handler } }`) so user commands are preserved.
   - **Validation:** Command names containing uppercase letters or non-function handlers fail config validation. If the config file fails to load, built-in commands still run while plugin commands print the load error and exit with code `1`.
   - **Unknown commands:** Running an unknown command prints `[frogbot] "<name>" isn't a command in this app.` (or `[frogbot] "<name>" isn't a built-in command, and there's no app here to add it.` when no config file is found) and exits with code `2`.

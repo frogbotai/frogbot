@@ -70,7 +70,7 @@ Deleting a capture, from this task or your own code, deletes its blob first. Whe
 frogbot export:captures --from 2026-07-01 --to 2026-09-30 --user user-123 --output q3.jsonl
 ```
 
-Each line is one decompressed capture record, in `requestedAt` order. Every flag takes a value, either as the next argument or as `--flag=value`. Unknown flags and invalid dates fail the command.
+Each line is one decompressed capture record, in `requestedAt` order. Every flag takes a value, either as the next argument or as `--flag=value`. An unknown flag or a flag without a value exits with code `2`; an invalid date exits with code `1`.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
