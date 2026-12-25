@@ -24,8 +24,8 @@ export function hmacMatches({
 }: HmacMatchesProps): boolean {
   if (!signature) return false;
 
-  const expected = createHmac(algorithm, secret).update(body).digest();
-  const received = Buffer.from(signature, encoding);
+  const expected = Buffer.from(createHmac(algorithm, secret).update(body).digest(encoding));
+  const received = Buffer.from(signature);
 
   return received.length === expected.length && timingSafeEqual(received, expected);
 }

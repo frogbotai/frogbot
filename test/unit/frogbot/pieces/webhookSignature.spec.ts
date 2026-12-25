@@ -21,6 +21,7 @@ describe('hmacMatches', () => {
     expect(hmacMatches({ secret, body: Buffer.from(body), signature, encoding })).toBe(true);
     expect(hmacMatches({ secret, body: `${body} `, signature, encoding })).toBe(false);
     expect(hmacMatches({ secret: 'other', body, signature, encoding })).toBe(false);
+    expect(hmacMatches({ secret, body, signature: `${signature}zz`, encoding })).toBe(false);
   });
 
   it('signs with the algorithm the vendor names', () => {
