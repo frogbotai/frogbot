@@ -1,6 +1,6 @@
 import type { DeployConfig } from 'frogbot';
 
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import type { DojoIO } from '../io.js';
 import type { DataInventory } from './inventory.js';
 import { describeData, takeInventory } from './inventory.js';
@@ -11,7 +11,7 @@ export const replaceMessages = {
     'Replacing live data needs a person at a terminal, or --confirm <app-slug> to answer the prompt.',
   unsupported: 'Replacing live data works only for SQLite apps for now.',
   nothing: "There's no local data to bring, so nothing was replaced.",
-  firstShareOnly:
+  firstDeployOnly:
     "Data comes only with the first deploy. To replace the live data with this computer's, rerun with --replace-data.",
 } as const;
 
@@ -36,18 +36,18 @@ export async function askReplace({
   confirm?: string;
   io: DojoIO;
 }): Promise<DataInventory> {
-  if (level === 'editor') throw new ShareError(replaceMessages.editor, 2);
+  if (level === 'editor') throw new DojoStop(replaceMessages.editor, 2);
 
   if (confirm !== undefined && confirm.trim() !== slug) {
-    throw new ShareError(`--confirm is "${confirm.trim()}", not ${slug}; nothing was replaced.`, 2);
+    throw new DojoStop(`--confirm is "${confirm.trim()}", not ${slug}; nothing was replaced.`, 2);
   }
 
-  if (confirm === undefined && !io.isTTY) throw new ShareError(replaceMessages.noTerminal, 2);
+  if (confirm === undefined && !io.isTTY) throw new DojoStop(replaceMessages.noTerminal, 2);
 
   const inventory = await takeInventory({ root, config });
 
-  if (inventory === 'unsupported') throw new ShareError(replaceMessages.unsupported, 2);
-  if (!inventory) throw new ShareError(replaceMessages.nothing, 2);
+  if (inventory === 'unsupported') throw new DojoStop(replaceMessages.unsupported, 2);
+  if (!inventory) throw new DojoStop(replaceMessages.nothing, 2);
   if (confirm !== undefined) return inventory;
 
   let confirmed = false;
@@ -59,7 +59,7 @@ export async function askReplace({
     confirmed = answer.trim() === slug;
 
     if (!confirmed) {
-      throw new ShareError(`You typed "${answer.trim()}", not ${slug}; nothing was replaced.`, 2);
+      throw new DojoStop(`You typed "${answer.trim()}", not ${slug}; nothing was replaced.`, 2);
     }
 
     return inventory;

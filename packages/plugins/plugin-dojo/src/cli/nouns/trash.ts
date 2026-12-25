@@ -1,7 +1,7 @@
 import type { VerbFlag, VerbInput } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { count } from '../format.js';
 import { dojoProgram } from '../io.js';
 import { whereEquals } from './resolve.js';
@@ -30,7 +30,7 @@ async function trashedApps(
   const live = apps.filter(({ deletedAt }) => !deletedAt).map(({ slug }) => slug);
 
   if (live.length > 0) {
-    throw new ShareError(
+    throw new DojoStop(
       `${name} still holds ${count(live.length, 'app')} outside Trash (${live.join(', ')}), so nothing was deleted. Move each with ${program} apps move or delete it with ${program} apps delete, then rerun with --purge-trash.`,
     );
   }
@@ -49,7 +49,7 @@ async function purgeApps(dojo: DojoClient, apps: TrashedApp[]): Promise<void> {
     await purgeOne(dojo, app).catch((error: unknown) => {
       const gone = apps.slice(0, index).map(({ slug }) => slug);
 
-      if (!(error instanceof ShareError) || gone.length === 0) throw error;
+      if (!(error instanceof DojoStop) || gone.length === 0) throw error;
 
       throw error.withNote(`Already deleted for good: ${gone.join(', ')}. Rerun to carry on.`, {
         purged: gone,
@@ -75,7 +75,7 @@ async function namingPurge<T>(
   try {
     return await send();
   } catch (error) {
-    if (!(error instanceof ShareError)) throw error;
+    if (!(error instanceof DojoStop)) throw error;
 
     const gone = purged?.length ? `Already deleted for good from Trash: ${purged.join(', ')}.` : '';
     const left =

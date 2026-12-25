@@ -1,6 +1,6 @@
 import type { Verb } from '../command.js';
 import { dojoJSON } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { done } from '../io.js';
 import { findWorkspace, workspaceFlag } from '../workspaces.js';
 import { findApp, whereEquals } from './resolve.js';
@@ -28,7 +28,7 @@ export const activity: Verb = {
     const limit = Number(values.limit ?? '50');
 
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-      throw new ShareError('Give --limit as a whole number from 1 to 100.', 2);
+      throw new DojoStop('Give --limit as a whole number from 1 to 100.', 2);
     }
 
     const slug = text('workspace');

@@ -13,7 +13,7 @@ import { unzipTo, ZipError } from './data/unzip.js';
 import { takeUploadFolders } from './data/uploadFolders.js';
 import type { DojoClient } from './dojo.js';
 import { dojoJSON, segment } from './dojo.js';
-import { dojoMessage, dojoStop, ShareError } from './error.js';
+import { dojoMessage, DojoStop, dojoStop } from './error.js';
 import { count, formatBytes } from './format.js';
 import { done, say } from './io.js';
 import { writeLink } from './link.js';
@@ -38,14 +38,14 @@ export async function pull({
   const { id, slug } = await findApp(dojo, name);
 
   if (!slugPattern.test(slug)) {
-    throw new ShareError("Couldn't read the app: Dojo sent no id or slug.");
+    throw new DojoStop("Couldn't read the app: Dojo sent no id or slug.");
   }
 
   const appSecret = withData ? await liveSecret(dojo, id) : undefined;
   const dest = resolve(io.cwd, slug);
 
   if (await exists(dest)) {
-    throw new ShareError(`./${slug} already exists; pull somewhere else or remove it.`);
+    throw new DojoStop(`./${slug} already exists; pull somewhere else or remove it.`);
   }
 
   const source = await dojo.request(`/api/apps/${segment(id)}/source`, () => ({
@@ -67,7 +67,7 @@ export async function pull({
           'type' in entry && (entry.type === 'File' || entry.type === 'Directory'),
       }),
     ).catch((error: unknown) => {
-      throw new ShareError(`Couldn't unpack the app's source: ${(error as Error).message}`);
+      throw new DojoStop(`Couldn't unpack the app's source: ${(error as Error).message}`);
     });
 
     if (withData) data = await pullData(dojo, id, staging, io.cwd);
@@ -153,7 +153,7 @@ async function pullData(
     const unpack = (place: (name: string) => string | undefined) =>
       unzipTo({ path: zipPath, folder, place }).catch((error: unknown) => {
         if (error instanceof ZipError) {
-          throw new ShareError(`Couldn't unpack the app's data: ${error.message}.`);
+          throw new DojoStop(`Couldn't unpack the app's data: ${error.message}.`);
         }
 
         throw error;

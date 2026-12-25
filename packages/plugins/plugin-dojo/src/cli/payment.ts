@@ -1,7 +1,7 @@
 import type { DojoClient } from './dojo.js';
 import { segment } from './dojo.js';
-import type { ShareErrorDetails } from './error.js';
-import { dojoError, dojoStop, needsPayment, ShareError } from './error.js';
+import type { DojoStopDetails } from './error.js';
+import { dojoError, DojoStop, dojoStop, needsPayment } from './error.js';
 import type { DojoIO } from './io.js';
 import { canWait, say } from './io.js';
 
@@ -70,10 +70,10 @@ function showPaywall(io: DojoIO, paywall: Paywall): void {
   if (io.isTTY && paywall.owner) io.openBrowser(paywall.url);
 }
 
-function paymentNeeded(paywall: Paywall, then: string, details?: ShareErrorDetails): ShareError {
+function paymentNeeded(paywall: Paywall, then: string, details?: DojoStopDetails): DojoStop {
   const who = paywall.owner ? 'Pay for it at' : 'Ask a workspace owner to pay for it at';
 
-  return new ShareError(
+  return new DojoStop(
     `${paywall.why} ${who} ${paywall.url}, ${then}. Add --wait to wait for the payment here.`,
     needsPayment,
     { ...details, needs: 'payment', link: paywall.url },
@@ -83,8 +83,8 @@ function paymentNeeded(paywall: Paywall, then: string, details?: ShareErrorDetai
 function stillUnpaid(
   paywall: Paywall,
   { code = 'payment_required', status }: { code?: string; status?: number },
-): ShareError {
-  return new ShareError(
+): DojoStop {
+  return new DojoStop(
     `Dojo still has no payment after ${(maxPolls * pollMs) / 60_000} minutes. Once it's paid, run the command again.`,
     1,
     { code, status, url: paywall.url },
@@ -170,7 +170,7 @@ export async function withPayLink<T>(
 
       return sent;
     } catch (error) {
-      if (!(error instanceof ShareError) || !error.url) throw error;
+      if (!(error instanceof DojoStop) || !error.url) throw error;
 
       const paywall = readPaywall(error.message, dojo.url, error.url);
 

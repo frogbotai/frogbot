@@ -10,7 +10,7 @@ import type { SanitizedCollectionConfig, SanitizedConfig } from 'payload';
 import { formatLabels } from 'payload/shared';
 import toSnakeCase from 'to-snake-case';
 
-import { inside, neverShared } from '../files.js';
+import { inside, laptopOnly } from '../files.js';
 import { count } from '../format.js';
 
 const laptopTables = [
@@ -21,7 +21,7 @@ const laptopTables = [
   'frogbot_trigger_subscriptions',
 ];
 
-const neverBrought = ignore().add(neverShared).add('.payload-staged-uploads');
+const neverBrought = ignore().add(laptopOnly).add('.payload-staged-uploads');
 
 export type DataCount = {
   slug: string;
@@ -71,7 +71,7 @@ export async function takeInventory({
 
   if (!snapshot) return 'unsupported';
 
-  const folder = await mkdtemp(join(tmpdir(), 'frogbot-share-'));
+  const folder = await mkdtemp(join(tmpdir(), 'frogbot-deploy-'));
   const dispose = () => rm(folder, { recursive: true, force: true });
 
   try {

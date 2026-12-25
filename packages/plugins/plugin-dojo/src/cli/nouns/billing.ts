@@ -1,6 +1,6 @@
 import type { Noun } from '../command.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { count } from '../format.js';
 import { done } from '../io.js';
 import type { Workspace } from '../workspaces.js';
@@ -102,7 +102,7 @@ export const billing: Noun = {
         const amount = Number(input.values.amount ?? '20');
 
         if (!Number.isInteger(amount) || amount < 10 || amount > 1000) {
-          throw new ShareError(`Give --amount as whole dollars from 10 to 1000, such as 20.`, 2);
+          throw new DojoStop(`Give --amount as whole dollars from 10 to 1000, such as 20.`, 2);
         }
 
         const { id, slug } = await inWorkspace(input);

@@ -1,7 +1,7 @@
 import type { Noun } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { count } from '../format.js';
 import { done } from '../io.js';
 import { findApp } from './resolve.js';
@@ -18,7 +18,7 @@ const keyName = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function checkName(name: string): string {
   if (!keyName.test(name)) {
-    throw new ShareError(
+    throw new DojoStop(
       `"${name}" isn't a key name: use letters, digits and _, not starting with a digit.`,
       2,
     );
@@ -33,7 +33,7 @@ function parseAssignments(args: string[]): Record<string, string> {
       const at = arg.indexOf('=');
 
       if (at < 1 || at === arg.length - 1) {
-        throw new ShareError(`Write each key as KEY=value; "${arg}" isn't.`, 2);
+        throw new DojoStop(`Write each key as KEY=value; "${arg}" isn't.`, 2);
       }
 
       return [checkName(arg.slice(0, at)), arg.slice(at + 1)];

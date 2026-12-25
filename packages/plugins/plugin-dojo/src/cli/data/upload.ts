@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { dojoStop, ShareError } from '../error.js';
+import { DojoStop, dojoStop } from '../error.js';
 import { formatBytes } from '../format.js';
 import type { DojoIO } from '../io.js';
 import type { DataFile, DataInventory } from './inventory.js';
@@ -108,7 +108,7 @@ async function uploadBatch({
   const tasks = batch.flatMap((object) => {
     const reply = byKey.get(object.key);
 
-    if (!reply) throw new ShareError(`Dojo didn't answer for ${object.key}.`);
+    if (!reply) throw new DojoStop(`Dojo didn't answer for ${object.key}.`);
 
     return plan(object, reply, progress);
   });
@@ -177,7 +177,7 @@ function plan(object: DataFile, reply: Reply, progress: UploadProgress): Task[] 
   const { uploadId, partSize, parts } = reply;
 
   if (parts.length !== Math.ceil(object.size / partSize)) {
-    throw new ShareError(`Dojo signed the wrong number of parts for ${object.key}.`);
+    throw new DojoStop(`Dojo signed the wrong number of parts for ${object.key}.`);
   }
 
   const upload: Upload = { key: object.key, uploadId, parts: [] };
@@ -264,7 +264,7 @@ async function sendWithRetries(
     const delay = retryDelays[attempt];
 
     if (delay === undefined) {
-      throw new ShareError(
+      throw new DojoStop(
         `Couldn't upload ${what}: ${reason}. Run frogbot deploy again to resume; finished files are skipped.`,
       );
     }

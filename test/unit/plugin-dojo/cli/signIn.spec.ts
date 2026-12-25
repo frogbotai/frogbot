@@ -9,7 +9,7 @@ import {
   readToken,
 } from '../../../../packages/plugins/plugin-dojo/src/cli/auth.js';
 import { runDojo } from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
-import { ShareError } from '../../../../packages/plugins/plugin-dojo/src/cli/error.js';
+import { DojoStop } from '../../../../packages/plugins/plugin-dojo/src/cli/error.js';
 import { startFakeDojo } from './fakeDojo.js';
 import { tempDir, testIO } from './helpers.js';
 
@@ -118,7 +118,7 @@ describe('Dojo device sign-in', () => {
 });
 
 describe('Dojo device sign-in without a terminal', () => {
-  const step = (token: unknown) => (token instanceof ShareError ? token.step : undefined);
+  const step = (token: unknown) => (token instanceof DojoStop ? token.step : undefined);
 
   it('hands two runs started at once the same code, so one confirmation signs in', async () => {
     const { dojo, env, login } = await setup();
@@ -147,7 +147,7 @@ describe('Dojo device sign-in without a terminal', () => {
       globalThis.fetch = fetchBefore;
     });
 
-    expect(failed.token).toBeInstanceOf(ShareError);
+    expect(failed.token).toBeInstanceOf(DojoStop);
     expect(failed.token).toMatchObject({ code: 'DOJO_UNREACHABLE' });
 
     dojo.pendingPolls = 0;

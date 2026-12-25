@@ -86,7 +86,7 @@ export function r2Upload(env: DojoEnv): ExportUpload {
 
 /**
  * `POST /api/dojo/export`, for Dojo only (`Authorization: Bearer <DOJO_JOBS_SECRET>`): copies the
- * database with the adapter's snapshot, so writers don't wait, empties what a share empties (jobs,
+ * database with the adapter's snapshot, so writers don't wait, empties what a deploy empties (jobs,
  * waitpoints, locks, KV, trigger subscriptions and the sessions of every auth collection in the
  * sanitized config), records each upload collection's folder for `apps pull`, and uploads the copy
  * to `key` in the app's bucket. Refusals are Problems (`dojo.export-*`) that also carry Dojo's `error`. Refuses with `disk_full` when the database's disk lacks room for the

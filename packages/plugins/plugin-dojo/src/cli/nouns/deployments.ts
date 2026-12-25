@@ -1,7 +1,7 @@
 import type { Noun } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, followBuild, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { dojoProgram, done, say } from '../io.js';
 import type { DojoApp } from './resolve.js';
 import { findApp, relationId, whereEquals } from './resolve.js';
@@ -33,7 +33,7 @@ function pageNumber(value: unknown): number {
   const page = Number(value);
 
   if (typeof value !== 'string' || !/^\d+$/.test(value) || page < 1) {
-    throw new ShareError(`--page needs a page number from 1 up, not "${String(value)}".`, 2);
+    throw new DojoStop(`--page needs a page number from 1 up, not "${String(value)}".`, 2);
   }
 
   return page;
@@ -135,7 +135,7 @@ export const deployments: Noun = {
           needs: editorNeeded,
         });
 
-        if (reply.id === undefined || !reply.status) throw new ShareError(`No deployment ${id}.`);
+        if (reply.id === undefined || !reply.status) throw new DojoStop(`No deployment ${id}.`);
 
         const deployment = { ...reply, id: reply.id, status: reply.status };
 
@@ -211,7 +211,7 @@ export const deployments: Noun = {
         });
 
         if (build.status === 'failed') {
-          throw new ShareError(
+          throw new DojoStop(
             [
               `Build failed: ${build.error || 'see the log above'}`,
               ...(build.tail ?? []),

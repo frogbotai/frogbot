@@ -5,7 +5,7 @@ import type { Verb } from '../command.js';
 import { download } from '../data/download.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { dojoStop, ShareError } from '../error.js';
+import { DojoStop, dojoStop } from '../error.js';
 import { count, formatBytes } from '../format.js';
 import { dojoProgram, done } from '../io.js';
 import { waitForPayment, whenPaid } from '../payment.js';
@@ -164,7 +164,7 @@ export const appActions: Record<string, Verb> = {
         apps.find(({ slug }) => slug === ref) ?? apps.find(({ id }) => String(id) === ref);
 
       if (!app) {
-        throw new ShareError(
+        throw new DojoStop(
           `"${ref}" isn't in your Trash. ${dojoProgram(io.program)} apps trash lists it.`,
         );
       }
@@ -195,7 +195,7 @@ export const appActions: Record<string, Verb> = {
       const out = resolve(io.cwd, text('out') ?? `${app.slug}-data.zip`);
 
       if (await lstat(out).catch(() => undefined)) {
-        throw new ShareError(`${out} already exists. Choose another file with --out.`);
+        throw new DojoStop(`${out} already exists. Choose another file with --out.`);
       }
 
       const response = await dojo().request(`/api/apps/${segment(app.id)}/data`, () => ({

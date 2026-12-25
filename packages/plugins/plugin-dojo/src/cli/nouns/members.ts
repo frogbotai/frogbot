@@ -1,7 +1,7 @@
 import type { Noun } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { dojoProgram, done } from '../io.js';
 import type { Workspace } from '../workspaces.js';
 import { inWorkspace, workspaceFlag } from '../workspaces.js';
@@ -23,7 +23,7 @@ const adminNeeded = 'Admin access to the workspace';
 
 function checkRole(role: string, program: string): (typeof roles)[number] {
   if (role === 'owner') {
-    throw new ShareError(
+    throw new DojoStop(
       `Nobody is added or changed to owner. The Owner hands over with ${dojoProgram(program)} workspaces owner <slug> <email>. Roles: ${roleList}.`,
       2,
     );
@@ -31,7 +31,7 @@ function checkRole(role: string, program: string): (typeof roles)[number] {
 
   const found = roles.find((each) => each === role);
 
-  if (!found) throw new ShareError(`"${role}" isn't a role. Choose one of: ${roleList}.`, 2);
+  if (!found) throw new DojoStop(`"${role}" isn't a role. Choose one of: ${roleList}.`, 2);
 
   return found;
 }
@@ -55,7 +55,7 @@ export async function findMember(
     (candidate) => candidate.email.toLowerCase() === email.toLowerCase(),
   );
 
-  if (!member) throw new ShareError(`${email} isn't a member of ${workspace.slug}.`);
+  if (!member) throw new DojoStop(`${email} isn't a member of ${workspace.slug}.`);
 
   return member;
 }

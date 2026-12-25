@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 
 import type { DojoClient } from './dojo.js';
 import { createDojo } from './dojo.js';
-import { ShareError } from './error.js';
+import { DojoStop } from './error.js';
 import type { DojoIO } from './io.js';
 import { linkPath, readLink } from './link.js';
 import { findApp } from './nouns/resolve.js';
@@ -111,7 +111,7 @@ export async function linkedApp(
   const link = await readLink(io.cwd);
 
   if (!link) {
-    throw new ShareError(
+    throw new DojoStop(
       `No app here: there's no ${linkPath}. Run this in a folder you deployed with frogbot deploy, or name the app. ${usage}`,
       2,
     );
@@ -178,7 +178,7 @@ function parseVerbArgs(verb: Verb, args: string[], usage: string) {
       strict: true,
     });
   } catch (error) {
-    throw new ShareError(`${(error as Error).message} Usage: ${usage}`, 2);
+    throw new DojoStop(`${(error as Error).message} Usage: ${usage}`, 2);
   }
 }
 
@@ -204,13 +204,13 @@ export async function runVerb(
     named === undefined ? await withApp(verb, given, io, usage) : [named, ...given];
 
   if (positionals.length < min || positionals.length > max) {
-    throw new ShareError(`Usage: ${usage}`, 2);
+    throw new DojoStop(`Usage: ${usage}`, 2);
   }
 
   const blank = positionals.slice(0, min).findIndex((value) => value.trim() === '');
 
   if (blank !== -1) {
-    throw new ShareError(`${names[blank]} can't be blank. Usage: ${usage}`, 2);
+    throw new DojoStop(`${names[blank]} can't be blank. Usage: ${usage}`, 2);
   }
 
   let client: DojoClient | undefined;
@@ -218,10 +218,7 @@ export async function runVerb(
 
   const refuseWithoutTerminal = () => {
     if (!confirmed && !io.isTTY) {
-      throw new ShareError(
-        `There's no terminal to confirm in: rerun with --yes. Usage: ${usage}`,
-        2,
-      );
+      throw new DojoStop(`There's no terminal to confirm in: rerun with --yes. Usage: ${usage}`, 2);
     }
   };
 
@@ -234,7 +231,7 @@ export async function runVerb(
     confirm: async (message) => {
       refuseWithoutTerminal();
 
-      if (!confirmed && !(await io.prompts.confirm(message))) throw new ShareError('Cancelled.');
+      if (!confirmed && !(await io.prompts.confirm(message))) throw new DojoStop('Cancelled.');
     },
   };
 

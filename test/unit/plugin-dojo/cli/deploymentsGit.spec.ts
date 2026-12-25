@@ -7,8 +7,8 @@ import {
   runDojo,
 } from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
 import {
-  shareOptions,
-  shareUsage,
+  deployOptions,
+  deployUsage,
 } from '../../../../packages/plugins/plugin-dojo/src/cli/flags.js';
 import type { FakeDojo } from './fakeDojo.js';
 import { startFakeDojo } from './fakeDojo.js';
@@ -373,10 +373,10 @@ describe('--help lists every flag a verb accepts', () => {
     expect(verbHelp('frogbot dojo', 'apps pull', pull).join('\n')).toContain('--data');
   });
 
-  it("deploy's usage names every flag parseShareArgs accepts", () => {
-    const usage = shareUsage;
+  it("deploy's usage names every flag parseDeployArgs accepts", () => {
+    const usage = deployUsage;
 
-    for (const [name, option] of Object.entries(shareOptions)) {
+    for (const [name, option] of Object.entries(deployOptions)) {
       const negated = 'default' in option && option.default === true;
 
       expect(usage).toContain(negated ? `--no-${name}` : `--${name}`);

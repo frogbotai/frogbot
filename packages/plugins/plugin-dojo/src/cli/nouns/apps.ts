@@ -1,7 +1,7 @@
 import { createRefusal, toSlug } from '../appSlug.js';
 import type { Noun } from '../command.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { count } from '../format.js';
 import { dojoProgram, done } from '../io.js';
 import { whenPaid, withPayLink } from '../payment.js';
@@ -220,7 +220,7 @@ export const apps: Noun = {
         const named = text('project')?.trim();
 
         if (Boolean(slug) === Boolean(named)) {
-          throw new ShareError('Pass --workspace <slug> or --project <project>, one of them.', 2);
+          throw new DojoStop('Pass --workspace <slug> or --project <project>, one of them.', 2);
         }
 
         const app = await findApp(dojo(), ref);

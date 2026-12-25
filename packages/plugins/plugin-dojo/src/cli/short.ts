@@ -2,7 +2,7 @@ import type { Verb } from './command.js';
 import { linkedApp } from './command.js';
 import type { DojoClient } from './dojo.js';
 import { dojoJSON, segment } from './dojo.js';
-import { ShareError } from './error.js';
+import { DojoStop } from './error.js';
 import type { DojoIO } from './io.js';
 import { dojoProgram, done } from './io.js';
 import { folderAppStop } from './link.js';
@@ -124,7 +124,7 @@ async function previousLive(dojo: DojoClient, app: DojoApp, program: string): Pr
   const listed = `${program} deployments list ${app.slug} shows its deployments.`;
 
   if (app.deployment == null) {
-    throw new ShareError(`${app.slug} has no live deployment to roll back from. ${listed}`, 1, {
+    throw new DojoStop(`${app.slug} has no live deployment to roll back from. ${listed}`, 1, {
       code: 'NO_LIVE_DEPLOYMENT',
     });
   }
@@ -149,7 +149,7 @@ async function previousLive(dojo: DojoClient, app: DojoApp, program: string): Pr
     );
 
   if (!target) {
-    throw new ShareError(`${app.slug} has no earlier healthy version to go back to. ${listed}`, 1, {
+    throw new DojoStop(`${app.slug} has no earlier healthy version to go back to. ${listed}`, 1, {
       code: 'NOTHING_TO_ROLL_BACK',
     });
   }

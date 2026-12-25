@@ -1,7 +1,7 @@
 import type { Noun } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { done } from '../io.js';
 import type { Workspace } from '../workspaces.js';
 import { findWorkspace, listWorkspaces } from '../workspaces.js';
@@ -24,7 +24,7 @@ async function mustOwn(dojo: DojoClient, workspace: Workspace): Promise<void> {
 
   if (member?.role === 'owner') return;
 
-  throw new ShareError(
+  throw new DojoStop(
     `Only ${workspace.slug}'s Owner can delete it, so nothing was deleted. ${member ? `You are ${member.role}.` : `You aren't a member of it.`}`,
     2,
   );

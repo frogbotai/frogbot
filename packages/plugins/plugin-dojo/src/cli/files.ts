@@ -10,7 +10,7 @@ import ignore from 'ignore';
 const execFileAsync = promisify(execFile);
 
 /** Laptop-only paths, relative to the app root: never in a deploy, code or data. */
-export const neverShared = ignore().add([
+export const laptopOnly = ignore().add([
   '.git',
   '.frogbot',
   '.env*',
@@ -20,23 +20,23 @@ export const neverShared = ignore().add([
   '.next',
 ]);
 
-const neverShipped = ignore().add(neverShared).add('/files');
+const neverShipped = ignore().add(laptopOnly).add('/files');
 
 /** A collection as Payload sanitizes it; only upload collections have `upload` set. */
-export type ShareCollection = {
+export type SourceCollection = {
   slug: string;
   upload?: false | { staticDir?: string; disableLocalStorage?: boolean };
 };
 
-export type ShareFilesProps = {
+export type SourceFilesProps = {
   root: string;
-  collections: ShareCollection[];
+  collections: SourceCollection[];
   databaseUrl?: string;
   /** The CLI's login file, never shipped even when it sits inside the app. */
   authFile?: string;
 };
 
-export type ShareFileList = {
+export type SourceFileList = {
   /** Regular files to ship. */
   files: string[];
   /** Symlinks, and files reached through one, left out: Dojo refuses links and nothing outside the app ships. */
@@ -44,12 +44,12 @@ export type ShareFileList = {
 };
 
 /** The app's working files to ship, relative to `root` with `/` separators. */
-export async function shareFiles({
+export async function sourceFiles({
   root,
   collections,
   databaseUrl,
   authFile,
-}: ShareFilesProps): Promise<ShareFileList> {
+}: SourceFilesProps): Promise<SourceFileList> {
   const candidates = (await gitFiles(root)) ?? (await walk(root));
 
   const folders = collections.flatMap((collection) =>

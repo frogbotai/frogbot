@@ -1,6 +1,6 @@
 import type { Noun } from '../command.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { done } from '../io.js';
 import { findApp } from './resolve.js';
 
@@ -86,7 +86,7 @@ export const git: Noun = {
 
         if (provider === 'github') {
           if (repoID || choices.branch || choices.folder || instanceURL !== undefined) {
-            throw new ShareError(
+            throw new DojoStop(
               'GitHub connects in the browser, where the person picks the repo, branch and folder; drop --repo, --branch, --folder and --instance.',
               2,
             );
@@ -109,9 +109,9 @@ export const git: Noun = {
           return;
         }
 
-        if (!repoID) throw new ShareError(`--repo names the repo's id on ${provider}.`, 2);
+        if (!repoID) throw new DojoStop(`--repo names the repo's id on ${provider}.`, 2);
         if (!io.readSecret) {
-          throw new ShareError(`There's no stdin to read the ${provider} token from.`, 2);
+          throw new DojoStop(`There's no stdin to read the ${provider} token from.`, 2);
         }
 
         const app = await findApp(dojo(), ref);
@@ -120,7 +120,7 @@ export const git: Noun = {
         ).trim();
 
         if (!credential) {
-          throw new ShareError(
+          throw new DojoStop(
             `Pipe a ${provider} access token on stdin, or type it at the prompt; nothing was connected.`,
             2,
           );

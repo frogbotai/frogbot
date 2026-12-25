@@ -1,7 +1,7 @@
 import type { VerbInput } from './command.js';
 import type { DojoClient } from './dojo.js';
 import { segment } from './dojo.js';
-import { dojoStop, ShareError } from './error.js';
+import { DojoStop, dojoStop } from './error.js';
 import type { DojoIO } from './io.js';
 import { done, say } from './io.js';
 import { folderAppStop } from './link.js';
@@ -23,7 +23,7 @@ export async function printLogs(
   const following = values.follow === true;
 
   if (following && io.json) {
-    throw new ShareError("--follow keeps printing, so it can't end in one JSON value.", 2);
+    throw new DojoStop("--follow keeps printing, so it can't end in one JSON value.", 2);
   }
 
   const dojo = client();
@@ -93,7 +93,7 @@ async function read(dojo: DojoClient, app: string, after: string | null): Promis
   const reply = (await response.json()) as Partial<LogsReply>;
 
   if (!Array.isArray(reply.lines)) {
-    throw new ShareError("Couldn't read the logs: Dojo sent no lines.");
+    throw new DojoStop("Couldn't read the logs: Dojo sent no lines.");
   }
 
   return { lines: reply.lines, next: reply.next ?? null };

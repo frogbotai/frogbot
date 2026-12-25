@@ -1,6 +1,6 @@
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 
 /** An app as `GET /api/apps/:app/cli` describes it to its editors and owners. */
 export type DojoApp = {
@@ -38,7 +38,7 @@ export async function findApp(dojo: DojoClient, ref: string): Promise<DojoApp> {
   );
 
   if ((typeof app.id !== 'string' && typeof app.id !== 'number') || typeof app.slug !== 'string') {
-    throw new ShareError("Couldn't read the app: Dojo sent no id or slug.");
+    throw new DojoStop("Couldn't read the app: Dojo sent no id or slug.");
   }
 
   if (/^\d+$/.test(ref) && app.slug !== ref) {
@@ -49,7 +49,7 @@ export async function findApp(dojo: DojoClient, ref: string): Promise<DojoApp> {
     );
 
     if (docs.length > 0) {
-      throw new ShareError(
+      throw new DojoStop(
         `"${ref}" is the id of ${app.slug} and the slug of another app. Name that app by its id.`,
       );
     }
@@ -84,12 +84,12 @@ export function byIdOrName<T extends { id: string | number; name: string }>(
   const [only] = named;
 
   if (named.length > 1) {
-    throw new ShareError(
+    throw new DojoStop(
       `"${ref}" names ${named.length} ${many} (${named.map(({ id }) => id).join(', ')}). Name one by its id.`,
     );
   }
 
-  if (!only) throw new ShareError(none);
+  if (!only) throw new DojoStop(none);
 
   return only;
 }

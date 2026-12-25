@@ -1,7 +1,7 @@
 import type { Noun, VerbFlag, VerbInput } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { count } from '../format.js';
 import { done } from '../io.js';
 import { withPayLink } from '../payment.js';
@@ -83,7 +83,7 @@ export async function resolveProject({
 
 function movable(project: Project): Project {
   if (project.isDefault) {
-    throw new ShareError("The workspace's default project can't move. Move its apps one by one.");
+    throw new DojoStop("The workspace's default project can't move. Move its apps one by one.");
   }
 
   return project;
@@ -165,7 +165,7 @@ export const projects: Noun = {
         const project = await findProject(input);
 
         if (input.values['purge-trash'] === true && project.isDefault) {
-          throw new ShareError(
+          throw new DojoStop(
             `${project.name} is the workspace's default project, which Dojo never deletes, so nothing was deleted.`,
             2,
           );
@@ -229,7 +229,7 @@ export const projects: Noun = {
         const slug = text('workspace')?.trim();
 
         if (!slug) {
-          throw new ShareError('Name the workspace it moves into with --workspace <slug>.', 2);
+          throw new DojoStop('Name the workspace it moves into with --workspace <slug>.', 2);
         }
 
         const project = movable(await resolveProject({ dojo: dojo(), ref }));

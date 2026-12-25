@@ -1,7 +1,7 @@
 import type { Noun, Verb, VerbFlag } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { count } from '../format.js';
 import type { DojoIO } from '../io.js';
 import { dojoProgram, done } from '../io.js';
@@ -51,7 +51,7 @@ export function handoverId(ref: string): string {
   const [path = ''] = text.replace(/^[a-z][\w+.-]*:\/\/[^/?#]*/i, '').split(/[?#]/);
   const id = path.split('/').filter(Boolean).at(-1);
 
-  if (!id) throw new ShareError(`"${text}" names no handover. Pass its id or the emailed link.`, 2);
+  if (!id) throw new DojoStop(`"${text}" names no handover. Pass its id or the emailed link.`, 2);
 
   return id;
 }
@@ -60,7 +60,7 @@ export function handoverId(ref: string): string {
 export function recipient(value: string | undefined): string {
   const email = value?.trim();
 
-  if (!email) throw new ShareError('Name who it goes to with --to <email>.', 2);
+  if (!email) throw new DojoStop('Name who it goes to with --to <email>.', 2);
 
   return email;
 }
@@ -119,7 +119,7 @@ async function acceptInto(
   const [only] = offered;
 
   if (!only) {
-    throw new ShareError(
+    throw new DojoStop(
       `You admin no workspace that can take ${subject(details)}. Create one with ${dojoProgram(io.program)} workspaces create <name>, then rerun.`,
     );
   }
@@ -129,7 +129,7 @@ async function acceptInto(
   const slugs = offered.map((workspace) => workspace.slug).join(', ');
 
   if (!io.isTTY) {
-    throw new ShareError(`Choose where it goes (${slugs}), then rerun with --workspace <slug>.`, 2);
+    throw new DojoStop(`Choose where it goes (${slugs}), then rerun with --workspace <slug>.`, 2);
   }
 
   const picked = await io.prompts.select(
@@ -170,13 +170,13 @@ const accept: Verb = {
     const handover = await readDetails(dojo(), handoverId(ref));
 
     if (!handover.recipient) {
-      throw new ShareError(
+      throw new DojoStop(
         `This handover was sent to ${handover.email}. Sign in as them to accept it.`,
       );
     }
 
     if (handover.status !== 'pending') {
-      throw new ShareError(
+      throw new DojoStop(
         `This handover is ${handover.status}, so it can't be accepted. Its sender can send a new one.`,
       );
     }
@@ -231,13 +231,13 @@ const removeAccess: Verb = {
     const handover = await readDetails(dojo(), handoverId(ref));
 
     if (handover.status !== 'accepted') {
-      throw new ShareError(
+      throw new DojoStop(
         `This handover is ${handover.status}. Access is removed only after it's accepted.`,
       );
     }
 
     if (!handover.canRemove && handover.people.length > 0) {
-      throw new ShareError(
+      throw new DojoStop(
         `Removing access to ${subject(handover)} needs Admin access to ${handover.toWorkspace ? `${handover.toWorkspace}, ` : ''}the workspace it moved into.`,
       );
     }

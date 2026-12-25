@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import type { ShareCollection } from '../files.js';
+import type { SourceCollection } from '../files.js';
 import { inside } from '../files.js';
 import { isSafeEntry } from './unzip.js';
 
@@ -14,7 +14,7 @@ export const uploadFoldersTable = 'frogbot_dojo_uploads';
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
 /** The statements that record each upload collection's folder inside `cwd`, relative to it. */
-export function uploadFoldersSql(collections: ShareCollection[], cwd: string): string[] {
+export function uploadFoldersSql(collections: SourceCollection[], cwd: string): string[] {
   const rows = collections.flatMap(({ slug, upload }) => {
     const folder = upload && inside(cwd, resolve(cwd, upload.staticDir || slug));
 

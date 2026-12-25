@@ -1,6 +1,6 @@
 import type { Noun } from '../command.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { count } from '../format.js';
 import { done } from '../io.js';
 import { findApp, whereEquals } from './resolve.js';
@@ -61,7 +61,7 @@ export const sharing: Noun = {
         const level = text('level') ?? 'use';
 
         if (!levels.includes(level)) {
-          throw new ShareError(`Choose a level: ${levels.join(', ')}.`, 2);
+          throw new DojoStop(`Choose a level: ${levels.join(', ')}.`, 2);
         }
 
         const app = await findApp(dojo(), ref);
@@ -92,7 +92,7 @@ export const sharing: Noun = {
 
         const [app] = docs;
 
-        if (!app) throw new ShareError(`No app "${ref}" is shared with you.`);
+        if (!app) throw new DojoStop(`No app "${ref}" is shared with you.`);
 
         await dojoJSON(dojo(), `/api/apps/${segment(app.id)}/sharing/me`, {
           method: 'DELETE',

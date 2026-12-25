@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { Pack } from 'tar';
 
-import { ShareError } from './error.js';
+import { DojoStop } from './error.js';
 import { count, formatBytes } from './format.js';
 
 /** Dojo's limit on the source archive, in bytes. */
@@ -14,7 +14,7 @@ export const sourceLimit = 100_000_000;
 /** Dojo's limit on the number of entries in the source archive. */
 export const entryLimit = 100_000;
 
-export type ShareArchive = {
+export type SourceArchive = {
   path: string;
   bytes: number;
   summary: string;
@@ -30,14 +30,14 @@ export async function createArchive({
   root: string;
   files: string[];
   limit?: number;
-}): Promise<ShareArchive> {
+}): Promise<SourceArchive> {
   if (files.length > entryLimit) {
-    throw new ShareError(
+    throw new DojoStop(
       `The source has more than ${entryLimit.toLocaleString('en-US')} files and folders. Check .gitignore for large folders.`,
     );
   }
 
-  const dir = await mkdtemp(join(tmpdir(), 'frogbot-share-'));
+  const dir = await mkdtemp(join(tmpdir(), 'frogbot-deploy-'));
   const remove = () => rm(dir, { recursive: true, force: true });
   const path = join(dir, 'source.tar.gz');
 
@@ -52,7 +52,7 @@ export async function createArchive({
   if (bytes > limit) {
     await remove();
 
-    throw new ShareError(
+    throw new DojoStop(
       `Source is ${Math.ceil(bytes / 1_000_000)} MB; the limit is ${limit / 1_000_000} MB. Check .gitignore for large folders.`,
     );
   }
