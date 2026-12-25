@@ -1,29 +1,14 @@
 import { APICallError } from '@ai-sdk/provider';
 
+import { isInsufficientQuota } from '../../errors/quota.js';
 import { wrapModelCalls } from '../callCredential.js';
-
-function isQuotaError(error: APICallError): boolean {
-  const matches = (value: unknown): boolean => {
-    const detail = (value as { error?: { code?: unknown; type?: unknown } } | undefined)?.error;
-
-    return detail?.code === 'insufficient_quota' || detail?.type === 'insufficient_quota';
-  };
-
-  if (matches(error.data)) return true;
-
-  try {
-    return matches(JSON.parse(error.responseBody ?? ''));
-  } catch {
-    return false;
-  }
-}
 
 function noQuotaRetry(error: unknown): unknown {
   if (
     !APICallError.isInstance(error) ||
     error.statusCode !== 429 ||
     !error.isRetryable ||
-    !isQuotaError(error)
+    !isInsufficientQuota(error)
   ) {
     return error;
   }

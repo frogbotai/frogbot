@@ -1,4 +1,4 @@
-import type { OpenAIErrorEnvelope, OpenAIErrorType } from './envelope.js';
+import { asOpenAIErrorType, type OpenAIErrorEnvelope, type OpenAIErrorType } from './envelope.js';
 import { redactKeyFragments } from './maskMessage.js';
 import { statusToOpenAIType } from './statusMaps.js';
 
@@ -149,22 +149,6 @@ export function streamErrorFrameToEnvelope(
 
 function inferOpenAIType(parsed: ParsedStreamErrorFrame, status: number): OpenAIErrorType {
   const mapped = statusToOpenAIType(status);
-  if (mapped !== 'invalid_request_error') return mapped;
 
-  const raw = parsed.type;
-  if (raw) {
-    if (
-      raw === 'invalid_request_error' ||
-      raw === 'authentication_error' ||
-      raw === 'permission_error' ||
-      raw === 'not_found_error' ||
-      raw === 'rate_limit_error' ||
-      raw === 'server_error' ||
-      raw === 'api_error'
-    ) {
-      return raw;
-    }
-  }
-
-  return 'invalid_request_error';
+  return mapped === 'invalid_request_error' ? asOpenAIErrorType(parsed.type, mapped) : mapped;
 }

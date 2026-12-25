@@ -3,7 +3,6 @@ import {
   Experimental_EvaluationUnsupportedQuestionTypeError,
   InvalidArgumentError,
   InvalidResponseDataError,
-  LoadSettingError,
   NoContentGeneratedError,
   NoSuchProviderReferenceError,
   UnsupportedFunctionalityError,
@@ -30,21 +29,11 @@ import {
   UIMessageStreamError,
 } from 'ai';
 
-import type { GatewayHttpStatus } from './envelope.js';
-
-export type AiSdkErrorBucket = 'upstream' | 'client' | 'config';
-
-export type AiSdkErrorClassification = {
-  bucket: AiSdkErrorBucket;
-  status: GatewayHttpStatus;
-};
-
 /**
- * Classify an AI SDK error subclass into a status bucket. Returns `undefined`
- * for anything this classifier does not recognize (the caller keeps its
- * generic `AISDKError` catch-all as a safety net).
+ * Whose fault an AI SDK error is: the caller (422) or the provider (502). `undefined` means
+ * neither, which answers 500.
  */
-export function classifyAiSdkError(err: unknown): AiSdkErrorClassification | undefined {
+export function classifyAiSdkError(err: unknown): 'client' | 'upstream' | undefined {
   if (
     EmptyResponseBodyError.isInstance(err) ||
     InvalidResponseDataError.isInstance(err) ||
@@ -61,7 +50,7 @@ export function classifyAiSdkError(err: unknown): AiSdkErrorClassification | und
     ToolCallRepairError.isInstance(err) ||
     ToolChoiceViolationError.isInstance(err)
   ) {
-    return { bucket: 'upstream', status: 502 };
+    return 'upstream';
   }
 
   if (
@@ -78,11 +67,7 @@ export function classifyAiSdkError(err: unknown): AiSdkErrorClassification | und
     NoSuchProviderReferenceError.isInstance(err) ||
     UnsupportedFunctionalityError.isInstance(err)
   ) {
-    return { bucket: 'client', status: 422 };
-  }
-
-  if (LoadSettingError.isInstance(err)) {
-    return { bucket: 'config', status: 500 };
+    return 'client';
   }
 
   return undefined;
