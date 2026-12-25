@@ -38,7 +38,8 @@ import type {
   StreamTranscribeOpts,
   TranscribeOpts,
 } from './ai/types.js';
-import { coordinatesSessions, withAuthOperation } from './auth/operation.js';
+import { withAuthOperation } from './auth/operation.js';
+import { isSignInCollection } from './auth/signIn/isSignInCollection.js';
 import type {
   AuthArgs,
   AuthResult,
@@ -333,7 +334,7 @@ export class FrogBot {
   }
 
   async login<T extends CollectionSlug>(args: LoginArgs<T>): Promise<LoginResult<T>> {
-    if (!coordinatesSessions(state(this).payload.collections[args.collection]?.config)) {
+    if (!isSignInCollection(state(this).payload.collections[args.collection]?.config)) {
       return state(this).local.login(args);
     }
 
@@ -354,7 +355,7 @@ export class FrogBot {
   async resetPassword<T extends CollectionSlug>(
     args: ResetPasswordArgs<T>,
   ): Promise<ResetPasswordResult> {
-    if (!coordinatesSessions(state(this).payload.collections[args.collection]?.config)) {
+    if (!isSignInCollection(state(this).payload.collections[args.collection]?.config)) {
       return state(this).local.resetPassword(args);
     }
 

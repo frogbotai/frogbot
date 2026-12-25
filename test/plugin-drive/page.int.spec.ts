@@ -95,6 +95,7 @@ describe('Drive page endpoints', () => {
     expect(await names(ana, '?view=recent')).toEqual(['file:b.txt', 'file:a.txt']);
     expect(await names(ana, '?view=starred')).toEqual(['folder:Plans']);
     expect(await names(sam, '?view=starred')).toEqual([]);
+    expect((await browse(ana, '?view=recent&sort=size')).status).toBe(400);
 
     const root = await browse(ana);
 

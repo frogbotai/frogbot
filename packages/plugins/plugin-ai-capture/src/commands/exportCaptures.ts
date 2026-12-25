@@ -1,25 +1,49 @@
 import { createWriteStream } from 'node:fs';
-import { promisify } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
 
 import type { CLICommand, Where } from 'frogbot';
 
 import type { CaptureStorage } from '../types.js';
-import { type ExportCapturesArgs, parseExportCapturesArgs } from './exportCapturesArgs.js';
 import { writeCaptureLine } from './exportCapturesStream.js';
 
 const gunzipAsync = promisify(gunzip);
 
-function whereFor(args: ExportCapturesArgs): Where | undefined {
-  const and: Record<string, unknown>[] = [];
-  if (args.user) and.push({ user: { equals: args.user } });
-  if (args.apiKey) and.push({ apiKey: { equals: args.apiKey } });
-  if (args.operation) and.push({ operation: { equals: args.operation } });
-  if (args.from) {
-    and.push({ requestedAt: { greater_than_equal: new Date(args.from).toISOString() } });
+export function parseExportCapturesArgs(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      output: { type: 'string' },
+      user: { type: 'string' },
+      'api-key': { type: 'string' },
+      from: { type: 'string' },
+      to: { type: 'string' },
+      operation: { type: 'string' },
+    },
+  });
+
+  for (const name of ['from', 'to'] as const) {
+    if (values[name] && Number.isNaN(new Date(values[name]).getTime())) {
+      throw new Error(`--${name} must be a valid date`);
+    }
   }
 
-  if (args.to) and.push({ requestedAt: { less_than_equal: new Date(args.to).toISOString() } });
+  return values;
+}
+
+function whereFor({
+  user,
+  'api-key': apiKey,
+  operation,
+  from,
+  to,
+}: ReturnType<typeof parseExportCapturesArgs>): Where | undefined {
+  const and: Record<string, unknown>[] = [];
+  if (user) and.push({ user: { equals: user } });
+  if (apiKey) and.push({ apiKey: { equals: apiKey } });
+  if (operation) and.push({ operation: { equals: operation } });
+  if (from) and.push({ requestedAt: { greater_than_equal: new Date(from).toISOString() } });
+  if (to) and.push({ requestedAt: { less_than_equal: new Date(to).toISOString() } });
 
   return and.length ? ({ and } as Where) : undefined;
 }

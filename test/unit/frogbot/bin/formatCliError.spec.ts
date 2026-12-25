@@ -2,7 +2,11 @@ import { runInNewContext } from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
 
-import { formatCliError } from '../../../../packages/frogbot/src/bin/formatCliError.js';
+import {
+  cliErrorMessage,
+  formatCliError,
+} from '../../../../packages/frogbot/src/bin/formatCliError.js';
+import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 
 describe('formatCliError', () => {
   it('adds the `[frogbot]` prefix to an unprefixed message', () => {
@@ -33,6 +37,17 @@ describe('formatCliError', () => {
 
   it('formats non-Error values', () => {
     expect(formatCliError('[frogbot] stale')).toBe('[frogbot] stale');
+  });
+
+  it('gives the same text without the prefix as a bare message', () => {
+    const error = frogbotError('request.invalid', {
+      detail: '`port` must be a number.',
+      cause: new Error('not a port'),
+    });
+
+    expect(formatCliError(error)).toBe(`[frogbot] ${cliErrorMessage(error)}`);
+    expect(cliErrorMessage(error)).toMatch(/^request\.invalid: `port` must be a number\.\n/);
+    expect(cliErrorMessage(error)).toContain('  Caused by: Error: not a port');
   });
 });
 

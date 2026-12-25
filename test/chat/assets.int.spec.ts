@@ -11,8 +11,8 @@ import { saveChatAsset } from 'frogbot/tools';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { deleteChatAssets } from '../../packages/frogbot/dist/chat/deleteChatAssets.js';
-import type { AgentModelMessagesProps } from '../../packages/frogbot/dist/uploads/toAgentModelMessages.js';
-import { toAgentModelMessages } from '../../packages/frogbot/dist/uploads/toAgentModelMessages.js';
+import type { AgentModelMessagesProps } from '../../packages/frogbot/dist/chat/modelInput/toAgentModelMessages.js';
+import { toAgentModelMessages } from '../../packages/frogbot/dist/chat/modelInput/toAgentModelMessages.js';
 import { CHAT_ASSETS_SLUG } from '../../packages/frogbot/src/chat/collections/assets.js';
 import { createFrogBotSDK, FrogBotSDKError } from '../../packages/sdk/src/index.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';

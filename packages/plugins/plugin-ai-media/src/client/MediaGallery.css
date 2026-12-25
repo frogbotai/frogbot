@@ -176,8 +176,8 @@
     object-fit: contain;
   }
 
-  .fb-media-gallery__loading {
-    width: 100%;
+  .fb-choose-media__media[data-loading],
+  .fb-media-gallery__media[data-loading] {
     aspect-ratio: 1;
   }
 

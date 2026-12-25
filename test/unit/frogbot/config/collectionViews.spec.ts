@@ -249,7 +249,6 @@ describe('collection views', () => {
     expect(() => compile({ modes: ['week'], defaultMode: 'day' })).toThrow(
       'has defaultMode "day", which is not one of its modes (week)',
     );
-    expect(() => compile({ scales: ['day'] })).toThrow('sets "scales", which is gone');
   });
 
   describe('list summary', () => {

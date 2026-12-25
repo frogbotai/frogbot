@@ -212,13 +212,6 @@ describe('FrogBot class', () => {
       expect(frogbot.collections['payload-migrations']).toBeUndefined();
     });
 
-    it('copies custom.frogbot.auth onto each Collection entry', async () => {
-      const frogbot = await setup();
-
-      expect(frogbot.collections['posts'].auth).toBe(false);
-      expect(frogbot.collections['users'].auth).toBe(true);
-    });
-
     it('sets secret from Payload', async () => {
       const frogbot = await setup();
 
@@ -710,6 +703,36 @@ describe('FrogBot class', () => {
           param: null,
         },
       });
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      '/chat/completions',
+      '/messages',
+      '/messages/count_tokens',
+      '/responses',
+      '/images/generations',
+      '/audio/speech',
+      '/videos/generations',
+      '/embeddings',
+      '/audio/transcriptions',
+      '/rerank',
+      '/evaluate',
+    ])('refuses %s when every AI access rule says no', async (route) => {
+      const denied = () => false;
+      const { frogbot, handler } = await setupGateway({
+        embed: denied,
+        evaluate: denied,
+        generate: denied,
+        rerank: denied,
+        transcribe: denied,
+      });
+
+      const response = await createGatewayHandler(frogbot)(
+        new Request(`http://localhost/api/v1${route}`, { method: 'POST', body: '{}' }),
+      );
+
+      expect(response.status).toBe(403);
       expect(handler).not.toHaveBeenCalled();
     });
 

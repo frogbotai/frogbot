@@ -119,18 +119,3 @@ export function getEmptyTotals(
     ),
   };
 }
-
-export function getEmptyAggregate(limit: number | undefined): AggregateResult {
-  return {
-    groups: [],
-    totalDocs: 0,
-    totalPages: 0,
-    page: 1,
-    limit: limit ?? 0,
-    hasNextPage: false,
-    hasPrevPage: false,
-    nextPage: null,
-    prevPage: null,
-    pagingCounter: 1,
-  };
-}

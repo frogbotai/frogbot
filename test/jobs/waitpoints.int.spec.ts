@@ -1157,19 +1157,18 @@ describe(`durable waitpoints: ${adapterName}`, () => {
     expect((await holder(secondWait!)).input).toEqual({ key: 'second' });
   });
 
-  it('serializes overlapping creator and sweep wakes', async () => {
+  it('overlapping dispatches and a sweep wake the holder without waiting for each other', async () => {
     const waiting = await point({ status: 'resumed', data: 'accepted' });
     const entered = deferred();
     const release = deferred();
-    const before = await holder(waiting);
-    const writes = vi.fn(async () => {
+
+    releases.push(release.resolve);
+
+    mockWake(fixture.payload, async () => {
       entered.resolve();
 
       await release.promise;
     });
-
-    releases.push(release.resolve);
-    mockWake(fixture.payload, writes);
 
     const first = dispatchWaitpoint({ req, waitpoint: waiting });
 
@@ -1182,99 +1181,19 @@ describe(`durable waitpoints: ${adapterName}`, () => {
       ...Array.from({ length: 8 }, () => dispatchWaitpoint({ req: workerReq, waitpoint: waiting })),
     ]);
 
-    expect(await holder(waiting)).toEqual(before);
+    expect(timestamp((await holder(waiting)).waitUntil)).toBeLessThanOrEqual(Date.now());
+    expect((await findWaitpoint({ req, token: waiting.token }))?.dispatched).toBe(true);
 
     release.resolve();
 
     await expect(first).resolves.toEqual({ jobId: waiting.holder });
 
-    expect(writes).toHaveBeenCalledTimes(1);
-    expect((await holder(waiting)).id).toBe(waiting.holder);
     expect((await findWaitpoint({ req, token: waiting.token }))?.dispatched).toBe(true);
 
     await expectNoContinuationJobs();
   });
 
-  it('recovers an abandoned dispatch claim on the same holder', async () => {
-    const waiting = await point({ status: 'resumed', data: 'accepted' });
-
-    await dispatchWaitpoint({ req, waitpoint: waiting });
-
-    const before = await holder(waiting);
-
-    await fixture.payload.db.updateOne({
-      collection: 'frogbot-waitpoints',
-      id: waiting.id,
-      data: {
-        dispatched: false,
-        dispatchOwner: 'crashed-worker',
-        dispatchLeaseUntil: new Date(Date.now() - 1000).toISOString(),
-      },
-    });
-
-    await sweepWaitpoints({ req: workerReq });
-
-    const after = await holder(waiting);
-
-    expect(after.id).toBe(before.id);
-    expect(timestamp(after.waitUntil)).toBeLessThanOrEqual(Date.now());
-    expect((await findWaitpoint({ req, token: waiting.token }))?.dispatched).toBe(true);
-
-    await expectNoContinuationJobs();
-  });
-
-  it('renews the dispatch lease while a holder wake is blocked', async () => {
-    const now = Date.now();
-    const waiting = await point({ status: 'resumed', data: 'accepted' });
-    const entered = deferred();
-    const release = deferred();
-    const writes = vi.fn(async () => {
-      entered.resolve();
-
-      await release.promise;
-    });
-
-    releases.push(release.resolve);
-
-    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    vi.setSystemTime(now);
-
-    mockWake(fixture.payload, writes);
-
-    const dispatch = dispatchWaitpoint({ req, waitpoint: waiting });
-
-    inFlight.push(dispatch);
-
-    await entered.promise;
-
-    const claimed = (await findWaitpoint({ req, token: waiting.token }))!;
-
-    await vi.advanceTimersByTimeAsync(12_000);
-
-    await vi.waitFor(async () => {
-      const renewed = (await findWaitpoint({ req, token: waiting.token }))!;
-
-      expect(Date.parse(renewed.dispatchLeaseUntil!)).toBe(now + 72_000);
-    });
-
-    const renewed = (await findWaitpoint({ req, token: waiting.token }))!;
-
-    expect(renewed.dispatchOwner).toBe(claimed.dispatchOwner);
-
-    await sweepWaitpoints({ req: workerReq });
-
-    expect(writes).toHaveBeenCalledTimes(1);
-
-    release.resolve();
-
-    await expect(dispatch).resolves.toEqual({ jobId: waiting.holder });
-
-    expect((await findWaitpoint({ req, token: waiting.token }))?.dispatched).toBe(true);
-
-    await expectNoContinuationJobs();
-  });
-
-  it('a wake losing to a processing claim releases dispatch for the sweep', async () => {
+  it('a wake losing to a processing claim leaves the wait for the sweep', async () => {
     const waiting = await point({ status: 'resumed', data: 'accepted' });
     const before = await holder(waiting);
     const wake = mockWake(fixture.payload, async () => {
@@ -1292,11 +1211,7 @@ describe(`durable waitpoints: ${adapterName}`, () => {
 
     const lost = (await findWaitpoint({ req, token: waiting.token }))!;
 
-    expect(lost).toMatchObject({
-      dispatched: false,
-      dispatchOwner: null,
-      dispatchLeaseUntil: null,
-    });
+    expect(lost.dispatched).toBe(false);
     expect((await holder(waiting)).waitUntil).toBe(before.waitUntil);
 
     wake.mockRestore();
@@ -1311,44 +1226,6 @@ describe(`durable waitpoints: ${adapterName}`, () => {
 
     expect((await findWaitpoint({ req, token: waiting.token }))?.dispatched).toBe(true);
     expect(timestamp((await holder(waiting)).waitUntil)).toBeLessThanOrEqual(Date.now());
-
-    await expectNoContinuationJobs();
-  });
-
-  it('a lost dispatch claim never marks another owner as dispatched', async () => {
-    const waiting = await point({ status: 'resumed', data: 'accepted' });
-    const wake = mockWake(fixture.payload, async () => {
-      await fixture.workerPayload.db.updateOne({
-        collection: 'frogbot-waitpoints',
-        id: waiting.id,
-        data: {
-          dispatchOwner: 'replacement-owner',
-          dispatchLeaseUntil: new Date(Date.now() + 60_000).toISOString(),
-        },
-      });
-    });
-
-    await expect(dispatchWaitpoint({ req, waitpoint: waiting })).rejects.toThrow(
-      'FrogBot waitpoint dispatch claim was lost.',
-    );
-
-    expect(await findWaitpoint({ req, token: waiting.token })).toMatchObject({
-      dispatched: false,
-      dispatchOwner: 'replacement-owner',
-    });
-
-    wake.mockRestore();
-
-    await fixture.workerPayload.db.updateOne({
-      collection: 'frogbot-waitpoints',
-      id: waiting.id,
-      data: { dispatchLeaseUntil: new Date(Date.now() - 1).toISOString() },
-    });
-
-    await sweepWaitpoints({ req: workerReq });
-
-    expect((await holder(waiting)).id).toBe(waiting.holder);
-    expect((await findWaitpoint({ req, token: waiting.token }))?.dispatched).toBe(true);
 
     await expectNoContinuationJobs();
   });

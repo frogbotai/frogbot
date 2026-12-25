@@ -120,6 +120,7 @@ export function createApiKeyStrategy(options: StrategyOptions): AuthStrategy {
         depth: 0,
         limit: 1,
         overrideAccess: true,
+        select: { totalCostUSD: false },
         where: { tokenHash: { equals: hashApiKeyToken(token) } },
       });
 

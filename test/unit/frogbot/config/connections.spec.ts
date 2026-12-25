@@ -65,7 +65,6 @@ describe('connection config boot', () => {
     expect(result.connections).not.toHaveProperty('sources');
     expect(result.connections).not.toHaveProperty('assignments');
     expect(payload).not.toHaveProperty('connections');
-    expect(payload).not.toHaveProperty('credentialSources');
     expect(payload.endpoints.some(({ path }) => path.startsWith('/connections'))).toBe(false);
 
     return { payload, result };

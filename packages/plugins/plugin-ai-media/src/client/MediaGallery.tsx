@@ -6,25 +6,9 @@ import { Button } from '@frogbotai/ui';
 import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
 import { type KeyboardEvent, useRef, useState } from 'react';
 
-import { type Item, itemKey, useChoiceFor } from './choices.js';
+import { type Item, itemKey, itemsOf, useChoiceFor } from './choices.js';
 import { useChoose } from './ChooseMediaCard.js';
 import { FileMedia } from './FileMedia.js';
-
-type Content = { items: Item[] };
-
-function itemsOf(content: unknown): Item[] {
-  const items = (content as { items?: unknown } | undefined)?.items;
-
-  if (!Array.isArray(items)) return [];
-
-  return items.flatMap((item: Partial<Item> | undefined) =>
-    item &&
-    typeof item.collection === 'string' &&
-    (typeof item.id === 'string' || typeof item.id === 'number')
-      ? [{ ...item, collection: item.collection, id: item.id, alt: item.alt ?? '' }]
-      : [],
-  );
-}
 
 const RAIL_KEYS: Record<string, (index: number, count: number) => number> = {
   ArrowRight: (index, count) => Math.min(count - 1, index + 1),
@@ -76,7 +60,7 @@ function Tile({ index, item }: { index: number; item: Item }) {
  * The `media-gallery` artifact: one file large with a rail of the others, or every file side by
  * side to compare. While the agent waits on `choose_media` for these files, each has **Use this**.
  */
-export function MediaGallery({ content }: ArtifactViewProps<Content>) {
+export function MediaGallery({ content }: ArtifactViewProps<{ items: Item[] }>) {
   const items = itemsOf(content);
   const [chosen, setChosen] = useState(0);
   const [comparing, setComparing] = useState(false);

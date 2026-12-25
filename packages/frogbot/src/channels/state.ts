@@ -1,9 +1,6 @@
-import { setTimeout } from 'node:timers/promises';
-
 import type { QueueEntry, StateAdapter } from 'chat';
 import type { KVStoreValue } from 'payload';
 
-import { isFrogBotError } from '../errors/FrogBotError.js';
 import type { KV } from '../kv/types.js';
 
 const LIST_LOCK_TTL = 30_000;
@@ -20,35 +17,27 @@ export function createChannelStateAdapter({
   const lockKey = (threadId: string) => key(`lock:${threadId}`);
   const subscriptionKey = (threadId: string) => key(`subscription:${threadId}`);
   const queueKey = (threadId: string) => `queue:${threadId}`;
-  const mutateList = async <T>(
-    value: string,
-    mutate: (list: T[]) => T[],
-    ttlMs?: number,
-  ): Promise<T[]> => {
-    for (;;) {
-      try {
-        return await kv.lock(key(`list-lock:${value}`), LIST_LOCK_TTL, async ({ signal }) => {
-          const current = (await kv.get<T[]>(listKey(value))) ?? [];
+  const mutateList = <T>(value: string, mutate: (list: T[]) => T[], ttlMs?: number): Promise<T[]> =>
+    kv.lock(
+      key(`list-lock:${value}`),
+      LIST_LOCK_TTL,
+      async ({ signal }) => {
+        const current = (await kv.get<T[]>(listKey(value))) ?? [];
 
-          signal.throwIfAborted();
+        signal.throwIfAborted();
 
-          const next = mutate(current);
+        const next = mutate(current);
 
-          if (next.length === 0) {
-            await kv.delete(listKey(value));
-          } else {
-            await kv.set(listKey(value), next, ttlMs === undefined ? undefined : { ttl: ttlMs });
-          }
+        if (next.length === 0) {
+          await kv.delete(listKey(value));
+        } else {
+          await kv.set(listKey(value), next, ttlMs === undefined ? undefined : { ttl: ttlMs });
+        }
 
-          return next;
-        });
-      } catch (error) {
-        if (!isFrogBotError(error, 'kv.lock-held')) throw error;
-
-        await setTimeout(100);
-      }
-    }
-  };
+        return next;
+      },
+      { wait: Infinity },
+    );
 
   return {
     acquireLock: async (threadId, ttlMs) => {

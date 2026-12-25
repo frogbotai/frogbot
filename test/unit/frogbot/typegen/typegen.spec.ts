@@ -28,37 +28,14 @@ import { rolesPlugin } from '../../../../packages/plugins/plugin-roles/src/index
 describe('frogbot generate:types', () => {
   it('cleans a direct root ref to a stripped internal definition', () => {
     const schema = {
-      properties: { internal: { $ref: '#/definitions/payload-folders' } },
-      definitions: { 'payload-folders': { type: 'object' } },
+      properties: { internal: { $ref: '#/$defs/payload-folders' } },
+      $defs: { 'payload-folders': { type: 'object' } },
     };
 
     stripInternalCollections(schema);
 
     expect(schema.properties.internal).toEqual({ type: 'null' });
-    expect(schema.definitions).toEqual({});
-  });
-
-  it('cleans nested root refs to stripped internal definitions', () => {
-    const schema = {
-      properties: {
-        result: {
-          oneOf: [
-            { $ref: '#/definitions/public' },
-            { items: { $ref: '#/definitions/payload-folders' }, type: 'array' },
-          ],
-        },
-      },
-      definitions: {
-        public: { type: 'object' },
-        'payload-folders': { type: 'object' },
-      },
-    };
-
-    stripInternalCollections(schema);
-
-    expect(schema.properties.result.oneOf[0]).toEqual({ $ref: '#/definitions/public' });
-    expect(schema.properties.result.oneOf[1]).toEqual({ items: { type: 'null' }, type: 'array' });
-    expect(schema.definitions).toEqual({ public: { type: 'object' } });
+    expect(schema.$defs).toEqual({});
   });
 
   it('names internal select types FrogBot<Plural>Select', () => {
@@ -70,7 +47,7 @@ describe('frogbot generate:types', () => {
 
   it('titles only internal select definitions', () => {
     const schema = {
-      definitions: {
+      $defs: {
         'frogbot-waitpoints_select': { type: 'object' },
         'frogbot-waitpoints': { type: 'object', title: 'FrogBotWaitpoint' },
         posts_select: { type: 'object' },
@@ -79,7 +56,7 @@ describe('frogbot generate:types', () => {
 
     nameInternalSelects(schema);
 
-    expect(schema.definitions).toEqual({
+    expect(schema.$defs).toEqual({
       'frogbot-waitpoints_select': { type: 'object', title: 'FrogBotWaitpointsSelect' },
       'frogbot-waitpoints': { type: 'object', title: 'FrogBotWaitpoint' },
       posts_select: { type: 'object' },
@@ -107,7 +84,6 @@ describe('frogbot generate:types', () => {
     expect(schema.properties.result.oneOf[0]).toEqual({ $ref: '#/$defs/public' });
     expect(schema.properties.result.oneOf[1]).toEqual({ items: { type: 'null' }, type: 'array' });
     expect(schema.$defs).toEqual({ public: { type: 'object' } });
-    expect(schema).not.toHaveProperty('definitions');
   });
 
   it('drops stripped collections from rich text relationship nodes', () => {
@@ -134,23 +110,6 @@ describe('frogbot generate:types', () => {
       tsType: "SerializedRelationshipNode<'posts'>",
     });
     expect(schema.properties.input.tsType).toBe("SerializedRelationshipNodeInput<'posts'>");
-  });
-
-  it('titles internal select $defs', () => {
-    const schema = {
-      $defs: {
-        'frogbot-waitpoints_select': { type: 'object' },
-        posts_select: { type: 'object' },
-      },
-    };
-
-    nameInternalSelects(schema);
-
-    expect(schema.$defs).toEqual({
-      'frogbot-waitpoints_select': { type: 'object', title: 'FrogBotWaitpointsSelect' },
-      posts_select: { type: 'object' },
-    });
-    expect(schema).not.toHaveProperty('definitions');
   });
 
   it('augments FrogBot with the generated Config', () => {

@@ -15,10 +15,10 @@ import type {
   ConnectionSlot,
 } from '../../../../../packages/ui/src/admin/views/Connections/types.js';
 
-const getCachedFrogBot = vi.hoisted(() => vi.fn<() => unknown>());
+const attachRegisteredFrogBot = vi.hoisted(() => vi.fn((req: object) => req));
 const setStepNav = vi.hoisted(() => vi.fn());
 
-vi.mock('frogbot', () => ({ getCachedFrogBot }));
+vi.mock('frogbot/internal', () => ({ attachRegisteredFrogBot }));
 vi.mock('@payloadcms/ui', () => ({ useStepNav: () => ({ setStepNav }) }));
 
 const pieces: ConnectionPiece[] = [
@@ -44,7 +44,7 @@ const props = {
 const fetchMock = vi.fn();
 
 beforeEach(() => {
-  getCachedFrogBot.mockReset();
+  attachRegisteredFrogBot.mockReset();
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
 
@@ -61,7 +61,9 @@ afterEach(() => {
 });
 
 function asNextAdminRequest(req: { frogbot?: unknown }) {
-  getCachedFrogBot.mockReturnValue(req.frogbot);
+  const { frogbot } = req;
+
+  attachRegisteredFrogBot.mockImplementationOnce((bare) => Object.assign(bare, { frogbot }));
   Reflect.deleteProperty(req, 'frogbot');
 }
 

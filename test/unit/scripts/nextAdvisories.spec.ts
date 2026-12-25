@@ -99,7 +99,7 @@ describe('next-advisories', () => {
   });
 
   it('names a range it cannot read instead of blaming the registry', async () => {
-    const fetch = bulk([{ severity: 'high', title: 'odd', vulnerable_versions: '^16.0.0' }]);
+    const fetch = bulk([{ severity: 'high', title: 'odd', vulnerable_versions: 'not-a-range' }]);
     const result = await nextAdvisories({ fetch, version: '16.4.6' });
 
     expect(result).toEqual({

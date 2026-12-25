@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { databaseMemory, memoryTools } from 'frogbot/memory';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -18,7 +18,7 @@ describe('memory tools outside an agent run', () => {
     memory: () => databaseMemory({ access: { read: () => false, write: () => false } }),
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let sequence = 0;
 
   beforeAll(async () => {
@@ -93,7 +93,7 @@ describe('memory tools outside an agent run, with an app agent slugged like the 
     memory: () => databaseMemory({ access: { read: () => false, write: () => false } }),
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     frogbot = await harness.boot();
@@ -132,7 +132,7 @@ describe('memory tools outside an agent run, for a write-only caller', () => {
     memory: () => databaseMemory({ access: { read: () => false, write: () => true } }),
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     frogbot = await harness.boot();
@@ -168,7 +168,7 @@ describe('memory tools outside an agent run, for a write-only caller', () => {
 describe('memory tool input and output', () => {
   const harness = createMemoryHarness({ memory: () => databaseMemory() });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let sequence = 0;
 
   beforeAll(async () => {

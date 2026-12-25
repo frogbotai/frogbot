@@ -6,13 +6,13 @@ import { toolErrorText } from '../../../../packages/frogbot/src/chat/toolErrorTe
 import { buildConnectionOAuthEndpoints } from '../../../../packages/frogbot/src/connections/endpoints.js';
 import type { SanitizedConnectionsConfig } from '../../../../packages/frogbot/src/connections/types.js';
 import { problemAfterError } from '../../../../packages/frogbot/src/errors/afterError.js';
+import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import {
   defineErrors,
   isFrogBotError,
 } from '../../../../packages/frogbot/src/errors/FrogBotError.js';
 import { gatewayFrogBotError } from '../../../../packages/frogbot/src/errors/gateway.js';
 import { toProblem } from '../../../../packages/frogbot/src/errors/toProblem.js';
-import { kvLeaseLost, kvLockHeld } from '../../../../packages/frogbot/src/kv/errors.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
 import { routed } from '../../../__helpers/shared/routed.js';
 import { definition, setup } from '../connections/oauth/fixtures.js';
@@ -264,7 +264,7 @@ describe('review fix list for PR #704', () => {
   });
 
   it('keeps KV lock keys out of the response', () => {
-    for (const error of [kvLockHeld(), kvLeaseLost()]) {
+    for (const error of [frogbotError('kv.lock-held'), frogbotError('kv.lease-lost')]) {
       const problem = toProblem(error);
 
       expect(problem.status).toBe(409);

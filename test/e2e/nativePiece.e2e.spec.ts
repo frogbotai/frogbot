@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { createResend } from '@frogbotai/piece-resend';
-import type { AgentModelId, FrogBotInstance } from 'frogbot';
+import type { AgentModelId } from 'frogbot';
 import { buildConfig } from 'frogbot';
 import type { PieceJSON } from 'frogbot/pieces';
 import { FrogBot } from 'frogbot/test';
@@ -50,7 +50,7 @@ const emailInput = (subject: string) => ({
 });
 
 describe('native piece e2e — authenticated direct and agent execution', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let providers: Awaited<ReturnType<typeof startPieceProviders>>;
   let server: Awaited<ReturnType<typeof startPieceServer>>;
   let dataDir: string;

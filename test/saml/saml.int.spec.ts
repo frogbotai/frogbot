@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { saml } from '@frogbotai/plugin-saml';
-import { twoFactor } from '@frogbotai/plugin-two-factor';
+import { samlPlugin } from '@frogbotai/plugin-saml';
+import { twoFactorPlugin } from '@frogbotai/plugin-two-factor';
 import { buildConfig } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -129,7 +129,7 @@ describe(`SAML sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
         },
       ],
       plugins: [
-        saml({
+        samlPlugin({
           collection: 'users',
           slug: 'okta',
           label: 'Okta',
@@ -137,14 +137,14 @@ describe(`SAML sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
           email: { from: 'nameID' },
           subject: { attribute: 'uid' },
         }),
-        saml({
+        samlPlugin({
           collection: 'members',
           slug: 'corp',
           label: 'Corp',
           idp,
           email: { attribute: 'mail' },
         }),
-        twoFactor({ collection: 'users', require: ({ user }) => user.role === 'admin' }),
+        twoFactorPlugin({ collection: 'users', require: ({ user }) => user.role === 'admin' }),
       ],
     });
 

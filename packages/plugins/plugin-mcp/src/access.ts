@@ -1,7 +1,7 @@
 import { apiKeyChallenge, apiKeyRefusal } from '@frogbotai/plugin-api-keys';
 import type { AuthorizedMCP, SanitizedMCPPluginConfig } from '@payloadcms/plugin-mcp';
 import { filterMCPItems } from '@payloadcms/plugin-mcp/internal';
-import { APIError, type AuthStrategy, type AuthStrategyResult } from 'frogbot';
+import { APIError, type AuthStrategy, type AuthStrategyResult, type FrogBotRequest } from 'frogbot';
 import {
   attachRegisteredFrogBot,
   executeAuthStrategy,
@@ -10,50 +10,62 @@ import {
 import type { PayloadRequest } from 'payload';
 import { UnauthorizedError } from 'payload';
 
+import { writeLikeChat } from './writes.js';
+
+/** The API key plugin's strategy and the auth collection it signs people in to. */
+export type ApiKeySignIn = { collection: string; strategy: AuthStrategy };
+
 type AuthorizeMcpOptions = {
-  collection: string;
-  strategy: AuthStrategy;
+  apiKeys?: ApiKeySignIn;
   pluginConfig: SanitizedMCPPluginConfig;
   req: PayloadRequest;
   resourceMetadataURL?: string;
 };
 
+type User = AuthStrategyResult['user'];
+
+async function signInWithKey(apiKeys: ApiKeySignIn, req: FrogBotRequest): Promise<User> {
+  const { collection, strategy } = apiKeys;
+
+  try {
+    const { user } = await executeAuthStrategy({
+      collection,
+      strategy,
+      frogbot: req.frogbot,
+      headers: req.headers,
+      req,
+      strategyName: strategy.name,
+    });
+
+    return user && { ...user, collection: user.collection ?? collection };
+  } catch {
+    return null;
+  }
+}
+
+async function signInWithApp(req: FrogBotRequest): Promise<User> {
+  const headers = new Headers(req.headers);
+
+  headers.set('DisableAutologin', 'true');
+
+  return (await req.frogbot.auth({ headers, req })).user;
+}
+
 /**
- * Signs the request in with a FrogBot API key, then with the app's own strategies, and returns the
- * MCP items the user can reach, without FrogBot's own collections. Access is always enforced,
- * whatever the request asks.
+ * Signs the request in with a FrogBot API key where the app has them, then with the app's own
+ * strategies, and returns the MCP items the user can reach, without FrogBot's own collections.
+ * Access is always enforced, whatever the request asks.
  */
 export async function authorizeMcp({
-  collection,
-  strategy,
+  apiKeys,
   pluginConfig,
   req,
   resourceMetadataURL,
 }: AuthorizeMcpOptions): Promise<AuthorizedMCP> {
   const frogbotReq = attachRegisteredFrogBot(req);
-  let user: AuthStrategyResult['user'] = null;
 
-  try {
-    ({ user } = await executeAuthStrategy({
-      collection,
-      strategy,
-      frogbot: frogbotReq.frogbot,
-      headers: req.headers,
-      req: frogbotReq,
-      strategyName: strategy.name,
-    }));
-  } catch {
-    user = null;
-  }
-
-  if (user) {
-    user = { ...user, collection: user.collection ?? collection };
-  } else {
-    const headers = new Headers(req.headers);
-
-    headers.set('DisableAutologin', 'true');
-    ({ user } = await frogbotReq.frogbot.auth({ headers, req: frogbotReq }));
-  }
+  const user =
+    (apiKeys && (await signInWithKey(apiKeys, frogbotReq))) ?? (await signInWithApp(frogbotReq));
 
   if (!user) {
     const refusal = apiKeyRefusal(frogbotReq);
@@ -87,5 +99,5 @@ export async function authorizeMcp({
     req,
   });
 
-  return { items, overrideAccess: false };
+  return { items: items.map((item) => writeLikeChat(item, frogbotReq)), overrideAccess: false };
 }

@@ -1,5 +1,3 @@
-import { setTimeout } from 'node:timers/promises';
-
 import { allow } from '@frogbotai/plugin-roles';
 import { isFrogBotError, type Tool, type ToolCtx } from 'frogbot';
 import { formatDuration, formatMoney } from 'frogbot/fields';
@@ -48,34 +46,6 @@ type Drafted = {
   total: number;
   entries: number;
 };
-
-/**
- * Runs `fn` while holding the client's drafting lock, waiting up to 10 seconds for another draft
- * to finish, so two drafts never both bill the same time.
- */
-async function withClientLock<T>(
-  ctx: ToolCtx,
-  client: Client['id'],
-  fn: () => Promise<T>,
-): Promise<T> {
-  const deadline = Date.now() + 10_000;
-
-  for (;;) {
-    try {
-      return await ctx.req.frogbot.kv.lock(
-        `agency:draft-invoice:${client}`,
-        30_000,
-        fn,
-      );
-    } catch (error) {
-      if (!isFrogBotError(error, 'kv.lock-held') || Date.now() >= deadline) {
-        throw error;
-      }
-
-      await setTimeout(50);
-    }
-  }
-}
 
 /** What the invoice would hold: the client's billable time with no invoice, one line per project. */
 async function draft(
@@ -191,15 +161,20 @@ export const draftInvoice: Tool<typeof input, Drafted | { error: string }> = {
 
     if ('error' in client) return client;
 
-    return withClientLock(ctx, client.doc.id, () => bill(args, ctx)).catch(
-      (error: unknown) => {
+    return ctx.req.frogbot.kv
+      .lock(
+        `agency:draft-invoice:${client.doc.id}`,
+        30_000,
+        () => bill(args, ctx),
+        { wait: 10_000 },
+      )
+      .catch((error: unknown) => {
         if (!isFrogBotError(error, 'kv.lock-held')) throw error;
 
         return {
           error: `Another invoice for ${client.doc.name} is being drafted. Try again in a moment.`,
         };
-      },
-    );
+      });
   },
   sources: (result) =>
     'error' in result
@@ -213,7 +188,7 @@ export const draftInvoice: Tool<typeof input, Drafted | { error: string }> = {
         ],
 };
 
-/** Creates the draft invoice and links its time. Runs under the client's drafting lock. */
+/** Creates the draft invoice and links its time. Runs under the client's drafting lock, so two drafts never both bill the same time. */
 async function bill(
   args: Input,
   ctx: ToolCtx,

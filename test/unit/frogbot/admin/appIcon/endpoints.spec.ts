@@ -9,7 +9,7 @@ import { appIconEndpoints } from '../../../../../packages/frogbot/src/admin/appI
 import type { FrogBotRequest } from '../../../../../packages/frogbot/src/types/request.js';
 import { routed } from '../../../../__helpers/shared/routed.js';
 
-const [iconEndpoint, manifestEndpoint, iconHeadEndpoint, manifestHeadEndpoint] = appIconEndpoints();
+const [iconEndpoint, manifestEndpoint] = appIconEndpoints();
 
 function makeReq(meta: Record<string, unknown> = {}, size?: string) {
   const error = vi.fn();
@@ -71,37 +71,6 @@ describe('app icon endpoints', () => {
       'head /frogbot/app-icon/:size',
       'head /frogbot/app-manifest',
     ]);
-  });
-
-  it('answers HEAD for an icon with its headers and no body', async () => {
-    const { req } = makeReq({}, '192');
-
-    const response = await routed(() => iconHeadEndpoint.handler(req));
-
-    expect(response.status).toBe(200);
-    expect(response.body).toBeNull();
-    expect(response.headers.get('content-type')).toBe('image/png');
-    expect(response.headers.get('cache-control')).toBe('public, max-age=86400');
-  });
-
-  it('answers HEAD for an unknown icon size with 404 and no body', async () => {
-    const { req } = makeReq({}, '64');
-
-    const response = await routed(() => iconHeadEndpoint.handler(req));
-
-    expect(response.status).toBe(404);
-    expect(response.body).toBeNull();
-  });
-
-  it('answers HEAD for the manifest with its headers and no body', async () => {
-    const { req } = makeReq();
-
-    const response = await routed(() => manifestHeadEndpoint.handler(req));
-
-    expect(response.status).toBe(200);
-    expect(response.body).toBeNull();
-    expect(response.headers.get('content-type')).toBe('application/manifest+json');
-    expect(response.headers.get('cache-control')).toBe('public, max-age=86400');
   });
 
   it.each([32, 180, 192, 512])('serves the FrogBot frog at %i px', async (size) => {

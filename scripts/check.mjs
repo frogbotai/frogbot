@@ -467,9 +467,10 @@ export async function buildStale(log) {
   });
 }
 
-export async function importMaps(log) {
+/** Writes the import map of every fixture under `folders` that imports one and doesn't have it yet. */
+export async function importMaps(log, folders = FIXTURES) {
   const started = performance.now();
-  const listed = sh(log, 'git', ['ls-files', '-z', ...FIXTURES]);
+  const listed = sh(log, 'git', ['ls-files', '-z', ...folders]);
 
   const dirs = missingImportMaps({
     files: listed.stdout.split('\0').filter(Boolean),
@@ -516,6 +517,13 @@ async function typecheckChanged(log, changed) {
 
   if (packages.length === 0) return { ok: true, groups: [], summary };
 
+  const generated = await importMaps(
+    log,
+    packages.map(({ dir }) => dir),
+  );
+
+  if (!generated.ok) return { ...generated, summary };
+
   const results = await mapLimit(packages, TYPECHECK_CONCURRENCY, async (pkg) => {
     const result = await run(log, 'pnpm', ['--filter', pkg.name, 'typecheck']);
 
@@ -534,11 +542,16 @@ async function typecheckChanged(log, changed) {
 }
 
 async function typecheckAll(log) {
+  const summary = 'typecheck all';
+  const generated = await importMaps(log);
+
+  if (!generated.ok) return { ...generated, summary };
+
   const result = await run(log, 'pnpm', ['typecheck']);
   const ok = result.code === 0;
   const groups = ok ? [] : [failureLines('typecheck', result, tscLines(result.output))];
 
-  return { ok, groups, summary: 'typecheck all' };
+  return { ok, groups, summary };
 }
 
 async function check(log, { name, args }) {

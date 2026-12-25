@@ -21,7 +21,7 @@ describe('frogbot-instance: boot', () => {
 
   it('registers the users collection with auth enabled', () => {
     expect(booted.frogbot.collections['users']).toBeDefined();
-    expect(booted.frogbot.collections['users'].auth).toBe(true);
+    expect(booted.frogbot.collections['users'].config.auth).toBeTruthy();
   });
 
   it('frogbot.triggers.list() rejects without agent triggers or channels', async () => {

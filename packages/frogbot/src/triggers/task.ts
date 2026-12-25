@@ -9,25 +9,28 @@ type AgentTriggerTask = {
   output: Record<string, never>;
 };
 
-export function resolveTriggerTasks(jobs?: JobsConfig): JobsConfig {
+export function resolveTriggerTasks<T extends JobsConfig>(jobs: T): T {
+  if (jobs.tasks?.some(({ slug }) => slug === AGENT_TRIGGER_TASK_SLUG)) {
+    throw new Error(
+      `[frogbot] Job task slug '${AGENT_TRIGGER_TASK_SLUG}' is reserved for agent triggers.`,
+    );
+  }
+
   const task: TaskConfig<AgentTriggerTask> = {
     slug: AGENT_TRIGGER_TASK_SLUG,
     interfaceName: 'TaskFrogBotRunAgentTrigger',
     handler: async ({ input, req }) => {
       const frogbot = getFrogBotInstance(req.payload);
       if (!frogbot) return { output: {} };
-      const agent = frogbot?.agents[input.agentSlug];
-      const configured = agent?.config.triggers?.find(
-        (trigger) =>
-          'trigger' in trigger &&
-          trigger.trigger.slug === input.triggerSlug &&
-          frogbot.config._internal.triggers[input.instanceSlug]?.subscribers.some(
-            (subscriber) =>
-              subscriber.agentSlug === input.agentSlug && subscriber.trigger === trigger,
-          ),
+
+      const agent = frogbot.agents[input.agentSlug];
+      const subscriber = frogbot.config._internal.triggers[input.instanceSlug]?.subscribers.find(
+        ({ agentSlug, trigger }) =>
+          agentSlug === input.agentSlug && trigger.trigger.slug === input.triggerSlug,
       );
 
-      if (!agent || !configured || !('trigger' in configured)) return { output: {} };
+      if (!agent || !subscriber) return { output: {} };
+
       const triggerReq = await frogbot.createRequest({
         context: {
           ...req.context,
@@ -39,7 +42,7 @@ export function resolveTriggerTasks(jobs?: JobsConfig): JobsConfig {
         },
       });
 
-      await configured.handler({
+      await subscriber.trigger.handler({
         event: (input.event as { data: unknown }).data,
         agent,
         req: triggerReq,
@@ -51,6 +54,6 @@ export function resolveTriggerTasks(jobs?: JobsConfig): JobsConfig {
 
   return {
     ...jobs,
-    tasks: [...(jobs?.tasks ?? []), task],
+    tasks: [...(jobs.tasks ?? []), task],
   };
 }

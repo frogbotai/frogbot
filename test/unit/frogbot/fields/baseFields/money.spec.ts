@@ -62,6 +62,8 @@ describe('moneyField option errors', () => {
       'moneyField "price": precision must be \'auto\' or a whole number from 0 to 100, got 101',
     ],
     [{ hasMany: true }, 'moneyField "price": hasMany is not supported'],
+    [{ minRows: 1 }, 'moneyField "price": minRows is not supported'],
+    [{ maxRows: 2 }, 'moneyField "price": maxRows is not supported'],
   ])('rejects %o at call time', (options, message) => {
     expect(() => moneyField({ name: 'price', ...(options as object) })).toThrow(new Error(message));
   });

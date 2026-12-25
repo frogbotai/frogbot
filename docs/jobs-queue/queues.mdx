@@ -292,6 +292,8 @@ await frogbot.jobs.cancel({
 
 A cancelled job gets `hasError: true` and `error: { cancelled: true }`, and frees its `jobId`. A job that is running finishes its current step, then stops before the next one. Cancelling a paused workflow ends its wait; see [Durable waits](/jobs-queue/waits#dispatch-and-recovery-limits).
 
+To cancel a job from inside, throw `JobCancelledError` from `frogbot` in its task or workflow handler. The job is not retried.
+
 ## Access
 
 Each rule receives `{ req }` and returns a boolean or a promise of one. Set them in `jobs.access`.

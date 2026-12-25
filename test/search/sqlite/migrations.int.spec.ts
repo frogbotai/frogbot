@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 
 import type { SQLiteAdapter } from '@frogbotai/db-sqlite';
 import { sql } from '@frogbotai/db-sqlite';
-import type { FrogBotInstance } from 'frogbot';
 import { FrogBot, getFrogBotPayload } from 'frogbot/test';
 import type { Payload } from 'payload';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,7 +18,7 @@ type Snapshot = Record<string, unknown> & {
 };
 
 describe('SQLite search migrations', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let payload: Payload;
   let db: SQLiteAdapter;
 

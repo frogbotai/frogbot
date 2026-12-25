@@ -1,5 +1,7 @@
 'use client';
 
+import './ExportDialog.css';
+
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@frogbotai/ui';
 import { XIcon } from '@frogbotai/ui/icons';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -7,15 +9,20 @@ import { useEffect, useId, useRef, useState } from 'react';
 import {
   exportDeckToHtml,
   exportDeckToPdf,
-  exportDeckToPptx,
   type ExportResult,
   exportSlideToPng,
   parseSlideRange,
   selectExportSlides,
 } from '../export.js';
-import { extractSpeakerNotes, isSlideSkipped, type SlidesDeck } from '../schema.js';
+import { exportDeckToPptx } from '../export-pptx.js';
+import {
+  extractSpeakerNotes,
+  isSlideSkipped,
+  slideDimensions,
+  type SlidesDeck,
+} from '../schema.js';
 
-export type ExportFormat = 'pptx-current' | 'pptx-basic' | 'pdf' | 'html' | 'png';
+type ExportFormat = 'pptx-current' | 'pptx-basic' | 'pdf' | 'html' | 'png';
 
 export type ExportDialogProps = {
   deck: SlidesDeck;
@@ -25,7 +32,6 @@ export type ExportDialogProps = {
   onClose: () => void;
 };
 
-/** Modal export dialog for PowerPoint (current/basic fonts), PDF, standalone HTML, and PNG. */
 export function ExportDialog({
   deck,
   title,
@@ -99,6 +105,38 @@ export function ExportDialog({
     }
   };
 
+  const { width, height } = slideDimensions(deck.size);
+  const formats: { value: ExportFormat; name: string; detail: string; unavailable?: boolean }[] = [
+    {
+      value: 'pptx-current',
+      name: 'PowerPoint — current fonts (.pptx)',
+      detail: 'Editable slides using the fonts in this deck',
+    },
+    {
+      value: 'pptx-basic',
+      name: 'PowerPoint — basic fonts (.pptx)',
+      detail: 'Use Arial and Georgia for wider compatibility',
+    },
+    {
+      value: 'pdf',
+      name: 'PDF (.pdf)',
+      detail: `Print or save ${deck.size ?? '16:9'} pages from your browser`,
+    },
+    {
+      value: 'html',
+      name: 'Web page (.html)',
+      detail: 'Interactive slides with keyboard navigation',
+    },
+    {
+      value: 'png',
+      name: 'Current slide as an image (.png)',
+      detail: imageDisabled
+        ? 'Unskip the current slide to export its image.'
+        : `Slide ${currentSlideIndex + 1} at ${width} × ${height} px`,
+      unavailable: imageDisabled,
+    },
+  ];
+
   return (
     <Dialog
       open
@@ -154,80 +192,21 @@ export function ExportDialog({
 
           <fieldset className="fb-slides-export-formats" disabled={exporting}>
             <legend>Format</legend>
-            <label className={format === 'pptx-current' ? 'is-selected' : ''}>
-              <input
-                checked={format === 'pptx-current'}
-                name="export-format"
-                onChange={() => setFormat('pptx-current')}
-                type="radio"
-              />
-              <span>
-                <strong>PowerPoint — current fonts (.pptx)</strong>
-                <small>Editable slides using the fonts in this deck</small>
-              </span>
-            </label>
-
-            <label className={format === 'pptx-basic' ? 'is-selected' : ''}>
-              <input
-                checked={format === 'pptx-basic'}
-                name="export-format"
-                onChange={() => setFormat('pptx-basic')}
-                type="radio"
-              />
-              <span>
-                <strong>PowerPoint — basic fonts (.pptx)</strong>
-                <small>Use Arial and Georgia for wider compatibility</small>
-              </span>
-            </label>
-
-            <label className={format === 'pdf' ? 'is-selected' : ''}>
-              <input
-                checked={format === 'pdf'}
-                name="export-format"
-                onChange={() => setFormat('pdf')}
-                type="radio"
-              />
-              <span>
-                <strong>PDF (.pdf)</strong>
-                <small>Print or save {deck.size ?? '16:9'} pages from your browser</small>
-              </span>
-            </label>
-
-            <label className={format === 'html' ? 'is-selected' : ''}>
-              <input
-                checked={format === 'html'}
-                name="export-format"
-                onChange={() => setFormat('html')}
-                type="radio"
-              />
-              <span>
-                <strong>Web page (.html)</strong>
-                <small>Interactive slides with keyboard navigation</small>
-              </span>
-            </label>
-
-            <label className={format === 'png' ? 'is-selected' : ''}>
-              <input
-                checked={format === 'png'}
-                disabled={imageDisabled}
-                name="export-format"
-                onChange={() => setFormat('png')}
-                type="radio"
-              />
-              <span>
-                <strong>Current slide as an image (.png)</strong>
-                <small>
-                  {imageDisabled ? (
-                    'Unskip the current slide to export its image.'
-                  ) : (
-                    <>
-                      Slide {currentSlideIndex + 1} at{' '}
-                      {deck.size === '4:3' ? '1440 × 1080' : '1920 × 1080'} px
-                    </>
-                  )}
-                </small>
-              </span>
-            </label>
+            {formats.map(({ value, name, detail, unavailable }) => (
+              <label className={format === value ? 'is-selected' : ''} key={value}>
+                <input
+                  checked={format === value}
+                  disabled={unavailable}
+                  name="export-format"
+                  onChange={() => setFormat(value)}
+                  type="radio"
+                />
+                <span>
+                  <strong>{name}</strong>
+                  <small>{detail}</small>
+                </span>
+              </label>
+            ))}
           </fieldset>
 
           {format !== 'png' ? (

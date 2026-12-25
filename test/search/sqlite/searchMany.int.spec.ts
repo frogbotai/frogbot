@@ -461,12 +461,12 @@ describe('SQLite searchMany', () => {
     {
       name: 'malformed JSON',
       body: '{"collections":',
-      message: 'Search requires a JSON request body.',
+      message: 'Send a JSON object as the request body.',
     },
     {
       name: 'an array body',
       body: JSON.stringify([{ collections: entries(pagesSlug), query: { text: 'garden' } }]),
-      message: 'Search requires a JSON object request body.',
+      message: 'Send a JSON object as the request body.',
     },
   ])('POST /api/frogbot/search rejects $name with 400', async ({ body, message }) => {
     const response = await fetch(`${booted.baseUrl}/api/frogbot/search`, {

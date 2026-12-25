@@ -104,18 +104,20 @@ export function createCaptureHooks(options: HookOptions): AIHooks {
     beforeOperation: [
       (args: AIBeforeOperationHookArgs) => {
         if (!languageOperations.has(args.operation)) return;
-        let enabled = options.enabled;
-        let sampleRate = options.sampleRate;
-        const user = args.req?.user as Record<string, unknown> | null | undefined;
-        const actor =
-          user?._strategy === 'api-key' && user.apiKey && typeof user.apiKey === 'object'
-            ? (user.apiKey as Record<string, unknown>)
-            : user;
 
-        if (typeof actor?.capture === 'boolean') enabled = actor.capture;
-        if (actor?.capture === 'enabled') enabled = true;
-        if (actor?.capture === 'disabled') enabled = false;
-        if (typeof actor?.captureSampleRate === 'number') sampleRate = actor.captureSampleRate;
+        const user = args.req?.user as
+          | {
+              _strategy?: string;
+              apiKey?: { capture?: string; captureSampleRate?: number | null };
+            }
+          | null
+          | undefined;
+
+        const key = user?._strategy === 'api-key' ? user.apiKey : undefined;
+        const enabled =
+          key?.capture === 'enabled' || (options.enabled && key?.capture !== 'disabled');
+
+        const sampleRate = key?.captureSampleRate ?? options.sampleRate;
 
         args.context[stateKey] = {
           enabled: enabled && Math.random() < sampleRate,

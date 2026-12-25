@@ -168,9 +168,8 @@ describe('consultChain', () => {
 
 describe('runConsult refusals', () => {
   const agents = {
-    a: instance('a', { asks: ['b', 'p'] }),
+    a: instance('a', { asks: ['b'] }),
     b: instance('b', { mode: 'subagent', asks: ['a'] }),
-    p: instance('p', { mode: 'primary' }),
   };
 
   const ctx = (req: FrogBotRequest, slug: string, chatId?: string): ToolCtx => ({
@@ -193,7 +192,6 @@ describe('runConsult refusals', () => {
       { agent: 'c' },
       "You can't ask agent 'c'. Use a slug from the ask_agent tool's list.",
     ],
-    ['a primary agent', 'a', 'top', { agent: 'p' }, "Agent 'p' is mode 'primary'"],
     ['a run with no chat', 'a', undefined, {}, 'ask_agent needs a chat'],
     ['a chat at the depth limit', 'b', 'c1', { agent: 'a' }, 'as many consults deep'],
   ] as const)('returns { error } for %s', async (_, slug, chatId, input, error) => {

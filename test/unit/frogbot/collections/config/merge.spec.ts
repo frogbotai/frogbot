@@ -64,6 +64,16 @@ describe('mergeCollection', () => {
     });
   });
 
+  it('keeps a base value the user sets to undefined', () => {
+    const merged = mergeChatCollection({
+      user: { slug: 'chats', fields: [{ name: 'title', type: 'text', index: undefined }] },
+      base: makeBase({ fields: [{ name: 'title', type: 'text', index: true }] }),
+      reservedFields: [],
+    });
+
+    expect(merged.fields[0]).toMatchObject({ index: true });
+  });
+
   it('concatenates field hooks — base first, then user', () => {
     const merged = mergeChatCollection({
       user: {

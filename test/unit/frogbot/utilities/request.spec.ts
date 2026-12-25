@@ -7,6 +7,7 @@ import {
   APIError,
   type FrogBotRequest,
   headersWithCors,
+  readJSONObject,
 } from '../../../../packages/frogbot/src/index.js';
 
 function request(init: RequestInit & { config?: object; data?: object; url?: string }) {
@@ -36,6 +37,25 @@ describe('request helpers', () => {
     await addDataAndFileToRequest(req);
 
     expect(req.data).toEqual({ title: 'Hello' });
+  });
+
+  it('reads a JSON object body', async () => {
+    const req = request({ method: 'POST', body: JSON.stringify({ title: 'Hello' }) });
+
+    expect(await readJSONObject(req)).toEqual({ title: 'Hello' });
+  });
+
+  it.each([
+    ['an array', '[]'],
+    ['a string', '"hello"'],
+    ['null', 'null'],
+    ['broken JSON', '{"title":'],
+    ['no body', undefined],
+  ])('refuses %s where a JSON object belongs', async (_label, body) => {
+    await expect(readJSONObject(request({ method: 'POST', body }))).rejects.toMatchObject({
+      code: 'request.invalid-json',
+      status: 400,
+    });
   });
 
   it('adds the locale from request data', () => {

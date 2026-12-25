@@ -1,6 +1,6 @@
 import { apiKeysPlugin } from '@frogbotai/plugin-api-keys';
 import { rolesPlugin } from '@frogbotai/plugin-roles';
-import type { FrogBotConfig, Plugin, Tool, ToolCtx } from 'frogbot';
+import type { FrogBotConfig, OnInit, Plugin, Tool, ToolCtx } from 'frogbot';
 import { definePiece } from 'frogbot/pieces';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -32,35 +32,41 @@ const mcpSlugs = (plugins: { slug?: string }[] | undefined) =>
   (plugins ?? []).flatMap(({ slug }) => (slug === '@payloadcms/plugin-mcp' ? [slug] : []));
 
 describe('MCP plugin', () => {
-  it('requires the API keys plugin', () => {
-    expect(() => mcpPlugin({})(baseConfig)).toThrow(
-      '[plugin-mcp] mcpPlugin needs apiKeysPlugin(). Add apiKeysPlugin() to plugins.',
-    );
+  it('starts without the API keys plugin and warns once, after the app’s own onInit', async () => {
+    const own: OnInit = vi.fn();
+    const result = await mcpPlugin()({ ...baseConfig, onInit: own });
+    const hooks = [result.onInit].flat() as OnInit[];
+    const warn = vi.fn();
+
+    expect(mcpSlugs(result._payloadPlugins)).toEqual(['@payloadcms/plugin-mcp']);
+    expect(hooks[0]).toBe(own);
+
+    for (const hook of hooks) await hook({ logger: { warn } } as never);
+
+    expect(warn.mock.calls).toEqual([
+      [
+        "[plugin-mcp] apiKeysPlugin() is not in plugins, so MCP clients can sign in only through your app's own auth strategies.",
+      ],
+    ]);
+
+    expect((await mcpPlugin()(await authenticatedConfig())).onInit).toBeUndefined();
   });
 
-  it('rejects an unrelated strategy with the same name', () => {
-    const config = {
+  it('does not take an unrelated strategy with the same name for the API key one', async () => {
+    const result = await mcpPlugin()({
       ...baseConfig,
-      plugins: [apiKeysPlugin()],
       collections: [
         {
           slug: 'users',
           auth: {
-            strategies: [
-              {
-                name: 'api-key',
-                authenticate: () => Promise.resolve({ user: { id: 'fake' } as never }),
-              },
-            ],
+            strategies: [{ name: 'api-key', authenticate: () => ({ user: null }) }],
           },
           fields: [],
         },
       ],
-    } as FrogBotConfig;
+    });
 
-    expect(() => mcpPlugin({})(config)).toThrow(
-      "[plugin-mcp] The API key strategy is missing from 'users'.",
-    );
+    expect(result.onInit).toHaveLength(1);
   });
 
   it("hands Payload's MCP plugin to Payload's build", async () => {

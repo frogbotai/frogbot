@@ -112,6 +112,7 @@ Every slot except `Component` renders inside the edit form, so it can use the fo
 - `SidePanelMenuItem` from `@frogbotai/ui` is an item in the header's ••• menu. Render it from `actions`; `onSelect` runs when it's chosen, and `danger` colours it red.
 - `PanelIconButton` is the panel's 32 px icon button. Give it an `icon` at 16 px and a `label`, which is also its tooltip. For a toggle, `pressed` shows it pressed and sets `aria-pressed`.
 - `PanelSection` is a titled block: a `heading`, an optional add button (`onAdd`, `addLabel`) and its content.
+- `soleInTab` from `@frogbotai/ui/admin/rsc` tells a server field whether it is the only visible field in a tab, whose label already names it. Call `soleInTab({ fieldSchemaMap, schemaPath })` with the field's own props and leave the heading out when it returns `true`.
 - The `fb-pill-tabs` class on a [tabs field](/fields/tabs) gives it small pill tabs. The error count on a tab with invalid fields and the remembered tab per record work as before.
 
 ```tsx

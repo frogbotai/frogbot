@@ -17,7 +17,7 @@ import {
 
 type PayloadTool = NonNullable<MCPPluginConfig['tools']>[string];
 
-type PayloadToolResponse = Awaited<ReturnType<PayloadTool['handler']>>;
+export type PayloadToolResponse = Awaited<ReturnType<PayloadTool['handler']>>;
 
 export type McpTool = AnyTool | PieceAction | PieceInstance;
 
@@ -170,7 +170,7 @@ function assertListableSchema(slug: string, schema: JsonSchemaSource): void {
   }
 }
 
-function toErrorResponse(error: unknown): PayloadToolResponse {
+export function toErrorResponse(error: unknown): PayloadToolResponse {
   const text = toolErrorText(error);
   const problem = toProblem(error, { debug: true });
 
@@ -181,7 +181,7 @@ function toErrorResponse(error: unknown): PayloadToolResponse {
   };
 }
 
-function toResponse(result: unknown): PayloadToolResponse {
+export function toResponse(result: unknown): PayloadToolResponse {
   if (typeof result === 'string') return { content: [{ type: 'text', text: result }] };
 
   const text = JSON.stringify(result ?? null) ?? 'null';

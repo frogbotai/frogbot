@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { buildConfig, type FrogBotInstance } from 'frogbot';
+import { buildConfig } from 'frogbot';
 import { FrogBot, resetFrogBotCache } from 'frogbot/test';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
@@ -21,7 +21,7 @@ const HANDBOOK = Array.from(
 const sqlitePath = fileURLToPath(new URL('./agent-cache.live.db', import.meta.url));
 
 describeLive('live agent prompt cache: Bedrock', { keys: KEYS }, () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     const config = await buildConfig({

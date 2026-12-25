@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import type { MemoryAdapter } from 'frogbot/memory';
 import { databaseMemory } from 'frogbot/memory';
 import { compactChat } from 'frogbot/test';
@@ -80,7 +80,7 @@ function useHarness(memory: () => MemoryAdapter) {
     providers: { anthropic: { apiKey: 'test-anthropic-key' } },
   });
 
-  const state = { frogbot: undefined as unknown as FrogBotInstance };
+  const state = { frogbot: undefined as unknown as FrogBot };
 
   beforeAll(async () => {
     state.frogbot = await harness.boot();

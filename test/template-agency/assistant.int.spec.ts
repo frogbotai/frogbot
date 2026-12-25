@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance, Tool, ToolCtx } from 'frogbot';
+import type { FrogBot, Tool, ToolCtx } from 'frogbot';
 import { ensureAutonumbers } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -31,7 +31,7 @@ function daysFromToday(days: number): string {
 
 describe('agency template assistant', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let people: { admin: User; manager: User; member: User };
   let records: {
     kestrel: ID;
