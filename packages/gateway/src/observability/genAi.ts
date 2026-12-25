@@ -7,12 +7,10 @@ import {
   includesSignalLevel,
   resolveSignalLevels,
   type SignalLevelInput,
-  type SignalLevels,
   traceOverrideKey,
 } from './signalLevel.js';
 
-type TracedOperation = Pick<AfterOperationHookArgs, 'operation' | 'model' | 'provider'> &
-  Partial<Pick<AfterOperationHookArgs, 'otel'>>;
+type OperationArgs = Pick<AfterOperationHookArgs, 'operation' | 'model' | 'provider' | 'otel'>;
 
 const getMeter = () => metrics.getMeter('@frogbotai/gateway');
 
@@ -37,19 +35,10 @@ const getRequestDuration = () =>
 const safe = (value: number): number => (!Number.isFinite(value) ? 0 : Math.max(0, value));
 
 export function recordGenAiTokenUsage(
-  ctx: TracedOperation,
-  usage: HookUsage | undefined,
-  trace?: SignalLevelInput,
-  baseLevels?: Required<SignalLevels>,
-  logger: GatewayLogger = createLogger(),
+  args: OperationArgs,
+  usage: HookUsage,
+  logger: GatewayLogger,
 ): void {
-  if (
-    !usage ||
-    !includesSignalLevel(resolveSignalLevels(trace, baseLevels).gen_ai, 'recommended')
-  ) {
-    return;
-  }
-
   const inputTokens = safe(usage.inputTokens);
   const outputTokens = safe(usage.outputTokens);
   const cacheRead = safe(usage.cachedInputTokens ?? 0);
@@ -74,15 +63,9 @@ export function recordGenAiTokenUsage(
     );
   }
 
-  const base = {
-    ...ctx.otel,
-    'gen_ai.operation.name': ctx.operation,
-    'gen_ai.request.model': ctx.model,
-    'gen_ai.system': ctx.provider,
-  };
-
+  const base = operationAttributes(args);
   const tokenUsage = getTokenUsage();
-  const emit = (value: number, extra: Record<string, unknown>) =>
+  const emit = (value: number, extra: Attributes) =>
     tokenUsage.record(value, { ...base, ...extra });
 
   if (usage.cachedInputTokens === undefined && usage.cacheWriteTokens === undefined) {
@@ -111,43 +94,49 @@ export function recordGenAiTokenUsage(
  * the error via the gateway's canonical error→status translator.
  */
 export function recordRequestDuration(
-  ctx: TracedOperation,
-  durationMs: number,
-  error: unknown,
-  trace?: SignalLevelInput,
-  baseLevels?: Required<SignalLevels>,
+  args: OperationArgs & Pick<AfterOperationHookArgs, 'durationMs' | 'error'>,
 ): void {
-  if (!includesSignalLevel(resolveSignalLevels(trace, baseLevels).gen_ai, 'recommended')) {
-    return;
-  }
-
-  const base: Attributes = {
-    ...ctx.otel,
-    'gen_ai.operation.name': ctx.operation,
-    'gen_ai.request.model': ctx.model,
-    'gen_ai.system': ctx.provider,
-  };
-
-  const effective = ctx.otel?.['frogbot.status_code_effective'];
+  const base = operationAttributes(args);
+  const effective = args.otel['frogbot.status_code_effective'];
   const status =
-    typeof effective === 'number' ? effective : error !== undefined ? statusForError(error) : 200;
+    typeof effective === 'number'
+      ? effective
+      : args.error !== undefined
+        ? statusForError(args.error)
+        : 200;
 
   if (status !== 200) {
     base['error.type'] = `${status} ${httpStatusText(status).toLowerCase()}`;
   }
 
-  getRequestDuration().record(safe(durationMs) / 1000, base);
+  getRequestDuration().record(safe(args.durationMs) / 1000, base);
 }
 
-export function createGenAiHooks(trace?: SignalLevelInput, logger?: GatewayLogger): Hooks {
-  const baseLevels = resolveSignalLevels(trace);
+function operationAttributes(args: OperationArgs): Attributes {
+  return {
+    ...args.otel,
+    'gen_ai.operation.name': args.operation,
+    'gen_ai.request.model': args.model,
+    'gen_ai.system': args.provider,
+  };
+}
+
+export function createGenAiHooks(
+  signalLevel?: SignalLevelInput,
+  logger: GatewayLogger = createLogger(),
+): Hooks {
+  const baseLevels = resolveSignalLevels(signalLevel);
 
   return {
     afterOperation: [
       (args) => {
         const override = args.context[traceOverrideKey] as SignalLevelInput;
-        recordGenAiTokenUsage(args, args.usage, override, baseLevels, logger);
-        recordRequestDuration(args, args.durationMs, args.error, override, baseLevels);
+        const levels = resolveSignalLevels(override, baseLevels);
+
+        if (!includesSignalLevel(levels.gen_ai, 'recommended')) return;
+        if (args.usage) recordGenAiTokenUsage(args, args.usage, logger);
+
+        recordRequestDuration(args);
       },
     ],
   };

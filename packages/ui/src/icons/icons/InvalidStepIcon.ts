@@ -10,7 +10,6 @@ export const invalidStepIcon: IconNode = [
       r: '7.5',
       fill: '#FFC048',
       fillOpacity: '0.3',
-      key: 'circle',
     },
   ],
   [
@@ -20,7 +19,6 @@ export const invalidStepIcon: IconNode = [
       fill: '#CC8805',
       stroke: '#CC8805',
       strokeWidth: '0.36',
-      key: 'path',
     },
   ],
 ];

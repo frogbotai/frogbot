@@ -20,6 +20,7 @@ import {
 } from '../../../../packages/ui/src/chat/tool-actions';
 import type { ToolPartValue } from '../../../../packages/ui/src/chat/tool-registry';
 import { LiveContext } from '../../../../packages/ui/src/chat/use-paced-text';
+import { WaitingDecisionsContext } from '../../../../packages/ui/src/chat/waiting-decisions';
 
 type Part = UIMessage['parts'][number];
 
@@ -211,18 +212,17 @@ describe('MessageParts', () => {
   });
 
   it('shows a reloaded stopped call as its own Stopped row at every level, never Failed', () => {
-    const interrupted = { state: 'output-error', output: undefined };
+    const interrupted = {
+      state: 'output-error',
+      output: undefined,
+      errorText: 'Interrupted before the tool call completed.',
+      toolMetadata: { interrupted: true },
+    };
+
     const parts = [
       tool('read_page', 'a'),
-      tool('bash', 'b', {
-        ...interrupted,
-        errorText: 'Interrupted before the tool call completed.',
-        toolMetadata: { interrupted: true },
-      }),
-      tool('bash', 'c', {
-        ...interrupted,
-        errorText: 'Interrupted before the tool call completed.',
-      }),
+      tool('bash', 'b', interrupted),
+      tool('bash', 'c', interrupted),
       text('Done.'),
     ];
 
@@ -239,7 +239,7 @@ describe('MessageParts', () => {
     }
   });
 
-  it('shows no phantom row for a docked approval', () => {
+  it('shows a waiting approval as its own card, marked as the waiting decision', () => {
     const parts = [
       tool('read_page', 'a'),
       tool('bash', 'b', {
@@ -249,18 +249,27 @@ describe('MessageParts', () => {
       }),
     ];
 
-    renderParts({
-      parts,
-      level: 'normal',
-      actions: {
-        addToolOutput: async () => {},
-        pendingToolCallIds: new Set(),
-        dockedToolCallIds: new Set(['b']),
-      },
-    });
+    render(
+      <WaitingDecisionsContext value={{ inline: new Set(['b']), docked: new Set() }}>
+        <ToolActionsContext
+          value={{ addToolOutput: async () => {}, pendingToolCallIds: new Set() }}
+        >
+          <ChatDetailContext
+            value={{
+              level: 'normal',
+              summaries: {},
+              ownRow: (part) => hasOwnRow(part) || part.toolCallId === 'b',
+            }}
+          >
+            <MessageParts id="m1" parts={parts} role="assistant" />
+          </ChatDetailContext>
+        </ToolActionsContext>
+      </WaitingDecisionsContext>,
+    );
 
-    expect(cards()).toHaveLength(0);
-    expect(runs()).toHaveLength(1);
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]?.closest('[data-waiting-tool-call]')?.getAttribute('tabindex')).toBe('-1');
+    expect(document.querySelectorAll('[data-waiting-tool-call]')).toHaveLength(1);
   });
 
   it('streams into a live run with the last 2 steps, older ones behind its worded line, keeping it open', () => {

@@ -1,5 +1,4 @@
 import type { FrogBot, FrogBotRequest } from 'frogbot';
-import { getPayloadConfig } from 'frogbot/internal';
 
 import { formIsClosed, isClosed } from './closing.js';
 import { buildDefinition, type UploadLimits } from './definition.js';
@@ -18,11 +17,8 @@ export type FormsRuntime = {
 };
 
 /** The runtime the plugin put on the `forms` collection. */
-export async function loadRuntime(frogbot: FrogBot): Promise<FormsRuntime | undefined> {
-  const config = await getPayloadConfig(frogbot.config);
-  const forms = config.collections.find(({ slug }) => slug === 'forms');
-
-  return forms?.custom?.['plugin-forms'] as FormsRuntime | undefined;
+export function loadRuntime(frogbot: FrogBot): FormsRuntime | undefined {
+  return frogbot.collections.forms?.config.custom?.['plugin-forms'] as FormsRuntime | undefined;
 }
 
 export type FoundForm = {

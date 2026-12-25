@@ -6,19 +6,13 @@ import type { ReactNode } from 'react';
 import type { ChatDocument, ChatPlatformAdapter } from './adapter.js';
 import { ChatHistoryActions } from './chat-history-actions.js';
 
-export function deriveChatTitle(
-  messages: UIMessage[],
-  fallback: string,
-  maxLength?: number,
-): string {
+export function deriveChatTitle(messages: UIMessage[], fallback: string): string {
   const text = messages
     .find((message) => message.role === 'user')
     ?.parts.find((part) => part.type === 'text')
     ?.text.trim();
 
-  if (!text) return fallback;
-
-  return maxLength && text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
+  return text || fallback;
 }
 
 export type ChatHistoryProps = {
@@ -30,6 +24,8 @@ export type ChatHistoryProps = {
   className?: string;
   adapter?: ChatPlatformAdapter;
   onNewChat?: () => void;
+  /** Called when renaming or exporting a chat fails. A failed delete shows in its dialog. */
+  onError?: (error: Error) => void;
 };
 
 export function ChatHistory({
@@ -41,6 +37,7 @@ export function ChatHistory({
   renderActions,
   chats,
   onNewChat,
+  onError,
 }: ChatHistoryProps) {
   return (
     <nav className={`fb-chat-history${className ? ` ${className}` : ''}`}>
@@ -72,6 +69,7 @@ export function ChatHistory({
             onDeleted={(deleted) => {
               if (String(activeChatId) === String(deleted.id)) onNewChat?.();
             }}
+            onError={onError}
           >
             {row}
           </ChatHistoryActions>

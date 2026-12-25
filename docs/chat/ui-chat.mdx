@@ -71,10 +71,8 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `SendButton` | `ComponentType` | Send, Stop and Queue | Replaces the send, stop and queue buttons. |
 | `dockSlot` | `ReactNode` | — | Cards docked above the composer, such as a permission request. See [Dock](#dock). |
 | `dockBlocking` | `boolean` | `false` | Hides the composer while `dockSlot` needs an answer. The draft is kept. |
-| `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
+| `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`, except one queued while a reply runs or a question or approval waits. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
 | `placeholder` | `string` | — | Text shown in the empty composer, such as `Ask anything`. |
-| `submitContent` | `ReactNode` | `'Send'` | Accessible label for the send button. |
-| `stopContent` | `ReactNode` | `'Stop'` | Accessible label for the stop button. |
 | `fallbackTitle` | `string` | `'Untitled'` | Sidebar title for the active chat before it has a title and before its first message has text. |
 | `errorContent` | `((error: Error) => ReactNode) \| false` | An inline alert with `error.message` | Renders errors above the composer, and a manifest failure in place of the chat. `false` hides inline errors. |
 | `onError` | `(error: Error) => void` | — | Called for reply, chat-action and microphone failures. Conflicts that `Chat` resolves itself are not reported. |
@@ -91,9 +89,9 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 
 The dock sits between the queued messages and the composer. It holds requests that need the user before the chat can go on.
 
-- **Client tool calls dock on their own.** A waiting client tool call with a registered renderer, such as a [question](/chat/questions#answer-in-the-chat-ui), docks there and hides the composer until it is answered or dismissed. It then shows in the conversation as usual.
-- **Your own cards go in `dockSlot`.** They show below any docked call. Set `dockBlocking` while they wait for an answer.
+- **Your own cards go in `dockSlot`.** Set `dockBlocking` while they wait for an answer.
 - **The composer stays mounted while hidden,** so its text and attachments come back with it.
+- **Tool calls dock only when their tool asks.** A [question](/chat/questions#answer-in-the-chat-ui) or a [tool approval](/chat/tool-approval) waits in the conversation, where the agent asked. See [Waiting decisions](#waiting-decisions). A tool with `position: 'composer'` docks its waiting card instead and hides the composer until it's answered; see [Show it in the composer](/chat/tool-approval#show-it-in-the-composer).
 
 `ChatDock` gives a docked card FrogBot's look: an optional `header`, the body, and an optional `footer` with a top border for actions.
 
@@ -121,6 +119,16 @@ import { Chat, ChatDock } from '@frogbotai/ui/chat'
 />
 ```
 
+## Waiting decisions
+
+While a question or an approval waits, its card stays in the conversation and the composer stays usable:
+
+- **A send queues.** It shows in the Queued list and runs after the turn resumes, in order. It never answers the question or approves the tool. Only the card's own controls do.
+- **The placeholder says so.** It reads "Answer above, or add a follow-up" until the last waiting call settles, then your `placeholder` returns.
+- **Esc never declines.** In the composer it does nothing to the card. Inside the card it moves focus back to the composer.
+- **A way back.** Scrolled away from the card, the jump-to-latest button becomes a pill, "Waiting for your answer" ("2 waiting for your answer" for more). It scrolls to the first waiting card and focuses the card itself, not a button on it.
+- **A new card takes no focus,** so typing in the composer is never interrupted.
+
 ## Typed commands
 
 Register `/` commands with [`commands`](/chat/ui-registries#composer-commands) on `ChatProvider`: typing `/` opens a menu of them, and `/id rest` runs one that takes arguments. For anything else, use `onBeforeSubmit`.
@@ -139,7 +147,7 @@ Register `/` commands with [`commands`](/chat/ui-registries#composer-commands) o
 | Returns `false` | The message is sent as usual. |
 | Throws or rejects | Nothing is sent, and the chat shows `Command failed: <message>`. |
 
-`onBeforeSubmit` isn't called in two cases. A registered command that matches runs first. A send made while a reply runs is [queued](#queued-messages).
+`onBeforeSubmit` isn't called in two cases. A registered command that matches runs first. A send made while a reply runs, or while a question or approval waits, is [queued](#queued-messages).
 
 ```tsx
 const [pickerOpen, setPickerOpen] = useState(false)
@@ -155,17 +163,12 @@ const [pickerOpen, setPickerOpen] = useState(false)
 />
 ```
 
-`matchesModelSearch`, `normalizeModelSearch` and `compactModelSearch` are the model list's search, so `/model sonnet` can pick the model the list would show first:
+`matchesModelSearch` is the model list's search, so `/model sonnet` can pick the model the list would show first:
 
 ```ts
-import { compactModelSearch, matchesModelSearch, normalizeModelSearch } from '@frogbotai/ui/chat'
+import { matchesModelSearch } from '@frogbotai/ui/chat'
 
-const values = [model.name, model.id].map((value) => ({
-  normalized: normalizeModelSearch(value),
-  compact: compactModelSearch(value),
-}))
-
-matchesModelSearch('sonnet', values) // true for "Claude Sonnet"
+matchesModelSearch('sonnet', [model.name, model.id]) // true for "Claude Sonnet"
 ```
 
 ## Queued messages
@@ -223,6 +226,7 @@ Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to
 | `className` | `string` | — | Added to the `nav` element. |
 | `adapter` | `ChatPlatformAdapter` | — | Adds the Rename and Delete row actions the adapter supports. |
 | `onNewChat` | `() => void` | — | Called after the active chat is trashed or deleted. |
+| `onError` | `(error: Error) => void` | — | Called when renaming or exporting a chat fails. A failed delete shows in its [dialog](#delete-a-chat). |
 
 `ChatRowActions`, `ChatRowMenuItems`, `ChatHistoryActions`, `RenameChatDialog`, and `DeleteChatDialog` are independently exported from `@frogbotai/ui/chat` for custom row composition. They work without `ChatProvider`. The rename dialog's suggestion comes from the adapter's `suggestChatTitle`; the REST adapter calls `POST /frogbot/chat/suggest-title`, which resolves to `undefined` when generation produces no title.
 
@@ -234,6 +238,7 @@ Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to
 | `chat` | `ChatDocument` | Required | The chat the actions apply to. |
 | `adapter` | `ChatPlatformAdapter` | Required | Renames, trashes and deletes the chat. Rename needs `renameChat`; Delete needs `trashChat` or `deleteChat`. |
 | `onDeleted` | `(chat: ChatDocument) => void` | — | Called after the chat is trashed or deleted. |
+| `onError` | `(error: Error) => void` | — | Called when renaming or exporting the chat fails. A failed delete shows in its [dialog](#delete-a-chat). |
 
 `ChatRowActions` adds the hover menu button and right-click menu to a row without any requests of its own. Leave out a handler to hide its item; with none, the row is rendered without a menu:
 
@@ -263,6 +268,7 @@ Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to
 | `open` | `boolean` | Required | Whether the dialog is open. |
 | `onOpenChange` | `(open: boolean) => void` | Required | Called to open or close the dialog, including after a successful save. |
 | `onRenamed` | `(title: string) => void` | — | Called with the saved title. |
+| `onError` | `(error: Error) => void` | — | Called when saving the title fails. The dialog stays open with it. |
 
 ### Delete a chat
 
@@ -591,7 +597,6 @@ The composer row holds the + button, then `afterAddMenu`, then on the right `bef
 | `insertText` | `(text: string) => void` | Puts text at the caret, replacing any selection, and focuses the prompt. The text goes where the caret last was, or at the end if the prompt was never focused. |
 | `setRecording` | `(recording: boolean) => void` | Tells the composer the microphone is recording: `afterAddMenu`, `beforeModelPicker` and `modelPicker` hide so the recorder has room. |
 | `reportError` | `(error: Error) => void` | Reports a microphone failure to `Chat`'s [`onError`](#errors). |
-| `submitLabel`, `stopLabel` | `ReactNode` | The `submitContent` and `stopContent` labels. |
 
 ```tsx
 import { useComposer } from '@frogbotai/ui/chat'
@@ -657,7 +662,6 @@ import { PageContextButton } from '@frogbotai/ui/chat'
 | `removePageContext` | `(tabId: number) => void` | Required | Called when a selected tab is toggled off. |
 | `selectedTabIds` | `Set<number>` | Required | IDs of the tabs currently attached. |
 | `isLoading` | `boolean` | Required | Disables the button while `true`. |
-| `isCompact` | `boolean` | `false` | Uses the compact trigger icon. |
 
 The host remains responsible for reading tab content and creating `data-page-context` parts. The button only lists and toggles tab IDs.
 
@@ -741,9 +745,9 @@ You can send while red cards are showing. Only ready and text attachments are se
 
 ### Large files
 
-An attachment over 10 MB (10,000,000 bytes) that isn't red gets an amber edge and a **Large file** tag.
+An attachment over 10 MB that isn't red gets an amber edge and a **Large file** tag.
 
-- **Tooltip.** The tooltip says "Large file (11.2 MB). In long chats, older files may be left out to keep requests small." Screen readers read it as the card's description.
+- **Tooltip.** The tooltip says "Large file (10.7 MB). In long chats, older files may be left out to keep requests small." Screen readers read it as the card's description.
 - **The file is still sent.** The hint refers to the server's [size limit](/chat/overview#size-limit) on each model request.
 - **Word, Excel and PowerPoint files never get the tag.** The model receives only their text, which is capped, not the original file.
 
@@ -809,18 +813,19 @@ A `data-paste` part holds pasted text inline. The composer sends one only when i
 
 ## Voice input
 
-The composer shows a microphone when the `ChatProvider` adapter has [`dictate`](/chat/ui-provider#live-dictation), or has `transcribe` and its manifest sets `transcribe`. With the REST adapter, which has no `dictate`, that needs all of these:
+The composer shows a microphone when the `ChatProvider` adapter has [`dictate`](/chat/ui-provider#live-dictation) and its manifest sets `dictate`, or has `transcribe` and its manifest sets `transcribe`. With the REST adapter, that needs all of these:
 
 - [`ai.transcriptionModel`](/ai/overview#ai-options) is set.
 - The signed-in user may transcribe with it.
-- The browser supports `MediaRecorder` and microphone access.
+- The browser supports microphone access, and `MediaRecorder` for a model that doesn't stream.
 
-Tap once to record and again to transcribe. The text goes in at the caret, after a space when the word before it doesn't end in one.
+A model that [streams](/ai/overview#live-dictation), such as `openai/gpt-realtime-whisper`, shows words as they are spoken (see [Live dictation](#live-dictation)). Any other model records a clip: tap once to record and again to transcribe. The text goes in at the caret, after a space when the word before it doesn't end in one.
 
 ```ts
 ai: {
   providers: { openai: true },
-  transcriptionModel: 'openai/gpt-4o-mini-transcribe',
+  transcriptionModel: 'openai/gpt-realtime-whisper', // live words; 'openai/gpt-4o-mini-transcribe' records a clip
+  transcriptionLanguage: 'en', // optional; unset, the vendor detects it
 }
 ```
 
@@ -830,7 +835,7 @@ Recording uses the browser's supported audio container: Opus in WebM where avail
 
 ### Live dictation
 
-When the adapter has `dictate`, words show in the prompt as the person speaks. Unsettled words are faded and change as the speech service firms them up; they are not part of the prompt, its draft or its undo history until the service settles them. Settled words are ordinary text you can edit while the microphone is on, and the next words go after them and anything typed right after them. Press **Stop dictation** to stop: the prompt keeps the words shown, including any still faded, once the service has reported its last words or after 8 seconds. Sending while dictating stops dictation and sends the words shown. One undo removes a whole dictation. The REST adapter has no `dictate`; see [Live dictation](/chat/ui-provider#live-dictation) to add one, including `pcmChunks` for a speech service that takes raw audio.
+When the manifest sets `dictate`, words show in the prompt as the person speaks. Unsettled words are faded and change as the speech service firms them up; they are not part of the prompt, its draft or its undo history until the service settles them. Settled words are ordinary text you can edit while the microphone is on, and the next words go after them and anything typed right after them. Press **Stop dictation** to stop: the prompt keeps the words shown, including any still faded, once the service has reported its last words or after 8 seconds. Sending while dictating stops dictation and sends the words shown. One undo removes a whole dictation. The REST adapter dictates live when `ai.transcriptionModel` streams: the audio goes to the FrogBot server in small pieces, and the server holds the vendor's key and connection. To use a speech service of your own, see [Live dictation](/chat/ui-provider#live-dictation), including `pcmChunks` for a service that takes raw audio.
 
 `MicControl` and `useTranscription` can drive a text box of your own. Their `onText` gets `{ text, partial }`, the whole dictation so far: `text` is the settled words and `partial` the unsettled tail. Show each update in place of the last one; the last update of a dictation has an empty `partial`, and so does the single update `transcribe` gives.
 

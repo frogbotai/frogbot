@@ -2,17 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
-import {
-  pieceActionDefinition,
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
-import {
-  createFront,
-  frontActions,
-  frontTriggers,
-} from '../../../packages/pieces/piece-front/src/index.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { createFront } from '../../../packages/pieces/piece-front/src/index.js';
 
+const { actions, triggers = [] } = pieceFactoryDefinition(createFront);
 const auth = { apiToken: 'front_test_token' };
 const req = () =>
   ({
@@ -40,9 +33,7 @@ function isOptionCallback(value: unknown): value is OptionCallback {
 }
 
 function pollingTrigger(slug: string) {
-  const trigger = pieceFactoryDefinition(createFront).triggers?.find(
-    (candidate) => candidate.slug === slug,
-  );
+  const trigger = triggers.find((candidate) => candidate.slug === slug);
 
   if (!trigger || trigger.type !== 'polling') throw new Error(`Missing polling trigger ${slug}.`);
 
@@ -52,15 +43,6 @@ function pollingTrigger(slug: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('front', () => {
-  it('exposes every semantic action and trigger', () => {
-    const front = createFront({ auth });
-
-    expect(pieceInstanceTools(front)?.map(({ slug }) => slug)).toEqual(
-      frontActions.map((slug) => `front_${slug}`),
-    );
-    expect(Object.keys(front.triggers)).toEqual(frontTriggers);
-  });
-
   it.each([
     [
       'addComment',
@@ -135,10 +117,10 @@ describe('front', () => {
     ],
     [
       'removeConversationLinks',
-      { conversationId: 'cnv', links: ['https://example.com'] },
+      { conversationId: 'cnv', linkIds: ['top'] },
       'DELETE',
       '/conversations/cnv/links',
-      { links: ['https://example.com'] },
+      { link_ids: ['top'] },
     ],
     [
       'removeConversationTags',
@@ -203,6 +185,37 @@ describe('front', () => {
     expect(JSON.parse(init.body as string)).toEqual(body);
   });
 
+  it('sends the tags of a new message in its options', async () => {
+    const fetch = vi.fn().mockResolvedValue(json());
+    vi.stubGlobal('fetch', fetch);
+
+    await createFront({ auth }).sendMessage({
+      input: { channelId: 'cha', to: ['a@example.com'], body: 'Hello', tagIds: ['tag'] },
+      req: req(),
+    });
+
+    expect(JSON.parse(fetch.mock.calls[0]?.[1]?.body as string)).toEqual({
+      channel_id: 'cha',
+      to: ['a@example.com'],
+      body: 'Hello',
+      options: { tag_ids: ['tag'] },
+    });
+  });
+
+  it('keeps the names inside custom fields', async () => {
+    const fetch = vi.fn().mockResolvedValue(json());
+    vi.stubGlobal('fetch', fetch);
+
+    await createFront({ auth }).updateAccount({
+      input: { accountId: 'acc', customFields: { planTier: 'x' } },
+      req: req(),
+    });
+
+    expect(JSON.parse(fetch.mock.calls[0]?.[1]?.body as string)).toEqual({
+      custom_fields: { planTier: 'x' },
+    });
+  });
+
   it.each([
     ['listAccounts', { emailDomain: 'example.com', limit: 10 }, '/accounts?limit=10'],
     [
@@ -241,8 +254,8 @@ describe('front', () => {
     vi.stubGlobal('fetch', fetch);
     const front = createFront({ auth });
     const client = await front.client({ req: req() });
-    const callbacks = frontActions.flatMap((slug) =>
-      Object.values(pieceActionDefinition(front[slug])?.options ?? {}).filter(isOptionCallback),
+    const callbacks = actions.flatMap(({ options = {} }) =>
+      Object.values(options).filter(isOptionCallback),
     );
 
     for (const callback of callbacks) {
@@ -328,9 +341,6 @@ describe('front', () => {
 
   it.each([
     ['commentCreated', { conversationId: 'cnv' }],
-    ['inboundMessageCreated', {}],
-    ['outboundMessageCreated', {}],
-    ['conversationTagAdded', { conversationId: 'cnv' }],
     ['conversationStatusChanged', { conversationId: 'cnv', status: 'archived' }],
   ] as const)('records a baseline for %s without calling Front', async (slug, input) => {
     vi.spyOn(Date, 'now').mockReturnValue(5_000);

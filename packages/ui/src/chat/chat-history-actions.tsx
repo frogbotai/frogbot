@@ -13,6 +13,8 @@ export type ChatHistoryActionsProps = {
   chat: ChatDocument;
   adapter: ChatPlatformAdapter;
   onDeleted?: (chat: ChatDocument) => void;
+  /** Called when renaming or exporting the chat fails. A failed delete shows in its dialog. */
+  onError?: (error: Error) => void;
 };
 
 export function ChatHistoryActions({
@@ -20,19 +22,21 @@ export function ChatHistoryActions({
   chat,
   children,
   onDeleted,
+  onError,
 }: ChatHistoryActionsProps) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const deletable = Boolean(adapter.trashChat ?? adapter.deleteChat);
+
+  const report = (error: unknown) =>
+    onError?.(error instanceof Error ? error : new Error(String(error)));
 
   return (
     <>
       <ChatRowActions
         onDelete={deletable ? () => setDeleteOpen(true) : undefined}
         onExport={
-          adapter.exportChat
-            ? () => void adapter.exportChat?.(chat.id).catch(() => undefined)
-            : undefined
+          adapter.exportChat ? () => void adapter.exportChat?.(chat.id).catch(report) : undefined
         }
         onRename={adapter.renameChat ? () => setRenameOpen(true) : undefined}
       >
@@ -42,6 +46,7 @@ export function ChatHistoryActions({
         <RenameChatDialog
           adapter={adapter}
           chatId={chat.id}
+          onError={onError}
           onOpenChange={setRenameOpen}
           open={renameOpen}
           title={chat.title || 'Untitled'}

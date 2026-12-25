@@ -74,6 +74,7 @@ import { declareWidgetFields } from './declareWidgetFields.js';
 import { finishBuiltConfig } from './finishBuiltConfig.js';
 import { resolveFrogBotRunner } from './resolveFrogBotRunner.js';
 import { rewriteComponentPaths } from './rewriteComponentPaths.js';
+import { builtRootValues, configRootValues } from './rootValues.js';
 import type {
   AutonumberEntry,
   AutonumberKeyDeclaration,
@@ -376,8 +377,6 @@ export function sanitize(
     ? sanitizeMemory({ ...config, memory: config.memory, settings })
     : undefined;
 
-  const vmCollection = config.vm ? sanitizeVM({ ...config, vm: config.vm }) : undefined;
-
   const chatResult = resolveChatCollections({ ...config, agents });
   const { collections: usageCollections, slug: usageSlug } = resolveUsageCollection(
     { ...config, agents, collections: withChatVMs({ ...chatResult, vm: config.vm }) },
@@ -405,7 +404,7 @@ export function sanitize(
       ...(Object.keys(triggers).length ? [defaultTriggerSubscriptionsCollection()] : []),
       defaultWaitpointsCollection(),
       ...(memoryCollection ? [memoryCollection] : []),
-      ...(vmCollection ? [vmCollection] : []),
+      ...(config.vm ? [sanitizeVM({ ...config, vm: config.vm })] : []),
     ],
   });
 
@@ -533,6 +532,8 @@ export function sanitize(
         }),
       );
 
+      Object.assign(sanitizedConfig, builtRootValues(built));
+
       return rewriteComponentPaths(declareWidgetFields(built));
     })
     .catch((error: unknown) => {
@@ -565,6 +566,7 @@ export function sanitize(
         (config as { typescript?: { autoGenerate?: boolean } }).typescript?.autoGenerate !== false,
     },
     custom: config.custom ?? {},
+    ...configRootValues(config),
     _internal: {
       payloadConfig: payloadSanitizedPromise,
       noEmail: !config.email,

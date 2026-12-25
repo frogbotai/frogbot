@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { copyMarkdown } from '../../../../packages/ui/src/chat/copy-markdown';
 
 const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   Reflect.deleteProperty(document, 'execCommand');
   if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
   else Reflect.deleteProperty(navigator, 'clipboard');
@@ -23,5 +24,19 @@ describe('copyMarkdown', () => {
 
     await expect(copyMarkdown('plain')).resolves.toBe(false);
     expect(document.querySelector('textarea')).toBeNull();
+  });
+
+  it('copies the markdown as plain text when the formatted copy is refused', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+
+    vi.stubGlobal('ClipboardItem', class {});
+
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { write: vi.fn().mockRejectedValue(new Error('denied')), writeText },
+    });
+
+    await expect(copyMarkdown('**bold**')).resolves.toBe(true);
+    expect(writeText).toHaveBeenCalledWith('**bold**');
   });
 });

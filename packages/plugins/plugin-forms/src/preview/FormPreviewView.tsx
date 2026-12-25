@@ -1,4 +1,4 @@
-import type { AdminViewServerProps } from 'payload';
+import type { AdminViewServerProps } from 'frogbot';
 
 import { builderFields } from '../builder/FormBuilderField.js';
 import { FORMS_SLUG, RUNTIME_KEY } from '../collection.js';
@@ -11,17 +11,18 @@ import { FormPreview } from './FormPreview.js';
  * found for anyone who can't create or update forms, since it lists the target collections' fields.
  */
 export async function FormPreviewView(props: AdminViewServerProps) {
-  const { initPageResult, payload } = props;
+  const { initPageResult } = props;
   const access = initPageResult.permissions?.collections?.[FORMS_SLUG];
 
   if (!access?.create && !access?.update) return props.server.notFound();
 
-  const collection = payload.config.collections.find(({ slug }) => slug === FORMS_SLUG);
-  const runtime = collection?.custom?.[RUNTIME_KEY] as FormsRuntime | undefined;
+  const { req } = initPageResult;
+  const runtime = req.frogbot.collections[FORMS_SLUG]?.config.custom?.[RUNTIME_KEY] as
+    FormsRuntime | undefined;
 
   return (
     <FormPreview
-      fields={await builderFields({ payload, req: initPageResult.req })}
+      fields={await builderFields(req)}
       limits={runtime?.uploads ?? DEFAULT_UPLOAD_LIMITS}
     />
   );

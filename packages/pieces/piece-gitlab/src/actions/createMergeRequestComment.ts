@@ -20,10 +20,10 @@ export const createMergeRequestComment = defineAction({
   input: z.object({ project, mergeRequestIid, body: z.string().min(1) }),
   output: note,
   idempotent: false,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(
       `${projectPath(input.project)}/merge_requests/${input.mergeRequestIid}/notes`,
       note,
-      { method: 'POST', body: { body: input.body } },
+      { method: 'POST', body: { body: input.body }, signal },
     ),
 });

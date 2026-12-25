@@ -1,10 +1,9 @@
-import { createResend, type resendActions } from '@frogbotai/piece-resend';
+import { createResend } from '@frogbotai/piece-resend';
 import type { FrogBotConfig, FrogBotRequest } from 'frogbot';
 import type {
   ChannelPieceInstance,
   ConnectionEntry,
   EmailPieceInstance,
-  PieceInstance,
   PieceJSON,
   SignInMethod,
 } from 'frogbot/pieces';
@@ -43,10 +42,6 @@ void emailConfig;
 
 expectTypeOf(resend).toMatchTypeOf<EmailPieceInstance>();
 
-expectTypeOf<Exclude<keyof typeof resend, keyof PieceInstance>>().toEqualTypeOf<
-  (typeof resendActions)[number]
->();
-
 expectTypeOf<Parameters<typeof resend.send>[0]['input']>().toEqualTypeOf<SendInput>();
 
 expectTypeOf<Parameters<typeof resend.send>[0]['req']>().toEqualTypeOf<
@@ -74,11 +69,15 @@ const _sent = resend.send({ input });
 const _sentWithReq = resend.send({ input, req });
 const _client = resend.client({});
 const _domain = resend.createDomain({ input: { name: 'example.com', region: 'us-east-1' } });
-const _status = resend.getEmailStatus({ input: { email_id: 'email-id', expand: true } });
+const _status = resend.getEmailStatus({ input: { email_id: 'email-id' } });
 
 expectTypeOf(resend.sendBatchEmails({ input: { emails: [] } })).toEqualTypeOf<
   Promise<PieceJSON[]>
 >();
+
+const _getEmailStatusRejectsExtraFields = () =>
+  // @ts-expect-error getEmailStatus takes no extra fields
+  resend.getEmailStatus({ input: { email_id: 'email-id', expand: true } });
 
 const _sendRejectsCreateDomainInput = () =>
   // @ts-expect-error send does not accept createDomain input

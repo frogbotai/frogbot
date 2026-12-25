@@ -39,7 +39,6 @@
 @import "./components/dialog.css";
 @import "./components/dot.css";
 @import "./components/glow-spinner.css";
-@import "./components/editable-text.css";
 @import "./components/dropdown-menu.css";
 @import "./components/input.css";
 @import "./components/label.css";
@@ -56,16 +55,12 @@
 @import "./components/shortcut.css";
 @import "./components/side-panel-bar.css";
 @import "./components/side-panel-host.css";
-@import "./components/sidebar.css";
 @import "./components/skeleton.css";
 @import "./components/slider.css";
 @import "./components/switch.css";
-@import "./components/status-icon-with-text.css";
 @import "./components/tabs.css";
 @import "./components/textarea.css";
-@import "./components/text-with-icon.css";
 @import "./components/tooltip.css";
-@import "./components/toggle.css";
 @import "./components/value.css";
 @import "./components/breadcrumb.css";
 @import "./components/dropzone.css";

@@ -1,5 +1,6 @@
 import { listAgents } from '../agents/service.js';
 import { enforceAIAccess } from '../ai/access.js';
+import { canStreamTranscription } from '../ai/catalog.js';
 import { resolveModel } from '../ai/resolve.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { savedChatDetail } from './detail.js';
@@ -22,7 +23,11 @@ async function transcriptionCapability({
     return false;
   }
 
-  return { model };
+  return {
+    model,
+    stream: canStreamTranscription(model),
+    ...(ai.transcriptionLanguage && { language: ai.transcriptionLanguage }),
+  };
 }
 
 async function speechCapability({

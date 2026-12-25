@@ -1,4 +1,5 @@
 import { parse } from 'csv-parse/sync';
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -19,8 +20,7 @@ const output = z.array(z.union([z.array(z.string()), z.record(z.string(), z.stri
 export const convertCsvToJson = defineAction({
   slug: 'convertCsvToJson',
   label: 'Convert CSV to JSON',
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'converted CSV to JSON' : `converted CSV to JSON ${calls.length} times`,
+  summary: times('converted CSV to JSON'),
   description: 'Read CSV text and convert it into a JSON array.',
   input: inputSchema,
   output,

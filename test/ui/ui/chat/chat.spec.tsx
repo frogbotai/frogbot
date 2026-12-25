@@ -51,7 +51,7 @@ vi.mock('../../../../packages/ui/src/chat/provider', () => ({
   }),
 }));
 
-vi.mock('../../../../packages/ui/src/chat/use-chat', () => ({
+vi.mock('../../../../packages/ui/src/chat/use-chat-messages', () => ({
   useChatMessages: () => state.history,
 }));
 
@@ -84,7 +84,7 @@ import type {
   ToolRendererProps,
 } from '../../../../packages/ui/src/chat/tool-registry';
 import { emitChatMutation } from '../../../../packages/ui/src/chat/use-chats';
-import { composerText, insertMention, paste, press, type } from './composerEditor';
+import { composerInput, composerText, insertMention, paste, press, type } from './composerEditor';
 
 const supportAgent: ChatManifest['agents'][number] = {
   slug: 'support',
@@ -122,8 +122,6 @@ const renderSidebar = (context: ChatSidebarContext) => (
 
 const props = {
   agent: 'support',
-  submitContent: 'Send',
-  stopContent: 'Stop',
   fallbackTitle: 'Untitled',
   emptyContent: 'Empty',
   errorContent: (error: Error) => error.message,
@@ -405,6 +403,7 @@ describe('Chat', () => {
 
     fireEvent.drop(container.querySelector('form') as HTMLFormElement, {
       dataTransfer: {
+        types: ['Files'],
         files: [new File([new Uint8Array([0x89, 0x50])], 'photo.png', { type: 'image/png' })],
       },
     });
@@ -995,7 +994,11 @@ describe('Chat', () => {
   });
 
   it.each([
-    ['stop', 'ready', (): void => void fireEvent.click(screen.getByText('Stop'))],
+    [
+      'stop',
+      'ready',
+      (): void => void fireEvent.click(screen.getByRole('button', { name: 'Stop' })),
+    ],
     ['error', 'error', (): void => undefined],
   ] as const)(
     'ends the turn on %s with a tool still running, so a retry counts from 0s',
@@ -1070,7 +1073,7 @@ describe('Chat', () => {
 
     expect(screen.getByText('Stream failed')).toBeTruthy();
 
-    fireEvent.click(screen.getByText('Stop'));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
 
     expect(state.stop).toHaveBeenCalledOnce();
     expect(screen.getByText('Aborted')).toBeTruthy();
@@ -1211,6 +1214,15 @@ describe('Chat /compact', () => {
       },
     ],
     [
+      'while a decision waits',
+      () => {
+        state.toolRenderers = [{ kind: 'question', render: Question }];
+        state.messages = [message, questionMessage('input-available')];
+
+        return render(<Chat agent="support" defaultChatId="one" />);
+      },
+    ],
+    [
       'when the adapter cannot compact',
       () => {
         setAdapter(undefined, ['uploadAttachment', 'compactChat']);
@@ -1233,9 +1245,9 @@ function composer(container: HTMLElement) {
   return container.querySelector<HTMLFormElement>('.fb-composer');
 }
 
-function Question({ addToolOutput, part }: ToolRendererProps) {
+function Question({ addToolOutput, part, placement }: ToolRendererProps) {
   return (
-    <div data-testid={`question-${part.state}`}>
+    <div data-testid={`question-${part.state}`} data-placement={placement}>
       {addToolOutput && (
         <button type="button" onClick={() => void addToolOutput({ answer: 'Staging' })}>
           Answer
@@ -1336,20 +1348,51 @@ describe('Chat dock', () => {
     expect(composerText()).toBe('Half a thought');
   });
 
-  it('docks a waiting question above the dock slot and hides the composer', () => {
+  it('shows a waiting question in the transcript, not the dock, and keeps the composer', () => {
     state.toolRenderers = [{ kind: 'question', render: Question }];
     state.messages = [message, questionMessage('input-available')];
 
     const { container } = render(<Chat agent="support" dockSlot={<div>Plan card</div>} />);
 
+    type('Keep the existing image, too');
+
     const dock = container.querySelector('.fb-chat__dock') as HTMLElement;
     const question = screen.getByTestId('question-input-available');
 
+    expect(dock.textContent).toBe('Plan card');
+    expect(screen.getAllByTestId('question-input-available')).toHaveLength(1);
+    expect(container.querySelector('.fb-message-list')?.contains(question)).toBe(true);
+    expect(question.closest('[data-waiting-tool-call]')?.getAttribute('tabindex')).toBe('-1');
+    expect(composer(container)?.hidden).toBe(false);
+    expect(composerText()).toBe('Keep the existing image, too');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+
+    expect(state.addToolOutput).toHaveBeenCalledWith({
+      tool: 'question',
+      toolCallId: 'call-1',
+      output: { answer: 'Staging' },
+    });
+  });
+
+  it('shows a waiting question in the composer’s place when its tool has position composer', () => {
+    state.agents = [{ ...supportAgent, composerTools: ['question'] }];
+    state.toolRenderers = [{ kind: 'question', render: Question }];
+    state.messages = [message];
+
+    const { container, rerender } = render(<Chat agent="support" />);
+
+    type('Keep the existing image, too');
+    state.messages = [message, questionMessage('input-available')];
+    rerender(<Chat agent="support" />);
+
+    const dock = container.querySelector('.fb-chat__dock') as HTMLElement;
+    const question = screen.getByTestId('question-input-available');
+
+    expect(screen.getAllByTestId('question-input-available')).toHaveLength(1);
     expect(dock.contains(question)).toBe(true);
-    expect(question.compareDocumentPosition(screen.getByText('Plan card'))).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    expect(container.querySelector('.fb-message-list')?.contains(question)).toBe(false);
+    expect(question.getAttribute('data-placement')).toBe('composer');
+    expect(container.querySelector('[data-waiting-tool-call]')).toBeNull();
     expect(composer(container)?.hidden).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
@@ -1359,6 +1402,69 @@ describe('Chat dock', () => {
       toolCallId: 'call-1',
       output: { answer: 'Staging' },
     });
+
+    state.messages = [message, questionMessage('output-available')];
+    rerender(<Chat agent="support" />);
+
+    const answered = screen.getByTestId('question-output-available');
+
+    expect(container.querySelector('.fb-chat__dock')).toBeNull();
+    expect(container.querySelector('.fb-message-list')?.contains(answered)).toBe(true);
+    expect(composer(container)?.hidden).toBe(false);
+    expect(composerText()).toBe('Keep the existing image, too');
+  });
+
+  it('shows the waiting placeholder until the call settles, then the app’s own', () => {
+    state.toolRenderers = [{ kind: 'question', render: Question }];
+    state.messages = [message, questionMessage('input-available')];
+
+    const { rerender } = render(<Chat agent="support" placeholder="Ask anything" />);
+
+    expect(composerInput().getAttribute('aria-placeholder')).toBe(
+      'Answer above, or add a follow-up',
+    );
+
+    state.messages = [message, questionMessage('output-available')];
+    rerender(<Chat agent="support" placeholder="Ask anything" />);
+
+    expect(composerInput().getAttribute('aria-placeholder')).toBe('Ask anything');
+  });
+
+  it('leaves focus in the composer when a card appears while typing', () => {
+    state.toolRenderers = [{ kind: 'question', render: Question }];
+    state.messages = [message];
+
+    const { rerender } = render(<Chat agent="support" />);
+
+    type('Half a thought');
+    act(() => composerInput().focus());
+
+    state.messages = [message, questionMessage('input-available')];
+    rerender(<Chat agent="support" />);
+
+    expect(document.activeElement).toBe(composerInput());
+    expect(composerText()).toBe('Half a thought');
+  });
+
+  it('shows a pending card once after a reload', () => {
+    state.toolRenderers = [{ kind: 'question', render: Question }];
+
+    state.history = {
+      messages: [message, questionMessage('input-available')],
+      queued: [],
+      loadedChatId: 'one',
+      loading: false,
+    };
+
+    state.messages = [message, questionMessage('input-available')];
+
+    const { container, rerender } = render(<Chat agent="support" defaultChatId="one" />);
+
+    rerender(<Chat agent="support" defaultChatId="one" />);
+
+    expect(screen.getAllByTestId('question-input-available')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-waiting-tool-call]')).toHaveLength(1);
+    expect(container.querySelector('.fb-chat__dock')).toBeNull();
   });
 
   it('shows an answered question inline only and brings the composer back', () => {
@@ -1374,14 +1480,16 @@ describe('Chat dock', () => {
     expect(composer(container)?.hidden).toBe(false);
   });
 
-  it('keeps a waiting tool call without a renderer inline', () => {
+  it('treats a client tool call with no renderer as running, not as a decision', () => {
     state.messages = [message, questionMessage('input-available')];
 
-    const { container } = render(<Chat agent="support" />);
+    const { container } = render(<Chat agent="support" placeholder="Ask anything" />);
 
     expect(container.querySelector('.fb-chat__dock')).toBeNull();
     expect(container.querySelector('.fb-message-list [data-part="tool"]')).toBeTruthy();
+    expect(container.querySelector('[data-waiting-tool-call]')).toBeNull();
     expect(composer(container)?.hidden).toBe(false);
+    expect(composerInput().getAttribute('aria-placeholder')).toBe('Ask anything');
   });
 
   it('keeps a call left waiting by a stopped turn inline', () => {
@@ -1490,18 +1598,64 @@ describe('Chat tool approval', () => {
     setAdapter();
   });
 
-  it('docks a waiting approval with its reason, holds the composer, and approves', async () => {
+  it('shows a waiting approval in the composer’s place for a tool the manifest lists in composerTools', () => {
+    state.agents = [{ ...supportAgent, composerTools: ['close_ticket'] }];
     state.messages = [message, approvalMessage({ requestReason: 'Closes for good.' })];
 
     const { container } = render(<Chat agent="support" />);
     const dock = container.querySelector('.fb-chat__dock') as HTMLElement;
 
-    expect(dock.querySelector('[data-status="awaiting"]')).toBeTruthy();
     expect(within(dock).getByText('Closes for good.')).toBeTruthy();
+    expect(container.querySelectorAll('[data-part="tool"]')).toHaveLength(1);
     expect(container.querySelector('.fb-message-list [data-part="tool"]')).toBeNull();
     expect(composer(container)?.hidden).toBe(true);
+  });
 
-    fireEvent.click(within(dock).getByRole('button', { name: 'Approve' }));
+  it.each(['crm_admin_reset', 'crm_notes', 'crm_search'])(
+    'keeps a waiting %s approval inline when composerTools names other tools only',
+    (toolName) => {
+      state.agents = [{ ...supportAgent, composerTools: ['crm_*', 'crm_delete_contact'] }];
+
+      state.messages = [
+        message,
+        {
+          id: 'assistant-1',
+          role: 'assistant',
+          parts: [
+            { type: 'step-start' },
+            {
+              type: 'dynamic-tool',
+              toolName,
+              toolCallId: 'call-1',
+              state: 'approval-requested',
+              input: { ticket: 'T-1' },
+              approval: { id: 'approval-call-1' },
+            },
+          ],
+        },
+      ];
+
+      const { container } = render(<Chat agent="support" />);
+
+      expect(container.querySelector('.fb-chat__dock')).toBeNull();
+      expect(container.querySelector('.fb-message-list [data-status="awaiting"]')).toBeTruthy();
+      expect(composer(container)?.hidden).toBe(false);
+    },
+  );
+
+  it('shows a waiting approval with its reason in the transcript, keeps the composer, and approves', async () => {
+    state.messages = [message, approvalMessage({ requestReason: 'Closes for good.' })];
+
+    const { container } = render(<Chat agent="support" />);
+    const transcript = container.querySelector('.fb-message-list') as HTMLElement;
+
+    expect(transcript.querySelector('[data-status="awaiting"]')).toBeTruthy();
+    expect(within(transcript).getByText('Closes for good.')).toBeTruthy();
+    expect(container.querySelectorAll('[data-part="tool"]')).toHaveLength(1);
+    expect(container.querySelector('.fb-chat__dock')).toBeNull();
+    expect(composer(container)?.hidden).toBe(false);
+
+    fireEvent.click(within(transcript).getByRole('button', { name: 'Approve' }));
 
     await waitFor(() =>
       expect(state.addToolApprovalResponse).toHaveBeenCalledWith({
@@ -1516,6 +1670,82 @@ describe('Chat tool approval', () => {
     Object.assign(answered.parts[1], { state: 'approval-responded' });
 
     expect(state.options?.sendAutomaticallyWhen?.({ messages: [message, answered] })).toBe(true);
+  });
+
+  it('queues a follow-up while an approval waits, and never approves or denies it', async () => {
+    state.sendMessage.mockClear();
+    state.messages = [message, approvalMessage({})];
+
+    render(<Chat agent="support" />);
+
+    type('Keep the existing image, too');
+    press('Enter');
+
+    await waitFor(() => expect(composerText()).toBe(''));
+
+    const queued = screen.getByRole('list', { name: 'Queued messages' });
+
+    expect(within(queued).getByText('Keep the existing image, too')).toBeTruthy();
+    expect(within(queued).queryByRole('button', { name: 'Send now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /stop/i })).toBeNull();
+    expect(state.sendMessage).not.toHaveBeenCalled();
+    expect(state.addToolApprovalResponse).not.toHaveBeenCalled();
+    expect(state.fetch).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-status="awaiting"]')).toBeTruthy();
+  });
+
+  it('never declines on Esc: in the composer nothing happens, in the card focus returns', async () => {
+    state.messages = [message, approvalMessage({})];
+
+    render(<Chat agent="support" />);
+
+    press('Escape');
+
+    const approve = screen.getByRole('button', { name: 'Approve' });
+
+    act(() => approve.focus());
+    fireEvent.keyDown(approve, { key: 'Escape' });
+
+    await waitFor(() => expect(document.activeElement).toBe(composerInput()));
+
+    expect(state.addToolApprovalResponse).not.toHaveBeenCalled();
+    expect(state.fetch).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-status="awaiting"]')).toBeTruthy();
+  });
+
+  it('shows Stopped in place for an approval a stop cut off, with no waiting cue', () => {
+    state.messages = [message, approvalMessage({})];
+
+    const { container, rerender } = render(<Chat {...props} />);
+
+    expect(container.querySelector('[data-waiting-tool-call]')).toBeTruthy();
+
+    state.messages = [
+      message,
+      {
+        ...approvalMessage({}),
+        parts: [
+          { type: 'step-start' },
+          {
+            type: 'dynamic-tool',
+            toolName: 'close_ticket',
+            toolCallId: 'call-1',
+            state: 'output-error',
+            input: { ticket: 'T-1' },
+            errorText: 'Interrupted before the tool call completed.',
+            toolMetadata: { interrupted: true },
+          },
+        ],
+      },
+    ];
+
+    rerender(<Chat {...props} />);
+
+    expect(container.querySelector('[data-waiting-tool-call]')).toBeNull();
+    expect(container.querySelector('.fb-message-list')?.textContent).toContain('Stopped');
+    expect(composerInput().getAttribute('aria-placeholder')).not.toBe(
+      'Answer above, or add a follow-up',
+    );
   });
 
   it('denies with a reason through the AI SDK', async () => {
@@ -2011,26 +2241,40 @@ describe('Chat queue', () => {
     await waitFor(() => expect(state.sendMessage).toHaveBeenCalledOnce());
   });
 
-  it('holds the queue while a docked question waits, then runs it', async () => {
+  it('queues sends while a question waits, without Send now, then runs them in order', async () => {
+    state.status = 'ready';
     state.toolRenderers = [{ kind: 'question', render: Question }];
+    state.messages = [message, questionMessage('input-available')];
 
     const { container, rerender } = render(<Chat {...props} />);
 
-    await queue('Later');
-
-    state.status = 'ready';
-    state.messages = [message, questionMessage('input-available')];
-    rerender(<Chat {...props} />);
-
+    await queue('One');
+    await queue('Two');
     await act(() => Promise.resolve());
 
-    expect(composer(container)?.hidden).toBe(true);
+    expect(composer(container)?.hidden).toBe(false);
+    expect(rows()).toEqual(['Queued One', 'Queued Two']);
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(screen.getByTestId('question-input-available')).toBeTruthy();
     expect(state.sendMessage).not.toHaveBeenCalled();
+    expect(state.addToolOutput).not.toHaveBeenCalled();
 
+    const first = deferred();
+
+    state.sendMessage.mockReturnValueOnce(first.promise);
     state.messages = [message, questionMessage('output-available')];
     rerender(<Chat {...props} />);
 
     await waitFor(() => expect(state.sendMessage).toHaveBeenCalledOnce());
+
+    expect(sentText(0)).toEqual({ type: 'text', text: 'One' });
+
+    first.resolve();
+
+    await waitFor(() => expect(state.sendMessage).toHaveBeenCalledTimes(2));
+
+    expect(sentText(1)).toEqual({ type: 'text', text: 'Two' });
   });
 
   it('removes an entry, and edits one back into an empty composer only', async () => {

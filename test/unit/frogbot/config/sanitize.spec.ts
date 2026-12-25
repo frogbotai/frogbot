@@ -5145,6 +5145,37 @@ describe('frogbot sanitize', () => {
         sanitize(
           makeConfig({
             ai,
+            agents: [{ ...agent, tools: [{ ...question, position: 'composer' }] }],
+          }),
+        ),
+      ).not.toThrow();
+
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
+            agents: [{ ...agent, tools: [{ ...question, position: 'dock' as never }] }],
+          }),
+        ),
+      ).toThrow(
+        "[frogbot] Client tool 'question' in agent 'support' `position` must be 'composer' or left out.",
+      );
+
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
+            agents: [{ ...agent, tools: [{ ...makeTool('plain'), position: 'composer' }] }],
+          }),
+        ),
+      ).toThrow(
+        "[frogbot] Tool 'plain' in agent 'support' `position` places a card that waits for a person, so it needs `approval`.",
+      );
+
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
             agents: [{ ...agent, tools: [{ ...example.send }, { ...example.send }] }],
           }),
         ),

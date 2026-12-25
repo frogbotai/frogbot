@@ -12,7 +12,7 @@ import { z } from 'zod';
 import type { CollectionBeforeChangeHook } from '../../packages/frogbot/src/collections/config/types.js';
 import { buildConfig } from '../../packages/frogbot/src/config/build.js';
 import { createOAuthState } from '../../packages/frogbot/src/connections/oauth/index.js';
-import { FrogBot } from '../../packages/frogbot/src/frogbot.js';
+import { FrogBot, getFrogBotPayload } from '../../packages/frogbot/src/frogbot.js';
 import { createSQLKV } from '../../packages/frogbot/src/kv/adapters/sql.js';
 import * as locks from '../../packages/frogbot/src/kv/lock.js';
 import { definePiece } from '../../packages/frogbot/src/pieces/definePiece.js';
@@ -351,7 +351,11 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
 
       expect(lock).not.toBeNull();
 
-      const payloadSQLite = { ...frogbot.db, packageName: '@payloadcms/db-sqlite' };
+      const payloadSQLite = {
+        ...getFrogBotPayload(frogbot).db,
+        packageName: '@payloadcms/db-sqlite',
+      };
+
       const kv = createSQLKV({ adapter: payloadSQLite, collectionSlug: 'payload-kv' });
       const transaction = await frogbot.db.beginTransaction();
 

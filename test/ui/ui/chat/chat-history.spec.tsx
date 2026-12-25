@@ -31,7 +31,7 @@ describe('provider-free chat shell', () => {
     expect(onChatChange).toHaveBeenCalledWith(2);
   });
 
-  it('derives the full first user message and supports an explicit limit', () => {
+  it('derives the full first user message', () => {
     const messages = [
       { id: '1', role: 'assistant' as const, parts: [{ type: 'text' as const, text: 'Ignore' }] },
       {
@@ -42,7 +42,6 @@ describe('provider-free chat shell', () => {
     ];
 
     expect(deriveChatTitle(messages, 'Fallback')).toBe('A title that is too long');
-    expect(deriveChatTitle(messages, 'Fallback', 12)).toBe('A title tha…');
     expect(deriveChatTitle([], 'Fallback')).toBe('Fallback');
   });
 
@@ -78,6 +77,71 @@ describe('provider-free chat shell', () => {
       '/api/chats/chat-1',
       expect.objectContaining({ method: 'PATCH', body: expect.stringContaining('deletedAt') }),
     );
+  });
+
+  describe('when a row action fails', () => {
+    const offline = new Error('Offline');
+    const fail = () => Promise.reject(offline);
+
+    async function choose(action: string) {
+      const user = userEvent.setup();
+      const onError = vi.fn();
+      const onNewChat = vi.fn();
+
+      render(
+        <ChatHistory
+          activeChatId="chat-1"
+          adapter={{
+            ...createRestChatAdapter({ chatsSlug: 'chats', fetch: vi.fn() }),
+            deleteChat: fail,
+            exportChat: fail,
+            trashChat: fail,
+            renameChat: fail,
+            suggestChatTitle: undefined,
+          }}
+          chats={[{ id: 'chat-1', agent: 'a', title: 'First' }]}
+          fallbackTitle="Untitled"
+          onChatChange={vi.fn()}
+          onError={onError}
+          onNewChat={onNewChat}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Chat actions' }));
+      await user.click(screen.getByRole('menuitem', { name: action }));
+
+      return { onError, onNewChat, user };
+    }
+
+    it('shows a failed delete in its dialog, once, and stays in the chat', async () => {
+      const { onError, onNewChat, user } = await choose('Delete');
+
+      await user.click(screen.getByRole('button', { name: 'Move to trash' }));
+
+      expect((await screen.findByRole('alert')).textContent).toBe(offline.message);
+      expect(onError).not.toHaveBeenCalled();
+      expect(onNewChat).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed export', async () => {
+      const { onError } = await choose('Export');
+
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(offline));
+    });
+
+    it('reports a failed rename and keeps the typed title', async () => {
+      const { onError, user } = await choose('Rename');
+      const title = screen.getByRole<HTMLInputElement>('textbox', { name: 'Chat title' });
+
+      await user.clear(title);
+      await user.type(title, 'Second');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(offline));
+
+      expect(title.value).toBe('Second');
+      expect(screen.getByRole('dialog', { name: 'Rename chat' })).toBeTruthy();
+    });
   });
 
   it('offers only the row actions the adapter supports', async () => {

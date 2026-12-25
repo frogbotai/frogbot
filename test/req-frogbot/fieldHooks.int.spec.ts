@@ -215,3 +215,82 @@ describe('field hooks get req.frogbot at every nesting level', () => {
     expect(missingFrogBot(['afterRead'])).toEqual([]);
   });
 });
+
+function bioMentioning(id: number | string) {
+  const text = (value: string) => ({
+    type: 'text',
+    text: value,
+    detail: 0,
+    format: 0,
+    mode: 'normal',
+    style: '',
+    version: 1,
+  });
+
+  return {
+    root: {
+      type: 'root',
+      direction: null,
+      format: '',
+      indent: 0,
+      version: 1,
+      children: [
+        {
+          type: 'paragraph',
+          direction: null,
+          format: '',
+          indent: 0,
+          textFormat: 0,
+          textStyle: '',
+          version: 1,
+          children: [
+            text('Hi '),
+            { type: 'mention', label: 'Old name', relationTo: 'writers', value: id, version: 1 },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+function mentionLabel(doc: { bio?: unknown }): unknown {
+  const root = (doc.bio as ReturnType<typeof bioMentioning>).root;
+
+  const nodes: { type: string; label?: string }[] = root.children[0].children;
+
+  return nodes.find((node) => node.type === 'mention')?.label;
+}
+
+describe('rich text editor hooks get req.frogbot where no operation attached it', () => {
+  for (const overrideAccess of [false, true]) {
+    it(`admin sign-in refreshes a mention label (overrideAccess: ${overrideAccess})`, async () => {
+      const sam = await booted.frogbot.create({
+        collection: 'writers',
+        data: { email: 'sam@frogbot.local', password, name: 'Sam Current' },
+        overrideAccess: true,
+      });
+
+      const ana = await booted.frogbot.create({
+        collection: 'writers',
+        data: { email: 'ana@frogbot.local', password, name: 'Ana', bio: bioMentioning(sam.id) },
+        overrideAccess: true,
+      });
+
+      const req = await createPayloadRequest({
+        payload: booted.payload,
+        user: { ...(ana as object), collection: 'writers' } as never,
+      });
+
+      const user = await applyUserReadAccess({
+        collection: booted.payload.collections.writers.config,
+        depth: 1,
+        overrideAccess,
+        req,
+        showHiddenFields: false,
+        user: { ...req.user!, collection: 'writers' },
+      });
+
+      expect(mentionLabel(user as { bio?: unknown })).toBe('Sam Current');
+    });
+  }
+});

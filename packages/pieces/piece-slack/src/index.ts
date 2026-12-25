@@ -15,8 +15,6 @@ import { slackQuestions } from './questions/index.js';
 import { slackTriggers } from './triggers.js';
 import { parseSlackWebhook, slackHandshake, verifySlackWebhook } from './webhook.js';
 
-export const slackActionNames = slackActions.map((action) => action.slug);
-export const slackTriggerNames = slackTriggers.map((trigger) => trigger.slug);
 export { slackScopes };
 
 function userToken(tokens: Record<string, unknown>) {

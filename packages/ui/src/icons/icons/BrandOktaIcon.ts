@@ -11,6 +11,6 @@ export const brandOktaIcon: IconNode = [
   ],
 ];
 
-const BrandOktaIcon = createLucideIcon('BrandOktaIcon', brandOktaIcon, 0, '0 0 24 24');
+const BrandOktaIcon = createLucideIcon('BrandOktaIcon', brandOktaIcon, 0);
 
 export default BrandOktaIcon;
