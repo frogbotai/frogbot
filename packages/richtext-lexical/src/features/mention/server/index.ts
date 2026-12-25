@@ -1,5 +1,5 @@
+import type { CollectionSlug } from 'frogbot';
 import { avatarSelect } from 'frogbot/fields';
-import { toPayloadRequest } from 'frogbot/internal';
 import type { SanitizedConfig } from 'payload';
 
 import { createServerFeature } from '../../../utilities/createServerFeature.js';
@@ -32,7 +32,8 @@ function peopleOf(config: SanitizedConfig, relationTo: string | undefined) {
     api: `${config.serverURL ?? ''}${config.routes?.api ?? '/api'}`,
     avatar: config.admin?.avatar === 'gravatar' ? ('gravatar' as const) : ('default' as const),
     avatarFields: avatarSelect(collection.fields),
-    relationTo: slug,
+    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- CollectionSlug is string in this repo, and an app's generated types narrow it
+    relationTo: slug as CollectionSlug,
     titleField: collection.admin?.useAsTitle ?? 'email',
   };
 }
@@ -61,14 +62,14 @@ export const MentionFeature = createServerFeature<
                 if (!depth || node.relationTo !== people.relationTo) return node;
 
                 populationPromises.push(
-                  toPayloadRequest(req)
-                    .payload.findByID({
+                  req.frogbot
+                    .findByID({
                       collection: people.relationTo,
                       depth: 0,
                       disableErrors: true,
                       id: node.value,
                       overrideAccess,
-                      req: toPayloadRequest(req),
+                      req,
                     })
                     .then((person) => {
                       if (person) node.label = personName(person, people.titleField);

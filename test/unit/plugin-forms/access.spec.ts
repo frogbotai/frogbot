@@ -19,7 +19,7 @@ function request(context: Record<string, unknown> = {}, user: unknown = null): F
     user,
     context,
     frogbot: {
-      config: { _internal: { payloadConfig: Promise.resolve({ admin: { user: 'users' } }) } },
+      config: { admin: { user: 'users' } },
     },
   } as unknown as FrogBotRequest;
 }

@@ -1,13 +1,14 @@
-import { frogbotError } from 'frogbot';
-import type {
-  CollectionBeforeOperationHook,
-  CollectionConfig,
-  Endpoint,
-  PayloadHandler,
-  PayloadRequest,
-  TaskConfig,
-} from 'payload';
-import { addDataAndFileToRequest, executeAccess } from 'payload';
+import {
+  addDataAndFileToRequest,
+  type CollectionBeforeOperationHook,
+  type CollectionConfig,
+  type Endpoint,
+  executeAccess,
+  frogbotError,
+  type FrogBotRequest,
+  type Handler,
+  type TaskConfig,
+} from 'frogbot';
 
 import { importExportError } from './errors.js';
 
@@ -64,7 +65,7 @@ function withExportEndpoint(endpoint: Endpoint, exportsSlug: string): Endpoint {
   return endpoint;
 }
 
-function checkedDownload(handler: PayloadHandler, exportsSlug: string): PayloadHandler {
+function checkedDownload(handler: Handler, exportsSlug: string): Handler {
   return async (req) => {
     const body = typeof req.json === 'function' ? await req.json() : undefined;
     const data = (body as { data?: ExportBody } | undefined)?.data;
@@ -72,10 +73,10 @@ function checkedDownload(handler: PayloadHandler, exportsSlug: string): PayloadH
     if (!data) throw frogbotError('request.invalid', 'Send the export settings as `data`.');
 
     const collectionSlug = typeof data.collectionSlug === 'string' ? data.collectionSlug : '';
-    const target = req.payload.collections[collectionSlug]?.config;
+    const target = req.frogbot.collections[collectionSlug]?.config;
 
     const served: string[] | undefined =
-      req.payload.collections[exportsSlug]?.config.admin.custom?.['plugin-import-export']
+      req.frogbot.collections[exportsSlug]?.config.admin.custom?.['plugin-import-export']
         ?.collectionSlugs;
 
     if (!target || (served && !served.includes(collectionSlug))) {
@@ -102,7 +103,7 @@ function checkedDownload(handler: PayloadHandler, exportsSlug: string): PayloadH
   };
 }
 
-function previewDrafts(handler: PayloadHandler): PayloadHandler {
+function previewDrafts(handler: Handler): Handler {
   return async (req) => {
     await addDataAndFileToRequest(req);
 
@@ -115,14 +116,14 @@ function previewDrafts(handler: PayloadHandler): PayloadHandler {
   };
 }
 
-function withoutStatusFilter(req: PayloadRequest, data: ExportBody): ExportBody {
+function withoutStatusFilter(req: FrogBotRequest, data: ExportBody): ExportBody {
   return hasDrafts(req, data.collectionSlug) ? data : { ...data, drafts: 'yes' };
 }
 
-function hasDrafts(req: PayloadRequest, collectionSlug: unknown): boolean {
+function hasDrafts(req: FrogBotRequest, collectionSlug: unknown): boolean {
   if (typeof collectionSlug !== 'string') return true;
 
-  const versions = req.payload.collections[collectionSlug]?.config.versions;
+  const versions = req.frogbot.collections[collectionSlug]?.config.versions;
 
   return typeof versions === 'object' && Boolean(versions.drafts);
 }
