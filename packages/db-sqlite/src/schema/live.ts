@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
+import type { LiveForeignKey, LiveIndex } from 'frogbot/internal';
+
 export type LiveColumn = {
   name: string;
   /** The declared type, lowercased: `integer`, `text`, `numeric`, `text(36)`… */
@@ -9,20 +11,6 @@ export type LiveColumn = {
   /** The default as SQLite stores it, an SQL expression such as `'lead'`. */
   default: string | null;
   primaryKey: boolean;
-};
-
-export type LiveForeignKey = {
-  columns: string[];
-  table: string;
-  foreignColumns: string[];
-  onDelete: string;
-  onUpdate: string;
-};
-
-export type LiveIndex = {
-  name: string;
-  columns: string[];
-  unique: boolean;
 };
 
 export type LiveTable = {
@@ -113,11 +101,11 @@ export async function readLiveSchema(query: Query | undefined): Promise<LiveSche
     for (const fk of await query(`PRAGMA foreign_key_list(${quote(table)})`)) {
       const id = Number(fk.id);
       const entry = keys.get(id) ?? {
+        name: `${table}_frogbot_kept_${keys.size}_fk`,
         columns: [],
         table: String(fk.table),
         foreignColumns: [],
         onDelete: String(fk.on_delete).toLowerCase(),
-        onUpdate: String(fk.on_update).toLowerCase(),
       };
 
       entry.columns.push(String(fk.from));
