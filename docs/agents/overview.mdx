@@ -995,7 +995,7 @@ export const reportingAgent: AgentConfig = {
 | --- | --- | --- | --- |
 | `type` | `'schedule'` | Required | Marks a schedule trigger. |
 | `slug` | `string` | Required | URL-safe name, unique within the agent. |
-| `schedule` | `{ every } \| { cron, timezone? }` | Required | Exactly one of `every` or `cron`. See the next table. |
+| `schedule` | `{ every } \| { cron }` | Required | Exactly one of `every` or `cron`. See the next table. |
 | `prompt` | `string` | Required unless `handler` is set | Non-empty prompt sent to the owning agent in a fresh chat on each occurrence. |
 | `handler` | `(context: AgentScheduleContext) => void \| Promise<void>` | Required unless `prompt` is set | Runs on each occurrence instead of a prompt. |
 
@@ -1003,7 +1003,6 @@ export const reportingAgent: AgentConfig = {
 | --- | --- | --- | --- |
 | `every` | `` `${number}${'s' \| 'm' \| 'h' \| 'd'}` `` | Required unless `cron` is set | Interval such as `'30m'`, converted to a cron expression. |
 | `cron` | `string` | Required unless `every` is set | Cron expression in UTC, with an optional leading seconds field. Invalid expressions fail startup. |
-| `timezone` | `string` | — | Accepted by the type with `cron`, but any value fails startup because timezones are not supported yet. |
 
 A handler receives:
 

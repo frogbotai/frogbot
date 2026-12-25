@@ -50,8 +50,7 @@ export type AgentModelOptions = {
 };
 
 export type AgentSchedule =
-  | { every: `${number}${'s' | 'm' | 'h' | 'd'}`; cron?: never; timezone?: never }
-  | { cron: string; every?: never; timezone?: string };
+  { every: `${number}${'s' | 'm' | 'h' | 'd'}`; cron?: never } | { cron: string; every?: never };
 
 export type AgentScheduleContext = {
   agent: AgentInstance;
