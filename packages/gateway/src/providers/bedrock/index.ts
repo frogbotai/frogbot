@@ -4,13 +4,19 @@ import {
   createAmazonBedrock,
 } from '@ai-sdk/amazon-bedrock';
 import { type BedrockMantleProvider, createBedrockMantle } from '@ai-sdk/amazon-bedrock/mantle';
+import { NoSuchModelError } from '@ai-sdk/provider';
 
 import { readEnv } from '../../shared/runtimeDetection.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
 import type { ProviderDefinition } from '../types.js';
 import { bedrockTokenCounter } from './countTokens.js';
+import { BedrockTranscribeModel } from './transcribe/index.js';
+import type { TranscribeCredentials } from './transcribe/sign.js';
 
-export type BedrockConfig = Omit<AmazonBedrockProviderSettings, 'fetch' | 'generateId'>;
+export type BedrockConfig = Omit<AmazonBedrockProviderSettings, 'fetch' | 'generateId'> & {
+  /** Amazon Transcribe custom vocabulary for `bedrock/transcribe`, made in this AWS account and region. */
+  vocabularyName?: string;
+};
 
 function hasExplicitBedrockAuth(cfg: BedrockConfig): boolean {
   return !!(
@@ -19,6 +25,27 @@ function hasExplicitBedrockAuth(cfg: BedrockConfig): boolean {
     cfg.credentialProvider ||
     (cfg.accessKeyId && cfg.secretAccessKey) ||
     (readEnv('AWS_ACCESS_KEY_ID') && readEnv('AWS_SECRET_ACCESS_KEY'))
+  );
+}
+
+async function transcribeCredentials(
+  settings: AmazonBedrockProviderSettings,
+): Promise<TranscribeCredentials> {
+  if (settings.credentialProvider) return settings.credentialProvider();
+
+  const explicitKeys = settings.accessKeyId != null && settings.secretAccessKey != null;
+  const accessKeyId = settings.accessKeyId ?? readEnv('AWS_ACCESS_KEY_ID');
+  const secretAccessKey = settings.secretAccessKey ?? readEnv('AWS_SECRET_ACCESS_KEY');
+  if (accessKeyId && secretAccessKey) {
+    const sessionToken = explicitKeys
+      ? settings.sessionToken
+      : (settings.sessionToken ?? readEnv('AWS_SESSION_TOKEN'));
+
+    return { accessKeyId, secretAccessKey, ...(sessionToken && { sessionToken }) };
+  }
+
+  throw new Error(
+    'bedrock/transcribe signs with AWS access keys or a credentialProvider; a Bedrock API key alone cannot sign it.',
   );
 }
 
@@ -60,7 +87,7 @@ export const bedrockProvider: ProviderDefinition<BedrockConfig, AmazonBedrockPro
 
     return undefined;
   },
-  build: (cfg) => {
+  build: ({ vocabularyName, ...cfg }) => {
     let chain: AmazonBedrockProviderSettings['credentialProvider'];
     const settings = hasExplicitBedrockAuth(cfg)
       ? cfg
@@ -115,6 +142,20 @@ export const bedrockProvider: ProviderDefinition<BedrockConfig, AmazonBedrockPro
       languageModel: (modelId) => standard.languageModel(modelId),
     });
 
-    return Object.assign(provider, standard, { languageModel, countTokens });
+    const transcribe = new BedrockTranscribeModel({
+      region: settings.region ?? readEnv('AWS_REGION') ?? 'us-east-1',
+      credentials: () => transcribeCredentials(settings),
+      vocabularyName,
+    });
+
+    const transcriptionModel = (modelId: string) => {
+      if (modelId !== transcribe.modelId) {
+        throw new NoSuchModelError({ modelId, modelType: 'transcriptionModel' });
+      }
+
+      return transcribe;
+    };
+
+    return Object.assign(provider, standard, { languageModel, countTokens, transcriptionModel });
   },
 };
