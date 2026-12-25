@@ -30,6 +30,8 @@ export type ChatHistoryProps = {
   className?: string;
   adapter?: ChatPlatformAdapter;
   onNewChat?: () => void;
+  /** Called when renaming, exporting or deleting a chat fails. */
+  onError?: (error: Error) => void;
 };
 
 export function ChatHistory({
@@ -41,6 +43,7 @@ export function ChatHistory({
   renderActions,
   chats,
   onNewChat,
+  onError,
 }: ChatHistoryProps) {
   return (
     <nav className={`fb-chat-history${className ? ` ${className}` : ''}`}>
@@ -72,6 +75,7 @@ export function ChatHistory({
             onDeleted={(deleted) => {
               if (String(activeChatId) === String(deleted.id)) onNewChat?.();
             }}
+            onError={onError}
           >
             {row}
           </ChatHistoryActions>

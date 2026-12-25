@@ -17,6 +17,7 @@ vi.mock('@payloadcms/ui', () => ({
     </a>
   ),
   useConfig: () => ({ config: { routes: { api: '/api' } } }),
+  useTranslation: () => ({ i18n: { t: (key: string) => key } }),
 }));
 
 const enabledChat = { enabled: true, chatsSlug: 'conversations' };

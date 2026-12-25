@@ -92,6 +92,70 @@ describe('provider-free chat shell', () => {
     );
   });
 
+  describe('when a row action fails', () => {
+    const offline = new Error('Offline');
+    const fail = () => Promise.reject(offline);
+
+    async function choose(action: string) {
+      const user = userEvent.setup();
+      const onError = vi.fn();
+      const onNewChat = vi.fn();
+
+      render(
+        <ChatHistory
+          activeChatId="chat-1"
+          adapter={{
+            ...createRestChatAdapter({ chatsSlug: 'chats', messagesSlug: 'messages' }),
+            deleteChat: fail,
+            exportChat: fail,
+            renameChat: fail,
+            suggestChatTitle: undefined,
+          }}
+          chats={[{ id: 'chat-1', agent: 'a', title: 'First' }]}
+          fallbackTitle="Untitled"
+          onChatChange={vi.fn()}
+          onError={onError}
+          onNewChat={onNewChat}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Chat actions' }));
+      await user.click(screen.getByRole('menuitem', { name: action }));
+
+      return { onError, onNewChat, user };
+    }
+
+    it('reports a failed delete and stays in the chat', async () => {
+      const { onError, onNewChat, user } = await choose('Delete');
+
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(offline));
+
+      expect(onNewChat).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed export', async () => {
+      const { onError } = await choose('Export');
+
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(offline));
+    });
+
+    it('reports a failed rename and keeps the typed title', async () => {
+      const { onError, user } = await choose('Rename');
+      const title = screen.getByRole<HTMLInputElement>('textbox', { name: 'Chat title' });
+
+      await user.clear(title);
+      await user.type(title, 'Second');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(offline));
+
+      expect(title.value).toBe('Second');
+      expect(screen.getByRole('dialog', { name: 'Rename chat' })).toBeTruthy();
+    });
+  });
+
   it('offers only the row actions the adapter supports', async () => {
     const user = userEvent.setup();
     const { deleteChat: _delete, ...renameOnly } = createRestChatAdapter({

@@ -233,6 +233,7 @@ Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to
 | `className` | `string` | — | Added to the `nav` element. |
 | `adapter` | `ChatPlatformAdapter` | — | Adds the Rename and Delete row actions the adapter supports. |
 | `onNewChat` | `() => void` | — | Called after the active chat is deleted. |
+| `onError` | `(error: Error) => void` | — | Called when renaming, exporting or deleting a chat fails. |
 
 `ChatRowActions`, `ChatRowMenuItems`, `ChatHistoryActions`, and `RenameChatDialog` are independently exported from `@frogbotai/ui/chat` for custom row composition. They work without `ChatProvider`. The rename dialog's suggestion comes from the adapter's `suggestChatTitle`; the REST adapter calls `POST /frogbot/chat/suggest-title`, which resolves to `undefined` when generation produces no title.
 
@@ -244,6 +245,7 @@ Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to
 | `chat` | `ChatDocument` | Required | The chat the actions apply to. |
 | `adapter` | `ChatPlatformAdapter` | Required | Renames and deletes the chat. A missing `renameChat` or `deleteChat` hides its menu item. |
 | `onDeleted` | `(chat: ChatDocument) => void` | — | Called after the chat is deleted. |
+| `onError` | `(error: Error) => void` | — | Called when renaming, exporting or deleting the chat fails. |
 
 `ChatRowActions` adds the hover menu button and right-click menu to a row without any requests of its own. Leave out a handler to hide its item; with none, the row is rendered without a menu:
 
@@ -273,6 +275,7 @@ Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to
 | `open` | `boolean` | Required | Whether the dialog is open. |
 | `onOpenChange` | `(open: boolean) => void` | Required | Called to open or close the dialog, including after a successful save. |
 | `onRenamed` | `(title: string) => void` | — | Called with the saved title. |
+| `onError` | `(error: Error) => void` | — | Called when saving the title fails. The dialog stays open with it. |
 
 ## Message actions
 
