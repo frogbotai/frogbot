@@ -1,10 +1,10 @@
 import type { FrogBotRequest } from 'frogbot';
-import { createPieceFile, filesCollectionSlug } from 'frogbot/pieces';
+import { createPieceFile, filesCollectionSlug, pieceFileInput } from 'frogbot/pieces';
 import { type gmail_v1 } from 'googleapis';
 import { z } from 'zod';
 
 import type { Gmail } from './client.js';
-import { attachment, loadFileAttachment } from './files.js';
+import { loadFileAttachment } from './files.js';
 
 export const recipients = {
   to: z.array(z.string().email()).min(1),
@@ -14,7 +14,15 @@ export const recipients = {
 export const messageBody = {
   body: z.string(),
   bodyType: z.enum(['plainText', 'html']).default('plainText'),
-  attachments: z.array(attachment).optional(),
+  attachments: z.array(pieceFileInput).optional(),
+};
+export const searchFields = {
+  query: z.string().optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  subject: z.string().optional(),
+  labelIds: z.array(z.string()).optional(),
+  includeSpamTrash: z.boolean().default(false),
 };
 export const messageOutput = z
   .object({
@@ -32,14 +40,6 @@ export const emailOutput = z
     payload: z.unknown().optional(),
   })
   .passthrough();
-
-function base64url(value: Buffer | string) {
-  return Buffer.from(value)
-    .toString('base64')
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '');
-}
 
 function encodedHeader(value: string) {
   return `=?UTF-8?B?${Buffer.from(value).toString('base64')}?=`;
@@ -95,28 +95,14 @@ export async function saveAttachments(
         id: attachmentId,
       });
 
-      const data = Buffer.from(
-        (response.data.data ?? '').replaceAll('-', '+').replaceAll('_', '/'),
-        'base64',
-      );
-
-      const name = part.filename || 'attachment';
-      const doc = await createPieceFile(req, 'Gmail', {
+      return createPieceFile(req, 'Gmail', {
         file: {
-          data,
-          mimetype: part.mimeType ?? 'application/octet-stream',
-          name,
-          size: data.length,
+          data: Buffer.from(response.data.data ?? '', 'base64url'),
+          name: part.filename || 'attachment',
+          mimeType: part.mimeType ?? undefined,
         },
         overrideAccess,
       });
-
-      return {
-        id: doc.id,
-        name,
-        mimeType: part.mimeType ?? 'application/octet-stream',
-        url: doc.url,
-      };
     }),
   );
 
@@ -130,7 +116,7 @@ export async function createRawMessage({
   extraHeaders = [],
 }: {
   input: {
-    attachments?: z.output<typeof attachment>[];
+    attachments?: z.output<typeof pieceFileInput>[];
     body: string;
     bodyType: 'plainText' | 'html';
     bcc?: string[];
@@ -183,10 +169,10 @@ export async function createRawMessage({
 
   lines.push(`--${boundary}--`);
 
-  return base64url(lines.join('\r\n'));
+  return Buffer.from(lines.join('\r\n')).toString('base64url');
 }
 
-export function searchQuery(
+function searchQuery(
   input: { query?: string; from?: string; to?: string; subject?: string },
   after?: number,
 ) {
@@ -199,4 +185,33 @@ export function searchQuery(
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+/** Lists the emails that match a search and fetches each one, saving its attachments. */
+export async function findEmails({
+  client,
+  req,
+  input,
+  after,
+  overrideAccess,
+}: {
+  client: Gmail;
+  req: FrogBotRequest;
+  input: z.output<z.ZodObject<typeof searchFields>> & { maxResults: number };
+  after?: number;
+  overrideAccess: boolean;
+}) {
+  const list = await client.users.messages.list({
+    userId: 'me',
+    q: searchQuery(input, after),
+    labelIds: input.labelIds,
+    maxResults: input.maxResults,
+    includeSpamTrash: input.includeSpamTrash,
+  });
+
+  return Promise.all(
+    (list.data.messages ?? []).map(async ({ id }) =>
+      id ? saveAttachments(client, req, await getOriginal(client, id), overrideAccess) : {},
+    ),
+  );
 }
