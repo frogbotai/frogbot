@@ -11,14 +11,12 @@ import { RecentChats } from '../../../nav/RecentChats.js';
 export type RecentsSectionClientProps = {
   chatsSlug: string;
   collectionPath: string;
-  messagesSlug: string;
   recents: ChatDocument[];
 };
 
 export function RecentsSectionClient({
   chatsSlug,
   collectionPath,
-  messagesSlug,
   recents,
 }: RecentsSectionClientProps) {
   const { config } = useConfig();
@@ -28,9 +26,8 @@ export function RecentsSectionClient({
         apiBase: config.routes.api,
         fetch: cookieFetch(),
         chatsSlug,
-        messagesSlug,
       }),
-    [chatsSlug, config.routes.api, messagesSlug],
+    [chatsSlug, config.routes.api],
   );
 
   return (

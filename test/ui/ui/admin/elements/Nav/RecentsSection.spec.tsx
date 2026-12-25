@@ -19,11 +19,10 @@ vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({ config: { routes: { api: '/api' } } }),
 }));
 
-vi.mock('frogbot', () => ({
-  getCachedFrogBot: () => ({
-    config: { chat: { enabled: true, chatsSlug: 'conversations', messagesSlug: 'turns' } },
-  }),
-}));
+const enabledChat = { enabled: true, chatsSlug: 'conversations' };
+let chat: { enabled: boolean } = enabledChat;
+
+vi.mock('frogbot', () => ({ getCachedFrogBot: () => ({ config: { chat } }) }));
 
 vi.mock('../../../../../../packages/ui/src/nav/NavSection', () => ({
   NavSection: ({ children, title }: React.PropsWithChildren<{ title: string }>) => (
@@ -60,6 +59,7 @@ function InNav({ children }: React.PropsWithChildren) {
 
 describe('RecentsSection', () => {
   beforeEach(() => {
+    chat = enabledChat;
     fetch.mockReset();
     find.mockReset();
     pathname = '/control';
@@ -115,13 +115,25 @@ describe('RecentsSection', () => {
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 
-  it('renders the empty state without querying when unauthenticated', async () => {
-    find.mockClear();
+  it('shows nothing, without querying, when chat is off', async () => {
+    chat = { enabled: false };
+
+    expect(await RecentsSection(props())).toBeNull();
+    expect(find).not.toHaveBeenCalled();
+  });
+
+  it('shows nothing, without querying, when nobody is signed in', async () => {
     const componentProps = props();
     componentProps.req.user = null;
-    render(await RecentsSection(componentProps), { wrapper: InNav });
 
+    expect(await RecentsSection(componentProps)).toBeNull();
     expect(find).not.toHaveBeenCalled();
+  });
+
+  it('tells a person with no chats that there are none', async () => {
+    find.mockResolvedValueOnce({ docs: [] });
+    render(await RecentsSection(props()), { wrapper: InNav });
+
     expect(screen.getByText('No recent chats')).not.toBeNull();
   });
 

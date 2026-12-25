@@ -23,7 +23,6 @@ export type AgentsSectionLink = {
 export type AgentsSectionClientProps = {
   agents: AgentsSectionLink[];
   chatsSlug: string;
-  messagesSlug: string;
   /** The agent whose page the server rendered, which `recents` belong to. */
   openAgent?: string;
   recents: ChatDocument[];
@@ -108,7 +107,6 @@ function AgentRecents({
 export function AgentsSectionClient({
   agents,
   chatsSlug,
-  messagesSlug,
   openAgent,
   recents,
 }: AgentsSectionClientProps) {
@@ -120,9 +118,8 @@ export function AgentsSectionClient({
         apiBase: config.routes.api,
         fetch: cookieFetch(),
         chatsSlug,
-        messagesSlug,
       }),
-    [chatsSlug, config.routes.api, messagesSlug],
+    [chatsSlug, config.routes.api],
   );
 
   return (
