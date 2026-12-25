@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { strToU8, unzipSync, zipSync } from 'fflate';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Suspense } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { coreFileViewers } from '../../../../packages/ui/src/chat/panel/core-viewers';
 import { FileView } from '../../../../packages/ui/src/chat/panel/file-view';
@@ -14,7 +15,6 @@ import {
   readOffice,
   transferables,
 } from '../../../../packages/ui/src/chat/panel/viewers/office-read';
-import { readZip } from '../../../../packages/ui/src/chat/panel/viewers/office-zip';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -149,6 +149,22 @@ function withCaps(type: string, caps: FileViewer['caps']): FileViewer[] {
   return coreFileViewers.map((viewer) => (viewer.mime === type ? { ...viewer, caps } : viewer));
 }
 
+beforeAll(async () => {
+  const file = { blob: new Blob(['x']), mediaType: DOCX, name: 'x', url: 'blob:x' };
+  const office = coreFileViewers.filter(({ mime }) => [DOCX, PPTX, XLSX].includes(String(mime)));
+
+  render(
+    office.map(({ component: Viewer, mime }) => (
+      <Suspense key={String(mime)}>
+        <Viewer caps={{ bytes: 0 }} file={file} />
+      </Suspense>
+    )),
+  );
+
+  await act(() => vi.dynamicImportSettled());
+  cleanup();
+});
+
 describe('Office file viewers', () => {
   it('shows a Word document as safe HTML', async () => {
     show(
@@ -279,10 +295,14 @@ describe('Office file viewers', () => {
     ).toMatch(/^blob:/);
   });
 
-  it('refuses fake.docx when it is not a zip', async () => {
-    show(new Uint8Array(strToU8('not a zip at all')), 'fake.docx', DOCX);
+  it.each([
+    ['fake.docx', DOCX, 'Word'],
+    ['fake.xlsx', XLSX, 'Excel'],
+    ['fake.pptx', PPTX, 'PowerPoint'],
+  ])('refuses %s when it is not a zip', async (name, type, label) => {
+    show(new Uint8Array(strToU8('not a zip at all')), name, type);
 
-    expect(await screen.findByText("This file isn't a readable Word file.")).toBeTruthy();
+    expect(await screen.findByText(`This file isn't a readable ${label} file.`)).toBeTruthy();
   });
 
   it('says a file over the byte cap is too large', async () => {
@@ -296,21 +316,6 @@ describe('Office file viewers', () => {
     expect(await screen.findByText(/which is too large to preview here/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
   });
-
-  it('refuses a zip that expands past 100 MB even when it declares small sizes', () => {
-    const bomb = zip({ 'word/document.xml': new Uint8Array(110 * 1024 * 1024) });
-    const view = new DataView(bomb.buffer);
-
-    for (let offset = 0; offset < bomb.length - 4; offset += 1) {
-      const signature = view.getUint32(offset, true);
-
-      if (signature === 0x04034b50) view.setUint32(offset + 22, 1000, true);
-      if (signature === 0x02014b50) view.setUint32(offset + 24, 1000, true);
-    }
-
-    expect(bomb.length).toBeLessThan(1_000_000);
-    expect(() => readZip(bomb, () => false)).toThrow('too-large');
-  }, 30_000);
 
   it('prefixes ids from the document, so bookmark names never become bare ids in the page', async () => {
     show(

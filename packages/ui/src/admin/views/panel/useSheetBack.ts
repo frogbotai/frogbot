@@ -3,9 +3,10 @@
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 
 import { shallowPopEvent } from '../../utilities/shallowRoute.js';
-import { formatRecordParam, onSheetEntry, replaceRecordParam } from './panelNavigation.js';
+import { formatRecordParam, onSheetEntry } from './panelNavigation.js';
 import type { RecordPanelForm, RecordPanelState } from './types.js';
 import { isPhone } from './usePhone.js';
+import type { WriteRecordParam } from './useRecordParam.js';
 
 /**
  * Back on a phone pops the entry the sheet pushed, so the sheet closes the way ✕ does: unsaved
@@ -22,6 +23,7 @@ export function useSheetBack({
   formRef,
   jump,
   stateRef,
+  writeRecordParam,
 }: {
   askToLeave: (action: () => void, id: string | undefined, collection: string) => void;
   close: () => void;
@@ -30,6 +32,7 @@ export function useSheetBack({
   formRef: RefObject<RecordPanelForm | undefined>;
   jump: (next: RecordPanelState) => void;
   stateRef: RefObject<RecordPanelState>;
+  writeRecordParam: WriteRecordParam;
 }): () => void {
   const closingRef = useRef(false);
 
@@ -49,7 +52,7 @@ export function useSheetBack({
     const { collection } = current;
 
     const stay = () => {
-      replaceRecordParam(
+      writeRecordParam(
         id === undefined ? undefined : formatRecordParam(collectionSlug, collection, id),
         { push: isPhone() },
       );
@@ -71,7 +74,7 @@ export function useSheetBack({
       .finally(() => {
         closingRef.current = false;
       });
-  }, [askToLeave, close, collectionSlug, formRef, jump, stateRef]);
+  }, [askToLeave, close, collectionSlug, formRef, jump, stateRef, writeRecordParam]);
 
   useEffect(() => {
     if (embedded) return;

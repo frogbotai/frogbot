@@ -11,6 +11,7 @@ import {
 import { formatAdminURL } from 'payload/shared';
 
 import { getGroupsPreferenceKey, getViewPreferenceKey } from './preferences.js';
+import { usePageRefresh } from './records/useLiveRefresh.js';
 
 export type ResetViewProps = {
   collectionSlug: string;
@@ -28,6 +29,7 @@ export function useResetView({ collectionSlug, resetListPreference, viewSlug }: 
   const { syncPreference } = usePreferences();
   const pathname = usePathname();
   const router = useRouter();
+  const refreshPage = usePageRefresh();
 
   const reset = async () => {
     const keys = [
@@ -50,8 +52,10 @@ export function useResetView({ collectionSlug, resetListPreference, viewSlug }: 
 
     for (const key of keys) syncPreference(key, undefined);
 
-    router.push(pathname);
-    router.refresh();
+    await refreshPage(() => {
+      router.push(pathname);
+      router.refresh();
+    });
   };
 
   return reset;

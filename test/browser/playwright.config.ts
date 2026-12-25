@@ -705,7 +705,9 @@ const webServer = (name: string) => {
   const { fixture: fixtureName, port, database, readyPath = '', env, seed } = servers[name];
   const fixture: Fixture = fixtures[fixtureName];
   const reset = dev ? [database] : [database, schemaDatabase(fixture)];
-  const serve = dev ? [nextBin(fixture), 'dev', '--webpack'] : [nextBin(fixture), 'start'];
+  const serve = dev
+    ? [nextBin(fixture), 'dev', '--webpack']
+    : [nextBin(fixture), 'start', '--keepAliveTimeout', '600000'];
 
   return {
     name,

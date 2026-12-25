@@ -9,7 +9,6 @@ import {
   useConfig,
   useForm,
   useLocale,
-  useRouter,
   useTranslation,
 } from '@payloadcms/ui';
 import type { ClientField, FormState } from 'payload';
@@ -20,7 +19,6 @@ import {
   useEffect,
   useRef,
   useState,
-  useTransition,
 } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -33,6 +31,7 @@ import { sentence, type Translate } from '../notify.js';
 import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { mergePatch } from '../records/saveQueue.js';
+import { usePageRefresh } from '../records/useLiveRefresh.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 import { headerAccessor } from './grid/grid.js';
@@ -246,7 +245,7 @@ export function InlineAddRows({
   const { i18n } = useTranslation();
   const t = i18n.t as Translate;
   const locale = useLocale();
-  const router = useRouter();
+  const refreshPage = usePageRefresh();
   const panel = useRecordPanel();
   const undo = useUndoableChange();
   const labels = useRecordLabels();
@@ -258,10 +257,8 @@ export function InlineAddRows({
   const focus = useRef(!autoOpen);
   const [invalid, setInvalid] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [refreshing, startRefresh] = useTransition();
   const queue = useRef<Promise<void>>(Promise.resolve());
   const nextId = useRef(0);
-  const seen = useRef(false);
   const rowRef = useRef<HTMLTableRowElement>(null);
   const collection = getEntityConfig({ collectionSlug });
   const label = getTranslation(collection?.labels?.singular ?? collectionSlug, i18n).toLowerCase();
@@ -280,18 +277,6 @@ export function InlineAddRows({
     focus.current = true;
     setOpen(true);
   }, [openSignal]);
-
-  useEffect(() => {
-    if (refreshing) {
-      seen.current = true;
-
-      return;
-    }
-
-    if (!seen.current) return;
-    seen.current = false;
-    setDrafts((current) => current.filter((draft) => !draft.saved));
-  }, [refreshing]);
 
   const patch = (id: number, value: Partial<Draft>) =>
     setDrafts((current) =>
@@ -326,7 +311,10 @@ export function InlineAddRows({
         const { id } = body.doc;
 
         patch(draft.id, { saved: true });
-        startRefresh(() => router.refresh());
+
+        void refreshPage().then(() =>
+          setDrafts((current) => current.filter((item) => item.id !== draft.id)),
+        );
 
         if (!deleteMode) return;
 
@@ -335,7 +323,7 @@ export function InlineAddRows({
             undo.remove({
               collectionSlug,
               id,
-              onReverted: () => startRefresh(() => router.refresh()),
+              onReverted: () => void refreshPage(),
               trash: deleteMode === 'trash',
             }),
           ],

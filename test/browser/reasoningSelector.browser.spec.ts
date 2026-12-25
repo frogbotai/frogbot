@@ -71,6 +71,13 @@ function card(page: Page) {
   return page.locator('.fb-model-selector__content');
 }
 
+async function closeCard(page: Page) {
+  await page.keyboard.press('Escape');
+
+  await expect(card(page)).toBeHidden();
+  await expect(trigger(page)).toBeFocused();
+}
+
 async function chooseModel(page: Page, name: string) {
   await trigger(page).click();
 
@@ -80,9 +87,7 @@ async function chooseModel(page: Page, name: string) {
 
   await expect(page.getByRole('slider', { name: 'Reasoning' })).toBeVisible();
 
-  await page.keyboard.press('Escape');
-
-  await expect(card(page)).toBeHidden();
+  await closeCard(page);
 }
 
 async function chooseQuestioner(page: Page) {
@@ -102,7 +107,7 @@ async function chooseQuestioner(page: Page) {
 async function chooseLevel(page: Page, key: 'Home' | 'End') {
   await trigger(page).click();
   await slider(page).press(key);
-  await page.keyboard.press('Escape');
+  await closeCard(page);
 }
 
 async function savedPicks(page: Page) {
@@ -174,7 +179,7 @@ test('a model without levels hides the slider and sends none, and switching back
   await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
   await expect(slider(page)).toHaveCount(0);
 
-  await page.keyboard.press('Escape');
+  await closeCard(page);
 
   model.respond({ text: 'Plain reply.' });
 
@@ -206,7 +211,7 @@ test('reloading a chat shows the choice of its latest message, and a new chat th
   await chooseLevel(page, 'Home');
   await trigger(page).click();
   await slider(page).press('ArrowRight');
-  await page.keyboard.press('Escape');
+  await closeCard(page);
 
   model.respond({ text: 'Light reply.' });
 

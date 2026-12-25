@@ -87,6 +87,16 @@ describe('buildRecordRequests', () => {
 });
 
 describe('searchCollection', () => {
+  it('sends nothing for whitespace', async () => {
+    const fetch = fakeFetch({});
+
+    await expect(
+      searchCollection({ apiRoute: '/api', collection: tasks, fetch, text: ' ' }),
+    ).resolves.toEqual([]);
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('puts "contains" matches first, drops duplicates and caps at 5', async () => {
     const fetch = fakeFetch({
       contains: json({

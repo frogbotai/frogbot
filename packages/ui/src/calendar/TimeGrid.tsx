@@ -63,7 +63,10 @@ export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   pendingLabel?: string;
   /** Week and day pass the chip's layout; month and the all-day row pass none. */
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
-  /** Marks the calendar busy while events load; the grid opens again once, when a range's first load ends. */
+  /**
+   * Marks the calendar busy while events load. The grid opens again once, when a range's first
+   * events show, unless the person has scrolled or pressed it by then.
+   */
   refreshing?: boolean;
   /** The open record: drawn above the others and never folded into a "+N". */
   selectedId?: string | null;
@@ -182,10 +185,20 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const topMinute = useRef<number | null>(null);
   const shownHour = useRef(hour);
   const opening = `${calendar.range.start}|${props.mode}`;
-  const fetching = Boolean(props.loading || props.refreshing);
+  const fetching = Boolean(props.refreshing || (props.loading && !props.events.length));
   const firstLoad = useRef<{ key: string; settled: boolean } | null>(null);
+  const ownTop = useRef(0);
   const allDayRow = useRef<HTMLDivElement>(null);
   const drawnAllDayPx = useRef<number | null>(null);
+
+  const scrollTo = (node: HTMLElement, top: number) => {
+    node.scrollTop = top;
+    ownTop.current = node.scrollTop;
+  };
+
+  const settle = () => {
+    firstLoad.current = { key: opening, settled: true };
+  };
 
   useLayoutEffect(() => {
     const drawn = allDayRow.current?.getBoundingClientRect().height ?? 0;
@@ -194,7 +207,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
 
     drawnAllDayPx.current = drawn;
 
-    if (change && node && calendar.activeId === null) node.scrollTop += change;
+    if (change && node && calendar.activeId === null) scrollTo(node, node.scrollTop + change);
   }, [allDayPx, calendar.activeId, scroll.ref]);
 
   const openScroll = () => {
@@ -233,7 +246,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
         workStart: props.workHours?.start,
       });
 
-      node.scrollTop = target;
+      scrollTo(node, target);
       topMinute.current = (target / px) * 60;
     };
 
@@ -258,7 +271,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
 
     if (!seen) return;
 
-    firstLoad.current = { key: opening, settled: true };
+    settle();
 
     return openScroll();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reopens once, when a range's first load ends
@@ -268,7 +281,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
     const node = scroll.ref.current;
 
     if (node && topMinute.current !== null && shownHour.current !== hour) {
-      node.scrollTop = (topMinute.current / 60) * hour;
+      scrollTo(node, (topMinute.current / 60) * hour);
     }
 
     shownHour.current = hour;
@@ -386,8 +399,10 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
         />
         <div
           className="frog-calendar__time-scroll"
-          onScroll={(scrolled) => {
-            topMinute.current = (scrolled.currentTarget.scrollTop / hour) * 60;
+          onPointerDownCapture={settle}
+          onScroll={({ currentTarget: { scrollTop } }) => {
+            topMinute.current = (scrollTop / hour) * 60;
+            if (Math.abs(scrollTop - ownTop.current) > 1) settle();
           }}
           ref={scroll.ref}
           tabIndex={-1}

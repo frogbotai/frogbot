@@ -1,9 +1,9 @@
 'use client';
 
 import { getTranslation } from '@payloadcms/translations';
-import { EditIcon, useAuth, useConfig, useLocale, useRouter, useTranslation } from '@payloadcms/ui';
+import { EditIcon, useAuth, useConfig, useLocale, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
-import { type RefObject, useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Tooltip } from '../../../../components/tooltip.js';
@@ -13,6 +13,7 @@ import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
 import type { RecordPanelCellEdit } from '../../panel/types.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
+import { usePageRefresh } from '../../records/useLiveRefresh.js';
 import { useUndoableChange } from '../../undo/useUndoableChange.js';
 import { cellChangeLabel } from './cellChangeLabel.js';
 import { cellCopyText, isCellCopy } from './cellCopy.js';
@@ -107,7 +108,7 @@ export function CellEditing({
 }) {
   const { getEntityConfig } = useConfig();
   const { permissions } = useAuth();
-  const router = useRouter();
+  const refreshPage = usePageRefresh();
   const panel = useRecordPanel();
   const locale = useLocale();
   const { i18n } = useTranslation();
@@ -117,8 +118,6 @@ export function CellEditing({
   const [active, setActive] = useState<ActiveCell>();
   const [settling, setSettling] = useState<ActiveCell[]>([]);
   const [titleCells, setTitleCells] = useState<HTMLTableCellElement[]>([]);
-  const [refreshing, startTransition] = useTransition();
-  const refreshSeen = useRef(false);
   const handleRef = useRef<RecordPanelCellEdit | null>(null);
   const activeRef = useRef(active);
   const panelRef = useRef(panel);
@@ -332,27 +331,13 @@ export function CellEditing({
     };
   }, [commit, containerRef, queueKey, start]);
 
-  useEffect(() => {
-    if (refreshing) {
-      refreshSeen.current = true;
-
-      return;
-    }
-
-    if (!refreshSeen.current) return;
-    refreshSeen.current = false;
-    setSettling([]);
-  }, [refreshing]);
-
   const refresh = useCallback(
     (id: string | undefined) => {
       if (id) panelRef.current.reload(id);
 
-      const { pathname, search } = window.location;
-
-      startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
+      return refreshPage();
     },
-    [router],
+    [refreshPage],
   );
 
   const onSaved = useCallback(
@@ -366,7 +351,9 @@ export function CellEditing({
         ]);
       }
 
-      refresh(id);
+      void refresh(id).then(() =>
+        setSettling((current) => current.filter((cell) => cell !== saved)),
+      );
 
       const field = resolveFieldAtPath<ClientField>(
         getEntityConfig({ collectionSlug })?.fields ?? [],
@@ -381,7 +368,7 @@ export function CellEditing({
             before: { ...before, ...(drafts ? { _status: 'draft' } : {}) },
             collectionSlug,
             id,
-            onReverted: () => refresh(id),
+            onReverted: () => void refresh(id),
             save: { extraQuery: { locale: locale?.code, ...(drafts ? { draft: true } : {}) } },
           }),
         ],

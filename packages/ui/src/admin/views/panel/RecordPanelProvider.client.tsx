@@ -14,7 +14,6 @@ import {
   MAX_PANEL_PARENTS,
   opensInPanel,
   readLinkedRecord,
-  replaceRecordParam,
   scopeToCollection,
   stackOnto,
   wantsTitle,
@@ -40,6 +39,7 @@ import { useCellEdit } from './useCellEdit.js';
 import { useLeaveConfirm } from './useLeaveConfirm.client.js';
 import { useLinkedRecord } from './useLinkedRecord.js';
 import { isPhone } from './usePhone.js';
+import { useRecordParam } from './useRecordParam.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
 
 export {
@@ -126,6 +126,7 @@ export function RecordPanelProvider({
   const createKeyRef = useRef(0);
   const navigationRef = useRef(0);
   const { afterCellEdit, slot: cellEdit } = useCellEdit();
+  const writeRecordParam = useRecordParam();
 
   const stateRef = useRef(state);
 
@@ -165,7 +166,7 @@ export function RecordPanelProvider({
       stateRef.current = next;
 
       if (!embedded) {
-        replaceRecordParam(
+        writeRecordParam(
           next.mode === 'edit'
             ? formatRecordParam(collectionSlug, next.collection, next.id)
             : undefined,
@@ -181,7 +182,7 @@ export function RecordPanelProvider({
         for (const listener of listenersRef.current) listener({ mode: was, type: 'closed' });
       }
     },
-    [collectionSlug, embedded, follow],
+    [collectionSlug, embedded, follow, writeRecordParam],
   );
 
   const rerender = useCallback((id: string, collection: string) => {
@@ -223,6 +224,7 @@ export function RecordPanelProvider({
     record,
     recordParam,
     stateRef,
+    writeRecordParam,
   });
 
   const guardIn = useCallback(
@@ -441,9 +443,9 @@ export function RecordPanelProvider({
       setLastNav('switch');
       setState({ collection, id, mode: 'edit' });
       if (embedded) follow(id, undefined, collection);
-      else replaceRecordParam(formatRecordParam(collectionSlug, collection, id));
+      else writeRecordParam(formatRecordParam(collectionSlug, collection, id));
     },
-    [collectionSlug, embedded, follow],
+    [collectionSlug, embedded, follow, writeRecordParam],
   );
 
   const expand = useCallback(() => {

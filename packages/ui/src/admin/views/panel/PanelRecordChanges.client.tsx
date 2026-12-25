@@ -14,7 +14,7 @@ import {
 } from '@payloadcms/ui';
 import type { Data, FormState } from 'payload';
 import { deepCopyObjectSimpleWithoutReactComponents, formatAdminURL } from 'payload/shared';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useRecordChanges } from '../records/useRecordChanges.js';
 
@@ -85,7 +85,9 @@ const later = (a: string | true | undefined, b: string | true) =>
  * Inside the panel's form: when the record it shows is saved anywhere else, by an agent's tool,
  * another person or a job, loads it into the form. Fields the person hasn't edited take the saved
  * values, fields with unsaved typing keep it, the live preview follows the form and its URL, and
- * the Draft or Changed tag follows the record's published state. Nothing else shows. It reads the
+ * the Draft or Changed tag follows the record's published state. Nothing else shows. It announces
+ * the save only once the form holds it: Payload sends the preview the form's values at each
+ * announcement, and the replaced values sent just before the new ones could show last. It reads the
  * record in the panel's locale with no fallback, through a query, so a record moved to the trash
  * or deleted meanwhile reads as nothing rather than a failed request. A change heard while the
  * panel is saving waits for that save to end, then loads only if it is newer than the save, so
@@ -121,6 +123,7 @@ export function PanelRecordChanges() {
   const locale = useLocale()?.code;
   const { reportUpdate } = useDocumentEvents();
   const { getFormState } = useServerFunctions();
+  const [loaded, setLoaded] = useState<Parameters<typeof reportUpdate>[0]>();
   const record = id === undefined || id === null || id === '' ? undefined : String(id);
   const drafts = Boolean(docConfig && 'versions' in docConfig && docConfig.versions?.drafts);
   const followURL = Boolean(
@@ -211,7 +214,7 @@ export function PanelRecordChanges() {
       if (followURL && livePreviewURL) livePreview.setURL(livePreviewURL);
       if (livePreview?.isPreviewEnabled && previewURL) livePreview.setPreviewURL(previewURL);
 
-      reportUpdate({
+      setLoaded({
         id: record,
         doc,
         entitySlug: collectionSlug,
@@ -243,6 +246,10 @@ export function PanelRecordChanges() {
       if (load === loads.current) loading.current = false;
     }
   };
+
+  useEffect(() => {
+    if (loaded) reportUpdate(loaded);
+  }, [loaded, reportUpdate]);
 
   const loadRef = useRef(load);
 

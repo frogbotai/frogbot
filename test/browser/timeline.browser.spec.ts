@@ -181,6 +181,7 @@ test.beforeEach(async ({ page }) => {
     if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
   });
 
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
   await installClock(page, now);
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 

@@ -108,7 +108,9 @@ async function shootLine(page: Page, line: Locator, name: string) {
 }
 
 async function firstLineOffsets(line: Locator) {
-  return line.evaluate((toggle) => {
+  return line.evaluate(async (toggle) => {
+    await Promise.all(toggle.getAnimations({ subtree: true }).map(({ finished }) => finished));
+
     const title = toggle.querySelector('.fb-part-run__title')!;
     const { top } = title.getBoundingClientRect();
     const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);

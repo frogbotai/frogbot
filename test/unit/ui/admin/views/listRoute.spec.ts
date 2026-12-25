@@ -31,6 +31,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/List/ListFrame.client.js', (
   ListFrameClient: () => null,
 }));
 
+vi.mock('../../../../../packages/ui/src/admin/views/List/emptyGroupColumns.js', () => ({}));
 vi.mock('../../../../../packages/ui/src/admin/views/List/groupedTable.js', () => ({}));
 
 vi.mock('../../../../../packages/ui/src/admin/views/frame.js', () => ({

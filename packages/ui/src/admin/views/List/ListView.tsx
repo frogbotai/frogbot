@@ -9,10 +9,14 @@ import type {
   SanitizedCollectionConfig,
   Where,
 } from 'payload';
-import { combineWhereConstraints, formatAdminURL, mergeListSearchAndWhere } from 'payload/shared';
+import {
+  combineWhereConstraints,
+  formatAdminURL,
+  mergeListSearchAndWhere,
+  transformColumnsToPreferences,
+} from 'payload/shared';
 import * as qs from 'qs-esm';
 
-import { getOptionColors } from '../../fields/optionColor.js';
 import { getPath } from '../cells.js';
 import {
   createViewRequest,
@@ -41,6 +45,7 @@ import { getEditableColumns } from './cellEdit/editable.js';
 import { findEditableCells, isUnconditional, readCellValues } from './cellEdit/editableCells.js';
 import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 import { DefaultListView } from './DefaultListView.client.js';
+import { resolveEmptyGroupColumns } from './emptyGroupColumns.js';
 import { defaultColumnWidth, readGridSettings, type WidthField } from './grid/grid.js';
 import type { ListGridSettings } from './grid/ListGrid.client.js';
 import { type GroupedTable, renderGroupedTable } from './groupedTable.js';
@@ -48,6 +53,7 @@ import { type InlineAddSetup, resolveInlineAdd } from './inlineAddFields.js';
 import { fieldLabelAt, type ListEmpty, resolveListEmpty } from './listEmpty.js';
 import { ListFrameClient, type ListFrameSummary } from './ListFrame.client.js';
 import { isCollectionRoot, isDrawer, renderFirstView, renderListRoute } from './rootView.js';
+import { findRowColors } from './rowColors.js';
 import { withRowIds } from './rowIds.js';
 import { readSummaryChoices, type SummaryColumn } from './summary/summary.js';
 import { titleLinks } from './titleLink.js';
@@ -168,30 +174,6 @@ function columnWidths({
   );
 }
 
-function findRowColors({
-  collectionConfig,
-  color,
-  rows,
-}: {
-  collectionConfig: SanitizedCollectionConfig;
-  color: string | undefined;
-  rows: Row[];
-}): Record<string, string> | undefined {
-  const field = color ? resolveFieldAtPath(collectionConfig.fields, color)?.field : undefined;
-  const colors = field ? getOptionColors(field) : undefined;
-
-  if (!color || !colors) return undefined;
-
-  return Object.fromEntries(
-    rows.flatMap((row) => {
-      const value: unknown = getPath(row, color);
-      const key = String(Array.isArray(value) ? value[0] : value);
-
-      return Object.hasOwn(colors, key) ? [[String(row.id), colors[key]]] : [];
-    }),
-  );
-}
-
 function toKeys(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((key): key is string => typeof key === 'string') : [];
 }
@@ -281,6 +263,26 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
   let loadError: string | undefined;
   const query = req.query ?? {};
   const defaultLimit = collectionConfig.admin.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT;
+  const readClientConfig = () =>
+    getClientConfig({
+      config: payload.config,
+      i18n,
+      importMap: payload.importMap,
+      user: user ?? null,
+    });
+
+  if (clientProps.groupedData && !clientProps.columnState) {
+    clientProps.columnState = resolveEmptyGroupColumns({
+      clientConfig: readClientConfig(),
+      collectionConfig,
+      columns:
+        transformColumnsToPreferences(query.columns as string | string[] | undefined) ??
+        clientProps.queryPreset?.columns ??
+        props.listPreferences?.columns,
+      permissions,
+      req,
+    });
+  }
 
   if (isDefaultLimit(query.limit, defaultLimit)) {
     await clearStoredLimit(req, `collection-${collectionSlug}`);
@@ -363,12 +365,9 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
         baseFilter: clientProps.baseFilter,
         canCreate: clientProps.hasCreatePermission,
         access,
-        clientCollectionConfig: getClientConfig({
-          config: payload.config,
-          i18n,
-          importMap: payload.importMap,
-          user: user ?? null,
-        }).collections.find(({ slug }) => slug === collectionSlug)!,
+        clientCollectionConfig: readClientConfig().collections.find(
+          ({ slug }) => slug === collectionSlug,
+        )!,
         collapsed: toKeys((await readViewPreference(req, groupsKey))?.collapsed),
         collectionConfig,
         columns,

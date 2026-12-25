@@ -485,6 +485,10 @@ test.describe('the calendar', () => {
 
       const tuesday = page.locator('.frog-calendar__day-column').nth(2);
 
+      await expect(
+        page.locator('.frog-calendar__day-column .frog-calendar__event').first(),
+      ).toBeVisible();
+
       await page.locator('.frog-calendar__time-scroll').evaluate((scroll, top) => {
         scroll.scrollTop = top;
       }, 8 * 48);

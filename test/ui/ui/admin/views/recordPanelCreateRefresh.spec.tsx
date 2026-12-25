@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react';
+import { Suspense, use, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -170,5 +171,131 @@ describe('the record panel’s create form and live refreshes', () => {
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
 
     unmount();
+  });
+});
+
+describe('?record= while a refresh is in flight', () => {
+  const shown = Promise.resolve();
+  let land: () => void;
+  let show: (rows: Promise<void>) => void;
+
+  function Rows() {
+    const [rows, setRows] = useState(shown);
+
+    show = setRows;
+    use(rows);
+
+    return null;
+  }
+
+  const later = (run: () => void) =>
+    act(async () => {
+      run();
+      await Promise.resolve();
+    });
+
+  const landed = () => later(() => land());
+
+  async function openWhileRefreshing(phone = false) {
+    vi.stubGlobal('matchMedia', () => ({ matches: phone }));
+
+    let rendered: ReturnType<typeof render>;
+
+    await act(async () => {
+      rendered = render(
+        <RecordPanelProvider collectionSlug="tasks">
+          <View />
+          <Suspense>
+            <Rows />
+          </Suspense>
+        </RecordPanelProvider>,
+      );
+
+      await shown;
+    });
+
+    await later(() => {
+      refresh();
+      vi.runAllTimers();
+    });
+
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+
+    return rendered!;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    window.history.replaceState(null, '', '/admin/collections/tasks');
+    mocks.refresh.mockReset();
+
+    mocks.refresh.mockImplementation(() =>
+      show(
+        new Promise((resolve) => {
+          land = resolve;
+        }),
+      ),
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the record at once, and changes the URL when the refresh has landed', async () => {
+    const { unmount } = await openWhileRefreshing();
+
+    await later(() => panel.open('2'));
+    await later(() => panel.open('3'));
+
+    expect(panel.state).toMatchObject({ id: '3', mode: 'edit' });
+    expect(recordParam()).toBeNull();
+
+    await landed();
+
+    expect(recordParam()).toBe('3');
+    expect(panel.state).toMatchObject({ id: '3', mode: 'edit' });
+
+    unmount();
+  });
+
+  it('gives a phone sheet one history entry, whatever it showed during the refresh', async () => {
+    const { unmount } = await openWhileRefreshing(true);
+    const entries = window.history.length;
+
+    await later(() => panel.open('2'));
+    await later(() => panel.open('3'));
+    await landed();
+
+    expect(recordParam()).toBe('3');
+    expect(window.history.length).toBe(entries + 1);
+
+    unmount();
+  });
+
+  it('leaves the URL alone when the panel closed again during the refresh', async () => {
+    const { unmount } = await openWhileRefreshing(true);
+    const entries = window.history.length;
+
+    await later(() => panel.open('2'));
+    await later(() => panel.close());
+    await landed();
+
+    expect(recordParam()).toBeNull();
+    expect(window.history.length).toBe(entries);
+
+    unmount();
+  });
+
+  it('leaves the URL of the next page alone when the view goes away first', async () => {
+    const { unmount } = await openWhileRefreshing();
+
+    await later(() => panel.open('2'));
+    window.history.replaceState(null, '', '/admin/collections/notes');
+    unmount();
+    await landed();
+
+    expect(recordParam()).toBeNull();
   });
 });

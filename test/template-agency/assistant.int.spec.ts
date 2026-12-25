@@ -23,7 +23,11 @@ type ID = number | string;
 
 type User = { id: ID; collection: 'users'; roles: string[]; email: string };
 
-const DAY = 24 * 60 * 60 * 1000;
+function daysFromToday(days: number): string {
+  const today = new Date();
+
+  return storedDay(dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)));
+}
 
 describe('agency template assistant', () => {
   let booted: BootedFrogBot;
@@ -104,14 +108,14 @@ describe('agency template assistant', () => {
       title: 'Fix the tracking map',
       project: freight,
       assignee: member,
-      dueDate: new Date(now - DAY).toISOString(),
+      dueDate: daysFromToday(-1),
     });
 
     const later = await create('tasks', {
       title: 'Plan phase two',
       project: freight,
       assignee: member,
-      dueDate: new Date(now + 30 * DAY).toISOString(),
+      dueDate: daysFromToday(30),
     });
 
     await create('tasks', { title: 'Write the brief', project: freight, assignee: member });
@@ -121,7 +125,7 @@ describe('agency template assistant', () => {
       project: freight,
       assignee: member,
       completed: true,
-      dueDate: new Date(now).toISOString(),
+      dueDate: daysFromToday(0),
     });
 
     const otherTask = await create('tasks', { title: 'Pick a palette', project: other });
@@ -133,11 +137,9 @@ describe('agency template assistant', () => {
       attendees: [member],
     });
 
-    const today = dayOf(new Date());
-
     await create('time-entries', {
       description: 'Map fixes',
-      date: storedDay(today),
+      date: daysFromToday(0),
       person: member,
       project: freight,
       duration: 7200,
@@ -145,7 +147,7 @@ describe('agency template assistant', () => {
 
     await create('time-entries', {
       description: 'Review',
-      date: storedDay(today),
+      date: daysFromToday(0),
       person: people.manager.id,
       project: freight,
       duration: 5400,
@@ -153,7 +155,7 @@ describe('agency template assistant', () => {
 
     await create('time-entries', {
       description: 'Internal sync',
-      date: storedDay(today),
+      date: daysFromToday(0),
       person: member,
       project: freight,
       duration: 1800,
@@ -564,7 +566,7 @@ describe('agency template assistant', () => {
         collection: 'time-entries',
         data: {
           description: 'Logo',
-          date: storedDay(dayOf(new Date())),
+          date: daysFromToday(0),
           person: people.member.id,
           project: rebrand.id,
           duration: 3600,
