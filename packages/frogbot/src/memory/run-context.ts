@@ -6,10 +6,12 @@ import { checkMemoryAccess, type MemoryOperationKind } from './access.js';
 import { memoryScopeWords, resolveMemoryScope } from './scopes.js';
 import type { MemoryCallArgs } from './types.js';
 
+const ownRun = Symbol('memory agent run');
+
 /** What a memory call from an agent run needs: who runs it, the agent and the chat. */
 export type MemoryRunSource = {
   req: FrogBotRequest;
-  agent: { slug: string; chatId?: number | string };
+  agent: { slug: string; chatId?: number | string; [ownRun]?: true };
   /** Whether a caller outside an agent run, such as MCP, skips `memory.access`. Defaults to `true`. */
   overrideAccess?: boolean;
 };
@@ -33,13 +35,10 @@ export type MemoryRun = {
 };
 
 const runs = new WeakMap<FrogBotRequest, Map<string, Promise<MemoryRun>>>();
-const agentRuns = new WeakSet<MemoryRunSource['agent']>();
 
-/** Marks `agent` as a `memory: true` agent's own run: its memory calls check only the `memory.access` rules the app defined. */
+/** Marks `agent` as a `memory: true` agent's own run: its memory calls check only the `memory.access` rules the app defined. A copy of `agent`, such as the one each tool call gets, keeps the mark. */
 export function markMemoryAgentRun<T extends MemoryRunSource['agent']>(agent: T): T {
-  agentRuns.add(agent);
-
-  return agent;
+  return { ...agent, [ownRun]: true };
 }
 
 async function loadChat({
@@ -72,7 +71,7 @@ async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
     );
   }
 
-  const own = agentRuns.has(source.agent);
+  const own = source.agent[ownRun] === true;
   const chat = await loadChat(source);
   const agent = own ? { slug: source.agent.slug } : undefined;
   const overrideAccess = own || source.overrideAccess !== false;
@@ -149,7 +148,7 @@ export function memoryRun(source: MemoryRunSource): Promise<MemoryRun> {
     source.agent.slug,
     source.agent.chatId ?? '',
     source.overrideAccess !== false,
-    agentRuns.has(source.agent),
+    source.agent[ownRun] === true,
   ].join('\u0000');
 
   let run = byAgent.get(key);
