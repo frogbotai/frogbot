@@ -28,10 +28,10 @@ export const resolveDiscussion = defineAction({
   input: z.object({ project, mergeRequestIid, discussionId, resolved: z.boolean().default(true) }),
   output: discussion,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(
       `${projectPath(input.project)}/merge_requests/${input.mergeRequestIid}/discussions/${input.discussionId}`,
       discussion,
-      { method: 'PUT', query: { resolved: input.resolved } },
+      { method: 'PUT', query: { resolved: input.resolved }, signal },
     ),
 });

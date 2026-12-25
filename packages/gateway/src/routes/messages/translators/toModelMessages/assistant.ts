@@ -1,11 +1,7 @@
-import type {
-  AssistantContent,
-  AssistantModelMessage,
-  TextPart,
-  ToolCallPart,
-} from '@ai-sdk/provider-utils';
+import type { AssistantContent, AssistantModelMessage } from '@ai-sdk/provider-utils';
 
 import type { GatewayLogger } from '../../../../observability/logger.js';
+import { cacheOptions } from '../../../../shared/cacheOptions.js';
 import type { AnthropicAssistantMessage } from '../types.js';
 
 /**
@@ -29,12 +25,12 @@ export function parseAssistantMessage(
   for (const block of msg.content) {
     switch (block.type) {
       case 'text': {
-        const part: TextPart = { type: 'text', text: block.text };
-        if (block.cache_control) {
-          part.providerOptions = { unknown: { cache_control: block.cache_control } };
-        }
+        parts.push({
+          type: 'text',
+          text: block.text,
+          providerOptions: cacheOptions(block.cache_control),
+        });
 
-        parts.push(part);
         break;
       }
 
@@ -61,18 +57,14 @@ export function parseAssistantMessage(
       }
 
       case 'tool_use': {
-        const part: ToolCallPart = {
+        parts.push({
           type: 'tool-call',
           toolCallId: block.id,
           toolName: block.name,
           input: block.input,
-        };
+          providerOptions: cacheOptions(block.cache_control),
+        });
 
-        if (block.cache_control) {
-          part.providerOptions = { unknown: { cache_control: block.cache_control } };
-        }
-
-        parts.push(part);
         break;
       }
 

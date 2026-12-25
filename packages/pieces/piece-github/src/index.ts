@@ -12,47 +12,9 @@ import { z } from 'zod';
 import { githubActionDefinitions } from './actions.js';
 import { createGithubClient, type GithubClient } from './client.js';
 import { githubAuth, githubOptions, githubScopes } from './config.js';
-import { githubQuestions } from './questions/index.js';
+import { githubQuestions } from './questions.js';
 import { githubTriggerDefinitions } from './triggers.js';
 import { parseGithubWebhook, verifyGithubWebhook } from './webhook.js';
-
-export const githubActions = [
-  'createIssue',
-  'getIssue',
-  'createIssueComment',
-  'lockIssue',
-  'unlockIssue',
-  'rawGraphqlQuery',
-  'createPullRequestReviewComment',
-  'createCommitComment',
-  'createDiscussionComment',
-  'addIssueLabels',
-  'createBranch',
-  'deleteBranch',
-  'updateIssue',
-  'findBranch',
-  'findIssue',
-  'findUser',
-  'createGist',
-  'customApiCall',
-];
-
-export const githubTriggers = [
-  'pullRequestActivity',
-  'starActivity',
-  'issueActivity',
-  'push',
-  'discussionActivity',
-  'discussionCommentActivity',
-  'branchCreated',
-  'collaboratorAdded',
-  'labelCreated',
-  'milestoneCreated',
-  'releaseCreated',
-  'commitCreated',
-  'reviewRequested',
-  'mentioned',
-];
 
 export const githubOAuth = {
   authorizationUrl: 'https://github.com/login/oauth/authorize',

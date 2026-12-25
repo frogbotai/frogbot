@@ -13,17 +13,6 @@ import { findFreeBusyPeriods, getEvent, listEvents } from './actions/read.js';
 import { createGoogleCalendarClient } from './client.js';
 import { googleCalendarAuth, googleCalendarScopes } from './config.js';
 
-export const googleCalendarActions = [
-  'addAttendees',
-  'createQuickEvent',
-  'createEvent',
-  'listEvents',
-  'updateEvent',
-  'deleteEvent',
-  'findFreeBusyPeriods',
-  'getEvent',
-  'customApiCall',
-] as const;
 export { googleCalendarScopes };
 
 export const createGoogleCalendar = definePiece({
@@ -43,10 +32,7 @@ export const createGoogleCalendar = definePiece({
       defaults: ['calendar.events', 'calendar.readonly'],
       required: googleOAuth.scopes.required,
     },
-    toAuth: ({ tokens }) => ({
-      accessToken: tokens.access_token ?? '',
-      refreshToken: tokens.refresh_token,
-    }),
+    toAuth: ({ tokens }) => ({ accessToken: tokens.access_token ?? '' }),
   },
   actions: [
     addAttendees,

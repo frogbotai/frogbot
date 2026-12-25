@@ -9,7 +9,7 @@ export const SSE_RESPONSE_HEADERS = {
   'x-accel-buffering': 'no',
 } as const;
 
-export type ToSseStreamOptions<TError = unknown> = {
+export type ToSseStreamOptions = {
   /**
    * Emit a terminal `data: [DONE]\n\n` after the inner stream closes.
    * OpenAI: `true` (their SSE clients wait for this marker).
@@ -28,7 +28,7 @@ export type ToSseStreamOptions<TError = unknown> = {
    * inner (upstream) stream throws mid-flight — the handler wants the
    * client to see a wire-format error, not a torn connection.
    */
-  toError?: (err: TError) => SseFrame[] | string;
+  toError?: (err: unknown) => SseFrame[];
 
   /**
    * Fired at every terminal point of the inner stream: normal close
@@ -39,10 +39,10 @@ export type ToSseStreamOptions<TError = unknown> = {
    * left once `streamText`'s own `onFinish`/`onError`/`onAbort` have all
    * had their chance to fire.
    */
-  onDone?: (outcome: ToSseStreamDoneOutcome) => void | Promise<void>;
+  onDone?: (outcome: StreamDoneOutcome) => void | Promise<void>;
 };
 
-export type ToSseStreamDoneOutcome =
+export type StreamDoneOutcome =
   { kind: 'done' } | { kind: 'error'; error: unknown } | { kind: 'cancel'; reason?: unknown };
 
 /**
@@ -50,9 +50,9 @@ export type ToSseStreamDoneOutcome =
  * handling. The inner stream is assumed to already be SSE-framed
  * (`data: ...\n\n` etc.) by the translator upstream.
  */
-export function toSseStream<TError = unknown>(
+export function toSseStream(
   inner: ReadableStream<string>,
-  opts: ToSseStreamOptions<TError>,
+  opts: ToSseStreamOptions,
 ): ReadableStream<string> {
   const heartbeatMs = opts.keepAliveMs ?? DEFAULT_HEARTBEAT_MS;
   const reader = inner.getReader();
@@ -98,9 +98,7 @@ export function toSseStream<TError = unknown>(
         stopHeartbeat();
         await opts.onDone?.({ kind: 'error', error: err });
         if (opts.toError) {
-          const mapped = opts.toError(err as TError);
-          const text = typeof mapped === 'string' ? mapped : mapped.map(serializeSseFrame).join('');
-          controller.enqueue(text);
+          controller.enqueue(opts.toError(err).map(serializeSseFrame).join(''));
           if (opts.appendDone) {
             controller.enqueue(serializeSseFrame({ kind: 'done' }));
           }

@@ -7,7 +7,6 @@ export type FalConfig = Omit<FalProviderSettings, 'apiKey' | 'fetch'> & {
 };
 
 export const falProvider = {
-  name: 'fal',
   credentials: [{ apiKey: 'FAL_API_KEY' }, { apiKey: 'FAL_KEY' }],
   envVars: ['FAL_API_KEY', 'FAL_KEY', 'FAL_BASE_URL'],
   fromEnv: (env) => {
@@ -20,4 +19,4 @@ export const falProvider = {
     };
   },
   build: (cfg) => createFal(cfg),
-} satisfies ProviderDefinition<'fal', FalConfig, FalProvider>;
+} satisfies ProviderDefinition<FalConfig, FalProvider>;

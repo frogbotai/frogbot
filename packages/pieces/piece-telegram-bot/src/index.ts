@@ -1,5 +1,5 @@
 import { createTelegramAdapter } from '@chat-adapter/telegram';
-import { definePiece, type PieceChannel, type PieceWebhook } from 'frogbot/pieces';
+import { definePiece, type PieceChannel } from 'frogbot/pieces';
 import type { z } from 'zod';
 
 import {
@@ -27,38 +27,7 @@ import { createTelegramBotClient, type TelegramBotClient } from './client.js';
 import { telegramBotAuth, telegramBotOptions } from './config.js';
 import { telegramQuestions } from './questions/index.js';
 import { newUpdate } from './triggers/newUpdate.js';
-import { parseTelegramWebhook, verifyTelegramWebhook } from './webhook.js';
-
-export const telegramBotActions = [
-  'sendTextMessage',
-  'sendMedia',
-  'sendDocument',
-  'sendAudio',
-  'sendLocation',
-  'sendMediaGroup',
-  'sendPoll',
-  'sendChatAction',
-  'editMessageText',
-  'deleteMessage',
-  'forwardMessage',
-  'pinMessage',
-  'unpinMessage',
-  'getChat',
-  'getChatMember',
-  'getFile',
-  'createInviteLink',
-  'answerCallbackQuery',
-  'customApiCall',
-] as const;
-export const telegramBotTriggers = ['newUpdate'] as const;
-export const telegramBotScopes = [] as const;
-
-const telegramBotWebhook = {
-  verify: verifyTelegramWebhook,
-  parse() {
-    return parseTelegramWebhook();
-  },
-} satisfies PieceWebhook<z.output<typeof telegramBotOptions>>;
+import { telegramWebhook } from './webhook.js';
 
 const telegramBotChannel = {
   adapter({ auth, options }) {
@@ -92,7 +61,7 @@ export const createTelegramBot = definePiece({
   auth: telegramBotAuth,
   options: telegramBotOptions,
   client: createTelegramBotClient,
-  webhook: telegramBotWebhook,
+  webhook: telegramWebhook,
   channel: telegramBotChannel,
   actions: [
     sendTextMessage,

@@ -34,7 +34,9 @@ export type CallScope = {
   via: CallCredentialVia;
 };
 
-type ModelFactories = Partial<Record<ModelMethod, (modelId: string) => object>>;
+type ModelFactories = Partial<Record<ModelMethod, (modelId: string) => object>> & {
+  countTokens?: TokenCounter;
+};
 
 type CallCredentialBinding = {
   credential: CallCredential;
@@ -273,19 +275,17 @@ export function withCallCredential(instance: AIProvider, scope: CallScope): AIPr
       lazyModel({ method, modelId, fallback: factory.call(instance, modelId), binding, scope });
   }
 
-  const countTokens = (instance as { countTokens?: TokenCounter }).countTokens;
+  const { countTokens } = instance;
 
-  if (typeof countTokens === 'function') {
-    (provider as { countTokens?: TokenCounter }).countTokens = async (args) => {
+  if (countTokens) {
+    provider.countTokens = async (args) => {
       const result = await binding.credential(scope.context, { via: scope.via });
 
       if (!result) return countTokens.call(instance, args);
 
-      const callProvider = (await callInstance(binding, result.settings)) as {
-        countTokens?: TokenCounter;
-      };
+      const callProvider = await callInstance(binding, result.settings);
 
-      if (typeof callProvider.countTokens !== 'function') {
+      if (!callProvider.countTokens) {
         throw new Error('The provider has no token counter for this credential.');
       }
 

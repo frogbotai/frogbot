@@ -1,18 +1,17 @@
 import { BlobReader, BlobWriter, getMimeType, ZipReader, ZipWriter } from '@zip.js/zip.js';
-import { quoted } from 'frogbot/pieces';
+import {
+  createPieceFile,
+  pieceFileId,
+  quoted,
+  type SavedPieceFile,
+  savedPieceFile,
+} from 'frogbot/pieces';
 import { lookup } from 'mime-types';
 import { z } from 'zod';
 
 import { encoding } from './config.js';
 import { defineAction } from './define.js';
-import { fileId, loadFile, savedFile, saveFile } from './files.js';
-
-const passwordOptions = z
-  .object({
-    password: z.string().min(1).meta({ label: 'Password' }),
-    encryptionMethod: z.enum(['zipcrypto', 'aes-256']).default('zipcrypto').optional(),
-  })
-  .optional();
+import { loadFile } from './files.js';
 
 const createFileInput = z.object({
   content: z.string().meta({ label: 'Content' }),
@@ -21,38 +20,42 @@ const createFileInput = z.object({
 });
 
 const readFileInput = z.object({
-  file: fileId.meta({ label: 'File' }),
+  file: pieceFileId.meta({ label: 'File' }),
   format: z.enum(['text', 'base64']).meta({ label: 'Output format' }),
 });
 
-const getFileNameInput = z.object({ file: fileId.meta({ label: 'File' }) });
+const getFileNameInput = z.object({ file: pieceFileId.meta({ label: 'File' }) });
 
 const checkFileTypeInput = z.object({
-  file: fileId.meta({ label: 'File to check' }),
+  file: pieceFileId.meta({ label: 'File to check' }),
   mimeType: z.string().min(1).meta({ label: 'MIME type' }),
 });
 
 const changeFileEncodingInput = z.object({
-  inputFile: fileId.meta({ label: 'Source file' }),
+  inputFile: pieceFileId.meta({ label: 'Source file' }),
   inputEncoding: encoding.meta({ label: 'Source encoding' }),
   outputFileName: z.string().min(1).meta({ label: 'Output file name' }),
   outputEncoding: encoding.meta({ label: 'Output encoding' }),
 });
 
 const zipFilesInput = z.object({
-  files: z.array(z.object({ file: fileId, filePath: z.string().min(1).optional() })).min(1),
+  files: z.array(z.object({ file: pieceFileId, filePath: z.string().min(1).optional() })).min(1),
   outputFileName: z.string().min(1).meta({ label: 'Name of zipped file' }),
-  usePassword: z.boolean().default(false).optional(),
-  passwordOptions,
+  password: z
+    .string()
+    .min(1)
+    .optional()
+    .meta({ label: 'Password', description: 'Encrypts the ZIP file.' }),
+  encryptionMethod: z.enum(['zipcrypto', 'aes-256']).default('zipcrypto').meta({
+    label: 'Encryption method',
+    description: 'Used with a password. AES-256 is safer; ZipCrypto opens in more apps.',
+  }),
 });
 
 const unzipFileInput = z.object({
-  file: fileId.meta({ label: 'ZIP file' }),
-  maxResults: z.number().int().nonnegative().default(0).optional(),
-  usePassword: z.boolean().default(false).optional(),
-  passwordOptions: passwordOptions.transform((value) =>
-    value ? { password: value.password } : undefined,
-  ),
+  file: pieceFileId.meta({ label: 'ZIP file' }),
+  maxResults: z.number().int().nonnegative().default(0),
+  password: z.string().min(1).optional().meta({ label: 'Password' }),
 });
 
 export const createFile = defineAction({
@@ -64,11 +67,14 @@ export const createFile = defineAction({
       : `created ${calls.length} files`,
   description: 'Create a file from content',
   input: createFileInput,
-  output: savedFile,
+  output: savedPieceFile,
   async run({ input, req, overrideAccess }) {
     const data = Buffer.from(input.content, input.encoding);
 
-    return saveFile({ req, overrideAccess, data, filename: input.fileName });
+    return createPieceFile(req, 'Files Helper', {
+      overrideAccess,
+      file: { data, name: input.fileName, mimeType: lookup(input.fileName) || undefined },
+    });
   },
 });
 
@@ -139,13 +145,20 @@ export const changeFileEncoding = defineAction({
       : `changed the encoding of ${calls.length} files`,
   description: 'Change the encoding of a file',
   input: changeFileEncodingInput,
-  output: savedFile,
+  output: savedPieceFile,
   async run({ input, req, overrideAccess }) {
     const file = await loadFile({ req, overrideAccess, id: input.inputFile });
     const decoded = file.data.toString(input.inputEncoding);
     const data = Buffer.from(decoded, input.outputEncoding);
 
-    return saveFile({ req, overrideAccess, data, filename: input.outputFileName });
+    return createPieceFile(req, 'Files Helper', {
+      overrideAccess,
+      file: {
+        data,
+        name: input.outputFileName,
+        mimeType: lookup(input.outputFileName) || undefined,
+      },
+    });
   },
 });
 
@@ -162,20 +175,16 @@ export const zipFiles = defineAction({
       : `created ${calls.length} ZIP files`,
   description: 'Create a compressed ZIP file from one or more files',
   input: zipFilesInput,
-  output: savedFile,
+  output: savedPieceFile,
   async run({ input, req, overrideAccess }) {
     const writer = new BlobWriter('application/zip');
     const zip = new ZipWriter(writer);
-    const options: { password?: string; zipCrypto?: boolean; encryptionStrength?: 3 } = {};
+    const encryption =
+      input.encryptionMethod === 'aes-256'
+        ? { encryptionStrength: 3 as const }
+        : { zipCrypto: true };
 
-    if (input.usePassword) {
-      if (!input.passwordOptions?.password) throw new Error('A password is required.');
-
-      options.password = input.passwordOptions.password;
-
-      if (input.passwordOptions.encryptionMethod === 'aes-256') options.encryptionStrength = 3;
-      else options.zipCrypto = true;
-    }
+    const options = input.password ? { password: input.password, ...encryption } : {};
 
     try {
       for (const item of input.files) {
@@ -194,12 +203,9 @@ export const zipFiles = defineAction({
 
     const data = Buffer.from(await (await writer.getData()).arrayBuffer());
 
-    return saveFile({
-      req,
+    return createPieceFile(req, 'Files Helper', {
       overrideAccess,
-      data,
-      filename: input.outputFileName,
-      mimeType: 'application/zip',
+      file: { data, name: input.outputFileName, mimeType: 'application/zip' },
     });
   },
 });
@@ -211,40 +217,32 @@ export const unzipFile = defineAction({
     calls.length === 1 ? 'unzipped a file' : `unzipped ${calls.length} files`,
   description: 'Extract files from a compressed ZIP file',
   input: unzipFileInput,
-  output: z.array(z.object({ file: savedFile, filePath: z.string() })),
+  output: z.array(z.object({ file: savedPieceFile, filePath: z.string() })),
   async run({ input, req, overrideAccess }) {
     const file = await loadFile({ req, overrideAccess, id: input.file });
     const reader = new ZipReader(new BlobReader(new Blob([file.data])));
 
     try {
       const entries = await reader.getEntries();
-      const maxResults = input.maxResults ?? 0;
 
-      if (maxResults !== 0 && entries.length > maxResults) {
+      if (input.maxResults !== 0 && entries.length > input.maxResults) {
         throw new Error(`Zip file contains more entries than allowed: ${entries.length}`);
       }
 
-      if (input.usePassword && !input.passwordOptions?.password) {
-        throw new Error('A password is required.');
-      }
-
-      const results: { file: z.output<typeof savedFile>; filePath: string }[] = [];
+      const results: { file: SavedPieceFile; filePath: string }[] = [];
 
       for (const entry of entries) {
         if (entry.directory) continue;
 
         const blob = await entry.getData(new BlobWriter(getMimeType(entry.filename)), {
-          password: input.usePassword ? input.passwordOptions?.password : undefined,
+          password: input.password,
         });
 
         const data = Buffer.from(await blob.arrayBuffer());
         const filename = entry.filename.split('/').pop() || entry.filename;
-        const saved = await saveFile({
-          req,
+        const saved = await createPieceFile(req, 'Files Helper', {
           overrideAccess,
-          data,
-          filename,
-          mimeType: getMimeType(entry.filename),
+          file: { data, name: filename, mimeType: getMimeType(entry.filename) },
         });
 
         results.push({ file: saved, filePath: entry.filename });

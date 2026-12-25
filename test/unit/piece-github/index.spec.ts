@@ -20,12 +20,11 @@ import {
   createIssue,
 } from '../../../packages/pieces/piece-github/src/actions.js';
 import { createGithubClient } from '../../../packages/pieces/piece-github/src/client.js';
+import { findBranch } from '../../../packages/pieces/piece-github/src/find.js';
 import {
   createGithub,
-  githubActions,
   githubOAuth,
   githubScopes,
-  githubTriggers,
 } from '../../../packages/pieces/piece-github/src/index.js';
 import {
   branchCreated,
@@ -85,6 +84,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('github', () => {
   it('passes native channel conformance with recorded GitHub deliveries', async () => {
+    const { actions, triggers = [] } = pieceFactoryDefinition(createGithub);
     const body = JSON.stringify({
       action: 'created',
       comment: {
@@ -111,8 +111,8 @@ describe('github', () => {
           botUsername: 'frogbot[bot]',
           botUserId: 99,
         },
-        actions: githubActions.map((slug) => ({ slug, input: {}, expect: { error: /./ } })),
-        triggers: githubTriggers.map((slug) => ({ slug, type: 'webhook' as const })),
+        actions: actions.map(({ slug }) => ({ slug, input: {}, expect: { error: /./ } })),
+        triggers: triggers.map(({ slug }) => ({ slug, type: 'webhook' as const })),
         oauth: true,
         channel: {
           adapter: { name: 'github' },
@@ -180,12 +180,9 @@ describe('github', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('exposes every action and trigger and maps stored OAuth tokens', () => {
-    const github = createGithub({ auth });
+  it('requests its default scopes and maps stored OAuth tokens', () => {
     const definition = pieceFactoryDefinition(createGithub);
 
-    expect(Object.keys(github).filter((key) => githubActions.includes(key))).toEqual(githubActions);
-    expect(Object.keys(github.triggers)).toEqual(githubTriggers);
     expect(definition.oauth).toMatchObject({
       authorizationUrl: 'https://github.com/login/oauth/authorize',
       tokenUrl: 'https://github.com/login/oauth/access_token',
@@ -313,6 +310,7 @@ describe('github', () => {
     const result = await createIssue.run({
       client,
       input,
+      instanceSlug: 'github',
       options: {},
       overrideAccess: false,
       req: request(),
@@ -332,7 +330,14 @@ describe('github', () => {
     vi.mocked(fetch).mockResolvedValueOnce(json({ id: 'wrong', number: 7, title: 'Bug' }));
 
     await expect(
-      createIssue.run({ client, input, options: {}, overrideAccess: false, req: request() }),
+      createIssue.run({
+        client,
+        input,
+        instanceSlug: 'github',
+        options: {},
+        overrideAccess: false,
+        req: request(),
+      }),
     ).rejects.toThrow();
   });
 
@@ -368,12 +373,63 @@ describe('github', () => {
       newBranchName: 'feature',
     });
 
-    await createBranch.run({ client, input, options: {}, overrideAccess: false, req: request() });
+    await createBranch.run({
+      client,
+      input,
+      instanceSlug: 'github',
+      options: {},
+      overrideAccess: false,
+      req: request(),
+    });
 
     expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({
       ref: 'refs/heads/feature',
       sha: 'source-sha',
     });
+  });
+
+  it('answers a missing branch with found: false and rejects any other failure', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json({ message: 'Branch not found' }, 404))
+      .mockResolvedValueOnce(json({ message: 'Server error' }, 500));
+
+    vi.stubGlobal('fetch', fetch);
+
+    const args = {
+      client: createGithubClient({ auth }),
+      input: { repository: { owner: 'org', repo: 'repo' }, branch: 'gone' },
+      options: {},
+      overrideAccess: false,
+      instanceSlug: 'github',
+      req: request(),
+    };
+
+    await expect(findBranch.run(args)).resolves.toEqual({ found: false, result: {} });
+    await expect(findBranch.run(args)).rejects.toThrow('GitHub request failed (500)');
+    expect(new URL(String(fetch.mock.calls[0][0])).pathname).toBe('/repos/org/repo/branches/gone');
+  });
+
+  it('stops the GitHub request when the run stops', async () => {
+    const fetch = vi.fn((_url: URL, init: RequestInit) => {
+      init.signal?.throwIfAborted();
+
+      return Promise.resolve(json({}));
+    });
+
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(
+      findBranch.run({
+        client: createGithubClient({ auth }),
+        input: { repository: { owner: 'org', repo: 'repo' }, branch: 'main' },
+        options: {},
+        overrideAccess: false,
+        instanceSlug: 'github',
+        req: request(),
+        signal: AbortSignal.abort(new Error('run stopped')),
+      }),
+    ).rejects.toThrow('run stopped');
   });
 
   it('resolves a discussion number to its node ID before creating a comment', async () => {
@@ -408,6 +464,7 @@ describe('github', () => {
     await createDiscussionComment.run({
       client: createGithubClient({ auth }),
       input,
+      instanceSlug: 'github',
       options: {},
       overrideAccess: false,
       req: request(),

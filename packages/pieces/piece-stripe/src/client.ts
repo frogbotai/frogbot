@@ -46,17 +46,6 @@ export function createStripeClient({ auth }: { auth: StripeAuth }) {
     method: 'DELETE' | 'GET' | 'POST' = 'GET',
     values: Record<string, unknown> = {},
   ): Promise<StripeResponse> {
-    const response = await requestResponse(path, method, values);
-
-    return response.body;
-  }
-
-  async function requestResponse(
-    path: string,
-    method: 'DELETE' | 'GET' | 'POST' = 'GET',
-    values: Record<string, unknown> = {},
-    redirect?: RequestRedirect,
-  ) {
     const url = new URL(path.replace(/^\//, ''), `${baseUrl}/`);
 
     checkOrigin(url);
@@ -72,14 +61,7 @@ export function createStripeClient({ auth }: { auth: StripeAuth }) {
         ...(method !== 'GET' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
       },
       ...(method !== 'GET' ? { body: params } : {}),
-      redirect,
     });
-
-    if (redirect === 'manual' && response.status >= 300 && response.status < 400) {
-      throw new Error(
-        `Stripe API redirected (${response.status}) to ${response.headers.get('location')}.`,
-      );
-    }
 
     const data = (await response.json()) as StripeResponse;
 
@@ -90,11 +72,7 @@ export function createStripeClient({ auth }: { auth: StripeAuth }) {
       throw new Error(`Stripe request failed (${response.status}): ${message}`);
     }
 
-    return {
-      status: response.status,
-      headers: Object.fromEntries(response.headers),
-      body: data,
-    };
+    return data;
   }
 
   return {

@@ -2,7 +2,6 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import type { CacheProvider } from '@node-saml/node-saml';
 import type { FrogBotRequest, KV } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
 
 import { samlError } from './errors.js';
 
@@ -36,7 +35,7 @@ export type SamlURLs = {
 
 /** This instance's URLs, read from the app's config at request time. */
 export function samlURLs(req: FrogBotRequest, collection: string, slug: string): SamlURLs {
-  const { config } = toPayloadRequest(req).payload;
+  const { config } = req.frogbot;
   const origin = new URL(config.serverURL).origin;
   const api = config.routes.api.replace(/\/+$/, '');
   const base = `${api}/${encodeURIComponent(collection)}/saml/${encodeURIComponent(slug)}`;

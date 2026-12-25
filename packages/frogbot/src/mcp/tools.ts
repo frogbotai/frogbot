@@ -32,6 +32,8 @@ export type ResolvedMCPTools = {
   tools: ToolSet;
   /** Each tool's `approval` from its server's `tools` map, by prefixed name. */
   approvals: Map<string, ToolApprovalOption>;
+  /** The prefixed names of the tools whose waiting card shows in the composer's place. */
+  composer: Set<string>;
 };
 
 /** Lists each server's tools for one run. A server that fails is left out with a warning. */
@@ -73,6 +75,7 @@ export async function resolveMCPTools({
 
   const tools: ToolSet = {};
   const approvals = new Map<string, ToolApprovalOption>();
+  const composer = new Set<string>();
 
   for (const { server, tools: listed, failed } of catalogs) {
     const execution = server.timeout?.execution ?? DEFAULT_EXECUTION_TIMEOUT;
@@ -101,10 +104,10 @@ export async function resolveMCPTools({
         continue;
       }
 
-      const approval = (Object.hasOwn(options, toolName) ? options[toolName] : options['*'])
-        ?.approval;
+      const entry = Object.hasOwn(options, toolName) ? options[toolName] : options['*'];
 
-      if (approval !== undefined) approvals.set(name, approval);
+      if (entry?.approval !== undefined) approvals.set(name, entry.approval);
+      if (entry?.position === 'composer') composer.add(name);
 
       const execute = tool.execute!;
 
@@ -123,7 +126,7 @@ export async function resolveMCPTools({
     }
   }
 
-  return { tools, approvals };
+  return { tools, approvals, composer };
 }
 
 async function listAll(

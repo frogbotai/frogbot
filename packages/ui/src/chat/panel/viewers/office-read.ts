@@ -1,6 +1,6 @@
 import mammoth from 'mammoth';
 
-import { type ExcelLimits, readWorkbook } from './excel-read.js';
+import { type ExcelLimits, type ExcelSheet, readWorkbook } from './excel-read.js';
 import { canonicalZip, type DeferredEntry, OfficeZipError, readZipParts } from './office-zip.js';
 import { MEDIA_PART, PRESENTATION_PART } from './pptx-parts.js';
 
@@ -11,11 +11,11 @@ export type OfficeRequest =
   | { kind: 'word'; buffer: ArrayBuffer };
 
 /** Why an Office file couldn't be read. */
-export type OfficeFailure = { error: 'invalid' | 'too-large' };
+export type OfficeFailure = { error: OfficeZipError['reason'] };
 
 /** What the Office worker posts back for each kind. */
 export type OfficeResult =
-  | Awaited<ReturnType<typeof readWorkbook>>
+  | { sheets: ExcelSheet[] }
   | { files: Record<string, Uint8Array>; media: Record<string, DeferredEntry> }
   | { html: string }
   | OfficeFailure;

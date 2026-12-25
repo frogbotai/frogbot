@@ -11,11 +11,6 @@ export const brandPagerDutyIcon: IconNode = [
   ],
 ];
 
-const BrandPagerDutyIcon = createLucideIcon(
-  'BrandPagerDutyIcon',
-  brandPagerDutyIcon,
-  0,
-  '0 0 24 24',
-);
+const BrandPagerDutyIcon = createLucideIcon('BrandPagerDutyIcon', brandPagerDutyIcon, 0);
 
 export default BrandPagerDutyIcon;

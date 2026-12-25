@@ -7,7 +7,7 @@ import { createCredentialEncryption } from '../../../../packages/frogbot/src/con
 import { FrogBot } from '../../../../packages/frogbot/src/frogbot.js';
 import { registerFrogBotInstance } from '../../../../packages/frogbot/src/instanceRegistry.js';
 import { definePiece } from '../../../../packages/frogbot/src/pieces/definePiece.js';
-import { isEmailPiece, pieceEmailAdapter } from '../../../../packages/frogbot/src/pieces/email.js';
+import { pieceEmailAdapter } from '../../../../packages/frogbot/src/pieces/email.js';
 import type { PieceEmail } from '../../../../packages/frogbot/src/pieces/types.js';
 
 function runtime(payload = {} as Payload) {
@@ -61,7 +61,6 @@ describe('piece email adapter', () => {
   it.each([undefined, null, false, '', 42, () => ({}), { slug: 'fake', email: { send() {} } }])(
     'rejects non-piece values: %s',
     (value) => {
-      expect(isEmailPiece(value)).toBe(false);
       expect(() => pieceEmailAdapter(value)).toThrow('email must be a piece that implements email');
     },
   );
@@ -69,7 +68,6 @@ describe('piece email adapter', () => {
   it('rejects a real piece without an email capability', () => {
     const piece = definePiece({ slug: 'quickbooks', label: 'QuickBooks', actions: [] })();
 
-    expect(isEmailPiece(piece)).toBe(false);
     expect(() => pieceEmailAdapter(piece)).toThrow("Piece 'quickbooks' does not implement email");
   });
 
@@ -106,7 +104,6 @@ describe('piece email adapter', () => {
     const payload = {} as Payload;
     const adapter = pieceEmailAdapter(piece)({ payload });
 
-    expect(isEmailPiece(piece)).toBe(true);
     expect(piece).not.toHaveProperty('email');
     expect(client).not.toHaveBeenCalled();
     expect(adapter).toMatchObject({
