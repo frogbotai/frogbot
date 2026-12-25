@@ -4,7 +4,6 @@ import type {
   FrogBotRequest,
   Where,
 } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
 
 import { queueWakes } from '../agents/queue.js';
 import { notifyPeople } from '../people.js';
@@ -19,12 +18,8 @@ type Doc = Record<string, unknown> & { id: Id };
 /** Set in `context` by the plugin's own writes, so they index nothing. */
 export const MENTIONS_WRITE = 'mentionsWrite';
 
-function localeOf(req: FrogBotRequest): null | string {
-  const payloadReq = toPayloadRequest(req);
-
-  if (!payloadReq.payload.config.localization) return null;
-
-  return typeof payloadReq.locale === 'string' ? payloadReq.locale : null;
+function localeOf(config: MentionsConfig, req: FrogBotRequest): null | string {
+  return config.localized && typeof req.locale === 'string' ? req.locale : null;
 }
 
 /** Where the rich text of `doc`, saved in `collection`, links: the record, or for a comment the record it's on. */
@@ -44,8 +39,9 @@ export function originOf(
   if (typeof target !== 'string' || !config.sources.includes(target)) return null;
   if (typeof documentId !== 'string' && typeof documentId !== 'number') return null;
 
-  const payload = toPayloadRequest(req).payload;
-  const idType = payload.collections[target]?.customIDType ?? payload.db.defaultIDType;
+  const { collections, db } = req.frogbot;
+  const idField = collections[target]?.config.flattenedFields.find(({ name }) => name === 'id');
+  const idType = idField?.type ?? db.defaultIDType;
   const value = idType === 'number' ? Number(documentId) : String(documentId);
 
   return { comment: doc.id, source: { relationTo: target, value } };
@@ -87,8 +83,8 @@ async function savedValues(args: {
 
   if (collection === config.commentsSlug && bodyField) {
     source = { [bodyField]: doc.body ?? doc[bodyField] };
-  } else if (localeOf(req) !== null || keys.some((key) => !(key in doc))) {
-    const locale = localeOf(req);
+  } else if (localeOf(config, req) !== null || keys.some((key) => !(key in doc))) {
+    const locale = localeOf(config, req);
 
     source = await req.frogbot.findByID({
       collection,
@@ -138,8 +134,8 @@ export function indexMentions(config: MentionsConfig): CollectionAfterChangeHook
 
     if (!origin) return doc;
 
-    const locale = localeOf(req);
-    const blocks = toPayloadRequest(req).payload.config.blocks;
+    const locale = localeOf(config, req);
+    const blocks = req.frogbot.config.blocks;
     const written = await savedValues({
       collection: collection.slug,
       config,

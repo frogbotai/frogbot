@@ -6,11 +6,10 @@ export type Doc = Record<string, unknown> & { id: number | string };
 
 export type AvatarSetting = 'default' | 'gravatar' | { Component: unknown } | undefined;
 
-/** The parts of the Payload instance the comments components read. */
-export type CommentsPayload = {
+/** The parts of `req.frogbot` the comments components read. */
+export type CommentsFrogBot = {
   collections: Record<string, { config: { admin?: { useAsTitle?: string } } } | undefined>;
-  config: { admin?: { avatar?: AvatarSetting }; custom?: Record<string, unknown> };
-  importMap?: unknown;
+  config: { custom?: Record<string, unknown> };
   find: (args: {
     collection: string;
     depth: number;
@@ -30,9 +29,19 @@ export type CommentsPayload = {
   }) => Promise<Doc | null>;
 };
 
-/** The request the comments components read with: the Payload instance and the signed-in user. */
+/**
+ * The admin's avatar setting and import map, which `req.frogbot` doesn't carry yet (#1333). Only
+ * `RecordComments` reads them, to render a custom `admin.avatar` component.
+ */
+export type CommentsAvatars = {
+  config: { admin?: { avatar?: AvatarSetting } };
+  importMap?: unknown;
+};
+
+/** The request the comments components read with: `req.frogbot` and the signed-in user. */
 export type CommentsRequest = {
-  payload: CommentsPayload;
+  frogbot: CommentsFrogBot;
+  payload?: CommentsAvatars;
   user?: ({ id: number | string } & Record<string, unknown>) | null;
 };
 
@@ -50,20 +59,20 @@ export async function commentsTarget({
   id: number | string;
   req: CommentsRequest;
 }): Promise<{ options: CommentsConfig; schemaPath: string; target: CommentsTarget } | null> {
-  const { payload, user } = req;
-  const options = payload.config.custom?.[commentsCustomKey] as CommentsConfig | undefined;
+  const { frogbot, user } = req;
+  const options = frogbot.config.custom?.[commentsCustomKey] as CommentsConfig | undefined;
   const bodyField = options?.bodies[collection];
 
   if (!user || !options || !bodyField) return null;
 
-  const record = await payload
+  const record = await frogbot
     .findByID({ collection, depth: 0, disableErrors: true, id, overrideAccess: false, req })
     .catch(() => null);
 
   if (!record) return null;
 
   const since = typeof record.createdAt === 'string' ? record.createdAt : undefined;
-  const titleField = payload.collections[options.userSlug]?.config.admin?.useAsTitle;
+  const titleField = frogbot.collections[options.userSlug]?.config.admin?.useAsTitle;
 
   return {
     options,

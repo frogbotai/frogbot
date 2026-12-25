@@ -13,6 +13,8 @@ export type MentionsPluginOptions = {
 export type MentionsConfig = {
   /** The comments collection, when plugin-comments is installed: its mentions link the commented record. */
   commentsSlug?: string;
+  /** Whether the app has `localization`, so rich text can differ by locale. */
+  localized: boolean;
   slug: string;
   /** Collections whose rich text is indexed. */
   sources: string[];

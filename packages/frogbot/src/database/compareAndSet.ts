@@ -6,6 +6,7 @@ import type { DatabaseAdapter, FlattenedField, PayloadRequest, Where } from 'pay
 import toSnakeCase from 'to-snake-case';
 
 import type { DocID } from '../collections/config/types.js';
+import { toPayloadDatabase } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { assertDrizzleAdapter } from './guards.js';
 
@@ -177,7 +178,7 @@ async function updateSQLite({
 }
 
 export function getDatabase(req: FrogBotRequest | PayloadRequest): DatabaseAdapter {
-  return 'frogbot' in req ? req.frogbot.db : req.payload.db;
+  return 'frogbot' in req ? toPayloadDatabase(req.frogbot.db) : req.payload.db;
 }
 
 export async function sessionDatabase(

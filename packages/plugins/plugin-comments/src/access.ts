@@ -1,18 +1,16 @@
-import type { Access, FrogBotRequest, Where } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
+import { type Access, executeAccess, type FrogBotRequest, type Where } from 'frogbot';
 
 type Targets = readonly string[];
 
 async function readableWhere(req: FrogBotRequest, slug: string): Promise<null | Where> {
-  const payloadReq = toPayloadRequest(req);
-  const collection = payloadReq.payload.collections[slug];
+  const collection = req.frogbot.collections[slug];
 
   if (!collection) return null;
 
-  const read = collection.config.access.read;
-  const result = read
-    ? await read({ req: payloadReq, slug } as Parameters<typeof read>[0])
-    : Boolean(req.user);
+  const result = await executeAccess(
+    { disableErrors: true, req, slug },
+    collection.config.access.read,
+  );
 
   if (result === true) return { collection: { equals: slug } };
   if (!result) return null;

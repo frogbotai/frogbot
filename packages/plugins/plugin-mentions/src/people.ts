@@ -1,5 +1,4 @@
 import type { FrogBotRequest } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
 
 import type { FreshMention, Origin } from './indexing/sync.js';
 
@@ -66,10 +65,8 @@ export async function notifyPeople(args: {
   sourceDoc: Doc;
 }): Promise<void> {
   const { fresh, origin, req, sourceDoc } = args;
-  const payload = toPayloadRequest(req).payload;
-  const notifications = (payload.config.custom as Record<string, unknown> | undefined)?.[
-    NOTIFICATIONS_KEY
-  ] as Notifications | undefined;
+  const { collections, config } = req.frogbot;
+  const notifications = config.custom[NOTIFICATIONS_KEY] as Notifications | undefined;
 
   if (!notifications?.notify) return;
 
@@ -95,15 +92,15 @@ export async function notifyPeople(args: {
     where: { id: { in: people } },
   });
 
-  const users = payload.collections[userSlug]?.config;
-  const source = payload.collections[origin.source.relationTo]?.config;
+  const users = collections[userSlug]?.config;
+  const source = collections[origin.source.relationTo]?.config;
   const userTitle = users?.admin?.useAsTitle;
   const nameOf = (person: Doc | undefined) =>
     text(userTitle && person?.[userTitle]) ?? text(person?.email) ?? 'Someone';
 
   const sourceTitle = text(source?.admin?.useAsTitle && sourceDoc[source.admin.useAsTitle]);
   const singular = labelOf(source?.labels?.singular, origin.source.relationTo).toLowerCase();
-  const admin = payload.config.routes.admin;
+  const admin = config.routes.admin;
   const link = `${admin === '/' ? '' : admin}/collections/${origin.source.relationTo}/${String(origin.source.value)}`;
   const byId = new Map((docs as Doc[]).map((person) => [String(person.id), person]));
   const unreached: string[] = [];

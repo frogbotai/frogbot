@@ -200,6 +200,8 @@ export type {
   ArtifactKind,
   ArtifactKindInstructions,
 } from './artifacts/types.js';
+export type { ExecuteAccessProps } from './auth/executeAccess.js';
+export { executeAccess } from './auth/executeAccess.js';
 export type { FirstUser, FirstUserArgs } from './auth/firstUser.js';
 export { firstUser } from './auth/firstUser.js';
 export type { CompleteSignInArgs } from './auth/signIn/complete.js';
@@ -260,6 +262,9 @@ export type {
   PanelComponentProps,
   RecordPanelComponents,
   RecordPanelConfig,
+  SanitizedAuthConfig,
+  SanitizedCollectionAdminConfig,
+  SanitizedCollectionConfig,
 } from './collections/config/types.js';
 export type {
   BulkResult,
@@ -310,9 +315,14 @@ export type {
   CollectionMeHook,
   CollectionRefreshHook,
 } from './collections/config/types.js';
+export type {
+  EntityInputSchema,
+  GetCollectionInputSchemaProps,
+} from './collections/getCollectionInputSchema.js';
+export { getCollectionInputSchema } from './collections/getCollectionInputSchema.js';
 export { buildConfig } from './config/build.js';
 export { GROUP_BY_FIELD_TYPES, LIST_DEFAULT_LIMIT } from './config/collectionViews.js';
-export type { FrogBotSanitizedConfig } from './config/sanitized.js';
+export type { FrogBotSanitizedConfig, SanitizedRoutes } from './config/sanitized.js';
 export type {
   AfterErrorHook,
   CLICommand,
@@ -361,6 +371,7 @@ export type {
   SearchReadinessArgs,
   SyncSchema,
 } from './database/types.js';
+export type { Database } from './database/types.js';
 export { definePlugin } from './definePlugin.js';
 export type { Endpoint, Handler } from './endpoints/types.js';
 export { problemResponse, withUnknownRouteProblem } from './errors/afterError.js';
@@ -421,6 +432,13 @@ export type {
   Field,
   FieldHook,
   FieldHookArgs,
+  FlattenedArrayField,
+  FlattenedBlock,
+  FlattenedBlocksField,
+  FlattenedField,
+  FlattenedGroupField,
+  FlattenedJoinField,
+  FlattenedTabAsField,
   GroupField,
   JoinField,
   JSONField,
@@ -475,6 +493,8 @@ export {
   tabHasName,
   valueIsValueWithRelation,
 } from './fields/config/types.js';
+export type { TraverseFieldsCallback, TraverseFieldsProps } from './fields/traverseFields.js';
+export { traverseFields } from './fields/traverseFields.js';
 export type { InitOptions, Logger } from './frogbot.js';
 export type { FrogBot as FrogBotInstance } from './frogbot.js';
 export { FrogBot } from './frogbot.js';
@@ -614,18 +634,22 @@ export type { FilePointer, FilePointerRole } from './uploads/pointer.js';
 export { formatPointer, looksLikePointer, parsePointer } from './uploads/pointer.js';
 export type { PointerFile, ReadPointerProps } from './uploads/readPointer.js';
 export { readPointer } from './uploads/readPointer.js';
+export type { ReadStoredBytesProps } from './uploads/storedFile.js';
+export { readStoredBytes } from './uploads/storedFile.js';
 export type {
   StorageAdapter,
   StorageAdapterCollections,
   UploadConfig,
   UploadHandler,
 } from './uploads/types.js';
+export type { SanitizedUploadConfig } from './uploads/types.js';
 export { chunkGenerator } from './utilities/chunkGenerator.js';
 export {
   addDataAndFileToRequest,
   addLocalesToRequestFromData,
   headersWithCors,
 } from './utilities/request.js';
+export { commitTransaction, initTransaction, killTransaction } from './utilities/transactions.js';
 export type {
   CountVersionsArgs,
   FindVersionByIDArgs,
@@ -650,7 +674,6 @@ export type {
   KVAdapter,
   KVAdapterResult,
   KVStoreValue,
-  SanitizedCollectionConfig,
   SendEmailOptions,
 } from 'payload';
 export type {
@@ -661,4 +684,5 @@ export type {
   TransformDataWithSelect,
   Where,
 } from 'payload';
-export { APIError } from 'payload';
+export { APIError, Forbidden, isolateObjectProperty, ValidationError } from 'payload';
+export { formatAdminURL, parseCookies } from 'payload/shared';
