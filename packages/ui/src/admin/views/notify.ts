@@ -17,6 +17,11 @@ export const TOAST_DURATION = {
 /** A translation function, such as Payload's `i18n.t`. */
 export type Translate = (key: string, vars?: Record<string, unknown>) => string;
 
+/** The admin's translate function, which also takes FrogBot's `frogbot:` keys. */
+export function useTranslate(): Translate {
+  return useTranslation().i18n.t as Translate;
+}
+
 type PayloadErrorBody = {
   errors?: { data?: { errors?: { message?: string }[] }; message?: string; name?: string }[];
 };
@@ -154,7 +159,7 @@ export function dismissToast(id: string): void {
 
 /** `Notify` in the admin's language. */
 export function useNotify(): Notify {
-  const { i18n } = useTranslation();
+  const t = useTranslate();
 
-  return useMemo(() => createNotify(i18n.t as Translate), [i18n]);
+  return useMemo(() => createNotify(t), [t]);
 }

@@ -2,9 +2,7 @@ import {
   type AuthenticatedUser,
   AuthenticationError,
   checkLoginPermission,
-  commitTransaction,
   getFieldsToSign,
-  initTransaction,
   jwtSign,
   resetLoginAttempts,
   UnverifiedEmail,
@@ -16,9 +14,8 @@ import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import {
   hasSessionTransaction,
-  requireSessionTransaction,
+  inSessionTransaction,
   revokeIssuedSession,
-  rollbackSessionTransaction,
   withSessionOperation,
 } from './operation.js';
 import { signInStrategyName } from './signIn/strategy.js';
@@ -53,41 +50,22 @@ export async function issueSession({
   let writeAttempted = false;
   let subjectId = userId;
 
-  const writeSessions = async ({
-    sessions,
-    signal,
-  }: {
-    sessions: unknown;
-    signal: AbortSignal;
-  }) => {
-    signal.throwIfAborted();
-    const shouldCommit = await initTransaction(dbReq);
-    try {
-      await requireSessionTransaction(dbReq);
-      signal.throwIfAborted();
-      writeAttempted = true;
-      const result = await payload.db.updateOne({
-        id: subjectId,
-        collection: collectionSlug,
-        data: { sessions, updatedAt: null },
-        req: dbReq,
-        returning: false,
-      });
+  const writeSessions = ({ sessions, signal }: { sessions: unknown; signal: AbortSignal }) =>
+    inSessionTransaction({
+      req: dbReq,
+      signal,
+      work: async () => {
+        writeAttempted = true;
 
-      signal.throwIfAborted();
-      if (shouldCommit) await commitTransaction(dbReq);
-
-      return result;
-    } catch (error) {
-      try {
-        if (shouldCommit) await rollbackSessionTransaction(dbReq);
-      } catch (cleanupError) {
-        throw new AggregateError([error, cleanupError], 'Session write rollback failed.');
-      }
-
-      throw error;
-    }
-  };
+        return payload.db.updateOne({
+          id: subjectId,
+          collection: collectionSlug,
+          data: { sessions, updatedAt: null },
+          req: dbReq,
+          returning: false,
+        });
+      },
+    });
 
   const revoke = async (signal: AbortSignal) => {
     signal.throwIfAborted();
@@ -186,13 +164,8 @@ export async function issueSession({
         signal.throwIfAborted();
       }
 
-      const fieldsToSign = getFieldsToSign({ collectionConfig, email, user, sid });
-      fieldsToSign.id = subjectId;
-      fieldsToSign.collection = collectionSlug;
-      if (sid) fieldsToSign.sid = sid;
-      else delete fieldsToSign.sid;
       const { token, exp } = await jwtSign({
-        fieldsToSign,
+        fieldsToSign: getFieldsToSign({ collectionConfig, email, user, sid }),
         secret: payload.secret,
         tokenExpiration: auth.tokenExpiration,
       });

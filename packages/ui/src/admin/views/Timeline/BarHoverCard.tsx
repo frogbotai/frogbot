@@ -1,26 +1,20 @@
 'use client';
 
+import './TimelineView.css';
+
 import { getTranslation } from '@payloadcms/translations';
 import { useConfig, useTranslation } from '@payloadcms/ui';
 import type { ClientField, Column } from 'payload';
 
 import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
+import { text } from '../../../lib/text.js';
 import { getItemEnds, type TimelineDateOnly } from '../../../timeline/core.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
+import { isEmptyValue } from '../../fields/kind.js';
 import { useUserAvatar } from '../../utilities/useUserAvatar.js';
 import { getPath } from '../cells.js';
 import type { TimelineRow } from './TimelineView.client.js';
-
-function isEmpty(value: unknown): boolean {
-  return (
-    value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)
-  );
-}
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
 
 /**
  * A bar's date range as a person reads it: `Mon, Dec 7 – Fri, Dec 11 · 5 days`, one date for a
@@ -128,7 +122,7 @@ export function BarHoverCard({
   title: string;
 }) {
   const { i18n } = useTranslation();
-  const facts = columns.filter(({ accessor }) => !isEmpty(getPath(row, accessor)));
+  const facts = columns.filter(({ accessor }) => !isEmptyValue(getPath(row, accessor)));
 
   return (
     <div className="collection-timeline__card">

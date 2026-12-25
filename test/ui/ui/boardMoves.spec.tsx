@@ -80,8 +80,15 @@ vi.mock('../../../packages/ui/src/admin/views/Board/useBoardRecords.js', () => (
       fetchColumn: () => Promise.resolve(),
       isEmpty: false,
       refetchColumns: () => Promise.resolve(),
+      removeRow: (id: Row['id']) => setRows((current) => current.filter((row) => row.id !== id)),
       rows,
       setRows,
+      upsertRow: (doc: Row) =>
+        setRows((current) =>
+          current.some((row) => row.id === doc.id)
+            ? current.map((row) => (row.id === doc.id ? doc : row))
+            : [...current, doc],
+        ),
     };
   },
 }));
@@ -118,7 +125,7 @@ vi.mock('../../../packages/ui/src/admin/views/states/ViewStates.js', () => ({
   ViewError: () => null,
 }));
 
-vi.mock('../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ create: () => undefined }),
   useRecordPanelEvents: (listener: (event: Record<string, unknown>) => void) => {
     state.onPanelEvent = listener;
@@ -201,13 +208,12 @@ function renderBoard() {
   return render(
     <BoardViewClient
       canCreate={false}
-      canDelete
-      canTrash={false}
       canToggleDone={false}
       canUpdate
       collectionSlug="tasks"
       columnState={{ collapsed: [], hidden: [] }}
       columns={statusColumns}
+      deleteMode="permanent"
       groupBy="status"
       inlineAdd={{ groupRequired: false, inline: false, required: [] }}
       limit={20}

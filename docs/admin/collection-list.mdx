@@ -100,7 +100,7 @@ A new record takes its values in this order, later wins:
 3. The group's value, which wins over a filter on the same field. A row added under **No value** leaves the field empty, without its default.
 4. The typed title.
 
-A required field still empty after that, and not hidden by its `admin.condition` on the new record, shows in the add row as a picker, such as **Choose project**, with the same menu its cell uses. A required field that can't edit in a row (blocks, arrays, uploads, rich text) sends Enter to the create form with the title kept. Each save offers **Undo**, which deletes the record. A failed save keeps the row with its error, **Retry** and **Discard**.
+A required field still empty after that, and not hidden by its `admin.condition` on the new record, shows in the add row as a picker, such as **Choose project**, with the same menu its cell uses. A required field that can't edit in a row (blocks, arrays, uploads, rich text, and dates with only a month, only a time or a timezone) sends Enter to the create form with the title kept. Each save offers **Undo**, which deletes the record. A failed save keeps the row with its error, **Retry** and **Discard**.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |

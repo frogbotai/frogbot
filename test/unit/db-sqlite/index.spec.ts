@@ -4,7 +4,7 @@ import { sql, sqliteAdapter } from '../../../packages/db-sqlite/src/index';
 import { sqliteAggregateAdapter } from '../../../packages/frogbot/src/exports/aggregate.js';
 import { sqliteSearchAdapter } from '../../../packages/frogbot/src/exports/search.js';
 
-vi.mock('frogbot/jobs', () => import('../../../packages/frogbot/src/exports/jobs.js'));
+vi.mock('frogbot/internal', () => import('../../../packages/frogbot/src/exports/internal.js'));
 vi.mock('frogbot/aggregate', () => import('../../../packages/frogbot/src/exports/aggregate.js'));
 vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
 

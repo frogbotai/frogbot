@@ -70,17 +70,15 @@ export async function InboxView(props: AdminViewServerProps) {
 
   const [page, unread] = slug
     ? await Promise.all([
-        payload
-          .find({
-            collection: slug,
-            depth: 0,
-            limit,
-            overrideAccess: false,
-            req,
-            sort: '-createdAt',
-            where: filter === 'unread' ? { and: [mine, unreadOnly] } : mine,
-          })
-          .catch(() => ({ docs: [], hasNextPage: false })),
+        payload.find({
+          collection: slug,
+          depth: 0,
+          limit,
+          overrideAccess: false,
+          req,
+          sort: '-createdAt',
+          where: filter === 'unread' ? { and: [mine, unreadOnly] } : mine,
+        }),
         payload
           .count({
             collection: slug,
@@ -88,8 +86,7 @@ export async function InboxView(props: AdminViewServerProps) {
             req,
             where: { and: [mine, unreadOnly] },
           })
-          .then((result) => result.totalDocs)
-          .catch(() => 0),
+          .then((result) => result.totalDocs),
       ])
     : [{ docs: [], hasNextPage: false }, 0];
 

@@ -1,6 +1,7 @@
 import type { Field, FrogBotRequest } from 'frogbot';
 import { describe, expect, it } from 'vitest';
 
+import { checkForm } from '../../../packages/plugins/plugin-forms/src/checkForm.js';
 import {
   expiryChoices,
   linksListPath,
@@ -15,7 +16,6 @@ import {
   resolveLinkLimits,
 } from '../../../packages/plugins/plugin-forms/src/links/token.js';
 import {
-  checkForm,
   collectFields,
   type FormTarget,
 } from '../../../packages/plugins/plugin-forms/src/questions.js';

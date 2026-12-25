@@ -71,7 +71,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('timeline drop from the tray (308)', () => {
+describe('timeline drop from the tray', () => {
   it('a drag over a band shows the mode’s create length there and reports the dates', () => {
     const onDropTarget = vi.fn();
     const { container } = renderTimeline({ dropping: { x: 175, y: 160 }, onDropTarget });
@@ -133,7 +133,7 @@ describe('timeline drop from the tray (308)', () => {
   });
 });
 
-describe('unscheduled tray (116, 308)', () => {
+describe('unscheduled tray', () => {
   const rows: Row[] = [
     ...Array.from({ length: 6 }, (_, index) => ({
       band: 'web',
@@ -238,7 +238,7 @@ function DragProbe({ onDrop }: { onDrop: (drag: unknown) => void }) {
   );
 }
 
-describe('tray drag (116 rule 4, 308 rule 4)', () => {
+describe('tray drag', () => {
   it('a mouse drag past 4px drops with the pointer; Escape cancels', () => {
     const onDrop = vi.fn();
 

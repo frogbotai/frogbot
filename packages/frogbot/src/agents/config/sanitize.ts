@@ -14,6 +14,7 @@ import { buildSkillTools } from '../../skills/tools.js';
 import { sanitizeToolList } from '../../tools/config/sanitize.js';
 import type { AnyTool } from '../../tools/types.js';
 import { isRecord } from '../../utilities/isRecord.js';
+import { isURLSafeSlug } from '../../utilities/isURLSafeSlug.js';
 import { toAskTarget } from '../askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
 import { assertAgentCallSettings } from '../callSettings.js';
@@ -138,7 +139,7 @@ function sanitizeAgentList({
       throw new Error('[frogbot] Every agent must have a `slug`.');
     }
 
-    if (agent.slug !== agent.slug.trim() || encodeURIComponent(agent.slug) !== agent.slug) {
+    if (!isURLSafeSlug(agent.slug)) {
       throw new Error(`[frogbot] Agent slug '${agent.slug}' is not URL-safe.`);
     }
 
@@ -441,10 +442,7 @@ function sanitizeAgentList({
           );
         }
 
-        if (
-          trigger.slug !== trigger.slug.trim() ||
-          encodeURIComponent(trigger.slug) !== trigger.slug
-        ) {
+        if (!isURLSafeSlug(trigger.slug)) {
           throw new Error(
             `[frogbot] Trigger slug '${trigger.slug}' in agent '${agent.slug}' is not URL-safe.`,
           );

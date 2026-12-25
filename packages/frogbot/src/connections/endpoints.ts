@@ -6,65 +6,14 @@ import { pieceInstanceDefinition } from '../pieces/definePiece.js';
 import { isPieceSignIn } from '../pieces/oauth.js';
 import type { PieceInstance } from '../pieces/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import {
-  consumeOAuthState,
-  createOAuthState,
-  exchangeOAuthCode,
-  isOAuthError,
-} from './oauth/index.js';
+import { oauthCallbackURL, routePrefix } from './oauth/callbackUrl.js';
+import { isOAuthError } from './oauth/error.js';
 import { saveOAuthConnection } from './oauth/save.js';
-import { safeReturnTo } from './oauth/state.js';
+import { consumeOAuthState, createOAuthState, requireReturnTo } from './oauth/state.js';
+import { exchangeOAuthCode } from './oauth/tokens.js';
+import { requireUser, routeParam } from './request.js';
 import { connectionEntry } from './store.js';
 import type { ConnectionHolder, SanitizedConnectionsConfig } from './types.js';
-
-async function routeURLs({
-  req,
-  slug,
-  piece,
-}: {
-  req: FrogBotRequest;
-  slug: string;
-  piece: string;
-}) {
-  const config = await req.frogbot.config._internal.payloadConfig;
-  let server: URL;
-  try {
-    server = new URL(config.serverURL || new URL(req.url!).origin);
-  } catch (cause) {
-    throw frogbotError('oauth.configuration', { cause });
-  }
-
-  if (
-    !['http:', 'https:'].includes(server.protocol) ||
-    server.username ||
-    server.password ||
-    server.search ||
-    server.hash
-  ) {
-    throw frogbotError('oauth.configuration');
-  }
-
-  const path = (prefix: string, suffix: string) => {
-    if (prefix && (!prefix.startsWith('/') || /[\\\p{Cc}?#]/u.test(prefix))) {
-      throw frogbotError('oauth.configuration');
-    }
-
-    const value = `${prefix.replace(/\/+$/, '')}/${suffix}`;
-    if (value.startsWith('//')) throw frogbotError('oauth.configuration');
-
-    return value;
-  };
-
-  return {
-    callbackUrl: new URL(
-      path(config.routes.api, `${encodeURIComponent(slug)}/${encodeURIComponent(piece)}/callback`),
-      server.origin,
-    ).href,
-    returnTo: path(config.routes.admin, 'settings/connections'),
-    cookiePrefix: config.cookiePrefix,
-    config,
-  };
-}
 
 export function buildConnectionOAuthEndpoints({
   connections,
@@ -74,11 +23,6 @@ export function buildConnectionOAuthEndpoints({
   userSlug: string;
 }): Endpoint[] {
   if (!connections.enabled) return [];
-  const param = (req: FrogBotRequest, name: string) => {
-    const value = req.routeParams?.[name];
-
-    return typeof value === 'string' && value ? value : undefined;
-  };
 
   const oauthEntry = (app: string | undefined, slug: string | undefined) => {
     const entry =
@@ -139,19 +83,24 @@ export function buildConnectionOAuthEndpoints({
     (slot: boolean): Endpoint['handler'] =>
     async (req) => {
       const headers = new Headers({ 'cache-control': 'no-store' });
-      const app = slot ? param(req, 'app') : undefined;
-      const entry = slot && !app ? undefined : oauthEntry(app, param(req, 'piece'));
+      const app = slot ? routeParam(req, 'app') : undefined;
+      const entry = slot && !app ? undefined : oauthEntry(app, routeParam(req, 'piece'));
       if (!entry) throw notFound(headers);
-      if (!req.user) throw frogbotError('auth.unauthenticated', { headers });
-      if (req.user.collection !== userSlug) {
-        throw frogbotError('auth.forbidden', { detail: 'Access denied.', headers });
-      }
+      const user = requireUser({ req, userSlug, headers });
 
       try {
-        const urls = await routeURLs({ req, slug: connections.slug!, piece: entry.piece.piece });
+        const config = await req.frogbot.config._internal.payloadConfig;
+        const callbackUrl = oauthCallbackURL({
+          config,
+          req,
+          path: [connections.slug!, entry.piece.piece],
+        });
+
         const params = new URL(req.url!).searchParams;
         if (params.getAll('returnTo').length > 1) throw frogbotError('oauth.state');
-        const returnTo = params.get('returnTo') ?? urls.returnTo;
+        const returnTo =
+          params.get('returnTo') ?? `${routePrefix(config.routes.admin)}/settings/connections`;
+
         const recipe = pieceInstanceDefinition(entry.piece).oauth;
         if (params.getAll('reconnect').length > 1) throw frogbotError('oauth.state');
         if (app !== undefined && params.has('reconnect')) throw frogbotError('oauth.state');
@@ -169,12 +118,10 @@ export function buildConnectionOAuthEndpoints({
         if (isPieceSignIn(recipe)) {
           const origin = new URL(req.url!).origin;
           const holder: ConnectionHolder =
-            app === undefined
-              ? { owner: { id: req.user.id, collection: req.user.collection } }
-              : { app };
+            app === undefined ? { owner: { id: user.id, collection: userSlug } } : { app };
 
           const piece = entry.piece;
-          const absolute = new URL(safeReturnTo(returnTo, origin), origin).href;
+          const absolute = new URL(requireReturnTo(returnTo, origin), origin).href;
           let location: string;
 
           try {
@@ -200,8 +147,8 @@ export function buildConnectionOAuthEndpoints({
           flow: 'link',
           app,
           collection: userSlug,
-          callbackUrl: urls.callbackUrl,
-          cookiePrefix: urls.cookiePrefix,
+          callbackUrl,
+          cookiePrefix: config.cookiePrefix,
           returnTo,
           reconnect,
           req,
@@ -223,7 +170,7 @@ export function buildConnectionOAuthEndpoints({
       path: '/:piece/callback',
       handler: async (req) => {
         const headers = new Headers({ 'cache-control': 'no-store' });
-        const slug = param(req, 'piece');
+        const slug = routeParam(req, 'piece');
         const candidates = [undefined, ...Object.keys(connections.apps)].flatMap((app) => {
           const entry = oauthEntry(app, slug);
 
@@ -238,11 +185,8 @@ export function buildConnectionOAuthEndpoints({
         let piece = candidates[0].entry.piece;
 
         try {
-          const { callbackUrl, cookiePrefix, config } = await routeURLs({
-            req,
-            slug: connections.slug!,
-            piece: slug!,
-          });
+          const config = await req.frogbot.config._internal.payloadConfig;
+          const callbackUrl = oauthCallbackURL({ config, req, path: [connections.slug!, slug!] });
 
           if (params.getAll('state').length !== 1) throw frogbotError('oauth.state');
 
@@ -262,7 +206,7 @@ export function buildConnectionOAuthEndpoints({
                   app,
                   collection: userSlug,
                   callbackUrl,
-                  cookiePrefix,
+                  cookiePrefix: config.cookiePrefix,
                   req,
                 })),
               };

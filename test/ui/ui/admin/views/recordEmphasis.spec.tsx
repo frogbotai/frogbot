@@ -15,14 +15,16 @@ const percent = (css: string, token: string) =>
   Number(new RegExp(`${token}:\\s*color-mix\\([^,]+,[^)]*?\\)\\s*(\\d+)%`).exec(css)?.[1]);
 
 describe('record panel property labels', () => {
-  const panel = read('views/panel/RecordPanel.css');
   const label = rule(
-    panel,
+    read('views/panel/RecordPanelProperties.css'),
     '.fb-record-panel-properties__row .checkbox-input__wrap > .field-label',
   );
 
   it('reads a step brighter than an empty value, from roles only', () => {
-    const empty = rule(panel, '.fb-panel-menu-property__placeholder');
+    const empty = rule(
+      read('views/panel/PanelMenuProperty.css'),
+      '.fb-panel-menu-property__placeholder',
+    );
 
     expect(empty).toMatch(/color:\s*var\(--color-text-secondary\)/);
     expect(label).toMatch(

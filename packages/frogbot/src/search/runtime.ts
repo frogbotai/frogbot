@@ -34,16 +34,6 @@ export function assertSearchCapability({
 
   if (capability === 'supported') return;
 
-  if (!capability || typeof capability !== 'object' || !capability.unsupported) {
-    throw searchUnavailable({
-      collection,
-      index: index.name,
-      mode,
-      reason: 'not-implemented',
-      detail: 'The adapter did not declare this mode.',
-    });
-  }
-
   throw searchUnavailable({
     collection,
     index: index.name,

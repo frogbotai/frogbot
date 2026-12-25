@@ -1,33 +1,18 @@
 import { getTranslation } from '@payloadcms/translations';
 import type { ClientField } from 'payload';
 
-import { findCardField } from '../cards/blocks/cardFields.js';
+import { fieldLabel } from '../../fields/fieldLabel.js';
+import { mergePaths, setPath } from '../cells.js';
+import { parseSort } from '../controls/sort.js';
+import { resolveFieldAtPath, resolveSortField } from '../fieldPath.js';
 import { pinnedValues } from '../groups/keys.js';
-import { describeBoardSort, parseSort } from './data.js';
+import type { InlineAddPick } from '../inlineAdd/InlineAddPicker.client.js';
+import { describeBoardSort } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
 
 const SYSTEM = new Set(['createdAt', 'id', 'updatedAt']);
 
-/** One nested object from flat dot-path values: `{ 'meta.owner': 1 }` becomes `{ meta: { owner: 1 } }`. */
-export function nestValues(values: Record<string, unknown>): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-
-  for (const [path, value] of Object.entries(values)) {
-    const keys = path.split('.');
-    let node = result;
-
-    for (const key of keys.slice(0, -1)) {
-      const next = node[key];
-
-      node[key] = next && typeof next === 'object' ? next : {};
-      node = node[key] as Record<string, unknown>;
-    }
-
-    node[keys.at(-1) ?? path] = value;
-  }
-
-  return result;
-}
+type I18n = Parameters<typeof getTranslation>[1];
 
 /**
  * A new card's document: the filter's pinned values, then the picked ones, then the column's
@@ -35,25 +20,27 @@ export function nestValues(values: Record<string, unknown>): Record<string, unkn
  */
 export function newCardData({
   groupBy,
+  picks,
   pinned,
   title,
   titleField,
   value,
-  values,
 }: {
   groupBy: string;
+  picks: Record<string, InlineAddPick>;
   pinned: Record<string, unknown>;
   title?: string;
   titleField: string;
   value: unknown;
-  values: Record<string, unknown>;
 }): Record<string, unknown> {
-  return nestValues({
+  const byPath = {
     ...pinned,
-    ...values,
+    ...Object.fromEntries(Object.entries(picks).map(([path, pick]) => [path, pick.value])),
     [groupBy]: value ?? null,
     ...(title === undefined ? {} : { [titleField]: title }),
-  });
+  };
+
+  return mergePaths(...Object.entries(byPath).map(([path, item]) => setPath(path, item)));
 }
 
 /**
@@ -68,7 +55,7 @@ export function pinnedCardValues(
   const pinned: Record<string, unknown> = Object.assign({}, ...filters.map(pinnedValues));
 
   for (const [path, value] of Object.entries(pinned)) {
-    const field = findCardField(fields, path);
+    const field = resolveFieldAtPath(fields, path)?.field;
 
     if (!field || SYSTEM.has(path)) delete pinned[path];
     else if (field.type === 'relationship' && typeof value === 'string' && /^\d+$/.test(value)) {
@@ -95,9 +82,12 @@ export function planNewCard(
   };
 }
 
-/** Whether a picked value counts as set. */
-export function isSet(value: unknown): boolean {
-  return value !== undefined && value !== null && value !== '';
+/** What a card says when it is saved without a required field: "Choose a project", "Add a code". */
+export function missingFieldText(field: ClientField, path: string, i18n: I18n): string {
+  const label = fieldLabel(field, path, i18n).toLowerCase();
+  const verb = ['radio', 'relationship', 'select'].includes(field.type) ? 'Choose' : 'Add';
+
+  return `${verb} ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label}`;
 }
 
 /**
@@ -107,21 +97,15 @@ export function isSet(value: unknown): boolean {
 export function groupLabels(
   fields: ClientField[],
   groupBy: string,
-  i18n: Parameters<typeof getTranslation>[1],
+  i18n: I18n,
 ): { groupLabel: string; noValueLabel: string } {
-  const field = findCardField(fields, groupBy);
-  const label = (value: unknown, fallback: string) => {
-    const text = value ? getTranslation(value as string, i18n) : undefined;
-
-    return typeof text === 'string' && text ? text : fallback;
-  };
+  const field = resolveFieldAtPath(fields, groupBy)?.field;
+  const placeholder =
+    field?.admin && 'placeholder' in field.admin ? (field.admin.placeholder as string) : undefined;
 
   return {
-    groupLabel: label(field && 'label' in field ? field.label : undefined, groupBy),
-    noValueLabel: label(
-      field?.admin && 'placeholder' in field.admin ? field.admin.placeholder : undefined,
-      'Uncategorized',
-    ),
+    groupLabel: fieldLabel(field, groupBy, i18n),
+    noValueLabel: placeholder ? getTranslation(placeholder, i18n) : 'Uncategorized',
   };
 }
 
@@ -129,15 +113,9 @@ export function groupLabels(
 export function boardSortLabel(
   fields: ClientField[],
   sort: string | string[] | undefined,
-  i18n: Parameters<typeof getTranslation>[1],
+  i18n: I18n,
 ): string | undefined {
-  return describeBoardSort(parseSort(sort), (path) => {
-    const field = findCardField(fields, path);
-    const label =
-      field && 'label' in field && field.label
-        ? getTranslation(field.label as string, i18n)
-        : undefined;
-
-    return typeof label === 'string' && label ? label : path;
-  });
+  return describeBoardSort(parseSort(sort), (path) =>
+    fieldLabel(resolveSortField(fields, path), path, i18n),
+  );
 }

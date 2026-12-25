@@ -20,9 +20,10 @@ import { isFrogBotError } from '../../errors/FrogBotError.js';
 import type { CompactionInput } from '../../memory/agent.js';
 import type { MemoryCompactionTurn } from '../../memory/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import { toAgentModelMessages } from '../../uploads/toAgentModelMessages.js';
-import { toModelInput } from '../../uploads/toModelInput.js';
 import type { ToolFileCache } from '../../uploads/toolFiles.js';
+import { SENT_MESSAGES } from '../collections/messages.js';
+import { toAgentModelMessages } from '../modelInput/toAgentModelMessages.js';
+import { toModelInput } from '../modelInput/toModelInput.js';
 import { messagesConfig, type TurnMessageDocument } from '../turn/messages.js';
 import { compactionCeiling } from './ceiling.js';
 import { checkpointMessage } from './checkpoint.js';
@@ -31,7 +32,7 @@ import type { CompactionPartData } from './history.js';
 import { beforeLatestCompaction, compactedHistory, replayHistory } from './history.js';
 import { isOverflowError } from './overflow.js';
 import type { CompactedHistory } from './split.js';
-import { lastIndex, splitHistory } from './split.js';
+import { splitHistory } from './split.js';
 import type { CompactionEvent } from './stream.js';
 import { summarize } from './summarize.js';
 import { contextWindow } from './window.js';
@@ -444,7 +445,7 @@ async function estimate({
   }
 
   const message = run.history.messages[index];
-  const lastStep = lastIndex(message.parts, (part) => part.type === 'step-start');
+  const lastStep = message.parts.findLastIndex(({ type }) => type === 'step-start');
 
   return (
     tokens +
@@ -463,7 +464,7 @@ async function newestMeasuredReply(run: CompactionRun): Promise<TurnMessageDocum
       and: [
         { chat: { equals: run.chatId } },
         { role: { equals: 'assistant' } },
-        { status: { not_equals: 'queued' } },
+        SENT_MESSAGES,
         { 'usage.lastStepInputTokens': { exists: true } },
       ],
     },

@@ -2,17 +2,20 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { buildArgs, sourceTag, splitVariables } from '../app.js';
-import { cloudIssues, cloudUsage, readCloudFlags, stringFlag, warnIdleJobs } from '../cloud.js';
+import { buildArgs, parseTargetArgs, sourceTag, splitVariables } from '../app.js';
+import { cloudFlags, cloudIssues, cloudOptions, cloudUsage, warnIdleJobs } from '../cloud.js';
 import { checkLogin, findTool } from '../preflight.js';
 import type { DeployContext, DeployTarget, PreflightIssue } from '../types.js';
 
-const options = { project: { type: 'string' } } as const;
+const options = { ...cloudOptions, project: { type: 'string' } } as const;
 
-const usage = '[--project <id>]';
+const usage = cloudUsage('[--project <id>]');
 
-const flagsOf = (context: DeployContext) =>
-  readCloudFlags(context, { target: 'gcp', usage, options });
+function flagsOf(context: DeployContext) {
+  const values = parseTargetArgs(context, { target: 'gcp', usage, options });
+
+  return { ...cloudFlags(context, values), project: values.project };
+}
 
 const repository = 'frogbot';
 
@@ -30,8 +33,8 @@ async function configValue(context: DeployContext, key: string): Promise<string 
   return code === 0 && value && value !== '(unset)' ? value : undefined;
 }
 
-async function readProject(context: DeployContext): Promise<string | undefined> {
-  return stringFlag(flagsOf(context).values, 'project') ?? (await configValue(context, 'project'));
+async function readProject(context: DeployContext, project?: string): Promise<string | undefined> {
+  return project ?? (await configValue(context, 'project'));
 }
 
 /** The Secret Manager id for one of the app's variables: `<service>-<name>`, lowercase. */
@@ -146,18 +149,17 @@ async function storeSecrets(
 /** `frogbot deploy gcp`: Cloud Build into Artifact Registry, keys in Secret Manager, one Cloud Run instance. */
 export const gcpTarget: DeployTarget = {
   describe: 'Deploy to your Google Cloud Run with your gcloud login (built by Cloud Build)',
-  usage: cloudUsage(usage),
+  usage,
   preflight: async (context) => {
-    flagsOf(context);
-
+    const { project } = flagsOf(context);
     const issues: PreflightIssue[] = cloudIssues(context, '@frogbotai/storage-gcs');
-    const { command, issue } = await findTool(
+    const { issue } = await findTool(
       context.io,
       ['gcloud'],
       'Install the Google Cloud CLI: https://cloud.google.com/sdk/docs/install',
     );
 
-    if (!command) return issue ? [issue, ...issues] : issues;
+    if (issue) return [issue, ...issues];
 
     const login = await checkLogin(
       context.io,
@@ -168,7 +170,7 @@ export const gcpTarget: DeployTarget = {
 
     if (login) return [login, ...issues];
 
-    if (!(await readProject(context))) {
+    if (!(await readProject(context, project))) {
       issues.unshift({
         code: 'NO_PROJECT',
         message: 'No Google Cloud project.',
@@ -179,9 +181,10 @@ export const gcpTarget: DeployTarget = {
     return issues;
   },
   run: async (context) => {
-    const { region: flagRegion, service, minInstances } = flagsOf(context);
-    const project = (await readProject(context)) ?? '';
-    const region = flagRegion ?? (await configValue(context, 'run/region')) ?? 'us-central1';
+    const flags = flagsOf(context);
+    const { service, minInstances } = flags;
+    const project = (await readProject(context, flags.project)) ?? '';
+    const region = flags.region ?? (await configValue(context, 'run/region')) ?? 'us-central1';
     const scoped = ['--project', project, '--quiet'];
 
     await context.run('gcloud', ['services', 'enable', ...apis, ...scoped]);

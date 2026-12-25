@@ -2,7 +2,6 @@
 
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef } from 'react';
 
-import { CLOSED } from './panelNavigation.js';
 import type {
   RecordPanelCellEditSlot,
   RecordPanelContextValue,
@@ -32,6 +31,30 @@ export type RecordScope = {
 };
 
 export const RecordScopeContext = createContext<RecordScope | undefined>(undefined);
+
+const noop = () => undefined;
+
+const CLOSED: RecordPanelContextValue = {
+  back: noop,
+  close: noop,
+  collectionSlug: '',
+  create: noop,
+  embedded: false,
+  enabled: false,
+  expand: noop,
+  guard: (action) => action(),
+  lastNav: 'switch',
+  notify: noop,
+  open: noop,
+  recordParam: String,
+  reload: noop,
+  reset: noop,
+  setForm: noop,
+  settings: false,
+  state: { mode: 'closed' },
+  subscribe: () => noop,
+  switchTo: noop,
+};
 
 /**
  * The record panel of the collection view around the caller: `open`, `create`, `close`,

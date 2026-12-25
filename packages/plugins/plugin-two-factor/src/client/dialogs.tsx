@@ -94,6 +94,25 @@ function SavedCodes({ codes, onClose }: { codes: string[]; onClose: () => void }
   );
 }
 
+function useTwoFactorPost() {
+  const [error, setError] = useState<string>();
+  const [loading, setLoading] = useState(false);
+
+  async function post<T>(url: string, body?: Record<string, unknown>): Promise<T | undefined> {
+    setLoading(true);
+    setError(undefined);
+
+    const result = await postTwoFactor<T>(url, body);
+
+    setLoading(false);
+    if (result.ok) return result.data;
+
+    setError(result.error);
+  }
+
+  return { post, loading, error, clearError: () => setError(undefined) };
+}
+
 /** Turns two-factor sign-in on: scan the QR code or enter the key, confirm a code, save the recovery codes. `onEnabled` runs when the codes are closed. */
 export function EnableDialog({
   base,
@@ -108,17 +127,10 @@ export function EnableDialog({
   const [setup, setSetup] = useState<Setup>();
   const [code, setCode] = useState('');
   const [codes, setCodes] = useState<string[]>();
-  const [error, setError] = useState<string>();
-  const [loading, setLoading] = useState(false);
+  const { post, loading, error } = useTwoFactorPost();
 
   async function start() {
-    setLoading(true);
-
-    const result = await postTwoFactor<Setup>(`${base}/enable/start`);
-
-    setLoading(false);
-    if (result.ok) setSetup(result.data);
-    else setError(result.error);
+    setSetup(await post<Setup>(`${base}/enable/start`));
   }
 
   function changeOpen(next: boolean) {
@@ -126,7 +138,6 @@ export function EnableDialog({
       setSetup(undefined);
       setCode('');
       setCodes(undefined);
-      setError(undefined);
       void start();
     } else if (codes) {
       onEnabled();
@@ -138,19 +149,9 @@ export function EnableDialog({
   async function confirm() {
     if (loading || !code.trim()) return;
 
-    setLoading(true);
-    setError(undefined);
+    const data = await post<Codes>(`${base}/enable`, { code });
 
-    const result = await postTwoFactor<Codes>(`${base}/enable`, { code });
-
-    setLoading(false);
-    if (!result.ok) {
-      setError(result.error);
-
-      return;
-    }
-
-    setCodes(result.data.recoveryCodes);
+    if (data) setCodes(data.recoveryCodes);
   }
 
   return (
@@ -227,14 +228,13 @@ export function CodeDialog({
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [codes, setCodes] = useState<string[]>();
-  const [error, setError] = useState<string>();
-  const [loading, setLoading] = useState(false);
+  const { post, loading, error, clearError } = useTwoFactorPost();
 
   function changeOpen(next: boolean) {
     if (next) {
       setCode('');
       setCodes(undefined);
-      setError(undefined);
+      clearError();
     }
 
     setOpen(next);
@@ -243,20 +243,11 @@ export function CodeDialog({
   async function submit() {
     if (loading || !code.trim()) return;
 
-    setLoading(true);
-    setError(undefined);
+    const data = await post<Partial<Codes> & { message: string }>(url, { code });
+    if (!data) return;
 
-    const result = await postTwoFactor<Partial<Codes> & { message: string }>(url, { code });
-
-    setLoading(false);
-    if (!result.ok) {
-      setError(result.error);
-
-      return;
-    }
-
-    onDone(result.data.message);
-    if (result.data.recoveryCodes) setCodes(result.data.recoveryCodes);
+    onDone(data.message);
+    if (data.recoveryCodes) setCodes(data.recoveryCodes);
     else changeOpen(false);
   }
 
@@ -308,28 +299,18 @@ export function ResetDialog({
   onReset: (message: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string>();
-  const [loading, setLoading] = useState(false);
+  const { post, loading, error, clearError } = useTwoFactorPost();
 
   async function reset() {
-    setLoading(true);
-    setError(undefined);
-
-    const result = await postTwoFactor<{ message: string }>(`${base}/reset`, { id: userId });
-
-    setLoading(false);
-    if (!result.ok) {
-      setError(result.error);
-
-      return;
-    }
+    const data = await post<{ message: string }>(`${base}/reset`, { id: userId });
+    if (!data) return;
 
     setOpen(false);
-    onReset(result.data.message);
+    onReset(data.message);
   }
 
   function changeOpen(next: boolean) {
-    if (next) setError(undefined);
+    if (next) clearError();
 
     setOpen(next);
   }

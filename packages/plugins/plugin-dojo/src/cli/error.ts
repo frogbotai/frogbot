@@ -180,11 +180,11 @@ export async function reportStop(io: StopIO, error: unknown): Promise<number> {
 
   if (!io.json) throw error;
 
-  const { formatCliError } = await import('frogbot/internal');
-  const text = formatCliError(error);
+  const { cliErrorMessage } = await import('frogbot/internal');
+  const message = cliErrorMessage(error);
 
-  io.stderr.write(`${text}\n`);
-  result({ code: 'UNEXPECTED_ERROR', error: text.replace(/^\[frogbot\] /, '') });
+  io.stderr.write(`[frogbot] ${message}\n`);
+  result({ code: 'UNEXPECTED_ERROR', error: message });
 
   return 1;
 }

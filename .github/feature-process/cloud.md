@@ -206,6 +206,7 @@ The cloud container has Docker, but `dockerd` isn't running at the start. `CLAUD
 - Take them with Playwright on the running app or page, before the change (from `main`) and after. When the full app can't run in the cloud (no database, for example), screenshot the closest real render you can, and say in the PR what it is.
 - Host them on the `claude/pr-assets` branch of the repo that owns the PR: an orphan branch, never merged, with each PNG at `<pr-branch>/<name>.png`. In a scratch clone (not this checkout), fetch the branch and add your files on top of what it holds; never commit from an empty tree, which deletes every other PR's images. Create it with `git checkout --orphan` only when it doesn't exist yet. Push with `git push origin claude/pr-assets`.
 - Embed each with the commit you pushed, not the branch name: `https://github.com/frogbotai/<repo>/blob/<commit-sha>/<pr-branch>/<name>.png?raw=true`. A commit link keeps working whatever later pushes do to the branch. Images from a private repo render only for people with access, which is fine for platform.
+- Keep each image's name to 31 characters. The session's GitHub access escapes an image with a longer name, so it shows as text.
 - After opening the PR, check that the images render on the PR page and on GitHub mobile. If they don't, pick a hosting method that works and change this section.
 - A ticket comment that links the PR says "screenshots in the PR".
 

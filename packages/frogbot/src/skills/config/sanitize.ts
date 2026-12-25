@@ -1,4 +1,5 @@
 import { isRecord } from '../../utilities/isRecord.js';
+import { isURLSafeSlug } from '../../utilities/isURLSafeSlug.js';
 import type { SkillConfig } from '../types.js';
 
 export function sanitizeSkills(agentSlug: string, skills: readonly SkillConfig[]): void {
@@ -9,7 +10,7 @@ export function sanitizeSkills(agentSlug: string, skills: readonly SkillConfig[]
       throw new Error(`[frogbot] Agent '${agentSlug}' has a skill missing a \`slug\`.`);
     }
 
-    if (skill.slug !== skill.slug.trim() || encodeURIComponent(skill.slug) !== skill.slug) {
+    if (!isURLSafeSlug(skill.slug)) {
       throw new Error(
         `[frogbot] Skill slug '${skill.slug}' in agent '${agentSlug}' is not URL-safe.`,
       );

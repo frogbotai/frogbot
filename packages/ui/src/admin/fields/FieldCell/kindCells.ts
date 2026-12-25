@@ -1,7 +1,7 @@
 import type { DefaultCellComponentProps } from 'payload';
 import type { ComponentType } from 'react';
 
-import { AICell } from '../AI/index.client.js';
+import { AICell } from '../AI/Cell.client.js';
 import { BarcodeCell } from '../Barcode/index.client.js';
 import { ChannelCell } from '../Channel/index.client.js';
 import { ColorCell } from '../Color/index.client.js';

@@ -1,4 +1,3 @@
-import type { DriveEntry, DriveItem } from '../types.js';
 import type { DrivePerson, DriveSharedWith } from './adapter.js';
 
 export type Json = Record<string, unknown>;
@@ -36,30 +35,5 @@ export function sharedWith(doc: Json): DriveSharedWith {
     viewers: people(doc.viewers),
     editors: people(doc.editors),
     everyone: doc.everyone === 'view' || doc.everyone === 'edit' ? doc.everyone : null,
-  };
-}
-
-export function toEntry(kind: DriveItem['kind'], doc: Json, folderField: string): DriveEntry {
-  const parent = doc[folderField];
-  const rawName = kind === 'artifact' ? doc.title : (doc.name ?? doc.filename);
-  const chat = doc.chat;
-
-  return {
-    kind,
-    id: doc.id as string | number,
-    name: String(rawName ?? '').trim() || (kind === 'artifact' ? 'Untitled' : ''),
-    mimeType: typeof doc.mimeType === 'string' ? doc.mimeType : null,
-    filesize: typeof doc.filesize === 'number' ? doc.filesize : null,
-    ...(typeof doc.url === 'string' ? { url: doc.url } : {}),
-    ...(kind === 'artifact'
-      ? {
-          artifactKind: typeof doc.kind === 'string' ? doc.kind : null,
-          artifactChat: (isJson(chat) ? chat.id : (chat ?? null)) as string | number | null,
-        }
-      : {}),
-    owner: (isJson(doc.owner) ? doc.owner.id : doc.owner) as string | number | null,
-    parent: (isJson(parent) ? parent.id : (parent ?? null)) as string | number | null,
-    updatedAt: String(doc.updatedAt ?? ''),
-    deletedAt: typeof doc.deletedAt === 'string' ? doc.deletedAt : null,
   };
 }

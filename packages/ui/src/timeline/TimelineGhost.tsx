@@ -2,8 +2,9 @@
 
 import type { CSSProperties, ReactNode } from 'react';
 
+import { shiftKey } from '../calendar/core/index.js';
 import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
-import { shiftKey, type TimelineEdge, type TimelineRange, type TimelineSpan } from './core.js';
+import { type TimelineEdge, type TimelineRange, type TimelineSpan } from './core.js';
 import { formatDayKey, formatSpan } from './create.js';
 import { BAR_GAP } from './labels.js';
 import { ROW_HEIGHT, TRACK_PADDING } from './trackGeometry.js';
@@ -17,13 +18,13 @@ import type { TimelineCreateDraft } from './useTimelineCreate.js';
 export function TimelineGhost({
   dayWidth,
   kind,
-  row = 0,
+  row,
   span,
 }: {
   dayWidth: number;
   kind: 'draw' | 'hover' | 'origin' | 'placeholder';
   /** The row the outline sits in, from the top of the track. */
-  row?: number;
+  row: number;
   span: TimelineSpan;
 }) {
   return (

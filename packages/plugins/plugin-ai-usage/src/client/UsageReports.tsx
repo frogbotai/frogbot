@@ -4,37 +4,15 @@ import './styles.css';
 
 import { useConfig, usePreferences, useTranslation } from '@frogbotai/ui/admin';
 import { formatMoney } from 'frogbot/fields';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { UsageReport, UsageReportGroup, UsageReportRow } from '../index.js';
 
 type DateRange = { from: string; to: string; label: string };
 
-type SortField = keyof Pick<
-  UsageReportRow,
-  | 'label'
-  | 'requestCount'
-  | 'totalTokens'
-  | 'inputTokens'
-  | 'outputTokens'
-  | 'cachedInputTokens'
-  | 'reasoningTokens'
-  | 'costUSD'
->;
-
 type Group = Extract<UsageReportGroup, 'model' | 'user'>;
 
-type UsagePreference = {
-  ascending?: boolean;
-  custom?: { from: string; to: string };
-  days?: number;
-  groupBy?: Group;
-  sortField?: SortField;
-};
-
-const PREFERENCE_KEY = 'frogbot:usage-reports';
-
-const sortFields: readonly SortField[] = [
+const sortFields = [
   'label',
   'requestCount',
   'totalTokens',
@@ -43,20 +21,38 @@ const sortFields: readonly SortField[] = [
   'cachedInputTokens',
   'reasoningTokens',
   'costUSD',
-];
+] as const satisfies readonly (keyof UsageReportRow)[];
 
-const presets = [
-  { label: 'Last 7 days', days: 7 },
-  { label: 'Last 30 days', days: 30 },
-  { label: 'Last 90 days', days: 90 },
-];
+type SortField = (typeof sortFields)[number];
 
-function rangeForDays(days: number, label: string): DateRange {
+type PickedRange = { days: number } | { from: string; to: string };
+
+type UsagePicks = {
+  ascending: boolean;
+  groupBy: Group;
+  range: PickedRange;
+  sortField: SortField;
+};
+
+const PREFERENCE_KEY = 'frogbot:usage-reports';
+
+const presets = [7, 30, 90];
+
+const defaultPicks: UsagePicks = {
+  ascending: false,
+  groupBy: 'model',
+  range: { days: 30 },
+  sortField: 'totalTokens',
+};
+
+const presetLabel = (days: number) => `Last ${days} days`;
+
+function rangeForDays(days: number): DateRange {
   const to = new Date();
   const from = new Date(to);
   from.setUTCDate(from.getUTCDate() - days);
 
-  return { from: from.toISOString(), to: to.toISOString(), label };
+  return { from: from.toISOString(), to: to.toISOString(), label: presetLabel(days) };
 }
 
 function dateInput(value: string): string {
@@ -71,24 +67,31 @@ function customRange(from: string, to: string): DateRange {
   };
 }
 
+function toDateRange(range: PickedRange): DateRange {
+  return 'days' in range ? rangeForDays(range.days) : customRange(range.from, range.to);
+}
+
 const defaultSort = (group: Group): SortField => (group === 'model' ? 'totalTokens' : 'costUSD');
 
 const isDate = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
-function savedRange(saved: UsagePreference): DateRange | undefined {
-  const preset = presets.find(({ days }) => days === saved.days);
+function isPickedRange(range: PickedRange | undefined): range is PickedRange {
+  if (!range) return false;
+  if ('days' in range) return presets.includes(range.days);
 
-  if (preset) return rangeForDays(preset.days, preset.label);
-  if (
-    isDate(saved.custom?.from) &&
-    isDate(saved.custom.to) &&
-    saved.custom.from <= saved.custom.to
-  ) {
-    return customRange(saved.custom.from, saved.custom.to);
-  }
+  return isDate(range.from) && isDate(range.to) && range.from <= range.to;
+}
 
-  return undefined;
+function restorePicks(saved: Partial<UsagePicks> | undefined): UsagePicks {
+  const groupBy = saved?.groupBy === 'user' ? 'user' : 'model';
+
+  return {
+    ascending: saved?.ascending === true,
+    groupBy,
+    range: isPickedRange(saved?.range) ? saved.range : defaultPicks.range,
+    sortField: sortFields.find((field) => field === saved?.sortField) ?? defaultSort(groupBy),
+  };
 }
 
 function formatTokens(value: number): string {
@@ -99,52 +102,55 @@ function formatTokens(value: number): string {
   return value.toLocaleString();
 }
 
+type CustomRangeProps = { dates: DateRange; onApply: (from: string, to: string) => void };
+
+function CustomRange({ dates, onApply }: CustomRangeProps) {
+  const [from, setFrom] = useState(dateInput(dates.from));
+  const [to, setTo] = useState(dateInput(dates.to));
+
+  return (
+    <div className="usage-reports__custom">
+      <label>
+        From
+        <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+      </label>
+      <label>
+        To
+        <input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+      </label>
+      <button
+        className="fb-slide-up-1"
+        type="button"
+        disabled={!from || !to || from > to}
+        onClick={() => onApply(from, to)}
+      >
+        Apply
+      </button>
+    </div>
+  );
+}
+
 export function UsageReports() {
   const { config } = useConfig();
   const { i18n } = useTranslation();
   const { getPreference, setPreference } = usePreferences();
-  const [ready, setReady] = useState(false);
-  const [groupBy, setGroupBy] = useState<Group>('model');
-  const [range, setRange] = useState<DateRange>(() => rangeForDays(30, 'Last 30 days'));
-  const [saved, setSaved] = useState<UsagePreference>({ days: 30 });
+  const [picks, setPicks] = useState<UsagePicks>();
   const [showCustom, setShowCustom] = useState(false);
-  const [customFrom, setCustomFrom] = useState(dateInput(range.from));
-  const [customTo, setCustomTo] = useState(dateInput(range.to));
   const [report, setReport] = useState<UsageReport>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
-  const [sortField, setSortField] = useState<SortField>(defaultSort(groupBy));
-  const [ascending, setAscending] = useState(false);
+
+  const ready = picks !== undefined;
+  const { ascending, groupBy, range, sortField } = picks ?? defaultPicks;
+  const dates = useMemo(() => toDateRange(range), [range]);
 
   useEffect(() => {
     let current = true;
 
-    void getPreference<UsagePreference>(PREFERENCE_KEY)
+    void getPreference<Partial<UsagePicks>>(PREFERENCE_KEY)
       .catch(() => undefined)
-      .then((value) => {
-        if (!current) return;
-
-        const group = value?.groupBy === 'user' ? 'user' : 'model';
-        const restored = value ? savedRange(value) : undefined;
-
-        setGroupBy(group);
-
-        setSortField(
-          value?.sortField && sortFields.includes(value.sortField)
-            ? value.sortField
-            : defaultSort(group),
-        );
-
-        setAscending(value?.ascending === true);
-
-        if (restored && value) {
-          setRange(restored);
-          setCustomFrom(dateInput(restored.from));
-          setCustomTo(dateInput(restored.to));
-          setSaved(value);
-        }
-
-        setReady(true);
+      .then((saved) => {
+        if (current) setPicks((now) => now ?? restorePicks(saved));
       });
 
     return () => {
@@ -152,24 +158,18 @@ export function UsageReports() {
     };
   }, [getPreference]);
 
-  const remember = (next: Partial<UsagePreference>) => {
-    const value = {
-      ascending,
-      groupBy,
-      sortField,
-      ...(saved.custom ? { custom: saved.custom } : { days: saved.days }),
-      ...next,
-    };
+  function pick(next: Partial<UsagePicks>) {
+    const value = { ...(picks ?? defaultPicks), ...next };
 
-    setSaved(value);
+    setPicks(value);
     void setPreference(PREFERENCE_KEY, value);
-  };
+  }
 
   useEffect(() => {
     if (!ready) return;
 
     const controller = new AbortController();
-    const params = new URLSearchParams({ groupBy, from: range.from, to: range.to });
+    const params = new URLSearchParams({ groupBy, from: dates.from, to: dates.to });
     setLoading(true);
     setError(undefined);
 
@@ -193,7 +193,7 @@ export function UsageReports() {
       });
 
     return () => controller.abort();
-  }, [config.routes.api, groupBy, range, ready]);
+  }, [config.routes.api, groupBy, dates, ready]);
 
   const rows = [...(report?.rows ?? [])].sort((a, b) => {
     const left = a[sortField];
@@ -231,34 +231,25 @@ export function UsageReports() {
     },
   ];
 
-  function sort(field: SortField) {
-    const next = sortField === field ? !ascending : false;
-
-    setSortField(field);
-    setAscending(next);
-    remember({ ascending: next, sortField: field });
-  }
-
   return (
     <div className="usage-reports">
       <header className="usage-reports__header">
         <div>
           <h1>Usage Analytics</h1>
-          <p>{range.label}</p>
+          <p>{dates.label}</p>
         </div>
         <div className="usage-reports__ranges">
-          {presets.map((preset) => (
+          {presets.map((days) => (
             <button
               className="fb-slide-none"
-              key={preset.days}
+              key={days}
               type="button"
               onClick={() => {
                 setShowCustom(false);
-                setRange(rangeForDays(preset.days, preset.label));
-                remember({ custom: undefined, days: preset.days });
+                pick({ range: { days } });
               }}
             >
-              {preset.label}
+              {presetLabel(days)}
             </button>
           ))}
           <button
@@ -271,36 +262,13 @@ export function UsageReports() {
         </div>
       </header>
       {showCustom && (
-        <div className="usage-reports__custom">
-          <label>
-            From
-            <input
-              type="date"
-              value={customFrom}
-              onChange={(event) => setCustomFrom(event.target.value)}
-            />
-          </label>
-          <label>
-            To
-            <input
-              type="date"
-              value={customTo}
-              onChange={(event) => setCustomTo(event.target.value)}
-            />
-          </label>
-          <button
-            className="fb-slide-up-1"
-            type="button"
-            disabled={!customFrom || !customTo || customFrom > customTo}
-            onClick={() => {
-              setRange(customRange(customFrom, customTo));
-              setShowCustom(false);
-              remember({ custom: { from: customFrom, to: customTo }, days: undefined });
-            }}
-          >
-            Apply
-          </button>
-        </div>
+        <CustomRange
+          dates={dates}
+          onApply={(from, to) => {
+            setShowCustom(false);
+            pick({ range: { from, to } });
+          }}
+        />
       )}
       <nav className="usage-reports__tabs" aria-label="Usage report">
         {(['model', 'user'] as const).map((group) => (
@@ -308,12 +276,9 @@ export function UsageReports() {
             className={groupBy === group ? 'active fb-slide-none' : 'fb-slide-none'}
             key={group}
             type="button"
-            onClick={() => {
-              setGroupBy(group);
-              setSortField(defaultSort(group));
-              setAscending(false);
-              remember({ ascending: false, groupBy: group, sortField: defaultSort(group) });
-            }}
+            onClick={() =>
+              pick({ ascending: false, groupBy: group, sortField: defaultSort(group) })
+            }
           >
             {group === 'model' ? 'Models' : 'Users'}
           </button>
@@ -351,7 +316,12 @@ export function UsageReports() {
                       <button
                         className="fb-slide-none"
                         type="button"
-                        onClick={() => sort(column.field)}
+                        onClick={() =>
+                          pick({
+                            ascending: sortField === column.field && !ascending,
+                            sortField: column.field,
+                          })
+                        }
                       >
                         {column.label}
                         {sortField === column.field ? (ascending ? ' ▲' : ' ▼') : ''}

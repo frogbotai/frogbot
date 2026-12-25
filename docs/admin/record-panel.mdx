@@ -112,6 +112,7 @@ Every slot except `Component` renders inside the edit form, so it can use the fo
 - `SidePanelMenuItem` from `@frogbotai/ui` is an item in the header's ••• menu. Render it from `actions`; `onSelect` runs when it's chosen, and `danger` colours it red.
 - `PanelIconButton` is the panel's 32 px icon button. Give it an `icon` at 16 px and a `label`, which is also its tooltip. For a toggle, `pressed` shows it pressed and sets `aria-pressed`.
 - `PanelSection` is a titled block: a `heading`, an optional add button (`onAdd`, `addLabel`) and its content.
+- `soleInTab` from `@frogbotai/ui/admin/rsc` tells a server field whether it is the only visible field in a tab, whose label already names it. Call `soleInTab({ fieldSchemaMap, schemaPath })` with the field's own props and leave the heading out when it returns `true`.
 - The `fb-pill-tabs` class on a [tabs field](/fields/tabs) gives it small pill tabs. The error count on a tab with invalid fields and the remembered tab per record work as before.
 
 ```tsx
@@ -383,3 +384,118 @@ A custom view marks each record's element with `data-record-id`, so a click on i
 
 `open(id, { focus: 'title' })` opens a record with its title selected, as a double click does.
 
+A view that moves records, such as by dragging, saves each move with `useMoveRecord`. It saves the changed fields, hands you the saved record to put on screen, and shows the toast the board, calendar and timeline show, such as **Moved Fix login to Friday · Undo**:
+
+```tsx
+'use client'
+
+import { type SavedDoc, useMoveRecord } from '@frogbotai/ui/admin'
+import { useState } from 'react'
+
+export function WeekPlan({ initial }: { initial: SavedDoc[] }) {
+  const [tasks, setTasks] = useState(initial)
+  const move = useMoveRecord({ collectionSlug: 'tasks', view: 'week-plan' })
+
+  const moveTo = (task: SavedDoc, day: string) =>
+    move({
+      id: task.id,
+      title: String(task.title),
+      before: { day: task.day ?? null },
+      patch: { day },
+      target: () => day,
+      onSaved: (doc) =>
+        setTasks((current) => current.map((item) => (item.id === doc.id ? doc : item))),
+    }).catch(() => undefined)
+
+  return <ul>{/* a task dropped on a day calls moveTo(task, 'Friday') */}</ul>
+}
+```
+
+`view` is any name for your view: moves merge into one toast, such as **3 tasks moved · Undo**, only within one `view`. A failed save shows the server's message with **Retry** and rejects, so a view that moved the record on screen before saving puts it back in `catch`. The function `useMoveRecord` returns takes:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `id` | `number \| string` | required | The record to move. |
+| `title` | `string` | required | The record's title, as the toast names it. |
+| `patch` | `Record<string, unknown>` | required | The fields to save, as the nested object a REST `PATCH` takes. |
+| `before` | `Record<string, unknown>` | required | What those fields held, which Undo saves back. Use `null` for an empty one. |
+| `target` | `(doc) => string` | required | Where the record went, as the toast names it. |
+| `onSaved` | `(doc) => void` | required | Puts the saved record on screen. `doc` is at depth 1, and hooks may have changed other fields too. |
+| `onReverted` | `(doc) => void` | `onSaved` | Puts the record Undo saved back on screen. |
+| `onUndone` | `() => void` | none | Runs after a successful Undo, such as to scroll back to the record. |
+| `kind` | `'moved' \| 'resized' \| 'scheduled'` | `'moved'` | Picks the toast's words. Each kind has its own toast. |
+| `retry` | `() => void` | the same move again | What **Retry** runs. |
+
+### Save any other change
+
+`useMoveRecord` is made of two hooks you can use on their own. `useSaveRecord` saves a record's changed fields and reports a failure, and `useUndoableChange` offers the Undo toast:
+
+```tsx
+'use client'
+
+import { type SavedDoc, useSaveRecord, useUndoableChange } from '@frogbotai/ui/admin'
+
+export function ArchiveButton({ onSaved, task }: { onSaved: (doc: SavedDoc) => void; task: SavedDoc }) {
+  const saveRecord = useSaveRecord()
+  const undo = useUndoableChange()
+
+  const archive = async () => {
+    const saved = await saveRecord({
+      collectionSlug: 'tasks',
+      id: task.id,
+      patch: { archived: true },
+    })
+
+    onSaved(saved)
+
+    undo.offer({
+      changes: [
+        undo.record({
+          before: { archived: false },
+          collectionSlug: 'tasks',
+          id: task.id,
+          onReverted: onSaved,
+        }),
+      ],
+      kind: 'edited',
+      label: (count) => (count > 1 ? `${count} tasks archived` : 'Task archived'),
+      view: 'week-plan',
+    })
+  }
+
+  return (
+    <button onClick={() => void archive().catch(() => undefined)} type="button">
+      Archive
+    </button>
+  )
+}
+```
+
+Two saves of one record never run at the same time, and the latest change wins. A save in another `locale` keeps that locale while it waits. The function `useSaveRecord` returns takes:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `collectionSlug` | `string` | required | The record's collection. |
+| `id` | `number \| string` | required | The record to save. |
+| `patch` | `Record<string, unknown>` | required | The fields to save, as the nested object a REST `PATCH` takes. |
+| `depth` | `number` | `0` | How deep to fill in relationships on the saved record you get back. |
+| `extraQuery` | `Record<string, unknown>` | none | More query parameters, such as `{ locale: 'de' }`, `{ draft: true }` or, for a record in the trash, `{ trash: true }`. |
+| `retry` | `() => void` | none | What **Retry** on the failure toast runs. Without it, the toast has no **Retry**. |
+
+### Offer Undo
+
+`useUndoableChange` returns three functions. `offer` shows the toast, and the other two build the `changes` it takes:
+
+- `undo.record({ collectionSlug, id, before })` saves the `before` values back. Pass `since`, the record's `updatedAt` after your save, to refuse when someone changed the record in the meantime. Pass `save` with the `depth` and `extraQuery` your own save used, such as `{ extraQuery: { locale: 'de' } }`.
+- `undo.remove({ collectionSlug, id, trash })` removes a record you just created. With `trash: true` it moves the record to the trash instead of deleting it.
+
+Both take an `onReverted` to update your view. `offer` takes:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `changes` | `UndoChange[]` | required | What Undo reverts, built with `undo.record` or `undo.remove`. |
+| `kind` | `'added' \| 'completed' \| 'deleted' \| 'duplicated' \| 'edited' \| 'moved' \| 'resized' \| 'scheduled'` | required | What happened. Changes of one kind in one `view` share a toast, which counts them. |
+| `label` | `(count) => string` | required | The toast's words for that many records. |
+| `view` | `string` | required | Any name for your view. |
+| `extra` | `{ label, run }` | none | A second button beside Undo. |
+| `onUndone` | `() => void` | none | Runs after a successful Undo. |

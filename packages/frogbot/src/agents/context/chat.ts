@@ -4,7 +4,7 @@ import { generateId, getToolName, isToolUIPart } from 'ai';
 import { compactedHistory, compactionEpoch } from '../../chat/compaction/history.js';
 import type { DocID } from '../../collections/config/types.js';
 import { memoryLine } from '../../memory/line.js';
-import type { MemoryResolvedScope } from '../../memory/run-context.js';
+import type { MemoryResolvedScope } from '../../memory/types.js';
 import type { Memory } from '../../memory/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { BuiltSections, PromptSections } from './sections.js';

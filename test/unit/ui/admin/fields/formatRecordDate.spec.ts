@@ -1,9 +1,11 @@
 import { de } from 'date-fns/locale';
+import type { FlattenedField } from 'payload';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   formatRecordDate,
   formatRecordDateRange,
+  isDateOnly,
   readDateSettings,
   type RecordDateField,
   recordDatePattern,
@@ -236,5 +238,21 @@ describe('formatRecordDate days and ranges for cards', () => {
     );
     expect(range('2026-12-11T13:00:00.000Z', '2026-12-11T17:00:00.000Z')).toBeUndefined();
     expect(range('not a date', '2026-12-11T17:00:00.000Z')).toBeUndefined();
+  });
+
+  it('treats only day and month pickers as date-only', () => {
+    const date = (pickerAppearance?: string) =>
+      ({
+        admin: pickerAppearance ? { date: { pickerAppearance } } : {},
+        name: 'due',
+        type: 'date',
+      }) as FlattenedField;
+
+    expect(
+      [undefined, 'default', 'dayOnly', 'monthOnly'].map((value) => isDateOnly(date(value))),
+    ).toEqual([false, false, true, true]);
+    expect(isDateOnly(date('dayAndTime'))).toBe(false);
+    expect(isDateOnly({ name: 'title', type: 'text' })).toBe(false);
+    expect(isDateOnly(undefined)).toBe(false);
   });
 });
