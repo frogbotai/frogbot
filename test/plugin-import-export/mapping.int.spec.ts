@@ -8,7 +8,7 @@ import type { FrogBotRequest } from 'frogbot';
 import { createPayloadRequest } from 'payload';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { toFrogBotRequest } from '../../packages/frogbot/src/seams/request.js';
+import { toFrogBotRequest } from '../../packages/frogbot/dist/seams/request.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';

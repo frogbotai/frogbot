@@ -5,7 +5,7 @@ import { createPayloadRequest } from 'payload';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { toFrogBotRequest } from '../../packages/frogbot/src/seams/request.js';
+import { toFrogBotRequest } from '../../packages/frogbot/dist/seams/request.js';
 import { ActivityField } from '../../packages/plugins/plugin-audit-log/src/rsc/ActivityField.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
