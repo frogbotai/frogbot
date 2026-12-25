@@ -1,5 +1,5 @@
+import { auth as google } from '@googleapis/calendar';
 import { pieceConformance } from 'frogbot/pieces/test';
-import { google } from 'googleapis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -162,7 +162,7 @@ function lastCall() {
 
 beforeEach(() => {
   transport.mockClear();
-  const oauth = new google.auth.OAuth2();
+  const oauth = new google.OAuth2();
   const transporter: { request: (config: TransportConfig) => Promise<unknown> } =
     Object.getPrototypeOf(oauth.transporter);
 
