@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   assertPublicHttpsUrl,
@@ -89,6 +89,23 @@ describe('assertPublicHttpsUrl', () => {
 });
 
 describe('guardedDownload', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const tooBig = 21 * 1024 * 1024;
+
+  it.each([
+    ['says so up front', () => new Response('x', { headers: { 'content-length': `${tooBig}` } })],
+    ['streams past the cap', () => new Response(new Blob([new Uint8Array(tooBig)]).stream())],
+  ])('rejects a file over 20 MB that %s', async (_, respond) => {
+    vi.stubGlobal('fetch', () => Promise.resolve(respond()));
+
+    await expect(
+      guardedDownload([{ url: new URL('https://93.184.216.34/'), isUrlSupportedByModel: false }]),
+    ).rejects.toMatchObject({ status: 400, message: expect.stringContaining('download limit') });
+  });
+
   it('passes through model-supported URLs without validating or fetching', async () => {
     const result = await guardedDownload([
       { url: new URL('http://169.254.169.254/'), isUrlSupportedByModel: true },

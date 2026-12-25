@@ -1,4 +1,6 @@
-import type { CacheControl, ProviderMetadata } from '../../../shared/types.js';
+import type { ProviderMetadata } from 'ai';
+
+import type { CacheControl } from '../../../shared/types.js';
 
 export type OpenAIMessage =
   OpenAISystemMessage | OpenAIUserMessage | OpenAIAssistantMessage | OpenAIToolMessage;

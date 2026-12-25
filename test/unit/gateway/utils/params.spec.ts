@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  CACHE_FIELD_REJECTING_PROVIDERS,
   forwardLanguageParams,
   parsePromptCachingOptions,
   providerOptionsNamespace,
@@ -178,12 +177,6 @@ describe('providerOptionsNamespace', () => {
 
   it('maps black-forest-labs to the SDK blackForestLabs namespace', () => {
     expect(providerOptionsNamespace('black-forest-labs')).toBe('blackForestLabs');
-  });
-});
-
-describe('CACHE_FIELD_REJECTING_PROVIDERS', () => {
-  it('contains bedrock', () => {
-    expect(CACHE_FIELD_REJECTING_PROVIDERS.has('bedrock')).toBe(true);
   });
 });
 
