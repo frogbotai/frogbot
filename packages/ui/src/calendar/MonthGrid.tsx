@@ -35,8 +35,6 @@ import { useCellCreate } from './useGesture.js';
 import { useGridEdges } from './useGridEdges.js';
 
 const DEFAULT_ROW_PX = 96;
-const BAR: CalendarEventLayout = { variant: 'bar' };
-const LINE: CalendarEventLayout = { variant: 'line' };
 
 function dayLabel(date: Date, locale: string, timeZone: string) {
   return new Intl.DateTimeFormat(locale, {
@@ -193,7 +191,9 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
   const isBar = (event: T) =>
     isAllDayEvent(event, { dateOnly: props.dateOnly, timeZone: calendar.range.timeZone });
 
-  const chipLayout = (event: T) => (isBar(event) ? BAR : LINE);
+  const chipLayout = (event: T): CalendarEventLayout => ({
+    variant: isBar(event) ? 'bar' : 'line',
+  });
 
   const cellsOn = (key: string): CalendarCellEvent<T>[] =>
     calendar.cells

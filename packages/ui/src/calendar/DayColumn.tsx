@@ -31,7 +31,6 @@ import {
 const MINUTES_PER_DAY = 1_440;
 const NARROW_CHIP_PX = 90;
 const SELECTED_LAYER = 40;
-const LINE: CalendarEventLayout = { variant: 'line' };
 const DURATION_LINE_PX = 36;
 const DRAFT_ID = '__draft';
 
@@ -353,7 +352,7 @@ export function DayColumn<T extends CalendarEvent>({
           heading={format(dayStart, 'EEE d')}
           key={run.ids.join(',')}
           label={`${run.ids.length} more`}
-          layout={LINE}
+          layout={{ variant: 'line' }}
           renderEvent={renderEvent}
           style={{
             ...across(run),

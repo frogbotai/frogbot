@@ -9,8 +9,6 @@ import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import { useDayDrop } from './useDayDrop.js';
 
 const MAX_DOTS = 3;
-const BAR: CalendarEventLayout = { variant: 'bar' };
-const LINE: CalendarEventLayout = { variant: 'line' };
 
 function CompactCell({
   date,
@@ -175,7 +173,7 @@ export function CompactMonth<T extends CalendarEvent>({
                 disabled={!canEdit(event)}
                 dragId={`list:${event.id}:${selected}`}
                 event={event}
-                layout={bar ? BAR : LINE}
+                layout={{ variant: bar ? 'bar' : 'line' }}
                 renderEvent={renderEvent}
               />
               {dates ? <span className="frog-calendar__day-list-span">{dates}</span> : null}
