@@ -175,13 +175,7 @@ export async function readLiveSchema(query: Query | undefined): Promise<LiveSche
 }
 
 /** How many rows of `table` hold a value in `column`. */
-export async function countValues(
-  query: Query | undefined,
-  table: string,
-  column: string,
-): Promise<number> {
-  if (!query) return 0;
-
+export async function countValues(query: Query, table: string, column: string): Promise<number> {
   const [row] = await query(`SELECT count(${quote(column)}) AS n FROM ${quote(table)}`);
 
   return Number(row.n);
@@ -191,12 +185,10 @@ const number = /^\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*$/i;
 
 /** How many rows of `table` hold text or a blob in `column` that SQLite wouldn't store as a number. */
 export async function countNonNumbers(
-  query: Query | undefined,
+  query: Query,
   table: string,
   column: string,
 ): Promise<number> {
-  if (!query) return 0;
-
   const rows = await query(
     `SELECT ${quote(column)} AS v FROM ${quote(table)} WHERE typeof(${quote(column)}) IN ('text', 'blob')`,
   );
