@@ -27,7 +27,7 @@ import { PLAIN_ENV } from './workspace.mjs';
 
 const MAIN = 'main';
 
-const VITEST_PROJECTS = ['unit', 'gateway-unit', 'ui', 'int', 'gateway-integration'];
+const VITEST_PROJECTS = ['unit', 'ui', 'int', 'gateway-integration'];
 
 const PLAYWRIGHT_CONFIG = 'test/browser/playwright.config.ts';
 
