@@ -48,7 +48,7 @@ describe('coding tools: bash', () => {
     expect(others).toHaveLength(0);
     expect(made).toMatchObject({
       owner: { collection: usersSlug, id: String(owner.id) },
-      contextRefs: [{ collection: 'chats', id: 'chat-1' }],
+      contextRefs: [{ collection: 'chats', id: harness.state.chatId }],
       environment: null,
       state: 'running',
     });
@@ -58,13 +58,48 @@ describe('coding tools: bash', () => {
     expect((await chatVMs()).map(({ id }) => id)).toEqual([made.id]);
   });
 
+  it('does not let a participant take ownership before or during the first owner call', async () => {
+    const other = await createUser('guest@example.com');
+    const first = await ctxOf({ user: other });
+
+    await expect(run('guest', {}, first)).rejects.toMatchObject({ status: 403 });
+    expect(await chatVMs()).toHaveLength(0);
+
+    const guest = await ctxOf({ user: other });
+    const mine = await ctxOf();
+    const both = await Promise.allSettled([run('guest', {}, guest), run('mine', {}, mine)]);
+
+    expect(both.map(({ status }) => status)).toEqual(['rejected', 'fulfilled']);
+    expect((await chatVMs()).map(({ owner }) => owner)).toEqual([
+      { collection: usersSlug, id: String(owner.id) },
+    ]);
+    expect(ran.map(({ command }) => command)).toEqual(['mine']);
+  });
+
+  it('allows another person to run in an existing workspace when the app explicitly permits it', async () => {
+    await run('mine');
+    const other = await createUser('teammate@example.com');
+
+    policy.read = () => true;
+    policy.write = () => true;
+
+    await run('team', {}, await ctxOf({ user: other }));
+
+    expect(await chatVMs()).toHaveLength(1);
+    expect(ran.map(({ command }) => command)).toEqual(['mine', 'team']);
+  });
+
   it('finds a VM the app made for the chat, and keeps the oldest when there are two', async () => {
     const first = await frogbot.vm.create({
       user: owner,
-      contextRefs: [{ collection: 'chats', id: 'chat-1' }],
+      contextRefs: [{ collection: 'chats', id: harness.state.chatId }],
     });
 
-    await frogbot.vm.create({ user: owner, contextRefs: [{ collection: 'chats', id: 'chat-1' }] });
+    await frogbot.vm.create({
+      user: owner,
+      contextRefs: [{ collection: 'chats', id: harness.state.chatId }],
+    });
+
     await run('echo');
 
     expect((await frogbot.vm.get({ id: first.id })).state).toBe('running');
@@ -186,7 +221,7 @@ describe('coding tools: bash', () => {
   it("makes a new VM when the chat's only VM failed to provision", async () => {
     const failed = await frogbot.vm.create({
       user: owner,
-      contextRefs: [{ collection: 'chats', id: 'chat-1' }],
+      contextRefs: [{ collection: 'chats', id: harness.state.chatId }],
     });
 
     await frogbot.update({
@@ -258,7 +293,7 @@ describe('coding tools: bash', () => {
   it("makes a new VM when the chat's only VM is lost", async () => {
     const lost = await frogbot.vm.create({
       user: owner,
-      contextRefs: [{ collection: 'chats', id: 'chat-1' }],
+      contextRefs: [{ collection: 'chats', id: harness.state.chatId }],
     });
 
     await frogbot.update({

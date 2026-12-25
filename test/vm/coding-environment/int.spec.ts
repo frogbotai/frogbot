@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { FrogBotInstance } from 'frogbot';
 import type { BashResult } from 'frogbot/tools';
 import { bash } from 'frogbot/tools';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
@@ -20,15 +20,28 @@ describe("a chat's VM", () => {
   let owner: User;
   let calls = 0;
 
-  async function createChat(): Promise<string> {
+  async function createChat(parentChat?: string): Promise<string> {
     const chat = await frogbot.create({
       collection: 'chats',
-      data: { title: 'Fix the build' },
+      data: {
+        title: 'Fix the build',
+        ...(parentChat ? { parentChat: Number(parentChat), kind: 'consult' } : {}),
+      },
       user: owner,
       overrideAccess: true,
     });
 
     return String(chat.id);
+  }
+
+  async function trash(id: string, deletedAt: string | null = new Date().toISOString()) {
+    await frogbot.update({
+      collection: 'chats',
+      id,
+      data: { deletedAt },
+      trash: true,
+      overrideAccess: true,
+    });
   }
 
   async function run(slug: string, chatId: string): Promise<BashResult> {
@@ -78,6 +91,10 @@ describe("a chat's VM", () => {
     broken.create = false;
     broken.start = false;
     broken.destroy = false;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("starts from the agent's environment, by name or from its function", async () => {
@@ -186,6 +203,93 @@ describe("a chat's VM", () => {
 
     expect(states[made.id]).toBe('lost');
     expect(Object.values(states).filter((state) => state === 'running')).toHaveLength(1);
+  });
+
+  it('stops when its chat is trashed, comes back with it, and refuses calls once it is deleted', async () => {
+    const id = await createChat();
+
+    await run('coder', id);
+
+    const [original] = await chatVMs(id);
+
+    await trash(id);
+
+    expect(await chatVMs(id)).toMatchObject([{ id: original.id, state: 'stopped' }]);
+    await expect(run('coder', id)).rejects.toMatchObject({ code: 'request.rejected' });
+    expect(await chatVMs(id)).toMatchObject([{ id: original.id, state: 'stopped' }]);
+
+    await trash(id, null);
+    await run('coder', id);
+
+    expect(await chatVMs(id)).toMatchObject([{ id: original.id, state: 'running' }]);
+
+    await frogbot.delete({ collection: 'chats', id, overrideAccess: true });
+
+    await expect(run('coder', id)).rejects.toMatchObject({ code: 'request.rejected' });
+    expect(await chatVMs(id)).toHaveLength(0);
+  });
+
+  it("stops with the parent chat when it belongs to a consulted agent's chat", async () => {
+    const parent = await createChat();
+    const consult = await createChat(parent);
+
+    await run('coder', consult);
+    await trash(parent);
+
+    expect(await chatVMs(consult)).toMatchObject([{ state: 'stopped' }]);
+  });
+
+  it('never keeps a chat out of the trash because its machine is already gone', async () => {
+    const id = await createChat();
+
+    await run('coder', id);
+
+    const [made] = await chatVMs(id);
+
+    await adapter().destroy({ vmId: made.id, binding: made.binding! });
+    await trash(id);
+
+    expect(await chatVMs(id)).toMatchObject([{ state: 'lost' }]);
+  });
+
+  it('leaves no VM running when its chat goes while the VM starts', async () => {
+    const [trashed, deleted] = [await createChat(), await createChat()];
+    const create = frogbot.vm.create.bind(frogbot.vm);
+    const creating = vi.spyOn(frogbot.vm, 'create');
+
+    creating.mockImplementationOnce(async (args) => {
+      await trash(trashed);
+
+      return create(args);
+    });
+
+    await expect(run('coder', trashed)).rejects.toMatchObject({ code: 'request.rejected' });
+    expect(await chatVMs(trashed)).toMatchObject([{ state: 'stopped' }]);
+
+    creating.mockImplementationOnce(async (args) => {
+      await frogbot.delete({ collection: 'chats', id: deleted, overrideAccess: true });
+
+      return create(args);
+    });
+
+    await expect(run('coder', deleted)).rejects.toMatchObject({ code: 'request.rejected' });
+    expect(await chatVMs(deleted)).toHaveLength(0);
+  });
+
+  it('does not start the VM again for a command that was running when its chat was trashed', async () => {
+    const id = await createChat();
+
+    await run('coder', id);
+
+    const exec = frogbot.vm.exec.run.bind(frogbot.vm.exec);
+
+    vi.spyOn(frogbot.vm.exec, 'run').mockImplementationOnce(async function* (args) {
+      await trash(id);
+      yield* exec(args);
+    });
+
+    await expect(run('coder', id)).rejects.toMatchObject({ code: 'request.rejected' });
+    expect(await chatVMs(id)).toMatchObject([{ state: 'stopped' }]);
   });
 
   it("fails the chat's delete when its VM fails to delete, so nothing is left running", async () => {

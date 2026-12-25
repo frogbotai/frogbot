@@ -25,7 +25,7 @@ export function codingHarness(dirname: string) {
   let booted: BootedFrogBot;
   let calls = 0;
 
-  const state = {} as { frogbot: FrogBotInstance; owner: User };
+  const state = {} as { frogbot: FrogBotInstance; owner: User; chatId: string };
 
   async function createUser(email: string): Promise<User> {
     const user = await state.frogbot.create({
@@ -38,7 +38,7 @@ export function codingHarness(dirname: string) {
   }
 
   async function ctxOf({
-    chatId = 'chat-1',
+    chatId = state.chatId,
     user = state.owner,
     overrideAccess = false,
     runId = 'run-1',
@@ -61,7 +61,7 @@ export function codingHarness(dirname: string) {
     };
   }
 
-  async function chatVMs(chatId = 'chat-1') {
+  async function chatVMs(chatId = state.chatId) {
     const { docs } = await state.frogbot.vm.find({
       contextRef: { collection: 'chats', id: chatId },
     });
@@ -85,6 +85,13 @@ export function codingHarness(dirname: string) {
   beforeEach(async () => {
     await clearAndSeed(state.frogbot, 'empty');
     state.owner = await createUser('coder@example.com');
+    const chat = await state.frogbot.create({
+      collection: 'chats',
+      data: { user: state.owner.id },
+      overrideAccess: true,
+    });
+
+    state.chatId = String(chat.id);
     ran.length = 0;
   });
 

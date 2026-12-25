@@ -1,7 +1,10 @@
+import { chatOwnerId } from '../../chat/access/canWriteChat.js';
+import type { ChatDocument } from '../../chat/findChat.js';
 import { messagesConfig } from '../../chat/turn/messages.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { userKey } from '../../vm/access.js';
 import type { VM, VMContextRef, VMTargetArgs } from '../../vm/types.js';
 import type { ToolCtx } from '../types.js';
 
@@ -96,22 +99,45 @@ export async function wakeChatVM(caller: VMCaller, vm: VM): Promise<string> {
   return id;
 }
 
-async function chatCreatedAt(req: FrogBotRequest, ref: VMContextRef): Promise<number> {
-  const chat = (await req.frogbot.findByID({
+type Chat = Pick<ChatDocument, 'id' | 'user'> & { createdAt?: string; deletedAt?: string | null };
+
+async function chatOf(req: FrogBotRequest, ref: VMContextRef): Promise<Chat | null> {
+  return req.frogbot.findByID({
     collection: ref.collection,
     id: ref.id,
     depth: 0,
     disableErrors: true,
+    trash: true,
     req,
     overrideAccess: true,
-  })) as { createdAt?: string } | null;
+  });
+}
 
-  return chat?.createdAt ? Date.parse(chat.createdAt) : Number.NEGATIVE_INFINITY;
+async function liveChat(req: FrogBotRequest, ref: VMContextRef): Promise<Chat> {
+  const chat = await chatOf(req, ref);
+
+  if (!chat || chat.deletedAt) {
+    throw frogbotError('request.rejected', { detail: 'This chat was deleted, so its VM is off.' });
+  }
+
+  return chat;
+}
+
+async function visibleVM({ req, overrideAccess }: VMCaller, ref: VMContextRef, chat: Chat) {
+  const { docs } = await req.frogbot.vm.find({
+    req,
+    overrideAccess,
+    contextRef: ref,
+    limit: MAX_CHAT_VMS,
+  });
+
+  return oldest(docs, chat.createdAt ? Date.parse(chat.createdAt) : Number.NEGATIVE_INFINITY);
 }
 
 /**
  * The chat's VM, in whatever state it is in, or `undefined` when it has none the caller can see. It never creates or
- * starts one. A VM made before the chat belongs to an earlier chat that had the same id, and is never used.
+ * starts one. A VM made before the chat belongs to an earlier chat that had the same id, and is never used. A chat in
+ * the trash has none.
  */
 export async function findChatVM({
   req,
@@ -123,38 +149,32 @@ export async function findChatVM({
   overrideAccess: boolean;
 }): Promise<VM | undefined> {
   const ref = { collection: messagesConfig(req).chatsSlug, id: chatId };
-  const since = await chatCreatedAt(req, ref);
-  const { docs } = await req.frogbot.vm.find({
-    req,
-    overrideAccess,
-    contextRef: ref,
-    limit: MAX_CHAT_VMS,
-  });
+  const chat = await chatOf(req, ref);
 
-  return oldest(docs, since);
+  return chat && !chat.deletedAt ? visibleVM({ req, overrideAccess }, ref, chat) : undefined;
 }
 
-async function refuseHidden(ctx: ToolCtx, ref: VMContextRef): Promise<void> {
-  if (await findChatVM({ req: ctx.req, chatId: ref.id, overrideAccess: true })) {
+async function requireStarter(ctx: ToolCtx, ref: VMContextRef, chat: Chat): Promise<void> {
+  if (ctx.overrideAccess) return;
+
+  if (await visibleVM({ req: ctx.req, overrideAccess: true }, ref, chat)) {
     throw frogbotError('auth.forbidden', {
       detail: "This chat already has a VM, and this user isn't allowed to use it.",
     });
   }
+
+  if (chatOwnerId(chat) !== (ctx.req.user?.id ?? null)) {
+    throw frogbotError('auth.forbidden', {
+      detail: 'Only the person who started this chat can create its VM.',
+    });
+  }
 }
 
-async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
+async function createFor(ctx: ToolCtx, ref: VMContextRef, chat: Chat): Promise<string> {
   const { vm } = ctx.req.frogbot;
   const caller = callerOf(ctx);
-  const find = () =>
-    findChatVM({ req: ctx.req, chatId: ref.id, overrideAccess: ctx.overrideAccess });
 
-  const found = await find();
-  const resumed = found ? await running(ctx, found) : undefined;
-
-  if (resumed) return resumed;
-
-  if (!ctx.overrideAccess) await refuseHidden(ctx, ref);
-
+  await requireStarter(ctx, ref, chat);
   await deleteUnmade(ctx, ref);
 
   const environment = await environmentOf(ctx);
@@ -164,31 +184,52 @@ async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
     contextRefs: [ref],
   });
 
-  const kept = (await find()) ?? created;
+  const kept = (await visibleVM(caller, ref, chat)) ?? created;
 
   if (kept.id !== created.id) {
     await vm.delete({ ...caller, id: created.id }).catch(() => undefined);
-
-    return wakeChatVM(ctx, kept);
   }
 
-  return wakeChatVM(ctx, created);
+  return wakeChatVM(caller, kept);
+}
+
+async function wakeOrCreate(ctx: ToolCtx, ref: VMContextRef, chat: Chat): Promise<string> {
+  const { req } = ctx;
+  const found = await visibleVM(callerOf(ctx), ref, chat);
+
+  if (found?.state === 'running') return found.id;
+
+  const id = (found && (await running(callerOf(ctx), found))) ?? (await createFor(ctx, ref, chat));
+  const after = await chatOf(req, ref);
+
+  if (!after) await req.frogbot.vm.delete({ req, id });
+  else if (after.deletedAt) await req.frogbot.vm.stop({ req, id });
+
+  await liveChat(req, ref);
+
+  return id;
 }
 
 /**
  * The id of the chat's VM, running. The first call finds it by the chat, or creates it from the agent's
- * `environment` and starts it as the run's user. A user who can't see the chat's VM is refused, never given a second one. A VM made before the chat belongs to an earlier chat that had the same id, and is never used; parallel first calls in one process share one attempt, and across processes the oldest VM is kept.
+ * `environment` and starts it as the run's user. Only the person who started the chat can create it; anyone else
+ * needs the app's `access` functions to use it, and is refused rather than given a second one. A VM made before the
+ * chat belongs to an earlier chat that had the same id, and is never used. A user's parallel first calls in one
+ * process share one attempt, and across processes the oldest VM is kept. A chat deleted or trashed meanwhile is
+ * refused, and its VM is deleted or stopped.
  */
-export function chatVMId(ctx: ToolCtx): Promise<string> {
+export async function chatVMId(ctx: ToolCtx): Promise<string> {
   const ref = refOf(ctx);
-  const key = `${ref.collection}:${String(ref.id)}`;
-  const current = pending.get(key);
+  const chat = await liveChat(ctx.req, ref);
+  const key = [ref.collection, ref.id, chat.createdAt, userKey(ctx.req.user), ctx.overrideAccess];
+  const name = JSON.stringify(key);
+  const current = pending.get(name);
 
   if (current) return current;
 
-  const attempt = findOrCreate(ctx, ref).finally(() => pending.delete(key));
+  const attempt = wakeOrCreate(ctx, ref, chat).finally(() => pending.delete(name));
 
-  pending.set(key, attempt);
+  pending.set(name, attempt);
 
   return attempt;
 }
@@ -205,6 +246,7 @@ export async function onChatVM<T>(
   } catch (error) {
     if (!isFrogBotError(error, 'vm.not-running')) throw error;
 
+    await liveChat(ctx.req, refOf(ctx));
     await ctx.req.frogbot.vm.start(target);
 
     return use(target);
