@@ -7,6 +7,7 @@ import type {
 
 import { unwrapSessionPayload } from '../auth/operation.js';
 import { isInternalCollection } from '../collections/config/internal.js';
+import { collectWrite } from './collector.js';
 import { getChangesRuntime } from './runtime.js';
 import type { RecordChange } from './types.js';
 
@@ -57,7 +58,7 @@ export function withChangeHooks(collection: PayloadCollectionConfig): PayloadCol
     ...collection,
     hooks: {
       ...collection.hooks,
-      afterChange: [...(collection.hooks?.afterChange ?? []), publishChange],
+      afterChange: [collectWrite, ...(collection.hooks?.afterChange ?? []), publishChange],
       afterDelete: [...(collection.hooks?.afterDelete ?? []), publishDelete],
     },
   };

@@ -30,7 +30,14 @@ export type PartRun = {
 /** A run's summary, keyed by `runKey`. Sent while streaming as a transient `data-summary` part. */
 export type RunSummary = { key: string; text: string };
 
-const SKIPPED = new Set(['step-start', 'source-url', 'source-document', 'data-mention', 'custom']);
+const SKIPPED = new Set([
+  'step-start',
+  'source-url',
+  'source-document',
+  'data-mention',
+  'data-record-change',
+  'custom',
+]);
 
 const MAX_GROUPS = 3;
 

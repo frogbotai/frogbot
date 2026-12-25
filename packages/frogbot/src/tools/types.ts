@@ -153,6 +153,20 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
     ctx: ToolCtx,
     input: z.infer<TSchema>,
   ) => ToolSource[] | Promise<ToolSource[]>;
+  /**
+   * What a finished call did to each record it wrote. The chat shows the fields that changed, with
+   * their values before and after, in the call's card. Core keeps only the fields that differ,
+   * leaves out hidden fields and fields the run's user may not read, and formats the rest. Runs
+   * after `execute` with the same `ctx`; the model never sees what it returns. When it throws, the
+   * error is logged and the call shows no changes. Keep raw records out of `execute`'s result: the
+   * chat stores the result as it is and the model sees it, unfiltered. Keep them beside it, such
+   * as in a `WeakMap` keyed by the result.
+   */
+  changes?: (
+    result: TResult,
+    ctx: ToolCtx,
+    input: z.infer<TSchema>,
+  ) => ToolChange[] | Promise<ToolChange[]>;
   /** Hints for clients about what a call does. FrogBot doesn't act on them; MCP clients may. */
   annotations?: ToolAnnotations;
 };
@@ -176,6 +190,23 @@ export type ToolSource = {
   collection: CollectionSlug;
   id: number | string;
   title?: string;
+};
+
+/**
+ * What a finished call did to one record. Core keeps the fields that differ, drops what the run's
+ * user may not read, and formats the rest.
+ */
+export type ToolChange = {
+  collection: CollectionSlug;
+  id: number | string;
+  /** `draft` when the write saved a draft. A saved record with no changed field shows as unchanged. */
+  status: 'saved' | 'draft' | 'failed';
+  /** The record's data before the call. */
+  before?: Record<string, unknown>;
+  /** The record's data as saved. */
+  after?: Record<string, unknown>;
+  /** Why a `failed` record wasn't changed. */
+  message?: string;
 };
 
 /** Decides whether a run is offered a server tool. */

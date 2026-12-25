@@ -212,7 +212,7 @@ describe('recordTools', () => {
       await ctx(editor),
     );
 
-    expect(docs[0]).toMatchObject({ title: 'Live, edited', _status: 'published' });
+    expect(docs).toEqual([{ id: live.id, status: 'saved', changed: { _status: 'published' } }]);
   });
 
   describe('draft reads', () => {
@@ -241,7 +241,7 @@ describe('recordTools', () => {
         await ctx(editor),
       );
 
-      const blockIds = (docs[0].sections as { id: string }[]).map(({ id }) => id);
+      const blockIds = (docs[0].changed.sections as { id: string }[]).map(({ id }) => id);
 
       expect(blockIds).toHaveLength(5);
 
@@ -441,7 +441,7 @@ describe('recordTools', () => {
       await ctx(editor),
     );
 
-    expect(saved.docs[0]).toMatchObject({ title: 'Feed the frogs', status: 'done', budget: 20 });
+    expect(saved.docs).toEqual([{ id: task.id, status: 'saved', changed: { status: 'done' } }]);
     expect(await readTask(task.id)).toMatchObject({
       title: 'Feed the frogs',
       status: 'done',

@@ -1,10 +1,12 @@
 import type { Access, CollectionAccess } from '../../collections/config/types.js';
 import type { CollectionConfig } from '../../collections/config/types.js';
+import { toPayloadRequest } from '../../seams/request.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { relationID } from '../../utilities/relationID.js';
 import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
 import { messageText } from '../messageText.js';
+import { viewableParts } from '../turn/changeAccess.js';
 import { type RunPart, summarizeRuns, summaryTools } from '../turn/summaries.js';
 
 export const MESSAGE_USAGE_CONTEXT_KEY = 'frogbotMessageUsage';
@@ -195,6 +197,14 @@ export function defaultMessagesCollection({
         type: 'json',
         required: true,
         jsonSchema: [() => ({ tsType: "import('frogbot').UIMessage['parts']" })],
+        hooks: {
+          afterRead: [
+            ({ overrideAccess, req, value }) =>
+              overrideAccess || !Array.isArray(value)
+                ? value
+                : viewableParts(toPayloadRequest(req), value),
+          ],
+        },
       },
       { name: 'metadata', type: 'json' },
       {

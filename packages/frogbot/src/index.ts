@@ -604,6 +604,7 @@ export type {
   Tool,
   ToolAccess,
   ToolAnnotations,
+  ToolChange,
   ToolCtx,
   ToolLabel,
   ToolModelOutput,
