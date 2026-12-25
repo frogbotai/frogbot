@@ -1,7 +1,6 @@
 'use client';
 
 import { useConfig } from '@payloadcms/ui';
-import type { PopulateType } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 import { useCallback } from 'react';
 
@@ -58,16 +57,12 @@ export function settleSaves(timeout = SAVE_NAVIGATION_WAIT): Promise<void> {
 
 export type SaveRecordProps = {
   collectionSlug: string;
-  /** Payload's `depth` for the document the save answers with. */
+  /** How deep to fill in relationships on the document the save answers with. @default 0 */
   depth?: number;
-  /** Query parameters such as `draft` or `locale`. */
+  /** More of the query, such as `draft`, `locale` or, for a record in the trash, `trash`. */
   extraQuery?: Record<string, unknown>;
   id: number | string;
   patch: SavePatch;
-  /** Payload's `populate`, so a card keeps its image and relationships. */
-  populate?: PopulateType;
-  /** Reports nothing on failure, for a caller that reports it itself, such as an undo. */
-  quiet?: boolean;
   /** Runs the change again from the failure toast's Retry. Without it the toast has no Retry. */
   retry?: () => void;
 };
@@ -97,33 +92,24 @@ export async function deleteRecord({
 }
 
 /**
- * Saves one record from a view: a `PATCH` of only the changed paths, through the page's
- * per-record queue, so a record never has two saves in flight and the latest change wins. Resolves
- * with the saved document, which the view applies, since hooks may change other fields. A failure
- * toasts the server's message, with Retry when the view passes one, and rejects so the view can
- * return the record to its last confirmed value.
+ * Saves one record through the page's queue: a `PATCH` of only the changed paths. A failure only
+ * rejects, for a caller that reports it its own way, such as an undo.
  */
-export function useSaveRecord() {
+export function useQueuedSave() {
   const { config } = useConfig();
-  const notify = useNotify();
-  const labels = useRecordLabels();
   const api = config.routes.api;
 
   return useCallback(
-    async ({
+    ({
       collectionSlug,
       depth = 0,
-      extraQuery,
+      extraQuery = {},
       id,
       patch,
-      populate,
-      quiet = false,
-      retry,
-    }: SaveRecordProps): Promise<SavedDoc> => {
+    }: Omit<SaveRecordProps, 'retry'>): Promise<SavedDoc> => {
       const params = new URLSearchParams({ depth: String(depth) });
 
-      appendQuery(params, 'populate', populate);
-      Object.entries(extraQuery ?? {}).forEach(([key, value]) => appendQuery(params, key, value));
+      Object.entries(extraQuery).forEach(([key, value]) => appendQuery(params, key, value));
 
       const send = async (body: SavePatch) => {
         const response = await fetch(
@@ -146,17 +132,42 @@ export function useSaveRecord() {
         return result.doc;
       };
 
+      return pendingSaves.save({
+        key: `${collectionSlug}:${String(id)}`,
+        patch,
+        send,
+        sentAs: `PATCH ?${params}`,
+      });
+    },
+    [api],
+  );
+}
+
+/**
+ * Saves one record from a view: a `PATCH` of only the changed paths, through the page's
+ * per-record queue, so a record never has two saves in flight and the latest change wins. Resolves
+ * with the saved document, which the view applies, since hooks may change other fields. A failure
+ * toasts the server's message, with Retry when the view passes one, and rejects so the view can
+ * return the record to its last confirmed value.
+ */
+export function useSaveRecord() {
+  const queuedSave = useQueuedSave();
+  const notify = useNotify();
+  const labels = useRecordLabels();
+
+  return useCallback(
+    async ({ retry, ...save }: SaveRecordProps): Promise<SavedDoc> => {
       try {
-        return await pendingSaves.save({ key: `${collectionSlug}:${String(id)}`, patch, send });
+        return await queuedSave(save);
       } catch (error) {
-        if (!quiet && error instanceof Error && !toasted.has(error)) {
+        if (error instanceof Error && !toasted.has(error)) {
           toasted.add(error);
-          notify.error(error, { object: labels(collectionSlug).singular, retry });
+          notify.error(error, { object: labels(save.collectionSlug).singular, retry });
         }
 
         throw error;
       }
     },
-    [api, labels, notify],
+    [labels, notify, queuedSave],
   );
 }

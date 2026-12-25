@@ -202,9 +202,9 @@ export function BoardViewClient(props: BoardViewClientProps) {
       const doc = await saveRecord({
         collectionSlug: props.collectionSlug,
         depth: 1,
+        extraQuery: { populate: props.populate },
         id: row.id,
         patch: setPath(props.groupBy, value),
-        populate: props.populate,
         retry: () => void move(change).catch(() => undefined),
       })
         .finally(() => {
@@ -249,7 +249,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
               refreshTotals().catch(() => undefined),
             ]);
           },
-          save: { depth: 1, populate: props.populate },
+          save: { depth: 1, extraQuery: { populate: props.populate } },
         }),
       ],
       ...(from !== to && boardColumns.collapsed.includes(to ?? '')

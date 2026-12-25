@@ -50,7 +50,7 @@ export function useToggleDone<T extends Record<string, unknown> & { id: number |
           collectionSlug,
           id: row.id,
           onReverted: (saved) => onSaved(saved as SavedDoc & T),
-          save: { depth: 1, populate },
+          save: { depth: 1, extraQuery: { populate } },
         }),
       ],
       kind: 'completed',
@@ -81,9 +81,9 @@ export function useToggleDone<T extends Record<string, unknown> & { id: number |
       const doc = (await saveRecord({
         collectionSlug,
         depth: 1,
+        extraQuery: { populate },
         id: row.id,
         patch: setPath(useAsDone, done),
-        populate,
         retry: () => void toggle(row, done),
       })) as SavedDoc & T;
 

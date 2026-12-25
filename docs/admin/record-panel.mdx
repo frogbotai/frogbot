@@ -470,7 +470,7 @@ export function ArchiveButton({ onSaved, task }: { onSaved: (doc: SavedDoc) => v
 }
 ```
 
-Two saves of one record never run at the same time, and the latest change wins. The function `useSaveRecord` returns takes:
+Two saves of one record never run at the same time, and the latest change wins. A save in another `locale` keeps that locale while it waits. The function `useSaveRecord` returns takes:
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -478,16 +478,14 @@ Two saves of one record never run at the same time, and the latest change wins. 
 | `id` | `number \| string` | required | The record to save. |
 | `patch` | `Record<string, unknown>` | required | The fields to save, as the nested object a REST `PATCH` takes. |
 | `depth` | `number` | `0` | How deep to fill in relationships on the saved record you get back. |
-| `populate` | `PopulateType` | none | Which fields those relationships come back with. |
-| `extraQuery` | `Record<string, unknown>` | none | More query parameters, such as `{ locale: 'de' }`. |
+| `extraQuery` | `Record<string, unknown>` | none | More query parameters, such as `{ locale: 'de' }`, `{ draft: true }` or, for a record in the trash, `{ trash: true }`. |
 | `retry` | `() => void` | none | What **Retry** on the failure toast runs. Without it, the toast has no **Retry**. |
-| `quiet` | `boolean` | `false` | Shows no toast on failure, for a view that reports it itself. The save still rejects. |
 
 ### Offer Undo
 
 `useUndoableChange` returns three functions. `offer` shows the toast, and the other two build the `changes` it takes:
 
-- `undo.record({ collectionSlug, id, before })` saves the `before` values back. Pass `since`, the record's `updatedAt` after your save, to refuse when someone changed the record in the meantime.
+- `undo.record({ collectionSlug, id, before })` saves the `before` values back. Pass `since`, the record's `updatedAt` after your save, to refuse when someone changed the record in the meantime. Pass `save` with the `depth` and `extraQuery` your own save used, such as `{ extraQuery: { locale: 'de' } }`.
 - `undo.remove({ collectionSlug, id, trash })` removes a record you just created. With `trash: true` it moves the record to the trash instead of deleting it.
 
 Both take an `onReverted` to update your view. `offer` takes:

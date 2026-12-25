@@ -17,7 +17,7 @@ import {
   pendingSaves,
   type SavedDoc,
   type SaveRecordProps,
-  useSaveRecord,
+  useQueuedSave,
 } from '../records/saveRecord.js';
 import { UndoToastAction } from './UndoToastAction.js';
 import {
@@ -101,8 +101,8 @@ export type UndoRecordProps = {
   id: number | string;
   /** Runs with the saved document once the record is back. */
   onReverted?: (doc: SavedDoc) => Promise<void> | void;
-  /** More of the save, such as `depth`, `populate` or `extraQuery`. */
-  save?: Omit<SaveRecordProps, 'collectionSlug' | 'id' | 'patch' | 'quiet' | 'retry'>;
+  /** The `depth` and `extraQuery` to save them back with, such as the change's own `locale`. */
+  save?: Pick<SaveRecordProps, 'depth' | 'extraQuery'>;
   /** The record's `updatedAt` after the change: Undo refuses when the record changed since. */
   since?: string;
 };
@@ -128,7 +128,7 @@ export type UndoRemoveProps = {
 export function useUndoableChange() {
   const { config } = useConfig();
   const t = useTranslate();
-  const saveRecord = useSaveRecord();
+  const queuedSave = useQueuedSave();
   const api = config.routes.api;
 
   useEffect(() => {
@@ -165,19 +165,18 @@ export function useUndoableChange() {
           }
         }
 
-        const doc = await saveRecord({
+        const doc = await queuedSave({
           ...save,
           collectionSlug,
           id,
           patch: patch as SavePatch,
-          quiet: true,
         });
 
         await onReverted?.(doc);
       },
       since,
     }),
-    [api, saveRecord],
+    [api, queuedSave],
   );
 
   const remove = useCallback(
@@ -189,11 +188,10 @@ export function useUndoableChange() {
         key,
         revert: async () => {
           if (trash) {
-            await saveRecord({
+            await queuedSave({
               collectionSlug,
               id,
               patch: { deletedAt: new Date().toISOString() },
-              quiet: true,
             });
           } else {
             await pendingSaves.save({
@@ -204,6 +202,7 @@ export function useUndoableChange() {
 
                 return { id };
               },
+              sentAs: 'DELETE',
             });
           }
 
@@ -211,7 +210,7 @@ export function useUndoableChange() {
         },
       };
     },
-    [api, saveRecord],
+    [api, queuedSave],
   );
 
   return useMemo(() => ({ offer, record, remove }), [offer, record, remove]);
