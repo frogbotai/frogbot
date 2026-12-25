@@ -12,6 +12,7 @@ import {
   storeProblems,
   uiManifestProblems,
 } from './lib/uiPackage.mjs';
+import { catalogVersion } from './lib/workspace.mjs';
 
 const repoRoot = process.cwd();
 const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'frogbot-ui-'));
@@ -147,12 +148,12 @@ try {
         dependencies: {
           ...fileSpecs(tarballs),
           '@types/json-schema': '^7.0.15',
-          '@types/node': '24.12.3',
+          '@types/node': catalogVersion('@types/node'),
           '@types/react': '19.2.14',
           '@types/react-dom': '19.2.3',
-          react: '19.3.1',
-          'react-dom': '19.3.1',
-          typescript: '6.0.3',
+          react: catalogVersion('react'),
+          'react-dom': catalogVersion('react-dom'),
+          typescript: catalogVersion('typescript'),
           vite: '^6.0.0',
         },
       },
@@ -407,9 +408,9 @@ export default defineConfig({ build: { lib: { entry: 'src/icon.ts', formats: ['e
           '@frogbotai/next': files['@frogbotai/next'],
           '@frogbotai/ui': files['@frogbotai/ui'],
           frogbot: files.frogbot,
-          next: '16.4.6',
-          react: '19.3.1',
-          'react-dom': '19.3.1',
+          next: catalogVersion('next'),
+          react: catalogVersion('react'),
+          'react-dom': catalogVersion('react-dom'),
         },
       },
       null,
