@@ -109,7 +109,7 @@ await frogbot.vm.delete({ id: vm.id })
 | `start({ id, credentials?, network?, branchable? })` | Boots the machine. `network` replaces what it may [reach](#machines). `branchable` keeps it ready for `branch`. |
 | `stop({ id })` | Stops it. Its files stay. |
 | `pause({ id })`, `resume({ id, credentials? })` | Freezes and thaws it. Needs the `pause` capability. |
-| `branch({ id, contextRefs? })` | A copy-on-write copy as a new VM. The caller becomes its owner. Needs the `branch` capability. |
+| `branch({ id, contextRefs? })` | A copy-on-write copy as a new VM. The caller becomes its owner. A copy that was cut short becomes `failed`, never an empty machine. Needs the `branch` capability. |
 | `delete({ id })` | Destroys the machine and deletes the record. |
 | `exec.*` | Runs commands. See [Run commands](#run-commands). |
 | `files.*` | Reads and writes files. See [Files](#files). |
@@ -146,7 +146,7 @@ The adapter says how to reach the VM service. `machine` says what one VM is made
 | `size` | `{ cpus?, memoryMb?, diskGb? }` | The adapter's | Whole numbers. |
 | `env` | `Record<string, string>` | — | Plain env vars. They are stored with the VM, so put a secret in `credentials`. |
 | `network` | `'open' \| 'none' \| string[]` | `'none'` | What the machine may reach, besides its credentials' hosts. `start({ network })` replaces it. |
-| `workdir` | `string` | The adapter's | Where commands start. |
+| `workdir` | `string` | The adapter's | Where commands start, and what relative file paths begin from. |
 | `credentials` | `Record<string, { hosts, inVm? }>` | — | Secret env vars by name. See [Credentials](#credentials). |
 
 On smolvm, a host in `network` lets its subdomains through too. `env` and the credentials' names and hosts are saved with the VM, so an admin can see what it was made with.
