@@ -116,7 +116,9 @@ async function responseBytes({
 
   if (!file.ok) throw frogbotError('chat.file-unavailable', `File '${filename}' is unavailable.`);
 
-  return new Uint8Array(await file.arrayBuffer());
+  const body = file.body?.pipeThrough(new TransformStream(), { signal });
+
+  return new Uint8Array(await new Response(body).arrayBuffer());
 }
 
 const READ_TIMEOUT_MS = 30_000;
