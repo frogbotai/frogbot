@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import type { VMMachine } from 'frogbot/vm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,7 +19,7 @@ async function text(body: ReadableStream<Uint8Array>): Promise<string> {
 
 describe('frogbot.vm', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   async function createUser(email: string) {
     const user = await frogbot.create({
@@ -29,7 +29,7 @@ describe('frogbot.vm', () => {
     });
 
     return { ...user, collection: usersSlug } as unknown as NonNullable<
-      Parameters<FrogBotInstance['vm']['get']>[0]['user']
+      Parameters<FrogBot['vm']['get']>[0]['user']
     >;
   }
 

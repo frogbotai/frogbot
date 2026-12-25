@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -21,7 +21,7 @@ function gate(): { open: () => void; opened: Promise<void> } {
 
 describe('frogbot.vm provisioning', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   async function createUser(email: string) {
     const user = await frogbot.create({
@@ -31,7 +31,7 @@ describe('frogbot.vm provisioning', () => {
     });
 
     return { ...user, collection: usersSlug } as unknown as NonNullable<
-      Parameters<FrogBotInstance['vm']['get']>[0]['user']
+      Parameters<FrogBot['vm']['get']>[0]['user']
     >;
   }
 
