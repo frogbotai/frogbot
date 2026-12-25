@@ -4,12 +4,13 @@ import './PanelMenuProperty.css';
 
 import { getTranslation } from '@payloadcms/translations';
 import { useField, useTranslation, withCondition } from '@payloadcms/ui';
-import type { ClientField } from 'payload';
+import type { ClientField, Option } from 'payload';
 import { useState } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
 import { formatRecordDate, type RecordDateField } from '../../fields/formatRecordDate.js';
 import { getOptionColor } from '../../fields/optionColor.js';
+import { optionLabel } from '../../fields/optionLabel.js';
 import { useRecordDateContext } from '../../fields/ViewerTime/index.client.js';
 import { isDateMenuField } from '../List/cellEdit/dateInput.js';
 import { FieldMenu } from '../List/cellEdit/FieldMenu.client.js';
@@ -20,7 +21,7 @@ type MenuField = ClientField & {
   admin?: { placeholder?: unknown };
   label?: unknown;
   name?: string;
-  options?: Array<string | { label: unknown; value: string }>;
+  options?: Option[];
 };
 
 /**
@@ -39,15 +40,7 @@ export function isPanelMenuField(field: ClientField): boolean {
 
 function OptionValue({ field, value }: { field: MenuField; value: unknown }) {
   const { i18n } = useTranslation();
-  const option = field.options?.find(
-    (item) => (typeof item === 'string' ? item : item.value) === value,
-  );
-
-  const label =
-    option === undefined || typeof option === 'string'
-      ? String(value)
-      : getTranslation(option.label as Record<string, string> | string, i18n) || option.value;
-
+  const label = optionLabel({ i18n, options: field.options ?? [], value });
   const color = getOptionColor({ field, value });
 
   return color ? <OptionPill color={color}>{label}</OptionPill> : label;

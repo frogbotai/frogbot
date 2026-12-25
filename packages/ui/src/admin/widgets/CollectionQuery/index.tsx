@@ -19,6 +19,7 @@ import { Value } from '../../../components/value.js';
 import { type RecordDateField, STAMPS } from '../../fields/formatRecordDate.js';
 import { getFieldKind } from '../../fields/kind.js';
 import { getOptionColors, pickOptionColor } from '../../fields/optionColor.js';
+import { optionLabel } from '../../fields/optionLabel.js';
 import { getRuntimeViews } from '../../views/collectionViews.js';
 import { getUseAsDone, isRecordDone } from '../../views/records/state.js';
 import { RowDate } from './RowDate.client.js';
@@ -252,20 +253,10 @@ function RowFactValue({
 
   if (fact.kind === 'select') {
     const options: Option[] = 'options' in fact.field ? fact.field.options : [];
-    const option = options.find(
-      (candidate) => (typeof candidate === 'string' ? candidate : candidate.value) === value,
-    );
-
-    const label =
-      option === undefined
-        ? String(value)
-        : typeof option === 'string'
-          ? option
-          : getTranslation(option.label, i18n) || option.value;
 
     return (
       <OptionPill color={pickOptionColor(getOptionColors(fact.field), value) ?? 'gray'}>
-        {label}
+        {optionLabel({ i18n, options, value })}
       </OptionPill>
     );
   }

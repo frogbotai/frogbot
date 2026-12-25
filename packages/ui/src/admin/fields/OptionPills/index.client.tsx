@@ -2,12 +2,12 @@
 
 import './index.css';
 
-import { getTranslation } from '@payloadcms/translations';
 import { DefaultCell, useTranslation } from '@payloadcms/ui';
 import type { DefaultCellComponentProps, Option } from 'payload';
 
 import { OptionPill } from '../../../components/option-pill.js';
 import { getOptionColor } from '../optionColor.js';
+import { optionLabel } from '../optionLabel.js';
 
 export function OptionPills(props: DefaultCellComponentProps) {
   const { cellData, field } = props;
@@ -18,24 +18,11 @@ export function OptionPills(props: DefaultCellComponentProps) {
 
   const pills = (
     <span className="option-pills">
-      {values.map((value) => {
-        const option = options.find(
-          (candidate) => (typeof candidate === 'string' ? candidate : candidate.value) === value,
-        );
-
-        const label =
-          option === undefined
-            ? String(value)
-            : typeof option === 'string'
-              ? option
-              : getTranslation(option.label, i18n) || option.value;
-
-        return (
-          <OptionPill color={getOptionColor({ field, value }) ?? 'gray'} key={String(value)}>
-            {label}
-          </OptionPill>
-        );
-      })}
+      {values.map((value) => (
+        <OptionPill color={getOptionColor({ field, value }) ?? 'gray'} key={String(value)}>
+          {optionLabel({ i18n, options, value })}
+        </OptionPill>
+      ))}
     </span>
   );
 

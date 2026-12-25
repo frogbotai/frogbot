@@ -5,7 +5,8 @@ import type { ClientField, Option } from 'payload';
 
 import { OptionPill } from '../../../components/option-pill.js';
 import { getOptionColor, hasOptionColors } from '../optionColor.js';
-import { optionLabel, toValueList } from './readOnlyText.js';
+import { optionLabel } from '../optionLabel.js';
+import { toValueList } from './readOnlyText.js';
 
 /** A select or radio value as text: option labels, or coloured pills when the field has option colours. */
 export function OptionsText({ field, value }: { field: ClientField; value: unknown }) {
