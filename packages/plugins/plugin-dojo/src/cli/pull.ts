@@ -13,14 +13,13 @@ import { unzipTo, ZipError } from './data/unzip.js';
 import { formatBytes } from './data/upload.js';
 import { takeUploadFolders } from './data/uploadFolders.js';
 import type { DojoClient } from './dojo.js';
-import { segment } from './dojo.js';
+import { dojoJSON, segment } from './dojo.js';
 import { dojoMessage, dojoStop, ShareError } from './error.js';
 import { done, say } from './io.js';
 import { writeLink } from './link.js';
+import { findApp } from './nouns/resolve.js';
 
 const slugPattern = /^[a-z0-9][a-z0-9-]*$/;
-
-type App = { id: string | number; slug: string; secret?: unknown };
 
 const databaseEntry = 'frogbot.db';
 
@@ -36,22 +35,13 @@ export async function pull({
 
   await dojo.signIn();
 
-  const looked = await dojo.request(`/api/apps/${segment(name)}/cli${withData ? '?secret=1' : ''}`);
+  const { id, slug } = await findApp(dojo, name);
 
-  if (!looked.ok) throw await dojoStop(looked);
-
-  const app = (await looked.json()) as Partial<App>;
-
-  if (
-    (typeof app.id !== 'string' && typeof app.id !== 'number') ||
-    typeof app.slug !== 'string' ||
-    !slugPattern.test(app.slug)
-  ) {
+  if (!slugPattern.test(slug)) {
     throw new ShareError("Couldn't read the app: Dojo sent no id or slug.");
   }
 
-  const { id, slug } = app as App;
-  const appSecret = typeof app.secret === 'string' && app.secret ? app.secret : undefined;
+  const appSecret = withData ? await liveSecret(dojo, id) : undefined;
   const dest = resolve(io.cwd, slug);
 
   if (await exists(dest)) {
@@ -122,6 +112,16 @@ export async function pull({
     path: dest,
     ...(typeof data === 'object' && { data: { database: data.databaseBytes, files: data.files } }),
   });
+}
+
+async function liveSecret(dojo: DojoClient, id: string | number): Promise<string | undefined> {
+  const { secret } = await dojoJSON<{ secret?: string }>(
+    dojo,
+    `/api/apps/${segment(id)}/cli?secret=1`,
+    { what: "Couldn't read the app" },
+  );
+
+  return secret;
 }
 
 type PulledData = { databaseBytes: number; files: number };

@@ -6,16 +6,8 @@ import { ShareError } from './error.js';
 import type { DojoIO } from './io.js';
 import { dojoProgram, done } from './io.js';
 import { folderAppStop } from './link.js';
-import { appAddress, whereEquals } from './nouns/resolve.js';
-
-type LiveApp = {
-  id: string | number;
-  slug: string;
-  url?: string;
-  status?: string;
-  deployment?: string | number | null;
-  started?: boolean;
-};
+import type { DojoApp } from './nouns/resolve.js';
+import { findApp, whereEquals } from './nouns/resolve.js';
 
 type Deploy = {
   id: string | number;
@@ -31,24 +23,10 @@ type Deploy = {
 
 const editorNeeded = 'editor or owner access to the app';
 
-async function readApp(
-  io: Pick<DojoIO, 'cwd'>,
-  dojo: DojoClient,
-  ref: string,
-): Promise<LiveApp & { url: string }> {
-  const app = await dojoJSON<Partial<LiveApp>>(dojo, `/api/apps/${segment(ref)}/cli`, {
-    what: `Couldn't find the app "${ref}"`,
-    needs: editorNeeded,
-  }).catch((error: unknown) => folderAppStop(io.cwd, ref, error));
+const readApp = (io: Pick<DojoIO, 'cwd'>, dojo: DojoClient, ref: string): Promise<DojoApp> =>
+  findApp(dojo, ref).catch((error: unknown) => folderAppStop(io.cwd, ref, error));
 
-  if ((typeof app.id !== 'string' && typeof app.id !== 'number') || typeof app.slug !== 'string') {
-    throw new ShareError("Couldn't read the app: Dojo sent no id or slug.");
-  }
-
-  return { ...app, id: app.id, slug: app.slug, url: app.url ?? appAddress(app.slug) };
-}
-
-async function recentDeploys(dojo: DojoClient, app: LiveApp, limit: number): Promise<Deploy[]> {
+async function recentDeploys(dojo: DojoClient, app: DojoApp, limit: number): Promise<Deploy[]> {
   const { docs } = await dojoJSON<{ docs: Deploy[] }>(
     dojo,
     `/api/deployments?depth=0&limit=${limit}&sort=-createdAt&${whereEquals('app', app.id)}&where[status][not_equals]=cancelled`,
@@ -168,7 +146,7 @@ const rollback: Verb = {
   },
 };
 
-async function previousLive(dojo: DojoClient, app: LiveApp, program: string): Promise<string> {
+async function previousLive(dojo: DojoClient, app: DojoApp, program: string): Promise<string> {
   const listed = `${program} deployments list ${app.slug} shows its deployments.`;
 
   if (app.deployment == null) {

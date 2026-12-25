@@ -6,6 +6,10 @@ import { ShareError } from '../error.js';
 export type DojoApp = {
   id: string | number;
   slug: string;
+  url: string;
+  status?: string;
+  /** The id of the live deployment. */
+  deployment?: string | number | null;
   started: boolean;
   level?: 'editor' | 'owner';
   /** The id of the workspace the app is in. */
@@ -56,6 +60,9 @@ export async function findApp(dojo: DojoClient, ref: string): Promise<DojoApp> {
   return {
     id: app.id,
     slug: app.slug,
+    url: app.url ?? appAddress(app.slug),
+    status: app.status,
+    deployment: app.deployment,
     started: app.started === true,
     level: app.level,
     ...(workspace !== undefined && { workspace }),

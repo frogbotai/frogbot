@@ -255,9 +255,9 @@ describe('frogbot pull', () => {
           message: "You can't share to this app. Only its editors and owners can.",
         },
       },
-      "You can't share to this app. Only its editors and owners can.",
+      `Couldn't find the app "deals": You can't share to this app. Only its editors and owners can. It needs editor or owner access to the app.`,
     ],
-    ['404 on the lookup', 'nope', {}, 'No such app.'],
+    ['404 on the lookup', 'nope', {}, 'Couldn\'t find the app "nope": No such app.'],
     ['404 on the source', 'deals', {}, 'This app has nothing live to pull yet.'],
     [
       '403 on the source',
@@ -458,10 +458,11 @@ describe('frogbot pull', () => {
       expect(dojo.paths()).toEqual([
         'GET /api/users/me',
         'GET /api/apps/deals/cli',
+        'GET /api/apps/7/cli',
         'GET /api/apps/7/source',
         'GET /api/apps/7/data',
       ]);
-      expect(dojo.requests[1].search).toBe('?secret=1');
+      expect(dojo.requests[2].search).toBe('?secret=1');
 
       const pulled = new DatabaseSync(join(dest, 'frogbot.db'));
       const tables = pulled.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();

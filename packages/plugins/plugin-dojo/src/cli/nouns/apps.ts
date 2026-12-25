@@ -84,10 +84,9 @@ export const apps: Noun = {
       args: '[app]',
       run: async ({ io, dojo, positionals: [ref = ''] }) => {
         const app = await findApp(dojo(), ref);
-        const shownApp = { ...app, url: appAddress(app.slug) };
 
-        done(io, shownApp, [
-          `${app.slug}  ${shownApp.url}`,
+        done(io, app, [
+          `${app.slug}  ${app.url}`,
           `Started: ${app.started ? 'yes' : 'not yet'}`,
           ...(app.level ? [`Your access: ${app.level}`] : []),
         ]);
