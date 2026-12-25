@@ -79,33 +79,29 @@ export function useTimeline<T extends TimelineItem>({
     [items, overrides],
   );
 
-  const preview = (current: T, next: TimelineDrag | null): T => {
-    if (!next || next.id !== current.id || next.days === 0) return current;
-    const change =
-      next.kind === 'move'
-        ? moveTimelineItem(current, next.days, timeZone, dateOnly)
-        : resizeTimelineItem(current, next.kind, next.days, timeZone, dateOnly);
+  const changeFor = (item: T, { days, kind }: TimelineDrag) =>
+    kind === 'move'
+      ? moveTimelineItem(item, days, timeZone, dateOnly)
+      : resizeTimelineItem(item, kind, days, timeZone, dateOnly);
 
-    return { ...current, end: change.end, start: change.start };
+  const preview = (item: T, next: TimelineDrag | null): T => {
+    if (!next || next.id !== item.id || next.days === 0) return item;
+
+    const { end, start } = changeFor(item, next);
+
+    return { ...item, end, start };
   };
 
   const shown = rest.map((item) => preview(item, drag));
 
   const commit = async (item: T, next: TimelineDrag) => {
-    const override = overrides[item.id];
-    const current = override ? { ...item, ...override } : item;
-    const change =
-      next.kind === 'move'
-        ? moveTimelineItem(current, next.days, timeZone, dateOnly)
-        : resizeTimelineItem(current, next.kind, next.days, timeZone, dateOnly);
+    const change = changeFor(item, next);
 
-    if (change.start === current.start && change.end === current.end) return;
+    if (change.start === item.start && change.end === item.end) return;
 
     const save = next.kind === 'move' ? onMove : onResize;
 
-    await run(item.id, { end: change.end, start: change.start }, () =>
-      save?.({ ...change, item: current }),
-    );
+    await run(item.id, { end: change.end, start: change.start }, () => save?.(change));
   };
 
   const begin = (
