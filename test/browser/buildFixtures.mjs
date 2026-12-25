@@ -186,7 +186,7 @@ const build = async (fixture) => {
 
   await step('frogbot generate:importmap', [frogbotBin, 'generate:importmap']);
 
-  await step('next build', [nextBin, 'build', '--webpack']);
+  await step('next build', [nextBin, 'build']);
   await mkdir(buildDir(dir), { recursive: true });
 
   await step('schema push', [frogbotBin, 'run', pushSchemaScript], {
