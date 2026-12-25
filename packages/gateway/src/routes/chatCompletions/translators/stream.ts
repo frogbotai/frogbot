@@ -1,9 +1,7 @@
 import type { TextStreamPart, ToolSet } from 'ai';
 
-import {
-  extractOpenAIStreamErrorInfo,
-  type StreamErrorMaskOptions,
-} from '../../../shared/extractStreamErrorInfo.js';
+import type { ErrorResponseOptions } from '../../../errors/envelope.js';
+import { extractOpenAIStreamErrorInfo } from '../../../shared/extractStreamErrorInfo.js';
 import { peekRawValue } from '../../../shared/rawPeek.js';
 import { toReasoningDetail } from '../../../shared/toReasoningDetail.js';
 import { mapFinishReason, toOpenAIUsage } from './toOpenAIResponse.js';
@@ -63,11 +61,11 @@ type StreamState = {
   serviceTier: string | null;
   includeUsage: boolean;
   refusal: string | null;
-  maskOpts: StreamErrorMaskOptions;
+  maskOpts: ErrorResponseOptions;
 };
 
 function createStreamState(
-  args: { model: string; includeUsage?: boolean } & StreamErrorMaskOptions,
+  args: { model: string; includeUsage?: boolean } & ErrorResponseOptions,
 ): StreamState {
   return {
     roleEmitted: false,
@@ -95,7 +93,7 @@ export function createOpenAIStreamTransform(
   args: {
     model: string;
     includeUsage?: boolean;
-  } & StreamErrorMaskOptions,
+  } & ErrorResponseOptions,
 ): TransformStream<TextStreamPart<ToolSet>, string> {
   const state = createStreamState(args);
 

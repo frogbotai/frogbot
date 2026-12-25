@@ -1,9 +1,7 @@
 import type { FinishReason, TextStreamPart, ToolSet } from 'ai';
 
-import {
-  extractOpenAIStreamErrorInfo,
-  type StreamErrorMaskOptions,
-} from '../../../shared/extractStreamErrorInfo.js';
+import type { ErrorResponseOptions } from '../../../errors/envelope.js';
+import { extractOpenAIStreamErrorInfo } from '../../../shared/extractStreamErrorInfo.js';
 import { peekRawValue } from '../../../shared/rawPeek.js';
 import {
   echoFields,
@@ -49,7 +47,7 @@ type ResponsesStreamState = {
   errorInfo?: { code?: string | null; message: string };
   usage: Record<string, unknown> | null;
   body: ResponsesEchoParams;
-  maskOpts: StreamErrorMaskOptions;
+  maskOpts: ErrorResponseOptions;
 };
 
 export function createResponsesStreamTransform(
@@ -57,7 +55,7 @@ export function createResponsesStreamTransform(
     model: string;
     previousResponseId?: string | null;
     body?: ResponsesEchoParams;
-  } & StreamErrorMaskOptions,
+  } & ErrorResponseOptions,
 ): TransformStream<TextStreamPart<ToolSet>, string> {
   const state: ResponsesStreamState = {
     responseId: `resp_${crypto.randomUUID()}`,

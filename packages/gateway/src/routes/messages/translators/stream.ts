@@ -1,10 +1,8 @@
 import type { TextStreamPart, ToolSet } from 'ai';
 
+import type { ErrorResponseOptions } from '../../../errors/envelope.js';
 import { extractReasoningMetadata } from '../../../shared/extractReasoningMetadata.js';
-import {
-  extractAnthropicStreamErrorInfo,
-  type StreamErrorMaskOptions,
-} from '../../../shared/extractStreamErrorInfo.js';
+import { extractAnthropicStreamErrorInfo } from '../../../shared/extractStreamErrorInfo.js';
 import { peekRawValue } from '../../../shared/rawPeek.js';
 import { mapStopReason, toAnthropicUsage } from './toAnthropicResponse.js';
 
@@ -15,7 +13,7 @@ import { mapStopReason, toAnthropicUsage } from './toAnthropicResponse.js';
 export function createAnthropicStreamTransform(
   args: {
     model: string;
-  } & StreamErrorMaskOptions,
+  } & ErrorResponseOptions,
 ): TransformStream<TextStreamPart<ToolSet>, string> {
   const state = createStreamState(args);
 
@@ -40,10 +38,10 @@ type StreamState = {
   refusalBlockOpen: boolean;
   stopSequence: string | undefined;
   rawUsage: Record<string, unknown> | undefined;
-  maskOpts: StreamErrorMaskOptions;
+  maskOpts: ErrorResponseOptions;
 };
 
-function createStreamState(args: { model: string } & StreamErrorMaskOptions): StreamState {
+function createStreamState(args: { model: string } & ErrorResponseOptions): StreamState {
   return {
     messageStarted: false,
     blockIndex: 0,
