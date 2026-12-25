@@ -2,9 +2,14 @@ import type * as PayloadModule from 'payload';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { toAISDKTools } from '../../../../packages/frogbot/src/agents/tools.js';
 import type { AgentConfig } from '../../../../packages/frogbot/src/agents/types.js';
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
 import { databaseMemory } from '../../../../packages/frogbot/src/memory/database/adapter.js';
+import {
+  markMemoryAgentRun,
+  memoryRun,
+} from '../../../../packages/frogbot/src/memory/run-context.js';
 import { memoryTools } from '../../../../packages/frogbot/src/memory/tools.js';
 import { resolveToolApproval } from '../../../../packages/frogbot/src/tools/approval.js';
 import type { Tool } from '../../../../packages/frogbot/src/tools/types.js';
@@ -151,5 +156,37 @@ describe('memory tool approval', () => {
 
     await expect(approvalOf('memory_save', memory)).resolves.toEqual({ mode: 'required' });
     await expect(approvalOf('memory_forget', memory)).resolves.toEqual({ mode: false });
+  });
+});
+
+describe('memory in a tool call', () => {
+  it("lets a memory agent's own run use shared scopes when the app sets no access rule", async () => {
+    const config = { memory: databaseMemory(), chat: { enabled: false } };
+    const req = { frogbot: { config } } as unknown as FrogBotRequest;
+    let mayWrite: boolean | undefined;
+
+    const { save } = toAISDKTools([
+      {
+        ...makeTool('save'),
+        execute: async (_input, ctx) => {
+          mayWrite = await (await memoryRun(ctx)).mayWrite('team');
+        },
+      },
+    ]);
+
+    await save.execute!(
+      {},
+      {
+        context: {
+          req,
+          agent: markMemoryAgentRun({ slug: 'support', runId: 'run-1' }),
+          overrideAccess: false,
+        },
+        messages: [],
+        toolCallId: 'call-1',
+      },
+    );
+
+    expect(mayWrite).toBe(true);
   });
 });
