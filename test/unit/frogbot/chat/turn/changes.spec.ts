@@ -292,3 +292,26 @@ describe('a reopened change whose title field the viewer may not read', () => {
     expect(part).toMatchObject({ data: { title: '1', fields: [{ path: 'stage', after: 'b' }] } });
   });
 });
+
+describe('an update_records call skipped for client input', () => {
+  it('lists no changes and logs no error', async () => {
+    const { updateRecords } =
+      await import('../../../../../packages/frogbot/src/tools/records/write.js');
+
+    const { SKIPPED_FOR_CLIENT_INPUT } =
+      await import('../../../../../packages/frogbot/src/agents/tools.js');
+
+    const update = updateRecords({ collections: ['deals'] }) as unknown as AnyTool;
+    const { ctx, error } = makeCtx();
+    const out = await run(
+      [
+        { type: 'tool-input-available', toolCallId: 'c2', toolName: 'update_records', input: {} },
+        { type: 'tool-output-available', toolCallId: 'c2', output: SKIPPED_FOR_CLIENT_INPUT },
+      ],
+      { tools: [update], ctx },
+    );
+
+    expect(changeParts(out)).toEqual([]);
+    expect(error).not.toHaveBeenCalled();
+  });
+});
