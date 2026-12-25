@@ -1,31 +1,14 @@
-import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import type { StripeResponse } from './client.js';
+import { action, metadata } from '../factory.js';
 import {
-  cancelSubscription,
-  createCustomer,
-  createInvoice,
-  createSubscription,
-  findInvoice,
-  getCustomer,
-  getInvoice,
-  searchCustomers,
-  searchSubscriptions,
-  updateCustomer,
-} from './customers.js';
-import { defineCustomApiCall } from './define.js';
-import {
-  action,
   customerOptions,
-  metadata,
   paymentIntentOptions,
   paymentLinkOptions,
   payoutOptions,
-  productOptions,
-} from './factory.js';
+} from '../options.js';
 
-function amountText(amount: number, currency: string) {
+export function amountText(amount: number, currency: string) {
   const code = currency.trim().toUpperCase();
 
   return code ? `${amount} ${code}` : `${amount}`;
@@ -78,68 +61,19 @@ export const createPaymentIntent = action({
   options: { customerId: customerOptions },
 });
 
-export const createProduct = action({
-  slug: 'createProduct',
-  label: { en: 'Create product' },
+export const getPaymentIntent = action({
+  slug: 'getPaymentIntent',
+  label: { en: 'Get payment intent' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? quoted(
-          calls[0].input.name,
-          (name) => `created Stripe product ${name}`,
-          'created a Stripe product',
-        )
-      : `created ${calls.length} Stripe products`,
-  description: 'Create a Stripe product.',
-  input: z.object({
-    name: z.string(),
-    description: z.string().optional(),
-    active: z.boolean().optional(),
-    images: z.array(z.string().url()).max(8).optional(),
-    url: z.string().url().optional(),
-    metadata,
-  }),
-  path: 'products',
-});
-
-export const createPrice = action({
-  slug: 'createPrice',
-  label: { en: 'Create price' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? `created a Stripe price of ${amountText(calls[0].input.unitAmount, calls[0].input.currency)}`
-      : `created ${calls.length} Stripe prices`,
-  description: 'Create a one-time or recurring Stripe price.',
-  input: z.object({
-    productId: z.string(),
-    unitAmount: z.number().positive(),
-    currency: z.string().length(3),
-    recurringInterval: z.enum(['one_time', 'day', 'week', 'month', 'year']).default('one_time'),
-    recurringIntervalCount: z.number().int().positive().optional(),
-  }),
-  path: 'prices',
-  map: ({ productId, unitAmount, currency, recurringInterval, recurringIntervalCount }) => ({
-    product: productId,
-    unit_amount: Math.round(unitAmount * 100),
-    currency,
-    recurring:
-      recurringInterval === 'one_time'
-        ? undefined
-        : { interval: recurringInterval, interval_count: recurringIntervalCount },
-  }),
-  options: { productId: productOptions },
-});
-
-export const getPayout = action({
-  slug: 'getPayout',
-  label: { en: 'Get payout' },
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'got a Stripe payout' : `got ${calls.length} Stripe payouts`,
-  description: 'Get a Stripe payout by ID.',
-  input: z.object({ payoutId: z.string() }),
-  path: ({ payoutId }) => `payouts/${encodeURIComponent(payoutId)}`,
+      ? 'got a Stripe payment intent'
+      : `got ${calls.length} Stripe payment intents`,
+  description: 'Get a Stripe payment intent by ID.',
+  input: z.object({ paymentIntentId: z.string() }),
+  path: ({ paymentIntentId }) => `payment_intents/${encodeURIComponent(paymentIntentId)}`,
   method: 'GET',
   idempotent: true,
-  options: { payoutId: payoutOptions },
+  options: { paymentIntentId: paymentIntentOptions },
 });
 
 export const createRefund = action({
@@ -162,6 +96,19 @@ export const createRefund = action({
     metadata,
   }),
   options: { paymentIntentId: paymentIntentOptions },
+});
+
+export const getPayout = action({
+  slug: 'getPayout',
+  label: { en: 'Get payout' },
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'got a Stripe payout' : `got ${calls.length} Stripe payouts`,
+  description: 'Get a Stripe payout by ID.',
+  input: z.object({ payoutId: z.string() }),
+  path: ({ payoutId }) => `payouts/${encodeURIComponent(payoutId)}`,
+  method: 'GET',
+  idempotent: true,
+  options: { payoutId: payoutOptions },
 });
 
 export const createPaymentLink = action({
@@ -223,50 +170,3 @@ export const deactivatePaymentLink = action({
   map: () => ({ active: false }),
   options: { paymentLinkId: paymentLinkOptions },
 });
-
-export const getPaymentIntent = action({
-  slug: 'getPaymentIntent',
-  label: { en: 'Get payment intent' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'got a Stripe payment intent'
-      : `got ${calls.length} Stripe payment intents`,
-  description: 'Get a Stripe payment intent by ID.',
-  input: z.object({ paymentIntentId: z.string() }),
-  path: ({ paymentIntentId }) => `payment_intents/${encodeURIComponent(paymentIntentId)}`,
-  method: 'GET',
-  idempotent: true,
-  options: { paymentIntentId: paymentIntentOptions },
-});
-
-export const customApiCall = defineCustomApiCall({
-  name: 'Stripe',
-  baseUrl: 'https://api.stripe.com',
-  bodyEncoding: 'form',
-  formArrays: 'index',
-  authorize: ({ client, url, headers }) => client.authorize(url, headers),
-});
-
-export const stripeActionDefinitions = [
-  createCustomer,
-  createInvoice,
-  searchCustomers,
-  searchSubscriptions,
-  getCustomer,
-  updateCustomer,
-  createPaymentIntent,
-  createProduct,
-  createPrice,
-  createSubscription,
-  cancelSubscription,
-  getInvoice,
-  getPayout,
-  createRefund,
-  createPaymentLink,
-  deactivatePaymentLink,
-  getPaymentIntent,
-  findInvoice,
-  customApiCall,
-] as const;
-
-export type { StripeResponse };
