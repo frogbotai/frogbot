@@ -11,6 +11,7 @@ import type { Jobs, JobsRuntime } from './types.js';
 import { resumeWaitpoint } from './waitpoints/operations.js';
 import { rearmPausedJobs } from './waitpoints/rearm.js';
 import type { WaitpointReplay } from './waitpoints/types.js';
+import { installJobsWake } from './wake.js';
 
 type JobQueueSeed = {
   jobId?: string;
@@ -134,6 +135,8 @@ export function installJobsRuntime({ payload }: { payload: Payload }): Jobs {
   jobs.run = (args) => withJobRun({ payload, run: () => nativeRun(args) });
 
   jobs.runByID = (args) => withJobRun({ payload, run: () => nativeRunByID(args) });
+
+  installJobsWake({ payload });
 
   const publicJobs = jobs as Jobs;
 

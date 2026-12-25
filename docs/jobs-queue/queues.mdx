@@ -4,7 +4,7 @@ description: 'Queue jobs from hooks and endpoints, run them from code, a worker,
 keywords: ['jobs', 'queue', 'run', 'jobId', 'cancel', 'processingOrder', 'cron', 'leases']
 ---
 
-A job is one run of a [task](/jobs-queue/tasks) or [workflow](/jobs-queue/workflows), stored as a record in your database. A queue is a name on that record. Queuing a job only saves it; a runner that covers its queue claims and runs it later.
+A job is one run of a [task](/jobs-queue/tasks) or [workflow](/jobs-queue/workflows), stored as a record in your database. A queue is a name on that record. Queuing a job only saves it; a runner that covers its queue claims and runs it, at its next check or, on FrogBot's own queues, [right away](/jobs-queue/schedules#frogbots-runner).
 
 Use the API through `req.frogbot.jobs` in hooks and endpoints, or `frogbot.jobs` on your initialized instance.
 
