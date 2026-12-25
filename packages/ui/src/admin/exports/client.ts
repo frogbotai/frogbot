@@ -70,7 +70,6 @@ export {
 } from '../views/panel/RecordPanelProvider.client.js';
 export { useOnline } from '../views/panel/useOnline.js';
 export {
-  type RecordChange,
   type RecordChangesEvent,
   useRecordChanges,
   type UseRecordChangesProps,

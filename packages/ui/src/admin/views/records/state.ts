@@ -19,3 +19,8 @@ export function recordClassName({ done, selected }: { done: boolean; selected: b
     .filter(Boolean)
     .join(' ');
 }
+
+/** Whether a save's `updatedAt` is later than the one held, or nothing is held. */
+export const isNewer = (updatedAt: unknown, held: unknown) =>
+  typeof updatedAt === 'string' &&
+  (typeof held !== 'string' || Date.parse(updatedAt) > Date.parse(held));

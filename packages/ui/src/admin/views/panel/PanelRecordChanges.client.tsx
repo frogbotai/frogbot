@@ -17,6 +17,7 @@ import { deepCopyObjectSimpleWithoutReactComponents, formatAdminURL } from 'payl
 import { useEffect, useRef } from 'react';
 
 import { getPath } from '../cells.js';
+import { isNewer } from '../records/state.js';
 import { useRecordChanges } from '../records/useRecordChanges.js';
 
 /** Docs loaded from a save elsewhere, which the panel doesn't announce as its own save. */
@@ -62,10 +63,6 @@ export function keepTyping(current: FormState, incoming: FormState, saved?: Data
     Object.entries(incoming).filter(([path]) => !edited.some((owner) => under(path, owner))),
   );
 }
-
-const isNewer = (updatedAt: unknown, held: unknown) =>
-  typeof updatedAt === 'string' &&
-  (typeof held !== 'string' || Date.parse(updatedAt) > Date.parse(held));
 
 const later = (a: string | true | undefined, b: string | true) =>
   a === true || b === true ? true : a === undefined || isNewer(b, a) ? b : a;

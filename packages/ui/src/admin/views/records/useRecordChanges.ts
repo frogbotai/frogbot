@@ -1,17 +1,9 @@
 'use client';
 
 import { useConfig } from '@payloadcms/ui';
+import type { RecordChange } from 'frogbot';
 import type { ClientCollectionConfig } from 'payload';
 import { useEffect, useRef } from 'react';
-
-/** One record created, updated or deleted, as FrogBot's live stream sends it. */
-export type RecordChange = {
-  collection: string;
-  id: number | string;
-  operation: 'create' | 'delete' | 'update';
-  /** The record's `updatedAt`; for a delete, when it was deleted. */
-  updatedAt: string;
-};
 
 /** What a subscriber gets: the changes to its collections, or a resync after the stream was away. */
 export type RecordChangesEvent = {
