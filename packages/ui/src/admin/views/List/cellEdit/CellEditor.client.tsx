@@ -119,8 +119,6 @@ function CellEditorFields({
   paths,
   pendingDone,
   permissions,
-  refusedRef,
-  savedRef,
   selectAll,
   setError,
   settling,
@@ -131,12 +129,10 @@ function CellEditorFields({
   action: string;
   drafts: boolean;
   error?: CellEditorError;
-  onResponse: (response: Response) => Promise<void>;
+  onResponse: (response: Response) => Promise<boolean>;
   paths: string[];
   settling: boolean;
   permissions: SanitizedFieldPermissions | Record<string, SanitizedFieldPermissions>;
-  refusedRef: RefObject<boolean>;
-  savedRef: RefObject<boolean>;
   setError: (error: CellEditorError | undefined) => void;
 }) {
   const { getFields, setModified, setSubmitted, validateForm } = useForm();
@@ -159,8 +155,6 @@ function CellEditorFields({
     if (pendingRef.current) return pendingRef.current;
     if (!modifiedRef.current) return Promise.resolve(true);
 
-    savedRef.current = false;
-
     const send = async () => {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setError({ message: 'Not saved — offline.', retry: true });
@@ -175,25 +169,23 @@ function CellEditorFields({
         return false;
       }
 
-      refusedRef.current = false;
-
       const response = await patchCell(action, i18n.language, {
         ...getDataFromFormState(pickPaths(getFields(), paths), true),
         ...(drafts ? { _status: 'draft' } : {}),
       });
 
-      if (response?.ok) {
+      if (!response) {
+        setError({ message: "Not saved — couldn't reach the server.", retry: true });
+
+        return false;
+      }
+
+      if (response.ok) {
         modifiedRef.current = false;
         setModified(false);
       }
 
-      if (response) await onResponse(response);
-
-      if (!savedRef.current && !refusedRef.current) {
-        setError({ message: "Not saved — couldn't reach the server.", retry: true });
-      }
-
-      return savedRef.current;
+      return onResponse(response);
     };
 
     pendingRef.current = send().finally(() => {
@@ -208,8 +200,6 @@ function CellEditorFields({
     i18n.language,
     onResponse,
     paths,
-    refusedRef,
-    savedRef,
     setError,
     setModified,
     setSubmitted,
@@ -455,9 +445,7 @@ export function CellEditor({
       : undefined,
   );
 
-  const savedRef = useRef(false);
   const [error, setError] = useState<CellEditorError>();
-  const refusedRef = useRef(false);
   const notify = useNotify();
   const labels = useRecordLabels();
   const [fields] = useState(pendingHandle);
@@ -525,14 +513,11 @@ export function CellEditor({
       if (res.ok) {
         const doc = (body as { doc?: Data } | undefined)?.doc;
 
-        savedRef.current = true;
         setError(undefined);
         onSaved({ after: valuesAt(doc, paths), before: valuesAt(before, paths), id, path });
 
-        return;
+        return true;
       }
-
-      refusedRef.current = true;
 
       setError({
         message: describeError(new SaveRecordError(res.statusText, res.status, body), {
@@ -541,6 +526,8 @@ export function CellEditor({
           t: notify.t,
         }),
       });
+
+      return false;
     },
     [before, collectionSlug, id, labels, notify.t, onSaved, path, paths],
   );
@@ -590,8 +577,6 @@ export function CellEditor({
             parentPath={parentPath}
             paths={paths}
             permissions={fieldPermissionsAt(permissions, parentPath)}
-            refusedRef={refusedRef}
-            savedRef={savedRef}
             selectAll={selectAll}
             setError={setError}
             settling={settling}
