@@ -44,9 +44,19 @@ export function environmentsAdapter({
 
   async function loaded(vmId: string): Promise<{ vm: VM; environment?: Environment }> {
     const vm = await frogbot().vm.get({ id: vmId });
-    const environment = vm.environment ? environments.get(vm.environment) : undefined;
 
-    return { vm, ...(environment ? { environment } : {}) };
+    if (!vm.environment) return { vm };
+
+    const environment = environments.get(vm.environment);
+
+    if (!environment) {
+      throw frogbotError(
+        'vm.invalid',
+        `VM '${vmId}' was made from the environment '${vm.environment}', which the config no longer has. Add '${vm.environment}' back, or delete the VM.`,
+      );
+    }
+
+    return { vm, environment };
   }
 
   async function valuesFor(vmId: string, credentials: VMCredentials): Promise<VMCredentials> {
@@ -263,12 +273,11 @@ export function environmentsAdapter({
     ...(inner.branch
       ? {
           async branch(args: Parameters<NonNullable<VMAdapter['branch']>>[0]) {
-            const copy = await inner.branch!(args);
             const { ready } = await setups.get(args.source.vmId);
 
             if (ready) await setups.set(args.vmId, { ready });
 
-            return copy;
+            return inner.branch!(args);
           },
         }
       : {}),
