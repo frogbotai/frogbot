@@ -7,13 +7,7 @@ import { Button } from '../../../components/button.js';
 import MinusIcon from '../../../icons/icons/MinusIcon.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import type { FileViewerProps, PanelFile } from '../file-viewers.js';
-import {
-  formatCount,
-  ViewerDownload,
-  ViewerLoading,
-  ViewerNotice,
-  ViewerTooLarge,
-} from './notice.js';
+import { formatCount, ViewerDownloadNotice, ViewerLoading, ViewerTooLarge } from './notice.js';
 import { PdfPage } from './pdf-page.js';
 import {
   clampZoom,
@@ -291,9 +285,9 @@ function PdfDocument({ file, pages }: { file: PanelFile; pages?: number }) {
 
   if (loaded?.failed) {
     return (
-      <ViewerNotice action={<ViewerDownload file={file} />}>
+      <ViewerDownloadNotice file={file}>
         This PDF can&apos;t be shown. Download it to open it.
-      </ViewerNotice>
+      </ViewerDownloadNotice>
     );
   }
 
@@ -327,10 +321,10 @@ function PdfDocument({ file, pages }: { file: PanelFile; pages?: number }) {
           />
         ))}
         {shown < total ? (
-          <ViewerNotice action={<ViewerDownload file={file} />}>
+          <ViewerDownloadNotice file={file}>
             Showing the first {formatCount(shown)} of {formatCount(total)} pages. Download the file
             to read the rest.
-          </ViewerNotice>
+          </ViewerDownloadNotice>
         ) : null}
       </div>
     </div>

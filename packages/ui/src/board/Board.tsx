@@ -235,8 +235,7 @@ export function Board<T>(props: BoardProps<T>) {
                   : undefined
               }
               collapsed={state.collapsed.includes(column.key)}
-              color={column.color}
-              columnKey={column.key}
+              column={info}
               count={props.totals?.[column.key]}
               emptyLabel={props.emptyLabel}
               estimateSize={props.estimateSize}
@@ -251,12 +250,10 @@ export function Board<T>(props: BoardProps<T>) {
               getId={props.getId}
               hasMore={props.hasMore?.[column.key]}
               hidden={hidden.map(({ key, label }) => ({ key, label }))}
-              info={{ kind: column.kind, user: column.user }}
               key={column.key}
               activeHeight={board.activeHeight}
               activeId={board.activeId}
               placement={board.placement?.key === column.key ? board.placement : undefined}
-              label={column.label}
               onAdd={props.onAdd ? () => props.onAdd?.(column.key) : undefined}
               onCollapseEmpty={onChange ? collapseEmpty : undefined}
               onShow={onChange ? (key) => setHidden([key], false) : undefined}

@@ -6,7 +6,7 @@ import { CodeBlock } from '../../code-block.js';
 import type { FileViewerProps } from '../file-viewers.js';
 import {
   useFileText,
-  ViewerDownload,
+  ViewerDownloadNotice,
   ViewerLoading,
   ViewerNotice,
   ViewerReadFailed,
@@ -29,9 +29,9 @@ export default function CodeViewer({ caps, file }: FileViewerProps) {
       {highlight ? null : <ViewerNotice>Highlighting is off for files over 100 KB.</ViewerNotice>}
       <CodeBlock code={loaded.text} language={highlight ? fileExtension(file.name) : undefined} />
       {loaded.cut ? (
-        <ViewerNotice action={<ViewerDownload file={file} />}>
+        <ViewerDownloadNotice file={file}>
           Showing the first {formatBytes(caps.bytes ?? 0)} of {formatBytes(file.blob.size)}.
-        </ViewerNotice>
+        </ViewerDownloadNotice>
       ) : null}
     </div>
   );

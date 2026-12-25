@@ -8,6 +8,7 @@ import DownloadIcon from '../../../icons/icons/DownloadIcon.js';
 import { downloadBlob } from '../../../lib/download-blob.js';
 import { formatBytes } from '../../../lib/format-bytes.js';
 import type { PanelFile } from '../file-viewers.js';
+import type { OfficeZipError } from './office-zip.js';
 
 /** One mebibyte, the unit the built-in viewers' byte caps are set in. */
 export const MIB = 1024 * 1024;
@@ -36,29 +37,42 @@ export function ViewerNotice({ action, children }: { action?: ReactNode; childre
   );
 }
 
-/** A Download button for a notice, for a file the panel won't show in full. */
-export function ViewerDownload({ file }: { file: PanelFile }) {
+/** A notice for a file the panel can't show, or not in full, with a Download button. */
+export function ViewerDownloadNotice({ children, file }: { children: ReactNode; file: PanelFile }) {
   return (
-    <Button
-      onClick={() => downloadBlob(file.blob, file.name)}
-      size="sm"
-      type="button"
-      variant="outline"
+    <ViewerNotice
+      action={
+        <Button
+          onClick={() => downloadBlob(file.blob, file.name)}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          <DownloadIcon aria-hidden size={16} />
+          Download
+        </Button>
+      }
     >
-      <DownloadIcon aria-hidden size={16} />
-      Download
-    </Button>
+      {children}
+    </ViewerNotice>
   );
 }
 
 /** The notice for a file past a viewer's byte cap, which it won't load at all. */
 export function ViewerTooLarge({ file, limit }: { file: PanelFile; limit: number }) {
   return (
-    <ViewerNotice action={<ViewerDownload file={file} />}>
+    <ViewerDownloadNotice file={file}>
       This file is {formatBytes(file.blob.size)}, which is too large to preview here. The panel
       previews files up to {formatBytes(limit)}. Download it to open it.
-    </ViewerNotice>
+    </ViewerDownloadNotice>
   );
+}
+
+/** What a viewer says when an Office file can't be read. */
+export function officeMessage(reason: OfficeZipError['reason'], label: string): string {
+  return reason === 'too-large'
+    ? `This ${label} file is too large to preview. Download it to open it.`
+    : `This ${label} file couldn't be read. Download it to open it.`;
 }
 
 /** What a viewer shows while it loads: nothing for 150 ms, so a fast open doesn't flicker, then a quiet line. */
