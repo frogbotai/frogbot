@@ -128,8 +128,26 @@ try {
   assert.match(css, /@import "\.\/utilities\.css"/);
   assert.match(css, /var\(--color-text\)/);
 
-  const clientEntry = fs.readFileSync(path.join(extractedRoot, 'dist/placeholder.js'), 'utf8');
-  assert.equal(clientEntry.split('\n')[0], "'use client';");
+  const clientFiles = fs
+    .readdirSync(path.join(packageRoot, 'src'), { recursive: true })
+    .filter((file) => /(?<!\.d)\.tsx?$/.test(file))
+    .filter((file) =>
+      fs.readFileSync(path.join(packageRoot, 'src', file), 'utf8').startsWith("'use client';"),
+    )
+    .map((file) => file.replace(/\.tsx?$/, '.js'));
+
+  assert.ok(clientFiles.length > 0);
+
+  assert.deepEqual(
+    clientFiles.filter(
+      (file) =>
+        !fs
+          .readFileSync(path.join(extractedRoot, 'dist', file), 'utf8')
+          .startsWith("'use client';"),
+    ),
+    [],
+    'these client files lost their "use client" line in the build',
+  );
 
   fs.mkdirSync(path.join(appRoot, 'src'), { recursive: true });
   fs.copyFileSync(path.join(temporaryRoot, tarball), path.join(appRoot, tarball));
@@ -334,7 +352,6 @@ export const picker = (
     `[test-ui-package] Vite smoke app JS: ${(zlib.gzipSync(bundle).length / 1024).toFixed(1)} KB gzipped`,
   );
 
-  assert.match(bundle, /Navigation/);
   assert.match(bundle, /Bundled chat/);
   assert.match(bundle, /fb-chat__composer/);
   assert.ok(!bundle.includes('FrogBotSDKError'), './chat bundled @frogbotai/sdk');

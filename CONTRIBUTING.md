@@ -124,7 +124,7 @@ Example: AI policy (model allowlists, monthly budgets, spend counters) goes in a
 
 | Task                                | Command                                                                                                                                                                                         |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build every package                 | `pnpm build`                                                                                                                                                                                    |
+| Build every package                 | `pnpm build`; `pnpm build:templates` builds the templates only (`TEMPLATE=crm pnpm build:templates` for one)                                                                                    |
 | Static checks                       | `pnpm check` (format, lint, stale-package build, fixture import maps, changed-workspace typecheck, every `scripts/check-*.mjs`; never tests or servers); `--full` checks everything             |
 | One check                           | `pnpm check <name>`, where name is a `scripts/check-<name>.mjs` file (see [Checks](#checks))                                                                                                    |
 | Format and lint                     | `pnpm prettier`, `pnpm lint` (report only); `pnpm prettier:write`, `pnpm lint:fix`; after fixing a baselined violation, `pnpm lint --prune-suppressions`                                        |
