@@ -52,3 +52,8 @@ export function host(value: unknown): string | undefined {
 
   return new URL(value).hostname.replace(/^www\./, '') || undefined;
 }
+
+/** A summary for a tool whose calls have no subject to name: `words` for one call, then `words 3 times`. */
+export function times(words: string): (args: { calls: readonly unknown[] }) => string {
+  return ({ calls }) => (calls.length === 1 ? words : `${words} ${calls.length} times`);
+}

@@ -48,7 +48,7 @@ vi.mock('../../../../packages/ui/src/chat/provider', () => ({
   }),
 }));
 
-vi.mock('../../../../packages/ui/src/chat/use-chat', () => ({
+vi.mock('../../../../packages/ui/src/chat/use-chat-messages', () => ({
   useChatMessages: () => ({ messages: [], queued: [], loadedChatId: undefined, loading: false }),
 }));
 

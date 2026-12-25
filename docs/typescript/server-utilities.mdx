@@ -1,0 +1,176 @@
+---
+title: Server Utilities
+sidebarTitle: Server utilities
+description: What to import from frogbot to read a collection's schema, read stored files, run transactions and access checks, and throw validation errors.
+keywords: frogbot, schema, flattenedFields, traverseFields, readStoredBytes, transactions, executeAccess, ValidationError, payload
+---
+
+Everything an app or plugin needs on the server comes from `frogbot`. Code that imports `frogbot/internal` or `payload` for one of these needs moves to the import in the table.
+
+| You need | Import from `frogbot` |
+| --- | --- |
+| A collection's fields, flattened fields, versions, upload, access or labels | `req.frogbot.collections[slug].config` |
+| The app's routes, cookie prefix, server URL, `custom` or blocks | `req.frogbot.config` |
+| To walk fields, into arrays, blocks, groups, rows and tabs | `traverseFields` |
+| The JSON schema of the data a collection accepts | `getCollectionInputSchema` |
+| An upload's stored bytes | `readStoredBytes` |
+| A transaction around several writes | `initTransaction`, `commitTransaction`, `killTransaction` |
+| To run a collection's access function | `executeAccess` |
+| A field error with a 400 response that names the field | `ValidationError` |
+| Cookies from a request, or an admin or API link | `parseCookies`, `formatAdminURL` |
+| A request copy whose later `transactionID` changes stay its own | `isolateObjectProperty` |
+| Direct database writes that skip hooks | `req.frogbot.db`, typed `Database` |
+| A shared block library | the `Block` and `Field` types |
+
+Every function FrogBot calls, from hooks and access to admin components and job handlers, gets a `FrogBotRequest`, so `req.frogbot` is always there. There is no request to convert.
+
+## A collection's schema
+
+`req.frogbot.collections[slug].config` is the collection's config after startup: what the app and its plugins wrote, with defaults filled in. It's typed `SanitizedCollectionConfig`, and every function in it takes a `FrogBotRequest`. It's the object FrogBot runs, so read it and don't change it.
+
+```ts
+import type { CollectionAfterReadHook } from 'frogbot'
+
+export const summarize: CollectionAfterReadHook = ({ doc, req }) => {
+  const { flattenedFields, versions } = req.frogbot.collections.pages.config
+
+  const blocks = flattenedFields.filter((field) => field.type === 'blocks')
+
+  return { ...doc, drafts: Boolean(versions?.drafts), blockFields: blocks.length }
+}
+```
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `fields` | `Field[]` | The fields as configured, after plugins. |
+| `flattenedFields` | `FlattenedField[]` | The fields as the database stores them: rows, collapsibles, unnamed groups and unnamed tabs unwrapped, `ui` fields left out. A field that holds others carries them in its own `flattenedFields`. A `blocks` entry that's a string names a block in `req.frogbot.config.blocks`. |
+| `versions` | `SanitizedCollectionVersions \| undefined` | Versions and `drafts`, when the collection has them. |
+| `upload` | `SanitizedUploadConfig \| false` | The upload options, such as `staticDir` and `mimeTypes`; `false` when the collection isn't an upload collection. |
+| `access` | `CollectionAccess` | The access functions, including the defaults FrogBot filled in. |
+| `labels` | `{ singular, plural }` | The collection's labels. |
+| `admin` | `SanitizedCollectionAdminConfig` | `useAsTitle`, `group`, `description`, `hidden`, `custom`, `preview` and `formatDocURL`. |
+| `auth` | `SanitizedAuthConfig \| false` | The auth options; `false` when the collection has no auth. |
+| `custom` | `Record<string, unknown>` | The collection's `custom`. |
+
+`req.frogbot.config` holds the root values:
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `routes` | `SanitizedRoutes` | `admin`, `api`, `graphQL` and `graphQLPlayground`, after defaults. |
+| `cookiePrefix` | `string` | The prefix of every cookie FrogBot sets. Default `'frogbot'`. |
+| `serverURL` | `string` | The app's absolute URL, or `''`. |
+| `custom` | `Record<string, unknown>` | The root `custom`. |
+| `blocks` | `FlattenedBlock[]` | The root `blocks`, which `blocks` fields name by slug. |
+
+## Walking fields
+
+`traverseFields` calls `callback` for every field, depth first. Pass `config: req.frogbot.config` so blocks named by slug are walked too. Return `true` from the callback to stop, or call `next()` to skip a field's children.
+
+```ts
+import { type FrogBotRequest, traverseFields } from 'frogbot'
+
+export function uploadFields(req: FrogBotRequest): string[] {
+  const found: string[] = []
+
+  traverseFields({
+    config: req.frogbot.config,
+    fields: req.frogbot.collections.pages.config.fields,
+    callback: ({ field }) => {
+      if (field.type === 'upload') found.push(field.name)
+    },
+  })
+
+  return found
+}
+```
+
+`getCollectionInputSchema({ collectionSlug, req })` returns an `EntityInputSchema`: the JSON schema of what a create or update of the collection accepts, for example to hand a model a page's shape.
+
+## Reading stored files
+
+`readStoredBytes` reads an upload through the collection's storage adapter, or from its `staticDir`, with a size cap, a 30-second timeout and an optional abort signal. It checks no access: fetch the doc with `findByID` and the user's `req` first, so the read access decides whether the user gets the file.
+
+```ts
+import { type FrogBotRequest, readStoredBytes } from 'frogbot'
+
+export async function mediaText(req: FrogBotRequest, id: string): Promise<string> {
+  const doc = await req.frogbot.findByID({ collection: 'media', id, req })
+
+  if (typeof doc.filename !== 'string') return ''
+
+  const bytes = await readStoredBytes({
+    req,
+    collection: 'media',
+    doc: { id: doc.id, filename: doc.filename, filesize: doc.filesize },
+    label: doc.filename,
+    maxBytes: 5_000_000,
+  })
+
+  return bytes.toString('utf8')
+}
+```
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `req` | `FrogBotRequest` | Gives the storage handlers the user and context. Nothing checks its access. |
+| `collection` | `string` | The upload collection's slug. |
+| `doc` | `{ id, filename, prefix?, filesize? }` | The upload record. |
+| `label` | `string` | How errors name the file. |
+| `maxBytes` | `number` | Fails with `chat.file-too-large` above this size. |
+| `signal` | `AbortSignal` | Stops the read. |
+| `timeoutMs` | `number` | Default `30000`. |
+
+## Transactions and access
+
+`initTransaction(req)`, `commitTransaction(req)` and `killTransaction(req)` manage a transaction on the request. `initTransaction` returns `true` only when it started the transaction. When `req` already carries one, from the operation that called your hook, it returns `false`: your writes join that transaction, and its owner commits or rolls it back. See [Your Own Transaction](/database/transactions#your-own-transaction).
+
+`executeAccess({ req, slug, id, data }, access)` runs an access function, such as `req.frogbot.collections.posts.config.access.update`, and throws `Forbidden`, also exported from `frogbot`, when it denies. Pass `disableErrors: true` to get `false` instead. With no function, any signed-in user is allowed.
+
+The result can be a `Where`, which means "only the docs that match it", not "yes". To ask about one doc, count it with the `Where`:
+
+```ts
+import { executeAccess, type FrogBotRequest } from 'frogbot'
+
+export async function canEdit(req: FrogBotRequest, id: string): Promise<boolean> {
+  const { access } = req.frogbot.collections.posts.config
+  const result = await executeAccess({ req, id, slug: 'posts', disableErrors: true }, access.update)
+
+  if (typeof result !== 'object') return result
+
+  const { totalDocs } = await req.frogbot.count({
+    collection: 'posts',
+    where: { and: [{ id: { equals: id } }, result] },
+    req,
+  })
+
+  return totalDocs > 0
+}
+```
+
+## Errors and helpers
+
+Throw `ValidationError` from a hook or endpoint to fail with a 400 response that names the field:
+
+```ts
+import { ValidationError } from 'frogbot'
+
+throw new ValidationError({
+  collection: 'orders',
+  errors: [{ path: 'total', message: 'A total can’t be negative.' }],
+})
+```
+
+`parseCookies(req.headers)` returns a `Map` of the request's cookies. `formatAdminURL({ adminRoute: req.frogbot.config.routes.admin, path: '/account', serverURL })` builds an admin or API link. `isolateObjectProperty(req, 'transactionID')` returns a copy of `req` that starts in the same transaction. Only later changes to the copy's `transactionID` stay off the original.
+
+## Shared blocks
+
+A block library shared between apps is typed with `frogbot`'s `Block` and `Field`:
+
+```ts
+import type { Block } from 'frogbot'
+
+export const Hero: Block = {
+  slug: 'hero',
+  fields: [{ name: 'title', type: 'text' }],
+}
+```

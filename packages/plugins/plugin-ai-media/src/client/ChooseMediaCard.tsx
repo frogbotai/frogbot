@@ -6,7 +6,7 @@ import { Button, GlowSpinner, useSidePanel } from '@frogbotai/ui';
 import { toast } from '@frogbotai/ui/admin';
 import { fileEntry, recordEntry, useChatProvider } from '@frogbotai/ui/chat';
 import type { ToolRendererProps } from '@frogbotai/ui/chat/tools';
-import { CheckmarkCircleIcon, CloseIcon, HourglassIcon, ImageIcon } from '@frogbotai/ui/icons';
+import { CheckmarkCircleIcon, HourglassIcon, ImageIcon, XIcon } from '@frogbotai/ui/icons';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type Choice, type Item, itemKey, useOfferChoice } from './choices.js';
@@ -180,11 +180,7 @@ export function ChooseMediaCard({
     const reason = part.state === 'output-error' ? part.errorText : part.approval.reason;
 
     return (
-      <Card
-        icon={<CloseIcon className="fb-choose-media__icon" />}
-        state="closed"
-        title="Not chosen"
-      >
+      <Card icon={<XIcon className="fb-choose-media__icon" />} state="closed" title="Not chosen">
         {reason ? <p className="fb-choose-media__reason">{reason}</p> : null}
       </Card>
     );

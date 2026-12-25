@@ -1,5 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-
+import { hmacMatches, payloadDedupeKey } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineWebhookTrigger } from './define.js';
@@ -22,34 +21,25 @@ const webhookRegistration = z.object({
   data: z.object({ id: z.object({ webhook_id: z.string() }), secret: z.string() }),
 });
 
-function verifySignature(body: string, signature: string | null, secret: string): void {
-  if (!signature || !/^[\da-f]{64}$/i.test(signature)) {
-    throw new Error('Attio webhook signature is invalid.');
-  }
+type ObjectInput = z.output<typeof objectInput>;
 
-  const expected = createHmac('sha256', secret).update(body).digest();
-  const actual = Buffer.from(signature, 'hex');
+type ListInput = z.output<typeof listInput>;
 
-  if (!timingSafeEqual(expected, actual)) {
-    throw new Error('Attio webhook signature is invalid.');
-  }
-}
+type WebhookEvent = z.output<typeof webhookEvent>;
 
 function trigger<const TSlug extends string, TInput extends z.ZodType>({
   slug,
   eventType,
   input,
-  filterField,
-  filterValue,
+  filter,
   resourcePath,
   matches,
 }: {
   slug: TSlug;
   eventType: string;
   input: TInput;
-  filterField?: string;
-  filterValue?: (input: z.output<TInput>) => string;
-  resourcePath?: (input: z.output<TInput>, event: z.output<typeof webhookEvent>) => string;
+  filter?: (input: z.output<TInput>) => { field: string; value: string };
+  resourcePath?: (input: z.output<TInput>, event: WebhookEvent) => string;
   matches?: (value: z.output<typeof webhookData>, input: z.output<TInput>) => boolean;
 }) {
   return defineWebhookTrigger({
@@ -58,8 +48,7 @@ function trigger<const TSlug extends string, TInput extends z.ZodType>({
     type: 'webhook',
     input,
     output: webhookData,
-    async onEnable({ client, input, webhookUrl, req }) {
-      const value = filterValue?.(input);
+    async onEnable({ client, input, webhookUrl, signal }) {
       const response = await client.request({
         method: 'POST',
         path: '/webhooks',
@@ -69,14 +58,12 @@ function trigger<const TSlug extends string, TInput extends z.ZodType>({
             subscriptions: [
               {
                 event_type: eventType,
-                filter: filterField
-                  ? { $and: [{ field: filterField, operator: 'equals', value }] }
-                  : null,
+                filter: filter ? { $and: [{ ...filter(input), operator: 'equals' }] } : null,
               },
             ],
           },
         },
-        signal: req.signal ?? undefined,
+        signal,
       });
 
       const registration = webhookRegistration.parse(response);
@@ -86,19 +73,26 @@ function trigger<const TSlug extends string, TInput extends z.ZodType>({
         webhookSecret: registration.data.secret,
       };
     },
-    async onDisable({ client, state, req }) {
+    async onDisable({ client, state, signal }) {
       await client.request({
         method: 'DELETE',
         path: `/webhooks/${state.webhookId}`,
-        signal: req.signal ?? undefined,
+        signal,
       });
     },
-    async run({ input, client, req, state }) {
+    async run({ input, client, req, signal, state }) {
       if (!req.text) throw new Error('Attio webhook raw body is unavailable.');
 
       const body = await req.text();
 
-      verifySignature(body, req.headers.get('attio-signature'), state.webhookSecret);
+      const signed = hmacMatches({
+        secret: state.webhookSecret,
+        body,
+        signature: req.headers.get('attio-signature'),
+        encoding: 'hex',
+      });
+
+      if (!signed) throw new Error('Attio webhook signature is invalid.');
 
       const event = webhookDelivery.parse(req.data).events?.[0];
 
@@ -106,10 +100,7 @@ function trigger<const TSlug extends string, TInput extends z.ZodType>({
 
       const value = resourcePath
         ? await client
-            .request({
-              path: resourcePath(input, event),
-              signal: req.signal ?? undefined,
-            })
+            .request({ path: resourcePath(input, event), signal })
             .then((result) => z.object({ data: webhookData }).parse(result).data)
         : {
             workspace_id: event.id.workspace_id ?? null,
@@ -119,24 +110,30 @@ function trigger<const TSlug extends string, TInput extends z.ZodType>({
 
       if (matches && !matches(value, input)) return [];
 
-      return [
-        {
-          dedupeKey: createHash('sha256').update(JSON.stringify(event)).digest('hex'),
-          data: value,
-        },
-      ];
+      return [{ dedupeKey: payloadDedupeKey(event), data: value }];
     },
   });
 }
+
+const recordEvents = {
+  filter: ({ objectId }: ObjectInput) => ({ field: 'id.object_id', value: objectId }),
+  resourcePath: ({ objectId }: ObjectInput, event: WebhookEvent) =>
+    `/objects/${objectId}/records/${event.id.record_id}`,
+};
+
+const listEntryEvents = {
+  input: listInput,
+  filter: ({ listId }: ListInput) => ({ field: 'id.list_id', value: listId }),
+  resourcePath: ({ listId }: ListInput, event: WebhookEvent) =>
+    `/lists/${listId}/entries/${event.id.entry_id}`,
+};
 
 export const attioTriggers = [
   trigger({
     slug: 'recordCreated',
     eventType: 'record.created',
     input: objectInput,
-    filterField: 'id.object_id',
-    filterValue: (input) => input.objectId,
-    resourcePath: (input, event) => `/objects/${input.objectId}/records/${event.id.record_id}`,
+    ...recordEvents,
   }),
   trigger({
     slug: 'recordUpdated',
@@ -145,9 +142,7 @@ export const attioTriggers = [
       filterAttribute: z.string().optional(),
       filterValue: z.string().optional(),
     }),
-    filterField: 'id.object_id',
-    filterValue: (input) => input.objectId,
-    resourcePath: (input, event) => `/objects/${input.objectId}/records/${event.id.record_id}`,
+    ...recordEvents,
     matches: (value, input) => {
       if (
         !input.filterAttribute ||
@@ -172,22 +167,8 @@ export const attioTriggers = [
       return JSON.stringify(values).toLowerCase().includes(input.filterValue.toLowerCase());
     },
   }),
-  trigger({
-    slug: 'listEntryCreated',
-    eventType: 'list-entry.created',
-    input: listInput,
-    filterField: 'id.list_id',
-    filterValue: (input) => input.listId,
-    resourcePath: (input, event) => `/lists/${input.listId}/entries/${event.id.entry_id}`,
-  }),
-  trigger({
-    slug: 'listEntryUpdated',
-    eventType: 'list-entry.updated',
-    input: listInput,
-    filterField: 'id.list_id',
-    filterValue: (input) => input.listId,
-    resourcePath: (input, event) => `/lists/${input.listId}/entries/${event.id.entry_id}`,
-  }),
+  trigger({ slug: 'listEntryCreated', eventType: 'list-entry.created', ...listEntryEvents }),
+  trigger({ slug: 'listEntryUpdated', eventType: 'list-entry.updated', ...listEntryEvents }),
   trigger({
     slug: 'callRecordingCreated',
     eventType: 'call-recording.created',

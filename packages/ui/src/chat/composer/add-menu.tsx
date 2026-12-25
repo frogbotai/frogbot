@@ -1,6 +1,6 @@
 'use client';
 
-import { Children, type ReactNode, useRef, useState } from 'react';
+import { Children, type ReactNode, use, useRef, useState } from 'react';
 
 import {
   DropdownMenu,
@@ -14,7 +14,7 @@ import AttachmentIcon from '../../icons/icons/AttachmentIcon.js';
 import PlusSignIcon from '../../icons/icons/PlusSignIcon.js';
 import TerminalIcon from '../../icons/icons/TerminalIcon.js';
 import { useTriggerTooltip } from '../use-trigger-tooltip.js';
-import { useComposer, usePromptFocus } from './controls.js';
+import { PromptFocusContext, useComposer } from './controls.js';
 
 export type ComposerAddMenuProps = {
   /** Items after "Add files or photos" and "Slash commands", such as `ComposerMenuItem`s. */
@@ -30,7 +30,7 @@ export function ComposerAddMenu({ children }: ComposerAddMenuProps) {
   const { addFiles: onFiles, disabled, openCommands: onCommands } = useComposer();
   const items = Children.toArray(children);
   const input = useRef<HTMLInputElement>(null);
-  const promptFocus = usePromptFocus();
+  const promptFocus = use(PromptFocusContext);
   const hasMenu = Boolean(onCommands) || items.length > 0;
   const [menuOpen, setMenuOpen] = useState(false);
   const tip = useTriggerTooltip(menuOpen);
@@ -45,7 +45,7 @@ export function ComposerAddMenu({ children }: ComposerAddMenuProps) {
       type="file"
       multiple
       tabIndex={-1}
-      className="fb-attachments__input"
+      className="fb-composer-add__input"
       onChange={(event) => {
         onFiles(Array.from(event.target.files ?? []));
         event.target.value = '';
@@ -60,9 +60,9 @@ export function ComposerAddMenu({ children }: ComposerAddMenuProps) {
         disabled={disabled}
         aria-label={label}
         onClick={onClick}
-        className="fb-attachments__add fb-slide-up-1"
+        className="fb-composer-add__button fb-slide-up-1"
       >
-        <PlusSignIcon className="fb-attachments__add-icon" />
+        <PlusSignIcon className="fb-composer-add__icon" />
       </button>
     </Tooltip>
   );

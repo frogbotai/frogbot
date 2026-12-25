@@ -160,6 +160,7 @@ export type LexicalNodes_A61051A9 =
       | 'users'
       | 'plugin-ai-policy-spend'
       | 'audit-logs'
+      | 'mentions'
       | 'usage-logs'
       | 'frogbot-waitpoints'
       | 'folders'
@@ -199,11 +200,19 @@ export interface Config {
     imports: Import;
     'plugin-ai-policy-spend': PluginAiPolicySpend;
     'audit-logs': AuditLog;
+    mentions: Mention;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
     folders: Folder;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    companies: {
+      mentionedIn: 'mentions';
+    };
+    deals: {
+      mentionedIn: 'mentions';
+    };
+  };
   collectionsSelect: {
     companies: CompaniesSelect;
     contacts: ContactsSelect;
@@ -216,6 +225,7 @@ export interface Config {
     imports: ImportsSelect;
     'plugin-ai-policy-spend': PluginAiPolicySpendSelect;
     'audit-logs': AuditLogsSelect;
+    mentions: MentionsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
     folders: FoldersSelect;
@@ -240,6 +250,7 @@ export interface Config {
       createCollectionExport: TaskCreateCollectionExport;
       createCollectionImport: TaskCreateCollectionImport;
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
+      mentionsBackfill: TaskMentionsBackfill;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
       inline: {
@@ -296,6 +307,11 @@ export interface Company {
   employees?: number | null;
   owner?: (number | null) | User;
   notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  mentionedIn?: {
+    docs?: (number | Mention)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -414,6 +430,7 @@ export interface User {
         | 'openai/gpt-6.2-sol-healthcare'
         | 'openai/gpt-6.3-astra'
         | 'openai/gpt-6.3-astra-healthcare'
+        | 'openai/gpt-realtime-whisper'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -480,21 +497,77 @@ export interface PluginAiPolicySpend {
   createdAt: string;
 }
 /**
+ * Where each record and agent is mentioned. Written by rich text saves.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "contacts".
+ * via the `definition` "mentions".
  */
-export interface Contact {
+export interface Mention {
   id: number;
-  name: string;
-  jobTitle?: string | null;
-  company?: (number | null) | Company;
-  email?: string | null;
   /**
-   * Phone number as text, for example +44 20 7946 0958 or (415) 555-9876
+   * The record whose text mentions the target.
    */
-  phone?: string | null;
-  owner?: (number | null) | User;
-  lastContacted?: string | null;
+  source:
+    | {
+        relationTo: 'companies';
+        value: number | Company;
+      }
+    | {
+        relationTo: 'deals';
+        value: number | Deal;
+      }
+    | {
+        relationTo: 'activities';
+        value: number | Activity;
+      };
+  fieldPath: string;
+  locale?: string | null;
+  chipId: string;
+  /**
+   * One row per chip, locale, source and comment.
+   */
+  key: string;
+  target?:
+    | ({
+        relationTo: 'companies';
+        value: number | Company;
+      } | null)
+    | ({
+        relationTo: 'contacts';
+        value: number | Contact;
+      } | null)
+    | ({
+        relationTo: 'deals';
+        value: number | Deal;
+      } | null)
+    | ({
+        relationTo: 'activities';
+        value: number | Activity;
+      } | null)
+    | ({
+        relationTo: 'tasks';
+        value: number | Task;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'media';
+        value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'exports';
+        value: number | Export;
+      } | null)
+    | ({
+        relationTo: 'imports';
+        value: number | Import;
+      } | null);
+  agent?: string | null;
+  excerpt?: string | null;
+  removed?: boolean | null;
+  trashed?: boolean | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -525,6 +598,11 @@ export interface Deal {
   closeDate?: string | null;
   owner?: (number | null) | User;
   notes?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  mentionedIn?: {
+    docs?: (number | Mention)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -536,6 +614,33 @@ export interface Deal {
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contacts".
+ */
+export interface Contact {
+  id: number;
+  name: string;
+  jobTitle?: string | null;
+  company?: (number | null) | Company;
+  email?: string | null;
+  /**
+   * Phone number as text, for example +44 20 7946 0958 or (415) 555-9876
+   */
+  phone?: string | null;
+  owner?: (number | null) | User;
+  lastContacted?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -777,6 +882,7 @@ export interface UsageLog {
   cacheWriteTokens?: number | null;
   reasoningTokens?: number | null;
   totalTokens: number;
+  audioSeconds?: number | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -834,6 +940,7 @@ export interface CompaniesSelect {
   employees?: boolean;
   owner?: boolean;
   notes?: boolean;
+  mentionedIn?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -870,6 +977,7 @@ export interface DealsSelect {
   closeDate?: boolean;
   owner?: boolean;
   notes?: boolean;
+  mentionedIn?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -1115,6 +1223,26 @@ export interface AuditLogsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mentions_select".
+ */
+export interface MentionsSelect {
+  source?: boolean;
+  fieldPath?: boolean;
+  locale?: boolean;
+  chipId?: boolean;
+  key?: boolean;
+  target?: boolean;
+  agent?: boolean;
+  excerpt?: boolean;
+  removed?: boolean;
+  trashed?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "usage-logs_select".
  */
 export interface UsageLogsSelect {
@@ -1129,6 +1257,7 @@ export interface UsageLogsSelect {
   cacheWriteTokens?: boolean;
   reasoningTokens?: boolean;
   totalTokens?: boolean;
+  audioSeconds?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
   clientUserId?: boolean;
@@ -1209,6 +1338,7 @@ export interface CollectionQueryWidget {
       | 'exports'
       | 'imports'
       | 'audit-logs'
+      | 'mentions'
       | 'usage-logs'
       | 'folders';
     where?:
@@ -1245,6 +1375,7 @@ export interface ActivityWidget {
           | 'exports'
           | 'imports'
           | 'audit-logs'
+          | 'mentions'
           | 'usage-logs'
           | 'folders'
         )[]
@@ -1326,6 +1457,14 @@ export interface TaskCreateCollectionImport {
  * via the `definition` "TaskPluginAiPolicyResetSpend".
  */
 export interface TaskPluginAiPolicyResetSpend {
+  input?: unknown;
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskMentionsBackfill".
+ */
+export interface TaskMentionsBackfill {
   input?: unknown;
   output?: unknown;
 }
@@ -1550,6 +1689,7 @@ declare module 'frogbot' {
       | 'openai/gpt-6.2-sol-healthcare'
       | 'openai/gpt-6.3-astra'
       | 'openai/gpt-6.3-astra-healthcare'
+      | 'openai/gpt-realtime-whisper'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

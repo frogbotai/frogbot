@@ -27,7 +27,7 @@ export const searchProjects = defineAction({
   }),
   output,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.page('/projects', project, {
       query: {
         search: input.search,
@@ -36,5 +36,6 @@ export const searchProjects = defineAction({
         simple: true,
         ...pageQuery(input),
       },
+      signal,
     }),
 });

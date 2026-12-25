@@ -1,10 +1,10 @@
-import { createPieceFile, filesCollectionSlug, quoted } from 'frogbot/pieces';
+import { createPieceFile, filesCollectionSlug, pieceFileInput, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type SlackClient, slackResponse, type SlackToken, slackValue } from './client.js';
 import { defineAction } from './define.js';
 import { channel } from './fields.js';
-import { loadSlackFile, slackFile } from './files.js';
+import { loadSlackFile } from './files.js';
 import { channelOptions } from './options.js';
 
 export async function upload({
@@ -73,7 +73,7 @@ export async function upload({
 }
 
 const uploadFileInput = z.object({
-  file: slackFile,
+  file: pieceFileInput,
   title: z.string().optional(),
   filename: z.string().optional(),
   channel: channel.optional(),
@@ -95,7 +95,7 @@ export const uploadFile = defineAction({
   output: slackResponse,
   idempotent: false,
   options: { channel: channelOptions },
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     const loaded = await loadSlackFile(
       req,
       { ...input.file, name: input.filename ?? input.file.name },
@@ -107,7 +107,7 @@ export const uploadFile = defineAction({
       file: loaded,
       channelId: input.channel,
       title: input.title,
-      signal: req.signal,
+      signal,
     });
   },
 });
@@ -123,7 +123,9 @@ export const getFile = defineAction({
   input: getFileInput,
   output: slackValue,
   idempotent: true,
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
+    filesCollectionSlug(req, 'Slack');
+
     const response = await client.request('files.info', { file: input.fileId });
     const file = response.file;
 
@@ -150,7 +152,7 @@ export const getFile = defineAction({
     const downloaded = await fetch(url, {
       headers: { authorization: `Bearer ${client.token()}` },
       redirect: 'error',
-      signal: req.signal,
+      signal,
     });
 
     if (!downloaded.ok) throw new Error(`Slack file download failed (${downloaded.status}).`);
@@ -162,24 +164,11 @@ export const getFile = defineAction({
     const mimeType =
       downloaded.headers.get('content-type')?.split(';')[0] || 'application/octet-stream';
 
-    filesCollectionSlug(req, 'Slack');
-
-    req.signal?.throwIfAborted();
-
     const saved = await createPieceFile(req, 'Slack', {
-      file: { data, name, mimetype: mimeType, size: data.length },
       overrideAccess,
+      file: { data, name, mimeType },
     });
 
-    return {
-      ...file,
-      data: {
-        id: saved.id,
-        name,
-        mimeType,
-        size: data.length,
-        url: typeof saved.url === 'string' ? saved.url : undefined,
-      },
-    };
+    return { ...file, data: saved };
   },
 });

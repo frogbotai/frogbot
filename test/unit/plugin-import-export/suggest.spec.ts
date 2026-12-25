@@ -1,4 +1,4 @@
-import type { PayloadRequest } from 'payload';
+import type { FrogBotRequest } from 'frogbot';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -54,9 +54,9 @@ const collections = {
 
 const req = {
   i18n: { language: 'en' },
-  payload: { collections },
+  frogbot: { collections },
   t: (key: string) => key,
-} as unknown as PayloadRequest;
+} as unknown as FrogBotRequest;
 
 const targets = listImportTargets(req, 'contacts');
 

@@ -259,14 +259,13 @@ describe('Salesforce actions', () => {
     },
   );
 
-  it('skips an update with no fields', async () => {
+  it.each([
+    ['updateContact', { contactId: contact }],
+    ['updateRecord', { object: 'Contact', recordId: contact, fields: {} }],
+  ])('%s skips an update with no fields', async (slug, input) => {
     stubSalesforce(() => json({}));
 
-    await expect(
-      action('updateContact')({ input: { contactId: contact }, req: req() }),
-    ).resolves.toEqual({
-      id: contact,
-    });
+    await expect(action(slug)({ input, req: req() })).resolves.toEqual({ id: contact });
     expect(calls).toHaveLength(0);
   });
 
@@ -390,15 +389,20 @@ describe('Salesforce actions', () => {
         attributes: { reportId: report, reportName: 'Pipeline' },
         reportMetadata: {
           detailColumns: ['OPPORTUNITY_NAME', 'AMOUNT'],
-          groupingsDown: [{ name: 'STAGE_NAME' }],
+          groupingsDown: [{ name: 'STAGE_NAME' }, { name: 'OWNER' }],
         },
         reportExtendedMetadata: {
           detailColumnInfo: { OPPORTUNITY_NAME: { label: 'Name' }, AMOUNT: { label: 'Amount' } },
-          groupingColumnInfo: { STAGE_NAME: { label: 'Stage' } },
+          groupingColumnInfo: { STAGE_NAME: { label: 'Stage' }, OWNER: { label: 'Owner' } },
         },
-        groupingsDown: { groupings: [{ key: '0', label: 'Prospecting', value: 'Prospecting' }] },
+        groupingsDown: {
+          groupings: [
+            { key: '0', label: 'Prospecting', groupings: [{ key: '0_0', label: 'Dana' }] },
+          ],
+        },
         factMap: {
-          '0!T': {
+          '0!T': { aggregates: [] },
+          '0_0!T': {
             rows: [
               {
                 dataCells: [
@@ -424,8 +428,8 @@ describe('Salesforce actions', () => {
     ).resolves.toEqual({
       reportId: report,
       reportName: 'Pipeline',
-      columns: ['Stage', 'Name', 'Amount'],
-      rows: [{ Stage: 'Prospecting', Name: 'Big', Amount: '$5,000' }],
+      columns: ['Stage', 'Owner', 'Name', 'Amount'],
+      rows: [{ Stage: 'Prospecting', Owner: 'Dana', Name: 'Big', Amount: '$5,000' }],
     });
     expect(calls[0]?.method).toBe('POST');
     expect(path(calls[0])).toBe(`${data}/analytics/reports/${report}`);
@@ -458,8 +462,9 @@ describe('Salesforce actions', () => {
     await expect(
       action('exportReport')({ input: { reportId: report }, req: request }),
     ).resolves.toEqual({
-      fileId: 'file-1',
-      name: 'Pipeline_Q1.xlsx',
+      id: 'file-1',
+      filename: 'Pipeline_Q1.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       size: 3,
       url: '/api/files/file/Pipeline.xlsx',
     });

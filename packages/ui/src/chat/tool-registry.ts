@@ -9,8 +9,11 @@ export interface ToolRendererProps {
   dismiss?: () => Promise<void>;
   isReadonly?: boolean;
   channelLabel?: string;
-  /** Where the call is drawn: in the message as a card, or in the chat's side panel. */
-  placement?: 'card' | 'panel';
+  /**
+   * Where the call is drawn: in the message as a card, in the chat's side panel, or in the
+   * composer's place while it waits, for a tool with `position: 'composer'`.
+   */
+  placement?: 'card' | 'panel' | 'composer';
   /** Opens the call in the side panel; set on a card whose tool has `panel` while the panel shows something else. */
   openPanel?: () => void;
 }

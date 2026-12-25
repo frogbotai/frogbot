@@ -10,6 +10,7 @@ import type {
 import type { JSONValue } from 'ai';
 
 import { UnsupportedModalityError } from '../../../../errors/gatewayError.js';
+import { cacheOptions } from '../../../../shared/cacheOptions.js';
 import { parseJsonOrText } from '../../../../shared/parseJsonOrText.js';
 import type {
   AnthropicDocumentBlock,
@@ -86,25 +87,18 @@ function parseUserContentBlock(
 ): UserPart | undefined {
   switch (block.type) {
     case 'text': {
-      const part: TextPart = { type: 'text', text: block.text };
-      if (block.cache_control) {
-        part.providerOptions = {
-          unknown: { cache_control: block.cache_control },
-        };
-      }
-
-      return part;
+      return {
+        type: 'text',
+        text: block.text,
+        providerOptions: cacheOptions(block.cache_control),
+      };
     }
 
     case 'image': {
-      const part = mediaSourceToFilePart(block.source, 'image', path);
-      if (block.cache_control) {
-        part.providerOptions = {
-          unknown: { cache_control: block.cache_control },
-        };
-      }
-
-      return part;
+      return {
+        ...mediaSourceToFilePart(block.source, 'image', path),
+        providerOptions: cacheOptions(block.cache_control),
+      };
     }
 
     case 'document': {
@@ -118,12 +112,7 @@ function parseUserContentBlock(
             }
           : mediaSourceToFilePart(src, 'application/pdf', path);
 
-      const providerOptions = documentProviderOptions(block);
-      if (providerOptions) {
-        part.providerOptions = providerOptions;
-      }
-
-      return part;
+      return { ...part, providerOptions: documentProviderOptions(block) };
     }
 
     default: {
@@ -180,14 +169,10 @@ function documentProviderOptions(block: AnthropicDocumentBlock): ProviderOptions
     anthropic.citations = { enabled: true };
   }
 
-  const providerOptions: ProviderOptions = {};
-  if (Object.keys(anthropic).length > 0) {
-    providerOptions.anthropic = anthropic;
-  }
-
-  if (block.cache_control) {
-    providerOptions.unknown = { cache_control: block.cache_control };
-  }
+  const providerOptions: ProviderOptions = {
+    ...(Object.keys(anthropic).length > 0 && { anthropic }),
+    ...cacheOptions(block.cache_control),
+  };
 
   return Object.keys(providerOptions).length > 0 ? providerOptions : undefined;
 }
@@ -196,22 +181,13 @@ function parseToolResult(
   block: AnthropicToolResultBlock,
   toolNameMap: Map<string, string>,
 ): ToolResultPart {
-  const output = toolResultOutput(block);
-
-  const result: ToolResultPart = {
+  return {
     type: 'tool-result',
     toolCallId: block.tool_use_id,
     toolName: toolNameMap.get(block.tool_use_id) ?? '',
-    output,
+    output: toolResultOutput(block),
+    providerOptions: cacheOptions(block.cache_control),
   };
-
-  if (block.cache_control) {
-    result.providerOptions = {
-      unknown: { cache_control: block.cache_control },
-    };
-  }
-
-  return result;
 }
 
 function toolResultOutput(block: AnthropicToolResultBlock): ToolResultPart['output'] {

@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  formatBytes,
 } from '@frogbotai/ui';
 import { MoreHorizontalIcon, StarIcon } from '@frogbotai/ui/icons';
 import {
@@ -23,7 +24,7 @@ import {
 
 import type { DriveEntry, DriveItem } from '../types.js';
 import { TileMeta, TilePreview } from './DriveTile.js';
-import { DRAG_TYPE, fileKind, formatDate, formatSize, itemKey, toItem } from './format.js';
+import { DRAG_TYPE, fileKind, formatDate, itemKey, toItem } from './format.js';
 import { EntryIcon } from './icons.js';
 
 /** One action in an item's ••• menu. */
@@ -493,7 +494,11 @@ export function DriveItems({
               {formatDate(entry.deletedAt ?? entry.updatedAt)}
             </span>
             <span role="gridcell" className="fb-drive__col-size">
-              {showLocation || entry.kind !== 'file' ? fileKind(entry) : formatSize(entry.filesize)}
+              {showLocation || entry.kind !== 'file'
+                ? fileKind(entry)
+                : typeof entry.filesize === 'number'
+                  ? formatBytes(entry.filesize)
+                  : ''}
             </span>
             <span role="gridcell" className="fb-drive__col-menu">
               <ItemMenu actions={actions(entry)} entry={entry} />

@@ -1,15 +1,18 @@
 /**
  * Parsed rows. `total` counts every row, header included, when the parse read to the end;
- * `width` is the most fields any row had, counting fields past the column cap; `wide` is set when
- * a row had more fields than the cap.
+ * `width` is the most fields any row had, counting fields past the column cap.
  */
-export type CsvRows = { rows: string[][]; total?: number; wide?: boolean; width?: number };
+export type CsvRows = { rows: string[][]; total?: number; width: number };
+
+/** What the CSV worker is asked to read: up to `limit` rows, header included, of `columns` fields. */
+export type CsvParseProps = { columns: number; delimiter: string; limit: number; text: string };
+
+const FIRST_ROWS = 100;
 
 /**
  * Parses RFC 4180 CSV: quoted fields with `""` escapes and line breaks, CRLF or LF rows. It keeps
  * the first `limit` rows and, with `count`, reads on to report the total. Each row keeps its first
- * `columns` fields and sets `wide` when it had more. It references nothing outside itself, so the
- * CSV viewer can run its source in a worker.
+ * `columns` fields.
  */
 export function parseCsv(
   text: string,
@@ -23,14 +26,12 @@ export function parseCsv(
   let fields = 0;
   let field = '';
   let quoted = false;
-  let wide = false;
   let width = 0;
   let total = 0;
   let index = 0;
 
   const endField = () => {
     if (row.length < columns) row.push(field);
-    else wide = true;
     fields += 1;
     field = '';
   };
@@ -70,7 +71,7 @@ export function parseCsv(
     } else if (char === '\n' || char === '\r') {
       if (char === '\r' && text[index + 1] === '\n') index += 1;
       endRow();
-      if (!count && total >= limit) return { rows, wide, width };
+      if (!count && total >= limit) return { rows, width };
     } else {
       field += char;
     }
@@ -80,7 +81,15 @@ export function parseCsv(
 
   if (field !== '' || row.length > 0 || fields > 0) endRow();
 
-  return count ? { rows, total, wide, width } : { rows, wide, width };
+  return count ? { rows, total, width } : { rows, width };
+}
+
+/** Reads the first rows, so the table shows at once, then all of them with the total. */
+export function readCsv(props: CsvParseProps, onRows: (rows: CsvRows) => void): void {
+  const { columns, delimiter, limit, text } = props;
+
+  onRows(parseCsv(text, delimiter, FIRST_ROWS, false, columns));
+  onRows(parseCsv(text, delimiter, limit, true, columns));
 }
 
 /** The delimiters a `.csv` file is sniffed for, in the order a tie goes. */

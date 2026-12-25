@@ -1,6 +1,9 @@
-import type { FrogBotError, ToolCtx } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
-import type { SanitizedCollectionConfig, SanitizedConfig } from 'payload';
+import type {
+  FrogBotError,
+  FrogBotSanitizedConfig,
+  SanitizedCollectionConfig,
+  ToolCtx,
+} from 'frogbot';
 
 import { blockError } from './errors.js';
 import type { BlockData, BlockList, BlockSpot, BoundField, FieldLink } from './tree.js';
@@ -25,7 +28,7 @@ export type Target = { collection: string; id: number | string; locale?: string;
 
 export type Loaded = {
   collection: SanitizedCollectionConfig;
-  config: SanitizedConfig;
+  config: FrogBotSanitizedConfig;
   ctx: ToolCtx;
   doc: Record<string, unknown>;
   lists: BlockList[];
@@ -129,7 +132,7 @@ export async function may(
       collection,
       data: sent ?? doc,
       doc,
-      req: toPayloadRequest(ctx.req),
+      req: ctx.req,
       siblingData: sent && siblingData === loaded.doc ? sent : view(siblingData),
     };
 

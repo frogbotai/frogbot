@@ -11,7 +11,7 @@ import type { FrogBot, InitOptions } from '../frogbot.js';
 import type { JobsConfig } from '../jobs/types.js';
 import type { MCPServer } from '../mcp/types.js';
 import type { MemoryAdapter } from '../memory/types.js';
-import type { EmailPiece } from '../pieces/email.js';
+import type { EmailPieceInstance } from '../pieces/types.js';
 import type { Plugin } from '../plugin.js';
 import type { AnyTool } from '../tools/types.js';
 import type {
@@ -155,7 +155,7 @@ export type FrogBotConfig = Omit<PayloadConfig, FrogBotOverridden> & {
   localization?: false | LocalizationConfig;
   /** Collections authored with FrogBot's `CollectionConfig`. */
   collections: CollectionConfig[];
-  email?: EmailPiece | Promise<EmailPiece>;
+  email?: EmailPieceInstance | Promise<EmailPieceInstance>;
   /** Agent configs registered at boot and exposed via frogbot.agents. */
   agents?: AgentConfig[];
   /** Standalone tools and MCP servers available to agents, outside of any piece. */

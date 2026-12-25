@@ -1,8 +1,18 @@
 import type {
+  CreateVersionArgs,
   Field as PayloadField,
+  FindArgs,
+  FindOneArgs,
+  FindVersionsArgs,
   JSONField as PayloadJSONField,
+  JsonObject,
+  PaginatedDocs,
   Payload,
   PayloadRequest,
+  QueryDraftsArgs,
+  TypeWithID,
+  TypeWithVersion,
+  UpdateVersionArgs,
   Where,
 } from 'payload';
 
@@ -20,6 +30,7 @@ import type {
   SearchQuery,
   SearchRanking,
 } from '../search/types.js';
+import type { FrogBotRequest } from '../types/request.js';
 
 export type SearchCapability =
   | 'supported'
@@ -189,4 +200,83 @@ export type DatabaseAdapter = {
   syncSchema?: SyncSchema;
   /** The adapter's `prodMigrations`, or `null` without them; `frogbot deploy` checks they're wired. */
   prodMigrations?: readonly unknown[] | null;
+};
+
+type PayloadDatabase = Payload['db'];
+
+type WithFrogBotRequest<A> = A extends { req?: unknown }
+  ? Omit<A, 'req'> & { req?: FrogBotRequest | A['req'] }
+  : A;
+
+type WithFrogBotRequestMethod<F> = F extends (args: infer A) => infer R
+  ? (args: WithFrogBotRequest<A>) => R
+  : F;
+
+type RefusedMethod =
+  | 'countGlobalVersions'
+  | 'createGlobal'
+  | 'createGlobalVersion'
+  | 'createMigration'
+  | 'findGlobal'
+  | 'findGlobalVersions'
+  | 'payload'
+  | 'updateGlobal'
+  | 'updateGlobalVersion';
+
+type RequestMethod =
+  | 'batchProcessing'
+  | 'copy'
+  | 'count'
+  | 'countVersions'
+  | 'create'
+  | 'deleteMany'
+  | 'deleteOne'
+  | 'deleteVersions'
+  | 'findDistinct'
+  | 'updateJobs'
+  | 'updateMany'
+  | 'updateOne'
+  | 'upsert';
+
+type GenericRequestMethod =
+  | 'createVersion'
+  | 'find'
+  | 'findDocumentLocks'
+  | 'findOne'
+  | 'findVersions'
+  | 'queryDrafts'
+  | 'updateVersion';
+
+/**
+ * The database adapter as `frogbot.db`: direct reads and writes that skip hooks, access and
+ * validation. The collection methods take a `FrogBotRequest` as `req`, so a write joins the
+ * request's transaction. Globals and migrations aren't on it: FrogBot has no globals, and
+ * `frogbot migrate` creates migrations.
+ *
+ * @example
+ * await req.frogbot.db.updateOne({ collection: 'posts', id, data: { views }, req });
+ */
+export type Database = Omit<
+  PayloadDatabase,
+  GenericRequestMethod | RefusedMethod | RequestMethod
+> & {
+  [K in RequestMethod]: WithFrogBotRequestMethod<PayloadDatabase[K]>;
+} & {
+  createVersion: <T extends JsonObject = JsonObject>(
+    args: WithFrogBotRequest<CreateVersionArgs<T>>,
+  ) => Promise<TypeWithVersion<T>>;
+  find: <T = TypeWithID>(args: WithFrogBotRequest<FindArgs>) => Promise<PaginatedDocs<T>>;
+  findDocumentLocks?: <T = TypeWithID>(
+    args: WithFrogBotRequest<FindArgs>,
+  ) => Promise<PaginatedDocs<T>>;
+  findOne: <T extends TypeWithID>(args: WithFrogBotRequest<FindOneArgs>) => Promise<T | null>;
+  findVersions: <T = JsonObject>(
+    args: WithFrogBotRequest<FindVersionsArgs>,
+  ) => Promise<PaginatedDocs<TypeWithVersion<T>>>;
+  queryDrafts: <T = TypeWithID>(
+    args: WithFrogBotRequest<QueryDraftsArgs>,
+  ) => Promise<PaginatedDocs<T>>;
+  updateVersion: <T extends JsonObject = JsonObject>(
+    args: WithFrogBotRequest<UpdateVersionArgs<T>>,
+  ) => Promise<TypeWithVersion<T>>;
 };

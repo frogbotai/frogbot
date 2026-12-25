@@ -38,7 +38,7 @@ import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
-import type { MCPConnections } from '../mcp/connections.js';
+import { bindMCPConnections, type MCPConnections } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
 import type { CompactionInput } from '../memory/agent.js';
 import { startAfterTurn, startBeforeCompaction } from '../memory/agent.js';
@@ -1067,6 +1067,8 @@ export function createAgentInstance(
     stream,
     streamMessage,
   };
+
+  bindMCPConnections(instance, deps.mcp);
 
   return instance;
 }
