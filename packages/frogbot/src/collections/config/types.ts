@@ -478,7 +478,7 @@ export type CollectionHooks<T extends TypeWithID = PayloadDocument> = {
  *  string; SQL collections key by number; Payload accepts both. */
 export type DocID = string | number;
 
-type CommonArgs = {
+export type CommonArgs = {
   context?: Record<string, unknown>;
   depth?: number;
   disableErrors?: boolean;
