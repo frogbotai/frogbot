@@ -159,7 +159,9 @@ On a VM's first start the plugin prepares it, with the VM on `network.setup`:
 
 Two starts at once share one attempt, and a step still running from an earlier attempt or another server is joined, not run again. Each line of a multi-line value is masked too. A failed clone or setup stops the VM and throws `vm.failed` with the step's last output, masked. `inspect` reports `failed` with that reason, also after the server restarts, and the next `start` tries again.
 
-A VM's image, size, env, network, credential names and `repo` are fixed when it's made, and its clone and setup run once. A changed `scripts.start` takes effect at the VM's next cold start. For any other change, make a new VM.
+A VM's image, size, env, network and credential names are fixed when it's made. Its clone and setup run once, on the first start that succeeds, so a VM whose setup failed recovers once you fix the script and restart the app. A changed `scripts.start` takes effect at the VM's next cold start. For any other change, make a new VM.
+
+To retire an environment, delete its VMs before you remove it from the config. A VM whose environment is gone won't start: `start` and `resume` throw `vm.invalid`.
 
 ## Agents
 
