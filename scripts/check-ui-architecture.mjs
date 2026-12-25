@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 
 import { unslidButtons } from './lib/unslidButtons.mjs';
 
-const root = path.resolve('packages/ui/src');
 const forbidden = [
   'process.env',
   '@tauri-apps/',
@@ -17,45 +15,24 @@ const forbidden = [
   'frogbot.ai/assets',
 ];
 
-const files = fs
-  .readdirSync(root, { recursive: true })
-  .filter((file) => /\.(?:ts|tsx|css)$/.test(file));
-
-const unslid = [];
+const files = fs.globSync('packages/ui/src/**/*.{ts,tsx,css}');
 
 for (const file of files) {
-  const source = fs.readFileSync(path.join(root, file), 'utf8');
+  const source = fs.readFileSync(file, 'utf8');
 
   for (const value of forbidden) assert.ok(!source.includes(value), `${file} contains ${value}`);
 
   if (file.endsWith('.css')) {
     assert.ok(!source.includes('@payloadcms/'), `${file} contains @payloadcms/`);
   }
-
-  if (file.endsWith('.tsx')) {
-    unslid.push(...unslidButtons(file, source).map((line) => `${file}:${line}`));
-  }
 }
 
-const plugins = path.resolve('packages/plugins');
-
-for (const plugin of fs.readdirSync(plugins)) {
-  const src = path.join(plugins, plugin, 'src');
-
-  if (!fs.existsSync(src)) continue;
-
-  for (const file of fs
-    .readdirSync(src, { recursive: true })
-    .filter((name) => name.endsWith('.tsx'))) {
-    const at = path.join('packages/plugins', plugin, 'src', file);
-
-    unslid.push(
-      ...unslidButtons(at, fs.readFileSync(path.join(src, file), 'utf8')).map(
-        (line) => `${at}:${line}`,
-      ),
-    );
-  }
-}
+const unslid = fs
+  .globSync(['packages/ui/src/**/*.tsx', 'packages/plugins/*/src/**/*.tsx'])
+  .sort()
+  .flatMap((file) =>
+    unslidButtons(file, fs.readFileSync(file, 'utf8')).map((line) => `${file}:${line}`),
+  );
 
 if (unslid.length > 0) {
   for (const at of unslid) {
