@@ -104,10 +104,10 @@ export function createSpendCounters({
   return {
     versions: false,
     authorship: false,
-    custom: { frogbot: { internal: true } },
     typescript: { interface: 'PluginAiPolicySpend' },
     ...overrides,
     slug: SPEND_COUNTERS_SLUG,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     admin: { hidden: true, ...overrides.admin },
     access: {
       create: () => false,

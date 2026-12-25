@@ -83,6 +83,7 @@ describe.each(cases)('the %s collection', (slug, option, plugin) => {
       plugin({
         access: { read },
         admin: { group: 'Mine' },
+        custom: { mine: true },
         defaultSort: '-updatedAt',
         fields: ({ defaultFields }) => [...defaultFields, { name: 'team', type: 'text' }],
       }),
@@ -97,6 +98,7 @@ describe.each(cases)('the %s collection', (slug, option, plugin) => {
     expect(Object.keys(changed.admin!)).toEqual(
       expect.arrayContaining(Object.keys(defaults.admin!)),
     );
+    expect(changed.custom).toEqual({ ...defaults.custom, mine: true });
     expect(changed.defaultSort).toBe('-updatedAt');
     expect(names(changed)).toEqual([...names(defaults), 'team']);
   });

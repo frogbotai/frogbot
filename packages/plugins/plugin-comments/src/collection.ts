@@ -142,9 +142,9 @@ export function createCommentsCollection(options: CollectionOptions): Collection
 
   return {
     versions: false,
-    custom: { frogbot: { internal: true } },
     ...overrides,
     slug,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     admin: {
       icon: 'bubble-chat',
       views: [{ type: 'list', defaultFields: ['collection', 'documentId', 'author', 'createdAt'] }],

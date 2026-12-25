@@ -290,11 +290,11 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
     timestamps: true,
     versions: false,
     authorship: false,
-    custom: { frogbot: { internal: true } },
     select: ({ select }) =>
       select && Object.values(select).includes(true) ? { ...select, owner: true } : undefined,
     ...overrides,
     slug: collectionSlug,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     access: {
       create: () => false,
       delete: () => false,

@@ -1,7 +1,7 @@
 import type { Tool, ToolCtx } from 'frogbot';
 import { z } from 'zod';
 
-import { CUSTOM_KEY, type DeepResearchSettings, findRun, RUNS_SLUG } from './runs.js';
+import { type DeepResearchSettings, findRun, RUNS_SLUG, runSettings } from './runs.js';
 import { activeRunsRefusal, startRun } from './start.js';
 
 export const CARD = '@frogbotai/plugin-deep-research/client#DeepResearchCard';
@@ -29,14 +29,12 @@ export type DeepResearchStarted = {
   filesCollection?: string;
 };
 
-/** The plugin's settings from the runs collection's `custom`, or the error that the plugin isn't installed. */
+/** The plugin's settings, or the error that the plugin isn't installed. */
 export function settings(ctx: ToolCtx, slug: string): DeepResearchSettings {
-  const own = ctx.req.frogbot.collections[RUNS_SLUG]?.config.custom[CUSTOM_KEY] as
-    DeepResearchSettings | undefined;
+  const found = runSettings(ctx.req);
+  if (!found) throw new Error(`${slug} needs deepResearchPlugin() in plugins.`);
 
-  if (!own) throw new Error(`${slug} needs deepResearchPlugin() in plugins.`);
-
-  return own;
+  return found;
 }
 
 /**

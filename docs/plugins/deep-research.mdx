@@ -137,7 +137,7 @@ Another tool whose work ends after its call can do the same with [`updateToolOut
 
 ## Runs and reports
 
-Each run is a record in the hidden `deep-research-runs` collection: the question, its status (`queued`, `running`, `done`, `failed` or `cancelled`), what it's searching, the source count, the cited sources, the report's markdown, `file` and `report`, its copy in your files. People read only their own runs; anyone else gets `404`. Runs are created only by the tool and changed only by the job, except for these endpoints, which only the person who started the run can call:
+Each run is a record in the hidden `deep-research-runs` collection: the question, its status (`queued`, `running`, `done`, `failed` or `cancelled`), what it's searching, the source count, the cited sources, the report's markdown, `file` and `report`, its copy in your files. People read only their own runs; anyone else gets `404`. Runs are created only by the tool and changed only by the job, except for these endpoints, which only the person who started the run can call, whoever else you let read it with `overrides`:
 
 | Endpoint | What it does |
 | --- | --- |

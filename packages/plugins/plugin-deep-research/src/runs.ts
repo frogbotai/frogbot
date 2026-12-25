@@ -17,8 +17,7 @@ import { activeRunsRefusal, startRun } from './start.js';
 
 export const RUNS_SLUG = 'deep-research-runs';
 
-/** The key of the plugin's settings in the runs collection's `custom`, which the tools read at call time. */
-export const CUSTOM_KEY = 'plugin-deep-research';
+const CUSTOM_KEY = 'plugin-deep-research';
 
 /** What the plugin keeps in the runs collection's `custom`. */
 export type DeepResearchSettings = { folder: string; maxActiveRuns: number; users: string };
@@ -64,6 +63,12 @@ const failStale: CollectionAfterReadHook = ({ doc, req }) => {
   return { ...doc, status: 'failed', error: STALE_ERROR, topics: [] };
 };
 
+/** The plugin's settings, or undefined when the plugin isn't installed. */
+export function runSettings(req: FrogBotRequest) {
+  return req.frogbot.collections[RUNS_SLUG]?.config.custom[CUSTOM_KEY] as
+    DeepResearchSettings | undefined;
+}
+
 /** A run at depth 0, or null when it's gone or this request can't read it. */
 export async function findRun(
   req: FrogBotRequest,
@@ -90,6 +95,13 @@ async function ownRun(req: FrogBotRequest, action: string) {
   const run = await findRun(req, id, { overrideAccess: false });
   if (!run) {
     throw frogbotError('doc.not-found', `No deep research run "${id}" that you can read.`);
+  }
+
+  if (req.user.collection !== runSettings(req)?.users || relationID(run.user) !== req.user.id) {
+    throw frogbotError(
+      'auth.forbidden',
+      `Only the person who started a research run can ${action} it.`,
+    );
   }
 
   return run;

@@ -56,7 +56,7 @@ auditLogPlugin({ operations: ['update', 'delete'] })
 
 ## The audit collection
 
-Reading audit entries requires an authenticated user by default. Change the audit collection with `overrides`, which takes any collection config key. `access` and `admin` merge over the defaults, and `fields` receives the default fields and returns the full list:
+Reading audit entries requires an authenticated user by default. Change the audit collection with `overrides`, which takes any collection config key. `access`, `admin` and `custom` merge over the defaults, and `fields` receives the default fields and returns the full list:
 
 ```ts
 auditLogPlugin({

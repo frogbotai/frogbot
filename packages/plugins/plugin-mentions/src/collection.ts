@@ -85,9 +85,9 @@ export function createMentionsCollection(options: CollectionOptions): Collection
   return {
     versions: false,
     disableDuplicate: true,
-    custom: { frogbot: { internal: true } },
     ...overrides,
     slug,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     labels: { singular: 'Mention', plural: 'Mentions', ...overrides.labels },
     admin: {
       icon: 'at',

@@ -49,9 +49,9 @@ export function createNotificationsCollection({
 }: CollectionOptions): CollectionConfig {
   return {
     versions: false,
-    custom: { frogbot: { internal: true } },
     ...overrides,
     slug: overrides.slug ?? defaultNotificationsSlug,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     admin: {
       hidden: true,
       icon: 'bell',

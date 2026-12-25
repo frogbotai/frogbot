@@ -65,10 +65,10 @@ export function marksCollection(
     req.user ? { user: { equals: (req.user as { id: DocID }).id } } : false;
 
   return {
-    custom: { frogbot: { internal: true } },
     graphQL: false,
     ...overrides,
     slug: MARKS_SLUG,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     admin: { hidden: true, ...overrides.admin },
     access: {
       create: () => false,

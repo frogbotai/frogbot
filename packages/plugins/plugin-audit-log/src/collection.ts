@@ -42,9 +42,9 @@ export function createAuditLogCollection(options: CollectionOptions): Collection
   return {
     versions: false,
     authorship: false,
-    custom: { frogbot: { internal: true } },
     ...overrides,
     slug: overrides.slug ?? defaultAuditSlug,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     admin: {
       icon: 'clock',
       views: [
