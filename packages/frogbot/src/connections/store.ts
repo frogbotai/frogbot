@@ -1,6 +1,7 @@
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
 import type { PieceJSON, PieceOAuthAccount } from '../pieces/types.js';
+import { isId } from '../utilities/isId.js';
 import { CredentialCryptoError } from './encryption.js';
 import type {
   ConnectionHolder,
@@ -152,14 +153,7 @@ function storeState(store: ConnectionStore): ConnectionStoreState {
 }
 
 function assertOwner({ userSlug }: ConnectionStoreState, owner: ConnectionOwner) {
-  if (
-    !owner ||
-    owner.collection !== userSlug ||
-    !(
-      (typeof owner.id === 'string' && owner.id.trim().length > 0) ||
-      (typeof owner.id === 'number' && Number.isSafeInteger(owner.id))
-    )
-  ) {
+  if (!owner || owner.collection !== userSlug || !isId(owner.id)) {
     throw new Error('Connections require an owner from the admin user collection.');
   }
 }
