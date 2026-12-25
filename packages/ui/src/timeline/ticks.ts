@@ -76,6 +76,14 @@ export function getTicks(
     );
   };
 
+  const dayCells = (label: (day: string) => string): TimelineTick[] =>
+    days.map((day, first) => ({
+      first,
+      label: label(day),
+      span: 1,
+      weekend: weekend.includes(weekday(day)),
+    }));
+
   const firstWeekday = days[0] ? weekday(days[0]) : 0;
   const weeks = { offset: (weekStartsOn - firstWeekday + 7) % 7, period: 7 };
   let top: TimelineTick[];
@@ -86,13 +94,7 @@ export function getTicks(
 
   if (mode === 'day') {
     top = months({ month: 'long', year: 'numeric' });
-
-    bottom = days.map((day, first) => ({
-      first,
-      label: `${letter.format(noon(day))} ${Number(day.slice(8))}`,
-      span: 1,
-      weekend: weekend.includes(weekday(day)),
-    }));
+    bottom = dayCells((day) => `${letter.format(noon(day))} ${Number(day.slice(8))}`);
   } else if (mode === 'week') {
     const span = date({ day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -102,24 +104,19 @@ export function getTicks(
       return span.formatRange(new Date(start), new Date(start + 6 * 86_400_000));
     });
 
-    bottom = days.map((day, first) => ({
-      first,
-      label: letter.format(noon(day)),
-      span: 1,
-      weekend: weekend.includes(weekday(day)),
-    }));
-
+    bottom = dayCells((day) => letter.format(noon(day)));
     strong = top.map(({ first }) => first);
     minor = { offset: 0, period: 1 };
-  } else if (mode === 'month') {
-    top = cells(quarterKey, quarterLabel);
-    bottom = months({ month: 'short' });
-    minor = weeks;
   } else {
     top = cells(quarterKey, quarterLabel);
     bottom = months({ month: 'short' });
-    strong = top.map(({ first }) => first);
-    faint = bottom.map(({ first }) => first);
+
+    if (mode === 'month') {
+      minor = weeks;
+    } else {
+      strong = top.map(({ first }) => first);
+      faint = bottom.map(({ first }) => first);
+    }
   }
 
   const strongLines = strong ?? bottom.map(({ first }) => first);

@@ -9,7 +9,7 @@ import type { BoardColumnInfo } from '../../../board/ColumnHeader.js';
 import { Tooltip } from '../../../components/tooltip.js';
 import { useRecordDateContext } from '../../fields/ViewerTime/index.client.js';
 import { useCardContext } from '../cards/blocks/CardContext.client.js';
-import { findCardField } from '../cards/blocks/cardFields.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
 import { formatSummary, getSummaryLabel } from '../List/summary/summary.js';
 import { totalKey } from './useBoardTotals.js';
 
@@ -48,7 +48,7 @@ export function ColumnTotal({
 
   useEffect(() => register?.(path, op), [register, path, op]);
 
-  const field = findCardField(collectionConfig.fields, path);
+  const field = resolveFieldAtPath(collectionConfig.fields, path)?.field;
   const kind = field?.type === 'date' ? 'date' : field?.type === 'number' ? 'number' : 'other';
   const text = formatSummary({
     dates,

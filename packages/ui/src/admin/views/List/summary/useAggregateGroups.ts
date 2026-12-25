@@ -10,31 +10,24 @@ export type AggregateGroup = { group?: Record<string, unknown>; values?: Record<
 type AggregateResponse = { groups?: AggregateGroup[] };
 
 /**
- * Every column's total from one aggregate request, sent again when the body or the server's
- * `version` of the list (its rows and counts) changes, so a save or an add totals again, but not
- * when only the `page` changed, since totals cover every page. Keeps the last totals while a
- * request is pending; clears them on failure.
+ * The rows of one aggregate request, sent again when the body or the server's `version` of the
+ * list (its rows and counts) changes, so a save or an add totals again, but not when only the
+ * `page` changed, since totals cover every page. Keeps the last rows while a request is pending;
+ * clears them on failure.
  */
-export function useListSummary(options: AggregateOptions): Record<string, unknown> | undefined {
-  return useAggregateGroups(options)?.[0]?.values;
-}
-
-type AggregateOptions = {
-  api: string;
-  body: SummaryRequest | undefined;
-  collectionSlug: string;
-  page?: number;
-  version?: string;
-};
-
-/** The rows of one aggregate request, with `useListSummary`'s caching and failure rules. */
 export function useAggregateGroups({
   api,
   body,
   collectionSlug,
   page,
   version,
-}: AggregateOptions): AggregateGroup[] | undefined {
+}: {
+  api: string;
+  body: SummaryRequest | undefined;
+  collectionSlug: string;
+  page?: number;
+  version?: string;
+}): AggregateGroup[] | undefined {
   const [values, setValues] = useState<AggregateGroup[]>();
   const key = body ? JSON.stringify(body) : '';
   const shown = useRef<{ key: string; page?: number; settled: boolean }>(undefined);

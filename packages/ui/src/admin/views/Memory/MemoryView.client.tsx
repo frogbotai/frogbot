@@ -1,5 +1,6 @@
 'use client';
 
+import type { Memory, MemoryList } from 'frogbot/memory';
 import { useState } from 'react';
 
 import { Badge } from '../../../components/badge.js';
@@ -7,7 +8,14 @@ import { Button } from '../../../components/button.js';
 import { GlowSpinner } from '../../../components/glow-spinner.js';
 import { SearchInput } from '../../../components/search-input.js';
 import DeleteIcon from '../../../icons/icons/DeleteIcon.js';
-import type { MemoryItem, MemoryViewClientProps } from './types.js';
+
+type MemoryViewClientProps = {
+  apiPath: string;
+  pageSize: number;
+  initialMemories: Memory[];
+  initialHasNextPage: boolean;
+  initialError?: string;
+};
 
 export function MemoryViewClient({
   apiPath,
@@ -42,7 +50,7 @@ export function MemoryViewClient({
 
     if (!response.ok) throw new Error('load');
 
-    return (await response.json()) as { docs: MemoryItem[]; hasNextPage: boolean };
+    return (await response.json()) as MemoryList;
   };
 
   const loadMore = async () => {
@@ -73,7 +81,7 @@ export function MemoryViewClient({
     }
   };
 
-  const forget = async (memory: MemoryItem) => {
+  const forget = async (memory: Memory) => {
     if (pending) return;
 
     setPending(memory.id);

@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAggregateGroups } from '../../../../../packages/ui/src/admin/views/List/summary/useListSummary';
+import { useAggregateGroups } from '../../../../../packages/ui/src/admin/views/List/summary/useAggregateGroups';
 
 const body = { draft: true as const, values: { amount: { sum: 'amount' } } };
 

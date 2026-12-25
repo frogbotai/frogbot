@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  findActiveView,
   getActiveViewSlug,
   resolveCollectionViews,
 } from '../../../../../packages/ui/src/admin/views/collectionViews.js';
@@ -74,5 +75,41 @@ describe('collection view resolution', () => {
         params: { segments: ['collections', 'pipelines'] },
       } as never),
     ).toBeUndefined();
+  });
+});
+
+describe('findActiveView', () => {
+  const props = (viewType?: string) => {
+    const views = [
+      { slug: 'stages', type: 'board' },
+      { slug: 'schedule', type: 'calendar' },
+      { access: () => false, slug: 'secret', type: 'calendar' },
+    ];
+
+    return {
+      collectionConfig: {
+        admin: { custom: { frogbot: { views } } },
+        custom: { frogbot: { collectionViews: views } },
+      },
+      initPageResult: { req: { frogbot: {} } },
+      viewType,
+    } as never;
+  };
+
+  it('finds the view the address names, with every view the person may open', async () => {
+    const active = await findActiveView(props('schedule'), 'calendar');
+
+    expect(active?.view.slug).toBe('schedule');
+    expect(active?.views.map(({ slug }) => slug)).toEqual(['stages', 'schedule']);
+  });
+
+  it('finds the first view when the address names none', async () => {
+    expect((await findActiveView(props('list'), 'board'))?.view.slug).toBe('stages');
+  });
+
+  it('finds nothing for a view of another type or one the person may not open', async () => {
+    expect(await findActiveView(props('schedule'), 'board')).toBeUndefined();
+    expect(await findActiveView(props('secret'), 'calendar')).toBeUndefined();
+    expect(await findActiveView(props('missing'), 'calendar')).toBeUndefined();
   });
 });

@@ -15,7 +15,7 @@ import type { ReactNode } from 'react';
 
 import GripVerticalIcon from '../../../icons/icons/GripVerticalIcon.js';
 import { settingIcon } from '../../../icons/icons/SettingIcon.js';
-import { type Translate } from '../notify.js';
+import { useTranslate } from '../notify.js';
 import { iconMask } from './toolbarState.js';
 
 const displayIcon = iconMask(settingIcon);
@@ -155,8 +155,7 @@ export function DisplayColumns() {
 
 /** The sections a view's `Display` menu holds: the view's own (row height) and its columns. */
 export function DisplaySections({ columns, options }: { columns: boolean; options?: ReactNode }) {
-  const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
 
   return (
     <>
@@ -182,8 +181,8 @@ export function DisplaySections({ columns, options }: { columns: boolean; option
  * view shows, in one place instead of a button each.
  */
 export function DisplayControl({ columns, options }: { columns: boolean; options?: ReactNode }) {
-  const { i18n } = useTranslation();
-  const label = (i18n.t as Translate)('frogbot:display');
+  const t = useTranslate();
+  const label = t('frogbot:display');
 
   if (!columns && !options) return null;
 

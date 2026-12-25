@@ -3,9 +3,10 @@
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from 'react';
 
 import { useEdgeAutoScroll } from '../calendar/useEdgeAutoScroll.js';
-import type { TimelineDateOnly, TimelineMode, TimelineRange } from './core.js';
+import { trackGesture } from '../calendar/useGesture.js';
+import { getDayAt, type TimelineDateOnly, type TimelineMode, type TimelineRange } from './core.js';
 import { createSpan, createTimelineRange, type TimelineCreateRange } from './create.js';
-import { ROW_HEIGHT, TRACK_PADDING, visibleTrack } from './trackGeometry.js';
+import { ROW_HEIGHT, sidewaysDrag, TRACK_PADDING, visibleTrack } from './trackGeometry.js';
 
 /** A create in progress on one band: the hovered day, or the days a press has drawn so far. */
 export type TimelineCreateDraft = {
@@ -18,20 +19,17 @@ export type TimelineCreateDraft = {
   row: number;
 };
 
-const MOUSE_THRESHOLD = 4;
-const TOUCH_THRESHOLD = 8;
-
 const HOVER_MODES: TimelineMode[] = ['day', 'week'];
 
 /**
  * Click-and-drag create on empty track space. Hovering at day or week shows the mode's default
  * length under the pointer; a click creates that length, a drag draws whole days, and Escape
  * cancels. A touch never draws: a tap creates and a swipe scrolls. Without `onCreate` it does
- * nothing. `press` returns false when the press wasn't on empty track; `placeholderRow` is the
- * row the last create was pressed on, where its placeholder sits while the form is open.
+ * nothing. `placeholderRow` is the row the last create was pressed on, where its placeholder sits
+ * while the form is open.
  */
 export function useTimelineCreate({
-  busy = false,
+  busy,
   dateOnly,
   dayWidth,
   mode,
@@ -40,7 +38,7 @@ export function useTimelineCreate({
   scroller,
 }: {
   /** A bar is being dragged, so the track shows no create cue. */
-  busy?: boolean;
+  busy: boolean;
   dateOnly?: TimelineDateOnly;
   dayWidth: number;
   mode: TimelineMode;
@@ -68,7 +66,7 @@ export function useTimelineCreate({
   const lastRow = useRef(0);
   const draw = useRef<(clientX: number) => void>(() => {});
   const edge = useEdgeAutoScroll({
-    area: () => visibleTrack(scroller?.current ?? null),
+    area: () => visibleTrack(scroller.current),
     axis: 'x',
     onFrame: (pointer) => draw.current(pointer.x),
     scroller,
@@ -76,11 +74,8 @@ export function useTimelineCreate({
 
   const days = range.days.length;
 
-  const dayAt = (clientX: number, track: HTMLElement) => {
-    const index = Math.floor((clientX - track.getBoundingClientRect().left) / dayWidth);
-
-    return Math.min(days - 1, Math.max(0, index));
-  };
+  const dayAt = (clientX: number, track: HTMLElement) =>
+    getDayAt(clientX, track.getBoundingClientRect(), days);
 
   const rowAt = (clientY: number, track: HTMLElement) => {
     const rows = Math.max(1, Math.floor((track.clientHeight - TRACK_PADDING * 2) / ROW_HEIGHT));
@@ -137,15 +132,12 @@ export function useTimelineCreate({
   };
 
   const press = (band: string, pointer: PointerEvent<HTMLElement>, before?: () => void) => {
-    if (!onCreate || pointer.button !== 0 || pointer.shiftKey || dayWidth <= 0) return false;
-    if (busy || busyAtPress.current || onBar(pointer)) return false;
+    if (!onCreate || pointer.button !== 0 || pointer.shiftKey || dayWidth <= 0) return;
+    if (busy || busyAtPress.current || onBar(pointer)) return;
 
     const track = pointer.currentTarget;
     const touch = pointer.pointerType === 'touch';
-    const threshold = touch ? TOUCH_THRESHOLD : MOUSE_THRESHOLD;
     const startX = pointer.clientX;
-    const startScroll = scroller.current?.scrollLeft ?? 0;
-    const left = track.getBoundingClientRect().left + startScroll;
     const from = dayAt(startX, track);
     const row = rowAt(pointer.clientY, track);
     let to: number | undefined;
@@ -155,59 +147,40 @@ export function useTimelineCreate({
     pressing.current = true;
     if (!touch) pointer.preventDefault();
 
-    const indexAt = (clientX: number) => {
-      const scrolled = scroller.current?.scrollLeft ?? 0;
-
-      return Math.min(days - 1, Math.max(0, Math.floor((clientX - left + scrolled) / dayWidth)));
-    };
-
     const stop = () => {
       edge.end();
       pressing.current = false;
       setDraft(null);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', finish);
-      window.removeEventListener('pointercancel', stop);
-      window.removeEventListener('keydown', cancel);
     };
 
     draw.current = (clientX) => {
-      const next = indexAt(clientX);
+      const next = dayAt(clientX, track);
 
       if (next === to) return;
       to = next;
       setDraft({ band, drawing: true, row, ...createSpan(from, to, mode) });
     };
 
-    const move = (event: globalThis.PointerEvent) => {
-      if (to === undefined && Math.abs(event.clientX - startX) < threshold) return;
-      if (touch) return stop();
-      if (to === undefined) edge.begin({ x: startX, y: event.clientY });
-      edge.move({ x: event.clientX, y: event.clientY });
-      draw.current(event.clientX);
-    };
+    trackGesture({
+      element: track,
+      onCancel: stop,
+      onDrag: (point) => {
+        if (touch) return;
+        if (to === undefined) edge.begin({ x: startX, y: point.y });
+        edge.move(point);
+        draw.current(point.x);
+      },
+      onEnd: (_, dragged) => {
+        stop();
+        if (touch && dragged) return;
 
-    const finish = () => {
-      const span = createSpan(from, to, mode);
-
-      stop();
-      before?.();
-      onCreate(createTimelineRange(span, range, dateOnly), band);
-    };
-
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') stop();
-    };
-
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', finish);
-    window.addEventListener('pointercancel', stop);
-    window.addEventListener('keydown', cancel);
-
-    return true;
+        before?.();
+        onCreate(createTimelineRange(createSpan(from, to, mode), range, dateOnly), band);
+      },
+      press: pointer,
+      startsDrag: sidewaysDrag(touch),
+    });
   };
 
-  const placeholderRow = () => lastRow.current;
-
-  return { draft, hover, leave, placeholderRow, press };
+  return { draft, hover, leave, placeholderRow: lastRow.current, press };
 }

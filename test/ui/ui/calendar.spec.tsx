@@ -600,7 +600,13 @@ describe('calendar layout guards', () => {
   const chipOf = (text: string) =>
     screen.getByText(text).closest<HTMLElement>('.frog-calendar__event')!;
 
-  const css = readFileSync('packages/ui/src/calendar/calendar.css', 'utf8');
+  const css = [
+    'packages/ui/src/calendar/calendar.css',
+    'packages/ui/src/admin/views/Calendar/CalendarEvent.css',
+  ]
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
+
   const rule = (selector: string) =>
     css.match(new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*{([^}]*)}`))?.[1] ?? '';
 

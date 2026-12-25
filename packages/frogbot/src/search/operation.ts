@@ -7,6 +7,7 @@ import { toPayloadRequest } from '../seams/request.js';
 import type { CollectionSlug } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { getWherePaths } from '../utilities/getWherePaths.js';
+import { isRecord } from '../utilities/isRecord.js';
 import { describeSearchIndex, searchFilterUnsupported, searchInvalid } from './errors.js';
 import { getFieldNodes, type SearchFieldNode } from './getEligibleFields.js';
 import { resolveSearchPredicate, visibilityClauses } from './predicates.js';
@@ -43,10 +44,6 @@ const searchManyCollectionKeys = new Set<string>([
   'select',
   'where',
 ] satisfies (keyof SearchManyCollection)[]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 function getRankedPaths(index: SearchIndexDescriptor, mode: SearchMode): string[] {
   return [
