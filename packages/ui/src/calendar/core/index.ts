@@ -83,7 +83,7 @@ export function getVisibleRange({
   const zonedDate = parseCalendarDate(date, timeZone);
   const focused = format(zonedDate, 'yyyy-MM-dd');
   const weekStart = (key: string) =>
-    shiftDay(key, -((new Date(`${key}T00:00:00Z`).getUTCDay() - weekStartsOn + 7) % 7));
+    shiftKey(key, -((new Date(`${key}T00:00:00Z`).getUTCDay() - weekStartsOn + 7) % 7));
 
   const [first, count] =
     mode === 'month'
@@ -97,11 +97,7 @@ export function getVisibleRange({
   const midnight = (key: string) =>
     new TZDate(wallTimeToInstant(key, 0, timeZone), timeZone).toISOString();
 
-  return { end: midnight(shiftDay(first, count)), start: midnight(first), timeZone };
-}
-
-function shiftDay(key: string, days: number): string {
-  return new Date(Date.parse(`${key}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+  return { end: midnight(shiftKey(first, count)), start: midnight(first), timeZone };
 }
 
 /** The date one page before or after `date`: a day, a week or a month, by mode. */
@@ -131,6 +127,21 @@ export function stepCalendarDate({
 /** The calendar day of an instant in a time zone, as `yyyy-MM-dd`. */
 export function dayKey(instant: Date | number | string, timeZone: string): string {
   return format(new TZDate(new Date(instant).getTime(), timeZone), 'yyyy-MM-dd');
+}
+
+/** How many days `to` is after `from`. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
+/** The day `days` after a day. */
+export function shiftKey(key: string, days: number): string {
+  return new Date(Date.parse(`${key}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** What a date-only field stores for a day: 12:00 UTC. */
+export function dateOnlyValue(key: string): string {
+  return `${key}T12:00:00.000Z`;
 }
 
 /**

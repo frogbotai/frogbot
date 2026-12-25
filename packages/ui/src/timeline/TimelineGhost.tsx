@@ -2,8 +2,9 @@
 
 import type { CSSProperties, ReactNode } from 'react';
 
+import { shiftKey } from '../calendar/core/index.js';
 import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
-import { shiftKey, type TimelineEdge, type TimelineRange, type TimelineSpan } from './core.js';
+import { type TimelineEdge, type TimelineRange, type TimelineSpan } from './core.js';
 import { formatDayKey, formatSpan } from './create.js';
 import { BAR_GAP } from './labels.js';
 import { ROW_HEIGHT, TRACK_PADDING } from './trackGeometry.js';

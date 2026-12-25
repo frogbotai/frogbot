@@ -12,6 +12,7 @@ import {
   type CalendarMode,
   type CalendarRange,
   classifyEvent,
+  dateOnlyValue,
   dayKey,
   expandToCells,
   getFloatingRange,
@@ -379,7 +380,7 @@ export function useCalendar<T extends CalendarEvent>({
   };
 
   const create = async ({ end, start }: { end: number; start: number }) => {
-    const noon = (instant: number) => `${dayKey(instant, range.timeZone)}T12:00:00.000Z`;
+    const noon = (instant: number) => dateOnlyValue(dayKey(instant, range.timeZone));
 
     await onCreate?.({
       end: endDateOnly ? noon(Math.max(start, end - 1)) : new Date(end).toISOString(),

@@ -1,3 +1,5 @@
+import { dateOnlyValue } from '../../../../calendar/core/index.js';
+
 const MONTHS = [
   'january',
   'february',
@@ -64,7 +66,7 @@ export function parseDateInput(text: string, now = new Date()): Date | undefined
 }
 
 /** A local day as `YYYY-MM-DD`. */
-export function dayKey(date: Date): string {
+export function localDayKey(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
 
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -72,7 +74,7 @@ export function dayKey(date: Date): string {
 
 /** The value a date field stores for a day: noon UTC for a day-only field, else the local time. */
 export function dateValue(day: Date, { time }: { time?: string } = {}): string {
-  if (time === undefined) return `${dayKey(day)}T12:00:00.000Z`;
+  if (time === undefined) return dateOnlyValue(localDayKey(day));
 
   const [hours = 0, minutes = 0] = time.split(':').map(Number);
 

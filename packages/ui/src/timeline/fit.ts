@@ -1,9 +1,8 @@
+import { daysBetween, shiftKey } from '../calendar/core/index.js';
 import {
   centerTimelineDate,
-  daysBetween,
   getItemDays,
   MODE_SPEC,
-  shiftKey,
   TIMELINE_ZOOMS,
   type TimelineDateOnly,
   type TimelineItem,

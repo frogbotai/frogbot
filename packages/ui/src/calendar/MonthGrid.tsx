@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
+import { useNow } from '../hooks/use-now.js';
 import { CalendarBars, columnLeft, columnWidth } from './CalendarBars.js';
 import { CalendarMore } from './CalendarMore.js';
 import { CompactMonth } from './CompactMonth.js';
@@ -43,7 +44,6 @@ import {
 } from './useCalendar.js';
 import { useCellCreate } from './useGesture.js';
 import { useGridEdges } from './useGridEdges.js';
-import { useNow } from './useNow.js';
 
 const DEFAULT_ROW_PX = 96;
 const BAR: CalendarEventLayout = { variant: 'bar' };

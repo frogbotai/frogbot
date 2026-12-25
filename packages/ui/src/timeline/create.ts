@@ -1,6 +1,6 @@
+import { dateOnlyValue, shiftKey } from '../calendar/core/index.js';
 import {
   localNoon,
-  shiftKey,
   type TimelineDateOnly,
   type TimelineMode,
   type TimelineRange,
@@ -17,7 +17,7 @@ export const CREATE_DAYS: Record<TimelineMode, number> = { day: 1, month: 5, qua
 export type TimelineCreateRange = { end: string; start: string };
 
 function dayValue(key: string, dateOnly: boolean | undefined, timeZone: string): string {
-  return dateOnly ? `${key}T12:00:00.000Z` : localNoon(key, timeZone);
+  return dateOnly ? dateOnlyValue(key) : localNoon(key, timeZone);
 }
 
 /**

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Calendar } from '../../../packages/ui/src/calendar/Calendar.js';
 import { TimeGrid } from '../../../packages/ui/src/calendar/TimeGrid.js';
-import { useNow } from '../../../packages/ui/src/calendar/useNow.js';
+import { useNow } from '../../../packages/ui/src/hooks/use-now.js';
 
 afterEach(() => vi.useRealTimers());
 

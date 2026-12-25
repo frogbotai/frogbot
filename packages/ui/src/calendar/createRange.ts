@@ -1,4 +1,4 @@
-import { dayKey, snapWall, wallTimeToInstant } from './core/index.js';
+import { dateOnlyValue, dayKey, snapWall, wallTimeToInstant } from './core/index.js';
 import type { CalendarCreate, CalendarMoveOptions } from './useCalendar.js';
 
 export function createCalendarRange(
@@ -16,7 +16,7 @@ export function createCalendarRange(
   const secondTime = snapWall(Date.parse(end), timeZone, snap);
   const startTime = Math.min(firstTime, secondTime);
   const endTime = Math.max(firstTime, secondTime, startTime + interval);
-  const noon = (instant: number) => `${dayKey(instant, timeZone)}T12:00:00.000Z`;
+  const noon = (instant: number) => dateOnlyValue(dayKey(instant, timeZone));
 
   return {
     end: endDateOnly ? noon(Math.max(startTime, endTime - 1)) : new Date(endTime).toISOString(),
@@ -36,7 +36,7 @@ export function createCalendarDay(
     endDateOnly = false,
   }: Pick<CalendarMoveOptions, 'dateOnly' | 'endDateOnly'> = {},
 ): CalendarCreate {
-  const noon = `${day}T12:00:00.000Z`;
+  const noon = dateOnlyValue(day);
   const start = new Date(wallTimeToInstant(day, 0, timeZone)).toISOString();
   const end = new Date(wallTimeToInstant(day, 1_440, timeZone)).toISOString();
 

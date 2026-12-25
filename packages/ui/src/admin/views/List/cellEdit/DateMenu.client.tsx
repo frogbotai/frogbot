@@ -12,7 +12,7 @@ import {
 } from '../../../fields/formatRecordDate.js';
 import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { CellPopover } from './CellPopover.client.js';
-import { dateValue, dayKey, parseDateInput, pickedDateValue, readDay } from './dateInput.js';
+import { dateValue, localDayKey, parseDateInput, pickedDateValue, readDay } from './dateInput.js';
 import type { CellMenuDone } from './OptionMenu.client.js';
 
 type DateField = ClientField & {
@@ -241,11 +241,11 @@ export function DateMenu({
           ))}
           {monthDays(month, weekStart).map((day) => (
             <button
-              aria-pressed={selected !== undefined && dayKey(day) === dayKey(selected)}
+              aria-pressed={selected !== undefined && localDayKey(day) === localDayKey(selected)}
               className="fb-date-menu__day fb-slide-none"
               data-outside={day.getMonth() !== month.getMonth() ? '' : undefined}
-              data-today={dayKey(day) === dayKey(today) ? '' : undefined}
-              key={dayKey(day)}
+              data-today={localDayKey(day) === localDayKey(today) ? '' : undefined}
+              key={localDayKey(day)}
               onClick={() => choose(day)}
               type="button"
             >

@@ -2,7 +2,12 @@ import { TZDate } from '@date-fns/tz';
 import type { CalendarMode, OptionColor } from 'frogbot';
 import type { ColumnPreference, FlattenedField } from 'payload';
 
-import { dayKey, parseCalendarDate, wallTimeToInstant } from '../../../calendar/core/index.js';
+import {
+  dateOnlyValue,
+  dayKey,
+  parseCalendarDate,
+  wallTimeToInstant,
+} from '../../../calendar/core/index.js';
 import { clampHourHeight } from '../../../calendar/core/layout/scroll.js';
 import { type CalendarCreate, createCalendarRange } from '../../../calendar/useCalendar.js';
 import { pickOptionColor } from '../../fields/optionColor.js';
@@ -114,7 +119,7 @@ export function endOnlyRange(
   const at = Date.parse(end);
   const day = endDateOnly ? dayKey(at, 'UTC') : dayKey(at - 60_000, timeZone);
 
-  if (dateOnly) return { end: `${day}T12:00:00.000Z`, start: `${day}T12:00:00.000Z` };
+  if (dateOnly) return { end: dateOnlyValue(day), start: dateOnlyValue(day) };
 
   if (endDateOnly) {
     return {

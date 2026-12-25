@@ -16,6 +16,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
+import { useNow } from '../hooks/use-now.js';
 import { AllDayRow } from './AllDayRow.js';
 import { DEFAULT_DURATION, DEFAULT_SNAP } from './core/gesture.js';
 import { type CalendarEvent, dayKey, getRangeDays, toDayItems, zoneLabel } from './core/index.js';
@@ -41,7 +42,6 @@ import {
   type UseCalendarProps,
 } from './useCalendar.js';
 import { useGridEdges } from './useGridEdges.js';
-import { useNow } from './useNow.js';
 import { useSize } from './useSize.js';
 
 export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {

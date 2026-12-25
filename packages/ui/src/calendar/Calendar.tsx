@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 
+import { useNow } from '../hooks/use-now.js';
 import { CalendarHeader, type CalendarHeaderLabels } from './CalendarHeader.js';
 import {
   type CalendarEvent,
@@ -15,7 +16,6 @@ import { calendarTitle } from './core/locale.js';
 import { MonthGrid } from './MonthGrid.js';
 import { TimeGrid, type TimeGridProps } from './TimeGrid.js';
 import { useCalendar } from './useCalendar.js';
-import { useNow } from './useNow.js';
 import { useWidth } from './useWidth.js';
 
 /** Below this calendar width the header is one row with the modes in a menu (121 rule 6). */

@@ -1,7 +1,7 @@
 import { TZDate } from '@date-fns/tz';
 import { addDays } from 'date-fns';
 
-import { dayKey, snapWall, wallTimeToInstant } from './index.js';
+import { dateOnlyValue, dayKey, daysBetween, snapWall, wallTimeToInstant } from './index.js';
 
 /** Pixels a press must travel before it becomes a drag; less is a click (§7). */
 export const GESTURE_THRESHOLD_PX = 4;
@@ -108,12 +108,6 @@ export function moveStart({
   return snapWall(pointer - grab, timeZone, step);
 }
 
-const DAY_MS = 86_400_000;
-
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
-}
-
 /**
  * The first and last day a bar covers, `yyyy-MM-dd`: a timed end at midnight ends the day before.
  */
@@ -165,7 +159,7 @@ export function resizeDays({
   const shift = (instant: number, zone: string, days: number, noon: boolean) => {
     const moved = addDays(new TZDate(instant, zone), days).getTime();
 
-    return noon ? `${dayKey(moved, 'UTC')}T12:00:00.000Z` : new Date(moved).toISOString();
+    return noon ? dateOnlyValue(dayKey(moved, 'UTC')) : new Date(moved).toISOString();
   };
 
   const dayEdge = (key: string, zone: string, days: number) =>
@@ -177,7 +171,7 @@ export function resizeDays({
     const target = day < firstDay ? firstDay : day;
     const moved = shift(end, endZone, daysBetween(lastDay, target), endDateOnly);
     const floor = noonDays
-      ? `${firstDay}T12:00:00.000Z`
+      ? dateOnlyValue(firstDay)
       : new Date(dayEdge(firstDay, startZone, 1)).toISOString();
 
     const fits = noonDays ? Date.parse(moved) >= start : Date.parse(moved) > start;
@@ -188,7 +182,7 @@ export function resizeDays({
   const target = day > lastDay ? lastDay : day;
   const moved = shift(start, startZone, daysBetween(firstDay, target), dateOnly);
   const floor = noonDays
-    ? `${lastDay}T12:00:00.000Z`
+    ? dateOnlyValue(lastDay)
     : new Date(dayEdge(lastDay, endZone, 0)).toISOString();
 
   const fits = noonDays ? Date.parse(moved) <= end : Date.parse(moved) < end;

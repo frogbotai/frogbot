@@ -1,7 +1,13 @@
 import { TZDate } from '@date-fns/tz';
 import { addDays, addMonths, format, startOfDay } from 'date-fns';
 
-import { dayKey, parseCalendarDate } from '../calendar/core/index.js';
+import {
+  dateOnlyValue,
+  dayKey,
+  daysBetween,
+  parseCalendarDate,
+  shiftKey,
+} from '../calendar/core/index.js';
 import { moveCalendarEvent } from '../calendar/useCalendar.js';
 
 const DAY_MS = 86_400_000;
@@ -84,16 +90,6 @@ export type TimelineChange<T extends TimelineItem = TimelineItem> = {
 
 function keyOf(value: string, dateOnly: boolean | undefined, timeZone: string): string {
   return dayKey(value, dateOnly ? 'UTC' : timeZone);
-}
-
-/** Whole days from one `yyyy-MM-dd` key to another. */
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
-
-/** A `yyyy-MM-dd` key moved by whole days. */
-export function shiftKey(key: string, days: number): string {
-  return new Date(Date.parse(`${key}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 /** The days a mode shows from `date`, its first visible day: 3 weeks, 8 weeks, 6 or 12 months. */
@@ -448,7 +444,7 @@ export function resizeTimelineItem<T extends TimelineItem>(
     if (steps === 0) return unchanged;
     const other = edge === 'start' ? 'end' : 'start';
     const key = shiftKey(edge === 'start' ? span.first : span.last, steps);
-    if (dateOnly[edge]) return { ...unchanged, [edge]: `${key}T12:00:00.000Z` };
+    if (dateOnly[edge]) return { ...unchanged, [edge]: dateOnlyValue(key) };
     const noon = { ...unchanged, [edge]: localNoon(key, timeZone) };
     const source = item[other];
     if (!source || dateOnly[other]) return noon;

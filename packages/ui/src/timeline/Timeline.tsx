@@ -13,6 +13,7 @@ import {
 
 import { CalendarHeader } from '../calendar/CalendarHeader.js';
 import { Skeleton } from '../components/skeleton.js';
+import { useNow } from '../hooks/use-now.js';
 import CheckmarkCircleIcon from '../icons/icons/CheckmarkCircleIcon.js';
 import { BAND_WIDTH, clampBandWidth } from './bandWidth.js';
 import {
@@ -32,7 +33,7 @@ import {
   type TimelineMode,
   todayKey,
 } from './core.js';
-import { CurrentTimeIndicator, useNow } from './CurrentTimeIndicator.js';
+import { CurrentTimeIndicator } from './CurrentTimeIndicator.js';
 import { BAR_GAP } from './labels.js';
 import { getNowMarker, getTicks } from './ticks.js';
 import { TimelineBandLabel, TimelineBandResizer } from './TimelineBandLabel.js';
@@ -134,7 +135,9 @@ export function Timeline<T extends TimelineItem>({
   const ticks = getTicks(range, mode, { locale, weekStartsOn });
   const labelled = bands.some((band) => band.label !== undefined);
   const { dayWidth, font, measured } = useTrackMetrics(tracks, days, mode);
-  const nowOffset = getNowOffset({ days: range.days, mode, now, timeZone });
+  const nowOffset =
+    now === null ? undefined : getNowOffset({ days: range.days, mode, now, timeZone });
+
   const width = clampBandWidth(bandWidth ?? BAND_WIDTH.default);
 
   const shownMode = useRef(mode);
