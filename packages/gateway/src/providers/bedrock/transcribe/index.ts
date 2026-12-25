@@ -27,9 +27,12 @@ export const DEFAULT_TRANSCRIBE_LANGUAGE = 'en-US';
 const MIN_SAMPLE_RATE = 8000;
 const BYTES_PER_SAMPLE = 2;
 const MAX_SAMPLE_RATE = 48000;
+const MAX_EVENT_SECONDS = 1;
 
 const STATUS_BY_EXCEPTION: Record<string, number> = {
   BadRequestException: 400,
+  AccessDeniedException: 403,
+  UnrecognizedClientException: 403,
   ConflictException: 409,
   LimitExceededException: 429,
   InternalFailureException: 500,
@@ -302,6 +305,8 @@ function openStream(args: {
 
       async function sendAudio(open: WebSocketLike) {
         reader = options.audio.getReader();
+        const maxEventBytes = MAX_EVENT_SECONDS * sampleRate * BYTES_PER_SAMPLE;
+
         try {
           while (!finished) {
             const next = await reader.read();
@@ -309,10 +314,13 @@ function openStream(args: {
             const bytes =
               typeof next.value === 'string' ? convertBase64ToUint8Array(next.value) : next.value;
 
-            if (bytes.byteLength === 0) continue;
-            open.send(encodeAudioEvent(bytes));
-            bytesSent += bytes.byteLength;
-            await waitForWebSocketBufferDrain(open, { abortSignal: options.abortSignal });
+            for (let offset = 0; offset < bytes.byteLength && !finished; offset += maxEventBytes) {
+              const event = bytes.subarray(offset, offset + maxEventBytes);
+
+              open.send(encodeAudioEvent(event));
+              bytesSent += event.byteLength;
+              await waitForWebSocketBufferDrain(open, { abortSignal: options.abortSignal });
+            }
           }
         } finally {
           reader.releaseLock();

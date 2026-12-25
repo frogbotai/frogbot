@@ -187,6 +187,44 @@ describe('BedrockTranscribeModel.doStream', () => {
     expect(socket.closedWith).toBe(1000);
   });
 
+  it.each(['AccessDeniedException', 'UnrecognizedClientException'])(
+    'gives %s the status of a refused key, so the mic says transcription is unavailable',
+    async (name) => {
+      const result = await model().doStream({ audio: audio([]), inputAudioFormat: PCM });
+      const parts = collect(result.stream);
+      FakeSocket.last!.open();
+
+      FakeSocket.last!.receive(
+        {
+          ':message-type': { type: 'string', value: 'exception' },
+          ':exception-type': { type: 'string', value: name },
+        },
+        { Message: 'Refused.' },
+      );
+
+      await expect(parts).rejects.toMatchObject({ statusCode: 403 });
+    },
+  );
+
+  it('splits audio that piled up into AudioEvents of at most one second, the most Amazon takes', async () => {
+    const second = PCM.rate * 2;
+    const backlog = Uint8Array.from({ length: second * 2.5 }, (_, index) => index % 251);
+    const result = await model().doStream({ audio: audio([backlog]), inputAudioFormat: PCM });
+
+    void collect(result.stream);
+    const socket = FakeSocket.last!;
+    socket.open();
+
+    await vi.waitFor(() => expect(decodeSent(socket).at(-1)?.body).toEqual([]));
+
+    const bodies = decodeSent(socket).map(({ body }) => body);
+
+    expect(bodies.map((body) => body.length)).toEqual([second, second, second / 2, 0]);
+    expect(Uint8Array.from(bodies.flat())).toEqual(backlog);
+
+    socket.serverClose();
+  });
+
   it('fails when Amazon closes the socket before the audio ended', async () => {
     const result = await model().doStream({
       audio: new ReadableStream<Uint8Array>(),
