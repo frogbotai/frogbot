@@ -1,6 +1,26 @@
 import { dateOnlyValue, dayKey, snapWall, wallTimeToInstant } from './core/index.js';
 import type { CalendarCreate, CalendarMoveOptions } from './useCalendar.js';
 
+/**
+ * What a picked time span, in ms, saves: date-only values are noon UTC of their day, and a
+ * date-only end is the last day the span reaches, so one that stops at midnight ends the day before.
+ */
+export function toCalendarCreate(
+  { end, start }: { end: number; start: number },
+  {
+    dateOnly,
+    endDateOnly,
+    timeZone,
+  }: { dateOnly: boolean; endDateOnly: boolean; timeZone: string },
+): CalendarCreate {
+  const noon = (instant: number) => dateOnlyValue(dayKey(instant, timeZone));
+
+  return {
+    end: endDateOnly ? noon(Math.max(start, end - 1)) : new Date(end).toISOString(),
+    start: dateOnly ? noon(start) : new Date(start).toISOString(),
+  };
+}
+
 export function createCalendarRange(
   start: string,
   end: string,
@@ -16,12 +36,8 @@ export function createCalendarRange(
   const secondTime = snapWall(Date.parse(end), timeZone, snap);
   const startTime = Math.min(firstTime, secondTime);
   const endTime = Math.max(firstTime, secondTime, startTime + interval);
-  const noon = (instant: number) => dateOnlyValue(dayKey(instant, timeZone));
 
-  return {
-    end: endDateOnly ? noon(Math.max(startTime, endTime - 1)) : new Date(endTime).toISOString(),
-    start: dateOnly ? noon(startTime) : new Date(startTime).toISOString(),
-  };
+  return toCalendarCreate({ end: endTime, start: startTime }, { dateOnly, endDateOnly, timeZone });
 }
 
 /**

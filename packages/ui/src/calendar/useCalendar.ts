@@ -11,14 +11,13 @@ import {
   type CalendarMode,
   type CalendarRange,
   classifyEvent,
-  dateOnlyValue,
   dayKey,
   expandToCells,
   parseCalendarDate,
   wallMinutes,
   wallTimeToInstant,
 } from './core/index.js';
-import { createCalendarDay } from './createRange.js';
+import { createCalendarDay, toCalendarCreate } from './createRange.js';
 import { getCalendarPage } from './getCalendarPage.js';
 import {
   getCalendarPointerPosition,
@@ -363,13 +362,8 @@ export function useCalendar<T extends CalendarEvent>({
     await commit(change, onResize);
   };
 
-  const create = async ({ end, start }: { end: number; start: number }) => {
-    const noon = (instant: number) => dateOnlyValue(dayKey(instant, range.timeZone));
-
-    await onCreate?.({
-      end: endDateOnly ? noon(Math.max(start, end - 1)) : new Date(end).toISOString(),
-      start: dateOnly ? noon(start) : new Date(start).toISOString(),
-    });
+  const create = async (span: { end: number; start: number }) => {
+    await onCreate?.(toCalendarCreate(span, { dateOnly, endDateOnly, timeZone: range.timeZone }));
   };
 
   const createDay = async (day: string) => {
