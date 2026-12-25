@@ -1,3 +1,4 @@
+import type { VerbFlag, VerbInput } from './command.js';
 import type { DojoClient } from './dojo.js';
 import { dojoList } from './dojo.js';
 import { ShareError } from './error.js';
@@ -5,6 +6,13 @@ import type { DojoIO } from './io.js';
 import { dojoProgram, say } from './io.js';
 
 export type Workspace = { id: string | number; name: string; slug: string };
+
+/** `--workspace <slug>`, for a verb that works in one workspace. */
+export const workspaceFlag: VerbFlag = {
+  type: 'string',
+  value: 'slug',
+  help: 'The workspace. Needed when you are in more than one.',
+};
 
 /** Every workspace the signed-in person is in. */
 export async function listWorkspaces(dojo: DojoClient): Promise<Workspace[]> {
@@ -84,6 +92,11 @@ export async function findWorkspace({
   if (found) return found;
 
   return pickWorkspace({ workspaces, slug, io });
+}
+
+/** The workspace `--workspace` names, or the only one; with several and no flag, the person's pick. */
+export async function inWorkspace({ io, dojo, text }: VerbInput): Promise<Workspace> {
+  return findWorkspace({ dojo: dojo(), io, slug: text('workspace') });
 }
 
 async function pickWorkspace({

@@ -57,8 +57,8 @@ export function handoverId(ref: string): string {
 }
 
 /** `--to`, required: a missing or blank one is refused before any request. */
-export function recipient(value: unknown): string {
-  const email = typeof value === 'string' ? value.trim() : '';
+export function recipient(value: string | undefined): string {
+  const email = value?.trim();
 
   if (!email) throw new ShareError('Name who it goes to with --to <email>.', 2);
 
@@ -216,7 +216,7 @@ const accept: Verb = {
   args: '<handover>',
   flags: { workspace: intoFlag },
   confirm: true,
-  run: async ({ io, dojo, confirm, values, positionals: [ref = ''] }) => {
+  run: async ({ io, dojo, confirm, text, positionals: [ref = ''] }) => {
     const handover = await readDetails(dojo(), handoverId(ref));
 
     if (!handover.recipient) {
@@ -231,9 +231,7 @@ const accept: Verb = {
       );
     }
 
-    const slug =
-      typeof values.workspace === 'string' ? values.workspace.trim() || undefined : undefined;
-
+    const slug = text('workspace')?.trim() || undefined;
     const workspace = await acceptInto(dojo(), io, handover, slug);
 
     await confirm(

@@ -211,12 +211,9 @@ export const appActions: Record<string, Verb> = {
     flags: {
       out: { type: 'string', value: 'file', help: 'Where to save it. Default: ./<app>-data.zip.' },
     },
-    run: async ({ io, dojo, positionals: [ref = ''], values }) => {
+    run: async ({ io, dojo, positionals: [ref = ''], text }) => {
       const app = await findApp(dojo(), ref);
-      const out = resolve(
-        io.cwd,
-        typeof values.out === 'string' ? values.out : `${app.slug}-data.zip`,
-      );
+      const out = resolve(io.cwd, text('out') ?? `${app.slug}-data.zip`);
 
       if (await lstat(out).catch(() => undefined)) {
         throw new ShareError(`${out} already exists. Choose another file with --out.`);

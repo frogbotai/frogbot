@@ -1,10 +1,10 @@
-import type { Noun, VerbFlag, VerbInput } from '../command.js';
+import type { Noun } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
 import { dojoProgram, done } from '../io.js';
 import type { Workspace } from '../workspaces.js';
-import { findWorkspace } from '../workspaces.js';
+import { inWorkspace, workspaceFlag } from '../workspaces.js';
 import { whereEquals } from './resolve.js';
 
 /** One person's row in a workspace. */
@@ -18,12 +18,6 @@ export type Member = {
 const roles = ['viewer', 'editor', 'admin'] as const;
 
 const roleList = roles.join(', ');
-
-const workspaceFlag: VerbFlag = {
-  type: 'string',
-  value: 'slug',
-  help: 'The workspace. Needed when you are in more than one.',
-};
 
 const adminNeeded = 'Admin access to the workspace';
 
@@ -40,14 +34,6 @@ function checkRole(role: string, program: string): (typeof roles)[number] {
   if (!found) throw new ShareError(`"${role}" isn't a role. Choose one of: ${roleList}.`, 2);
 
   return found;
-}
-
-async function inWorkspace({ io, dojo, values }: VerbInput): Promise<Workspace> {
-  return findWorkspace({
-    dojo: dojo(),
-    io,
-    slug: typeof values.workspace === 'string' ? values.workspace : undefined,
-  });
 }
 
 /** Every member of `workspace`, with their role. */
@@ -103,11 +89,7 @@ export const members: Noun = {
       },
       run: async (input) => {
         const [email = ''] = input.positionals;
-        const role = checkRole(
-          typeof input.values.role === 'string' ? input.values.role : 'viewer',
-          input.io.program,
-        );
-
+        const role = checkRole(input.text('role') ?? 'viewer', input.io.program);
         const workspace = await inWorkspace(input);
 
         const { doc } = await dojoJSON<{ doc: Member }>(input.dojo(), '/api/members?depth=0', {

@@ -27,8 +27,6 @@ function describe(slug: string, repo: RepoLink | null): string[] {
   ];
 }
 
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : undefined);
-
 /** `git status | connect | disconnect`: the repo whose pushes deploy an app. */
 export const git: Noun = {
   summary: 'Connect, check or disconnect the repo whose pushes deploy an app.',
@@ -80,13 +78,14 @@ export const git: Noun = {
           help: 'A self-hosted GitLab address. Defaults to gitlab.com.',
         },
       },
-      run: async ({ io, dojo, positionals: [ref = ''], values }) => {
-        const provider = (text(values.provider) || 'github').toLowerCase();
-        const repoID = text(values.repo);
-        const choices = { branch: text(values.branch), folder: text(values.folder) };
+      run: async ({ io, dojo, positionals: [ref = ''], text }) => {
+        const provider = (text('provider')?.trim() || 'github').toLowerCase();
+        const repoID = text('repo')?.trim();
+        const choices = { branch: text('branch')?.trim(), folder: text('folder')?.trim() };
+        const instanceURL = text('instance')?.trim();
 
         if (provider === 'github') {
-          if (repoID || choices.branch || choices.folder || values.instance !== undefined) {
+          if (repoID || choices.branch || choices.folder || instanceURL !== undefined) {
             throw new ShareError(
               'GitHub connects in the browser, where the person picks the repo, branch and folder; drop --repo, --branch, --folder and --instance.',
               2,
@@ -138,7 +137,7 @@ export const git: Noun = {
               credential,
               ...(choices.branch && { branch: choices.branch }),
               ...(choices.folder && { folder: choices.folder }),
-              ...(values.instance !== undefined && { instanceURL: text(values.instance) }),
+              ...(instanceURL !== undefined && { instanceURL }),
             },
             what: `Dojo couldn't connect ${app.slug} to ${provider}`,
             needs: adminNeeded,

@@ -115,9 +115,9 @@ const rollback: Verb = {
       help: "The app to roll back. Default: the folder's app.",
     },
   },
-  run: async ({ io, dojo, values, positionals: [id] }) => {
+  run: async ({ io, dojo, text, positionals: [id] }) => {
     const program = dojoProgram(io.program);
-    const named = typeof values.app === 'string' ? values.app : undefined;
+    const named = text('app');
     const ref =
       named ??
       (await linkedApp(

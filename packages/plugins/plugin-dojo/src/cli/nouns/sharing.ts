@@ -56,8 +56,8 @@ export const sharing: Noun = {
           help: 'What they can do. Default use.',
         },
       },
-      run: async ({ io, dojo, positionals: [ref = '', ...emails], values }) => {
-        const level = typeof values.level === 'string' ? values.level : 'use';
+      run: async ({ io, dojo, positionals: [ref = '', ...emails], text }) => {
+        const level = text('level') ?? 'use';
 
         if (!levels.includes(level)) {
           throw new ShareError(`Choose a level: ${levels.join(', ')}.`, 2);

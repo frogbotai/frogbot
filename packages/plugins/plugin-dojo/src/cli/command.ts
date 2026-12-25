@@ -20,6 +20,8 @@ export type VerbInput = {
   io: DojoIO;
   positionals: string[];
   values: Record<string, string | boolean | undefined>;
+  /** A string flag's value, or undefined when it wasn't given. */
+  text: (flag: string) => string | undefined;
   /** One client for the whole command, made on first use. */
   dojo: () => DojoClient;
   /** Asks with a terminal and stops on "no"; passes with `--yes`; stops with exit 2 without either. */
@@ -189,10 +191,14 @@ export async function runVerb(
 ): Promise<number> {
   const { positionals: given, values } = parseVerbArgs(verb, args, usage);
   const { min, max, names } = arity(verb.args);
-  const named =
-    verb.args?.startsWith('[app]') && verb.flags?.app && typeof values.app === 'string'
-      ? values.app
-      : undefined;
+
+  const text = (flag: string) => {
+    const value = values[flag];
+
+    return typeof value === 'string' ? value : undefined;
+  };
+
+  const named = verb.args?.startsWith('[app]') && verb.flags?.app ? text('app') : undefined;
 
   const positionals =
     named === undefined ? await withApp(verb, given, io, usage) : [named, ...given];
@@ -223,6 +229,7 @@ export async function runVerb(
     io,
     positionals,
     values,
+    text,
     dojo: () => (client ??= createDojo(io)),
     confirm: async (message) => {
       refuseWithoutTerminal();

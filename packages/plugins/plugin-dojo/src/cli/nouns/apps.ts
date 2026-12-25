@@ -4,7 +4,7 @@ import { dojoJSON, dojoList, segment } from '../dojo.js';
 import { ShareError } from '../error.js';
 import { dojoProgram, done } from '../io.js';
 import { whenPaid } from '../payment.js';
-import { findWorkspace } from '../workspaces.js';
+import { findWorkspace, inWorkspace, workspaceFlag } from '../workspaces.js';
 import { appActions } from './appActions.js';
 import { intoFlag, recipient, sendHandover, toFlag, withPayLink } from './handovers.js';
 import { resolveProject } from './projects.js';
@@ -61,9 +61,9 @@ export const apps: Noun = {
     list: {
       summary: 'List the apps you can see.',
       flags: { workspace: { type: 'string', value: 'slug', help: 'Only apps in this workspace.' } },
-      run: async ({ io, dojo, values }) => {
-        const slug = typeof values.workspace === 'string' ? values.workspace : undefined;
-        const workspace = slug ? await findWorkspace({ dojo: dojo(), io, slug }) : undefined;
+      run: async (input) => {
+        const { io, dojo, text } = input;
+        const workspace = text('workspace') ? await inWorkspace(input) : undefined;
         const filter = workspace ? `&${whereEquals('workspace', workspace.id)}` : '';
 
         const docs = await dojoList<App>(dojo(), `/api/apps?depth=0&limit=100&sort=name${filter}`, {
@@ -96,26 +96,24 @@ export const apps: Noun = {
       summary: 'Create an empty app to deploy to later, or one built from a template.',
       args: '<name>',
       flags: {
-        workspace: { type: 'string', value: 'slug', help: 'Needed when you are in more than one.' },
+        workspace: workspaceFlag,
         template: {
           type: 'string',
           value: 'template',
           help: 'Build it from this template, by id or name. templates list shows them.',
         },
       },
-      run: async ({ io, dojo, positionals: [name = ''], values }) => {
+      run: async ({ io, dojo, positionals: [name = ''], text }) => {
         const appSlug = toSlug(name);
-        const slug = typeof values.workspace === 'string' ? values.workspace : undefined;
+        const templateRef = text('template');
         const template =
-          typeof values.template === 'string'
-            ? await findTemplate(dojo(), values.template)
-            : undefined;
+          templateRef === undefined ? undefined : await findTemplate(dojo(), templateRef);
 
         const home = relationId(template?.workspace);
         const workspace = await findWorkspace({
           dojo: dojo(),
           io,
-          slug,
+          slug: text('workspace'),
           ...(template &&
             home !== undefined && {
               home: {
@@ -216,9 +214,9 @@ export const apps: Noun = {
         },
       },
       confirm: true,
-      run: async ({ io, dojo, confirm, values, positionals: [ref = ''] }) => {
-        const slug = typeof values.workspace === 'string' ? values.workspace.trim() : '';
-        const named = typeof values.project === 'string' ? values.project.trim() : '';
+      run: async ({ io, dojo, confirm, text, positionals: [ref = ''] }) => {
+        const slug = text('workspace')?.trim();
+        const named = text('project')?.trim();
 
         if (Boolean(slug) === Boolean(named)) {
           throw new ShareError('Pass --workspace <slug> or --project <project>, one of them.', 2);
@@ -279,8 +277,8 @@ export const apps: Noun = {
       args: '[app]',
       flags: { to: toFlag },
       confirm: true,
-      run: async ({ io, dojo, confirm, values, positionals: [ref = ''] }) => {
-        const email = recipient(values.to);
+      run: async ({ io, dojo, confirm, text, positionals: [ref = ''] }) => {
+        const email = recipient(text('to'));
         const app = await findApp(dojo(), ref);
 
         await confirm(
