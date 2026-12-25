@@ -12,6 +12,7 @@ export const tagsSlug = 'tags';
 export const secretsSlug = 'secrets';
 export const storiesSlug = 'stories';
 export const approvalsSlug = 'approvals';
+export const milestonesSlug = 'milestones';
 export const photosSlug = 'photos';
 export const archivesSlug = 'archives';
 export const boardFirstSlug = 'board-first';

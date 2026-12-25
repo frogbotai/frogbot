@@ -2,6 +2,7 @@ import type { CollectionConfig, Field, FrogBotConfig, FrogBotRequest } from 'fro
 import { describe, expect, it } from 'vitest';
 
 import { resolveQuestionMove } from '../../../packages/plugins/plugin-forms/src/builder/move.js';
+import { checkForm } from '../../../packages/plugins/plugin-forms/src/checkForm.js';
 import {
   buildDefinition,
   fieldRefusal,
@@ -10,7 +11,6 @@ import {
 } from '../../../packages/plugins/plugin-forms/src/definition.js';
 import { formsPlugin } from '../../../packages/plugins/plugin-forms/src/index.js';
 import {
-  checkForm,
   collectFields,
   type FormTarget,
   listQuestionFields,

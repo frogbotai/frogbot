@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { CollectionSlug, FrogBotInstance } from 'frogbot';
+import type { CollectionSlug, FrogBot } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
 import { ensureAutonumbers } from 'frogbot/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -28,7 +28,7 @@ const DAY = 86_400_000;
 
 describe('agency template rules', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     booted = await bootFrogBot(dirname, 'template-agency-rules');

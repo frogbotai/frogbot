@@ -15,44 +15,34 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Calendar } from '../../../calendar/Calendar.js';
 import { DEFAULT_DURATION, DEFAULT_SNAP } from '../../../calendar/core/gesture.js';
-import {
-  getFloatingRange,
-  getVisibleRange,
-  shownDays,
-  stepCalendarDate,
-} from '../../../calendar/core/index.js';
+import { getVisibleRange, shownDays, stepCalendarDate } from '../../../calendar/core/index.js';
 import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { useWidth } from '../../../calendar/useWidth.js';
+import { resolveEventColor } from '../../fields/optionColor.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
-import { getPath, setPath } from '../cells.js';
-import { type Translate, useNotify } from '../notify.js';
+import { getPath, rangePatch } from '../cells.js';
+import { useNotify, useTranslate } from '../notify.js';
 import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
-import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel, useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { usePanelSavedRows } from '../records/savedDoc.js';
-import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
+import { useMoveRecord } from '../records/useMoveRecord.js';
 import { type RecordRange, useRangeRecords } from '../records/useRangeRecords.js';
 import { useRevealRecord } from '../records/useRevealRecord.js';
 import { useViewStates } from '../states/useViewStates.js';
 import { calendarUndoTarget } from '../undo/undoTarget.js';
-import { useUndoableChange } from '../undo/useUndoableChange.js';
+import { getModeLabels } from '../viewModes.js';
+import { usePatchViewPreference } from '../viewPreference.client.js';
 import { useViewWidth } from '../viewWidth.js';
 import {
   CalendarDocumentEvent,
   type CalendarEventProps,
   type Row,
 } from './CalendarEvent.client.js';
-import { useSaveCalendarPreference } from './CalendarPreference.client.js';
-import { mergePaths, useCalendarCreateDefaults } from './createDefaults.client.js';
-import {
-  anchoredDate,
-  endOnlyRange,
-  getModeLabels,
-  getRangeWhere,
-  resolveEventColor,
-} from './data.js';
+import { useCalendarCreateDefaults } from './createDefaults.client.js';
+import { anchoredDate, endOnlyRange } from './data.js';
 import { useCalendarTray } from './useCalendarTray.js';
 
 const LIMIT = 1000;
@@ -115,10 +105,9 @@ export function CalendarViewClient({
   zoom?: number;
 }) {
   const { config, getEntityConfig } = useConfig();
-  const { i18n, t: translate } = useTranslation();
-  const t = translate as Translate;
+  const { i18n } = useTranslation();
+  const t = useTranslate();
   const labels = useRecordLabels();
-  const undo = useUndoableChange();
   const { columns } = useTableColumns();
   const pathname = usePathname();
   const router = useRouter();
@@ -130,7 +119,7 @@ export function CalendarViewClient({
   );
 
   const panel = useRecordPanel();
-  const saveRecord = useSaveRecord();
+  const move = useMoveRecord({ collectionSlug, view: `calendar:${collectionSlug}` });
   const viewWidth = useViewWidth();
   const [autoDay, setAutoDay] = useState<boolean>();
 
@@ -197,11 +186,8 @@ export function CalendarViewClient({
     };
   });
 
-  const shownRange = (value: string, zone: string) => {
-    const zoned = getVisibleRange({ date: value, days, mode, timeZone: zone, weekStartsOn });
-
-    return dateOnly ? getFloatingRange(zoned) : zoned;
-  };
+  const shownRange = (value: string, zone: string) =>
+    getVisibleRange({ date: value, dateOnly, days, mode, timeZone: zone, weekStartsOn });
 
   const visibleDate =
     anchor && timeZone && mode === 'week' && days < 7
@@ -223,6 +209,7 @@ export function CalendarViewClient({
 
   const records = useRangeRecords({
     collectionSlug,
+    end,
     filter,
     limit: LIMIT,
     neighbours:
@@ -236,12 +223,11 @@ export function CalendarViewClient({
         : [],
     normalize: normalizeRow,
     range: timeZone && box.width ? toRange(visibleDate, timeZone) : undefined,
-    rangeWhere: (range) => getRangeWhere({ end, endOnly: true, range, start }),
     searchIndex,
     start,
   });
 
-  const { setRows } = records;
+  const { applySaved, setRows } = records;
   const loadedRows = useMemo(() => records.data?.rows ?? [], [records.data?.rows]);
   const rows = useOverlaidRows(collectionSlug, loadedRows, normalizeRow);
   const events = useMemo(
@@ -269,12 +255,12 @@ export function CalendarViewClient({
 
   const states = useViewStates({
     collectionConfig,
+    hasAny: records.data?.hasAny,
     isEmpty: records.isEmpty,
     next: records.data?.next
       ? { date: records.data.next, go: () => navigate('date', records.data?.next ?? date) }
       : undefined,
     rangeLabel: days === 3 ? 'in these 3 days' : `this ${mode}`,
-    ranged: records.data?.hasAny,
     records,
     timeZone: timeZone ?? undefined,
     variant: 'pill',
@@ -310,7 +296,7 @@ export function CalendarViewClient({
   const [allDayExpanded, setAllDayExpanded] = useState(initialAllDayExpanded ?? false);
   const [pending, setPending] = useState<{ end: string; start: string } | null>(null);
   const [zoom, setZoom] = useState(initialZoom ?? 0);
-  const savePreference = useSaveCalendarPreference(collectionSlug, viewSlug);
+  const savePreference = usePatchViewPreference(collectionSlug, viewSlug);
 
   const openStart = rows.find((row) => row.id === panel.openId)?.start;
 
@@ -319,28 +305,6 @@ export function CalendarViewClient({
     if (panel.state.mode === 'closed') setAnchor(null);
     else if (panel.state.mode === 'edit' && openStart) setAnchor(openStart);
   }, [openStart, panel.state.mode]);
-
-  const apply = (doc: SavedDoc) => {
-    const saved = normalizeRow(doc);
-
-    setRows((current) =>
-      current.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)),
-    );
-  };
-
-  const request = (
-    kind: 'moved' | 'resized',
-    row: Row,
-    nextStart: string,
-    nextEnd: string,
-  ): Promise<SavedDoc> =>
-    saveRecord({
-      collectionSlug,
-      depth: 1,
-      id: row.id,
-      patch: mergePaths(setPath(start, nextStart), ...(end ? [setPath(end, nextEnd)] : [])),
-      retry: () => void change(kind, row, nextStart, nextEnd).catch(() => undefined),
-    });
 
   const when = (value: string) =>
     new Intl.DateTimeFormat(i18n.language, {
@@ -357,50 +321,28 @@ export function CalendarViewClient({
     nextStart: string,
     nextEnd: string,
   ): Promise<void> => {
-    const before = mergePaths(
-      setPath(start, getPath(row, start) ?? null),
-      ...(end ? [setPath(end, getPath(row, end) ?? null)] : []),
-    );
-
-    const doc = await request(kind, row, nextStart, nextEnd);
-
-    apply(doc);
-
-    const title = titleOf(row);
-
-    const { plural } = labels(collectionSlug);
-    const target = calendarUndoTarget({
-      dateOnly: Boolean(dateOnly),
-      end: end ? nextEnd : undefined,
-      locale: i18n.language,
-      start: nextStart,
-      timeZone: timeZone ?? undefined,
-    });
-
-    undo.offer({
-      changes: [
-        undo.record({
-          before,
-          collectionSlug,
-          id: row.id,
-          onReverted: apply,
-          save: { depth: 1 },
-          since: typeof doc.updatedAt === 'string' ? doc.updatedAt : undefined,
-        }),
-      ],
+    await move({
+      before: rangePatch(
+        { end, start },
+        { end: end && (getPath(row, end) ?? null), start: getPath(row, start) ?? null },
+      ),
+      id: row.id,
       kind,
-      label: (count) =>
-        count > 1
-          ? t(kind === 'moved' ? 'frogbot:toastMovedMany' : 'frogbot:toastResizedMany', {
-              count,
-              objects: plural,
-            })
-          : t(kind === 'moved' ? 'frogbot:toastMoved' : 'frogbot:toastResized', { target, title }),
+      onSaved: applySaved,
       onUndone: () => {
         navigate('date', row.start);
         panel.open(row.id);
       },
-      view: `calendar:${collectionSlug}`,
+      patch: rangePatch({ end, start }, { end: nextEnd, start: nextStart }),
+      target: () =>
+        calendarUndoTarget({
+          dateOnly: Boolean(dateOnly),
+          end: end ? nextEnd : undefined,
+          locale: i18n.language,
+          start: nextStart,
+          timeZone: timeZone ?? undefined,
+        }),
+      title: titleOf(row),
     });
   };
 
@@ -408,7 +350,7 @@ export function CalendarViewClient({
     formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
 
   const tray = useCalendarTray({
-    apply,
+    apply: applySaved,
     canUpdate: canUpdate && !startRequired,
     collectionSlug,
     dateOnly,
@@ -431,7 +373,7 @@ export function CalendarViewClient({
     <RelationshipProvider>
       <div className="collection-calendar" ref={box.ref}>
         {records.data?.truncated ? (
-          <div className="collection-calendar__notice">
+          <div className="collection-view__notice">
             Showing the first {LIMIT} events in this range.
           </div>
         ) : null}
@@ -469,12 +411,7 @@ export function CalendarViewClient({
                     setPending(value);
                     setAnchor(value.start);
 
-                    panel.create(
-                      mergePaths(
-                        setPath(start, value.start),
-                        ...(end ? [setPath(end, value.end)] : []),
-                      ),
-                    );
+                    panel.create(rangePatch({ end, start }, value));
                   }
                 : undefined
             }

@@ -1,4 +1,4 @@
-import type { DocID, FieldAccess } from '../../../collections/config/types.js';
+import type { DocID } from '../../../collections/config/types.js';
 import type { AutonumberEntry } from '../../../config/sanitized.js';
 import { insertIfMissing } from '../../../database/insertIfMissing.js';
 import { isFrogBotError } from '../../../errors/FrogBotError.js';
@@ -8,7 +8,7 @@ import type { PayloadRequest } from '../../../types/payload.js';
 import type { FrogBotRequest } from '../../../types/request.js';
 import type { FieldHook, NumberField } from '../../config/types.js';
 import { applyFieldKind } from '../applyFieldKind.js';
-import { rejectFieldOptions } from '../rejectFieldOptions.js';
+import { assignedField, type AssignedFieldArgs } from './assignedField.js';
 import { AUTONUMBERS_SLUG } from './collection.js';
 import {
   AUTONUMBER_PENDING_MESSAGE,
@@ -27,22 +27,7 @@ import {
   waitForAutonumber,
 } from './counter.js';
 
-type SingleNumberField = Extract<NumberField, { hasMany?: false | undefined }>;
-
-export type AutonumberFieldArgs = Omit<
-  SingleNumberField,
-  | 'access'
-  | 'defaultValue'
-  | 'hasMany'
-  | 'localized'
-  | 'maxRows'
-  | 'minRows'
-  | 'required'
-  | 'type'
-  | 'unique'
-  | 'virtual'
-> & {
-  access?: { read?: FieldAccess };
+export type AutonumberFieldArgs = AssignedFieldArgs<NumberField> & {
   /**
    * A sibling relationship field. Each related record has its own count from 1,
    * so the number is unique within each scope rather than across the collection.
@@ -301,44 +286,12 @@ async function numbering({
   return { db, entry, joined, kv, req: payloadReq, ...(scopeID !== undefined ? { scopeID } : {}) };
 }
 
-const clearOnDuplicate: FieldHook = () => undefined;
-
 export function autonumberField({ scope, ...args }: AutonumberFieldArgs): NumberField {
-  rejectFieldOptions({
-    factory: 'autonumberField',
-    field: args,
-    keys: [
-      'hasMany',
-      'minRows',
-      'maxRows',
-      'localized',
-      'defaultValue',
-      'required',
-      'unique',
-      'virtual',
-      'access.create',
-      'access.update',
-    ],
-  });
-
-  const read = args.access?.read;
-
   return applyFieldKind(
     {
-      ...args,
+      ...assignedField({ args, assign: autonumberHook(scope), factory: 'autonumberField' }),
       type: 'number',
       unique: !scope,
-      admin: { ...args.admin, readOnly: true },
-      access: {
-        ...(read ? { read } : {}),
-        create: () => false,
-        update: () => false,
-      },
-      hooks: {
-        ...args.hooks,
-        beforeChange: [autonumberHook(scope), ...(args.hooks?.beforeChange ?? [])],
-        beforeDuplicate: [clearOnDuplicate, ...(args.hooks?.beforeDuplicate ?? [])],
-      },
     },
     {
       kind: { type: 'autonumber', ...(scope ? { scope } : {}) },

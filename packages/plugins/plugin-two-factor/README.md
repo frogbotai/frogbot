@@ -11,7 +11,7 @@ pnpm add @frogbotai/plugin-two-factor
 ```
 
 ```ts
-import { twoFactor } from '@frogbotai/plugin-two-factor';
+import { twoFactorPlugin } from '@frogbotai/plugin-two-factor';
 import { buildConfig } from 'frogbot';
 
 export default buildConfig({
@@ -19,7 +19,7 @@ export default buildConfig({
   db: databaseAdapter,
   collections: [{ slug: 'users', auth: true, fields: [{ name: 'role', type: 'text' }] }],
   plugins: [
-    twoFactor({
+    twoFactorPlugin({
       issuer: 'Acme',
       require: ({ user }) => user.role === 'admin',
       canReset: ({ req, user }) => req.user?.role === 'admin' && user.role !== 'owner',

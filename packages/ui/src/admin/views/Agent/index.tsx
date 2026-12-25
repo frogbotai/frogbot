@@ -1,10 +1,10 @@
-import { handleAuthRedirect } from '@payloadcms/ui/utilities/handleAuthRedirect';
 import { attachRegisteredFrogBot, listAgents } from 'frogbot/internal';
 import type { AdminViewServerProps } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
 import { DefaultTemplate } from '../../templates/Default/index.js';
 import { AgentChatView } from '../Chat/AgentChatView.js';
+import { redirectWithoutAccess } from '../redirectWithoutAccess.js';
 
 type AgentViewProps = AdminViewServerProps & { routeSegments?: string[] };
 
@@ -20,20 +20,7 @@ export async function AgentView(props: AgentViewProps) {
   const [, slug, chatId, ...rest] = segments;
   const adminRoute = payload.config.routes.admin;
 
-  if (!initPageResult.permissions.canAccessAdmin) {
-    props.server.redirect(
-      handleAuthRedirect({
-        config: payload.config,
-        route: formatAdminURL({ adminRoute, path: `/${segments.join('/')}` }),
-        searchParams: Object.fromEntries(
-          Object.entries(searchParams ?? {}).filter(
-            (entry): entry is [string, string | string[]] => entry[1] !== undefined,
-          ),
-        ),
-        user: req.user ?? undefined,
-      }),
-    );
-  }
+  redirectWithoutAccess(props, `/${segments.join('/')}`);
 
   if (!slug || rest.length > 0) return props.server.notFound();
 

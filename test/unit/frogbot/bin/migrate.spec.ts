@@ -402,11 +402,11 @@ describe('migrate', () => {
 
     it('creates from a FrogBot predefined migration', async () => {
       await expect(
-        migrate(['migrate:create', 'upgrade', '--file', 'frogbot/migrations/upgrade-0.34']),
+        migrate(['migrate:create', 'upgrade', '--file', 'frogbot/migrations/upgrade-0.45']),
       ).resolves.toBeDefined();
 
       expect(mocks.adapter.createMigration).toHaveBeenCalledWith(
-        expect.objectContaining({ file: 'frogbot/migrations/upgrade-0.34' }),
+        expect.objectContaining({ file: 'frogbot/migrations/upgrade-0.45' }),
       );
     });
   });

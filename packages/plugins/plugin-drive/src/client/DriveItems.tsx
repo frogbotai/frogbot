@@ -213,41 +213,34 @@ export function DriveItems({
     return true;
   };
 
+  const toggle = (entry: DriveEntry) => {
+    const key = itemKey(entry);
+    const next = new Set(selected);
+
+    if (!next.delete(key)) next.add(key);
+
+    anchor.current = key;
+    onSelect(next);
+  };
+
   const click = (event: MouseEvent, entry: DriveEntry) => {
     const key = itemKey(entry);
 
     if (event.shiftKey && range(key)) return;
 
-    anchor.current = key;
-
     if (event.metaKey || event.ctrlKey || event.shiftKey) {
-      const next = new Set(selected);
-
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-
-      onSelect(next);
+      toggle(entry);
 
       return;
     }
 
+    anchor.current = key;
     onSelect(new Set([key]));
     onOpen(entry);
   };
 
   const mouseDown = (event: MouseEvent) => {
     if (event.detail > 1 && !(event.target instanceof HTMLInputElement)) event.preventDefault();
-  };
-
-  const toggle = (entry: DriveEntry, checked: boolean) => {
-    const key = itemKey(entry);
-    const next = new Set(selected);
-
-    if (checked) next.add(key);
-    else next.delete(key);
-
-    anchor.current = key;
-    onSelect(next);
   };
 
   const keyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -267,9 +260,7 @@ export function DriveItems({
       onOpen(target);
     } else if (event.key === ' ' && target) {
       event.preventDefault();
-      if (!event.shiftKey || !range(itemKey(target))) {
-        toggle(target, !selected.has(itemKey(target)));
-      }
+      if (!event.shiftKey || !range(itemKey(target))) toggle(target);
     } else if (
       (event.key === 'Delete' || (event.key === 'Backspace' && (event.metaKey || event.ctrlKey))) &&
       chosen.length > 0
@@ -349,14 +340,13 @@ export function DriveItems({
 
   const row = (entry: DriveEntry, extraClass?: string) => {
     const key = itemKey(entry);
-    const isSelected = selected.has(key);
 
     return {
       key,
-      'aria-selected': isSelected,
+      'aria-selected': selected.has(key),
       className: `fb-drive__item${extraClass ? ` ${extraClass}` : ''}${
-        isSelected ? ' fb-drive__item--selected' : ''
-      }${dropTarget === key ? ' fb-drive__item--drop' : ''}`,
+        dropTarget === key ? ' fb-drive__item--drop' : ''
+      }`,
       'data-key': key,
       draggable: canDrag(entry),
       onClick: (event: MouseEvent) => click(event, entry),
@@ -383,7 +373,7 @@ export function DriveItems({
       <Checkbox
         aria-label={`Select ${entry.name}`}
         checked={selected.has(itemKey(entry))}
-        onCheckedChange={(checked) => toggle(entry, checked === true)}
+        onCheckedChange={() => toggle(entry)}
       />
     </span>
   );

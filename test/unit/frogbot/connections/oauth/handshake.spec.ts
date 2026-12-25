@@ -3,9 +3,11 @@ import { expect, it, onTestFinished } from 'vitest';
 import {
   consumeOAuthState,
   createOAuthState,
+} from '../../../../../packages/frogbot/src/connections/oauth/state.js';
+import {
   exchangeOAuthCode,
   lookupOAuthAccount,
-} from '../../../../../packages/frogbot/src/connections/oauth/index.js';
+} from '../../../../../packages/frogbot/src/connections/oauth/tokens.js';
 import { refreshOAuthTokens } from '../../../../../packages/frogbot/src/connections/oauth/tokens.js';
 import {
   pkceChallenge,

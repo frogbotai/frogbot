@@ -1,7 +1,8 @@
 import { BellIcon } from '@frogbotai/ui/icons';
+import { formatAdminURL } from 'frogbot';
 
 import { BellLink } from '../client/BellLink.js';
-import { notificationsCustomKey } from '../shared.js';
+import { INBOX_PATH, notificationsCustomKey } from '../shared.js';
 import type { NotificationsConfig } from '../types.js';
 
 type BellFrogBot = {
@@ -41,8 +42,10 @@ export async function NotificationsBell({ req, user }: NotificationsBellProps) {
     })
     .catch(() => ({ totalDocs: 0 }));
 
+  const href = formatAdminURL({ adminRoute: frogbot.config.routes.admin, path: INBOX_PATH });
+
   return (
-    <BellLink adminRoute={frogbot.config.routes.admin} slug={options.slug} unread={totalDocs}>
+    <BellLink href={href} slug={options.slug} unread={totalDocs}>
       <BellIcon aria-hidden size={16} />
     </BellLink>
   );

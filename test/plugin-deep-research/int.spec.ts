@@ -752,6 +752,20 @@ describe('deep research plugin', () => {
     expect(files.totalDocs).toBe(0);
   });
 
+  it('ends the job quietly when its run was deleted while it waited', async () => {
+    const runId = await queueRun(users.ana.id, 'Deleted');
+
+    await booted.frogbot.delete({
+      collection: 'deep-research-runs',
+      id: runId,
+      overrideAccess: true,
+    });
+
+    const { jobStatus } = await booted.frogbot.jobs.run({ overrideAccess: true });
+
+    expect(Object.values(jobStatus ?? {})).toEqual([{ status: 'success' }]);
+  });
+
   it('files each report in a folder the person can read', async () => {
     scriptAnyOrder(3);
     const anaRun = await finished(await queueRunAndRun(users.ana.id, 'Ana report'));

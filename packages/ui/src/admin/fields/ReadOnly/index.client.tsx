@@ -20,11 +20,11 @@ import type { ComponentType, ReactNode } from 'react';
 
 import { Value } from '../../../components/value.js';
 import { formatRecordDate, type RecordDateField } from '../formatRecordDate.js';
-import { isKindReadOnly } from '../kind.js';
+import { isEmptyValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout, type KindFieldLayoutProps } from '../KindFieldLayout/index.client.js';
 import { useRecordDateContext } from '../ViewerTime/index.client.js';
 import { OptionsText } from './OptionsText.client.js';
-import { isEmptyReadOnlyValue, toValueList } from './readOnlyText.js';
+import { toValueList } from './readOnlyText.js';
 import { ReadOnlyValue } from './ReadOnlyValue.client.js';
 import { RelatedTitles } from './RelatedTitles.client.js';
 
@@ -50,7 +50,7 @@ function DateText({ field, path, value }: { field: ClientField; path: string; va
   const context = useRecordDateContext();
   const zone = useFormFields(([fields]) => fields?.[`${path}_tz`]?.value);
 
-  if (isEmptyReadOnlyValue(value)) return null;
+  if (isEmptyValue(value)) return null;
 
   const row = 'name' in field ? { [`${field.name}_tz`]: zone } : undefined;
   const date = formatRecordDate(value, { ...context, field: field as RecordDateField, row });
@@ -107,7 +107,7 @@ function ReadOnlyFieldText({ field, path: pathFromProps }: ReadOnlyFieldProps) {
       showError={showError}
     >
       <ReadOnlyValue>
-        {field.type !== 'checkbox' && isEmptyReadOnlyValue(value) ? null : (
+        {field.type !== 'checkbox' && isEmptyValue(value) ? null : (
           <ValueText field={field} path={path} value={value} />
         )}
       </ReadOnlyValue>

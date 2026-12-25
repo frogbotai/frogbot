@@ -30,12 +30,14 @@ export type RecordToolsOptions = {
 
 export type RecordDoc = { id: number | string } & Record<string, unknown>;
 
-/** A record as a source, titled by its collection's `useAsTitle` when that is text. */
+/** A record as a source, titled by its collection's `useAsTitle` when that is text or a number. */
 export function recordSource(ctx: ToolCtx, collection: CollectionSlug, doc: RecordDoc): ToolSource {
   const field = ctx.req.frogbot.collections[collection]?.useAsTitle;
   const title = field ? doc[field] : undefined;
 
-  return { collection, id: doc.id, ...(typeof title === 'string' && title ? { title } : {}) };
+  const titled = typeof title === 'number' || (typeof title === 'string' && title.trim() !== '');
+
+  return { collection, id: doc.id, ...(titled ? { title: String(title) } : {}) };
 }
 
 export const MAX_LIMIT = 100;

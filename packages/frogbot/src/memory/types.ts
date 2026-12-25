@@ -6,6 +6,7 @@ import type { DatabaseAdapter } from '../database/types.js';
 import type { FrogBot } from '../frogbot.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
 import type { FrogBotRequest } from '../types/request.js';
+import type { MemoryToolSlug } from './tools.js';
 
 /** A saved memory. `scope` is the scope word it was saved under. */
 export type Memory = {
@@ -59,13 +60,11 @@ export type MemoryOptions = {
   scopes?: Record<string, MemoryScope>;
   access?: MemoryAccess;
   /** Changes whether a memory tool asks first, for every agent. Defaults: `memory_forget` asks, the others run. */
-  tools?: Partial<
-    Record<
-      'memory_forget' | 'memory_save' | 'memory_search' | 'memory_update',
-      { approval?: ToolApprovalOption }
-    >
-  >;
+  tools?: Partial<Record<MemoryToolSlug, { approval?: ToolApprovalOption }>>;
 };
+
+/** A scope word and the scope it resolved to for this run. */
+export type MemoryResolvedScope = { scope: string; scopeId: string };
 
 /** The resolved scope core hands every adapter method. */
 export type MemoryTarget = {
@@ -108,7 +107,7 @@ export type MemorySync = {
 export type MemoryAfterTurnArgs = {
   req: FrogBotRequest;
   namespace: string;
-  scopes: { scope: string; scopeId: string }[];
+  scopes: MemoryResolvedScope[];
   messages: readonly ModelMessage[];
 };
 
@@ -136,7 +135,7 @@ export type MemoryContextArgs = {
   req: FrogBotRequest;
   namespace: string;
   /** Every scope the person in the chat may read. */
-  scopes: { scope: string; scopeId: string }[];
+  scopes: MemoryResolvedScope[];
   /** The agent's slug. */
   agent: string;
   chatId?: DocID;
