@@ -48,7 +48,7 @@ function Titles({ field, value }: RelatedTitlesProps) {
     if (doc === null || doc === undefined) {
       return (
         <Fragment key={`${relationTo}:${id}`}>
-          <ShimmerEffect className="fb-read-only__shimmer" disableInlineStyles />
+          <ShimmerEffect className="fb-read-only__shimmer" />
           {separator}
         </Fragment>
       );

@@ -166,7 +166,7 @@ export function RelationshipCell(props: RelationshipCellProps) {
 
     if (doc === false) content = untitled(value);
     else if (!doc) {
-      content = <ShimmerEffect className="fb-relationship-cell__shimmer" disableInlineStyles />;
+      content = <ShimmerEffect className="fb-relationship-cell__shimmer" />;
     } else {
       const label = formatDocTitle({
         collectionConfig: relatedCollection,
