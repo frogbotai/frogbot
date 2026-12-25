@@ -25,13 +25,7 @@ import {
   resolveAggregateField,
   type ResolvedAggregateField,
 } from './resolveField.js';
-import {
-  getAggregatePage,
-  getEmptyAggregate,
-  getEmptyTotals,
-  toAggregateValue,
-  toGroupKey,
-} from './results.js';
+import { getAggregatePage, getEmptyTotals, toAggregateValue, toGroupKey } from './results.js';
 import { getAggregateAdapter } from './runtime.js';
 import type {
   AggregateGroupDescriptor,
@@ -326,15 +320,16 @@ export async function aggregateOperation<
         collection.access.read,
       );
 
-  const empty = (denied: ReadonlySet<string> = new Set()) =>
-    (parsed.groupBy.length
-      ? getEmptyAggregate(parsed.limit)
-      : getAggregatePage({
-          groups: [getEmptyTotals(parsed.values, denied)],
-          limit: undefined,
-          page: 1,
-          totalDocs: 1,
-        })) as AggregateResult<T, V>;
+  const empty = (denied: ReadonlySet<string> = new Set()) => {
+    const groups = parsed.groupBy.length ? [] : [getEmptyTotals(parsed.values, denied)];
+
+    return getAggregatePage({
+      groups,
+      limit: parsed.groupBy.length ? parsed.limit : undefined,
+      page: 1,
+      totalDocs: groups.length,
+    }) as AggregateResult<T, V>;
+  };
 
   if (access === false) return empty();
 
