@@ -27,8 +27,9 @@ export const listRepositoryTree = defineAction({
   }),
   output,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.page(`${projectPath(input.project)}/repository/tree`, treeItem, {
       query: { path: input.path, ref: input.ref, recursive: input.recursive, ...pageQuery(input) },
+      signal,
     }),
 });

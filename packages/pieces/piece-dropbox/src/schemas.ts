@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-export const jsonObject = z.record(z.string(), z.json());
-
 const fileMetadata = z
   .object({
     '.tag': z.literal('file'),
@@ -42,13 +40,3 @@ export const metadata = z.discriminatedUnion('.tag', [
 ]);
 
 export const metadataResult = z.object({ metadata }).catchall(z.json());
-
-export const savedFile = z.object({
-  id: z.union([z.string(), z.number()]),
-  name: z.string(),
-  mimeType: z.string(),
-  size: z.number().nonnegative(),
-  url: z.string().optional(),
-});
-
-export type SavedFile = z.output<typeof savedFile>;

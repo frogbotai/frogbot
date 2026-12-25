@@ -53,8 +53,8 @@ describe('Asana downloadAttachment', () => {
     expect(result).toEqual({
       attachment: hosted,
       file: {
-        fileId: 'file-log.txt',
-        name: 'log.txt',
+        id: 'file-log.txt',
+        filename: 'log.txt',
         mimeType: 'text/plain',
         size: 8,
         url: '/api/files/file/log.txt',

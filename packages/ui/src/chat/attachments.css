@@ -1,46 +1,4 @@
 @layer frogbot {
-  .fb-attachments__input {
-    position: fixed;
-    top: -1rem;
-    left: -1rem;
-    width: 0.125rem;
-    height: 0.125rem;
-    pointer-events: none;
-    opacity: 0;
-  }
-
-  .fb-attachments__add {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--fb-composer-action-size);
-    height: var(--fb-composer-action-size);
-    padding: 0;
-    border: 0;
-    border-radius: 9999px;
-    color: var(--color-text-secondary);
-    background: transparent;
-    cursor: pointer;
-  }
-
-  .fb-attachments__add:disabled {
-    cursor: default;
-  }
-
-  .fb-attachments__add:hover {
-    color: var(--color-text);
-    background-color: var(--color-bg-transparent-hover);
-  }
-
-  .fb-attachments__add:active {
-    background-color: var(--color-bg-transparent-pressed);
-  }
-
-  .fb-attachments__add-icon {
-    width: 1.125rem;
-    height: 1.125rem;
-  }
-
   .fb-attachments__previews {
     position: relative;
     width: 100%;

@@ -11,6 +11,6 @@ export const brandFigmaIcon: IconNode = [
   ],
 ];
 
-const BrandFigmaIcon = createLucideIcon('BrandFigmaIcon', brandFigmaIcon, 0, '0 0 24 24');
+const BrandFigmaIcon = createLucideIcon('BrandFigmaIcon', brandFigmaIcon, 0);
 
 export default BrandFigmaIcon;

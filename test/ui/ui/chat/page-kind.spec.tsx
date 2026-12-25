@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ChatPlatformAdapter } from '../../../../packages/ui/src/chat/adapter';
@@ -440,6 +440,48 @@ describe('page kind', () => {
     );
 
     expect(setActions.mock.lastCall?.[0].map(({ label }) => label)).not.toContain('Save to Files');
+  });
+
+  async function savePage(saveFile: () => Promise<void>) {
+    const adapter = {
+      loadManifest: () =>
+        Promise.resolve({ agents: [], defaultAgent: 'general', transcribe: false, files: true }),
+      saveFile,
+    } as unknown as ChatPlatformAdapter;
+
+    const setActions = vi.fn<(actions: readonly ArtifactAction<string>[]) => void>();
+    const saveAction = () =>
+      setActions.mock.lastCall?.[0].find(({ label }) => label === 'Save to Files');
+
+    render(
+      <ChatProvider adapter={adapter}>
+        <PageArtifact {...props({ setActions })} />
+      </ChatProvider>,
+    );
+
+    await waitFor(() => expect(saveAction()).toBeTruthy());
+
+    await act(async () => {
+      await saveAction()?.onSelect({ content: '<h1>Sum</h1>', title: 'Calculator' });
+    });
+  }
+
+  it('says when saving the page worked, and when it failed', async () => {
+    await savePage(() => Promise.resolve());
+
+    expect(screen.getByRole('status').textContent).toBe('Saved Calculator.html.');
+
+    cleanup();
+
+    await savePage(() => Promise.reject(new Error('Forbidden')));
+
+    expect(screen.getByRole('status').textContent).toBe("Couldn't save Calculator.html.");
+  });
+
+  it('says nothing when the person closes the folder picker instead of saving', async () => {
+    await savePage(() => Promise.reject(new DOMException('Closed', 'AbortError')));
+
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('reloads the live page from the menu, and not while the agent streams', () => {

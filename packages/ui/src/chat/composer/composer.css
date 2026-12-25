@@ -14,13 +14,8 @@
     width: 100%;
   }
 
-  .fb-composer__gradient-container {
-    width: 100%;
-  }
-
   .fb-composer__gradient:has(.fb-composer__input:focus) {
-    filter: drop-shadow(0 0 12px rgba(134, 239, 172, 0.6))
-      drop-shadow(0 0 24px rgba(147, 197, 253, 0.4)) drop-shadow(0 0 36px rgba(216, 180, 254, 0.3));
+    --fb-glow-blur: 12px;
   }
 
   .fb-composer__panel {

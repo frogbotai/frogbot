@@ -63,6 +63,7 @@
     "plugin-import-export",
     "plugin-mcp",
     "plugin-mcp-blocks",
+    "plugin-mentions",
     "plugin-notifications",
     "plugin-seo",
     "plugin-ai-usage",

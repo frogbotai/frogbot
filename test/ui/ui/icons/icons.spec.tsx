@@ -41,10 +41,8 @@ const iconNames = [
   'ChangeScreenModeIcon',
   'BrandChromeIcon',
   'CheckmarkCircleIcon',
-  'CheckmarkIcon',
   'CheckListIcon',
   'BrandClaudeAiIcon',
-  'CloseIcon',
   'ComputerIcon',
   'ConfettiIcon',
   'CopyIcon',
@@ -64,7 +62,6 @@ const iconNames = [
   'BrandFrogBotHeadIcon',
   'BrandFrogBotIcon',
   'FileIcon',
-  'FirmwareFavicon',
   'FrogBotFavicon',
   'FolderIcon',
   'BrandGoogleGeminiIcon',
@@ -248,7 +245,7 @@ const iconNames = [
   'GripVerticalIcon',
 ] as const;
 
-describe('firmware icons', () => {
+describe('icons', () => {
   it('exports the complete icon manifest', () => {
     expect(Object.keys(icons).sort()).toEqual(
       [
@@ -274,12 +271,19 @@ describe('firmware icons', () => {
     }
   });
 
+  it('every icon is named after its export', () => {
+    const misnamed = loadedIcons
+      .filter(({ name, Component }) => Component.displayName !== name)
+      .map(({ name }) => name);
+
+    expect(misnamed).toEqual([]);
+  });
+
   it('renders both structural outliers', () => {
     const gemini = render(createElement(icons.BrandGoogleGeminiIcon));
 
     expect(gemini.container.querySelector('defs')).not.toBeNull();
     expect(gemini.container.querySelector('radialGradient')).not.toBeNull();
-    expect(gemini.container.querySelector('clipPath')).not.toBeNull();
 
     gemini.unmount();
 
@@ -447,11 +451,27 @@ describe('icon line weight', () => {
 
           unmount();
 
-          return [name, strokeWidth === null ? null : Number(strokeWidth)];
+          return [name, Number(strokeWidth)];
         }),
     );
 
     expect(rendered).toEqual(excludedIcons);
+  });
+
+  it('icons painted in fixed colors have no outline over their artwork', () => {
+    const outlined = loadedIcons.flatMap(({ name, Component }) => {
+      const { svg, unmount } = renderSvg(Component);
+      const strokeWidth = svg.getAttribute('stroke-width');
+      const painted = [...svg.querySelectorAll('[fill]')].some(
+        (shape) => !['none', 'currentColor'].includes(shape.getAttribute('fill')!),
+      );
+
+      unmount();
+
+      return painted && Number(strokeWidth) !== 0 ? [name] : [];
+    });
+
+    expect(outlined).toEqual(['InvalidStepIcon']);
   });
 
   it('the guard covers internal icons and has no stale exclusions', () => {

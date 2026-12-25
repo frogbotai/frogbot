@@ -30,10 +30,10 @@ export const listMergeRequestDiffs = defineAction({
   input: z.object({ project, mergeRequestIid, ...pageFields }),
   output,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.page(
       `${projectPath(input.project)}/merge_requests/${input.mergeRequestIid}/diffs`,
       diff,
-      { query: pageQuery(input) },
+      { query: pageQuery(input), signal },
     ),
 });

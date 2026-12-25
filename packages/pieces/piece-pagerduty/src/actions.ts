@@ -1,9 +1,9 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction, defineCustomApiCall } from './define.js';
 
-const incident = z.object({ id: z.string(), status: z.string().optional() }).passthrough();
+const incident = z.looseObject({ id: z.string(), status: z.string().optional() });
 const incidentOutput = incident;
 const incidentResponse = z.object({ incident: incidentOutput });
 const servicesResponse = z.object({
@@ -111,22 +111,17 @@ const listIncidentsInput = z.object({
   offset: z.number().int().default(0),
 });
 
-const listIncidentsOutput = z
-  .object({
-    incidents: z.array(incident),
-    limit: z.number().optional(),
-    offset: z.number().optional(),
-    more: z.boolean().optional(),
-  })
-  .passthrough();
+const listIncidentsOutput = z.looseObject({
+  incidents: z.array(incident),
+  limit: z.number().optional(),
+  offset: z.number().optional(),
+  more: z.boolean().optional(),
+});
 
 export const listIncidents = defineAction({
   slug: 'listIncidents',
   label: { en: 'List incidents' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'listed PagerDuty incidents'
-      : `listed PagerDuty incidents ${calls.length} times`,
+  summary: times('listed PagerDuty incidents'),
   description: 'List PagerDuty incidents with optional filters and pagination.',
   input: listIncidentsInput,
   output: listIncidentsOutput,

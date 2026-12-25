@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-import { signal, type ZendeskClient } from '../client.js';
+import type { ZendeskClient } from '../client.js';
 import { zendeskId } from '../config.js';
 import { definePollingTrigger } from '../define.js';
-import { listPage } from '../pagination.js';
+import { listPages } from '../pagination.js';
 import { group, suspendedTicket, ticket } from '../records.js';
 
 const schedule = '*/5 * * * *';
@@ -13,30 +13,23 @@ const maxPages = 20;
 
 async function readPages<T>(
   client: ZendeskClient,
-  request: { path: string; key: string; item: z.ZodType<T>; query?: Record<string, string> },
-  {
-    pages,
-    abort,
-    until,
-  }: { pages: number; abort: AbortSignal | undefined; until?: (items: T[]) => boolean },
+  request: {
+    path: string;
+    key: string;
+    item: z.ZodType<T>;
+    query?: Record<string, string>;
+    signal?: AbortSignal;
+  },
+  { pages, until }: { pages: number; until?: (page: T[]) => boolean },
 ) {
   const items: T[] = [];
-  let cursor: string | undefined;
+  let read = 0;
 
-  for (let page = 0; page < pages; page++) {
-    const result = await listPage(client, {
-      ...request,
-      limit: pageSize,
-      cursor,
-      paginated: true,
-      signal: abort,
-    });
+  for await (const page of listPages(client, request)) {
+    items.push(...page);
+    read++;
 
-    items.push(...result.data);
-
-    if (!result.pagination.nextCursor || until?.(result.data)) break;
-
-    cursor = result.pagination.nextCursor;
+    if (read === pages || until?.(page)) break;
   }
 
   return items;
@@ -51,12 +44,12 @@ export const ticketInView = definePollingTrigger({
   schedule,
   input: z.object({ viewId: zendeskId('View ID') }),
   output: ticket,
-  async run({ client, input, cursor, req }) {
+  async run({ client, input, cursor, signal }) {
     const tickets = (
       await readPages(
         client,
-        { path: `/api/v2/views/${input.viewId}/tickets`, key: 'tickets', item: ticket },
-        { pages: maxViewTickets / pageSize, abort: signal(req) },
+        { path: `/api/v2/views/${input.viewId}/tickets`, key: 'tickets', item: ticket, signal },
+        { pages: maxViewTickets / pageSize },
       )
     ).slice(0, maxViewTickets);
 
@@ -80,11 +73,11 @@ export const groupCreated = definePollingTrigger({
   schedule,
   input: z.object({}),
   output: group,
-  async run({ client, cursor, req }) {
+  async run({ client, cursor, signal }) {
     const groups = await readPages(
       client,
-      { path: '/api/v2/groups', key: 'groups', item: group },
-      { pages: maxPages, abort: signal(req) },
+      { path: '/api/v2/groups', key: 'groups', item: group, signal },
+      { pages: maxPages },
     );
 
     const dated = groups
@@ -130,7 +123,7 @@ export const suspendedTicketCreated = definePollingTrigger({
   schedule,
   input: z.object({}),
   output: suspendedTicket,
-  async run({ client, cursor, req }) {
+  async run({ client, cursor, signal }) {
     const previous = suspendedCursor.safeParse(cursor);
     const lastId = previous.success ? previous.data.lastId : undefined;
     const items = await readPages(
@@ -140,10 +133,10 @@ export const suspendedTicketCreated = definePollingTrigger({
         key: 'suspended_tickets',
         item: suspendedTicket,
         query: { sort_by: 'created_at', sort_order: 'desc' },
+        signal,
       },
       {
         pages: lastId === undefined ? 1 : maxPages,
-        abort: signal(req),
         until: (page) => lastId !== undefined && page.some((item) => item.id <= lastId),
       },
     );

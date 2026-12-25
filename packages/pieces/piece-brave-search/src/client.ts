@@ -29,10 +29,6 @@ export function createBraveSearchClient({ auth }: { auth: unknown }) {
 
       const url = new URL(`${baseUrl}${request.path}`);
 
-      if (url.origin !== new URL(baseUrl).origin) {
-        throw new Error('Brave Search request path must not change the API origin.');
-      }
-
       Object.entries(request.query ?? {}).forEach(([key, value]) => {
         const values = Array.isArray(value) ? value : [value];
 

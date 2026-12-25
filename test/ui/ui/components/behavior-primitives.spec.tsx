@@ -30,7 +30,6 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  Toggle,
 } from '../../../../packages/ui/src/index';
 
 it('renders the behavior primitive BEM surfaces', () => {
@@ -39,7 +38,6 @@ it('renders the behavior primitive BEM surfaces', () => {
       <Label htmlFor="check">Check</Label>
       <Checkbox id="check" />
       <Switch aria-label="Switch" />
-      <Toggle>Toggle</Toggle>
       <Separator />
       <RadioGroup>
         <RadioGroupItem value="one" aria-label="One" />

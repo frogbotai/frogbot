@@ -7,6 +7,7 @@ import { resolveModel } from '../ai/resolve.js';
 import type { ModelId } from '../ai/types.js';
 import type { DocID } from '../collections/config/types.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { truncate } from '../utilities/truncate.js';
 import { chatOwnerId } from './access/canWriteChat.js';
 import type { ChatDocument } from './findChat.js';
 import { messagesToUIMessages } from './messagesToUIMessages.js';
@@ -183,14 +184,7 @@ export function placeholderChatTitle(
     .map((part) => part.trim())
     .find(Boolean);
 
-  return text && text.length > PLACEHOLDER_LENGTH ? truncate(text, PLACEHOLDER_LENGTH) : text;
-}
-
-function truncate(text: string, maxLength: number): string {
-  const cut = text.slice(0, maxLength - 1);
-  const whole = /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
-
-  return `${whole.trimEnd()}…`;
+  return text && truncate(text, PLACEHOLDER_LENGTH);
 }
 
 function canReplaceTitle(chat: ChatDocument, placeholder: string | undefined): boolean {

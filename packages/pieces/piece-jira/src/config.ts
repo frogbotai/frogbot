@@ -59,13 +59,16 @@ export const issueKey = z
   .min(1)
   .meta({ label: 'Issue', description: 'An issue key such as OPS-12, or its numeric id.' });
 
-/** A summary line about one issue: `named` with the key when it reads like `OPS-12`, otherwise `generic`, so a numeric id stays out. */
-export function aboutIssue(key: unknown, named: (key: string) => string, generic: string): string {
-  return bare(
-    typeof key === 'string' && /^[A-Z][A-Z0-9_]+-\d+$/i.test(key.trim()) ? key : undefined,
-    named,
-    generic,
-  );
+/** The key when it reads like `OPS-12`, so a numeric id never shows in a summary. */
+export function readableKey(key: unknown): string | undefined {
+  const text = typeof key === 'string' ? key.trim() : '';
+
+  return /^[A-Z][A-Z0-9_]+-\d+$/i.test(text) ? text : undefined;
+}
+
+/** A summary of what was done to one issue, such as `commented on Jira issue OPS-12`. */
+export function aboutIssue(key: unknown, verb: string): string {
+  return bare(readableKey(key), (issue) => `${verb} Jira issue ${issue}`, `${verb} a Jira issue`);
 }
 
 export const identifier = z.string().trim().min(1);

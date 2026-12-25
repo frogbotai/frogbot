@@ -5,43 +5,14 @@ import {
   guardedDownload,
   isPrivateAddress,
 } from '../../../../packages/gateway/src/utils/downloadGuard.js';
+import { privateAddresses, publicAddresses } from '../../../__helpers/shared/privateAddresses.js';
 
 describe('isPrivateAddress', () => {
-  it.each([
-    '0.0.0.0',
-    '10.1.2.3',
-    '100.100.100.200',
-    '127.0.0.1',
-    '169.254.169.254',
-    '172.16.0.1',
-    '172.31.255.255',
-    '192.0.0.1',
-    '192.168.1.1',
-    '198.18.0.1',
-    '224.0.0.1',
-    '255.255.255.255',
-    '::',
-    '::1',
-    'fe80::1',
-    'fd00::1',
-    'fc00::1',
-    '::ffff:127.0.0.1',
-    '::ffff:169.254.169.254',
-  ])('flags %s as private', (address) => {
+  it.each(privateAddresses)('flags %s as private', (address) => {
     expect(isPrivateAddress(address)).toBe(true);
   });
 
-  it.each([
-    '8.8.8.8',
-    '1.1.1.1',
-    '93.184.216.34',
-    '172.15.0.1',
-    '172.32.0.1',
-    '100.63.0.1',
-    '100.128.0.1',
-    '2606:4700::1111',
-    '::ffff:8.8.8.8',
-  ])('allows %s as public', (address) => {
+  it.each(publicAddresses)('allows %s as public', (address) => {
     expect(isPrivateAddress(address)).toBe(false);
   });
 
