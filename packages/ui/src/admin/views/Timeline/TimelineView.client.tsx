@@ -31,6 +31,7 @@ import { pickOptionColor, resolveEventColor } from '../../fields/optionColor.js'
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { getDatePath, getPath, mergePaths, rangePatch, setPath } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
+import { toggleCollapsed } from '../groups/layout.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { useTranslate } from '../notify.js';
 import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
@@ -49,7 +50,6 @@ import { getModeLabels } from '../viewModes.js';
 import { usePatchViewPreference } from '../viewPreference.client.js';
 import { getBandControlsKey, useProvideBandControls } from './bandControls.js';
 import { getTimelineBands } from './bandList.js';
-import { toggleBand } from './bands.js';
 import { BarField, BarHoverCard, formatBarDates, TimelineBarBody } from './BarHoverCard.js';
 import { TimelineEmptyRow, useTimelineCreateDefaults } from './createDefaults.client.js';
 import { getUpcomingQuery, toFitItem } from './fit.js';
@@ -434,7 +434,7 @@ export function TimelineViewClient({
             }
             onResize={save('resized')}
             onSetMode={(value, from) => navigate('mode', value, { date: from })}
-            onToggleBand={(key, next) => fold(toggleBand(collapsed, key, next))}
+            onToggleBand={(key, next) => fold(toggleCollapsed(collapsed, key, next))}
             ordered={Boolean(sort)}
             overlay={states.overlay}
             placeholder={creating ? pending : undefined}

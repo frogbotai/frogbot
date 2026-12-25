@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  getTimelineBandState,
-  toggleBand,
-} from '../../../packages/ui/src/admin/views/Timeline/bands.js';
+import { getTimelineBandState } from '../../../packages/ui/src/admin/views/Timeline/bands.js';
 import { clampBandWidth } from '../../../packages/ui/src/timeline/bandWidth.js';
 import { bandHeight } from '../../../packages/ui/src/timeline/trackGeometry.js';
 import { isInWindow, stepScroll, visibleWindow } from '../../../packages/ui/src/timeline/window.js';
@@ -104,11 +101,5 @@ describe('timeline bands (312)', () => {
   it('reads a saved band width, clamped, and drops a malformed one', () => {
     expect(getTimelineBandState({ bandWidth: 9000 })).toEqual({ bandWidth: 480, collapsed: [] });
     expect(getTimelineBandState({ bandWidth: 'wide' as never })).toEqual({ collapsed: [] });
-  });
-
-  it('folds and unfolds one band without touching the others', () => {
-    expect(toggleBand(['a'], 'b', true)).toEqual(['a', 'b']);
-    expect(toggleBand(['a', 'b'], 'a', false)).toEqual(['b']);
-    expect(toggleBand(['a'], 'a', true)).toEqual(['a']);
   });
 });

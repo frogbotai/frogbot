@@ -31,10 +31,3 @@ export function getTimelineBandState(
     collapsed,
   };
 }
-
-/** Folds or unfolds one band key in a list of folded keys. */
-export function toggleBand(collapsed: string[], key: string, fold: boolean): string[] {
-  const rest = collapsed.filter((item) => item !== key);
-
-  return fold ? [...rest, key] : rest;
-}
