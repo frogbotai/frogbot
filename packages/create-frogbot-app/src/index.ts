@@ -23,7 +23,7 @@ import {
 import { applyReadme } from './lib/readme.js';
 import { installSkill } from './lib/skill.js';
 import { PromptCancelledError, resolvePlan } from './prompts.js';
-import type { TemplateRegistryEntry } from './templates.js';
+import { templateProviders, type TemplateRegistryEntry } from './templates.js';
 import type { AIProvider, Database, PackageManager, ScaffoldPlan } from './types.js';
 
 export { CliError } from './lib/errors.js';
@@ -96,7 +96,7 @@ export function scaffold(options: ScaffoldOptions): void {
   const database = options.database ?? options.template.defaultDatabase;
   const ai = options.ai ?? options.template.ai?.default ?? 'none';
 
-  if (options.template.ai && !(ai !== 'none' && ai in options.template.ai.defaultModels)) {
+  if (!templateProviders(options.template).includes(ai)) {
     throw new CliError(
       ai === 'none'
         ? `The ${options.template.name} template needs an AI provider.`
@@ -109,7 +109,7 @@ export function scaffold(options: ScaffoldOptions): void {
   }
 
   fs.cpSync(
-    options.templateDir ?? path.join(dirname, 'templates', options.template.dir),
+    options.templateDir ?? path.join(dirname, 'templates', options.template.name),
     options.dest,
     {
       recursive: true,

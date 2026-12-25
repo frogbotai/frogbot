@@ -34,7 +34,7 @@ const DATABASE_DEPENDENCIES = {
 };
 
 function templatePath(name: string): string {
-  return path.join(repoRoot, 'templates', getTemplate(name).dir);
+  return path.join(repoRoot, 'templates', name);
 }
 
 function copyTemplate(source = template): string {
@@ -765,7 +765,7 @@ describe('packing matrix', () => {
     const templates = path.join(copyTemplate(), '..', 'templates');
 
     for (const entry of TEMPLATES) {
-      fs.cpSync(path.join(repoRoot, 'templates', entry.dir), path.join(templates, entry.dir), {
+      fs.cpSync(path.join(repoRoot, 'templates', entry.name), path.join(templates, entry.name), {
         recursive: true,
         filter: (source) => !buildOutput.has(path.basename(source)),
       });
@@ -800,7 +800,7 @@ describe('packing matrix', () => {
     writeConfig(blank, 'export default {};\n');
 
     expect(() =>
-      scaffoldMatrix([{ ...getTemplate('blank'), dir: 'app' }], path.dirname(blank)),
+      scaffoldMatrix([{ ...getTemplate('blank'), name: 'app' }], path.dirname(blank)),
     ).toThrow(/^templates\/app × sqlite × openai: Can't edit .*frogbot\.config\.ts: expected/);
   });
 });
