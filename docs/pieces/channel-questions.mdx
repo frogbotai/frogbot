@@ -188,6 +188,30 @@ A reply sent before the current question was posted answers an earlier question,
 
 Each call's `input` is the validated question input: `questions`, each with `header`, `question`, `options`, `multiple`, and `custom`. Answers use the question tool's output shape, with each option's exact `label`. `outcome` is `{ output }` for an answer and `{ dismissed: true }` for a dismissal.
 
+## Answer with a comment
+
+GitHub and GitLab have no buttons, so people answer by commenting `/answer 2`, `/answer "their own words"` or `/dismiss`. `commentQuestions` returns every hook for a vendor like that:
+
+```ts
+import { commentQuestions } from 'frogbot/pieces'
+
+const questions = commentQuestions({
+  slug: 'forge',
+  commentLimit: 65_536,
+  replyHint: 'Reply in a new comment:',
+  escapeReferences: (text) => text.replace(/#(?=\d)/g, '#\u200b'),
+  rawComment: (raw) => (raw as { comment?: { body?: string } } | undefined)?.comment,
+})
+```
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `slug` | `string` | The piece instance's slug. |
+| `commentLimit` | `number` | The most characters one comment holds. A longer question continues in more comments. |
+| `replyHint` | `string` | The line above the commands. |
+| `escapeReferences` | `(text) => string` | Breaks up text the vendor would link, such as `#12`. |
+| `rawComment` | `(raw) => { body?, created_at? } \| undefined` | The comment inside the vendor's payload. |
+
 ## Parse interactions
 
 `interaction` is one of:

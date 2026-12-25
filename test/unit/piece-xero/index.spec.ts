@@ -6,19 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 import { oauthScopes } from '../../../packages/frogbot/src/connections/oauth/scopes.js';
-import {
-  pieceInstanceRuntime,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceInstanceRuntime } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import type { FrogBotRequest as CoreRequest } from '../../../packages/frogbot/src/types/request.js';
-import { xeroActions } from '../../../packages/pieces/piece-xero/src/actions.js';
+import { xeroActions } from '../../../packages/pieces/piece-xero/src/actions/index.js';
 import { createXeroClient } from '../../../packages/pieces/piece-xero/src/client.js';
-import {
-  createXero,
-  xeroActionNames,
-  xeroScopes,
-  xeroTriggerNames,
-} from '../../../packages/pieces/piece-xero/src/index.js';
+import { createXero, xeroScopes } from '../../../packages/pieces/piece-xero/src/index.js';
 import { xeroTriggers } from '../../../packages/pieces/piece-xero/src/triggers.js';
 import { xeroWebhook } from '../../../packages/pieces/piece-xero/src/webhook.js';
 
@@ -110,19 +102,14 @@ function cursorValue(cursor: unknown, key: string): unknown {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('xero inventory and OAuth', () => {
-  it('ports all registered actions and triggers', () => {
+  it('always requests the identity scopes', () => {
     const xero = createXero({ auth: { accessToken: 'token' } });
 
-    expect(pieceInstanceTools(xero)?.map(({ slug }) => slug)).toEqual(
-      xeroActionNames.map((slug) => `xero_${slug}`),
-    );
-    expect(xeroActionNames).toHaveLength(25);
-    expect(xeroTriggerNames).toHaveLength(13);
     expect(oauthScopes(xero).slice(0, 4)).toEqual(['openid', 'profile', 'email', 'offline_access']);
     expect(oauthScopes(xero)).toContain(xeroScopes.projects);
   });
 
-  it('maps rotating tokens and resolves account identity', async () => {
+  it('maps the access token and resolves account identity', async () => {
     const xero = createXero({ auth: { accessToken: 'token' } });
     const oauth = pieceInstanceRuntime(xero).definition.oauth;
     const client = {
@@ -137,7 +124,6 @@ describe('xero inventory and OAuth', () => {
 
     expect(oauth?.toAuth?.({ tokens: { access_token: 'new', refresh_token: 'rotated' } })).toEqual({
       accessToken: 'new',
-      refreshToken: 'rotated',
     });
     await expect(oauth?.account?.({ tokens: {}, client, req: coreRequest() })).resolves.toEqual({
       id: 'user-1',
@@ -210,6 +196,25 @@ describe('xero transport and actions', () => {
     ).rejects.toThrow('escapes its API base');
   });
 
+  it.each([
+    [
+      'a validation reply',
+      400,
+      '{"Message":"A validation exception occurred"}',
+      'Xero request failed (400): {"Message":"A validation exception occurred"}',
+    ],
+    ['an empty reply', 429, '', 'Xero request failed (429)'],
+    ['an HTML reply', 503, '<html>Offline</html>', 'Xero request failed (503): <html>Offline'],
+  ])('rejects %s with its status and what Xero said', async (_, status, body, message) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status })));
+
+    const client = createXeroClient({ auth: { accessToken: 'secret' } });
+
+    await expect(
+      client.request({ path: '/Invoices' }, action('findInvoice').output!),
+    ).rejects.toThrow(message);
+  });
+
   it('sends custom calls to the accounting API with the caller tenant header', async () => {
     const fetch = vi.fn().mockResolvedValue(Response.json({ Invoices: [] }));
 
@@ -276,6 +281,7 @@ describe('xero transport and actions', () => {
       client,
       options: {},
       overrideAccess: false,
+      instanceSlug: 'xero',
       req: request(),
     });
 
@@ -313,6 +319,7 @@ describe('xero transport and actions', () => {
       client,
       options: {},
       overrideAccess: false,
+      instanceSlug: 'xero',
       req: request(),
     });
 
@@ -362,6 +369,7 @@ describe('xero transport and actions', () => {
         client,
         options: {},
         overrideAccess: false,
+        instanceSlug: 'xero',
         req,
       }),
     ).rejects.toThrow("File 'file:file-1' is unavailable.");
@@ -395,6 +403,7 @@ describe('xero transport and actions', () => {
       options: {},
       req,
       overrideAccess: false,
+      instanceSlug: 'xero',
     });
 
     expect(findByID).toHaveBeenCalledWith(
@@ -593,6 +602,36 @@ describe('xero polling', () => {
         headers: { 'If-Modified-Since': cursorValue(second.cursor, 'modifiedAfter') },
       }),
       expect.anything(),
+    );
+  });
+
+  it('writes every poll filter into one where clause', async () => {
+    const client = {
+      authorize: vi.fn(),
+      listTenants: vi.fn(),
+      request: vi.fn().mockResolvedValue({ CreditNotes: [] }),
+    };
+
+    await trigger('creditNoteCreated').run({
+      input: {
+        tenantId: 'tenant-1',
+        types: ['ACCRECCREDIT', 'ACCPAYCREDIT'],
+        statuses: ['PAID'],
+        contactId: 'contact-1',
+        reference: 'The "big" one',
+        dateFrom: '2026-01-02',
+        dateTo: '2026-11-30',
+        pageSize: 10,
+      },
+      client,
+      options: {},
+      req: request(),
+    });
+
+    expect(client.request.mock.calls[0]?.[0].query.where).toBe(
+      '(Type=="ACCRECCREDIT" OR Type=="ACCPAYCREDIT") AND Status=="PAID" AND ' +
+        'Contact.ContactID==guid("contact-1") AND Reference=="The \\"big\\" one" AND ' +
+        'Date>=DateTime(2026, 01, 02) AND Date<DateTime(2026, 11, 30)',
     );
   });
 

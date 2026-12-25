@@ -164,7 +164,7 @@ describe('transcriptionsRoute', () => {
     });
 
     expect(wrongTypeRes.status).toBe(400);
-    expect(await wrongTypeRes.json()).toHaveProperty('error.param', 'model');
+    expect(await wrongTypeRes.json()).toHaveProperty('error.param', '(body)');
 
     const emptyRes = await app.request('/v1/audio/transcriptions', {
       method: 'POST',
@@ -172,7 +172,7 @@ describe('transcriptionsRoute', () => {
     });
 
     expect(emptyRes.status).toBe(400);
-    expect(await emptyRes.json()).toHaveProperty('error.param', 'model');
+    expect(await emptyRes.json()).toHaveProperty('error.param', '(body)');
   });
 
   it.each([

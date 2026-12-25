@@ -9,7 +9,6 @@ import type { ProviderDefinition } from '../types.js';
 export type AzureConfig = Omit<AzureOpenAIProviderSettings, 'fetch'>;
 
 export const azureProvider = {
-  name: 'azure',
   envVars: ['AZURE_API_KEY', 'AZURE_RESOURCE_NAME', 'AZURE_OPENAI_BASE_URL', 'AZURE_API_VERSION'],
   fromEnv: (env) => {
     const apiKey = env.AZURE_API_KEY;
@@ -29,4 +28,4 @@ export const azureProvider = {
     };
   },
   build: (cfg) => createAzure(cfg),
-} satisfies ProviderDefinition<'azure', AzureConfig, AzureOpenAIProvider>;
+} satisfies ProviderDefinition<AzureConfig, AzureOpenAIProvider>;

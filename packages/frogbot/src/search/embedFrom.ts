@@ -4,6 +4,7 @@ import { ValidationError } from 'payload';
 
 import type { ModelId } from '../ai/types.js';
 import type { FieldHookArgs } from '../fields/config/types.js';
+import { originalOf } from '../fields/config/wrappedOriginals.js';
 
 type Doc = Record<string, unknown>;
 
@@ -17,7 +18,7 @@ export type EmbedFromHook = (args: FieldHookArgs) => Promise<number[] | null | u
 const registry = new WeakMap<object, EmbedFromOptions>();
 
 export function getEmbedFromOptions(hook: unknown): EmbedFromOptions | undefined {
-  return typeof hook === 'function' ? registry.get(hook) : undefined;
+  return typeof hook === 'function' ? registry.get(originalOf(hook)) : undefined;
 }
 
 function isNonEmptyString(value: unknown): value is string {

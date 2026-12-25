@@ -46,15 +46,3 @@ export const createOpenAI = definePiece({
   },
   actions: [],
 } satisfies PieceDefinition<OpenAITypes, OpenAIAuth>);
-
-export { createChatGPTMiddleware } from './chatgpt/middleware.js';
-export { listPlanModels, PLAN_FALLBACK_MODELS } from './chatgpt/models.js';
-export {
-  type ChatGPTAuth,
-  chatgptAuth,
-  isChatGPT,
-  type OpenAIAuth,
-  openaiAuth,
-  type OpenAIKeyAuth,
-} from './config.js';
-export { listOpenAIModels, OpenAIRequestError } from './models.js';

@@ -19,6 +19,8 @@ export const getDiscussion = defineAction({
   input: z.object({ ...noteableFields, discussionId }),
   output: discussion,
   idempotent: true,
-  run: ({ client, input }) =>
-    client.request(`${noteablePath(input)}/discussions/${input.discussionId}`, discussion),
+  run: ({ client, input, signal }) =>
+    client.request(`${noteablePath(input)}/discussions/${input.discussionId}`, discussion, {
+      signal,
+    }),
 });

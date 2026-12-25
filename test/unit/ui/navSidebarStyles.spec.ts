@@ -26,7 +26,6 @@ function declarations(css: string, selector: string): Map<string, string> {
 
 describe('sidebar styles', () => {
   const nav = read('nav/nav.css');
-  const adminNav = read('admin/elements/Nav/index.css');
 
   it('declares a 20px sidebar icon size in the theme', () => {
     expect(declarations(read('theme.css'), ':root').get('--sidebar-icon-size')).toBe('20px');
@@ -44,7 +43,6 @@ describe('sidebar styles', () => {
       declarations(nav, '.fb-app-sidebar__item svg.fb-app-sidebar__icon'),
       declarations(nav, '.fb-nav-item__icon'),
       declarations(nav, '.fb-nav-item__icon-svg, .fb-nav-item__icon > svg'),
-      declarations(adminNav, '.fb-app-sidebar__bottom .nav__log-out svg'),
     ];
 
     for (const slot of slots) {

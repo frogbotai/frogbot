@@ -187,6 +187,20 @@ describe('GitHub subscription ingress', () => {
     expect(frogbot.queue).not.toHaveBeenCalled();
   });
 
+  it('rejects text after a valid signature', async () => {
+    const { frogbot, request } = fixture();
+    const req = request({ raw: body });
+    const signature = createHmac('sha256', subscriptionSecret).update(body).digest('hex');
+
+    req.headers.set('x-hub-signature-256', `sha256=${signature}=junk`);
+
+    await expect(subscribedPost.handler(req as never)).rejects.toMatchObject({
+      errors: [expect.objectContaining({ message: 'GitHub webhook signature is invalid.' })],
+    });
+
+    expect(frogbot.queue).not.toHaveBeenCalled();
+  });
+
   it('rejects a modified body even when the subscription signature was originally valid', async () => {
     const { frogbot, request } = fixture();
     const req = request({ raw: body.replace('héllo', 'modified') });

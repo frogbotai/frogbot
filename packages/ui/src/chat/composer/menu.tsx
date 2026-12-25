@@ -17,7 +17,7 @@ import { createPortal } from 'react-dom';
 import { composing } from './keys.js';
 import { $caretOffset, $readPrompt } from './prompt.js';
 
-export interface ComposerMenuItem {
+export interface TypeaheadItem {
   key: string;
   label: ReactNode;
   description?: ReactNode;
@@ -25,7 +25,7 @@ export interface ComposerMenuItem {
   icon?: ReactNode;
 }
 
-export interface ComposerMenuProps<T extends ComposerMenuItem> {
+export interface TypeaheadMenuProps<T extends TypeaheadItem> {
   label: string;
   match: (input: { text: string; before: string }) => string | null;
   search: (query: string, signal: AbortSignal) => readonly T[] | Promise<readonly T[]>;
@@ -34,7 +34,7 @@ export interface ComposerMenuProps<T extends ComposerMenuItem> {
 
 type MenuState<T> = { query: string | null; items: readonly T[]; active: number };
 
-function groups<T extends ComposerMenuItem>(items: readonly T[]) {
+function groups<T extends TypeaheadItem>(items: readonly T[]) {
   const grouped: { group?: string; entries: { item: T; index: number }[] }[] = [];
 
   items.forEach((item, index) => {
@@ -47,7 +47,7 @@ function groups<T extends ComposerMenuItem>(items: readonly T[]) {
   return grouped;
 }
 
-export function ComposerMenu<T extends ComposerMenuItem>(props: ComposerMenuProps<T>) {
+export function TypeaheadMenu<T extends TypeaheadItem>(props: TypeaheadMenuProps<T>) {
   const [editor] = useLexicalComposerContext();
   const id = useId();
   const [form, setForm] = useState<HTMLElement | null>(null);

@@ -132,6 +132,15 @@ function makeConfig(): FrogBotSanitizedConfig {
     ],
     secret: 'test-secret-min-32-chars-long-for-jwt',
     custom: {},
+    blocks: [],
+    cookiePrefix: 'frogbot',
+    routes: {
+      admin: '/',
+      api: '/api',
+      graphQL: '/graphql',
+      graphQLPlayground: '/graphql-playground',
+    },
+    serverURL: '',
     chat: { enabled: false },
     cli: { commands: {}, deployTargets: {} },
     connections: {
@@ -847,7 +856,7 @@ describe('FrogBot class', () => {
         new Request('http://localhost/api/v1/audio/transcriptions', { method: 'POST', body }),
       );
 
-      expect(ai.transcribe).toEqual({ model: 'openai/gpt-4o-transcribe' });
+      expect(ai.transcribe).toEqual({ model: 'openai/gpt-4o-transcribe', stream: false });
       expect(response.status).toBe(200);
       expect(handler).toHaveBeenCalledOnce();
     });

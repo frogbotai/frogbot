@@ -19,8 +19,9 @@ export const retryPipeline = defineAction({
   input: z.object({ project, pipelineId }),
   output: pipeline,
   idempotent: false,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(`${projectPath(input.project)}/pipelines/${input.pipelineId}/retry`, pipeline, {
       method: 'POST',
+      signal,
     }),
 });
