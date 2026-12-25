@@ -39,8 +39,8 @@ function isExternal(node: CssNode): boolean {
   );
 }
 
-function isUnreadable(node: CssNode): boolean {
-  return node.type === 'Raw';
+function isUnsafe(node: CssNode): boolean {
+  return node.type === 'Raw' || isExternal(node);
 }
 
 function clearLastParse(length: number): void {
@@ -73,7 +73,8 @@ function isNestedRule(node: CssNode): node is Declaration {
 function readNodes(css: string, context: ParseOptions['context']): CssNode[] {
   const tree = parseCss(css, context);
 
-  walk(tree, (node, item) => {
+  walk(tree, (node, item: ListItem<CssNode> | null) => {
+    if (!item) return;
     if (isExternal(node)) item.data = { type: 'Identifier', name: 'none' };
 
     if (isNestedRule(node)) {
@@ -89,7 +90,7 @@ function readNodes(css: string, context: ParseOptions['context']): CssNode[] {
 
 function readDeclarations(css: string): CssNode[] {
   return readNodes(css, 'declarationList').filter(
-    (node) => node.type === 'Declaration' && !walk.find(node, isUnreadable),
+    (node) => node.type === 'Declaration' && !walk.find(node, isUnsafe),
   );
 }
 
@@ -130,7 +131,7 @@ function scopeNestedSelector({ children }: Selector, scope: string): string {
 }
 
 function writeRule({ prelude, block }: Rule, scope: string, nesting: number): string {
-  if (prelude.type === 'Raw' || walk.find(prelude, isUnreadable)) return '';
+  if (prelude.type === 'Raw' || walk.find(prelude, isUnsafe)) return '';
 
   const scopeOne = nesting > 0 ? scopeNestedSelector : scopeSelector;
   const selectors = prelude.children
@@ -144,13 +145,13 @@ function writeRule({ prelude, block }: Rule, scope: string, nesting: number): st
 }
 
 function writeKeyframe(node: CssNode, scope: string): string {
-  return node.type === 'Rule' && !walk.find(node.prelude, isUnreadable)
+  return node.type === 'Rule' && !walk.find(node.prelude, isUnsafe)
     ? `${generate(node.prelude)} { ${writeNodes(node.block.children.toArray(), scope, 1)} }`
     : '';
 }
 
 function writeAtRule({ name, prelude, block }: Atrule, scope: string, nesting: number): string {
-  if (!block || (prelude && walk.find(prelude, isUnreadable))) return '';
+  if (!block || (prelude && walk.find(prelude, isUnsafe))) return '';
 
   const condition = prelude ? generate(prelude) : '';
   const nodes = block.children.toArray();
@@ -176,7 +177,7 @@ function writeNode(node: CssNode, scope: string, nesting: number): string {
     case 'Atrule':
       return writeAtRule(node, scope, nesting);
     case 'Declaration':
-      return walk.find(node, isUnreadable) ? '' : `${generate(node)};`;
+      return walk.find(node, isUnsafe) ? '' : `${generate(node)};`;
     case 'Raw':
       return nesting > 0 && nesting <= SLIDE_LIMITS.maxCssNesting
         ? writeNodes(readNestedRules(node), scope, nesting)
@@ -261,7 +262,7 @@ export function sanitizeInlineStyle(style: string): string {
   try {
     const tree = parseCss(style, 'declarationList');
 
-    return walk.find(tree, (node) => isUnreadable(node) || isExternal(node))
+    return walk.find(tree, isUnsafe)
       ? readDeclarations(style)
           .map((node) => generate(node))
           .join(';')

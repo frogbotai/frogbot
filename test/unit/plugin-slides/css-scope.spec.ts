@@ -106,6 +106,16 @@ describe('scopeDeckCss', () => {
     expect(scope(broken)).toBe('');
   });
 
+  it.each([
+    '@supports (display:grid { .a { top: 0 } }',
+    '@supports (width: if(else: 1px)) { .a { top: 0 } }',
+    '@supports (width: attr(data-w type(<length>))) { .a { top: 0 } }',
+    '@media (min-width: src(x)) { .a { top: 0 } }',
+    '@container (width > image(1px)) { .a { top: 0 } }',
+  ])('drops only the rule with a condition it cannot read: %s', (css) => {
+    expect(scope(`.card { top: 0 } ${css}`)).toBe('.s .card { top:0; }');
+  });
+
   it.each(['@container (width > 100px)', '@media print', '@supports (display:grid)'])(
     'scopes the rules in %s, nested or not',
     (condition) => {
