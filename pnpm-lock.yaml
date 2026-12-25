@@ -543,6 +543,9 @@ importers:
       read-excel-file:
         specifier: 9.3.10
         version: 9.3.10
+      semver:
+        specifier: ^7.8.5
+        version: 7.8.5
       to-snake-case:
         specifier: 1.0.0
         version: 1.0.0
@@ -562,6 +565,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.12.3
+      '@types/semver':
+        specifier: ^7.7.1
+        version: 7.8.0
       '@types/to-snake-case':
         specifier: 1.0.0
         version: 1.0.0
@@ -8230,6 +8236,9 @@ packages:
 
   '@types/retry@0.12.0':
     resolution: {integrity: sha512-wWKOClTTiizcZhXnPY4wikVAwmdYHp8q6DmC+EJUzAMsycb7HB32Kh9RN4+0gExjmPmZSAQjgURXIGATPegAvA==}
+
+  '@types/semver@7.8.0':
+    resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
 
   '@types/shimmer@1.2.0':
     resolution: {integrity: sha512-UE7oxhQLLd9gub6JKIAhDq06T0F6FnztwMNRvYgjeQSBeMc1ZG/tA47EwfduvkuQS8apbkM/lpLpWsaCeYsXVg==}
@@ -17890,6 +17899,8 @@ snapshots:
       form-data: 2.5.6
 
   '@types/retry@0.12.0': {}
+
+  '@types/semver@7.8.0': {}
 
   '@types/shimmer@1.2.0': {}
 
