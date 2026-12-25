@@ -16,7 +16,8 @@ export type RetentionTaskProps = {
 
 /**
  * A scheduled task that deletes a collection's records, in the trash or not, once `dateField` is
- * older than `retention.days`. A record that can't be deleted stays, and fails the run at its end.
+ * older than `retention.days`. What a batch leaves behind is tried again one record at a time. A record
+ * that still can't be deleted stays, and fails the run at its end.
  */
 export function retentionTask({
   collection,
@@ -35,13 +36,13 @@ export function retentionTask({
     schedule: [{ cron, queue: FROGBOT_QUEUE }],
     handler: async ({ req }) => {
       const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
-      const failed: DocID[] = [];
-      let reason: string | undefined;
+      const tried: DocID[] = [];
+      let reason = 'a hook left them out';
 
-      while (true) {
-        const { docs } = await req.frogbot.find({
+      const findOld = (except: DocID[]) =>
+        req.frogbot.find({
           collection,
-          where: { [dateField]: { less_than: cutoff }, id: { not_in: failed } },
+          where: { [dateField]: { less_than: cutoff }, id: { not_in: except } },
           trash: true,
           limit: 100,
           sort: dateField,
@@ -50,24 +51,39 @@ export function retentionTask({
           req,
         });
 
-        if (!docs.length) break;
-
-        const { errors } = await req.frogbot.delete({
+      const remove = async (ids: DocID[]): Promise<DocID[]> => {
+        const { docs, errors } = await req.frogbot.delete({
           collection,
-          where: { id: { in: docs.map(({ id }) => id) } },
+          where: { id: { in: ids } },
           trash: true,
           depth: 0,
           overrideAccess: true,
           req,
         });
 
-        failed.push(...errors.map(({ id }) => id));
-        reason ??= errors[0]?.message;
+        if (errors[0]) reason = errors[0].message;
+
+        return docs.map(({ id }) => id);
+      };
+
+      while (true) {
+        const { docs } = await findOld(tried);
+        if (!docs.length) break;
+
+        const ids = docs.map(({ id }) => id);
+        const removed = new Set(await remove(ids));
+
+        for (const id of ids.filter((old) => !removed.has(old))) {
+          await remove([id]);
+          tried.push(id);
+        }
       }
 
-      if (failed.length) {
+      const { totalDocs } = await findOld([]);
+
+      if (totalDocs) {
         throw new Error(
-          `[frogbot] Could not delete ${failed.length} old ${collection} records: ${reason}`,
+          `[frogbot] Could not delete ${totalDocs} old ${collection} records: ${reason}`,
         );
       }
 

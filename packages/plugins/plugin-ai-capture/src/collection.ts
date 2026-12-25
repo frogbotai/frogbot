@@ -48,6 +48,7 @@ export function createCapturesCollection({
       collection: slug,
       id,
       select: { blobKey: true },
+      trash: true,
       depth: 0,
       overrideAccess: true,
       req,
@@ -59,11 +60,11 @@ export function createCapturesCollection({
   return {
     versions: false,
     authorship: false,
-    custom: { frogbot: { internal: true } },
     labels: { singular: 'AI Capture', plural: 'AI Captures' },
     timestamps: false,
     ...overrides,
     slug,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     access: { create: immutable, update: immutable, delete: immutable, ...overrides.access },
     admin: {
       icon: 'database',

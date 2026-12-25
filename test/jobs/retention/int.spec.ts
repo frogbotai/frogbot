@@ -49,8 +49,13 @@ async function labels() {
   return docs.map(({ label }) => label);
 }
 
-it('deletes every old record, in the trash or not, and carries on past one it cannot delete', async () => {
+it('deletes every old record, in the trash or not, and carries on past those it cannot delete', async () => {
   await seed('stuck', 90);
+  await seed('kept by a hook', 90);
+  const { id: event } = await seed('kept by a report', 90);
+  await booted.frogbot.create({ collection: 'reports', data: { event }, overrideAccess: true });
+  await seed('thread', 80);
+  await seed('reply', 80);
   await seed('trashed', 60, { deletedAt: daysAgo(1) });
 
   for (let index = 0; index < 120; index += 1) await seed(`old ${index}`, 40);
@@ -59,6 +64,6 @@ it('deletes every old record, in the trash or not, and carries on past one it ca
 
   const job = await prune();
 
-  expect(await labels()).toEqual(['recent', 'stuck']);
-  expect(JSON.stringify(job)).toContain("can't delete stuck");
+  expect(await labels()).toEqual(['kept by a hook', 'kept by a report', 'recent', 'stuck']);
+  expect(JSON.stringify(job)).toContain('Could not delete 3 old events records');
 });

@@ -41,13 +41,15 @@ describe('retentionTask', () => {
       .fn()
       .mockResolvedValueOnce({ docs: [{ id: 1 }, { id: 2 }] })
       .mockResolvedValueOnce({ docs: [{ id: 3 }] })
-      .mockResolvedValueOnce({ docs: [] });
+      .mockResolvedValue({ docs: [], totalDocs: 0 });
 
-    const remove = vi.fn().mockResolvedValue({ docs: [], errors: [] });
+    const remove = vi.fn(({ where }: { where: { id: { in: number[] } } }) =>
+      Promise.resolve({ docs: where.id.in.map((id) => ({ id })), errors: [] }),
+    );
 
     await run({ find, delete: remove });
 
-    expect(find).toHaveBeenCalledTimes(3);
+    expect(find).toHaveBeenCalledTimes(4);
     expect(find).toHaveBeenCalledWith(
       expect.objectContaining({
         collection: 'events',
@@ -74,20 +76,22 @@ describe('retentionTask', () => {
   it('carries on past a record that cannot be deleted, then fails the run', async () => {
     const old = new Set([1, 2, 3]);
 
-    const find = vi.fn(({ where }: { where: { id: { not_in: number[] } } }) =>
-      Promise.resolve({
-        docs: [...old]
-          .filter((id) => !where.id.not_in.includes(id))
-          .slice(0, 2)
-          .map((id) => ({ id })),
-      }),
-    );
-
-    const remove = vi.fn(({ where }: { where: { id: { in: number[] } } }) => {
-      for (const id of where.id.in) if (id !== 1) old.delete(id);
+    const find = vi.fn(({ where }: { where: { id: { not_in: number[] } } }) => {
+      const left = [...old].filter((id) => !where.id.not_in.includes(id));
 
       return Promise.resolve({
-        docs: [],
+        docs: left.slice(0, 2).map((id) => ({ id })),
+        totalDocs: left.length,
+      });
+    });
+
+    const remove = vi.fn(({ where }: { where: { id: { in: number[] } } }) => {
+      const removed = where.id.in.filter((id) => id !== 1);
+
+      for (const id of removed) old.delete(id);
+
+      return Promise.resolve({
+        docs: removed.map((id) => ({ id })),
         errors: where.id.in.includes(1) ? [{ id: 1, message: 'delete refused' }] : [],
       });
     });

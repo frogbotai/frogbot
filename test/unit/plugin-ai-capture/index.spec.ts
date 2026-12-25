@@ -141,6 +141,24 @@ describe('capture index', () => {
 
     expect(storage.delete).not.toHaveBeenCalled();
   });
+
+  it('deletes the stored file of a capture in the trash', async () => {
+    const storage = { delete: vi.fn() } as unknown as CaptureStorage;
+    const { hooks } = createCapturesCollection({
+      slug: 'captures',
+      overrides: { trash: true },
+      storage,
+    });
+
+    const findByID = ({ trash }: { trash?: boolean }) =>
+      trash ? Promise.resolve({ blobKey: 'a-blob' }) : Promise.reject(new Error('Not Found'));
+
+    for (const hook of hooks?.beforeDelete ?? []) {
+      await hook({ id: 1, req: { frogbot: { findByID } } } as never);
+    }
+
+    expect(storage.delete).toHaveBeenCalledWith('a-blob');
+  });
 });
 
 describe('capture hooks', () => {
