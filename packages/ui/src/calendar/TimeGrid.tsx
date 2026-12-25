@@ -1,6 +1,5 @@
 'use client';
 
-import { TZDate } from '@date-fns/tz';
 import { format } from 'date-fns';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -10,7 +9,14 @@ import { useNow } from '../hooks/use-now.js';
 import { AllDayRow } from './AllDayRow.js';
 import { CalendarDnd } from './CalendarDnd.js';
 import { DEFAULT_DURATION, DEFAULT_SNAP } from './core/gesture.js';
-import { type CalendarEvent, dayKey, getRangeDays, toDayItems, zoneLabel } from './core/index.js';
+import {
+  type CalendarEvent,
+  dayKey,
+  getRangeDays,
+  toDayItems,
+  wallMinutes,
+  zoneLabel,
+} from './core/index.js';
 import { allDayHeight, layoutWeekRow, packRows } from './core/layout/allDay.js';
 import {
   hourPx,
@@ -73,12 +79,6 @@ const NARROW_DAY_NAME_PX = 72;
 const DEFAULT_COLUMN_PX = 200;
 const MAX_SCROLL_TRIES = 30;
 
-function minutesIn(instant: number, timeZone: string) {
-  const zoned = new TZDate(instant, timeZone);
-
-  return zoned.getHours() * 60 + zoned.getMinutes();
-}
-
 function hourLabel(hour: number, locale: string) {
   return hourCycleFor(locale) === 'h12'
     ? plainSpaces(
@@ -128,7 +128,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const today = now === null ? null : dayKey(now, displayZone);
   const keys = days.map((day) => format(day, 'yyyy-MM-dd'));
   const todayShown = today !== null && keys.includes(today);
-  const nowMinute = now === null || !todayShown ? null : minutesIn(now, displayZone);
+  const nowMinute = now === null || !todayShown ? null : wallMinutes(now, displayZone);
   const [ownExpanded, setOwnExpanded] = useState(false);
   const expanded = props.allDayExpanded ?? ownExpanded;
   const setExpanded = (next: boolean) => {
@@ -190,7 +190,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
       const zoneToday = dayKey(current, displayZone);
       const starts = timed
         .filter(({ startsBeforeCell }) => !startsBeforeCell)
-        .map(({ start }) => minutesIn(Date.parse(start), calendar.range.timeZone));
+        .map(({ start }) => wallMinutes(Date.parse(start), calendar.range.timeZone));
 
       const px = hourPx({
         availableHeight: node.clientHeight,
@@ -201,7 +201,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
       const target = initialScrollTop({
         firstEventMinutes: starts.length ? Math.min(...starts) : undefined,
         hourPx: px,
-        nowMinutes: keys.includes(zoneToday) ? minutesIn(current, displayZone) : null,
+        nowMinutes: keys.includes(zoneToday) ? wallMinutes(current, displayZone) : null,
         visibleHeight: node.clientHeight,
         workStart: props.workHours?.start,
       });

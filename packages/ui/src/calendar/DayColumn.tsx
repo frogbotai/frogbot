@@ -11,7 +11,9 @@ import { formatDuration } from './core/gesture.js';
 import {
   type CalendarCellEvent,
   type CalendarEvent,
+  dayKey,
   segmentMinutes,
+  wallMinutes,
   wallTimeToInstant,
 } from './core/index.js';
 import { chipMetrics } from './core/layout/chipMetrics.js';
@@ -124,9 +126,8 @@ export function DayColumn<T extends CalendarEvent>({
   const dayStart = startOfDay(new TZDate(date.getTime(), timeZone));
   const dayEnd = addDays(dayStart, 1);
   const key = format(dayStart, 'yyyy-MM-dd');
-  const zonedNow = now === null ? null : new TZDate(now, nowTimeZone);
-  const isToday = zonedNow !== null && format(zonedNow, 'yyyy-MM-dd') === key;
-  const nowMinute = zonedNow === null ? null : zonedNow.getHours() * 60 + zonedNow.getMinutes();
+  const isToday = now !== null && dayKey(now, nowTimeZone) === key;
+  const nowMinute = now === null ? null : wallMinutes(now, nowTimeZone);
   const minutesOf = (start: number, end: number) => segmentMinutes(start, end, key, timeZone);
 
   const box = (start: number, end: number) => {

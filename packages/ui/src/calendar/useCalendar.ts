@@ -1,6 +1,5 @@
 'use client';
 
-import { TZDate } from '@date-fns/tz';
 import type { DragEndEvent, DragMoveEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { useEffect, useRef, useState } from 'react';
 
@@ -16,6 +15,7 @@ import {
   dayKey,
   expandToCells,
   parseCalendarDate,
+  wallMinutes,
   wallTimeToInstant,
 } from './core/index.js';
 import { createCalendarDay } from './createRange.js';
@@ -245,8 +245,7 @@ export function useCalendar<T extends CalendarEvent>({
       return 0;
     }
 
-    const wall = new TZDate(Date.parse(pressed.start), range.timeZone);
-    const minutes = wall.getHours() * 60 + wall.getMinutes() + wall.getSeconds() / 60;
+    const minutes = wallMinutes(Date.parse(pressed.start), range.timeZone);
 
     return wallTimeToInstant(cell, minutes, range.timeZone) - Date.parse(event.start);
   };
