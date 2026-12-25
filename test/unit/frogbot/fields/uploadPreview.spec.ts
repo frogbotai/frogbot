@@ -48,4 +48,35 @@ describe('upload preview', () => {
       tabs: [{ fields: [{ fields: [{ admin: { className: 'fb-upload-preview--large' } }] }] }],
     });
   });
+
+  it('passes cellTitle: false to the cell through admin.custom.frogbot and drops the key', () => {
+    const [field] = sanitizeVectorFields({
+      collection: 'videos',
+      fields: [
+        upload({
+          cellTitle: false,
+          preview: 'large',
+          admin: { custom: { frogbot: { person: false }, mine: 1 } },
+        }),
+      ],
+    });
+
+    expect(field).not.toHaveProperty('cellTitle');
+    expect(field).toMatchObject({
+      admin: {
+        className: 'fb-upload-preview--large',
+        custom: { frogbot: { cellTitle: false, person: false }, mine: 1 },
+      },
+    });
+  });
+
+  it('leaves the field alone for the default cellTitle', () => {
+    const [field] = sanitizeVectorFields({
+      collection: 'videos',
+      fields: [upload({ cellTitle: true })],
+    });
+
+    expect(field).not.toHaveProperty('cellTitle');
+    expect(field).not.toHaveProperty('admin.custom');
+  });
 });
