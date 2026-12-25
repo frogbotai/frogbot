@@ -4,7 +4,7 @@ import { type PointerEvent, type RefObject, useEffect, useRef, useState } from '
 
 import { useEdgeAutoScroll } from '../calendar/useEdgeAutoScroll.js';
 import { trackGesture } from '../calendar/useGesture.js';
-import type { TimelineDateOnly, TimelineMode, TimelineRange } from './core.js';
+import { getDayAt, type TimelineDateOnly, type TimelineMode, type TimelineRange } from './core.js';
 import { createSpan, createTimelineRange, type TimelineCreateRange } from './create.js';
 import { ROW_HEIGHT, sidewaysDrag, TRACK_PADDING, visibleTrack } from './trackGeometry.js';
 
@@ -74,11 +74,8 @@ export function useTimelineCreate({
 
   const days = range.days.length;
 
-  const dayAt = (clientX: number, track: HTMLElement) => {
-    const index = Math.floor((clientX - track.getBoundingClientRect().left) / dayWidth);
-
-    return Math.min(days - 1, Math.max(0, index));
-  };
+  const dayAt = (clientX: number, track: HTMLElement) =>
+    getDayAt(clientX, track.getBoundingClientRect(), days);
 
   const rowAt = (clientY: number, track: HTMLElement) => {
     const rows = Math.max(1, Math.floor((track.clientHeight - TRACK_PADDING * 2) / ROW_HEIGHT));
@@ -141,8 +138,6 @@ export function useTimelineCreate({
     const track = pointer.currentTarget;
     const touch = pointer.pointerType === 'touch';
     const startX = pointer.clientX;
-    const startScroll = scroller.current?.scrollLeft ?? 0;
-    const left = track.getBoundingClientRect().left + startScroll;
     const from = dayAt(startX, track);
     const row = rowAt(pointer.clientY, track);
     let to: number | undefined;
@@ -152,12 +147,6 @@ export function useTimelineCreate({
     pressing.current = true;
     if (!touch) pointer.preventDefault();
 
-    const indexAt = (clientX: number) => {
-      const scrolled = scroller.current?.scrollLeft ?? 0;
-
-      return Math.min(days - 1, Math.max(0, Math.floor((clientX - left + scrolled) / dayWidth)));
-    };
-
     const stop = () => {
       edge.end();
       pressing.current = false;
@@ -165,7 +154,7 @@ export function useTimelineCreate({
     };
 
     draw.current = (clientX) => {
-      const next = indexAt(clientX);
+      const next = dayAt(clientX, track);
 
       if (next === to) return;
       to = next;
