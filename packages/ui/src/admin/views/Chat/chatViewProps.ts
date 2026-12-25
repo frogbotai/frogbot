@@ -136,7 +136,7 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
   const chatUser = user as { firstName?: unknown; name?: unknown } | undefined;
 
   return {
-    artifactKinds: resolveArtifactKinds(payload),
+    artifactKinds: chatComponents?.artifactKinds && resolveArtifactKinds(payload),
     faviconTemplate: faviconUrl === false ? undefined : (faviconUrl ?? DEFAULT_FAVICON_URL),
     fileViewers,
     icon:
