@@ -7,7 +7,7 @@ import { done } from '../io.js';
 import { withPayLink } from '../payment.js';
 import { findWorkspace, inWorkspace, workspaceFlag } from '../workspaces.js';
 import { intoFlag, recipient, sendHandover, toFlag } from './handovers.js';
-import { relationId, whereEquals } from './resolve.js';
+import { byIdOrName, relationId, whereEquals } from './resolve.js';
 import { deleteWithPurge, purgedLine, purgeTrashFlag } from './trash.js';
 
 type Project = {
@@ -73,29 +73,12 @@ export async function resolveProject({
   workspace?: { id: string | number; label: string };
 }): Promise<Project> {
   const projects = await listProjects(dojo, workspace?.id);
-  const byId = projects.find(({ id }) => String(id) === ref);
+  const where = workspace ? ` in ${workspace.label}` : '';
 
-  if (byId) return byId;
-
-  const named = projects.filter(
-    ({ name }) => name.trim().toLowerCase() === ref.trim().toLowerCase(),
-  );
-
-  const [only] = named;
-
-  if (named.length > 1) {
-    throw new ShareError(
-      `"${ref}" names ${named.length} projects (${named.map(({ id }) => id).join(', ')}). Name one by its id.`,
-    );
-  }
-
-  if (!only) {
-    const where = workspace ? ` in ${workspace.label}` : '';
-
-    throw new ShareError(`No project "${ref}"${where}. projects list shows yours.`);
-  }
-
-  return only;
+  return byIdOrName(projects, ref, {
+    many: 'projects',
+    none: `No project "${ref}"${where}. projects list shows yours.`,
+  });
 }
 
 function movable(project: Project): Project {

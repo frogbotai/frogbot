@@ -69,6 +69,31 @@ export async function findApp(dojo: DojoClient, ref: string): Promise<DojoApp> {
   };
 }
 
+/** The item `ref` names by id, or by its name in any case. Refuses a name two items have. */
+export function byIdOrName<T extends { id: string | number; name: string }>(
+  items: T[],
+  ref: string,
+  { many, none }: { many: string; none: string },
+): T {
+  const byId = items.find(({ id }) => String(id) === ref);
+
+  if (byId) return byId;
+
+  const wanted = ref.trim().toLowerCase();
+  const named = items.filter(({ name }) => name.trim().toLowerCase() === wanted);
+  const [only] = named;
+
+  if (named.length > 1) {
+    throw new ShareError(
+      `"${ref}" names ${named.length} ${many} (${named.map(({ id }) => id).join(', ')}). Name one by its id.`,
+    );
+  }
+
+  if (!only) throw new ShareError(none);
+
+  return only;
+}
+
 /** The live address of an app on Dojo. */
 export function appAddress(slug: string): string {
   return `https://${slug}.frogbot.app`;
