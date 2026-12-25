@@ -20,7 +20,7 @@ import {
   toDayItems,
 } from './core/index.js';
 import { DAY_BAR_HEIGHT, DAY_ROW_PITCH, layoutWeekRow, packRows } from './core/layout/allDay.js';
-import { MONTH_SLOT_METRICS, monthSlots } from './core/layout/month.js';
+import { MONTH_DATE_PX, monthSlots } from './core/layout/month.js';
 import type { CalendarEventLayout } from './EventChip.js';
 import { SKELETON_MONTH_BARS } from './skeleton.js';
 import { useBarResize } from './useBarResize.js';
@@ -302,7 +302,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                     onResizeStart={calendar.barsResizable ? bars.begin : undefined}
                     renderEvent={props.renderEvent}
                     selectedId={props.selectedId}
-                    top={MONTH_SLOT_METRICS.dateHeader}
+                    top={MONTH_DATE_PX}
                   />
                   {layout.more.map((more) => {
                     const day = weekDays[more.col];
@@ -326,7 +326,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                         style={{
                           height: DAY_BAR_HEIGHT,
                           left: columnLeft(more.col, 7),
-                          top: MONTH_SLOT_METRICS.dateHeader + more.row * DAY_ROW_PITCH,
+                          top: MONTH_DATE_PX + more.row * DAY_ROW_PITCH,
                           width: columnWidth(1, 7),
                         }}
                         variant="link"

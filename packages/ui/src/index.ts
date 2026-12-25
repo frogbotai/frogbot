@@ -42,14 +42,9 @@ export {
 export {
   type ChipMetrics,
   chipMetrics,
-  type ChipMetricsConstants,
   minChipMinutes,
 } from './calendar/core/layout/chipMetrics.js';
-export {
-  MONTH_SLOT_METRICS,
-  type MonthSlotMetrics,
-  monthSlots,
-} from './calendar/core/layout/month.js';
+export { monthSlots } from './calendar/core/layout/month.js';
 export {
   clampHourHeight,
   HOUR_PX,
