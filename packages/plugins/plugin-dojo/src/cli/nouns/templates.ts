@@ -1,9 +1,8 @@
 import type { Noun } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoList } from '../dojo.js';
-import { ShareError } from '../error.js';
 import { done } from '../io.js';
-import { relationId } from './resolve.js';
+import { byIdOrName, relationId } from './resolve.js';
 
 /** A template as Dojo's Templates page reads it: FrogBot's own, and ones saved in your workspaces. */
 export type Template = {
@@ -22,23 +21,10 @@ async function listTemplates(dojo: DojoClient): Promise<Template[]> {
 
 /** The template `ref` names by id, or by its name in any case. Refuses a name two templates share. */
 export async function findTemplate(dojo: DojoClient, ref: string): Promise<Template> {
-  const templates = await listTemplates(dojo);
-  const byId = templates.find(({ id }) => String(id) === ref);
-
-  if (byId) return byId;
-
-  const named = templates.filter(({ name }) => name.toLowerCase() === ref.toLowerCase());
-  const [only] = named;
-
-  if (named.length > 1) {
-    throw new ShareError(
-      `${named.length} templates are named "${ref}". Name one by its id: ${named.map(({ id }) => id).join(', ')}.`,
-    );
-  }
-
-  if (!only) throw new ShareError(`No template "${ref}". templates list shows them.`);
-
-  return only;
+  return byIdOrName(await listTemplates(dojo), ref, {
+    many: 'templates',
+    none: `No template "${ref}". templates list shows them.`,
+  });
 }
 
 /** `templates list`. `apps create --template` makes an app from one. */

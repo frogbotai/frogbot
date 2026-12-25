@@ -834,6 +834,7 @@ declare module 'frogbot' {
   export interface GeneratedTypes extends Config {
     agents: {
       'api-key-policy': unknown;
+      'api-key-tools': unknown;
     };
     models:
       | 'openai/gpt-5.6-terra'

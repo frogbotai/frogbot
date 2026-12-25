@@ -1,4 +1,4 @@
-import type { CollectionBeforeChangeHook, FieldHook } from 'frogbot';
+import type { CollectionBeforeChangeHook } from 'frogbot';
 
 function normalized(email: unknown): string | undefined {
   return typeof email === 'string' && email.trim()
@@ -27,36 +27,4 @@ export const nameFromEmail: CollectionBeforeChangeHook = ({
   if (!blank && !followsEmail) return data;
 
   return email ? { ...data, name: email } : data;
-};
-
-/**
- * Reads a blank name as the user's email, so users saved before `nameFromEmail` existed show
- * their email, not "Untitled", wherever they appear. A read that selected only the name looks
- * the email up.
- */
-export const nameOrEmail: FieldHook = async ({ req, siblingData, value }) => {
-  if (typeof value === 'string' && value.trim()) return value;
-
-  const sibling = (siblingData ?? {}) as {
-    email?: unknown;
-    id?: number | string;
-  };
-
-  const email = normalized(sibling.email);
-
-  if (email || sibling.id === undefined) return email ?? value;
-
-  const user = await req.frogbot
-    .findByID({
-      collection: 'users',
-      depth: 0,
-      disableErrors: true,
-      id: sibling.id,
-      overrideAccess: false,
-      req,
-      select: { email: true },
-    })
-    .catch(() => null);
-
-  return normalized(user?.email) ?? value;
 };

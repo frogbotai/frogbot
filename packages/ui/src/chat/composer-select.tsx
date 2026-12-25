@@ -45,7 +45,7 @@ function OptionIcon({ icon, image }: Pick<ComposerSelectOption, 'icon' | 'image'
   return <Icon className="fb-composer-select__icon" aria-hidden="true" />;
 }
 
-/** A dropdown for the composer's start or end slot, such as an agent or mode picker. */
+/** A dropdown for the composer's start or end slot, such as an agent picker. */
 export const ComposerSelect = memo(function ComposerSelect({
   'aria-label': ariaLabel,
   className,

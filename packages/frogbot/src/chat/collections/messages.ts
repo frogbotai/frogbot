@@ -7,6 +7,7 @@ import { relationID } from '../../utilities/relationID.js';
 import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
 import { messageText } from '../messageText.js';
+import { canRunLater } from '../turn/actor.js';
 import { type RunPart, summarizeRuns, summaryTools } from '../turn/summaries.js';
 
 export const MESSAGE_USAGE_CONTEXT_KEY = 'frogbotMessageUsage';
@@ -64,7 +65,11 @@ const chatWriter: Access = ({ req }) => {
 
   if (id === undefined || req.context.channel) return false;
 
-  return { 'chat.user': { equals: id }, 'chat.channelKey': { exists: false } };
+  return {
+    'chat.user': { equals: id },
+    'chat.channelKey': { exists: false },
+    ...(canRunLater(req) ? {} : { status: { not_equals: 'queued' } }),
+  };
 };
 
 function createAccess(chatsSlug: string): Access {

@@ -1,10 +1,5 @@
 import { allow, getRoles, ownRows, rolesPlugin } from '@frogbotai/plugin-roles';
-import type {
-  AccessArgs,
-  CollectionBeforeChangeHook,
-  CollectionConfig,
-  Where,
-} from 'frogbot';
+import type { AccessArgs, CollectionConfig, Where } from 'frogbot';
 
 /**
  * Who can do what. Everyone signed in reads projects and tasks.
@@ -16,9 +11,9 @@ import type {
  *   Only admins and managers reassign a task. Deletes no projects or tasks.
  *
  * Files follow Drive for everyone, admins included: each person owns what they upload, can
- * delete it, and shares it, or a folder, with a person, a role such as `manager`, or everyone.
- * A new upload is shared with everyone signed in to view; nobody changes or deletes another
- * person's file unless it was shared with them to edit.
+ * delete it, and shares it, or a folder, with a person or everyone. A new upload outside a folder
+ * is shared with everyone signed in to view; nobody changes another person's file unless it was
+ * shared with them to edit.
  *
  * New users are members. The first user, who signs up on an empty app, is an admin.
  */
@@ -86,24 +81,4 @@ export const userAccess: CollectionConfig['access'] = {
     { role: 'member', own: 'id' },
   ),
   delete: allow('admin'),
-};
-
-/** Makes the first user an admin, so the person who sets up the app can manage it. */
-export const firstUserIsAdmin: CollectionBeforeChangeHook = async ({
-  data,
-  operation,
-  req,
-}) => {
-  if (operation !== 'create') return data;
-
-  const { docs } = await req.frogbot.find({
-    collection: 'users',
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-    pagination: false,
-    req,
-  });
-
-  return docs.length === 0 ? { ...data, roles: ['admin'] } : data;
 };
