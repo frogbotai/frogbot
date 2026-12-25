@@ -10,6 +10,7 @@ import {
   useTranslation,
   useWindowInfo,
 } from '@payloadcms/ui';
+import { transformColumnsToPreferences } from 'payload/shared';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -47,22 +48,6 @@ export type ViewControlsProps = React.ComponentProps<typeof ListControls> & {
   /** The view's own sort and grouping, which the clear buttons return to. */
   viewDefaults?: ViewDefaults;
 };
-
-function visibleColumns(columns: unknown): string[] {
-  let list: unknown = columns;
-
-  if (typeof columns === 'string') {
-    try {
-      list = JSON.parse(columns);
-    } catch {
-      list = columns.split(',');
-    }
-  }
-
-  return Array.isArray(list)
-    ? list.filter((item): item is string => typeof item === 'string' && !item.startsWith('-'))
-    : [];
-}
 
 function usePhoneToolbar(ref: React.RefObject<HTMLDivElement | null>): boolean {
   const {
@@ -240,6 +225,10 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
     (props.hasDeletePermission && collectionConfig.trash && props.viewType === 'trash') ||
     (collectionConfig.enableQueryPresets && !props.disableQueryPresets);
 
+  const visibleColumns = transformColumnsToPreferences(query?.columns)
+    ?.filter(({ active }) => active)
+    .map(({ accessor }) => accessor);
+
   return (
     <div className={baseClass} data-phone={phone ? '' : undefined} ref={wrapperRef}>
       {phone ? (
@@ -329,7 +318,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
         <div className={`${baseClass}__where`} id="list-controls-where">
           <FilterBuilder
             collectionSlug={collectionConfig.slug}
-            columns={visibleColumns(query?.columns)}
+            columns={visibleColumns}
             fields={collectionConfig.fields}
           />
         </div>
