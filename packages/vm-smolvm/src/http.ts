@@ -2,6 +2,8 @@ import { type IncomingMessage, request as httpRequest } from 'node:http';
 import { Agent, request as httpsRequest } from 'node:https';
 import { Readable } from 'node:stream';
 
+import { frogbotError } from 'frogbot';
+
 /** Mutual TLS: the CA that signed the smolvm server's certificate, and this app's client certificate and key. */
 export type SmolvmTLS = { ca: string | Buffer; cert: string | Buffer; key: string | Buffer };
 
@@ -102,9 +104,12 @@ export type SmolvmRequest = {
 export type SmolvmHttp = {
   /** The server, without the user name and password its URL came with. */
   url: string;
-  /** Answers the JSON body, or `undefined` for an empty one. Throws `SmolvmError` on a non-2xx answer. */
+  /**
+   * Answers the JSON body, or `undefined` for an empty one. Throws `SmolvmError` on a non-2xx answer, and
+   * `vm.unreachable` when the server doesn't answer.
+   */
   json: <T>(request: SmolvmRequest) => Promise<T>;
-  /** Answers the body as a stream. Throws `SmolvmError` on a non-2xx answer. */
+  /** Answers the body as a stream. Throws as `json` does. */
   stream: (request: SmolvmRequest) => Promise<{ type: string; body: Readable }>;
 };
 
@@ -162,7 +167,11 @@ export function smolvmHttp(connection: SmolvmConnection): SmolvmHttp {
       });
 
       outgoing.once('response', resolve);
-      outgoing.once('error', reject);
+
+      outgoing.once('error', (cause) =>
+        reject(request.signal?.aborted ? cause : frogbotError('vm.unreachable', { cause })),
+      );
+
       outgoing.end(body);
     });
   }
