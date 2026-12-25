@@ -1,4 +1,3 @@
-import { getColumns, renderTable } from '@payloadcms/ui/rsc';
 import { type AdminViewServerProps, getFieldByPath } from 'payload';
 import { getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
@@ -7,7 +6,7 @@ import { TIMELINE_MODES, TIMELINE_ZOOMS, type TimelineMode } from '../../../time
 import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
 import { isDateOnly } from '../../fields/formatRecordDate.js';
 import { getOptionColors } from '../../fields/optionColor.js';
-import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
+import { findActiveView, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { getCollapsedKey } from '../groups/keys.js';
@@ -17,7 +16,7 @@ import {
   resolveGroupField,
   resolveGroups,
 } from '../groups/resolve.js';
-import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
+import { buildViewColumns } from '../viewColumns.js';
 import { pickModes, resolveViewMode } from '../viewModes.js';
 import { RememberRange } from '../viewPreference.client.js';
 import { isQueryError, resolveViewSetup } from '../viewSetup.js';
@@ -28,17 +27,13 @@ import { type TimelineRow, TimelineViewClient } from './TimelineView.client.js';
 
 export async function TimelineView(input: AdminViewServerProps) {
   const props = await withPageProps(input);
-  const { clientConfig, collectionConfig, collectionSlug, importMap, initPageResult, payload } =
-    props;
+  const { clientConfig, collectionConfig, collectionSlug, importMap, initPageResult } = props;
 
   if (!collectionConfig || !collectionSlug) return null;
-  const { runtime, views } = await resolveCollectionViews(props);
-  const activeSlug = getActiveViewSlug(props) ?? runtime[0]?.slug;
-  const timeline = runtime.find(
-    ({ slug }) => slug === activeSlug && views.some((item) => item.slug === slug),
-  );
+  const active = await findActiveView(props, 'timeline');
+  if (!active) return props.server.notFound();
 
-  if (!timeline || timeline.type !== 'timeline') return props.server.notFound();
+  const { view: timeline, views } = active;
 
   const { req } = initPageResult;
   const setup = await resolveViewSetup({
@@ -137,34 +132,12 @@ export async function TimelineView(input: AdminViewServerProps) {
     : undefined;
 
   const colorField = fieldAt(timeline.color);
-  const queryColumns = (setup.query as { columns?: unknown }).columns;
-  const columns = getColumns({
+  const { columnState } = buildViewColumns({
     clientConfig,
-    collectionConfig: clientConfig.collections.find(({ slug }) => slug === collectionSlug),
-    collectionSlug,
-    columns: resolveViewColumnPreferences({
-      defaultFields: timeline.defaultFields,
-      queryColumns:
-        typeof queryColumns === 'string' || Array.isArray(queryColumns)
-          ? (queryColumns as ViewColumnsSource)
-          : undefined,
-      useAsTitle: collectionConfig.admin.useAsTitle,
-    }),
-    i18n: req.i18n,
-    permissions: initPageResult.permissions,
-  });
-
-  const { columnState } = renderTable({
-    clientCollectionConfig: clientConfig.collections.find(({ slug }) => slug === collectionSlug),
     collectionConfig,
-    columns,
-    enableRowSelections: false,
-    fieldPermissions: permissions?.fields,
-    i18n: req.i18n,
-    orderableFieldName: '',
-    payload,
-    req,
-    useAsTitle: collectionConfig.admin.useAsTitle,
+    defaultFields: timeline.defaultFields,
+    initPageResult,
+    query: setup.query,
   });
 
   return (

@@ -1,8 +1,6 @@
 import type { ColumnPreference, ServerFunctionClient } from 'payload';
 import { transformColumnsToPreferences } from 'payload/shared';
 
-export type ViewColumnsSource = ColumnPreference[] | string | string[] | undefined;
-
 /** The preference that remembers the view a user last chose for a collection. */
 export function getLastViewPreferenceKey(collectionSlug: string): string {
   return `frogbot:collection-view:${collectionSlug}`;
@@ -20,21 +18,18 @@ export function getGroupsPreferenceKey(collectionSlug: string, viewSlug: string)
   return `${getViewPreferenceKey(collectionSlug, viewSlug)}:groups`;
 }
 
+/** The columns a view shows: the query's, else the view's `defaultFields`, else the title. */
 export function resolveViewColumnPreferences({
   defaultFields,
-  preferenceColumns,
   queryColumns,
   useAsTitle,
 }: {
   defaultFields?: string[];
-  preferenceColumns?: ViewColumnsSource;
-  queryColumns?: ViewColumnsSource;
+  queryColumns?: ColumnPreference[] | string | string[];
   useAsTitle?: string;
 }): ColumnPreference[] {
   const fromQuery = transformColumnsToPreferences(queryColumns);
   if (fromQuery?.length) return fromQuery;
-  const fromPreference = transformColumnsToPreferences(preferenceColumns);
-  if (fromPreference?.length) return fromPreference;
   const seed = defaultFields?.length ? defaultFields : [useAsTitle ?? 'id'];
 
   return seed.map((accessor) => ({ accessor, active: true }));

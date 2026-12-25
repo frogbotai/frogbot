@@ -298,27 +298,14 @@ describe('collection board', () => {
     ]);
   });
 
-  it('resolves board columns from URL, then the board preference, then board defaultFields', () => {
-    const preferenceColumns = [
-      { accessor: 'title', active: true },
-      { accessor: 'stage', active: false },
-    ];
-
+  it('resolves board columns from the URL, then board defaultFields', () => {
     expect(
       resolveViewColumnPreferences({
         defaultFields: ['title', 'stage'],
-        preferenceColumns,
         queryColumns: '["stage"]',
         useAsTitle: 'title',
       }),
     ).toEqual([{ accessor: 'stage', active: true }]);
-    expect(
-      resolveViewColumnPreferences({
-        defaultFields: ['title', 'stage'],
-        preferenceColumns,
-        useAsTitle: 'title',
-      }),
-    ).toEqual(preferenceColumns);
     expect(
       resolveViewColumnPreferences({
         defaultFields: ['title', 'stage'],
@@ -337,17 +324,6 @@ describe('collection board', () => {
     expect(resolveViewColumnPreferences({ defaultFields: [] })).toEqual([
       { accessor: 'id', active: true },
     ]);
-  });
-
-  it('ignores the list view columns when resolving board columns', () => {
-    expect(
-      resolveViewColumnPreferences({
-        defaultFields: ['stage'],
-        preferenceColumns: undefined,
-        queryColumns: undefined,
-        useAsTitle: 'title',
-      }),
-    ).toEqual([{ accessor: 'stage', active: true }]);
   });
 
   it('renders active columns in order and never duplicates the doc title', () => {

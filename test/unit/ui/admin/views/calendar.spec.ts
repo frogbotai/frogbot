@@ -5,10 +5,7 @@ import {
   calendarCreateRange,
   endOnlyRange,
 } from '../../../../../packages/ui/src/admin/views/Calendar/data.js';
-import {
-  getViewPreferenceKey,
-  resolveViewColumnPreferences,
-} from '../../../../../packages/ui/src/admin/views/preferences.js';
+import { getViewPreferenceKey } from '../../../../../packages/ui/src/admin/views/preferences.js';
 import { barDays } from '../../../../../packages/ui/src/calendar/core/gesture.js';
 import {
   expandToCells,
@@ -27,22 +24,7 @@ const drawnDays = (row: { end: string; start: string }, timeZone: string) =>
   ).map(({ cell }) => cell);
 
 describe('collection calendar', () => {
-  it('resolves columns from URL, preference, then configuration', () => {
-    const preferenceColumns = [{ accessor: 'owner', active: true }];
-
-    expect(
-      resolveViewColumnPreferences({
-        defaultFields: ['title'],
-        preferenceColumns,
-        queryColumns: '["status"]',
-      }),
-    ).toEqual([{ accessor: 'status', active: true }]);
-    expect(resolveViewColumnPreferences({ defaultFields: ['title'], preferenceColumns })).toEqual(
-      preferenceColumns,
-    );
-    expect(resolveViewColumnPreferences({ defaultFields: ['title'] })).toEqual([
-      { accessor: 'title', active: true },
-    ]);
+  it('keys its saved setup by collection and view', () => {
     expect(getViewPreferenceKey('posts', 'schedule')).toBe('collection-posts-view-schedule');
   });
 

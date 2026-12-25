@@ -1,6 +1,5 @@
 import './BoardView.css';
 
-import { getColumns, renderTable } from '@payloadcms/ui/rsc';
 import { LIST_DEFAULT_LIMIT } from 'frogbot';
 import { type AdminViewServerProps, getFieldByPath, type PayloadComponent } from 'payload';
 import { getFromImportMap, transformColumnsToSearchParams } from 'payload/shared';
@@ -9,7 +8,7 @@ import type { ComponentType } from 'react';
 import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
 import { getOptionColors } from '../../fields/optionColor.js';
 import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbnail.js';
-import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
+import { findActiveView, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { deleteAccess } from '../deleteAccess.js';
 import { canUpdateField } from '../fieldPermissions.js';
@@ -20,8 +19,8 @@ import {
   resolveGroupField,
   resolveGroups,
 } from '../groups/resolve.js';
-import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { canTrash } from '../trashAccess.js';
+import { buildViewColumns } from '../viewColumns.js';
 import { resolveViewSetup } from '../viewSetup.js';
 import { BoardViewClient, type BoardViewClientProps } from './BoardView.client.js';
 import { type BoardPreferenceValue, getBoardColumnState, resolveBoardSort } from './data.js';
@@ -33,13 +32,10 @@ export async function BoardView(input: AdminViewServerProps) {
     props;
 
   if (!collectionConfig || !collectionSlug) return null;
-  const { runtime, views } = await resolveCollectionViews(props);
-  const activeSlug = getActiveViewSlug(props) ?? runtime[0]?.slug;
-  const board = runtime.find(
-    ({ slug }) => slug === activeSlug && views.some((item) => item.slug === slug),
-  );
+  const active = await findActiveView(props, 'board');
+  if (!active) return props.server.notFound();
 
-  if (!board || board.type !== 'board') return props.server.notFound();
+  const { view: board, views } = active;
   const orderField = views.find(({ slug }) => slug === board.slug)?.orderField;
   if (!orderField) return props.server.notFound();
   const setup = await resolveViewSetup({
@@ -49,16 +45,11 @@ export async function BoardView(input: AdminViewServerProps) {
     viewSlug: board.slug,
   });
 
-  const query = setup.query as { columns?: unknown; sort?: unknown };
+  const query = setup.query as { sort?: unknown };
   const querySort =
     typeof query.sort === 'string' ||
     (Array.isArray(query.sort) && query.sort.every((value) => typeof value === 'string'))
       ? query.sort
-      : undefined;
-
-  const queryColumns =
-    typeof query.columns === 'string' || Array.isArray(query.columns)
-      ? (query.columns as ViewColumnsSource)
       : undefined;
 
   const preferenceValue = setup.preference as BoardPreferenceValue | undefined;
@@ -76,36 +67,12 @@ export async function BoardView(input: AdminViewServerProps) {
 
   const groupBy = groupByPath(selectedGroupBy);
   const permissions = initPageResult.permissions.collections?.[collectionSlug];
-  const clientCollectionConfig = clientConfig.collections.find(
-    ({ slug }) => slug === collectionSlug,
-  );
-
-  const columnPreferences = resolveViewColumnPreferences({
-    defaultFields: board.defaultFields,
-    queryColumns,
-    useAsTitle: collectionConfig.admin.useAsTitle,
-  });
-
-  const cardColumns = getColumns({
+  const { columns: cardColumns, columnState } = buildViewColumns({
     clientConfig,
-    collectionConfig: clientCollectionConfig,
-    collectionSlug,
-    columns: columnPreferences,
-    i18n: initPageResult.req.i18n,
-    permissions: initPageResult.permissions,
-  });
-
-  const { columnState } = renderTable({
-    clientCollectionConfig,
     collectionConfig,
-    columns: cardColumns,
-    enableRowSelections: false,
-    fieldPermissions: permissions?.fields,
-    i18n: initPageResult.req.i18n,
-    orderableFieldName: '',
-    payload,
-    req: initPageResult.req,
-    useAsTitle: collectionConfig.admin.useAsTitle,
+    defaultFields: board.defaultFields,
+    initPageResult,
+    query: setup.query,
   });
 
   const { queryByGroup: _queryByGroup, ...restQuery } = setup.query;
