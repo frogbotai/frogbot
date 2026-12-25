@@ -8,7 +8,6 @@ import type { AIConfig, ModelId, SanitizedAIConfig } from '../../../ai/types.js'
 import type { CollectionConfig } from '../../../collections/config/types.js';
 import type { FrogBot } from '../../../frogbot.js';
 import { getFrogBotInstance } from '../../../instanceRegistry.js';
-import { flattenTopLevelFields } from '../../../seams/config.js';
 import type { FrogBotRequest } from '../../../types/request.js';
 import type { Field } from '../../config/types.js';
 import {
@@ -16,6 +15,7 @@ import {
   AI_FIELD_TASK_SLUG,
   type AIFieldRunContext,
   type AIFieldRunInput,
+  getAIFields,
   getAIKind,
 } from './hooks.js';
 import { aiFieldPaths, type AIKind } from './state.js';
@@ -287,9 +287,7 @@ export function resolveAIFieldTask<T extends JobsConfig>({
   collections: CollectionConfig[];
   jobs: T;
 }): T {
-  const hasAIField = collections.some(({ fields }) =>
-    flattenTopLevelFields(fields).some((field) => field.type !== 'tab' && getAIKind(field)),
-  );
+  const hasAIField = collections.some(({ fields }) => getAIFields(fields).length > 0);
 
   if (!hasAIField) return jobs;
 
