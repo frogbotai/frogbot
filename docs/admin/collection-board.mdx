@@ -100,7 +100,7 @@ Board views use `pagination.defaultLimit` for each column, defaulting to 50. Col
 
 A built-in card shows its title (14px, cut after three lines, with the full title on hover), then the `defaultFields` values on one quiet row with no captions, leaving out empty ones and the field the board groups by: grouped by `assignee`, cards show no avatar, and grouped by `status`, no status pill. The row puts people first, then the due date, then the rest. Values that don't fit fold into **+2**, whose tooltip lists them.
 
-- **People.** A relationship to the users collection shows as a 22px avatar: the person's [`avatarField()`](/fields/avatar) photo, else their own file when the users collection is an upload collection, else their initials on a color of their own. Its name (the users collection's `useAsTitle`) and email show on hover. A `hasMany` relationship stacks up to three, then **+2**.
+- **People.** A relationship to the users collection shows as a 22px avatar: the person's [`avatarField()`](/fields/avatar) photo, else their initials on a color of their own. Its name (the users collection's `useAsTitle`) and email show on hover. A `hasMany` relationship stacks up to three, then **+2**.
 - **Due date.** The first date field among the card's fields with `due`, `deadline` or `end` as a word of its name (`dueDate`, `end_at`) reads as every view writes dates (`Tomorrow`, `Dec 11`; see [Dates](/admin/overview#dates)), after a calendar icon. Cards show a time only today or tomorrow, and not at midnight: `Today 3 PM`. It is red once it passes (a due time today turns red at that time), amber today and tomorrow, and muted on a done record. With a date field named like `start` on the card too, it reads as a range: `Dec 7 – 11`; with no due date, the start date shows like any other value. A due date with another name goes in a [custom card](#custom-cards) as `<DueDate field="closeDate" />`.
 
 Hovering a card lifts its border, Tab moves between cards with a focus ring, and Enter or Space opens one. A card the user can't move keeps its pointer and still opens. Screen readers name each card by its title and column ("Write the pricing FAQ, To do").
@@ -121,13 +121,13 @@ Users who can create documents in the collection see **+ Add** at the foot of ea
 
 A new card takes, in order: each field's `defaultValue`, the values the board's and the person's filter pin on the collection's own fields (an `equals`, or an `in` with one value, at the top level; an `or` with several branches pins nothing), then the column's value, which wins: a card added in the no-value column gets no value even under a filter on the group field. Filtered to project "Website", a new card lands in Website.
 
-A required field with no `defaultValue`, no field-level `beforeValidate` hook and no pinned value gets a small picker under the title: a list for select, radio and single relationship fields, and an input for date, number, text, email and textarea fields. The card saves once each is set, and the next card keeps the picks. Fields inside arrays and blocks don't count.
+A required field with no `defaultValue`, no field-level `beforeValidate` hook and no pinned value gets a picker under the title, such as **Choose project**: the menu its list cell uses for select, radio, date and single relationship fields, with a search over every related record, and an input for number, text, email and textarea fields. The card saves once each is set, and the next card keeps the picks. Fields inside arrays and blocks don't count.
 
 **+ Add** opens the create form instead, prefilled with the column's value, the pinned values and the typed title, when a title and pickers can't create a document:
 
 - `useAsTitle` is unset, `id`, or not a top-level Text or Textarea field, or the user can't set it.
 - The collection is an upload collection, or an auth collection using the local strategy.
-- A required field has no picker, such as an upload, array, `hasMany` or blocks field.
+- A required field has no picker, such as an upload, array, `hasMany` or blocks field, a date with only a month or a time, a date with a timezone, or a field with its own `Field` component.
 
 When the group field itself is required, the no-value column always opens the form.
 

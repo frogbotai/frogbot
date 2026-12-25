@@ -1,6 +1,5 @@
 import './BoardView.css';
 
-import { getColumns, renderTable } from '@payloadcms/ui/rsc';
 import { LIST_DEFAULT_LIMIT } from 'frogbot';
 import { type AdminViewServerProps, getFieldByPath, type PayloadComponent } from 'payload';
 import { getFromImportMap, transformColumnsToSearchParams } from 'payload/shared';
@@ -9,22 +8,27 @@ import type { ComponentType } from 'react';
 import { pickLexicalIndex } from '../../elements/CommandPalette/buildPaletteModel.js';
 import { getOptionColors } from '../../fields/optionColor.js';
 import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbnail.js';
-import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
+import { findActiveView, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
+import { deleteAccess } from '../deleteAccess.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { getCollapsedKey } from '../groups/keys.js';
-import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
-import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
-import { canTrash } from '../trashAccess.js';
-import { resolveViewSetup } from '../viewSetup.js';
-import { BoardViewClient, type BoardViewClientProps } from './BoardView.client.js';
 import {
-  type BoardPreferenceValue,
-  getBoardColumnState,
-  getBoardGroupBy,
-  resolveBoardGroupBy,
-  resolveBoardSort,
-} from './data.js';
+  groupByPath,
+  resolveGroupBy,
+  resolveGroupField,
+  resolveGroups,
+} from '../groups/resolve.js';
+import { getUseAsDone } from '../records/state.js';
+import { canTrash } from '../trashAccess.js';
+import { buildViewColumns } from '../viewColumns.js';
+import { resolveViewSetup } from '../viewSetup.js';
+import {
+  type BoardCardProps,
+  type BoardColumnHeaderProps,
+  BoardViewClient,
+} from './BoardView.client.js';
+import { type BoardPreferenceValue, getBoardColumnState, resolveBoardSort } from './data.js';
 import { getInlineAdd } from './inlineAdd.js';
 
 export async function BoardView(input: AdminViewServerProps) {
@@ -33,13 +37,10 @@ export async function BoardView(input: AdminViewServerProps) {
     props;
 
   if (!collectionConfig || !collectionSlug) return null;
-  const { runtime, views } = await resolveCollectionViews(props);
-  const activeSlug = getActiveViewSlug(props) ?? runtime[0]?.slug;
-  const board = runtime.find(
-    ({ slug }) => slug === activeSlug && views.some((item) => item.slug === slug),
-  );
+  const active = await findActiveView(props, 'board');
+  if (!active) return props.server.notFound();
 
-  if (!board || board.type !== 'board') return props.server.notFound();
+  const { view: board, views } = active;
   const orderField = views.find(({ slug }) => slug === board.slug)?.orderField;
   if (!orderField) return props.server.notFound();
   const setup = await resolveViewSetup({
@@ -49,67 +50,34 @@ export async function BoardView(input: AdminViewServerProps) {
     viewSlug: board.slug,
   });
 
-  const query = setup.query as { columns?: unknown; groupBy?: unknown; sort?: unknown };
-  const hasQueryGroupBy = Object.prototype.hasOwnProperty.call(query, 'groupBy');
-  const queryGroupBy = typeof query.groupBy === 'string' ? query.groupBy : undefined;
+  const query = setup.query as { sort?: unknown };
   const querySort =
     typeof query.sort === 'string' ||
     (Array.isArray(query.sort) && query.sort.every((value) => typeof value === 'string'))
       ? query.sort
       : undefined;
 
-  const queryColumns =
-    typeof query.columns === 'string' || Array.isArray(query.columns)
-      ? (query.columns as ViewColumnsSource)
-      : undefined;
-
   const preferenceValue = setup.preference as BoardPreferenceValue | undefined;
 
-  const selectedGroupBy = resolveBoardGroupBy({
+  const selectedGroupBy = resolveGroupBy({
     configuredGroupBy: board.groupBy,
-    hasQueryGroupBy,
-    queryGroupBy,
+    query: setup.query,
   });
 
   const selectedSort = resolveBoardSort({
     defaultSort: board.defaultSort,
     orderField,
     querySort,
-    viewSlug: board.slug,
   });
 
-  const groupBy = getBoardGroupBy(selectedGroupBy);
+  const groupBy = groupByPath(selectedGroupBy);
   const permissions = initPageResult.permissions.collections?.[collectionSlug];
-  const clientCollectionConfig = clientConfig.collections.find(
-    ({ slug }) => slug === collectionSlug,
-  );
-
-  const columnPreferences = resolveViewColumnPreferences({
-    defaultFields: board.defaultFields,
-    queryColumns,
-    useAsTitle: collectionConfig.admin.useAsTitle,
-  });
-
-  const cardColumns = getColumns({
+  const { columns: cardColumns, columnState } = buildViewColumns({
     clientConfig,
-    collectionConfig: clientCollectionConfig,
-    collectionSlug,
-    columns: columnPreferences,
-    i18n: initPageResult.req.i18n,
-    permissions: initPageResult.permissions,
-  });
-
-  const { columnState } = renderTable({
-    clientCollectionConfig,
     collectionConfig,
-    columns: cardColumns,
-    enableRowSelections: false,
-    fieldPermissions: permissions?.fields,
-    i18n: initPageResult.req.i18n,
-    orderableFieldName: '',
-    payload,
-    req: initPageResult.req,
-    useAsTitle: collectionConfig.admin.useAsTitle,
+    defaultFields: board.defaultFields,
+    initPageResult,
+    query: setup.query,
   });
 
   const { queryByGroup: _queryByGroup, ...restQuery } = setup.query;
@@ -138,8 +106,7 @@ export async function BoardView(input: AdminViewServerProps) {
     );
   }
 
-  const useAsDone = (collectionConfig.admin.custom?.frogbot as { useAsDone?: string } | undefined)
-    ?.useAsDone;
+  const useAsDone = getUseAsDone(collectionConfig);
 
   const groupField = resolveGroupField(collectionConfig.fields, groupBy);
   if (!groupField) return props.server.notFound();
@@ -151,7 +118,13 @@ export async function BoardView(input: AdminViewServerProps) {
   });
 
   const thumbnail = resolveCardThumbnail({ collectionConfig, view: board });
-  const trashable = await canTrash({ collectionSlug, req: initPageResult.req });
+
+  const { mode: deleteMode } = deleteAccess({
+    hasDeletePermission: permissions?.delete,
+    hasTrashPermission: await canTrash({ collectionSlug, req: initPageResult.req }),
+    trash: collectionConfig.trash,
+  });
+
   const colorField = board.color
     ? getFieldByPath({ fields: collectionConfig.flattenedFields, path: board.color })?.field
     : undefined;
@@ -188,6 +161,7 @@ export async function BoardView(input: AdminViewServerProps) {
             : [],
         )}
         columns={columns}
+        deleteMode={deleteMode}
         filter={board.filter}
         groupBy={groupBy}
         limit={board.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT}
@@ -202,8 +176,6 @@ export async function BoardView(input: AdminViewServerProps) {
         thumbnail={thumbnail}
         viewSlug={board.slug}
         canCreate={Boolean(permissions?.create)}
-        canDelete={Boolean(permissions?.delete)}
-        canTrash={trashable}
         canToggleDone={Boolean(
           permissions?.update && useAsDone && canUpdateField(permissions.fields, useAsDone),
         )}
@@ -212,14 +184,8 @@ export async function BoardView(input: AdminViewServerProps) {
           ...(board.inlineAdd === false ? { inline: false } : {}),
         }}
         canUpdate={Boolean(permissions?.update && canUpdateField(permissions.fields, groupBy))}
-        Card={resolve<
-          NonNullable<BoardViewClientProps['Card']> extends ComponentType<infer P> ? P : never
-        >(board.components?.Card)}
-        ColumnHeader={resolve<
-          NonNullable<BoardViewClientProps['ColumnHeader']> extends ComponentType<infer P>
-            ? P
-            : never
-        >(board.components?.ColumnHeader)}
+        Card={resolve<BoardCardProps>(board.components?.Card)}
+        ColumnHeader={resolve<BoardColumnHeaderProps>(board.components?.ColumnHeader)}
       />
     </CollectionViewShell>
   );

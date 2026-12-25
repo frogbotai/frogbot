@@ -6,15 +6,15 @@ import { Button, useSidePanelLayer } from '@frogbotai/ui';
 import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
 import { useEffect, useRef, useState } from 'react';
 
-type Slide = { title: string; body: string; notes?: string };
+import type { SlidesContent } from './kind';
 
-type Deck = { slides: Slide[] };
+type Slide = SlidesContent['slides'][number];
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function toDeck(content: unknown): Deck {
+function toDeck(content: unknown): SlidesContent {
   const slides = (content as { slides?: unknown } | undefined)?.slides;
 
   if (!Array.isArray(slides)) return { slides: [] };
@@ -30,11 +30,12 @@ function toDeck(content: unknown): Deck {
 
 export function SlidesPanel({
   content,
+  readOnly,
   setActions,
   setContent,
   setPanelContext,
   streaming,
-}: ArtifactViewProps<Deck>) {
+}: ArtifactViewProps<SlidesContent>) {
   const deck = toDeck(content);
   const count = deck.slides.length;
   const [picked, setPicked] = useState(0);
@@ -42,7 +43,6 @@ export function SlidesPanel({
   const stage = useRef<HTMLDivElement>(null);
   const index = Math.min(picked, Math.max(count - 1, 0));
   const current = deck.slides[index];
-  const readOnly = streaming;
 
   useEffect(() => {
     setActions([{ label: 'Present', onSelect: () => setPresenting(true) }]);
@@ -167,52 +167,63 @@ export function SlidesPanel({
       </ol>
       <div className="slides__stage">
         {face}
-        <label>
-          Title
-          <input
-            readOnly={readOnly}
-            value={current.title}
-            onChange={(event) => update({ title: event.target.value })}
-          />
-        </label>
-        <label>
-          Points, one per line
-          <textarea
-            readOnly={readOnly}
-            rows={5}
-            value={current.body}
-            onChange={(event) => update({ body: event.target.value })}
-          />
-        </label>
-        <label>
-          Notes
-          <textarea
-            readOnly={readOnly}
-            rows={3}
-            value={current.notes ?? ''}
-            onChange={(event) => update({ notes: event.target.value })}
-          />
-        </label>
-        <div className="slides__tools">
-          <Button
-            disabled={readOnly}
-            onClick={add}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            Add slide
-          </Button>
-          <Button
-            disabled={readOnly || count < 2}
-            onClick={remove}
-            size="sm"
-            type="button"
-            variant="ghost"
-          >
-            Delete slide
-          </Button>
-        </div>
+        {readOnly ? (
+          current.notes && (
+            <dl className="slides__notes">
+              <dt>Notes</dt>
+              <dd>{current.notes}</dd>
+            </dl>
+          )
+        ) : (
+          <>
+            <label>
+              Title
+              <input
+                readOnly={streaming}
+                value={current.title}
+                onChange={(event) => update({ title: event.target.value })}
+              />
+            </label>
+            <label>
+              Points, one per line
+              <textarea
+                readOnly={streaming}
+                rows={5}
+                value={current.body}
+                onChange={(event) => update({ body: event.target.value })}
+              />
+            </label>
+            <label>
+              Notes
+              <textarea
+                readOnly={streaming}
+                rows={3}
+                value={current.notes ?? ''}
+                onChange={(event) => update({ notes: event.target.value })}
+              />
+            </label>
+            <div className="slides__tools">
+              <Button
+                disabled={streaming}
+                onClick={add}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Add slide
+              </Button>
+              <Button
+                disabled={streaming || count < 2}
+                onClick={remove}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                Delete slide
+              </Button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

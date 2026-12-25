@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { databaseMemory } from 'frogbot/memory';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -17,7 +17,7 @@ type MemoryDatabase = {
 
 describe(`memory forget at scale [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
   const harness = createMemoryHarness({ memory: () => databaseMemory({ maxPerScope: 100_000 }) });
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   const countMemories = async () =>
     (await frogbot.count({ collection: SLUG, overrideAccess: true })).totalDocs;

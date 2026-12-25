@@ -8,9 +8,6 @@ import { DAY_BAR_HEIGHT, DAY_ROW_PITCH, type WeekBar } from './core/layout/allDa
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
 import type { CalendarResizeEdge } from './useCalendar.js';
 
-const BAR: CalendarEventLayout = { variant: 'bar' };
-const LINE: CalendarEventLayout = { variant: 'line' };
-
 /** The px offset of a week-row column, as CSS, with a 2 px gutter on each side of a bar. */
 export function columnLeft(col: number, days: number): string {
   return `calc(${(col / days) * 100}% + 2px)`;
@@ -47,7 +44,7 @@ export function CalendarBars<T extends CalendarEvent>({
   isBar: (event: T) => boolean;
   /** Whether the event is over: its bars are dimmed. */
   isPast: (event: T) => boolean;
-  /** Gives multi-day bars with an end a handle on each unclipped end (128). */
+  /** Gives multi-day bars with an end a handle on each unclipped end. */
   onResizeStart?: (event: T, edge: CalendarResizeEdge, press: PointerEvent) => void;
   renderEvent: (event: T, layout?: CalendarEventLayout) => ReactNode;
   selectedId?: string | null;
@@ -84,7 +81,7 @@ export function CalendarBars<T extends CalendarEvent>({
         event={event}
         hidden={activeId === event.id}
         key={`${event.id}:${bar.startCol}`}
-        layout={isBar(event) ? BAR : LINE}
+        layout={{ variant: isBar(event) ? 'bar' : 'line' }}
         onResizeStart={resizable ? (edge, press) => onResizeStart(event, edge, press) : undefined}
         past={isPast(event)}
         renderEvent={renderEvent}

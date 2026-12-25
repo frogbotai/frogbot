@@ -71,6 +71,7 @@ Another way to look at a collection's records is another view of that collection
 - Add it as an entry in the collection's `admin.views`: a built-in `board`, `gallery`, `calendar` or `timeline` when one fits, otherwise `type: 'custom'` with a `component`. It then gets a tab beside the others, the same toolbar, empty state and record panel, and each person's search, filters and sort are kept per view.
 - Never a separate admin page reached by a link such as "Open board view". People can't find it from the collection, and it has no way back.
 - Use a built-in view or component before writing one. A custom view draws only what is new (a chart, a map, a seating plan); the tabs, toolbar and record panel around it stay FrogBot's.
+- A custom view that moves records saves each move with `useMoveRecord` from `@frogbotai/ui/admin`, which saves the change and offers the same Undo toast as the board, calendar and timeline.
 - One primary action per screen. Buttons are as wide as their label, and controls side by side are the same height.
 - A custom view handles its own empty, loading and error states, using `EmptyState` and the theme's status colours.
 - Every visible control does something the person asked for. Don't add a button, toggle or count "in case".

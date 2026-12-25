@@ -1,4 +1,6 @@
 import type { Endpoint } from '../endpoints/types.js';
+import type { FrogBotRequest } from '../types/request.js';
+import { readJSONObject } from '../utilities/request.js';
 import { searchInvalid } from './errors.js';
 import type { SearchManyOptions, SearchOptions } from './types.js';
 
@@ -28,21 +30,8 @@ const searchManyBodyKeys = new Set<string>([
   'query',
 ] satisfies (keyof SearchManyBody)[]);
 
-async function readBody<T>(
-  json: (() => Promise<unknown>) | undefined,
-  keys: ReadonlySet<string>,
-): Promise<T> {
-  let body: unknown;
-
-  try {
-    body = await json?.();
-  } catch {
-    throw searchInvalid('Search requires a JSON request body.');
-  }
-
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw searchInvalid('Search requires a JSON object request body.');
-  }
+async function readBody<T>(req: FrogBotRequest, keys: ReadonlySet<string>): Promise<T> {
+  const body = await readJSONObject(req);
 
   for (const key of Object.keys(body)) {
     if (!keys.has(key)) {
@@ -59,7 +48,7 @@ export function buildSearchEndpoints({ collection }: { collection: string }): En
       method: 'post',
       path: '/search',
       handler: async (req) => {
-        const body = await readBody<SearchBody>(req.json?.bind(req), searchBodyKeys);
+        const body = await readBody<SearchBody>(req, searchBodyKeys);
 
         const result = await req.frogbot.search({
           ...body,
@@ -79,7 +68,7 @@ export function buildSearchManyEndpoint(): Endpoint {
     method: 'post',
     path: '/frogbot/search',
     handler: async (req) => {
-      const body = await readBody<SearchManyBody>(req.json?.bind(req), searchManyBodyKeys);
+      const body = await readBody<SearchManyBody>(req, searchManyBodyKeys);
 
       const result = await req.frogbot.searchMany({ ...body, overrideAccess: false, req });
 

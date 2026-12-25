@@ -9,21 +9,18 @@ import {
   UnpublishMany,
   useAuth,
   useListQuery,
-  useRouteCache,
-  useRouter,
   useSearchParams,
   useSelection,
   useTranslation,
 } from '@payloadcms/ui';
 import type { ClientCollectionConfig, ViewTypes, Where } from 'payload';
 import { combineWhereConstraints } from 'payload/shared';
-import * as qs from 'qs-esm';
 import { Fragment, useCallback, useMemo } from 'react';
 
 import { DeleteMany, type DeleteManyResult } from './DeleteMany.client.js';
-import { keepFailedSelected } from './keepFailedSelected.js';
 import { ListSelectionBar, ListSelectionButton } from './ListSelectionBar.js';
 import { RestoreMany } from './RestoreMany.client.js';
+import { useAfterBulkAction } from './useAfterBulkAction.js';
 
 /** Props for {@link ListSelection}, the same as Payload's. */
 export type ListSelectionProps = {
@@ -61,9 +58,8 @@ export function ListSelection({
   const { t } = useTranslation();
   const { permissions } = useAuth();
   const { baseFilter, query } = useListQuery();
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const { clearRouteCache } = useRouteCache();
+  const afterBulkAction = useAfterBulkAction();
 
   const onActionSuccess = useCallback(() => toggleAll(), [toggleAll]);
   const bulkActionWhere = useMemo(() => {
@@ -91,24 +87,11 @@ export function ListSelection({
 
   const afterDelete = (result: DeleteManyResult) => {
     const outcomes = Object.values(result);
-    const settled = keepFailedSelected({
-      selection,
+
+    afterBulkAction({
       changedIDs: outcomes.flatMap((outcome) => outcome.ids),
       failed: outcomes.some((outcome) => outcome.failed),
     });
-
-    if (settled === 'unchanged') return;
-
-    const params = parseSearchParams(new URLSearchParams(window.location.search));
-
-    void router.replace(
-      qs.stringify(
-        settled === 'kept' ? params : { ...params, page: selectingAll ? '1' : undefined },
-        { addQueryPrefix: true },
-      ),
-    );
-
-    clearRouteCache();
   };
 
   return (

@@ -1,18 +1,19 @@
 import type { SanitizedDocumentPermissions } from 'payload';
 
+import { toDriveEntry } from '../entry.js';
 import type {
   DriveBrowseResult,
   DriveClientConfig,
   DriveEntry,
   DriveItem,
   DriveLevel,
-  DriveMovePreview,
   DriveSharing,
+  DriveSort,
   DriveTypeFilter,
   DriveView,
 } from '../types.js';
 import { mayUpdate } from './drive-access.js';
-import { isJson, type Json, person, sharedWith, toEntry } from './drive-entry.js';
+import { isJson, type Json, person, sharedWith } from './drive-entry.js';
 
 /** What the Drive page lists: a folder (the root when `folder` is unset), a view, a type filter, or a search. */
 export type DriveLocation = {
@@ -20,7 +21,7 @@ export type DriveLocation = {
   view?: DriveView;
   type?: DriveTypeFilter;
   q?: string;
-  sort?: 'name' | '-name' | 'updatedAt' | '-updatedAt';
+  sort?: DriveSort;
 };
 
 /** A person Drive can share with, labelled by their name or email, or "Unknown" once deleted. */
@@ -96,8 +97,6 @@ export type DriveAdapter = {
     id: string | number,
     input: { content: unknown; revision: number },
   ) => Promise<{ revision: number; content: unknown }>;
-  /** Files an existing chat artifact into a Drive folder in place. */
-  fileArtifact?: (id: string | number, folder: string | null) => Promise<DriveEntry>;
   upload: (
     file: File,
     parent: string | undefined,
@@ -105,7 +104,6 @@ export type DriveAdapter = {
   ) => Promise<DriveUploaded>;
   rename: (item: DriveItem, name: string) => Promise<void>;
   move: (items: DriveItem[], to: string | null) => Promise<void>;
-  movePreview: (items: DriveItem[], to: string | null) => Promise<DriveMovePreview>;
   trash: (items: DriveItem[]) => Promise<void>;
   remove: (items: DriveItem[]) => Promise<void>;
   restore: (items: DriveItem[]) => Promise<void>;
@@ -255,7 +253,7 @@ export function createRestDriveAdapter({
 
       const owner = isJson(found.owner) ? found.owner : undefined;
       const ownerLabel = owner ? (owner.name ?? owner.email) : undefined;
-      const entry = toEntry(item.kind, found, folderField);
+      const entry = toDriveEntry(item.kind, found, folderField);
       const inherited: DriveInheritedSharing[] = [];
       const seen = new Set<string>(item.kind === 'folder' ? [String(item.id)] : []);
       let parent = entry.parent;
@@ -279,7 +277,7 @@ export function createRestDriveAdapter({
 
         if (!above) break;
 
-        const folder = toEntry('folder', above, folderField);
+        const folder = toDriveEntry('folder', above, folderField);
         const sharing = sharedWith(above);
         const folderOwner = person(above.owner);
 
@@ -339,7 +337,7 @@ export function createRestDriveAdapter({
         ...(parent ? { [folderField]: parent } : {}),
       });
 
-      return toEntry('folder', created, folderField);
+      return toDriveEntry('folder', created, folderField);
     },
     createArtifact: async ({ kind, title, folder }) => {
       const { entry } = await post<{ entry: DriveEntry }>('/drive/artifacts', {
@@ -363,14 +361,6 @@ export function createRestDriveAdapter({
         revision: typeof updated.revision === 'number' ? updated.revision : revision + 1,
         content: updated.content,
       };
-    },
-    fileArtifact: async (id, folder) => {
-      const { entry } = await post<{ entry: DriveEntry }>('/drive/artifacts/file', {
-        id,
-        folder,
-      });
-
-      return entry;
     },
     upload: async (file, parent, onProgress) => {
       const { folderField } = await config();
@@ -407,7 +397,7 @@ export function createRestDriveAdapter({
       const duplicate = isJson(created.duplicateOf) ? created.duplicateOf : undefined;
 
       return {
-        entry: toEntry('file', created, folderField),
+        entry: toDriveEntry('file', created, folderField),
         ...(duplicate
           ? {
               duplicateOf: {
@@ -424,7 +414,6 @@ export function createRestDriveAdapter({
     move: async (items, to) => {
       await post('/drive/move', { items, to });
     },
-    movePreview: (items, to) => post<DriveMovePreview>('/drive/move-preview', { items, to }),
     trash: async (items) => {
       await post('/drive/purge', { items, mode: 'trash' });
     },

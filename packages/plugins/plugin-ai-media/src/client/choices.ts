@@ -10,6 +10,25 @@ export type Item = Pick<MediaFile, 'collection' | 'id' | 'alt' | 'pointer'>;
 /** A `choose_media` call waiting for the person: what it offers, and how to answer it. */
 export type Choice = { items: readonly Item[]; choose: (item: Item) => Promise<void> };
 
+export function isItem(value: unknown): value is Item {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<Item>;
+
+  return (
+    typeof item.collection === 'string' &&
+    (typeof item.id === 'string' || typeof item.id === 'number')
+  );
+}
+
+/** The files a `choose_media` call or a media gallery lists, without anything that isn't one. */
+export function itemsOf(value: unknown): Item[] {
+  const items = (value as { items?: unknown } | undefined)?.items;
+
+  return Array.isArray(items)
+    ? items.filter(isItem).map((item) => ({ ...item, alt: item.alt ?? '' }))
+    : [];
+}
+
 const waiting = new Map<string, Choice>();
 const listeners = new Set<() => void>();
 let snapshot: readonly Choice[] = [];

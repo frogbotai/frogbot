@@ -5,7 +5,6 @@ import {
   PageControls,
   SelectionProvider,
   TableColumnsProvider,
-  useAuth,
   useConfig,
   useListDrawerContext,
   useListQuery,
@@ -17,19 +16,17 @@ import {
 import type { ListViewClientProps } from 'payload';
 import { type ReactNode, useEffect, useRef } from 'react';
 
-import type { ViewTab } from '../../elements/ViewTabs/index.client.js';
-import { aiBulkMenuFields } from '../../fields/AI/bulk.js';
-import { AIFieldListMenuItem } from '../../fields/AI/ListMenuItem.client.js';
+import { useDelayedFlag } from '../../../hooks/use-delayed-flag.js';
+import { useAIListMenuItems } from '../../fields/AI/ListMenuItem.client.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
-import type { ViewDefaults } from '../controls/toolbarState.js';
 import { deleteAccess } from '../deleteAccess.js';
+import type { FrameSlots } from '../frame.js';
 import { useNotify } from '../notify.js';
-import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel, useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
 import { getViewPreferenceKey } from '../preferences.js';
 import { useLiveRefresh } from '../records/useLiveRefresh.js';
 import { useRecordChanges } from '../records/useRecordChanges.js';
-import { useDelayedFlag } from '../records/useViewRecords.js';
 import { ResetViewButton, useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
 import { ViewEmpty, ViewError, ViewProgress } from '../states/ViewStates.js';
@@ -53,33 +50,20 @@ import { ListSummary, type ListSummaryProps } from './summary/ListSummary.client
 /** The footer totals' setup, resolved on the server for the collection's list view. */
 export type ListFrameSummary = Omit<ListSummaryProps, 'collectionSlug' | 'containerRef'>;
 
-export type ListFrameClientProps = {
+export type ListFrameClientProps = FrameSlots & {
   /** Whether the person's stored setup differs from the view's config, from the server. */
   adjusted?: boolean;
-  AfterList?: ReactNode;
-  AfterListTable?: ReactNode;
-  BeforeList?: ReactNode;
-  BeforeListTable?: ReactNode;
-  /**
-   * The view's own `NoResults`, which replaces FrogBot's empty state. A collection with its own
-   * `CreateButton` also keeps Payload's empty state when it has no records, so it offers that button.
-   */
-  CustomNoResults?: ReactNode;
-  /** The collection's own `CreateButton`, in place of the create button named for the record. */
-  CreateButton?: ReactNode;
-  /** The create button's label, `New task`. */
-  createLabel: string;
-  Description?: ReactNode;
   /** The rows whose done field this person can update, when that depends on the record. */
   doneEditable?: string[];
   /** The done records among the rows, found on the server from `admin.useAsDone`. */
   doneIds?: string[];
   /** The label of a saved filter's field that no longer applies and was cleared. */
   droppedFilter?: string;
-  /** Why the collection list is empty, when it is; the trash keeps Payload's empty state. */
+  /**
+   * Why the collection list is empty, when it is; the trash keeps Payload's empty state. So does a
+   * collection with its own `CreateButton` when it has no records, so it offers that button.
+   */
   empty?: ListEmpty;
-  /** Whether the collection publishes record changes, so the list follows them live. */
-  live?: boolean;
   /** The collection list's column widths and row height; absent in the trash. */
   grid?: ListGridSettings;
   /** Each row's own values for the editable columns, by row id and path. */
@@ -88,7 +72,6 @@ export type ListFrameClientProps = {
   editableCells?: Record<string, string[]>;
   /** The columns this person can edit in place, from the list view's `editable`. */
   editableColumns?: string[];
-  hasCreateButton: boolean;
   /** The ungrouped list's "+ Add" row; groups get theirs from the server-rendered table. */
   inlineAdd?: InlineAddSetup;
   isEmpty: boolean;
@@ -97,19 +80,11 @@ export type ListFrameClientProps = {
   listProps: ListViewClientProps;
   /** Set when the list's query failed: what the error block says under its title. */
   loadError?: string;
-  newDocumentURL: string;
-  NoResults: ReactNode;
   /** False when a grouped list shows every group on one page, hiding the group page controls. */
   pagedGroups?: boolean;
   /** Each row's option color by record id, from the view's `color`. */
   rowColors?: Record<string, string>;
   summary?: ListFrameSummary;
-  tabs: ViewTab[];
-  Toolbar?: ReactNode[];
-  /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
-  viewDefaults?: ViewDefaults;
-  /** The list view's own actions and Reset to default, in the menu on its tab. */
-  viewMenuItems?: ReactNode[];
   viewSlug?: string;
 };
 
@@ -125,14 +100,14 @@ export function ListFrameClient({ listProps, ...frame }: ListFrameClientProps) {
   return <ListFrameInner {...frame} listProps={listProps} />;
 }
 
-function RefreshOnChanges({ collectionSlug, live }: { collectionSlug: string; live?: boolean }) {
+function RefreshOnChanges({ collectionSlug }: { collectionSlug: string }) {
   const refresh = useLiveRefresh();
 
   useRecordPanelEvents((event) => {
     if (event.type !== 'closed') refresh();
   });
 
-  useRecordChanges({ collections: live ? [collectionSlug] : [], onChange: refresh });
+  useRecordChanges({ collections: [collectionSlug], onChange: refresh });
 
   return null;
 }
@@ -237,7 +212,6 @@ function ListFrameInner({
   editableColumns,
   inlineAdd,
   listProps,
-  live,
   loadError,
   pagedGroups,
   rowColors,
@@ -249,7 +223,6 @@ function ListFrameInner({
     listProps;
 
   const { getEntityConfig } = useConfig();
-  const { permissions } = useAuth();
   const { i18n } = useTranslation();
   const { data, isGroupingBy } = useListQuery();
 
@@ -281,12 +254,7 @@ function ListFrameInner({
     viewType !== 'trash' &&
     Boolean(upload && upload.bulkUpload && !upload.hideFileInputOnCreate);
 
-  const aiFields = aiBulkMenuFields({
-    canUpdate: Boolean(permissions?.collections?.[collectionSlug]?.update),
-    fields: collectionConfig.fields,
-    isInDrawer: false,
-    viewType,
-  });
+  const aiItems = useAIListMenuItems({ collectionSlug, viewType });
 
   const selection = (
     <BulkSelection
@@ -362,16 +330,7 @@ function ListFrameInner({
               ? [<BulkUploadButton collectionSlug={collectionSlug} key="bulk" />]
               : undefined
           }
-          listMenuItems={[
-            ...(frame.listMenuItems ?? []),
-            ...aiFields.map((field) => (
-              <AIFieldListMenuItem
-                collectionSlug={collectionSlug}
-                field={field}
-                key={`ai-bulk-${field.name}`}
-              />
-            )),
-          ]}
+          listMenuItems={[...(frame.listMenuItems ?? []), ...aiItems]}
           Toolbar={
             grid
               ? [
@@ -390,7 +349,7 @@ function ListFrameInner({
           type="list"
           viewType={viewType}
         >
-          <RefreshOnChanges collectionSlug={collectionSlug} live={live} />
+          <RefreshOnChanges collectionSlug={collectionSlug} />
           <ViewProgress active={pending} />
           {isGroupingBy ? null : <SelectionAnnouncer />}
           <RecordRows

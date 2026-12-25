@@ -12,7 +12,7 @@ pnpm add @frogbotai/plugin-mcp @frogbotai/plugin-api-keys
 
 ## Configure
 
-Configure both plugins in `frogbot.config.ts`, in any order. `mcpPlugin()` needs `apiKeysPlugin()` and fails at startup without it. It runs with `order: 10`.
+Configure both plugins in `frogbot.config.ts`, in any order. Without `apiKeysPlugin()`, the app logs one warning at startup and clients sign in only through the app's own auth strategies. `mcpPlugin()` runs with `order: 10`.
 
 ```ts
 import { sqliteAdapter } from '@frogbotai/db-sqlite';

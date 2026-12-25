@@ -58,13 +58,14 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/PanelConfig.client.js'
   usePanelLayout: () => ({ collectionConfig: entity('tasks'), properties: [] }),
 }));
 
-const {
-  formatRecordParam,
-  parseRecordParam,
-  RecordPanelProvider,
-  RecordPanelRecordScope,
-  useRecordPanel,
-} = await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js');
+const { RecordPanelProvider } =
+  await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js');
+
+const { RecordPanelRecordScope, useRecordPanel } =
+  await import('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js');
+
+const { formatRecordParam, parseRecordParam } =
+  await import('../../../../../packages/ui/src/admin/views/panel/panelNavigation.js');
 
 const { RecordPanel } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanel.client.js');

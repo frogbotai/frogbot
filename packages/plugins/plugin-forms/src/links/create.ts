@@ -2,7 +2,7 @@ import { formatAdminURL, type FrogBot, type FrogBotRequest } from 'frogbot';
 import { isId } from 'frogbot/internal';
 import { Forbidden, NotFound, ValidationError } from 'payload';
 
-import { loadRuntime } from '../lookup.js';
+import { FORMS_SLUG, loadRuntime } from '../lookup.js';
 import type { CreatedFormLink, CreateFormLinkOptions, FormDocument } from '../types.js';
 import { asLinkCreate, canUpdateRecord, FORM_LINKS_SLUG } from './access.js';
 import { createLinkToken, hashLinkToken, linkLifetime } from './token.js';
@@ -17,7 +17,7 @@ async function loadForm(
 ): Promise<FormDocument | undefined> {
   if (typeof form === 'string') {
     const { docs } = await req.frogbot.find({
-      collection: 'forms',
+      collection: FORMS_SLUG,
       where: { slug: { equals: form } },
       limit: 1,
       depth: 0,
@@ -33,7 +33,7 @@ async function loadForm(
 
   try {
     const doc = await req.frogbot.findByID({
-      collection: 'forms',
+      collection: FORMS_SLUG,
       id: form,
       depth: 0,
       disableErrors: true,

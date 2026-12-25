@@ -1,7 +1,6 @@
 import type { Where } from 'payload';
 
-import { setPath } from '../cells.js';
-import { mergePatch } from '../records/saveQueue.js';
+import { mergePaths, setPath } from '../cells.js';
 
 /** How a new record may take a value at a path; `undefined` when it can't, such as without create access. */
 export type WhereDefaultField = { hasMany: boolean } | undefined;
@@ -57,11 +56,11 @@ export function whereDefaults(
   where: undefined | Where,
   field: (path: string) => WhereDefaultField,
 ): Record<string, unknown> {
-  return collect(where, field).reduce<Record<string, unknown>>((data, [path, value]) => {
-    const target = field(path);
-
-    return mergePatch(data, setPath(path, target?.hasMany ? [value] : value));
-  }, {});
+  return mergePaths(
+    ...collect(where, field).map(([path, value]) =>
+      setPath(path, field(path)?.hasMany ? [value] : value),
+    ),
+  );
 }
 
 /**
@@ -80,7 +79,9 @@ export function newRecordData({
   title?: { path: string; value: string };
   where?: Where;
 }): Record<string, unknown> {
-  const data = mergePatch(whereDefaults(where, field), group ?? {});
-
-  return title ? mergePatch(data, setPath(title.path, title.value)) : data;
+  return mergePaths(
+    whereDefaults(where, field),
+    group ?? {},
+    title ? setPath(title.path, title.value) : {},
+  );
 }

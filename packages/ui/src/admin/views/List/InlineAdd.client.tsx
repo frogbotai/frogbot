@@ -3,46 +3,38 @@
 import './InlineAdd.css';
 
 import { getTranslation } from '@payloadcms/translations';
-import {
-  Form,
-  OperationProvider,
-  useConfig,
-  useForm,
-  useLocale,
-  useRouter,
-  useTranslation,
-} from '@payloadcms/ui';
-import type { ClientField, FormState } from 'payload';
+import { useConfig, useLocale, useTranslation } from '@payloadcms/ui';
 import {
   type KeyboardEvent,
+  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
   useRef,
   useState,
-  useTransition,
 } from 'react';
 import { createPortal } from 'react-dom';
 
 import { GlowSpinner } from '../../../components/glow-spinner.js';
 import { useChangeHold } from '../../../hooks/use-change-hold.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
-import { getPath, setPath } from '../cells.js';
+import { isEmptyValue } from '../../fields/kind.js';
+import { serverMessage } from '../../utilities/serverMessage.js';
+import { getPath, mergePaths, setPath } from '../cells.js';
 import type { DeleteAccess } from '../deleteAccess.js';
-import { sentence, type Translate } from '../notify.js';
-import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
+import { type InlineAddPick, InlineAddPicker } from '../inlineAdd/InlineAddPicker.client.js';
+import { sentence, useTranslate } from '../notify.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
-import { mergePatch } from '../records/saveQueue.js';
+import { useRefreshNow } from '../records/useLiveRefresh.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
-import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 import { headerAccessor } from './grid/grid.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
-import { InlineAddPicker } from './InlineAddPicker.client.js';
-import { useTableSlot } from './tableSlot.js';
+import { LIST_TABLE, useTableSlot } from './tableSlot.js';
+import { useRowsChange } from './useRowsChange.js';
 
 const baseClass = 'fb-list-add';
-
-const TABLE = '.table:not(.table--drag-preview) table';
 
 const LAYERS = '.fb-cell-popover, .react-datepicker, [role="dialog"], [data-sonner-toaster]';
 
@@ -61,74 +53,50 @@ function readColumns(table: HTMLTableElement, titlePath: string): Columns {
 function useTable(containerRef: RefObject<HTMLElement | null>, titlePath: string) {
   const [target, setTarget] = useState<{ columns: Columns; table: HTMLTableElement } | null>(null);
 
-  useEffect(() => {
-    const container = containerRef.current;
+  useRowsChange(
+    containerRef,
+    useCallback(
+      (container) => {
+        const table = container.querySelector<HTMLTableElement>(`${LIST_TABLE} table`);
 
-    if (!container) return;
+        setTarget((current) => {
+          if (!table) return null;
 
-    const update = () => {
-      const table = container.querySelector<HTMLTableElement>(TABLE);
+          const columns = readColumns(table, titlePath);
 
-      setTarget((current) => {
-        if (!table) return null;
-
-        const columns = readColumns(table, titlePath);
-
-        return current?.table === table &&
-          current.columns.lead === columns.lead &&
-          current.columns.rest === columns.rest
-          ? current
-          : { columns, table };
-      });
-    };
-
-    update();
-
-    const observer = new MutationObserver(update);
-
-    observer.observe(container, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [containerRef, titlePath]);
+          return current?.table === table &&
+            current.columns.lead === columns.lead &&
+            current.columns.rest === columns.rest
+            ? current
+            : { columns, table };
+        });
+      },
+      [titlePath],
+    ),
+  );
 
   return target;
 }
 
-function pickerState(setup: InlineAddSetup): FormState {
-  return Object.fromEntries(
-    setup.pickers.map((path) => {
-      const value = getPath(setup.data, path) ?? null;
-
-      return [path, { initialValue: value, passesCondition: true, valid: true, value }];
-    }),
-  );
-}
-
 function AddInput({
-  fields,
+  children,
   focus,
-  invalid,
   label,
   onClose,
   onSubmit,
   onTitle,
   rowRef,
-  setup,
   title,
 }: {
-  fields: Record<string, ClientField>;
+  children: ReactNode;
   focus: RefObject<boolean>;
-  invalid: boolean;
   label: string;
   onClose: () => void;
-  onSubmit: (title: string, picks: Record<string, unknown>) => boolean;
+  onSubmit: (title: string) => boolean;
   onTitle: (title: string) => void;
   rowRef: RefObject<HTMLTableRowElement | null>;
-  setup: InlineAddSetup;
   title: string;
 }) {
-  const { getData } = useForm();
-  const setTitle = onTitle;
   const input = useRef<HTMLInputElement>(null);
   const titleRef = useRef(title);
 
@@ -141,27 +109,18 @@ function AddInput({
     input.current?.scrollIntoView({ block: 'nearest' });
   }, [focus]);
 
-  const picks = useCallback(
-    () =>
-      setup.pickers.reduce<Record<string, unknown>>(
-        (data, path) => mergePatch(data, setPath(path, getPath(getData(), path) ?? null)),
-        {},
-      ),
-    [getData, setup.pickers],
-  );
-
   const submit = useCallback(() => {
     const value = titleRef.current.trim();
 
     if (!value) return false;
-    if (!onSubmit(value, picks())) return false;
+    if (!onSubmit(value)) return false;
 
-    setTitle('');
+    onTitle('');
     focus.current = true;
     input.current?.focus();
 
     return true;
-  }, [focus, onSubmit, picks, setTitle]);
+  }, [focus, onSubmit, onTitle]);
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -197,17 +156,13 @@ function AddInput({
       <input
         aria-label={`New ${label} title`}
         className={`${baseClass}__input`}
-        onChange={(event) => setTitle(event.target.value)}
+        onChange={(event) => onTitle(event.target.value)}
         onKeyDown={onKeyDown}
         placeholder={`New ${label}`}
         ref={input}
         value={title}
       />
-      {setup.pickers.map((path) =>
-        fields[path] ? (
-          <InlineAddPicker field={fields[path]} invalid={invalid} key={path} path={path} />
-        ) : null,
-      )}
+      {children}
     </div>
   );
 }
@@ -244,9 +199,8 @@ export function InlineAddRows({
 }) {
   const { config, getEntityConfig } = useConfig();
   const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const locale = useLocale();
-  const router = useRouter();
   const panel = useRecordPanel();
   const undo = useUndoableChange();
   const labels = useRecordLabels();
@@ -257,23 +211,15 @@ export function InlineAddRows({
   useChangeHold(title !== '');
   const focus = useRef(!autoOpen);
   const [invalid, setInvalid] = useState(false);
+  const [picks, setPicks] = useState<Record<string, InlineAddPick>>({});
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [refreshing, startRefresh] = useTransition();
+  const [refreshing, refreshNow] = useRefreshNow();
   const queue = useRef<Promise<void>>(Promise.resolve());
   const nextId = useRef(0);
-  const seen = useRef(false);
   const rowRef = useRef<HTMLTableRowElement>(null);
   const collection = getEntityConfig({ collectionSlug });
   const label = getTranslation(collection?.labels?.singular ?? collectionSlug, i18n).toLowerCase();
   const drafted = Boolean(collection?.versions?.drafts);
-
-  const fields = Object.fromEntries(
-    setup.pickers.flatMap((path) => {
-      const found = resolveFieldAtPath<ClientField>(collection?.fields ?? [], path)?.field;
-
-      return found ? [[path, found]] : [];
-    }),
-  );
 
   useEffect(() => {
     if (!openSignal) return;
@@ -282,15 +228,7 @@ export function InlineAddRows({
   }, [openSignal]);
 
   useEffect(() => {
-    if (refreshing) {
-      seen.current = true;
-
-      return;
-    }
-
-    if (!seen.current) return;
-    seen.current = false;
-    setDrafts((current) => current.filter((draft) => !draft.saved));
+    if (!refreshing) setDrafts((current) => current.filter((draft) => !draft.saved));
   }, [refreshing]);
 
   const patch = (id: number, value: Partial<Draft>) =>
@@ -315,18 +253,16 @@ export function InlineAddRows({
 
         const body = (await response.json().catch(() => ({}))) as {
           doc?: { id: number | string };
-          errors?: { message?: string }[];
-          message?: string;
         };
 
         if (!response.ok || !body.doc) {
-          throw new Error(body.errors?.[0]?.message ?? body.message ?? response.statusText);
+          throw new Error(serverMessage(body) ?? response.statusText);
         }
 
         const { id } = body.doc;
 
         patch(draft.id, { saved: true });
-        startRefresh(() => router.refresh());
+        refreshNow();
 
         if (!deleteMode) return;
 
@@ -335,7 +271,7 @@ export function InlineAddRows({
             undo.remove({
               collectionSlug,
               id,
-              onReverted: () => startRefresh(() => router.refresh()),
+              onReverted: refreshNow,
               trash: deleteMode === 'trash',
             }),
           ],
@@ -357,17 +293,27 @@ export function InlineAddRows({
     });
   };
 
-  const submit = (title: string, picks: Record<string, unknown>) => {
-    const data = mergePatch(mergePatch(setup.data, picks), setPath(setup.titlePath, title));
+  const close = () => {
+    setInvalid(false);
+    setOpen(autoOpen);
+    if (!autoOpen) setPicks({});
+  };
+
+  const submit = (title: string) => {
+    const data = mergePaths(
+      setup.data,
+      ...setup.pickers.map((path) => setPath(path, picks[path]?.value ?? null)),
+      setPath(setup.titlePath, title),
+    );
 
     if (setup.form) {
-      setOpen(autoOpen);
+      close();
       panel.create(data);
 
       return true;
     }
 
-    if (setup.pickers.some((path) => [null, undefined, ''].includes(getPath(data, path) as null))) {
+    if (setup.pickers.some((path) => isEmptyValue(picks[path]?.value))) {
       setInvalid(true);
       rowRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus();
 
@@ -375,6 +321,7 @@ export function InlineAddRows({
     }
 
     setInvalid(false);
+    setPicks({});
     nextId.current += 1;
 
     const draft: Draft = { data, id: nextId.current };
@@ -440,25 +387,30 @@ export function InlineAddRows({
         {lead}
         <td colSpan={columns.rest}>
           {open ? (
-            <OperationProvider operation="create">
-              <Form initialState={pickerState(setup)}>
-                <AddInput
-                  fields={fields}
-                  focus={focus}
-                  invalid={invalid}
-                  label={label}
-                  onClose={() => {
-                    setInvalid(false);
-                    setOpen(autoOpen);
-                  }}
-                  onSubmit={submit}
-                  onTitle={setTitle}
-                  rowRef={rowRef}
-                  setup={setup}
-                  title={title}
-                />
-              </Form>
-            </OperationProvider>
+            <AddInput
+              focus={focus}
+              label={label}
+              onClose={close}
+              onSubmit={submit}
+              onTitle={setTitle}
+              rowRef={rowRef}
+              title={title}
+            >
+              {setup.pickers.map((path) => {
+                const field = resolveFieldAtPath(collection?.fields ?? [], path)?.field;
+
+                return field ? (
+                  <InlineAddPicker
+                    field={field}
+                    invalid={invalid}
+                    key={path}
+                    onPick={(pick) => setPicks((current) => ({ ...current, [path]: pick }))}
+                    path={path}
+                    pick={picks[path]}
+                  />
+                ) : null;
+              })}
+            </AddInput>
           ) : (
             <button
               className={`${baseClass}__button fb-slide-right-1`}

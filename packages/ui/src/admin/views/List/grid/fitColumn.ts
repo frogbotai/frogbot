@@ -1,7 +1,7 @@
 import { RELATIONSHIP_LOAD_EVENT } from '../../../fields/RelationshipCell/index.client.js';
+import { LIST_TABLE } from '../tableSlot.js';
 import { columnSelector } from './grid.js';
 
-const tables = '.table:not(.table--drag-preview)';
 const shimmer = '.fb-relationship-cell__shimmer';
 
 function columnCells(grid: HTMLElement, accessor: string): HTMLTableCellElement[] {
@@ -10,7 +10,7 @@ function columnCells(grid: HTMLElement, accessor: string): HTMLTableCellElement[
   return Array.from(
     grid.querySelectorAll<HTMLTableCellElement>(
       ['thead th', 'tbody td', 'tfoot.fb-list-summary td']
-        .map((cell) => `${tables} ${cell}${match}`)
+        .map((cell) => `${LIST_TABLE} ${cell}${match}`)
         .join(','),
     ),
   );

@@ -1,3 +1,5 @@
+import { isRecord } from '../../../../lib/isRecord.js';
+
 /** What one bulk REST request changed, read from Payload's `{ docs, errors }` body or a FrogBot `Problem`. */
 export type BulkResult = {
   /** IDs of the records the server changed. */
@@ -29,10 +31,6 @@ export function readBulkResult(status: number, body: unknown): BulkResult {
   const failed = status >= 400 || errors.length > 0;
 
   return { changedIDs, failedIDs, failed, reasons: failed ? reasons : [] };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isID(value: unknown): value is ID {

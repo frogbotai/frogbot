@@ -10,6 +10,7 @@ import { withJobRun } from './run.js';
 import type { JobsConfig } from './types.js';
 import { sweepWaitpoints } from './waitpoints/operations.js';
 import type { WaitpointOptions } from './waitpoints/types.js';
+import { LAST_WAIT_DATE } from './waitpoints/waitFor.js';
 import { wrapWorkflow } from './waitpoints/workflow.js';
 
 export const WAITPOINT_SWEEP_TASK_SLUG = 'frogbot-sweep-waitpoints';
@@ -44,7 +45,9 @@ export function resolveJobsConfig(jobs: JobsConfig = {}): PayloadJobsConfig & {
   waitpoints: WaitpointOptions;
 } {
   if (jobs.tasks?.some(({ slug }) => slug === WAITPOINT_SWEEP_TASK_SLUG)) {
-    throw new Error(`FrogBot job task '${WAITPOINT_SWEEP_TASK_SLUG}' is reserved.`);
+    throw new Error(
+      `[frogbot] Job task slug '${WAITPOINT_SWEEP_TASK_SLUG}' is reserved for durable waits.`,
+    );
   }
 
   const waitpoints = {
@@ -64,9 +67,9 @@ export function resolveJobsConfig(jobs: JobsConfig = {}): PayloadJobsConfig & {
     throw new Error('FrogBot jobs.waitpoints.defaultExpiresIn must not exceed maxExpiresIn.');
   }
 
-  if (Date.now() + waitpoints.maxExpiresIn > Date.parse('9999-12-31T23:59:59.999Z')) {
+  if (Date.now() + waitpoints.maxExpiresIn > Date.parse(LAST_WAIT_DATE)) {
     throw new Error(
-      'FrogBot jobs.waitpoints.maxExpiresIn must keep expiry on or before 9999-12-31T23:59:59.999Z.',
+      `FrogBot jobs.waitpoints.maxExpiresIn must keep expiry on or before ${LAST_WAIT_DATE}.`,
     );
   }
 

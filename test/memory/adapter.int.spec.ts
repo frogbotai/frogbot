@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { databaseMemory, type MemoryAdapter, type MemoryTarget } from 'frogbot/memory';
 import { testMemoryAdapter } from 'frogbot/memory/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -21,7 +21,7 @@ async function duplicateKey(adapter: MemoryAdapter, target: MemoryTarget) {
 describe('testMemoryAdapter(databaseMemory())', () => {
   const adapter = databaseMemory();
   const harness = createMemoryHarness({ memory: () => adapter });
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     frogbot = await harness.boot();
@@ -48,7 +48,7 @@ describe.skipIf(database === 'mongodb')(
   () => {
     const adapter = databaseMemory({ embeddingModel, dimensions });
     const harness = createMemoryHarness({ memory: () => adapter });
-    let frogbot: FrogBotInstance;
+    let frogbot: FrogBot;
     let model: StubEmbeddingModel;
 
     beforeAll(async () => {

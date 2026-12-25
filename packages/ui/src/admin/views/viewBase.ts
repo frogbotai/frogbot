@@ -1,3 +1,5 @@
+import { isRecord } from '../../lib/isRecord.js';
+
 /**
  * The stored view keys that follow a key of the view's config. When the developer changes that
  * config key, a person's stored value for it is dropped, so the change reaches them; their other
@@ -22,10 +24,6 @@ export type ViewConfigValues = Partial<Record<ConfigKey, unknown>>;
 export type ConfigBase = Partial<Record<ConfigKey, string>>;
 
 type Stored = Record<string, unknown>;
-
-function isRecord(value: unknown): value is Stored {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 /** JSON with object keys sorted, so equal values always print the same. */
 export function stableJson(value: unknown): string {

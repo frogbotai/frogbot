@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
 import type { ToolApproval, ToolApprovalOption, ToolApprovalResult } from '../tools/approval.js';
-import type { AnyTool, ToolCtx, ToolSummaryCall } from '../tools/types.js';
+import type { AnyTool, ToolSummaryCall } from '../tools/types.js';
 import { memoryLine, stripHidden } from './line.js';
-import { type MemoryRun, memoryRun } from './run-context.js';
-import type { Memory, MemoryCallArgs } from './types.js';
+import { memoryRun } from './run-context.js';
+import type { Memory } from './types.js';
 
 export const MEMORY_TOOL_SLUGS = [
   'memory_search',
@@ -65,15 +65,6 @@ function isBlank(value: string | null | undefined): boolean {
   return typeof value === 'string' && value.trim() === '';
 }
 
-async function call<T>(
-  ctx: ToolCtx,
-  run: (args: { memory: MemoryRun; base: Omit<MemoryCallArgs, 'scope'> }) => Promise<T>,
-): Promise<T> {
-  const memory = await memoryRun(ctx);
-
-  return run({ memory, base: memory.callArgs });
-}
-
 /**
  * The memory tools an agent with `memory: true` gets. List them in an MCP server plugin's tools to
  * serve memory over MCP. They take a scope word, never a scope ID, and run as the run's user.
@@ -93,26 +84,23 @@ export const memoryTools: readonly AnyTool[] = [
       scope: scopeInput,
     }),
     approval: approvalFor('memory_search'),
-    execute: ({ query, scope }, ctx) =>
-      call(ctx, async ({ memory, base }) => {
-        if (scope !== undefined && !(await memory.mayRead(scope))) return READ_FORBIDDEN;
+    execute: async ({ query, scope }, ctx) => {
+      const memory = await memoryRun(ctx);
 
-        const scopes = scope === undefined ? await memory.available() : [scope];
-        const hits = (
-          await Promise.all(
-            scopes.map((word) =>
-              ctx.req.frogbot.memory.search({ ...base, scope: word, query, limit: SEARCH_LIMIT }),
-            ),
-          )
-        )
-          .flat()
-          .sort((a, b) => b.score - a.score)
-          .slice(0, SEARCH_LIMIT);
+      if (scope !== undefined && !(await memory.mayRead(scope))) return READ_FORBIDDEN;
 
-        return hits.length === 0
-          ? 'No memories found.'
-          : hits.map((hit) => line(hit.memory)).join('\n');
-      }),
+      const found = await memory.search({
+        query,
+        limit: SEARCH_LIMIT,
+        ...(scope === undefined ? {} : { scopes: [scope] }),
+      });
+
+      const hits = found.slice(0, SEARCH_LIMIT);
+
+      return hits.length === 0
+        ? 'No memories found.'
+        : hits.map((hit) => line(hit.memory)).join('\n');
+    },
   },
   {
     slug: 'memory_save',
@@ -128,27 +116,27 @@ export const memoryTools: readonly AnyTool[] = [
       pinned: z.boolean().optional().describe('Keep it in view in every chat'),
     }),
     approval: approvalFor('memory_save'),
-    execute: ({ key, pinned, scope, text }, ctx) =>
-      call(ctx, async ({ memory, base }) => {
-        const target = scope ?? memory.defaultScope();
-        const clean = { text: stripHidden(text), key: stripHidden(key) };
+    execute: async ({ key, pinned, scope, text }, ctx) => {
+      const memory = await memoryRun(ctx);
+      const target = scope ?? memory.defaultScope();
+      const clean = { text: stripHidden(text), key: stripHidden(key) };
 
-        if (isBlank(clean.text)) return `Memory not saved: the text ${EMPTY}`;
+      if (isBlank(clean.text)) return `Memory not saved: the text ${EMPTY}`;
 
-        if (isBlank(clean.key)) return `Memory not saved: the key ${EMPTY}`;
+      if (isBlank(clean.key)) return `Memory not saved: the key ${EMPTY}`;
 
-        if (!(await memory.mayWrite(target))) return FORBIDDEN;
+      if (!(await memory.mayWrite(target))) return FORBIDDEN;
 
-        const saved = await ctx.req.frogbot.memory.save({
-          ...base,
-          scope: target,
-          text: clean.text,
-          ...(clean.key === undefined ? {} : { key: clean.key }),
-          ...(pinned === undefined ? {} : { pinned }),
-        });
+      const saved = await ctx.req.frogbot.memory.save({
+        ...memory.callArgs,
+        scope: target,
+        text: clean.text,
+        ...(clean.key === undefined ? {} : { key: clean.key }),
+        ...(pinned === undefined ? {} : { pinned }),
+      });
 
-        return `Saved ${line(saved).slice(2)}`;
-      }),
+      return `Saved ${line(saved).slice(2)}`;
+    },
   },
   {
     slug: 'memory_update',
@@ -165,34 +153,34 @@ export const memoryTools: readonly AnyTool[] = [
       pinned: z.boolean().optional().describe('Keep it in view in every chat'),
     }),
     approval: approvalFor('memory_update'),
-    execute: ({ id, key, pinned, scope, text }, ctx) =>
-      call(ctx, async ({ memory, base }) => {
-        const target = scope ?? memory.defaultScope();
-        const clean = { text: stripHidden(text), key: stripHidden(key) };
+    execute: async ({ id, key, pinned, scope, text }, ctx) => {
+      const memory = await memoryRun(ctx);
+      const target = scope ?? memory.defaultScope();
+      const clean = { text: stripHidden(text), key: stripHidden(key) };
 
-        if (text === undefined && key === undefined && pinned === undefined) {
-          return 'Memory not updated: give `text`, `key` or `pinned` to change.';
-        }
+      if (text === undefined && key === undefined && pinned === undefined) {
+        return 'Memory not updated: give `text`, `key` or `pinned` to change.';
+      }
 
-        if (isBlank(clean.text)) return `Memory not updated: the text ${EMPTY}`;
+      if (isBlank(clean.text)) return `Memory not updated: the text ${EMPTY}`;
 
-        if (isBlank(clean.key)) return `Memory not updated: the key ${EMPTY}`;
+      if (isBlank(clean.key)) return `Memory not updated: the key ${EMPTY}`;
 
-        if (!(await memory.mayRead(target))) return READ_FORBIDDEN;
+      if (!(await memory.mayRead(target))) return READ_FORBIDDEN;
 
-        if (!(await memory.mayWrite(target))) return FORBIDDEN;
+      if (!(await memory.mayWrite(target))) return FORBIDDEN;
 
-        const updated = await ctx.req.frogbot.memory.update({
-          ...base,
-          scope: target,
-          id,
-          ...(clean.text === undefined ? {} : { text: clean.text }),
-          ...(clean.key === undefined ? {} : { key: clean.key }),
-          ...(pinned === undefined ? {} : { pinned }),
-        });
+      const updated = await ctx.req.frogbot.memory.update({
+        ...memory.callArgs,
+        scope: target,
+        id,
+        ...(clean.text === undefined ? {} : { text: clean.text }),
+        ...(clean.key === undefined ? {} : { key: clean.key }),
+        ...(pinned === undefined ? {} : { pinned }),
+      });
 
-        return `Updated ${line(updated).slice(2)}`;
-      }),
+      return `Updated ${line(updated).slice(2)}`;
+    },
   },
   {
     slug: 'memory_forget',
@@ -206,15 +194,15 @@ export const memoryTools: readonly AnyTool[] = [
       scope: lineScopeInput,
     }),
     approval: approvalFor('memory_forget'),
-    execute: ({ id, scope }, ctx) =>
-      call(ctx, async ({ memory, base }) => {
-        const target = scope ?? memory.defaultScope();
+    execute: async ({ id, scope }, ctx) => {
+      const memory = await memoryRun(ctx);
+      const target = scope ?? memory.defaultScope();
 
-        if (!(await memory.mayWrite(target))) return FORBIDDEN;
+      if (!(await memory.mayWrite(target))) return FORBIDDEN;
 
-        await ctx.req.frogbot.memory.forget({ ...base, scope: target, id });
+      await ctx.req.frogbot.memory.forget({ ...memory.callArgs, scope: target, id });
 
-        return `Forgot memory ${id}.`;
-      }),
+      return `Forgot memory ${id}.`;
+    },
   },
 ];

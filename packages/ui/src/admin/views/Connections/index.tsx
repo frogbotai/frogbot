@@ -1,10 +1,6 @@
 import { getTranslation } from '@payloadcms/translations';
-import {
-  type ConnectionMetadata,
-  getCachedFrogBot,
-  type SanitizedConnectionsConfig,
-} from 'frogbot';
-import { hasFrogBot, toFrogBotRequest } from 'frogbot/internal';
+import type { ConnectionMetadata, SanitizedConnectionsConfig } from 'frogbot';
+import { attachRegisteredFrogBot } from 'frogbot/internal';
 import type { AdminViewServerProps } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
@@ -16,7 +12,6 @@ import type { ConnectionItem, ConnectionPiece, ConnectionSlot } from './types.js
 function projectPiece({
   piece,
   oauth,
-  secret,
   scopes,
   oauthLabel,
   secretSchema,
@@ -26,11 +21,10 @@ function projectPiece({
     slug: piece.piece,
     label: piece.piece.replace(/[-_]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
     oauth,
-    secret,
     ...(scopes ? { scopes } : {}),
     ...(oauthLabel ? { oauthLabel } : {}),
     ...(icon ? { icon } : {}),
-    ...(secret && secretSchema ? { secretSchema: projectConnectionSchema(secretSchema) } : {}),
+    ...(secretSchema ? { secretSchema: projectConnectionSchema(secretSchema) } : {}),
   };
 }
 
@@ -48,10 +42,10 @@ function projectRow(row: ConnectionMetadata): ConnectionItem {
 }
 
 export async function ConnectionsView({ initPageResult, payload }: AdminViewServerProps) {
-  const { req: payloadReq } = initPageResult;
-  const frogbot = hasFrogBot(payloadReq) ? payloadReq.frogbot : getCachedFrogBot();
-  if (!payloadReq.user || !frogbot?.config.connections.enabled) return null;
-  const req = toFrogBotRequest(payloadReq, frogbot);
+  const req = attachRegisteredFrogBot(initPageResult.req);
+  const { frogbot } = req;
+  if (!req.user || !frogbot.config.connections.enabled) return null;
+
   const connections = frogbot.config.connections;
   const collection =
     connections.slug && initPageResult.collectionConfig?.slug === connections.slug
@@ -64,31 +58,33 @@ export async function ConnectionsView({ initPageResult, payload }: AdminViewServ
   let initialError: string | undefined;
   try {
     initialConnections = (await frogbot.connections.list({ req })).map(projectRow);
-  } catch {
+  } catch (error) {
+    frogbot.logger.error({ err: error }, "[frogbot] Loading a user's linked accounts failed");
     initialError = 'Could not load your linked accounts. Please try again.';
   }
 
-  let slots: ConnectionSlot[] | undefined;
-  if (Object.keys(connections.apps ?? {}).length) {
-    try {
-      const rows = await frogbot.connections.slots({ req });
+  const apps = Object.entries(connections.apps);
+  let slots: ConnectionSlot[] = [];
+  let slotsError: string | undefined;
+  try {
+    const rows = apps.length ? await frogbot.connections.slots({ req }) : [];
 
-      slots = Object.entries(connections.apps).flatMap(([app, entries]) =>
-        Object.values(entries).map((entry) => {
-          const row = rows.find(
-            ({ app: name, piece }) => name === app && piece === entry.piece.piece,
-          );
+    slots = apps.flatMap(([app, entries]) =>
+      Object.values(entries).map((entry) => {
+        const row = rows.find(
+          ({ app: name, piece }) => name === app && piece === entry.piece.piece,
+        );
 
-          return {
-            app,
-            piece: projectPiece(entry),
-            ...(row ? { connection: projectRow(row) } : {}),
-          };
-        }),
-      );
-    } catch {
-      slots = undefined;
-    }
+        return {
+          app,
+          piece: projectPiece(entry),
+          ...(row ? { connection: projectRow(row) } : {}),
+        };
+      }),
+    );
+  } catch (error) {
+    frogbot.logger.error({ err: error }, "[frogbot] Loading the app's linked accounts failed");
+    slotsError = "Could not load the app's accounts. Reload the page to try again.";
   }
 
   const view = (
@@ -102,6 +98,7 @@ export async function ConnectionsView({ initPageResult, payload }: AdminViewServ
       initialConnections={initialConnections}
       initialError={initialError}
       slots={slots}
+      slotsError={slotsError}
     />
   );
 

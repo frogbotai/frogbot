@@ -1,8 +1,8 @@
-import { definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
+import { definePlugin, type FrogBotConfig } from 'frogbot';
 
 import { videoEndpoints } from './endpoints.js';
 import { videoWorkflow } from './job.js';
-import { mediaTool } from './registry.js';
+import { destinations } from './registry.js';
 
 export { type ChooseMediaInput, type ChooseMediaOutput, mediaGallery } from './gallery.js';
 export { type GenerateImageTool, imageTools } from './image.js';
@@ -30,12 +30,6 @@ export {
   videoTools,
 } from './video.js';
 
-declare module 'frogbot' {
-  interface RegisteredPlugins {
-    'plugin-ai-media': Record<string, never>;
-  }
-}
-
 function fail(message: string): never {
   throw new Error(`[plugin-ai-media] ${message}`);
 }
@@ -43,7 +37,7 @@ function fail(message: string): never {
 function checkDestinations(config: FrogBotConfig): void {
   for (const agent of config.agents ?? []) {
     for (const tool of agent.tools ?? []) {
-      const slug = mediaTool(tool)?.destination?.collection;
+      const slug = destinations.get(tool)?.collection;
       if (!slug) continue;
 
       const collection = config.collections.find((entry) => entry.slug === slug);
@@ -59,7 +53,12 @@ function checkDestinations(config: FrogBotConfig): void {
   }
 }
 
-const aiMedia = definePlugin<Record<string, never>>({
+/**
+ * Image and video tools for agents. List it in `plugins`, which adds the video job and checks each
+ * tool's destination when the config loads, then list `imageTools(...)` or `videoTools(...)` in an
+ * agent's `tools`, and `mediaGallery` in its `artifacts` to let a person compare and pick.
+ */
+export const aiMediaPlugin = definePlugin({
   slug: 'plugin-ai-media',
   plugin: ({ config }) => {
     checkDestinations(config);
@@ -74,12 +73,3 @@ const aiMedia = definePlugin<Record<string, never>>({
     };
   },
 });
-
-/**
- * Image and video tools for agents. List it in `plugins`, which adds the video job and checks each
- * tool's destination when the config loads, then list `imageTools(...)` or `videoTools(...)` in an
- * agent's `tools`, and `mediaGallery` in its `artifacts` to let a person compare and pick.
- */
-export function aiMediaPlugin(): Plugin {
-  return aiMedia({});
-}

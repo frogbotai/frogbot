@@ -1,16 +1,18 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { toFrogBotRequest } from 'frogbot/internal';
 import { createPayloadRequest } from 'payload';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { toFrogBotRequest } from '../../packages/frogbot/dist/seams/request.js';
 import { ActivityField } from '../../packages/plugins/plugin-audit-log/src/rsc/ActivityField.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import type { Account } from './frogbot-types.js';
+
+vi.mock('@frogbotai/ui/admin/rsc', () => import('../../packages/ui/src/admin/fields/soleInTab.js'));
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const credentials = { email: 'audit@frogbot.local', password: 'audit-password' };
