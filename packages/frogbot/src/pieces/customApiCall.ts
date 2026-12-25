@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { bare } from '../tools/summary.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { createPieceFile, filesCollectionSlug } from './files.js';
+import { createPieceFile, filesCollectionSlug, type SavedPieceFile } from './files.js';
 import type { PieceActionDefinition } from './types.js';
 
 const scalar = z.union([z.string(), z.number(), z.boolean()]);
@@ -40,14 +40,6 @@ export const customApiCallOutput = z.object({
 export type CustomApiCallInput = z.input<typeof customApiCallInput>;
 
 export type CustomApiCallOutput = z.output<typeof customApiCallOutput>;
-
-export type CustomApiCallFile = {
-  id: number | string;
-  name: string;
-  mimeType: string;
-  size: number;
-  url: string | null;
-};
 
 export type CustomApiCallConfig<TClient> = {
   /** The service name used in descriptions and error messages, for example `'Gmail'`. */
@@ -213,7 +205,7 @@ function parseBody(text: string, contentType: string | null, input: Input): unkn
   }
 }
 
-async function saveBinary(
+function saveBinary(
   name: string,
   response: Response,
   data: Buffer,
@@ -221,25 +213,14 @@ async function saveBinary(
   pathname: string,
   req: FrogBotRequest,
   overrideAccess: boolean,
-): Promise<CustomApiCallFile> {
-  const fileName = input.fileName ?? fileNameFrom(pathname);
+): Promise<SavedPieceFile> {
   const mimeType =
     response.headers.get('content-type')?.split(';')[0]?.trim() || 'application/octet-stream';
 
-  req.signal?.throwIfAborted();
-  const doc = await createPieceFile(req, name, {
-    file: { data, mimetype: mimeType, name: fileName, size: data.length },
-    req,
+  return createPieceFile(req, name, {
+    file: { data, mimeType, name: input.fileName ?? fileNameFrom(pathname) },
     overrideAccess,
   });
-
-  return {
-    id: doc.id,
-    name: fileName,
-    mimeType,
-    size: data.length,
-    url: typeof doc.url === 'string' ? doc.url : null,
-  };
 }
 
 export function defineCustomApiCall<TOptions, TClient>(
@@ -271,7 +252,7 @@ export function defineCustomApiCall<TOptions, TClient>(
     input: customApiCallInput,
     output: customApiCallOutput,
     idempotent: false,
-    async run({ client, input, req, overrideAccess }): Promise<CustomApiCallOutput> {
+    async run({ client, input, req, signal: stop, overrideAccess }): Promise<CustomApiCallOutput> {
       const { pathname, search } = requestTarget(name, input.path, config.path);
 
       if (input.responseType === 'binary') filesCollectionSlug(req, name);
@@ -303,14 +284,14 @@ export function defineCustomApiCall<TOptions, TClient>(
 
       const body = requestBody(name, input, headers, config);
       const timeout = AbortSignal.timeout(input.timeoutSeconds * 1000);
-      const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
+      const signal = stop ? AbortSignal.any([stop, timeout]) : timeout;
 
       signal.throwIfAborted();
       await config.authorize({ client, url, headers, req });
 
       const read = <T>(promise: Promise<T>) =>
         promise.catch((error: unknown) => {
-          if (timeout.aborted && !req.signal?.aborted) {
+          if (timeout.aborted && !stop?.aborted) {
             throw new Error(
               `[frogbot] ${name} API request timed out after ${input.timeoutSeconds} seconds.`,
             );

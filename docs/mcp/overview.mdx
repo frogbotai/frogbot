@@ -74,13 +74,18 @@ Each entry of a server's `tools` map takes:
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `approval` | `false \| 'ask' \| 'required' \| ToolApproval` | `false` | Whether a person approves each call first, as for an agent's own [tools](/agents/overview#ask-before-a-tool-runs). |
+| `position` | `'composer'` | — | Shows the waiting approval card in the composer's place, as a tool's [`position`](/chat/tool-approval#show-it-in-the-composer). Needs `approval`. |
 
 ```ts
 mcpServer({
   name: 'crm',
   type: 'remote',
   url: 'https://crm.example.com/mcp',
-  tools: { '*': { approval: 'ask' }, search: { approval: false } }
+  tools: {
+    '*': { approval: 'ask' },
+    search: { approval: false },
+    delete_contact: { approval: 'required', position: 'composer' }
+  }
 })
 ```
 

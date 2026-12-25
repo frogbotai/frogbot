@@ -1,1 +1,1 @@
-export const GATEWAY_PACKAGE_VERSION = '0.0.0';
+export const GATEWAY_PACKAGE_VERSION = '0.46.2';

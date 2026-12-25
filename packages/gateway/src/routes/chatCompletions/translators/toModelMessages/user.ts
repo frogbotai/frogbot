@@ -1,32 +1,21 @@
 import type { UserContent, UserModelMessage } from '@ai-sdk/provider-utils';
 
 import { UnsupportedModalityError } from '../../../../errors/gatewayError.js';
-import type { CacheControl } from '../../../../shared/types.js';
+import { cacheOptions } from '../../../../shared/cacheOptions.js';
+import { AUDIO_FORMAT_MIME } from '../../../../utils/audioFormats.js';
 import { parseDataUrl } from '../../../../utils/parseDataUrl.js';
 import type { OpenAIUserMessage } from '../types.js';
 
-const AUDIO_FORMAT_MIME: Record<string, string> = {
-  wav: 'audio/wav',
-  mp3: 'audio/mpeg',
-  flac: 'audio/flac',
-  opus: 'audio/opus',
-  pcm16: 'audio/l16',
-};
-
 export function parseUserMessage(msg: OpenAIUserMessage, messageIndex: number): UserModelMessage {
-  if (typeof msg.content === 'string') {
-    const result: UserModelMessage = { role: 'user', content: msg.content };
-    if (msg.cache_control) {
-      result.providerOptions = { unknown: { cache_control: msg.cache_control } };
-    }
+  const messageOptions = cacheOptions(msg.cache_control);
 
-    return result;
+  if (typeof msg.content === 'string') {
+    return { role: 'user', content: msg.content, providerOptions: messageOptions };
   }
 
   const content = msg.content.map((part, partIndex): Exclude<UserContent, string>[number] => {
     const path = `messages[${messageIndex}].content[${partIndex}]`;
-    const cacheOpts = (part as { cache_control?: CacheControl }).cache_control;
-    const providerOptions = cacheOpts ? { unknown: { cache_control: cacheOpts } } : undefined;
+    const providerOptions = cacheOptions(part.cache_control);
 
     switch (part.type) {
       case 'text': {
@@ -111,10 +100,5 @@ export function parseUserMessage(msg: OpenAIUserMessage, messageIndex: number): 
     }
   });
 
-  const result: UserModelMessage = { role: 'user', content };
-  if (msg.cache_control) {
-    result.providerOptions = { unknown: { cache_control: msg.cache_control } };
-  }
-
-  return result;
+  return { role: 'user', content, providerOptions: messageOptions };
 }

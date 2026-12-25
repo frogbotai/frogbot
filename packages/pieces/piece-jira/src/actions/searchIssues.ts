@@ -1,8 +1,9 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { defineAction } from '../define.js';
 import { mapFieldNames } from '../fields.js';
+import { sanitizeJql } from '../jql.js';
 import { listOutput, listPage, pageInput } from '../pagination.js';
 import { issue } from '../records.js';
 
@@ -16,8 +17,7 @@ const searchPage = z.object({
 export const searchIssues = defineAction({
   slug: 'searchIssues',
   label: { en: 'Search issues' },
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'searched Jira issues' : `searched Jira issues ${calls.length} times`,
+  summary: times('searched Jira issues'),
   description:
     'Search Jira issues with JQL, one page at a time. Choose fields to keep pages small, and expand changelog or renderedFields when needed.',
   input: z.object({
@@ -42,21 +42,8 @@ export const searchIssues = defineAction({
   }),
   output: listOutput(issue),
   idempotent: true,
-  async run({ client, input, req }) {
-    const jql = input.sanitizeJql
-      ? ((
-          await client.request(
-            z.object({ queries: z.array(z.object({ sanitizedQuery: z.string() })) }),
-            {
-              method: 'POST',
-              path: '/jql/sanitize',
-              body: { queries: [{ query: input.jql }] },
-              signal: signal(req),
-            },
-          )
-        ).queries[0]?.sanitizedQuery ?? input.jql)
-      : input.jql;
-
+  async run({ client, input, signal }) {
+    const jql = input.sanitizeJql ? await sanitizeJql(client, input.jql, signal) : input.jql;
     const fields = input.fields?.filter((field) => field.trim()) ?? [];
     const expand = new Set(input.expand);
 
@@ -72,7 +59,7 @@ export const searchIssues = defineAction({
         ...(expand.size ? { expand: [...expand].join(',') } : {}),
         ...(input.cursor ? { nextPageToken: input.cursor } : {}),
       },
-      signal: signal(req),
+      signal,
     });
 
     const issues = input.mapNames

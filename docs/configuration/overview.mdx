@@ -59,7 +59,7 @@ export default buildConfig({
 | `defaultDepth` | `number` | `1` | Relationship population depth used when a request doesn't set `depth`. See [Depth](/queries/depth). |
 | `defaultMaxTextLength` | `number` | `40000` | Maximum length of Text and Textarea values when the field doesn't set `maxLength`. |
 | `editor` | `RichTextAdapterProvider` | — | Default editor for Rich Text fields. Required when any collection has a Rich Text field without its own `editor`. See [Rich Text](/rich-text/overview#configure-the-root-editor). |
-| `email` | `EmailPiece \| Promise<EmailPiece>` | No email | Email piece used to send verification and password-reset messages. Without it, FrogBot warns at startup and logs email sends instead of delivering them. See [Email](/email/overview). |
+| `email` | `EmailPieceInstance \| Promise<EmailPieceInstance>` | No email | Email piece used to send verification and password-reset messages. Without it, FrogBot warns at startup and logs email sends instead of delivering them. See [Email](/email/overview). |
 | `endpoints` | `Endpoint[]` | — | Root REST endpoints. Handlers receive `FrogBotRequest`. See [Custom endpoints](/rest-api/overview#custom-endpoints). |
 | `graphQL` | `GraphQLConfig` | See [GraphQL options](/graphql/overview#graphql-options) | GraphQL API options. |
 | `hooks` | `{ afterError?: AfterErrorHook[] }` | — | Root hooks. See [Root hooks](/hooks/overview#root-hooks). |

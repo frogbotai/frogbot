@@ -1,6 +1,11 @@
-import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
-import { commitTransaction, initTransaction, killTransaction } from 'payload';
+import {
+  commitTransaction,
+  type DocID,
+  type Endpoint,
+  type FrogBotRequest,
+  initTransaction,
+  killTransaction,
+} from 'frogbot';
 
 import { canAccess } from '../access.js';
 import { RESTORE_CONTEXT_KEY } from '../collections.js';
@@ -133,7 +138,6 @@ export function restoreVersionEndpoint(runtime: DriveRuntime): Endpoint {
     path: '/drive/restore-version',
     method: 'post',
     handler: async (req) => {
-      const payloadReq = toPayloadRequest(req);
       let started = false;
 
       try {
@@ -146,7 +150,7 @@ export function restoreVersionEndpoint(runtime: DriveRuntime): Endpoint {
           throw driveError('drive.invalid', '`id`, `version` and `expectedVersion` are ids.');
         }
 
-        started = await initTransaction(payloadReq);
+        started = await initTransaction(req);
         req.context[RESTORE_CONTEXT_KEY] = true;
 
         const current = (await req.frogbot.findByID({
@@ -161,7 +165,7 @@ export function restoreVersionEndpoint(runtime: DriveRuntime): Endpoint {
           collection: runtime.filesSlug,
           id,
           data: { updatedAt: current.updatedAt },
-          req: payloadReq,
+          req,
           returning: false,
         });
 
@@ -201,11 +205,11 @@ export function restoreVersionEndpoint(runtime: DriveRuntime): Endpoint {
           req,
         });
 
-        if (started) await commitTransaction(payloadReq);
+        if (started) await commitTransaction(req);
 
         return Response.json({ doc });
       } catch (error) {
-        if (started) await killTransaction(payloadReq);
+        if (started) await killTransaction(req);
 
         return failure(req, error);
       } finally {

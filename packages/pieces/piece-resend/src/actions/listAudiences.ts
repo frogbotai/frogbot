@@ -1,4 +1,4 @@
-import type { PieceJSON } from 'frogbot/pieces';
+import { type PieceJSON, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -6,10 +6,7 @@ import { defineAction } from '../define.js';
 export const listAudiences = defineAction({
   slug: 'listAudiences',
   label: { en: 'List audiences' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'listed Resend audiences'
-      : `listed Resend audiences ${calls.length} times`,
+  summary: times('listed Resend audiences'),
   description: 'List audiences',
   idempotent: true,
   input: z.object({}),

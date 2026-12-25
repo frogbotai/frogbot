@@ -1,25 +1,28 @@
-import { createPieceFile, type FrogBotRequest, pieceFileId, readPieceFile } from 'frogbot/pieces';
+import {
+  createPieceFile,
+  type FrogBotRequest,
+  type pieceFileInput,
+  readPieceFile,
+  savedPieceFile,
+} from 'frogbot/pieces';
 import { z } from 'zod';
 
 const label = 'Microsoft Outlook';
 
-export const fileInput = z.object({
-  fileId: pieceFileId,
-  name: z.string().optional().meta({ description: 'The file name; defaults to the stored one.' }),
+/** A Graph attachment. `contentBytes` is base64. */
+export const graphAttachment = z.object({
+  id: z.string(),
+  name: z.string().nullish(),
+  contentType: z.string().nullish(),
+  contentBytes: z.string().nullish(),
 });
 
-export const savedFile = z.object({
-  fileId: z.union([z.string(), z.number()]),
-  name: z.string(),
-  mimeType: z.string(),
-  size: z.number(),
-  url: z.string().nullable(),
-});
+export const savedAttachment = savedPieceFile.extend({ attachmentId: z.string() });
 
 /** Reads a FrogBot file from storage as a Graph `fileAttachment`. */
 export async function fileAttachment(
   req: FrogBotRequest,
-  value: z.output<typeof fileInput>,
+  value: z.output<typeof pieceFileInput>,
   overrideAccess: boolean,
 ) {
   const file = await readPieceFile(req, label, { id: value.fileId, overrideAccess });
@@ -32,27 +35,28 @@ export async function fileAttachment(
   };
 }
 
-/** Saves one Graph `fileAttachment` into the app's files collection. */
-export async function saveAttachment(
+/** Saves an email's file attachments. Attached Outlook items carry no bytes and are skipped. */
+export async function saveAttachments(
   req: FrogBotRequest,
-  attachment: { name?: string | null; contentType?: string | null; contentBytes: string },
+  attachments: z.output<typeof graphAttachment>[],
   overrideAccess: boolean,
-): Promise<z.output<typeof savedFile>> {
-  req.signal?.throwIfAborted();
+) {
+  const saved: z.output<typeof savedAttachment>[] = [];
 
-  const data = Buffer.from(attachment.contentBytes, 'base64');
-  const name = attachment.name || 'attachment';
-  const mimeType = attachment.contentType || 'application/octet-stream';
-  const doc = await createPieceFile(req, label, {
-    file: { data, mimetype: mimeType, name, size: data.length },
-    overrideAccess,
-  });
+  for (const { id, name, contentType, contentBytes } of attachments) {
+    if (!contentBytes) continue;
 
-  return {
-    fileId: doc.id,
-    name,
-    mimeType,
-    size: data.length,
-    url: typeof doc.url === 'string' ? doc.url : null,
-  };
+    const file = await createPieceFile(req, label, {
+      file: {
+        data: Buffer.from(contentBytes, 'base64'),
+        name: name || 'attachment',
+        mimeType: contentType || undefined,
+      },
+      overrideAccess,
+    });
+
+    saved.push({ ...file, attachmentId: id });
+  }
+
+  return saved;
 }

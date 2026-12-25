@@ -1,8 +1,10 @@
 'use client';
 
+import type { UIMessage } from 'ai';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ChatPlatformAdapter } from './adapter.js';
+import { messageText } from './messages.js';
 import { speechChunks, speechText } from './speech-text.js';
 
 export type ReadAloudStatus = 'idle' | 'loading' | 'playing';
@@ -162,4 +164,48 @@ export function useReadAloud({ speak }: { speak?: ChatPlatformAdapter['speak'] }
   );
 
   return { activeId, status, error, toggle, stop };
+}
+
+/**
+ * `useReadAloud` for a chat's messages: the voice stops when the chat changes, a turn starts, a
+ * message is edited, or the message being read changes.
+ */
+export function useMessageReadAloud({
+  speak,
+  messages,
+  chatKey,
+  editingId,
+  pending,
+}: {
+  speak?: ChatPlatformAdapter['speak'];
+  messages: readonly UIMessage[];
+  chatKey: string;
+  editingId?: string;
+  pending: boolean;
+}): ReadAloud {
+  const readAloud = useReadAloud({ speak });
+  const { activeId, stop, toggle } = readAloud;
+  const startText = useRef<string | undefined>(undefined);
+  const message = messages.find(({ id }) => id === activeId);
+  const text = message && messageText(message);
+
+  useEffect(() => {
+    stop();
+  }, [chatKey, stop]);
+
+  useEffect(() => {
+    if (editingId !== undefined || pending) stop();
+  }, [editingId, pending, stop]);
+
+  useEffect(() => {
+    if (activeId !== undefined && text !== startText.current) stop();
+  }, [activeId, text, stop]);
+
+  return {
+    ...readAloud,
+    toggle: (id, markdown) => {
+      startText.current = markdown;
+      toggle(id, markdown);
+    },
+  };
 }

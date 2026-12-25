@@ -67,12 +67,8 @@ describe('ownChats', () => {
       req: {
         frogbot: {
           config: { chat: { enabled: true, chatsSlug: 'chats', messagesSlug: 'messages' } },
-          db: {
-            payload: {
-              collections: {
-                chats: { config: { flattenedFields: fields.map((name) => ({ name })) } },
-              },
-            },
+          collections: {
+            chats: { config: { flattenedFields: fields.map((name) => ({ name })) } },
           },
         },
       },

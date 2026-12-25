@@ -147,6 +147,30 @@ describe('frogbot.vm provisioning', () => {
     await frogbot.vm.delete({ id });
   });
 
+  it('exec.run ends when its signal aborts and the driver never connects', async () => {
+    const { id } = await frogbot.vm.create({});
+
+    await frogbot.vm.start({ id });
+
+    const answer = gate();
+    const connect = vm.connect.bind(vm);
+
+    vi.spyOn(vm, 'connect').mockImplementationOnce(async (ref) => {
+      await answer.opened;
+
+      return connect(ref);
+    });
+
+    const events = frogbot.vm.exec.run({ id, command: 'true', signal: AbortSignal.timeout(50) });
+
+    await expect(events[Symbol.asyncIterator]().next()).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+
+    answer.open();
+    await frogbot.vm.delete({ id });
+  });
+
   it('exec.run ends when its signal aborts and the host never answers its start, and kills it if it did start', async () => {
     const { id } = await frogbot.vm.create({});
 

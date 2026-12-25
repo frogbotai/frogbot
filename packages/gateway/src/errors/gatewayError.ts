@@ -4,6 +4,7 @@ export type GatewayErrorCode =
   | 'invalid_model_id'
   | 'model_not_found'
   | 'model_unsupported_operation'
+  | 'model_cannot_stream'
   | 'no_providers'
   | 'provider_not_configured'
   | 'unsupported_modality'
@@ -284,6 +285,23 @@ export class ModelUnsupportedOperationError extends GatewayError {
       message: `Model "${args.modelId}" does not support operation "${args.operation}".`,
       status: 422,
       code: 'model_unsupported_operation',
+      param: 'model',
+    });
+  }
+}
+
+/**
+ * Thrown when live transcription is asked of a model that can only transcribe a recorded clip.
+ * Maps to 422.
+ */
+export class ModelCannotStreamError extends GatewayError {
+  override readonly name = 'ModelCannotStreamError';
+
+  constructor(modelId: string) {
+    super({
+      message: `Model "${modelId}" can't transcribe live audio. Use a model that streams: https://docs.frogbot.ai/ai/overview#live-dictation`,
+      status: 422,
+      code: 'model_cannot_stream',
       param: 'model',
     });
   }

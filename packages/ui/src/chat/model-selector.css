@@ -150,6 +150,7 @@
   }
 
   .fb-model-selector__group-label {
+    padding: 0.5rem 0.75rem 0.25rem;
     color: var(--color-text-secondary);
     font-size: var(--fb-text-xs);
     font-weight: 500;
@@ -183,10 +184,6 @@
   .fb-model-selector__group {
     display: flex;
     flex-direction: column;
-  }
-
-  .fb-model-selector__group-label {
-    padding: 0.5rem 0.75rem 0.25rem;
   }
 
   .fb-model-selector__search {

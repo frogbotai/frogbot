@@ -2,9 +2,7 @@ import type { Attributes } from '@opentelemetry/api';
 import { rerank } from 'ai';
 import { Hono } from 'hono';
 
-import { isClientAbort } from '../../errors/clientAbort.js';
-import { toContentfulStatus, toOpenAIErrorResponse } from '../../errors/envelope.js';
-import { headersForError } from '../../errors/normalizeAiSdkError.js';
+import { openAIErrorHandler } from '../../errors/errorHandler.js';
 import {
   type GatewayEnv,
   type HookPhase,
@@ -25,7 +23,6 @@ import { createUpstreamSignal } from '../../shared/upstreamTimeout.js';
 import { prepareForwardHeaders } from '../../utils/headers.js';
 import { parseJsonBody } from '../../utils/parseJsonBody.js';
 import { ensureRequestId } from '../../utils/requestId.js';
-import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
 import { parseRerankRequest } from './schema.js';
 import { toOpenAIRerankResponse, toRerankParams } from './translators/index.js';
 
@@ -82,11 +79,7 @@ export function rerankRoute(ctx: RerankRouteContext) {
         call: { context, via: 'http' },
       });
 
-      const model = requireRerankingModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireRerankingModel(resolved);
 
       hooks = mergeHooks(getProviderHooks(resolved.providerName), ctx.hooks ?? {});
 
@@ -103,9 +96,7 @@ export function rerankRoute(ctx: RerankRouteContext) {
       phase = 'beforeUpstream';
 
       const { providerOptions, ...rerankParams } = toRerankParams(body);
-      const headers = prepareForwardHeaders(c.req.raw.headers, {
-        userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
-      });
+      const headers = prepareForwardHeaders(c.req.raw.headers);
 
       await runHooks(hooks.beforeUpstream, {
         ...base,
@@ -164,21 +155,7 @@ export function rerankRoute(ctx: RerankRouteContext) {
     }
   });
 
-  app.onError((err, c) => {
-    if (isClientAbort(err, c.req.raw.signal)) {
-      return new Response(null, { status: 499 });
-    }
-
-    const requestId = ensureRequestId(c.req.raw);
-    c.header('x-request-id', requestId);
-    const { body, status } = toOpenAIErrorResponse(err, { requestId });
-
-    for (const [k, v] of Object.entries(headersForError(err, status))) {
-      c.header(k, v);
-    }
-
-    return c.json(body, toContentfulStatus(status));
-  });
+  app.onError(openAIErrorHandler);
 
   return app;
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { Comments } from '../client/Comments.js';
 import { COMMENTS_LIMIT, toCommentItem } from '../shared.js';
-import { type CommentsPayload, type CommentsRequest, commentsTarget, type Doc } from './target.js';
+import { type CommentsAvatars, type CommentsRequest, commentsTarget, type Doc } from './target.js';
 
 /** What `RecordComments` needs: the request, and the record to show comments for. */
 export type RecordCommentsProps = {
@@ -45,13 +45,13 @@ function resolveComponent(component: unknown, importMap: unknown): AvatarCompone
 }
 
 function customAvatars(
-  payload: CommentsPayload,
+  payload: CommentsAvatars | undefined,
   users: (Doc | undefined)[],
   render: RecordCommentsProps['renderComponent'],
 ): Record<string, ReactNode> | undefined {
-  const setting = payload.config.admin?.avatar;
+  const setting = payload?.config.admin?.avatar;
 
-  if (!setting || typeof setting !== 'object') return undefined;
+  if (!payload || !setting || typeof setting !== 'object') return undefined;
 
   const Component = resolveComponent(setting.Component, payload.importMap);
 
@@ -89,13 +89,13 @@ export async function RecordComments({
   req,
 }: RecordCommentsProps) {
   const found = await commentsTarget({ collection, id, req });
-  const { payload, user } = req;
+  const { frogbot, payload, user } = req;
 
   if (!found || !user) return null;
 
   const { options, schemaPath, target } = found;
 
-  const { docs } = await payload
+  const { docs } = await frogbot
     .find({
       collection: options.commentsSlug,
       depth: 1,
@@ -120,7 +120,7 @@ export async function RecordComments({
   return (
     <Comments
       avatars={customAvatars(payload, [...authors, user], renderComponent)}
-      gravatar={payload.config.admin?.avatar === 'gravatar'}
+      gravatar={payload?.config.admin?.avatar === 'gravatar'}
       heading={heading}
       initial={docs.map((doc) => toCommentItem(doc, target.titleField)).reverse()}
       schemaPath={schemaPath}
