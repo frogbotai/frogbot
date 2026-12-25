@@ -1,5 +1,5 @@
 import { OpenTelemetry } from '@ai-sdk/otel';
-import type { Tracer } from '@opentelemetry/api';
+import { trace, type Tracer } from '@opentelemetry/api';
 import type { TelemetryOptions } from 'ai';
 
 import {
@@ -8,7 +8,6 @@ import {
   type SignalLevelInput,
   traceOverrideKey,
 } from './signalLevel.js';
-import { createGatewayTracer } from './tracing.js';
 
 /** Subset of the AI SDK `telemetry` option the gateway drives per request. */
 export type RequestTelemetryOptions = Pick<
@@ -29,7 +28,7 @@ export type AiSdkTelemetryOptions = {
 export function createAiSdkTelemetry(options: AiSdkTelemetryOptions = {}): AiSdkTelemetry {
   const baseLevels = resolveSignalLevels(options.signalLevel);
   const integration = new OpenTelemetry({
-    tracer: createGatewayTracer({ tracer: options.tracer }),
+    tracer: options.tracer ?? trace.getTracer('@frogbotai/gateway'),
   });
 
   return {
