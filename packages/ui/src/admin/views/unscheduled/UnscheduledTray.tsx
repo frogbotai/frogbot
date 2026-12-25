@@ -6,8 +6,8 @@ import { type MouseEvent, type PointerEvent, type ReactNode, type UIEvent, useSt
 import { createPortal } from 'react-dom';
 
 import { Skeleton } from '../../../components/skeleton.js';
-import CloseIcon from '../../../icons/icons/CloseIcon.js';
 import MoreVerticalIcon from '../../../icons/icons/MoreVerticalIcon.js';
+import XIcon from '../../../icons/icons/XIcon.js';
 import { groupTrayRows, trayLabel } from './unscheduled.js';
 import type { TrayDrag } from './useTrayDrag.js';
 
@@ -98,7 +98,7 @@ export function UnscheduledTray<T extends { id: string }>({
           onClick={onClose}
           type="button"
         >
-          <CloseIcon size={16} />
+          <XIcon size={16} />
         </button>
       </header>
       <div className="frog-tray__list" onScroll={scrolled}>

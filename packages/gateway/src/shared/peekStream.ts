@@ -1,41 +1,38 @@
-export type PeekedStream<T> = {
-  first: T;
-  stream: ReadableStream<T>;
-};
+/**
+ * Reads ahead until `ready` accepts the text so far or the source ends, so a route can still pick
+ * its status. The returned stream starts with that text.
+ */
+export async function peekStream(
+  source: ReadableStream<string>,
+  ready: (text: string) => boolean = () => true,
+): Promise<{ first: string; stream: ReadableStream<string> }> {
+  const reader = source.getReader();
+  let first = '';
+  let ended = false;
 
-export async function peekStream<T>(
-  stream: ReadableStream<T>,
-): Promise<PeekedStream<T> | undefined> {
-  const reader = stream.getReader();
-  const { done, value } = await reader.read();
+  while (!ended && !(first && ready(first))) {
+    const { done, value } = await reader.read();
 
-  if (done) {
-    reader.releaseLock();
-
-    return undefined;
+    ended = done;
+    first += value ?? '';
   }
 
-  return {
-    first: value,
-    stream: new ReadableStream<T>({
-      start(controller) {
+  const stream = new ReadableStream<string>({
+    start(controller) {
+      if (first) controller.enqueue(first);
+      if (ended) controller.close();
+    },
+    async pull(controller) {
+      const { done, value } = await reader.read();
+
+      if (done) {
+        controller.close();
+      } else {
         controller.enqueue(value);
-      },
-      async pull(controller) {
-        const next = await reader.read();
-        if (next.done) {
-          reader.releaseLock();
-          controller.close();
+      }
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
 
-          return;
-        }
-
-        controller.enqueue(next.value);
-      },
-      async cancel(reason) {
-        await reader.cancel(reason);
-        reader.releaseLock();
-      },
-    }),
-  };
+  return { first, stream };
 }

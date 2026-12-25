@@ -1,4 +1,5 @@
 import type {
+  SanitizedUploadConfig as PayloadSanitizedUploadConfig,
   StorageAdapter as PayloadStorageAdapter,
   UploadConfig as PayloadUploadConfig,
 } from 'payload';
@@ -13,6 +14,11 @@ export type UploadHandler = (
 ) => ReturnType<PayloadUploadHandler>;
 
 export type UploadConfig = Omit<PayloadUploadConfig, 'handlers'> & {
+  handlers?: UploadHandler[];
+};
+
+/** A collection's `upload` after startup: `UploadConfig` plus the image variants transformers registered. */
+export type SanitizedUploadConfig = Omit<PayloadSanitizedUploadConfig, 'handlers'> & {
   handlers?: UploadHandler[];
 };
 

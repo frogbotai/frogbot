@@ -787,7 +787,7 @@ test('a model that reads only text still offers every file and refuses an image'
 
 test('a file over 10 MB shows the large-file tag with its explanation', async ({ page }) => {
   const hint =
-    'Large file (11.0 MB). In long chats, older files may be left out to keep requests small.';
+    'Large file (10.5 MB). In long chats, older files may be left out to keep requests small.';
 
   const buffer = Buffer.alloc(11_000_000);
   const uploadResponse = waitForUpload(page);

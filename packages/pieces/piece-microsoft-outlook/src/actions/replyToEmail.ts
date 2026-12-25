@@ -1,9 +1,8 @@
+import { pieceFileInput } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
-import { fileInput } from '../files.js';
 import { addresses, attachments, message, messagePath } from '../mail.js';
 
 export const replyToEmail = defineAction({
@@ -33,12 +32,12 @@ export const replyToEmail = defineAction({
     replyAll: z.boolean().default(false),
     cc: z.array(z.email()).optional(),
     bcc: z.array(z.email()).optional(),
-    attachments: z.array(fileInput).optional(),
+    attachments: z.array(pieceFileInput).optional(),
     draft: z.boolean().default(false).meta({ description: 'Save the reply as a draft.' }),
   }),
   output: z.object({ draft: message, sent: z.boolean() }),
   idempotent: false,
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     const path = messagePath(client.mailbox, input.messageId);
     const reply = await client.request(
       `${path}/${input.replyAll ? 'createReplyAll' : 'createReply'}`,
@@ -53,7 +52,7 @@ export const replyToEmail = defineAction({
             attachments: await attachments(req, input.attachments, overrideAccess),
           },
         },
-        signal: signal(req),
+        signal,
       },
     );
 
@@ -61,7 +60,7 @@ export const replyToEmail = defineAction({
 
     await client.request(`${messagePath(client.mailbox, reply.id)}/send`, z.unknown(), {
       method: 'POST',
-      signal: signal(req),
+      signal,
     });
 
     return { draft: reply, sent: true };

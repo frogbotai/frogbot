@@ -1,6 +1,11 @@
-import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
-import { commitTransaction, initTransaction, killTransaction } from 'payload';
+import {
+  commitTransaction,
+  type DocID,
+  type Endpoint,
+  type FrogBotRequest,
+  initTransaction,
+  killTransaction,
+} from 'frogbot';
 
 import { canEditFolder } from '../access.js';
 import { driveError } from '../errors.js';
@@ -138,7 +143,6 @@ export function moveEndpoint(runtime: DriveRuntime): Endpoint {
     path: '/drive/move',
     method: 'post',
     handler: async (req) => {
-      const payloadReq = toPayloadRequest(req);
       let started = false;
 
       try {
@@ -158,7 +162,7 @@ export function moveEndpoint(runtime: DriveRuntime): Endpoint {
           }
         }
 
-        started = await initTransaction(payloadReq);
+        started = await initTransaction(req);
 
         for (const item of moving) {
           await req.frogbot.update({
@@ -171,11 +175,11 @@ export function moveEndpoint(runtime: DriveRuntime): Endpoint {
           });
         }
 
-        if (started) await commitTransaction(payloadReq);
+        if (started) await commitTransaction(req);
 
         return Response.json({ moved: moving.length });
       } catch (error) {
-        if (started) await killTransaction(payloadReq);
+        if (started) await killTransaction(req);
 
         return failure(req, error);
       }

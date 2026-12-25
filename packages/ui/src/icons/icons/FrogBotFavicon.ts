@@ -55,7 +55,7 @@ export const frogbotFavicon: IconNode = [
 ];
 
 const FrogBotFavicon = createLucideIcon(
-  'FrogBotFaviconIcon',
+  'FrogBotFavicon',
   frogbotFavicon,
   0,
   '0 0 139.05405 139.05405',

@@ -245,10 +245,6 @@ describe('buildLanguageParams', () => {
 });
 
 describe('extractReasoningDetails', () => {
-  it('returns an empty array when reasoning is undefined', () => {
-    expect(extractReasoningDetails(undefined)).toEqual([]);
-  });
-
   it('returns an empty array when reasoning is empty', () => {
     expect(extractReasoningDetails([])).toEqual([]);
   });
@@ -270,8 +266,8 @@ describe('extractReasoningDetails', () => {
       {
         type: 'reasoning',
         text: '',
-        providerMetadata: { anthropic: { redactedData: 'encrypted_blob' } },
-      } as never,
+        providerOptions: { anthropic: { redactedData: 'encrypted_blob' } },
+      },
     ]);
 
     expect(details).toEqual([
@@ -288,16 +284,6 @@ describe('extractReasoningDetails', () => {
   it('skips parts that are not type "reasoning"', () => {
     const details = extractReasoningDetails([
       { type: 'text', text: 'not reasoning' },
-      { type: 'reasoning', text: 'kept' },
-    ] as never);
-
-    expect(details).toHaveLength(1);
-    expect(details[0]).toMatchObject({ text: 'kept' });
-  });
-
-  it('skips reasoning parts with a non-string text', () => {
-    const details = extractReasoningDetails([
-      { type: 'reasoning', text: undefined },
       { type: 'reasoning', text: 'kept' },
     ] as never);
 

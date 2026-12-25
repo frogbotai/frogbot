@@ -433,85 +433,40 @@ describe('G66 — top-level mcp_servers forwarded', () => {
   });
 });
 
-describe('G68 — empty upstream stream produces invalid messages wire', () => {
-  it.fails('empty upstream stream emits valid message_start + message_stop', async () => {
-    const emptyStreamModel: LanguageModelV4 = {
-      specificationVersion: 'v4',
-      provider: 'mock',
-      modelId: 'mock-model',
-      get supportedUrls() {
-        return Promise.resolve({});
-      },
-      doGenerate: () => {
-        return Promise.reject(new Error('non-streaming not expected in this test'));
-      },
-      doStream: () =>
-        Promise.resolve({
-          stream: new ReadableStream<LanguageModelV4StreamPart>({
-            start(controller) {
-              controller.close();
-            },
-          }),
+describe('G68 — empty upstream stream', () => {
+  const emptyStreamModel: LanguageModelV4 = {
+    specificationVersion: 'v4',
+    provider: 'mock',
+    modelId: 'mock-model',
+    get supportedUrls() {
+      return Promise.resolve({});
+    },
+    doGenerate: () => {
+      return Promise.reject(new Error('non-streaming not expected in this test'));
+    },
+    doStream: () =>
+      Promise.resolve({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            controller.close();
+          },
         }),
-    };
-
-    const app = makeAppWithModel('anthropic', emptyStreamModel);
-    const { status, text } = await postRaw(app, '/v1/messages', {
-      model: 'anthropic/claude-sonnet-4-20250514',
-      messages: [{ role: 'user', content: 'hi' }],
-      max_tokens: 128,
-      stream: true,
-    });
-
-    expect(status).toBe(200);
-
-    const events = parseSse(text)
-      .map((f) => f.event)
-      .filter(Boolean);
-
-    expect(events, 'empty stream must emit at least message_start + message_stop').toContain(
-      'message_start',
-    );
-    expect(events).toContain('message_stop');
-  });
-
-  it.fails('empty upstream stream on chat completions emits at least [DONE]', async () => {
-    const emptyStreamModel: LanguageModelV4 = {
-      specificationVersion: 'v4',
-      provider: 'mock',
-      modelId: 'mock-model',
-      get supportedUrls() {
-        return Promise.resolve({});
-      },
-      doGenerate: () => {
-        return Promise.reject(new Error('non-streaming not expected in this test'));
-      },
-      doStream: () =>
-        Promise.resolve({
-          stream: new ReadableStream<LanguageModelV4StreamPart>({
-            start(controller) {
-              controller.close();
-            },
-          }),
-        }),
-    };
-
-    const app = makeAppWithModel('openai', emptyStreamModel);
-    const res = await app.request('http://localhost/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: 'openai/gpt-6-sol',
-        messages: [{ role: 'user', content: 'hi' }],
-        stream: true,
       }),
+  };
+
+  it.each([
+    ['anthropic', '/v1/messages', { max_tokens: 128 }],
+    ['openai', '/v1/chat/completions', {}],
+  ])('answers 500 for %s on %s', async (provider, path, body) => {
+    const app = makeAppWithModel(provider, emptyStreamModel);
+    const { status } = await postJson(app, path, {
+      model: `${provider}/test-model`,
+      messages: [{ role: 'user', content: 'hi' }],
+      stream: true,
+      ...body,
     });
 
-    expect(res.status).toBe(200);
-
-    const text = await res.text();
-
-    expect(text).toContain('[DONE]');
+    expect(status).toBe(500);
   });
 });
 

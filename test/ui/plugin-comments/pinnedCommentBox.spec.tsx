@@ -165,7 +165,7 @@ describe('pinned comment box', () => {
 });
 
 describe('CommentBoxFooter', () => {
-  const payload = {
+  const frogbot = {
     collections: { users: { config: { admin: { useAsTitle: 'name' } } } },
     config: {
       custom: {
@@ -180,7 +180,7 @@ describe('CommentBoxFooter', () => {
     findByID: () => Promise.resolve({ id: 4, createdAt: '2026-11-01T00:00:00.000Z' }),
   };
 
-  const req = { payload, user: { id: 1 } } as never;
+  const req = { frogbot, user: { id: 1 } } as never;
 
   it('renders nothing on a create form or for a collection without comments', async () => {
     expect(await CommentBoxFooter({ collectionSlug: 'tasks', id: '', req })).toBeNull();

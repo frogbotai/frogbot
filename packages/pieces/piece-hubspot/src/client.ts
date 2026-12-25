@@ -1,4 +1,4 @@
-import type { FrogBotRequest } from 'frogbot/pieces';
+import { fetchWithRetry } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { hubspotAuth } from './config.js';
@@ -18,9 +18,6 @@ export type HubSpotRequest = {
 export type HubSpotClient = ReturnType<typeof createHubSpotClient>;
 
 export const hubspotApi = 'https://api.hubapi.com';
-
-const maxRetries = 3;
-const defaultRetrySeconds = 10;
 
 const hubspotErrorBody = z.object({
   message: z.string().optional(),
@@ -66,32 +63,6 @@ async function failure(response: Response) {
   );
 }
 
-function retryDelay(header: string | null) {
-  const seconds = header === null ? defaultRetrySeconds : Number(header);
-
-  return Number.isFinite(seconds)
-    ? Math.min(Math.max(seconds, 0), 120) * 1000
-    : defaultRetrySeconds * 1000;
-}
-
-function wait(ms: number, signal?: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    signal?.throwIfAborted();
-
-    const abort = () => {
-      clearTimeout(timer);
-      reject(signal?.reason instanceof Error ? signal.reason : new Error('Aborted.'));
-    };
-
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', abort);
-      resolve();
-    }, ms);
-
-    signal?.addEventListener('abort', abort, { once: true });
-  });
-}
-
 export function createHubSpotClient({ auth }: { auth: unknown }) {
   const authorization = `Bearer ${hubspotAuth.parse(auth).accessToken}`;
 
@@ -109,12 +80,12 @@ export function createHubSpotClient({ auth }: { auth: unknown }) {
   }
 
   async function json(request: HubSpotRequest): Promise<unknown> {
-    const target = url(request);
     const multipart = request.body instanceof FormData;
     const isJson = request.body !== undefined && !multipart;
 
-    for (let attempt = 0; ; attempt++) {
-      const result = await fetch(target, {
+    const result = await fetchWithRetry(
+      url(request),
+      {
         method: request.method ?? 'GET',
         headers: {
           authorization,
@@ -128,22 +99,15 @@ export function createHubSpotClient({ auth }: { auth: unknown }) {
             : undefined,
         redirect: 'error',
         signal: request.signal,
-      });
+      },
+      { defaultWaitSeconds: 10 },
+    );
 
-      if (result.ok) {
-        const text = result.status === 204 ? '' : await result.text();
+    if (!result.ok) throw await failure(result);
 
-        return text ? JSON.parse(text) : undefined;
-      }
+    const text = result.status === 204 ? '' : await result.text();
 
-      if (result.status === 429 && attempt < maxRetries) {
-        await result.body?.cancel();
-        await wait(retryDelay(result.headers.get('retry-after')), request.signal);
-        continue;
-      }
-
-      throw await failure(result);
-    }
+    return text ? JSON.parse(text) : undefined;
   }
 
   async function request<T>(schema: z.ZodType<T>, options: HubSpotRequest): Promise<T> {
@@ -157,10 +121,4 @@ export function createHubSpotClient({ auth }: { auth: unknown }) {
       headers.set('authorization', authorization);
     },
   };
-}
-
-export function signal(req: FrogBotRequest) {
-  req.signal?.throwIfAborted();
-
-  return req.signal ?? undefined;
 }

@@ -1,5 +1,4 @@
 import { type AuthStrategy, type CollectionMeHook, type FrogBotError, frogbotError } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
 
 import { apiKeyError } from './errors.js';
 import { extractApiKeyToken, hashApiKeyToken } from './server/token.js';
@@ -138,7 +137,7 @@ export function createApiKeyStrategy(options: StrategyOptions): AuthStrategy {
 
       if (reason) {
         if (req) {
-          const api = toPayloadRequest(req).payload.config.routes.api.replace(/\/+$/, '');
+          const api = frogbot.config.routes.api.replace(/\/+$/, '');
 
           Object.defineProperty(req, refusalKey, {
             configurable: true,

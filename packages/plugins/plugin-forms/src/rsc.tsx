@@ -1,6 +1,5 @@
 import { Form } from '@frogbotai/ui/forms';
-import { attachRegisteredFrogBot } from 'frogbot/internal';
-import type { AdminViewServerProps } from 'payload';
+import type { AdminViewServerProps } from 'frogbot';
 
 import { FORMS_SLUG, RUNTIME_KEY } from './collection.js';
 import { openLinkLimited } from './links/resolve.js';
@@ -26,16 +25,16 @@ function LinkGone() {
  * With `?link=`, it opens the edit link's record prefilled, or one "no longer valid" page.
  */
 export async function FormView(props: AdminViewServerProps) {
-  const { initPageResult, params, payload, searchParams } = props;
+  const { initPageResult, params, searchParams } = props;
   const segments = (params?.segments ?? []) as string[];
 
-  const collection = payload.config.collections.find(({ slug }) => slug === FORMS_SLUG);
-  const runtime = collection?.custom?.[RUNTIME_KEY] as FormsRuntime | undefined;
+  const { req } = initPageResult;
+  const runtime = req.frogbot.collections[FORMS_SLUG]?.config.custom?.[RUNTIME_KEY] as
+    FormsRuntime | undefined;
 
-  const req = attachRegisteredFrogBot(initPageResult.req);
   const token = searchParams?.link;
   const formApi = (slug: string) =>
-    `${payload.config.routes.api}/${FORMS_SLUG}/${encodeURIComponent(slug)}`;
+    `${req.frogbot.config.routes.api}/${FORMS_SLUG}/${encodeURIComponent(slug)}`;
 
   const submitBase = (slug: string) => `${formApi(slug)}/submit`;
   const eventsUrl = (slug: string) => `${formApi(slug)}/events`;

@@ -507,7 +507,8 @@ describe('FrogBot admin views', () => {
   it('SettingsView renders in the default template with the page title as its step nav', async () => {
     mocks.DefaultTemplate.mockClear();
 
-    const req = { i18n: mocks.i18n, user: { id: 'user-1' } };
+    const req = { i18n: mocks.i18n, user: { id: 'user-1', hidden: 'raw' } };
+    const readableUser = { id: 'user-1' };
     const initPageResult = {
       locale: { code: 'en' },
       permissions: { canAccessAdmin: true, collections: {} },
@@ -530,6 +531,7 @@ describe('FrogBot admin views', () => {
         },
       },
       searchParams: { tab: 'a' },
+      user: readableUser,
     } as never);
 
     const [stepNav, gutter] = element.props.children;
@@ -540,7 +542,7 @@ describe('FrogBot admin views', () => {
       permissions: initPageResult.permissions,
       req,
       searchParams: { tab: 'a' },
-      user: req.user,
+      user: readableUser,
       visibleEntities: initPageResult.visibleEntities,
     });
     expect(stepNav.props.nav).toEqual([{ label: 'Usage' }]);

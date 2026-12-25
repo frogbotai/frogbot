@@ -22,7 +22,6 @@ function withAttribution(headers: Record<string, string> = {}): Record<string, s
 }
 
 export const vercelProvider = {
-  name: 'vercel',
   credentials: [{ apiKey: 'AI_GATEWAY_API_KEY' }],
   envVars: ['AI_GATEWAY_API_KEY', 'AI_GATEWAY_BASE_URL'],
   fromEnv: (env) => {
@@ -34,4 +33,4 @@ export const vercelProvider = {
     };
   },
   build: (cfg) => createGateway({ ...cfg, headers: withAttribution(cfg.headers) }),
-} satisfies ProviderDefinition<'vercel', VercelConfig, GatewayProvider>;
+} satisfies ProviderDefinition<VercelConfig, GatewayProvider>;

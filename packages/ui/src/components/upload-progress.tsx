@@ -3,7 +3,7 @@
 import type { HTMLAttributes } from 'react';
 
 import CheckmarkCircleIcon from '../icons/icons/CheckmarkCircleIcon.js';
-import CloseIcon from '../icons/icons/CloseIcon.js';
+import XIcon from '../icons/icons/XIcon.js';
 
 /** One upload: its name, how far it got, and how it ended. */
 export type UploadProgressItem = {
@@ -60,7 +60,7 @@ export function UploadProgress({ className, onDismiss, uploads, ...props }: Uplo
             onClick={onDismiss}
             type="button"
           >
-            <CloseIcon aria-hidden />
+            <XIcon aria-hidden />
           </button>
         ) : null}
       </div>

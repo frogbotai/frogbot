@@ -32,6 +32,11 @@ export interface ComposerPrompt {
 
 export const emptyPrompt: ComposerPrompt = { text: '', mentions: [] };
 
+/** Whether there is anything to send: words, or an attachment. */
+export function hasContent(prompt: ComposerPrompt, attachments: readonly ComposerAttachment[]) {
+  return Boolean(prompt.text.trim()) || attachments.length > 0;
+}
+
 function isMention(value: unknown): value is ComposerMention {
   const mention = value as Partial<ComposerMention> | null;
 
@@ -44,28 +49,9 @@ function isMention(value: unknown): value is ComposerMention {
   );
 }
 
-function $walk(visit: (node: LexicalNode, offset: number) => void) {
-  let offset = 0;
-
-  $getRoot()
-    .getChildren()
-    .forEach((block, index) => {
-      if (index > 0) offset += 1;
-
-      for (const node of $isElementNode(block) ? block.getChildren() : [block]) {
-        if ($isPartialText(node)) continue;
-        visit(node, offset);
-        offset += node.getTextContentSize();
-      }
-    });
-
-  return offset;
-}
-
-/** Reads the editor's prompt, without a dictation's unsettled words. Call inside `editor.read` or `editor.update`. */
-export function $readPrompt(): ComposerPrompt {
+function $promptNodes() {
+  const nodes: { node: LexicalNode; start: number }[] = [];
   let text = '';
-  const mentions: ComposerMention[] = [];
 
   $getRoot()
     .getChildren()
@@ -75,13 +61,23 @@ export function $readPrompt(): ComposerPrompt {
       for (const node of $isElementNode(block) ? block.getChildren() : [block]) {
         if ($isPartialText(node)) continue;
 
-        const start = text.length;
-
+        nodes.push({ node, start: text.length });
         text += node.getTextContent();
-
-        if ($isMentionNode(node)) mentions.push({ ...node.getMention(), start, end: text.length });
       }
     });
+
+  return { nodes, text };
+}
+
+/** Reads the editor's prompt, without a dictation's unsettled words. Call inside `editor.read` or `editor.update`. */
+export function $readPrompt(): ComposerPrompt {
+  const { nodes, text } = $promptNodes();
+
+  const mentions = nodes.flatMap(({ node, start }) =>
+    $isMentionNode(node)
+      ? [{ ...node.getMention(), start, end: start + node.getTextContent().length }]
+      : [],
+  );
 
   return { text, mentions };
 }
@@ -125,21 +121,21 @@ export function $caretOffset(): number | undefined {
   if (!$isRangeSelection(selection) || !selection.isCollapsed()) return undefined;
 
   const { anchor } = selection;
-  let caret: number | undefined;
+  const { nodes, text } = $promptNodes();
 
-  const end = $walk((node, offset) => {
-    if (caret !== undefined) return;
+  for (const { node, start } of nodes) {
+    if (anchor.type === 'text' && anchor.key === node.getKey()) return start + anchor.offset;
 
-    if (anchor.type === 'text' && anchor.key === node.getKey()) caret = offset + anchor.offset;
-
-    const parent = node.getParent();
-
-    if (anchor.type === 'element' && parent?.getKey() === anchor.key) {
-      if (node.getIndexWithinParent() === anchor.offset) caret = offset;
+    if (
+      anchor.type === 'element' &&
+      anchor.key === node.getParent()?.getKey() &&
+      anchor.offset === node.getIndexWithinParent()
+    ) {
+      return start;
     }
-  });
+  }
 
-  return caret ?? end;
+  return text.length;
 }
 
 /** The message parts a prompt and its attachments send: attachments, the text, then one `data-mention` part per chip. */

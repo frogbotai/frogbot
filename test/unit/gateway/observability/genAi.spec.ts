@@ -11,13 +11,33 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import type { GatewayLogger } from '../../../../packages/gateway/src/observability/logger.js';
 
-const ctx = { operation: 'responses' as const, model: 'openai/gpt-6-sol', provider: 'openai' };
+const ctx = {
+  operation: 'responses' as const,
+  model: 'openai/gpt-6-sol',
+  provider: 'openai',
+  otel: {},
+};
+
 const usage = {
   inputTokens: 100,
   outputTokens: 50,
   totalTokens: 150,
   cachedInputTokens: 20,
   reasoningTokens: 10,
+};
+
+const makeLogger = () => {
+  const warn = vi.fn();
+  const logger = {
+    trace: vi.fn(),
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn,
+    error: vi.fn(),
+    fatal: vi.fn(),
+  } as unknown as GatewayLogger;
+
+  return { logger, warn };
 };
 
 describe('genAi metrics', () => {
@@ -35,7 +55,7 @@ describe('genAi metrics', () => {
     const { recordGenAiTokenUsage } =
       await import('../../../../packages/gateway/src/observability/genAi.js');
 
-    expect(() => recordGenAiTokenUsage(ctx, usage, 'recommended')).not.toThrow();
+    expect(() => recordGenAiTokenUsage(ctx, usage, makeLogger().logger)).not.toThrow();
   });
 
   it('lazily creates histograms only when recording (no work at import time)', async () => {
@@ -52,7 +72,7 @@ describe('genAi metrics', () => {
 
     expect(createHistogram).not.toHaveBeenCalled();
 
-    recordGenAiTokenUsage(ctx, usage, 'recommended');
+    recordGenAiTokenUsage(ctx, usage, makeLogger().logger);
 
     expect(createHistogram).toHaveBeenCalledTimes(1);
     expect(createHistogram).toHaveBeenCalledWith('gen_ai.client.token.usage', { unit: '{token}' });
@@ -139,20 +159,6 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
   const outputPoints = async () =>
     (await tokenPoints()).filter((p) => p.attributes['gen_ai.token.type'] === 'output');
 
-  const makeLogger = () => {
-    const warn = vi.fn();
-    const logger = {
-      trace: vi.fn(),
-      debug: vi.fn(),
-      info: vi.fn(),
-      warn,
-      error: vi.fn(),
-      fatal: vi.fn(),
-    } as unknown as GatewayLogger;
-
-    return { logger, warn };
-  };
-
   beforeAll(() => {
     exporter = new InMemoryMetricExporter(AggregationTemporality.DELTA);
 
@@ -179,7 +185,7 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
     const { recordGenAiTokenUsage } =
       await import('../../../../packages/gateway/src/observability/genAi.js');
 
-    recordGenAiTokenUsage(ctx, usage, 'recommended');
+    recordGenAiTokenUsage(ctx, usage, makeLogger().logger);
 
     const inputs = await inputPoints();
     const outputs = await outputPoints();
@@ -235,8 +241,6 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
     recordGenAiTokenUsage(
       ctx,
       { inputTokens: 100, outputTokens: 50, totalTokens: 150, reasoningTokens: 60 },
-      'recommended',
-      undefined,
       logger,
     );
 
@@ -259,8 +263,6 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
     recordGenAiTokenUsage(
       ctx,
       { inputTokens: 30, outputTokens: 10, totalTokens: 40, cachedInputTokens: 50 },
-      'recommended',
-      undefined,
       logger,
     );
 
@@ -288,7 +290,7 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
           cachedInputTokens: Infinity,
           reasoningTokens: Number.NaN,
         },
-        'recommended',
+        makeLogger().logger,
       ),
     ).not.toThrow();
 
@@ -305,7 +307,11 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
     const { recordGenAiTokenUsage } =
       await import('../../../../packages/gateway/src/observability/genAi.js');
 
-    recordGenAiTokenUsage(ctx, { inputTokens: 0, outputTokens: 0, totalTokens: 0 }, 'recommended');
+    recordGenAiTokenUsage(
+      ctx,
+      { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      makeLogger().logger,
+    );
 
     const inputs = await inputPoints();
     const outputs = await outputPoints();
@@ -322,7 +328,7 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
     recordGenAiTokenUsage(
       ctx,
       { inputTokens: 100, outputTokens: 50, totalTokens: 150 },
-      'recommended',
+      makeLogger().logger,
     );
 
     const inputs = await inputPoints();
@@ -350,7 +356,7 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
         cachedInputTokens: 10,
         cacheWriteTokens: 20,
       },
-      'recommended',
+      makeLogger().logger,
     );
 
     const inputs = await inputPoints();
@@ -366,7 +372,7 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
     const { recordRequestDuration } =
       await import('../../../../packages/gateway/src/observability/genAi.js');
 
-    recordRequestDuration(ctx, 1500, undefined, 'recommended');
+    recordRequestDuration({ ...ctx, durationMs: 1500 });
 
     const points = await durationPoints();
 
@@ -387,7 +393,11 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
     const { ModelNotFoundError } =
       await import('../../../../packages/gateway/src/errors/gatewayError.js');
 
-    recordRequestDuration(ctx, 200, new ModelNotFoundError('openai/nope'), 'recommended');
+    recordRequestDuration({
+      ...ctx,
+      durationMs: 200,
+      error: new ModelNotFoundError('openai/nope'),
+    });
 
     const points = await durationPoints();
 
@@ -399,12 +409,11 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
     const { recordRequestDuration } =
       await import('../../../../packages/gateway/src/observability/genAi.js');
 
-    recordRequestDuration(
-      { ...ctx, otel: { 'frogbot.status_code_effective': 499 } },
-      200,
-      undefined,
-      'recommended',
-    );
+    recordRequestDuration({
+      ...ctx,
+      otel: { 'frogbot.status_code_effective': 499 },
+      durationMs: 200,
+    });
 
     const points = await durationPoints();
 
@@ -413,10 +422,17 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
   });
 
   it('does not record duration when the gen_ai signal level is below recommended', async () => {
-    const { recordRequestDuration } =
+    const { createGenAiHooks } =
       await import('../../../../packages/gateway/src/observability/genAi.js');
 
-    recordRequestDuration(ctx, 1000, undefined, 'required');
+    await createGenAiHooks('required').afterOperation?.[0]?.({
+      ...ctx,
+      phase: 'afterOperation',
+      requestId: 'req_1',
+      startedAt: 0,
+      context: {},
+      durationMs: 1000,
+    });
 
     expect(await durationPoints()).toHaveLength(0);
   });

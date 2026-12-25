@@ -11,6 +11,6 @@ export const stopIcon: IconNode = [
   ],
 ];
 
-const StopIcon = createLucideIcon('Stop', stopIcon, 2);
+const StopIcon = createLucideIcon('StopIcon', stopIcon, 2);
 
 export default StopIcon;

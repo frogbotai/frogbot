@@ -8,25 +8,19 @@ vi.mock(
 );
 
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import {
-  createMicrosoftOutlook,
-  microsoftOutlookTriggers,
-} from '../../../packages/pieces/piece-microsoft-outlook/src/index.js';
+import { createMicrosoftOutlook } from '../../../packages/pieces/piece-microsoft-outlook/src/index.js';
 import { calls, filesReq, json, req, stubGraph } from './fixtures.js';
 
 const outlook = createMicrosoftOutlook({});
 const since = '2026-11-03T10:00:00.000Z';
 
+type Slug = keyof typeof outlook.triggers;
+
 function mail(id: string, receivedDateTime: string, extra: Record<string, unknown> = {}) {
   return { id, receivedDateTime, ...extra };
 }
 
-async function poll<T extends 'newEmail' | 'newEmailInFolder' | 'newAttachment'>(
-  slug: T,
-  input: object,
-  cursor?: unknown,
-  request = req(),
-) {
+async function poll(slug: Slug, input: object, cursor?: unknown, request = req()) {
   const trigger = outlook.triggers[slug] as unknown as {
     run(args: object): Promise<{ events: { id: string }[]; cursor: unknown }>;
   };
@@ -49,7 +43,6 @@ describe('Outlook triggers', () => {
   it('declares three polling triggers on a 5-minute schedule', () => {
     const triggers = pieceFactoryDefinition(createMicrosoftOutlook).triggers ?? [];
 
-    expect(triggers.map(({ slug }) => slug)).toEqual([...microsoftOutlookTriggers]);
     expect(triggers.every((trigger) => trigger.type === 'polling')).toBe(true);
     expect(
       triggers.map((trigger) => (trigger.type === 'polling' ? trigger.schedule : undefined)),
@@ -62,7 +55,7 @@ describe('Outlook triggers', () => {
 
     const files = filesReq();
 
-    for (const slug of microsoftOutlookTriggers) {
+    for (const slug of Object.keys(outlook.triggers) as Slug[]) {
       await expect(poll(slug, { folderId: 'inbox' }, undefined, files.req)).resolves.toEqual({
         events: [],
         cursor: { since, ids: [] },
@@ -163,15 +156,17 @@ describe('Outlook triggers', () => {
       $filter: `receivedDateTime ge ${since} and hasAttachments eq true`,
     });
     expect(calls[1].url).toBe('https://graph.microsoft.com/v1.0/me/messages/m1/attachments');
-    expect(files.create).toHaveBeenCalledOnce();
+    expect(files.create).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ collection: 'files', overrideAccess: true }),
+    );
     expect(result.events).toEqual([
       expect.objectContaining({
         id: 'm1',
         attachments: [
           {
             attachmentId: 'a1',
-            fileId: 'file-quote.pdf',
-            name: 'quote.pdf',
+            id: 'file-quote.pdf',
+            filename: 'quote.pdf',
             mimeType: 'application/pdf',
             size: 3,
             url: '/api/files/file/quote.pdf',

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  messageDocumentToUIMessage,
-  uiMessageToDocument,
-} from '../../../../packages/ui/src/chat/messages';
+import { messageDocumentToUIMessage } from '../../../../packages/ui/src/chat/messages';
 
 describe('message mapping', () => {
   it('matches the live UIMessage shape and coerces ids', () => {
@@ -22,7 +19,7 @@ describe('message mapping', () => {
     });
   });
 
-  it('omits null metadata and preserves message ids when persisted', () => {
+  it('omits null metadata', () => {
     const message = {
       id: 'message-1',
       role: 'user' as const,
@@ -30,6 +27,5 @@ describe('message mapping', () => {
     };
 
     expect(messageDocumentToUIMessage({ ...message, metadata: null })).toEqual(message);
-    expect(uiMessageToDocument(message, 'chat-1')).toEqual({ ...message, chat: 'chat-1' });
   });
 });
