@@ -1083,9 +1083,10 @@ test.describe('on a phone', () => {
     await page.goto(`/collections/${storiesSlug}`);
 
     const chips = page.getByRole('toolbar', { name: 'Columns' });
-    const todo = (await column(page, 'Todo').boundingBox())!;
 
-    expect(Math.round(todo.width)).toBe(390 - 48);
+    await expect
+      .poll(async () => Math.round((await column(page, 'Todo').boundingBox())!.width))
+      .toBe(390 - 48);
     await expect(chips.getByRole('button', { name: /Todo/ })).toHaveAttribute(
       'aria-current',
       'true',

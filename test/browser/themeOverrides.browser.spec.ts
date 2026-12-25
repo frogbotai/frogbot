@@ -157,7 +157,12 @@ test("Payload's high-contrast mode still raises secondary text and control borde
   const tokens = ['--color-text-secondary', '--color-text-tertiary', '--color-border-control'];
   const before = await Promise.all(tokens.map((token) => readAdminColor(page, token)));
 
-  await page.evaluate(() => document.documentElement.setAttribute('data-enhanced-contrast', ''));
+  await page
+    .context()
+    .addCookies([{ name: 'frogbot-high-contrast-mode', value: 'true', url: page.url() }]);
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-enhanced-contrast');
 
   const after = await Promise.all(tokens.map((token) => readAdminColor(page, token)));
 

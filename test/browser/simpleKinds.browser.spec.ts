@@ -74,6 +74,18 @@ async function save(page: Page, id: number | string) {
   expect((await saved).ok()).toBe(true);
 }
 
+async function typeUnreadable(page: Page, input: Locator) {
+  const checked = page.waitForResponse((response) => {
+    const request = response.request();
+
+    return request.method() === 'POST' && Boolean(request.postData()?.includes('1:75'));
+  });
+
+  await input.fill('');
+  await input.pressSequentially('1:75');
+  await checked;
+}
+
 function listRow(page: Page, title: string) {
   return page.locator('tr', {
     has: page.locator('td.cell-title', { hasText: new RegExp(`^${title}$`) }),
@@ -338,7 +350,7 @@ test('unreadable duration text shows the message on blur and Save stores nothing
   const input = page.locator('#field-timeSpent');
   const error = page.locator('.duration-field .field-error');
 
-  await input.fill('1:75');
+  await typeUnreadable(page, input);
   await input.blur();
 
   await expect(error).toContainText('Enter a duration such as 1:30.');
@@ -364,8 +376,7 @@ test('Save Draft with unreadable duration text keeps the stored value', async ({
   const input = page.locator('#field-logged');
 
   await expect(input).toHaveValue('1:30');
-  await input.fill('');
-  await input.pressSequentially('1:75');
+  await typeUnreadable(page, input);
 
   const saved = page.waitForResponse(
     (response) =>
