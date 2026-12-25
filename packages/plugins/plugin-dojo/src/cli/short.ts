@@ -1,17 +1,20 @@
-import type { Verb } from './command.js';
+import type { Verb, VerbInput } from './command.js';
 import { linkedApp } from './command.js';
 import type { DojoClient } from './dojo.js';
 import { dojoJSON, segment } from './dojo.js';
 import { DojoStop } from './error.js';
-import type { DojoIO } from './io.js';
 import { dojoProgram, done } from './io.js';
 import { folderAppStop } from './link.js';
 import { editorNeeded, failed, recentDeploys } from './nouns/deployments.js';
 import type { DojoApp } from './nouns/resolve.js';
 import { findApp } from './nouns/resolve.js';
 
-const readApp = (io: Pick<DojoIO, 'cwd'>, dojo: DojoClient, ref: string): Promise<DojoApp> =>
-  findApp(dojo, ref).catch((error: unknown) => folderAppStop(io.cwd, ref, error));
+const readApp = (
+  { io, dojo }: Pick<VerbInput, 'io' | 'dojo'>,
+  ref: string,
+  linked: boolean,
+): Promise<DojoApp> =>
+  findApp(dojo(), ref, { linked }).catch((error: unknown) => folderAppStop(io.cwd, ref, error));
 
 const logs: Verb = {
   summary: "Print the app's logs: the runtime log, or the build log when the last deploy failed.",
@@ -24,8 +27,8 @@ const status: Verb = {
   summary:
     "Show the app's address, whether it's running, and its last deploy. Exits 1 when that deploy failed.",
   args: '[app]',
-  run: async ({ io, dojo, positionals: [ref = ''] }) => {
-    const app = await readApp(io, dojo(), ref);
+  run: async ({ io, dojo, linked, positionals: [ref = ''] }) => {
+    const app = await readApp({ io, dojo }, ref, linked);
     const [last] = await recentDeploys(dojo(), app, 1);
     const state = app.status ?? (app.started ? 'live' : 'not_deployed');
 
@@ -68,8 +71,8 @@ const status: Verb = {
 const open: Verb = {
   summary: "Print the app's live address, and open it when there's a terminal.",
   args: '[app]',
-  run: async ({ io, dojo, positionals: [ref = ''] }) => {
-    const app = await readApp(io, dojo(), ref);
+  run: async ({ io, dojo, linked, positionals: [ref = ''] }) => {
+    const app = await readApp({ io, dojo }, ref, linked);
     const opened = io.isTTY && !io.json;
 
     done(io, { app: app.slug, url: app.url, opened }, [app.url]);
@@ -99,7 +102,7 @@ const rollback: Verb = {
         `Usage: ${program} rollback [id] --app <slug>, or ${program} deployments rollback <app> <id>.`,
       ));
 
-    const app = await readApp(io, dojo(), ref);
+    const app = await readApp({ io, dojo }, ref, named === undefined);
     const appFlag = named === undefined ? '' : ` --app ${app.slug}`;
     const target = id ?? (await previousLive(dojo(), app, program));
     const replaced = app.deployment ?? null;

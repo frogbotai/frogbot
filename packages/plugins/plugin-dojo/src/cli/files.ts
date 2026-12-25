@@ -149,20 +149,21 @@ function ignoredBy(scoped: GitignoreRules[], path: string, isDir: boolean): bool
   return false;
 }
 
-/** The SQLite file a `file:` URL names, as the app's own process opens it. */
+/** The SQLite file a `file:` URL names, as the app's own process opens it, or as written when it can't be decoded. */
 export function databaseFile(url: string | undefined, cwd: string): string | undefined {
   if (!url?.startsWith('file:')) return undefined;
 
   const [location = ''] = url.split('?');
+  const written = location.slice('file:'.length);
 
   try {
     const path = location.startsWith('file://')
       ? fileURLToPath(location)
-      : decodeURIComponent(location.slice('file:'.length));
+      : decodeURIComponent(written);
 
     return path && path !== ':memory:' ? resolve(cwd, path) : undefined;
   } catch {
-    return undefined;
+    return resolve(cwd, written);
   }
 }
 

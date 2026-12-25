@@ -41,9 +41,9 @@ async function listFiles(zip: ZipFile): Promise<Entry[]> {
   return files;
 }
 
-const refuse = (error: unknown): never => {
+function refuse(error: unknown): never {
   throw new ZipError((error as Error).message.replace(/\.$/, ''));
-};
+}
 
 /**
  * Writes each file of the zip at `path` into `folder` through `place`, which returns its
@@ -95,7 +95,8 @@ export async function unzipTo({
           throw new ZipError(`${target} is already in the app`);
         }
 
-        if (typeof code === 'string' && !code.startsWith('Z_')) throw error;
+        if (typeof code !== 'string') refuse(error);
+        if (!code.startsWith('Z_')) throw error;
 
         throw new ZipError(`${file.fileName} is damaged`);
       }

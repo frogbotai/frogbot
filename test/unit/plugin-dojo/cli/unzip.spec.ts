@@ -110,6 +110,14 @@ describe('unzipTo on a damaged zip', () => {
     await expect((await unpack(zip)).written).rejects.toBeInstanceOf(ZipError);
   });
 
+  it("gives yauzl's reason for a compression it can't read", async () => {
+    const zip = zipOf({ 'frogbot.db': 'db' });
+
+    zip.writeUInt16LE(12, zip.readUInt32LE(endOf(zip) + 16) + 10);
+
+    await expect((await unpack(zip)).written).rejects.toThrow('unsupported compression method: 12');
+  });
+
   it('refuses an entry count larger than the directory', async () => {
     const zip = zipOf({ 'frogbot.db': 'db' });
     const end = endOf(zip);

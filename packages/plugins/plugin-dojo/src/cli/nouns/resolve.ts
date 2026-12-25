@@ -25,9 +25,13 @@ export function relationId(value: unknown): string | number | undefined {
 
 /**
  * The app named by slug or id, read with `GET /api/apps/:app/cli`. Refuses digits that are one app's id
- * and another app's slug.
+ * and another app's slug, unless `ref` is the folder's `linked` app, which is always an id.
  */
-export async function findApp(dojo: DojoClient, ref: string): Promise<DojoApp> {
+export async function findApp(
+  dojo: DojoClient,
+  ref: string,
+  { linked = false }: { linked?: boolean } = {},
+): Promise<DojoApp> {
   const app = await dojoJSON<Partial<Omit<DojoApp, 'workspace'>> & { workspace?: unknown }>(
     dojo,
     `/api/apps/${segment(ref)}/cli`,
@@ -41,7 +45,7 @@ export async function findApp(dojo: DojoClient, ref: string): Promise<DojoApp> {
     throw new DojoStop("Couldn't read the app: Dojo sent no id or slug.");
   }
 
-  if (/^\d+$/.test(ref) && app.slug !== ref) {
+  if (!linked && /^\d+$/.test(ref) && app.slug !== ref) {
     const { docs } = await dojoJSON<{ docs: unknown[] }>(
       dojo,
       `/api/apps?depth=0&limit=1&${whereEquals('slug', ref)}`,

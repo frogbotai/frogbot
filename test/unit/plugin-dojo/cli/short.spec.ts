@@ -303,6 +303,26 @@ describe("frogbot dojo's daily commands", () => {
     ]);
   });
 
+  it.each([['status'], ['open'], ['logs'], ['rollback']])(
+    "%s in a linked folder acts on the folder's app when its id is another app's slug",
+    async (verb) => {
+      const { dojo, run } = await setup({
+        replies: {
+          ...deployments(deploy(30, { runtimeStatus: 'live' }), deploy(28)),
+          'GET /api/apps/7/logs': { body: { lines: [], next: null } },
+          'POST /api/apps/7/deployments/28/rollback': { status: 201, body: { deploymentId: 33 } },
+        },
+      });
+
+      dojo.apps.push({ id: 9, name: '7', slug: '7', workspace: 1 });
+
+      const result = await run(verb, '--json');
+
+      expect(result.stderr()).toEqual([]);
+      expect(result.code).toBe(0);
+    },
+  );
+
   it("rollback --app refuses digits that are one app's id and another app's slug", async () => {
     const { dojo, run } = await setup({
       linked: false,

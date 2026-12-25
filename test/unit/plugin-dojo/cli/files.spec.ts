@@ -246,9 +246,10 @@ describe('databaseFile', () => {
     expect(databaseFile('file::memory:', '/app')).toBeUndefined();
   });
 
-  it('decodes the path once, and names no file for a URL it cannot decode', () => {
+  it('decodes the path once, and keeps a path it cannot decode as written', () => {
     expect(databaseFile('file:./my%20db.db', '/app')).toBe('/app/my db.db');
     expect(databaseFile('file:///data/my%2520db.db', '/app')).toBe('/data/my%20db.db');
-    expect(databaseFile('file:./100%.db', '/app')).toBeUndefined();
+    expect(databaseFile('file:./100%.db', '/app')).toBe('/app/100%.db');
+    expect(databaseFile('file:///data/100%.db', '/app')).toBe('/data/100%.db');
   });
 });

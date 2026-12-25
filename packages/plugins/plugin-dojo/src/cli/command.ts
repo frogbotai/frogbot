@@ -19,6 +19,8 @@ export type VerbFlag = {
 export type VerbInput = {
   io: DojoIO;
   positionals: string[];
+  /** Whether the first positional is the folder's app, put there because the app was left out. */
+  linked: boolean;
   values: Record<string, string | boolean | undefined>;
   /** A string flag's value, or undefined when it wasn't given. */
   text: (flag: string) => string | undefined;
@@ -203,6 +205,8 @@ export async function runVerb(
   const positionals =
     named === undefined ? await withApp(verb, given, io, usage) : [named, ...given];
 
+  const linked = named === undefined && positionals !== given;
+
   if (positionals.length < min || positionals.length > max) {
     throw new DojoStop(`Usage: ${usage}`, 2);
   }
@@ -225,6 +229,7 @@ export async function runVerb(
   const input: VerbInput = {
     io,
     positionals,
+    linked,
     values,
     text,
     dojo: () => (client ??= createDojo(io)),
@@ -239,7 +244,7 @@ export async function runVerb(
 
   if (typeof verb.confirm === 'function') {
     if (positionals !== given && !confirmed) {
-      positionals[0] = (await findApp(input.dojo(), positionals[0] ?? '')).slug;
+      positionals[0] = (await findApp(input.dojo(), positionals[0] ?? '', { linked })).slug;
     }
 
     await input.confirm(verb.confirm(input));

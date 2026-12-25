@@ -17,7 +17,7 @@ type LogsReply = { lines: { at: string; message: string }[]; next: string | null
  * build log instead when that deploy failed.
  */
 export async function printLogs(
-  { io, dojo: client, positionals: [ref = ''], values }: VerbInput,
+  { io, dojo: client, linked, positionals: [ref = ''], values }: VerbInput,
   { build = false }: { build?: boolean } = {},
 ): Promise<void> {
   const following = values.follow === true;
@@ -32,7 +32,7 @@ export async function printLogs(
 
   const stop = (error: unknown) => folderAppStop(io.cwd, ref, error);
 
-  if (build && (await failedBuild(dojo, ref, io).catch(stop))) return;
+  if (build && (await failedBuild({ dojo, ref, linked, io }).catch(stop))) return;
 
   const first = await read(dojo, ref, null).catch(stop);
 
@@ -62,8 +62,18 @@ export async function printLogs(
 
 const tail = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
 
-async function failedBuild(dojo: DojoClient, ref: string, io: DojoIO): Promise<boolean> {
-  const app = await findApp(dojo, ref);
+async function failedBuild({
+  dojo,
+  ref,
+  linked,
+  io,
+}: {
+  dojo: DojoClient;
+  ref: string;
+  linked: boolean;
+  io: DojoIO;
+}): Promise<boolean> {
+  const app = await findApp(dojo, ref, { linked });
   const [last] = await recentDeploys(dojo, app, 1);
 
   if (!last || !failed(last)) return false;
