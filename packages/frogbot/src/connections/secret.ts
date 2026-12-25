@@ -6,6 +6,7 @@ import { pieceInstanceDefinition } from '../pieces/definePiece.js';
 import type { PieceJSON } from '../pieces/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { describeCredentialIssues } from './errors.js';
+import { requireUser, routeParam } from './request.js';
 import { connectionEntry } from './store.js';
 import type { SanitizedConnectionsConfig } from './types.js';
 
@@ -17,13 +18,6 @@ export function buildSecretEndpoints({
   userSlug: string;
 }): Endpoint[] {
   if (!connections.enabled) return [];
-  const access = (req: FrogBotRequest) => {
-    if (!req.user) throw frogbotError('auth.unauthenticated');
-
-    if (req.user.collection !== userSlug) {
-      throw frogbotError('auth.forbidden', 'Access denied.');
-    }
-  };
 
   const notFound = () => frogbotError('connection.not-found');
 
@@ -39,18 +33,12 @@ export function buildSecretEndpoints({
     return frogbotError('connection.save-failed', { cause: error });
   };
 
-  const param = (req: FrogBotRequest, name: string) => {
-    const value = req.routeParams?.[name];
-
-    return typeof value === 'string' && value ? value : undefined;
-  };
-
   const save =
     (slot: boolean): Endpoint['handler'] =>
     async (req) => {
-      access(req);
-      const app = slot ? param(req, 'app') : undefined;
-      const slug = param(req, 'piece');
+      const user = requireUser({ req, userSlug });
+      const app = slot ? routeParam(req, 'app') : undefined;
+      const slug = routeParam(req, 'piece');
       const entry =
         (slot && !app) || !slug ? undefined : connectionEntry(connections, { app, piece: slug });
 
@@ -105,7 +93,7 @@ export function buildSecretEndpoints({
         const metadata = await (
           await req.frogbot.connections.store
         ).upsert({
-          ...(app === undefined ? { owner: { id: req.user!.id, collection: userSlug } } : { app }),
+          ...(app === undefined ? { owner: { id: user.id, collection: userSlug } } : { app }),
           piece: entry.piece.piece,
           method: 'secret',
           credential,
@@ -127,11 +115,10 @@ export function buildSecretEndpoints({
       method: 'delete',
       path: '/:id',
       handler: async (req) => {
-        access(req);
-        const id = req.routeParams?.id;
-        if (typeof id !== 'string' || !id) {
-          throw notFound();
-        }
+        requireUser({ req, userSlug });
+
+        const id = routeParam(req, 'id');
+        if (!id) throw notFound();
 
         try {
           if (!(await req.frogbot.connections.delete({ req, id }))) {
@@ -149,9 +136,10 @@ export function buildSecretEndpoints({
       method: 'delete',
       path: '/app/:app/:piece',
       handler: async (req) => {
-        access(req);
-        const app = param(req, 'app');
-        const piece = param(req, 'piece');
+        requireUser({ req, userSlug });
+
+        const app = routeParam(req, 'app');
+        const piece = routeParam(req, 'piece');
 
         try {
           if (!app || !piece || !(await req.frogbot.connections.deleteSlot({ req, app, piece }))) {
@@ -168,14 +156,12 @@ export function buildSecretEndpoints({
       method: 'post',
       path: '/:id/default',
       handler: async (req) => {
-        access(req);
-        const id = req.routeParams?.id;
-        try {
-          const row =
-            typeof id === 'string' && id
-              ? await req.frogbot.connections.setDefault({ req, id })
-              : undefined;
+        requireUser({ req, userSlug });
 
+        const id = routeParam(req, 'id');
+
+        try {
+          const row = id ? await req.frogbot.connections.setDefault({ req, id }) : undefined;
           if (!row) throw notFound();
 
           return Response.json(row);
