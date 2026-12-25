@@ -302,12 +302,11 @@ export function errorsPage(definitions, lookup = docsPage) {
   return `${HEADER}\n${sections.join('\n\n')}\n`;
 }
 
-/** Every problem with the catalogs and the page, and the page they should produce. */
+/** Every problem with the catalogs and the page. */
 export function checkErrors({ definitions, sources, current, lookup = docsPage }) {
-  const page = errorsPage(definitions, lookup);
   const problems = catalogProblems({ definitions, sources, lookup });
 
-  if (current !== page) {
+  if (current !== errorsPage(definitions, lookup)) {
     problems.push({
       file: path.relative(ROOT, PAGE),
       line: 1,
@@ -315,7 +314,7 @@ export function checkErrors({ definitions, sources, current, lookup = docsPage }
     });
   }
 
-  return { page, problems };
+  return problems;
 }
 
 function sourceFiles(dir) {
@@ -372,23 +371,16 @@ function main() {
   }
 
   const { definitions, sources } = readCatalogs();
-  let current = '';
 
-  try {
-    current = readFileSync(PAGE, 'utf8');
-  } catch {
-    current = '';
-  }
+  if (write) writeFileSync(PAGE, errorsPage(definitions));
 
-  const { page, problems } = checkErrors({ definitions, sources, current });
-  const fresh = problems.filter(({ message }) => !(write && message.startsWith('is stale')));
+  const current = existsSync(PAGE) ? readFileSync(PAGE, 'utf8') : '';
+  const problems = checkErrors({ definitions, sources, current });
 
-  if (write && current !== page) writeFileSync(PAGE, page);
+  if (problems.length > 0) {
+    for (const { file, line, message } of problems) console.error(`${file}:${line}  ${message}`);
 
-  if (fresh.length > 0) {
-    for (const { file, line, message } of fresh) console.error(`${file}:${line}  ${message}`);
-
-    console.error(`\n[check-errors] FAIL - ${fresh.length} issue(s) found.`);
+    console.error(`\n[check-errors] FAIL - ${problems.length} issue(s) found.`);
     process.exit(1);
   }
 

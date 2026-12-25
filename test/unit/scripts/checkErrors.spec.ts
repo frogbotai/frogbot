@@ -307,13 +307,13 @@ describe('checkErrors', () => {
   it('passes when the page matches the catalogs', () => {
     const current = errorsPage(definitions, lookup);
 
-    expect(checkErrors({ definitions, sources, current, lookup }).problems).toEqual([]);
+    expect(checkErrors({ definitions, sources, current, lookup })).toEqual([]);
   });
 
   it('fails on a stale page', () => {
     const current = errorsPage(definitions.slice(0, 1), lookup);
 
-    expect(checkErrors({ definitions, sources, current, lookup }).problems).toEqual([
+    expect(checkErrors({ definitions, sources, current, lookup })).toEqual([
       expect.objectContaining({
         file: 'docs/errors.mdx',
         message: 'is stale; run `pnpm check errors --write`.',
