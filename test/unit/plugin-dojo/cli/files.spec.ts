@@ -3,11 +3,14 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { ShareCollection } from '../../../../packages/plugins/plugin-dojo/src/cli/files.js';
-import { shareFiles } from '../../../../packages/plugins/plugin-dojo/src/cli/files.js';
+import type { SourceCollection } from '../../../../packages/plugins/plugin-dojo/src/cli/files.js';
+import {
+  databaseFile,
+  sourceFiles,
+} from '../../../../packages/plugins/plugin-dojo/src/cli/files.js';
 import { git, gitRepo, tempDir, writeFiles } from './helpers.js';
 
-const collections: ShareCollection[] = [
+const collections: SourceCollection[] = [
   { slug: 'posts' },
   { slug: 'files', upload: { staticDir: 'files' } },
   { slug: 'images', upload: { staticDir: 'media' } },
@@ -42,7 +45,7 @@ const neverShipped = {
   'packages/ui/node_modules/z.js': '',
 };
 
-describe('shareFiles', () => {
+describe('sourceFiles', () => {
   it('ships the working files of a git repo, not the last commit', async () => {
     const root = await tempDir();
 
@@ -55,7 +58,7 @@ describe('shareFiles', () => {
     await writeFiles(root, { 'src/new.tsx': '' });
     await rm(join(root, 'src/gone.ts'));
 
-    const { files } = await shareFiles({ root, collections, databaseUrl });
+    const { files } = await sourceFiles({ root, collections, databaseUrl });
 
     expect(files.sort()).toEqual([...Object.keys(shipped), 'src/new.tsx'].sort());
   });
@@ -68,7 +71,7 @@ describe('shareFiles', () => {
     await symlink(join(root, 'package.json'), join(root, 'link.json'));
     await symlink(join(root, 'src'), join(root, 'source'));
 
-    const { files, symlinks } = await shareFiles({ root, collections, databaseUrl });
+    const { files, symlinks } = await sourceFiles({ root, collections, databaseUrl });
 
     expect(files.sort()).toEqual([...Object.keys(shipped), '.gitignore'].sort());
     expect(symlinks.sort()).toEqual(['link.json', 'source']);
@@ -85,7 +88,7 @@ describe('shareFiles', () => {
     await rm(join(root, 'cfg'), { recursive: true });
     await symlink(outside, join(root, 'cfg'));
 
-    const { files, symlinks } = await shareFiles({ root, collections, databaseUrl });
+    const { files, symlinks } = await sourceFiles({ root, collections, databaseUrl });
 
     expect(files.sort()).toEqual(Object.keys(shipped).sort());
     expect(symlinks.sort()).toEqual(['cfg', 'cfg/a.txt']);
@@ -97,7 +100,7 @@ describe('shareFiles', () => {
     await gitRepo(root);
     await writeFiles(root, { ...shipped, 'config/frogbotai/auth.json': '{"tokens":{}}' });
 
-    const { files } = await shareFiles({
+    const { files } = await sourceFiles({
       root,
       collections,
       databaseUrl,
@@ -127,7 +130,7 @@ describe('shareFiles', () => {
         await git(root, 'add', '-Af');
       }
 
-      const { files } = await shareFiles({ root, collections, databaseUrl });
+      const { files } = await sourceFiles({ root, collections, databaseUrl });
 
       expect(files.sort()).toEqual([...Object.keys(shipped), '.gitignore'].sort());
     }
@@ -139,7 +142,7 @@ describe('shareFiles', () => {
     await writeFiles(root, shipped);
     await symlink(join(root, 'package.json'), join(root, 'link.json'));
 
-    const { files, symlinks } = await shareFiles({ root, collections, databaseUrl });
+    const { files, symlinks } = await sourceFiles({ root, collections, databaseUrl });
 
     expect(files.sort()).toEqual(Object.keys(shipped).sort());
     expect(symlinks).toEqual(['link.json']);
@@ -151,7 +154,7 @@ describe('shareFiles', () => {
     await gitRepo(root);
     await writeFiles(root, { ...shipped, '@types/env.d.ts': '', '@notes': '', '...': '' });
 
-    const { files } = await shareFiles({ root, collections, databaseUrl });
+    const { files } = await sourceFiles({ root, collections, databaseUrl });
 
     expect(files.sort()).toEqual(
       [...Object.keys(shipped), '@types/env.d.ts', '@notes', '...'].sort(),
@@ -166,7 +169,7 @@ describe('shareFiles', () => {
     await writeFiles(repo, { 'README.md': '' });
     await writeFiles(root, shipped);
 
-    const { files } = await shareFiles({ root, collections, databaseUrl });
+    const { files } = await sourceFiles({ root, collections, databaseUrl });
 
     expect(files.sort()).toEqual(Object.keys(shipped).sort());
   });
@@ -186,7 +189,7 @@ describe('shareFiles', () => {
       'generated/b.ts': '',
     });
 
-    const { files } = await shareFiles({ root, collections, databaseUrl });
+    const { files } = await sourceFiles({ root, collections, databaseUrl });
 
     expect(files.sort()).toEqual(
       [
@@ -199,18 +202,32 @@ describe('shareFiles', () => {
     );
   });
 
+  it('leaves out a database whose URL has encoded characters', async () => {
+    const root = await tempDir();
+
+    await writeFiles(root, { ...shipped, 'data/my db.db': '', 'data/my db.db-wal': '' });
+
+    const { files } = await sourceFiles({
+      root,
+      collections: [],
+      databaseUrl: 'file:./data/my%20db.db',
+    });
+
+    expect(files.sort()).toEqual(Object.keys(shipped).sort());
+  });
+
   it('accepts a file:// database URL and ignores a database outside the app', async () => {
     const root = await tempDir();
 
     await writeFiles(root, { ...shipped, 'db/app.db': '' });
 
-    const inApp = await shareFiles({
+    const inApp = await sourceFiles({
       root,
       collections: [],
       databaseUrl: `file://${join(root, 'db/app.db')}`,
     });
 
-    const outside = await shareFiles({
+    const outside = await sourceFiles({
       root,
       collections: [],
       databaseUrl: 'file:../elsewhere.db',
@@ -218,5 +235,21 @@ describe('shareFiles', () => {
 
     expect(inApp.files).not.toContain('db/app.db');
     expect(outside.files.sort()).toEqual([...Object.keys(shipped), 'db/app.db'].sort());
+  });
+});
+
+describe('databaseFile', () => {
+  it('reads the database path from a file: URL', () => {
+    expect(databaseFile('file:/data/frogbot.db', '/app')).toBe('/data/frogbot.db');
+    expect(databaseFile('file:./frogbot.db?mode=rw', '/app')).toBe('/app/frogbot.db');
+    expect(databaseFile('postgres://x', '/app')).toBeUndefined();
+    expect(databaseFile('file::memory:', '/app')).toBeUndefined();
+  });
+
+  it('decodes the path once, and keeps a path it cannot decode as written', () => {
+    expect(databaseFile('file:./my%20db.db', '/app')).toBe('/app/my db.db');
+    expect(databaseFile('file:///data/my%2520db.db', '/app')).toBe('/data/my%20db.db');
+    expect(databaseFile('file:./100%.db', '/app')).toBe('/app/100%.db');
+    expect(databaseFile('file:///data/100%.db', '/app')).toBe('/data/100%.db');
   });
 });

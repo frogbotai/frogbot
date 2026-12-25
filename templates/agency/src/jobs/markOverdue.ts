@@ -62,16 +62,14 @@ export async function markOverdueInvoices({
 }
 
 const managerById = async (req: FrogBotRequest, id: number | string) => {
-  const {
-    docs: [user],
-  } = await req.frogbot.find({
+  const user = await req.frogbot.findByID({
     collection: 'users',
+    id,
     depth: 0,
-    limit: 1,
+    disableErrors: true,
     overrideAccess: true,
     req,
     select: { roles: true },
-    where: { id: { equals: id } },
   });
 
   return isManager(user);

@@ -84,7 +84,7 @@ export function testIO({
   confirm?: boolean;
   select?: string;
   multiselect?: string[];
-  /** The answer to a typed confirmation, which `share --replace-data` asks for. */
+  /** The answer to a typed confirmation, which `deploy --replace-data` asks for. */
   text?: string;
   config?: DeployConfig;
 }): TestIO {

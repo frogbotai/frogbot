@@ -38,7 +38,6 @@ npx create-frogbot-app@latest [project-name] [options]
 | `--use-bun`                 | Use bun                                                          |
 | `--no-git`                  | Do not initialize git                                            |
 | `--no-install`              | Do not install dependencies                                      |
-| `--no-deps`                 | Alias for --no-install                                           |
 | `-y, --yes`                 | Accept defaults without prompts                                  |
 | `-h, --help`                | Show help                                                        |
 

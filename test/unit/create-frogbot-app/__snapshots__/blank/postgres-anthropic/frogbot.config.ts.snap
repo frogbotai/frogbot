@@ -22,7 +22,7 @@ const config: FrogBotConfig = {
   collections: [Users, Files],
   tools: [...todoTools, ...driveTools],
   ai: {
-    defaultModel: 'anthropic/claude-haiku-4-5',
+    defaultModel: 'anthropic/claude-haiku-5-5',
     providers: { anthropic: true },
   },
   admin: { autoLogin: {}, meta: { applicationName: 'my-app' } },

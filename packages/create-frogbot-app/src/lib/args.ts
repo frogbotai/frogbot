@@ -32,7 +32,6 @@ Options:
       --use-bun               Use bun
       --no-git                Do not initialize git
       --no-install            Do not install dependencies
-      --no-deps               Alias for --no-install
   -y, --yes                   Accept defaults without prompts
   -h, --help                  Show help
 `;
@@ -45,7 +44,6 @@ const OPTIONS = {
   help: { type: 'boolean', short: 'h', default: false },
   name: { type: 'string', short: 'n' },
   'no-agents': { type: 'boolean', default: false },
-  'no-deps': { type: 'boolean', default: false },
   'no-git': { type: 'boolean', default: false },
   'no-install': { type: 'boolean', default: false },
   template: { type: 'string', short: 't' },
@@ -99,7 +97,7 @@ export function parseArgs(argv: string[]): CliArgs {
     database: values.db,
     git: !values['no-git'],
     help: values.help,
-    install: !values['no-install'] && !values['no-deps'],
+    install: !values['no-install'],
     packageManager: managers[0],
     projectName: values.name ?? positionals[0],
     template: values.template,

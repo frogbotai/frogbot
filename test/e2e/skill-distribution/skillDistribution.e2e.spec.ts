@@ -300,11 +300,11 @@ describe('skill distribution local installation', () => {
       );
       expect(fs.statSync(path.join(packed, 'bin.js')).isFile()).toBe(true);
       expect(fs.readdirSync(path.join(packed, 'dist/templates')).sort()).toEqual(
-        TEMPLATES.map(({ dir }) => dir).sort(),
+        TEMPLATES.map(({ name }) => name).sort(),
       );
 
-      for (const { dir } of TEMPLATES) {
-        const template = path.join(packed, 'dist/templates', dir);
+      for (const { name } of TEMPLATES) {
+        const template = path.join(packed, 'dist/templates', name);
 
         expect(fs.statSync(path.join(template, 'src/frogbot.config.ts')).isFile()).toBe(true);
         expect(fs.statSync(path.join(template, 'package.json')).isFile()).toBe(true);

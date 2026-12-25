@@ -1,12 +1,15 @@
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { apiKeysPlugin } from '@frogbotai/plugin-api-keys';
 import { rolesPlugin } from '@frogbotai/plugin-roles';
-import type { CollectionConfig, Plugin } from 'frogbot';
+import type { CollectionConfig, Plugin, Tool } from 'frogbot';
+import { z } from 'zod';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import { testPort } from '../__helpers/shared/testPorts.js';
 
 export const agentSlug = 'api-key-policy';
+
+export const toolAgentSlug = 'api-key-tools';
 
 export const upstreamPort = testPort(3999);
 
@@ -26,6 +29,15 @@ const Accounts: CollectionConfig = {
   auth: true,
   access: openAccess,
   fields: [{ name: 'roles', type: 'select', hasMany: true, options: ['admin', 'member'] }],
+};
+
+const lookupInput = z.object({ topic: z.string() });
+
+const lookup: Tool<typeof lookupInput, string> = {
+  slug: 'lookup',
+  description: 'Look up a topic.',
+  inputSchema: lookupInput,
+  execute: ({ topic }) => `Found ${topic}.`,
 };
 
 export default await buildTestConfig({
@@ -59,6 +71,13 @@ export default await buildTestConfig({
       model: { default: 'test/blocked', options: ['test/allowed'] },
       instructions: 'Reply with exactly: ok',
       access: () => true,
+    },
+    {
+      slug: toolAgentSlug,
+      model: { default: 'test/blocked', options: ['test/allowed'] },
+      instructions: 'Look things up.',
+      access: () => true,
+      tools: [lookup],
     },
   ],
   plugins: [

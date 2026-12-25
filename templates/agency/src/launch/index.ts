@@ -10,14 +10,18 @@ import { dropPayLink, payLink, stripeCheckoutHandler } from './stripe';
 
 type Hooks = NonNullable<CollectionConfig['hooks']>;
 
-const withAfterChange = (
+const withHooks = (
   collection: CollectionConfig,
-  hooks: NonNullable<Hooks['afterChange']>,
+  {
+    afterChange = [],
+    afterDelete = [],
+  }: Pick<Hooks, 'afterChange' | 'afterDelete'>,
 ): CollectionConfig => ({
   ...collection,
   hooks: {
     ...collection.hooks,
-    afterChange: [...(collection.hooks?.afterChange ?? []), ...hooks],
+    afterChange: [...(collection.hooks?.afterChange ?? []), ...afterChange],
+    afterDelete: [...(collection.hooks?.afterDelete ?? []), ...afterDelete],
   },
 });
 
@@ -47,29 +51,19 @@ const launchKitPlugin = definePlugin<LaunchKeys>({
       }
 
       if (collection.slug === 'invoices') {
-        const invoices = withAfterChange(collection, [
-          ...(stripe ? [payLink(stripe)] : []),
-          ...(email ? [emailSentInvoice({ sender })] : []),
-        ]);
-
-        return stripe
-          ? {
-              ...invoices,
-              hooks: {
-                ...invoices.hooks,
-                afterDelete: [
-                  ...(invoices.hooks?.afterDelete ?? []),
-                  dropPayLink(stripe),
-                ],
-              },
-            }
-          : invoices;
+        return withHooks(collection, {
+          afterChange: [
+            ...(stripe ? [payLink(stripe)] : []),
+            ...(email ? [emailSentInvoice({ sender })] : []),
+          ],
+          afterDelete: stripe ? [dropPayLink(stripe)] : [],
+        });
       }
 
       if (collection.slug === 'notifications' && email) {
-        return withAfterChange(collection, [
-          emailNotification({ serverURL: config.serverURL }),
-        ]);
+        return withHooks(collection, {
+          afterChange: [emailNotification({ serverURL: config.serverURL })],
+        });
       }
 
       return collection;
