@@ -28,18 +28,27 @@ describe('model catalog sync', () => {
     expect(catalog.map(({ id }: { id: string }) => id)).toEqual([
       'anthropic/claude-audio-chat',
       'anthropic/claude-current',
+      'anthropic/claude-retired',
       'anthropic/embedding-fixture',
       'fireworks/zeta',
       'voyage/voyage-fixture',
     ]);
   });
 
-  it('excludes deprecated models and applies overlays', async () => {
+  it('keeps deprecated models with their status and applies overlays', async () => {
     const { buildCatalogs } = await loadSync();
 
-    const { catalog } = buildCatalogs({ overlays, source });
+    const { catalog, gateway } = buildCatalogs({ overlays, source });
 
-    expect(catalog).not.toContainEqual(expect.objectContaining({ id: 'anthropic/claude-retired' }));
+    expect(catalog).toContainEqual({
+      id: 'anthropic/claude-retired',
+      provider: 'anthropic',
+      mode: 'chat',
+      status: 'deprecated',
+    });
+    expect(gateway).toContainEqual(
+      expect.objectContaining({ id: 'anthropic/claude-retired', status: 'deprecated' }),
+    );
     expect(catalog).toContainEqual({
       id: 'voyage/voyage-fixture',
       mode: 'embedding',
@@ -184,6 +193,7 @@ describe('model catalog sync', () => {
         { id: 'vertex/claude-current', mode: 'chat', provider: 'vertex' },
         { id: 'vertex/claude-old@20250101', mode: 'chat', provider: 'vertex' },
         { id: 'vertex/gemini-current', mode: 'chat', provider: 'vertex' },
+        { id: 'vertex/gemini-retired', mode: 'chat', provider: 'vertex', status: 'deprecated' },
       ]);
       expect(
         gateway.find(({ id }: { id: string }) => id === 'vertex/claude-current'),

@@ -1,6 +1,8 @@
+import { DEFAULT_MODEL_CATALOG } from '@frogbotai/gateway';
 import { describe, expect, it } from 'vitest';
 
 import {
+  getConfiguredModelIds,
   getConfiguredTranscriptionModelIds,
   resolveSmallModel,
 } from '../../../../packages/frogbot/src/ai/models.js';
@@ -39,6 +41,13 @@ describe('resolveSmallModel', () => {
     ).toBe('openai/gpt-5.4-mini');
   });
 
+  it('never picks a deprecated model', () => {
+    const config = ai({ providers: { bedrock: { region: 'us-east-1' } } });
+    const pick = resolveSmallModel(config, 'bedrock/zai.glm-5');
+
+    expect(DEFAULT_MODEL_CATALOG.get(pick)?.status).not.toBe('deprecated');
+  });
+
   it('falls back to the main model for custom providers', () => {
     const config = ai({
       providers: {
@@ -51,6 +60,14 @@ describe('resolveSmallModel', () => {
     });
 
     expect(resolveSmallModel(config, 'internal/chat')).toBe('internal/chat');
+  });
+});
+
+describe('getConfiguredModelIds', () => {
+  it('offers deprecated models on a provider with no models list', () => {
+    expect(getConfiguredModelIds(ai({ providers: { bedrock: { region: 'us-east-1' } } }))).toEqual(
+      expect.arrayContaining(['bedrock/zai.glm-5', 'bedrock/mistral.ministral-3-8b-instruct']),
+    );
   });
 });
 

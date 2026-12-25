@@ -1204,7 +1204,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/hy
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/inkling-2-mini chat 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/minimax-m4 chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1213,7 +1213,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/in
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/models/inkling-2-mini",
+  "model": "accounts/fireworks/models/minimax-m4",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1222,7 +1222,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/in
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/inkling-2-mini responses 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/minimax-m4 responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1231,7 +1231,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/in
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/models/inkling-2-mini",
+  "model": "accounts/fireworks/models/minimax-m4",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1540,7 +1540,7 @@ exports[`reasoning effort wire contract > groq/qwen/qwen3.8-27b responses 1`] = 
 }
 `;
 
-exports[`reasoning effort wire contract > mistral/zai-glm-5-4 chat 1`] = `
+exports[`reasoning effort wire contract > mistral/mistral-5-flash chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1554,13 +1554,13 @@ exports[`reasoning effort wire contract > mistral/zai-glm-5-4 chat 1`] = `
       "role": "user",
     },
   ],
-  "model": "zai-glm-5-4",
+  "model": "mistral-5-flash",
   "reasoning_effort": "high",
   "stream": true,
 }
 `;
 
-exports[`reasoning effort wire contract > mistral/zai-glm-5-4 responses 1`] = `
+exports[`reasoning effort wire contract > mistral/mistral-5-flash responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1574,7 +1574,7 @@ exports[`reasoning effort wire contract > mistral/zai-glm-5-4 responses 1`] = `
       "role": "user",
     },
   ],
-  "model": "zai-glm-5-4",
+  "model": "mistral-5-flash",
   "reasoning_effort": "high",
   "stream": true,
 }

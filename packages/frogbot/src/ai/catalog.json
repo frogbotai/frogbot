@@ -30,6 +30,18 @@
     "mode": "chat"
   },
   {
+    "id": "anthropic/claude-opus-4-5",
+    "provider": "anthropic",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "anthropic/claude-opus-4-5-20251101",
+    "provider": "anthropic",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "anthropic/claude-opus-4-6",
     "provider": "anthropic",
     "mode": "chat"
@@ -110,6 +122,18 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/anthropic.claude-opus-4-1-20250805-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/anthropic.claude-opus-4-5-20251101-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/anthropic.claude-opus-4-6-v1",
     "provider": "bedrock",
     "mode": "chat"
@@ -133,6 +157,12 @@
     "id": "bedrock/anthropic.claude-opus-5-5",
     "provider": "bedrock",
     "mode": "chat"
+  },
+  {
+    "id": "bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "bedrock/anthropic.claude-sonnet-4-6",
@@ -200,6 +230,12 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/au.anthropic.claude-sonnet-4-5-20250929-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/au.anthropic.claude-sonnet-4-6",
     "provider": "bedrock",
     "mode": "chat"
@@ -228,6 +264,18 @@
     "id": "bedrock/ca.anthropic.claude-sonnet-5-5",
     "provider": "bedrock",
     "mode": "chat"
+  },
+  {
+    "id": "bedrock/deepseek.r1-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/deepseek.v3-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "bedrock/deepseek.v3.2",
@@ -265,6 +313,12 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/eu.anthropic.claude-opus-4-5-20251101-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/eu.anthropic.claude-opus-4-6-v1",
     "provider": "bedrock",
     "mode": "chat"
@@ -288,6 +342,12 @@
     "id": "bedrock/eu.anthropic.claude-opus-5-5",
     "provider": "bedrock",
     "mode": "chat"
+  },
+  {
+    "id": "bedrock/eu.anthropic.claude-sonnet-4-5-20250929-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "bedrock/eu.anthropic.claude-sonnet-4-6",
@@ -345,6 +405,12 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/global.anthropic.claude-opus-4-5-20251101-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/global.anthropic.claude-opus-4-6-v1",
     "provider": "bedrock",
     "mode": "chat"
@@ -368,6 +434,12 @@
     "id": "bedrock/global.anthropic.claude-opus-5-5",
     "provider": "bedrock",
     "mode": "chat"
+  },
+  {
+    "id": "bedrock/global.anthropic.claude-sonnet-4-5-20250929-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "bedrock/global.anthropic.claude-sonnet-4-6",
@@ -470,6 +542,24 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/google.gemma-3-12b-it",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/google.gemma-3-27b-it",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/google.gemma-3-4b-it",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/google.gemma-4-26b-a4b",
     "provider": "bedrock",
     "mode": "chat"
@@ -486,6 +576,11 @@
   },
   {
     "id": "bedrock/in.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "provider": "bedrock",
+    "mode": "chat"
+  },
+  {
+    "id": "bedrock/in.anthropic.claude-haiku-5-5",
     "provider": "bedrock",
     "mode": "chat"
   },
@@ -550,6 +645,12 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/jp.anthropic.claude-sonnet-4-5-20250929-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/jp.anthropic.claude-sonnet-4-6",
     "provider": "bedrock",
     "mode": "chat"
@@ -560,14 +661,68 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/meta.llama3-1-70b-instruct-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/meta.llama4-maverick-17b-instruct-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/meta.llama4-scout-17b-instruct-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/minimax.minimax-m2",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/minimax.minimax-m2.1",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/minimax.minimax-m2.5",
     "provider": "bedrock",
     "mode": "chat"
   },
   {
+    "id": "bedrock/mistral.devstral-2-123b",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/mistral.magistral-small-2509",
     "provider": "bedrock",
     "mode": "chat"
+  },
+  {
+    "id": "bedrock/mistral.ministral-3-14b-instruct",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/mistral.ministral-3-3b-instruct",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/mistral.ministral-3-8b-instruct",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "bedrock/mistral.mistral-large-3-675b-instruct",
@@ -580,9 +735,45 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/mistral.voxtral-mini-3b-2507",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/mistral.voxtral-small-24b-2507",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/moonshot.kimi-k2-thinking",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/moonshotai.kimi-k2.5",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/nvidia.nemotron-nano-12b-v2",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/nvidia.nemotron-nano-3-30b",
     "provider": "bedrock",
     "mode": "chat"
+  },
+  {
+    "id": "bedrock/nvidia.nemotron-nano-9b-v2",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "bedrock/nvidia.nemotron-super-3-120b",
@@ -695,6 +886,18 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/qwen.qwen3-coder-30b-a3b-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/qwen.qwen3-coder-480b-a35b-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/qwen.qwen3-coder-next",
     "provider": "bedrock",
     "mode": "chat"
@@ -770,6 +973,18 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/us.anthropic.claude-opus-4-1-20250805-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/us.anthropic.claude-opus-4-5-20251101-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/us.anthropic.claude-opus-4-6-v1",
     "provider": "bedrock",
     "mode": "chat"
@@ -795,6 +1010,12 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/us.anthropic.claude-sonnet-4-6",
     "provider": "bedrock",
     "mode": "chat"
@@ -810,6 +1031,18 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/us.deepseek.r1-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/us.meta.llama3-1-70b-instruct-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/us.meta.llama3-1-8b-instruct-v1:0",
     "provider": "bedrock",
     "mode": "chat"
@@ -818,6 +1051,18 @@
     "id": "bedrock/us.meta.llama3-3-70b-instruct-v1:0",
     "provider": "bedrock",
     "mode": "chat"
+  },
+  {
+    "id": "bedrock/us.meta.llama4-maverick-17b-instruct-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/us.meta.llama4-scout-17b-instruct-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "bedrock/us.mistral.pixtral-large-2502-v1:0",
@@ -900,6 +1145,18 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/us.writer.palmyra-x4-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/us.writer.palmyra-x5-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/us.xai.grok-4.6",
     "provider": "bedrock",
     "mode": "chat"
@@ -925,6 +1182,18 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/writer.palmyra-x4-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/writer.palmyra-x5-v1:0",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "bedrock/xai.grok-4.3",
     "provider": "bedrock",
     "mode": "chat"
@@ -935,6 +1204,24 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/zai.glm-4.7",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/zai.glm-4.7-flash",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "bedrock/zai.glm-5",
+    "provider": "bedrock",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "cerebras/gpt-oss-120b",
     "provider": "cerebras",
     "mode": "chat"
@@ -942,7 +1229,8 @@
   {
     "id": "cerebras/inkling-2-small",
     "provider": "cerebras",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "cerebras/qwen-3.8-27b",
@@ -1155,9 +1443,27 @@
     "mode": "chat"
   },
   {
+    "id": "deepinfra/inclusionAI/Ling-3.0-flash",
+    "provider": "deepinfra",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "deepinfra/inclusionAI/Ling-3.0-flash-VL",
+    "provider": "deepinfra",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "deepinfra/inclusionAI/Ling-3.2-flash",
     "provider": "deepinfra",
     "mode": "chat"
+  },
+  {
+    "id": "deepinfra/inclusionAI/LingSante-3.1-air-VL",
+    "provider": "deepinfra",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "deepinfra/meta-llama/Llama-3.3-70B-Instruct-Turbo",
@@ -1183,6 +1489,12 @@
     "id": "deepinfra/meta-models/Muse-Glimmer-30B",
     "provider": "deepinfra",
     "mode": "chat"
+  },
+  {
+    "id": "deepinfra/microsoft/phi-4",
+    "provider": "deepinfra",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "deepinfra/MiniMaxAI/MiniMax-M3",
@@ -1387,7 +1699,8 @@
   {
     "id": "deepinfra/thinkingmachines/Inkling-Small",
     "provider": "deepinfra",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "deepinfra/XiaomiMiMo/MiMo-V2.6-Flash",
@@ -1490,6 +1803,11 @@
     "mode": "chat"
   },
   {
+    "id": "fireworks/accounts/fireworks/models/minimax-m4",
+    "provider": "fireworks",
+    "mode": "chat"
+  },
+  {
     "id": "fireworks/accounts/fireworks/models/muse-spark-open",
     "provider": "fireworks",
     "mode": "chat"
@@ -1497,7 +1815,8 @@
   {
     "id": "fireworks/accounts/fireworks/models/nemotron-3-ultra-nvfp4",
     "provider": "fireworks",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "fireworks/accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
@@ -1560,6 +1879,16 @@
     "mode": "chat"
   },
   {
+    "id": "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-flex",
+    "provider": "fireworks",
+    "mode": "chat"
+  },
+  {
+    "id": "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-flex-spot",
+    "provider": "fireworks",
+    "mode": "chat"
+  },
+  {
     "id": "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot",
     "provider": "fireworks",
     "mode": "chat"
@@ -1567,7 +1896,8 @@
   {
     "id": "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast",
     "provider": "fireworks",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-us",
@@ -1712,7 +2042,8 @@
   {
     "id": "fireworks/accounts/fireworks/routers/kimi-k3p1-pro-ultrafast",
     "provider": "fireworks",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "fireworks/accounts/fireworks/routers/kimi-k3p1-pro-us",
@@ -1742,7 +2073,8 @@
   {
     "id": "fireworks/accounts/fireworks/routers/nemotron-3-ultra-nvfp4-spot",
     "provider": "fireworks",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "fireworks/accounts/fireworks/routers/nemotron-lightning-3p5-30b-a3b-spot",
@@ -1762,12 +2094,26 @@
   {
     "id": "google/deep-research-max-preview-04-2026",
     "provider": "google",
-    "mode": "image_generation"
+    "mode": "image_generation",
+    "status": "beta"
   },
   {
     "id": "google/deep-research-preview-04-2026",
     "provider": "google",
-    "mode": "image_generation"
+    "mode": "image_generation",
+    "status": "beta"
+  },
+  {
+    "id": "google/gemini-2.5-flash",
+    "provider": "google",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "google/gemini-2.5-flash-image",
+    "provider": "google",
+    "mode": "image_generation",
+    "status": "deprecated"
   },
   {
     "id": "google/gemini-2.5-flash-lite",
@@ -1775,14 +2121,45 @@
     "mode": "chat"
   },
   {
+    "id": "google/gemini-2.5-flash-preview-tts",
+    "provider": "google",
+    "mode": "audio_speech",
+    "status": "deprecated"
+  },
+  {
+    "id": "google/gemini-2.5-pro",
+    "provider": "google",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "google/gemini-2.5-pro-preview-tts",
+    "provider": "google",
+    "mode": "audio_speech",
+    "status": "deprecated"
+  },
+  {
     "id": "google/gemini-3-flash-preview",
     "provider": "google",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "google/gemini-3-pro-image",
     "provider": "google",
     "mode": "image_generation"
+  },
+  {
+    "id": "google/gemini-3.1-flash-image",
+    "provider": "google",
+    "mode": "image_generation",
+    "status": "deprecated"
+  },
+  {
+    "id": "google/gemini-3.1-flash-lite",
+    "provider": "google",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "google/gemini-3.1-flash-lite-image",
@@ -1792,17 +2169,32 @@
   {
     "id": "google/gemini-3.1-flash-live-preview",
     "provider": "google",
-    "mode": "audio_speech"
+    "mode": "audio_speech",
+    "status": "beta"
+  },
+  {
+    "id": "google/gemini-3.1-flash-tts-preview",
+    "provider": "google",
+    "mode": "audio_speech",
+    "status": "deprecated"
   },
   {
     "id": "google/gemini-3.1-pro-preview",
     "provider": "google",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "google/gemini-3.1-pro-preview-customtools",
     "provider": "google",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
+  },
+  {
+    "id": "google/gemini-3.5-flash",
+    "provider": "google",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "google/gemini-3.5-flash-lite",
@@ -1812,7 +2204,8 @@
   {
     "id": "google/gemini-3.5-live-translate-preview",
     "provider": "google",
-    "mode": "audio_speech"
+    "mode": "audio_speech",
+    "status": "beta"
   },
   {
     "id": "google/gemini-3.5-transcribe",
@@ -1825,9 +2218,21 @@
     "mode": "chat"
   },
   {
+    "id": "google/gemini-3.7-flash",
+    "provider": "google",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "google/gemini-3.8-flash",
     "provider": "google",
     "mode": "chat"
+  },
+  {
+    "id": "google/gemini-4-argon",
+    "provider": "google",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "google/gemini-4-carbon",
@@ -1843,6 +2248,12 @@
     "id": "google/gemini-4-neon",
     "provider": "google",
     "mode": "chat"
+  },
+  {
+    "id": "google/gemini-embedding-001",
+    "provider": "google",
+    "mode": "embedding",
+    "status": "deprecated"
   },
   {
     "id": "google/gemini-embedding-2",
@@ -1882,12 +2293,14 @@
   {
     "id": "google/lyria-3-clip-preview",
     "provider": "google",
-    "mode": "audio_speech"
+    "mode": "audio_speech",
+    "status": "beta"
   },
   {
     "id": "google/lyria-3-pro-preview",
     "provider": "google",
-    "mode": "audio_speech"
+    "mode": "audio_speech",
+    "status": "beta"
   },
   {
     "id": "groq/allam-2-7b",
@@ -1897,22 +2310,38 @@
   {
     "id": "groq/canopylabs/orpheus-arabic-saudi",
     "provider": "groq",
-    "mode": "audio_speech"
+    "mode": "audio_speech",
+    "status": "beta"
   },
   {
     "id": "groq/canopylabs/orpheus-v1-english",
     "provider": "groq",
-    "mode": "audio_speech"
+    "mode": "audio_speech",
+    "status": "beta"
+  },
+  {
+    "id": "groq/llama-3.1-8b-instant",
+    "provider": "groq",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "groq/llama-3.3-70b-versatile",
+    "provider": "groq",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "groq/meta-llama/llama-prompt-guard-2-22m",
     "provider": "groq",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "groq/meta-llama/llama-prompt-guard-2-86m",
     "provider": "groq",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "groq/openai/gpt-oss-120b",
@@ -1927,12 +2356,14 @@
   {
     "id": "groq/openai/gpt-oss-safeguard-20b",
     "provider": "groq",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "groq/qwen/qwen3.8-27b",
     "provider": "groq",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "groq/whisper-large-v3",
@@ -1945,9 +2376,28 @@
     "mode": "audio_transcription"
   },
   {
+    "id": "mistral/codestral-2508",
+    "provider": "mistral",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "mistral/codestral-latest",
+    "provider": "mistral",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "mistral/deepseek-v4-1-flash-1017",
     "provider": "mistral",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
+  },
+  {
+    "id": "mistral/magistral-medium-latest",
+    "provider": "mistral",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "mistral/ministral-14b-2512",
@@ -1980,9 +2430,27 @@
     "mode": "chat"
   },
   {
+    "id": "mistral/mistral-5-flash",
+    "provider": "mistral",
+    "mode": "chat",
+    "status": "beta"
+  },
+  {
+    "id": "mistral/mistral-5-nano",
+    "provider": "mistral",
+    "mode": "chat",
+    "status": "beta"
+  },
+  {
     "id": "mistral/mistral-embed",
     "provider": "mistral",
     "mode": "embedding"
+  },
+  {
+    "id": "mistral/mistral-large-2512",
+    "provider": "mistral",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "mistral/mistral-large-4",
@@ -1995,6 +2463,18 @@
     "mode": "chat"
   },
   {
+    "id": "mistral/mistral-medium-2604",
+    "provider": "mistral",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "mistral/mistral-medium-latest",
+    "provider": "mistral",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "mistral/mistral-small-2603",
     "provider": "mistral",
     "mode": "chat"
@@ -2003,6 +2483,18 @@
     "id": "mistral/mistral-small-latest",
     "provider": "mistral",
     "mode": "chat"
+  },
+  {
+    "id": "mistral/voxtral-mini-latest",
+    "provider": "mistral",
+    "mode": "audio_transcription",
+    "status": "deprecated"
+  },
+  {
+    "id": "mistral/voxtral-mini-tts-latest",
+    "provider": "mistral",
+    "mode": "audio_speech",
+    "status": "deprecated"
   },
   {
     "id": "mistral/voxtral-small-2507",
@@ -2030,6 +2522,42 @@
     "mode": "chat"
   },
   {
+    "id": "openai/gpt-4.1",
+    "provider": "openai",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "openai/gpt-4.1-mini",
+    "provider": "openai",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "openai/gpt-4o",
+    "provider": "openai",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "openai/gpt-4o-2024-08-06",
+    "provider": "openai",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "openai/gpt-4o-2024-11-20",
+    "provider": "openai",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "openai/gpt-4o-mini",
+    "provider": "openai",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "openai/gpt-4o-mini-transcribe",
     "provider": "openai",
     "mode": "audio_transcription"
@@ -2038,6 +2566,12 @@
     "id": "openai/gpt-4o-transcribe",
     "provider": "openai",
     "mode": "audio_transcription"
+  },
+  {
+    "id": "openai/gpt-5.1",
+    "provider": "openai",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "openai/gpt-5.2",
@@ -2050,6 +2584,12 @@
     "mode": "chat"
   },
   {
+    "id": "openai/gpt-5.3-codex",
+    "provider": "openai",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "openai/gpt-5.4",
     "provider": "openai",
     "mode": "chat"
@@ -2058,6 +2598,12 @@
     "id": "openai/gpt-5.4-mini",
     "provider": "openai",
     "mode": "chat"
+  },
+  {
+    "id": "openai/gpt-5.4-nano",
+    "provider": "openai",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "openai/gpt-5.4-pro",
@@ -2168,6 +2714,24 @@
     "id": "openai/gpt-6.3-astra-healthcare",
     "provider": "openai",
     "mode": "chat"
+  },
+  {
+    "id": "openai/gpt-daybreak-blue-latest",
+    "provider": "openai",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "openai/gpt-daybreak-red-latest",
+    "provider": "openai",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "openai/gpt-image-2",
+    "provider": "openai",
+    "mode": "image_generation",
+    "status": "deprecated"
   },
   {
     "id": "openai/text-embedding-3-large",
@@ -2395,6 +2959,12 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/anthropic/claude-opus-4.1",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "openrouter/anthropic/claude-opus-4.5",
     "provider": "openrouter",
     "mode": "chat"
@@ -2585,6 +3155,11 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/deepseek/deepseek-v4.1-flash-1214:tee",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
     "id": "openrouter/elorian/glimpse",
     "provider": "openrouter",
     "mode": "chat"
@@ -2600,6 +3175,12 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/google/gemini-2.5-pro-preview",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "openrouter/google/gemini-3-flash-preview",
     "provider": "openrouter",
     "mode": "chat"
@@ -2608,6 +3189,12 @@
     "id": "openrouter/google/gemini-3.1-flash-lite",
     "provider": "openrouter",
     "mode": "chat"
+  },
+  {
+    "id": "openrouter/google/gemini-3.1-flash-lite-preview",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "openrouter/google/gemini-3.1-pro-preview",
@@ -2628,6 +3215,18 @@
     "id": "openrouter/google/gemini-3.5-flash-lite",
     "provider": "openrouter",
     "mode": "chat"
+  },
+  {
+    "id": "openrouter/google/gemini-3.6-flash",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "openrouter/google/gemini-3.7-flash",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "openrouter/google/gemini-3.8-flash",
@@ -2735,12 +3334,23 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/inclusionai/lingsante-3.1-air-vl",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "openrouter/inference-net/schematron-v2-small",
     "provider": "openrouter",
     "mode": "chat"
   },
   {
     "id": "openrouter/inference-net/schematron-v2-turbo",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
+    "id": "openrouter/juice/juice-1",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -2805,6 +3415,11 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/meta/muse-ember-1.1",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
     "id": "openrouter/meta/muse-glimmer-30b",
     "provider": "openrouter",
     "mode": "chat"
@@ -2820,17 +3435,7 @@
     "mode": "chat"
   },
   {
-    "id": "openrouter/meta/muse-spark-1.2-contributor",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
     "id": "openrouter/meta/muse-spark-1.3",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/meta/muse-spark-1.3-contributor",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -2843,6 +3448,12 @@
     "id": "openrouter/meta/muse-wonder",
     "provider": "openrouter",
     "mode": "chat"
+  },
+  {
+    "id": "openrouter/microsoft/phi-4",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "openrouter/minimax/minimax-m2.5",
@@ -2870,6 +3481,12 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/mistralai/codestral-2508",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "openrouter/mistralai/ministral-14b-2512",
     "provider": "openrouter",
     "mode": "chat"
@@ -2885,6 +3502,16 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/mistralai/mistral-5-flash",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
+    "id": "openrouter/mistralai/mistral-5-nano",
+    "provider": "openrouter",
+    "mode": "chat"
+  },
+  {
     "id": "openrouter/mistralai/mistral-large-2512",
     "provider": "openrouter",
     "mode": "chat"
@@ -2893,6 +3520,12 @@
     "id": "openrouter/mistralai/mistral-large-4-0",
     "provider": "openrouter",
     "mode": "chat"
+  },
+  {
+    "id": "openrouter/mistralai/mistral-medium-3-5",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "openrouter/mistralai/mistral-nemo",
@@ -3025,6 +3658,12 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/openai/gpt-4.1-mini",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "openrouter/openai/gpt-4.1-nano",
     "provider": "openrouter",
     "mode": "chat"
@@ -3033,6 +3672,12 @@
     "id": "openrouter/openai/gpt-4o",
     "provider": "openrouter",
     "mode": "chat"
+  },
+  {
+    "id": "openrouter/openai/gpt-4o-2024-05-13",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "openrouter/openai/gpt-4o-2024-08-06",
@@ -3053,6 +3698,24 @@
     "id": "openrouter/openai/gpt-4o-mini-2024-07-18",
     "provider": "openrouter",
     "mode": "chat"
+  },
+  {
+    "id": "openrouter/openai/gpt-5",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "openrouter/openai/gpt-5-mini",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "openrouter/openai/gpt-5-nano",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "openrouter/openai/gpt-5.1",
@@ -3415,6 +4078,12 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/qwen/qwen3.5-9b",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "openrouter/qwen/qwen3.5-flash-02-23",
     "provider": "openrouter",
     "mode": "chat"
@@ -3486,11 +4155,6 @@
   },
   {
     "id": "openrouter/qwen/qwen3.8-flash",
-    "provider": "openrouter",
-    "mode": "chat"
-  },
-  {
-    "id": "openrouter/qwen/qwen3.8-flash-next",
     "provider": "openrouter",
     "mode": "chat"
   },
@@ -3585,6 +4249,12 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/sao10k/l3-lunaris-8b",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "openrouter/scaledown/extract",
     "provider": "openrouter",
     "mode": "chat"
@@ -3677,7 +4347,8 @@
   {
     "id": "openrouter/thinkingmachines/inkling-small",
     "provider": "openrouter",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "openrouter/tngtech/deepseek-r1t2-chimera",
@@ -3755,9 +4426,21 @@
     "mode": "chat"
   },
   {
+    "id": "openrouter/z-ai/glm-4.5",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "openrouter/z-ai/glm-4.5-air",
     "provider": "openrouter",
     "mode": "chat"
+  },
+  {
+    "id": "openrouter/z-ai/glm-4.5v",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "openrouter/z-ai/glm-4.6",
@@ -3768,6 +4451,12 @@
     "id": "openrouter/z-ai/glm-4.6v",
     "provider": "openrouter",
     "mode": "chat"
+  },
+  {
+    "id": "openrouter/z-ai/glm-4.7",
+    "provider": "openrouter",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "openrouter/z-ai/glm-4.7-flash",
@@ -3845,6 +4534,30 @@
     "mode": "chat"
   },
   {
+    "id": "perplexity/sonar",
+    "provider": "perplexity",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "perplexity/sonar-deep-research",
+    "provider": "perplexity",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "perplexity/sonar-pro",
+    "provider": "perplexity",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "perplexity/sonar-reasoning-pro",
+    "provider": "perplexity",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "togetherai/deepseek-ai/DeepSeek-V4.1-Flash",
     "provider": "togetherai",
     "mode": "chat"
@@ -3866,6 +4579,16 @@
   },
   {
     "id": "togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "provider": "togetherai",
+    "mode": "chat"
+  },
+  {
+    "id": "togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1214-fast",
+    "provider": "togetherai",
+    "mode": "chat"
+  },
+  {
+    "id": "togetherai/deepseek-ai/DeepSeek-V4.1-Flash-1214-spot",
     "provider": "togetherai",
     "mode": "chat"
   },
@@ -3908,6 +4631,12 @@
     "id": "togetherai/Qwen/Qwen3.5-9B",
     "provider": "togetherai",
     "mode": "chat"
+  },
+  {
+    "id": "togetherai/reflection/Beam-1.0-501B-A23B",
+    "provider": "togetherai",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "togetherai/ricursive-ai/Ripple-65B-Preview",
@@ -4280,6 +5009,11 @@
     "mode": "chat"
   },
   {
+    "id": "vercel/deepseek/deepseek-v4.1-flash-1214-fast",
+    "provider": "vercel",
+    "mode": "chat"
+  },
+  {
     "id": "vercel/deepseek/deepseek-v4.1-flash-fast",
     "provider": "vercel",
     "mode": "chat"
@@ -4345,6 +5079,12 @@
     "mode": "chat"
   },
   {
+    "id": "vercel/google/gemini-3.7-flash",
+    "provider": "vercel",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "vercel/google/gemini-3.8-flash",
     "provider": "vercel",
     "mode": "chat"
@@ -4390,6 +5130,12 @@
     "mode": "chat"
   },
   {
+    "id": "vercel/inception/mercury-3",
+    "provider": "vercel",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "vercel/inclusionai/ling-3.0-flash",
     "provider": "vercel",
     "mode": "chat"
@@ -4431,6 +5177,11 @@
   },
   {
     "id": "vercel/interfaze/interfaze-beta",
+    "provider": "vercel",
+    "mode": "chat"
+  },
+  {
+    "id": "vercel/juice/juice-1",
     "provider": "vercel",
     "mode": "chat"
   },
@@ -4561,6 +5312,16 @@
   },
   {
     "id": "vercel/mistral/ministral-8b",
+    "provider": "vercel",
+    "mode": "chat"
+  },
+  {
+    "id": "vercel/mistral/mistral-5-flash",
+    "provider": "vercel",
+    "mode": "chat"
+  },
+  {
+    "id": "vercel/mistral/mistral-5-nano",
     "provider": "vercel",
     "mode": "chat"
   },
@@ -4705,6 +5466,12 @@
     "mode": "chat"
   },
   {
+    "id": "vercel/openai/gpt-4.1-nano",
+    "provider": "vercel",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "vercel/openai/gpt-4o",
     "provider": "vercel",
     "mode": "chat"
@@ -4723,6 +5490,18 @@
     "id": "vercel/openai/gpt-4o-mini-fast",
     "provider": "vercel",
     "mode": "chat"
+  },
+  {
+    "id": "vercel/openai/gpt-4o-mini-transcribe",
+    "provider": "vercel",
+    "mode": "audio_transcription",
+    "status": "deprecated"
+  },
+  {
+    "id": "vercel/openai/gpt-4o-transcribe",
+    "provider": "vercel",
+    "mode": "audio_transcription",
+    "status": "deprecated"
   },
   {
     "id": "vercel/openai/gpt-5",
@@ -4973,6 +5752,24 @@
     "id": "vercel/openai/gpt-oss-safeguard-20b",
     "provider": "vercel",
     "mode": "chat"
+  },
+  {
+    "id": "vercel/openai/o1",
+    "provider": "vercel",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "vercel/openai/o3-mini",
+    "provider": "vercel",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "vercel/openai/o4-mini",
+    "provider": "vercel",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "vercel/paperinstruments/ultramarine-1-flash",
@@ -5320,6 +6117,18 @@
     "mode": "chat"
   },
   {
+    "id": "vertex/claude-opus-4-1@20250805",
+    "provider": "vertex",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "vertex/claude-opus-4-5@20251101",
+    "provider": "vertex",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "vertex/claude-opus-4-6",
     "provider": "vertex",
     "mode": "chat"
@@ -5333,6 +6142,12 @@
     "id": "vertex/claude-opus-4-8",
     "provider": "vertex",
     "mode": "chat"
+  },
+  {
+    "id": "vertex/claude-opus-4@20250514",
+    "provider": "vertex",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "vertex/claude-opus-5",
@@ -5350,6 +6165,12 @@
     "mode": "chat"
   },
   {
+    "id": "vertex/claude-sonnet-4@20250514",
+    "provider": "vertex",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
     "id": "vertex/claude-sonnet-5",
     "provider": "vertex",
     "mode": "chat"
@@ -5358,6 +6179,12 @@
     "id": "vertex/claude-sonnet-5-5",
     "provider": "vertex",
     "mode": "chat"
+  },
+  {
+    "id": "vertex/gemini-2.5-flash-image",
+    "provider": "vertex",
+    "mode": "image_generation",
+    "status": "deprecated"
   },
   {
     "id": "vertex/gemini-2.5-flash-tts",
@@ -5372,7 +6199,8 @@
   {
     "id": "vertex/gemini-3-flash-preview",
     "provider": "vertex",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "vertex/gemini-3-pro-image",
@@ -5397,12 +6225,14 @@
   {
     "id": "vertex/gemini-3.1-pro-preview",
     "provider": "vertex",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "vertex/gemini-3.1-pro-preview-customtools",
     "provider": "vertex",
-    "mode": "chat"
+    "mode": "chat",
+    "status": "beta"
   },
   {
     "id": "vertex/gemini-3.5-flash",
@@ -5413,6 +6243,18 @@
     "id": "vertex/gemini-3.5-flash-lite",
     "provider": "vertex",
     "mode": "chat"
+  },
+  {
+    "id": "vertex/gemini-3.6-flash",
+    "provider": "vertex",
+    "mode": "chat",
+    "status": "deprecated"
+  },
+  {
+    "id": "vertex/gemini-3.7-flash",
+    "provider": "vertex",
+    "mode": "chat",
+    "status": "deprecated"
   },
   {
     "id": "vertex/gemini-3.8-flash",

@@ -67,6 +67,7 @@ function modelsFor(provider: Provider): string[] {
   const entries = [...DEFAULT_MODEL_CATALOG.values()].filter(
     (entry) =>
       entry.id.startsWith(`${provider}/`) &&
+      entry.status !== 'deprecated' &&
       entry.operations.includes('chat.completions') &&
       (entry.capabilities.reasoningOptions?.length ?? 0) > 0,
   );
