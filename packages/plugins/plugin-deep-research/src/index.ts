@@ -1,4 +1,4 @@
-import { createFolderField, definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
+import { createFolderField, definePlugin, type FrogBotConfig } from 'frogbot';
 import { question } from 'frogbot/tools';
 
 import { researchTask } from './job.js';
@@ -51,7 +51,11 @@ function atLeastOne(name: string, value: number | undefined): number | undefined
   return value;
 }
 
-const plugin = definePlugin<DeepResearchPluginOptions>({
+/**
+ * Deep research for agents: the runs collection and the background job that researches a question on the web and writes
+ * a cited markdown report. An agent gets it by listing `deepResearch`, and optionally `readResearch`, in its `tools`.
+ */
+export const deepResearchPlugin = definePlugin<DeepResearchPluginOptions>({
   slug: 'plugin-deep-research',
   plugin: ({ config, options }) => {
     if (typeof options.search !== 'function') {
@@ -118,12 +122,4 @@ function withToolComponents(admin: FrogBotConfig['admin']): Admin {
       ...Object.fromEntries(paths.map((path) => [path, { path, type: 'component' as const }])),
     },
   };
-}
-
-/**
- * Deep research for agents: the runs collection and the background job that researches a question on the web and writes
- * a cited markdown report. An agent gets it by listing `deepResearch`, and optionally `readResearch`, in its `tools`.
- */
-export function deepResearchPlugin(options: DeepResearchPluginOptions): Plugin {
-  return plugin(options);
 }
