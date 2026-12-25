@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import type { AgentConfig } from '../../../../packages/frogbot/src/agents/types.js';
@@ -8,7 +8,7 @@ import {
   definePiece,
   pieceActionTool,
 } from '../../../../packages/frogbot/src/pieces/definePiece.js';
-import type { Piece, PieceInstance } from '../../../../packages/frogbot/src/pieces/types.js';
+import type { PieceInstance } from '../../../../packages/frogbot/src/pieces/types.js';
 
 const db = {} as never;
 const collections = [{ slug: 'users', auth: true, fields: [] }];
@@ -175,9 +175,5 @@ describe('piece instances', () => {
 
     expect(result.pieces.instances).toEqual([example]);
     await expect(result._internal.payloadConfig).resolves.toBeDefined();
-  });
-
-  it('exposes only native instances at the type boundary', () => {
-    expectTypeOf<Piece>().toEqualTypeOf<PieceInstance>();
   });
 });

@@ -101,7 +101,7 @@ export const createExample = definePiece({
 });
 ```
 
-`run` receives `{ input, client, options, req, overrideAccess }`. `overrideAccess` is the agent run's trust flag (`false` when a person chats, `true` on schedules); forward it to every Local API call, such as `req.frogbot.create` for a file, instead of hard-coding one.
+`run` receives `{ input, client, options, req, signal, overrideAccess, instanceSlug }`. Pass `signal` to every vendor call, so stopping the run stops it. `overrideAccess` is the agent run's trust flag (`false` when a person chats, `true` on schedules); forward it to every Local API call, such as `req.frogbot.create` for a file, instead of hard-coding one.
 
 `defineAction` also takes `approval` (`'ask'`, `'required'`, or a function of `{ input, req, agent, tool }`) when a person should approve each call; see [tool approval](https://docs.frogbot.ai/chat/tool-approval). An app sets or changes it per agent by spreading the action, `{ ...gmail.send, approval: 'ask' }`: a spread keeps `execute` and the connection, and replaces the piece's tool with the same slug.
 

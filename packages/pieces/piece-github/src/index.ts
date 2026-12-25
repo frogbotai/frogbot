@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { githubActionDefinitions } from './actions.js';
 import { createGithubClient, type GithubClient } from './client.js';
 import { githubAuth, githubOptions, githubScopes } from './config.js';
-import { githubQuestions } from './questions/index.js';
+import { githubQuestions } from './questions.js';
 import { githubTriggerDefinitions } from './triggers.js';
 import { parseGithubWebhook, verifyGithubWebhook } from './webhook.js';
 

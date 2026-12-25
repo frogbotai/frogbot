@@ -1,10 +1,10 @@
-import type { QuestionInput, QuestionOutput } from 'frogbot/pieces';
+import type { QuestionInput, QuestionOutput } from '../../../tools/question.js';
 
 type QuestionItem = QuestionInput['questions'][number];
 
 type QuestionAnswer = Omit<QuestionOutput['answers'][number], 'header'>;
 
-export type GitlabCommand =
+export type CommentCommand =
   { kind: 'none' } | { kind: 'answer'; rest: string } | { kind: 'dismiss'; rest: string };
 
 const COMMAND = /^\/(answer|dismiss)(?=\s|$)/i;
@@ -12,7 +12,7 @@ const NUMBERS = /^\d+(?:(?:\s*,\s*|\s+)\d+)*$/;
 const OPENING_QUOTE = /^["“”„]/;
 const QUOTED = /^["“”„]([\s\S]*)["“”]$/;
 
-export function readCommand(body: string): GitlabCommand {
+export function readCommand(body: string): CommentCommand {
   const text = body.trim();
   const match = COMMAND.exec(text);
 

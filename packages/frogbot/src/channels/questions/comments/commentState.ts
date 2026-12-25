@@ -1,14 +1,15 @@
-import type { QuestionMessage, QuestionOutput, QuestionRecord } from 'frogbot/pieces';
+import type { QuestionOutput } from '../../../tools/question.js';
+import type { QuestionMessage, QuestionRecord } from '../types.js';
 
-export type GithubQuestionState = {
+export type CommentQuestionState = {
   q: number;
   answers: QuestionOutput['answers'];
   by: string[];
   closed?: { by?: string; dismissed: boolean };
 };
 
-export function readState(state: unknown): GithubQuestionState {
-  const value = (state && typeof state === 'object' ? state : {}) as Partial<GithubQuestionState>;
+export function readState(state: unknown): CommentQuestionState {
+  const value = (state && typeof state === 'object' ? state : {}) as Partial<CommentQuestionState>;
 
   return {
     q: value.q ?? 0,

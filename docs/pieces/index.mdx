@@ -130,7 +130,7 @@ res.body.emailAddress // parsed JSON
 | `responseType` | `'json' \| 'text' \| 'binary'` | `'json'` | `json` parses JSON responses and keeps other bodies as text. `binary` saves the response as a file. |
 | `fileName` | `string` | The last path segment | Name of the saved file for `binary` responses. |
 | `failsafe` | `boolean` | `false` | Return the response for a non-2xx status instead of throwing. |
-| `timeoutSeconds` | `number` | `30` | Abort the request after this many seconds. The request is also aborted with `req.signal`. |
+| `timeoutSeconds` | `number` | `30` | Abort the request after this many seconds. It also stops with the agent run or the request. |
 
 The result is always `{ status, headers, body }`.
 
@@ -139,7 +139,7 @@ The result is always `{ status, headers, body }`.
 - Redirects are never followed. A 3xx throws, or is returned with `failsafe`.
 - Slack and Telegram also throw when a 2xx response has `ok: false`.
 
-With `responseType: 'binary'`, `body` is the saved file, `{ id, name, mimeType, size, url }`. The file is created as the caller, with access control. Binary calls need an upload collection with `file: true`; without one the call throws before sending the request.
+With `responseType: 'binary'`, `body` is the saved file, `{ id, filename, mimeType, size, url }`. The file is created as the caller, with access control. Binary calls need an upload collection with `file: true`; without one the call throws before sending the request.
 
 ## More packages
 
