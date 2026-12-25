@@ -43,13 +43,13 @@ function stripOrderBy(jql: string) {
 }
 
 /**
- * Each change to one field, with the history entry it belongs to. Jira names a field by id, by
- * name, or both.
+ * Each change to one field, with the history entry it belongs to. The field's name counts only
+ * when Jira leaves out its id, because a custom field can carry any name.
  */
 export function changesTo(changelog: PolledIssue['changelog'], field: string) {
   return (changelog?.histories ?? []).flatMap((history) =>
     history.items
-      .filter((change) => change.fieldId === field || change.field.toLowerCase() === field)
+      .filter((change) => (change.fieldId ?? change.field.toLowerCase()) === field)
       .map((change) => ({ change, history })),
   );
 }

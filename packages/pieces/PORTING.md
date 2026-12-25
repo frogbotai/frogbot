@@ -167,40 +167,40 @@ Optional. Takes the `trigger.run` arguments plus the `events` that `run` returne
 
 ### `trigger.run` for `polling`
 
-| Argument  | Type             | Why it earns its keep                                            |
-| --------- | ---------------- | ---------------------------------------------------------------- |
-| `input`   | inferred input   | Identifies what to poll.                                         |
-| `cursor`  | optional cursor  | Continues from the previous poll.                                |
-| `client`  | client           | Performs the poll.                                               |
-| `options` | inferred options | Supplies factory defaults.                                       |
-| `req`     | `FrogBotRequest` | Synthetic request with local API access.                         |
-| `signal`  | `AbortSignal`    | Stops with the run or the request. Pass it to every vendor call. |
+| Argument  | Type             | Why it earns its keep                                      |
+| --------- | ---------------- | ---------------------------------------------------------- |
+| `input`   | inferred input   | Identifies what to poll.                                   |
+| `cursor`  | optional cursor  | Continues from the previous poll.                          |
+| `client`  | client           | Performs the poll.                                         |
+| `options` | inferred options | Supplies factory defaults.                                 |
+| `req`     | `FrogBotRequest` | Synthetic request with local API access.                   |
+| `signal`  | `AbortSignal`    | Unset on a poll and at boot. Pass it to every vendor call. |
 
-Return `{ events, cursor }`.
+Return `{ events, cursor }`. A poll has no signed-in user, so pass `overrideAccess: true` to every local API call.
 
 ### `trigger.onEnable`
 
-| Argument     | Type             | Why it earns its keep                                            |
-| ------------ | ---------------- | ---------------------------------------------------------------- |
-| `input`      | inferred input   | Identifies what to subscribe to.                                 |
-| `webhookUrl` | `string`         | Per-subscription URL registered with the vendor.                 |
-| `client`     | client           | Registers the webhook.                                           |
-| `options`    | inferred options | Supplies factory defaults.                                       |
-| `req`        | `FrogBotRequest` | Synthetic request with local API access.                         |
-| `signal`     | `AbortSignal`    | Stops with the run or the request. Pass it to every vendor call. |
+| Argument     | Type             | Why it earns its keep                                      |
+| ------------ | ---------------- | ---------------------------------------------------------- |
+| `input`      | inferred input   | Identifies what to subscribe to.                           |
+| `webhookUrl` | `string`         | Per-subscription URL registered with the vendor.           |
+| `client`     | client           | Registers the webhook.                                     |
+| `options`    | inferred options | Supplies factory defaults.                                 |
+| `req`        | `FrogBotRequest` | Synthetic request with local API access.                   |
+| `signal`     | `AbortSignal`    | Unset on a poll and at boot. Pass it to every vendor call. |
 
 Return all state needed by `onDisable`.
 
 ### `trigger.onDisable`
 
-| Argument  | Type             | Why it earns its keep                                            |
-| --------- | ---------------- | ---------------------------------------------------------------- |
-| `input`   | inferred input   | Matches the enabled subscription.                                |
-| `state`   | enable state     | Identifies the registered webhook.                               |
-| `client`  | client           | Removes the webhook.                                             |
-| `options` | inferred options | Supplies factory defaults.                                       |
-| `req`     | `FrogBotRequest` | Synthetic request with local API access.                         |
-| `signal`  | `AbortSignal`    | Stops with the run or the request. Pass it to every vendor call. |
+| Argument  | Type             | Why it earns its keep                                      |
+| --------- | ---------------- | ---------------------------------------------------------- |
+| `input`   | inferred input   | Matches the enabled subscription.                          |
+| `state`   | enable state     | Identifies the registered webhook.                         |
+| `client`  | client           | Removes the webhook.                                       |
+| `options` | inferred options | Supplies factory defaults.                                 |
+| `req`     | `FrogBotRequest` | Synthetic request with local API access.                   |
+| `signal`  | `AbortSignal`    | Unset on a poll and at boot. Pass it to every vendor call. |
 
 ### `trigger.renew.run`
 

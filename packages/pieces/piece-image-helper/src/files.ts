@@ -12,7 +12,10 @@ const formats: Record<string, [extension: string, mimeType: string]> = {
   heif: ['avif', 'image/avif'],
 };
 
-/** Opens a stored image, turned upright. A HEIC photo becomes a PNG, because sharp can't decode it. */
+/**
+ * Opens a stored image, turned upright. A HEIC photo becomes a PNG, because sharp can't decode it.
+ * A TIFF is written with LZW, because sharp's default drops transparency.
+ */
 export async function openImage({
   req,
   id,
@@ -27,7 +30,9 @@ export async function openImage({
     ? Buffer.from(await convertHeic({ buffer: data, format: 'PNG' }))
     : data;
 
-  return { image: sharp(source).autoOrient(), mimeType };
+  const image = sharp(source).autoOrient().tiff({ compression: 'lzw', force: false });
+
+  return { image, mimeType };
 }
 
 /** Saves an image in the format it was opened in, unless the caller converted it. */

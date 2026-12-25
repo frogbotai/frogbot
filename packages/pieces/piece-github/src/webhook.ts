@@ -11,9 +11,16 @@ export function validSignature({
   headers: Headers;
   secret: string;
 }): boolean {
-  const [algorithm, signature] = headers.get('x-hub-signature-256')?.split('=') ?? [];
+  const header = headers.get('x-hub-signature-256');
 
-  return algorithm === 'sha256' && hmacMatches({ secret, body, signature, encoding: 'hex' });
+  if (!header?.startsWith('sha256=')) return false;
+
+  return hmacMatches({
+    secret,
+    body,
+    signature: header.slice('sha256='.length),
+    encoding: 'hex',
+  });
 }
 
 export async function verifyGithubWebhook({

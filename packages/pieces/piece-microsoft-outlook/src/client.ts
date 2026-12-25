@@ -10,7 +10,8 @@ export type AppTokenCache = Map<string, Promise<AppToken>>;
 
 export type MicrosoftOutlookClient = ReturnType<typeof createMicrosoftOutlookClient>;
 
-const refreshMargin = 5 * 60 * 1000;
+const longestRetryWait = 6 * 60 * 1000;
+const refreshMargin = longestRetryWait + 60 * 1000;
 const sharedTenants = new Set(['common', 'organizations', 'consumers']);
 
 const tokenError = z.object({ error_description: z.string() });

@@ -109,7 +109,7 @@ describe('Outlook app-only mailbox', () => {
     expect(calls.at(-1)?.headers.get('authorization')).toBe('Bearer app-token-1');
   });
 
-  it('fetches a new token within 5 minutes of expiry', async () => {
+  it('fetches a new token when the old one could expire while a request retries', async () => {
     vi.useFakeTimers();
 
     const route = tokenRoute(3600);
@@ -118,8 +118,11 @@ describe('Outlook app-only mailbox', () => {
     const outlook = await client(appOnly, defineMicrosoftOutlook());
 
     await outlook.request('/users/sales%40acme.com/messages/a', id);
-    vi.advanceTimersByTime(54 * 60 * 1000);
+    vi.advanceTimersByTime(52 * 60 * 1000);
     await outlook.request('/users/sales%40acme.com/messages/b', id);
+
+    expect(calls.at(-1)?.headers.get('authorization')).toBe('Bearer app-token-1');
+
     vi.advanceTimersByTime(2 * 60 * 1000);
     await outlook.request('/users/sales%40acme.com/messages/c', id);
 

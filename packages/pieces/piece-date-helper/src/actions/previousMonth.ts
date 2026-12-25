@@ -10,7 +10,8 @@ function previousMonthBoundary(value: z.output<typeof input>, boundary: 'startOf
   const now = dayjs().tz(value.timeZone);
   const selectedTime = value.currentTime ? now.format('HH:mm') : value.time;
   const { hours, minutes } = parseTime(selectedTime);
-  const date = now.subtract(1, 'month')[boundary]('month').format('YYYY-MM-DD');
+  const month = now.subtract(1, 'month').format('YYYY-MM');
+  const date = dayjs.utc(`${month}-01`)[boundary]('month').format('YYYY-MM-DD');
   const result = dayjs.tz(`${date} ${hours}:${minutes}:00`, value.timeZone);
 
   return Promise.resolve({ result: result.format(correctedFormat(value.timeFormat)) });

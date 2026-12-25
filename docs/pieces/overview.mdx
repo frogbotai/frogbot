@@ -58,7 +58,7 @@ An action's `run` receives:
 | `overrideAccess` | `boolean` | The agent run's trust flag, or the call's (default `false`). Forward it to Local API calls and to the files the action reads and writes. |
 | `instanceSlug` | `string` | The factory's `slug`, or the piece's own. Use it to key what the action stores. |
 
-`options` loaders and trigger callbacks receive `signal` too.
+`options` loaders and webhook trigger callbacks receive `signal` too. A poll has none, because no request started it.
 
 ### Retry a rate-limited request
 

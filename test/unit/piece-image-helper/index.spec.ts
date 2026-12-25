@@ -174,7 +174,7 @@ describe('image-helper execution', () => {
     source = await sharp({ create: photo }).png().toBuffer();
 
     await imageHelper.compress({
-      input: { image: 'source', format: 'png' },
+      input: { image: 'source', format: 'png', quality: 60 },
       req: request(),
     });
 
@@ -247,6 +247,31 @@ describe('image-helper execution', () => {
 
     expect(result.file).toMatchObject({ filename: 'image.avif', mimeType: 'image/avif' });
     expect(metadata).toMatchObject({ format: 'heif', width: 4, height: 2 });
+  });
+
+  it('keeps transparency when it writes a TIFF', async () => {
+    source = await sharp({ create: { width: 4, height: 2, channels: 4, background: '#f000' } })
+      .png()
+      .toBuffer();
+
+    await imageHelper.convertFormat({
+      input: { image: 'source', outputFormat: 'TIFF' },
+      req: request(),
+    });
+
+    source = uploads[0].data;
+
+    await imageHelper.rotate({
+      input: { image: 'source', degrees: 90 },
+      req: request({ mimeType: 'image/tiff' }),
+    });
+
+    for (const { data } of uploads) {
+      await expect(sharp(data).metadata()).resolves.toMatchObject({
+        format: 'tiff',
+        hasAlpha: true,
+      });
+    }
   });
 
   it('edits a HEIC photo', async () => {

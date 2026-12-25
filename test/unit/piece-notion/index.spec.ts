@@ -516,6 +516,44 @@ describe('native Notion', () => {
     expect(events).toEqual([[], [created], []]);
   });
 
+  it('reports a page that something edits just before every poll', async () => {
+    const now = vi.spyOn(Date, 'now');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => {
+        const minute = Math.floor(Date.now() / 60_000) * 60_000;
+        const edited = { ...page, last_edited_time: new Date(minute).toISOString() };
+
+        return Promise.resolve(
+          response({ object: 'list', results: [edited], has_more: false, next_cursor: null }),
+        );
+      }),
+    );
+
+    const { piece, req } = request();
+    const client = await piece.client({ req });
+    const events: unknown[] = [];
+    let cursor: unknown = Date.parse('2026-09-13T12:00:00.000Z');
+
+    for (const time of ['12:05:02', '12:10:02']) {
+      now.mockReturnValue(Date.parse(`2026-09-13T${time}.000Z`));
+
+      const result = await updatedPage.run({
+        input: {},
+        cursor: cursor as number,
+        client,
+        options: {},
+        req,
+      });
+
+      events.push(...result.events.map((event) => event.last_edited_time));
+      cursor = result.cursor;
+    }
+
+    expect(events).toEqual(['2026-09-13T12:05:00.000Z', '2026-09-13T12:10:00.000Z']);
+  });
+
   it('resolves a database ID to its data source and queries it with every property', async () => {
     const { requests } = installTransport();
     const { piece, req } = request();

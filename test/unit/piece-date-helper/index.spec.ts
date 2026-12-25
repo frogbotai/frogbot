@@ -12,7 +12,10 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2024-03-15T12:34:56Z'));
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
 describe('date-helper', () => {
   it('gets and converts dates with explicit time zones', async () => {
@@ -143,4 +146,20 @@ describe('date-helper', () => {
       result: '2024-02-29 09:30:00',
     });
   });
+
+  it.each(['America/New_York', 'Europe/Berlin', 'Asia/Kolkata'])(
+    'returns the same previous-month boundaries on a server in %s',
+    async (serverZone) => {
+      vi.stubEnv('TZ', serverZone);
+
+      const input = { timeFormat: 'YYYY-MM-DD' };
+
+      await expect(dateHelper.firstDayOfPreviousMonth({ input, req })).resolves.toEqual({
+        result: '2024-02-01',
+      });
+      await expect(dateHelper.lastDayOfPreviousMonth({ input, req })).resolves.toEqual({
+        result: '2024-02-29',
+      });
+    },
+  );
 });

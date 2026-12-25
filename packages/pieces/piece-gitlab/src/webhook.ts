@@ -40,14 +40,17 @@ export function validSignature({
   const secret = Buffer.from(signingToken.replace(/^whsec_/, ''), 'base64');
   const signed = `${id}.${timestamp}.${body}`;
 
-  return signature.split(' ').some((candidate) => {
-    const [version, value] = candidate.split(',');
-
-    return (
-      version === 'v1' &&
-      hmacMatches({ secret, body: signed, signature: value, encoding: 'base64' })
+  return signature
+    .split(' ')
+    .filter((candidate) => candidate.startsWith('v1,'))
+    .some((candidate) =>
+      hmacMatches({
+        secret,
+        body: signed,
+        signature: candidate.slice('v1,'.length),
+        encoding: 'base64',
+      }),
     );
-  });
 }
 
 /** The delivery's ID for deduplication: `webhook-id`, then `Idempotency-Key`, then a body hash. */

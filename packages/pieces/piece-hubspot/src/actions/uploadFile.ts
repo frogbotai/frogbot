@@ -43,7 +43,7 @@ export const uploadFile = defineAction({
   options: { folderId: folderOptions },
   async run({ client, input, req, signal, overrideAccess }) {
     const file = await readPieceFile(req, 'HubSpot', { id: input.file.fileId, overrideAccess });
-    const name = input.file.name ?? file.filename;
+    const name = input.file.name || file.filename;
     const form = new FormData();
 
     form.append('file', new Blob([new Uint8Array(file.data)], { type: file.mimeType }), name);

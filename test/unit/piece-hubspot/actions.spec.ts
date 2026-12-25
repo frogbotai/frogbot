@@ -406,6 +406,7 @@ describe('lookups', () => {
 describe('uploadFile', () => {
   it.each([
     ['its stored name', { fileId: 'f1' }, 'logo.png'],
+    ['its stored name when the name is blank', { fileId: 'f1', name: '' }, 'logo.png'],
     ['the name asked for', { fileId: 'f1', name: 'q3.png' }, 'q3.png'],
   ])('uploads a FrogBot file as multipart under %s', async (_name, source, fileName) => {
     const findByID = vi.fn().mockResolvedValue({

@@ -45,7 +45,8 @@ function databaseTrigger<const TSlug extends string>(
         }),
       );
 
-      const events = pages.filter((page) => between(page[timestamp], cursor, now));
+      const until = timestamp === 'created_time' ? now : Infinity;
+      const events = pages.filter((page) => between(page[timestamp], cursor, until));
 
       return { events, cursor: now };
     },
@@ -104,7 +105,7 @@ export const updatedPage = definePollingTrigger({
       }),
     );
 
-    const events = pages.filter((page) => between(page.last_edited_time, cursor, now));
+    const events = pages.filter((page) => between(page.last_edited_time, cursor, Infinity));
 
     return { events, cursor: now };
   },

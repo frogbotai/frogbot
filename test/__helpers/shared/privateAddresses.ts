@@ -21,6 +21,8 @@ export const privateAddresses = [
   '::ffff:a9fe:a9fe',
   '::ffff:0:7f00:1',
   '64:ff9b::7f00:1',
+  '64:ff9b:1::7f00:1',
+  '64:ff9b:1::a9fe:a9fe',
   '2001:db8::1',
   '2002:7f00:1::',
   '2002:808:808::',

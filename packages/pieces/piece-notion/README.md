@@ -48,7 +48,7 @@ Notion grants access per page at consent time, so the piece requests no scopes a
 | `new_comment`           | `newComment`          | `polling` | Requires read-comment capability.         |
 | `updated_page`          | `updatedPage`         | `polling` | Watches pages shared with the connection. |
 
-Notion rounds times down to the minute, so each poll takes only minutes that are over. A change made in the current minute arrives with the next poll.
+Notion rounds times down to the minute. A new item or comment arrives once its minute is over, so one made just before a poll comes with the next. An update arrives at once, and again if the page changes later in that minute.
 
 All requests use Notion API version `2026-12-01`. Notion only exposes resources explicitly shared with the OAuth connection or internal integration.
 

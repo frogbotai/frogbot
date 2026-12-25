@@ -187,6 +187,7 @@ describe('Jira triggers', () => {
                 to: '3',
                 toString: 'Done',
               },
+              { field: 'Status', fieldId: 'customfield_10050', from: '7', to: '77' },
               { field: 'summary', fieldId: 'summary', fromString: 'a', toString: 'Fix' },
             ],
           },
