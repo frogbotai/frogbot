@@ -5,11 +5,11 @@ import {
   frogbotError,
   type FrogBotRequest,
   type GetVideoStatusOpts,
+  JobCancelledError,
   type ModelId,
   type ToolCtx,
   type WorkflowConfig,
 } from 'frogbot';
-import { JobCancelledError } from 'payload';
 
 import { mediaFilename, readReferences, saveFile, type SaveTarget } from './files.js';
 import type { GenerateVideoInput, MediaFile, VideoJob } from './types.js';

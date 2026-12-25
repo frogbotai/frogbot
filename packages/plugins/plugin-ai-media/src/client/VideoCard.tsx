@@ -31,11 +31,23 @@ import { useOpen } from './open.js';
 
 type Status = 'queued' | 'running' | 'saving' | 'done' | 'cancelled' | 'failed';
 
-type Job = { status: Status; createdAt?: string; file?: File; error?: string };
+type Job = {
+  status: Status;
+  createdAt?: string;
+  file?: File;
+  error?: string;
+  unavailable?: boolean;
+};
 
 const POLL_MS = 3000;
 const EXPECTED_MS = 120_000;
 const FINISHED: readonly Status[] = ['done', 'cancelled', 'failed'];
+
+const UNAVAILABLE: Record<number, string> = {
+  401: 'Sign in again to see this video.',
+  403: "This video isn't available to you.",
+  404: "This video isn't available to you.",
+};
 
 function jobIdOf(output: unknown): string | undefined {
   const id = (output as { jobId?: unknown } | undefined)?.jobId;
@@ -74,6 +86,14 @@ function useJob(jobId: string | undefined) {
     const read = () => {
       fetch(base, { credentials: 'include', signal: controller.signal })
         .then(async (response) => {
+          const error = UNAVAILABLE[response.status];
+
+          if (error) {
+            setJob({ status: 'failed', error, unavailable: true });
+
+            return;
+          }
+
           const next = response.ok ? toJob(await response.json()) : undefined;
 
           if (next) setJob(next);
@@ -172,6 +192,13 @@ export function VideoCard({ part }: ToolRendererProps) {
   const canCancel = !actions?.isReadonly && (job?.status === 'queued' || job?.status === 'running');
   const working = job?.status === 'saving' ? 'Saving video' : 'Creating video';
   const cancelled = job?.status === 'cancelled';
+  const unavailable = job?.unavailable === true;
+
+  const failure = unavailable
+    ? 'Video unavailable'
+    : cancelled
+      ? 'Video generation cancelled'
+      : failureTitle('Video', error, status === 'stopped');
 
   const body =
     status === 'running' ? (
@@ -192,12 +219,8 @@ export function VideoCard({ part }: ToolRendererProps) {
         error={error}
         input={shape}
         kind="video"
-        retry={!cancelled}
-        title={
-          cancelled
-            ? 'Video generation cancelled'
-            : failureTitle('Video', error, status === 'stopped')
-        }
+        retry={!cancelled && !unavailable}
+        title={failure}
       />
     ) : status === 'done' && job?.file ? (
       <Video file={job.file} input={shape} />

@@ -684,5 +684,11 @@ export type {
   TransformDataWithSelect,
   Where,
 } from 'payload';
-export { APIError, Forbidden, isolateObjectProperty, ValidationError } from 'payload';
+export {
+  APIError,
+  Forbidden,
+  isolateObjectProperty,
+  JobCancelledError,
+  ValidationError,
+} from 'payload';
 export { formatAdminURL, parseCookies } from 'payload/shared';
