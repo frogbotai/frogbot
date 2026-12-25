@@ -1,16 +1,10 @@
 'use client';
 
 import { getTranslation } from '@payloadcms/translations';
-import {
-  PopupList,
-  useConfig,
-  useListQuery,
-  useRouter,
-  useSelection,
-  useTranslation,
-} from '@payloadcms/ui';
+import { PopupList, useConfig, useListQuery, useSelection, useTranslation } from '@payloadcms/ui';
 import { type ReactNode, useState } from 'react';
 
+import { useRefreshNow } from '../../views/records/useLiveRefresh.js';
 import { type AIBulkField, type AIBulkScope, aiBulkScope } from './bulk.js';
 import { AIBulkDialog } from './BulkDialog.client.js';
 
@@ -25,7 +19,7 @@ export function AIFieldListMenuItem({
   const { query } = useListQuery();
   const { selectAll, selectedIDs, toggleAll } = useSelection();
   const { i18n } = useTranslation();
-  const router = useRouter();
+  const [, refreshNow] = useRefreshNow();
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<AIBulkScope>();
 
@@ -39,7 +33,7 @@ export function AIFieldListMenuItem({
   const done = () => {
     if (scope?.hasSelection) toggleAll();
 
-    router.refresh();
+    refreshNow();
   };
 
   return (

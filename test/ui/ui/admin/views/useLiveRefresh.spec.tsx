@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LIVE_REFRESH_INTERVAL,
   useLiveRefresh,
+  useRefreshNow,
 } from '../../../../../packages/ui/src/admin/views/records/useLiveRefresh';
 import { useChangeHold } from '../../../../../packages/ui/src/hooks/use-change-hold';
 
@@ -90,5 +91,41 @@ describe('useLiveRefresh', () => {
 
     editing.unmount();
     unmount();
+  });
+
+  it('waits for a person’s own refresh, which runs at once, and then runs one time', async () => {
+    let land = () => {};
+
+    refresh.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        land = resolve;
+      }),
+    );
+
+    const live = renderHook(() => useLiveRefresh());
+    const own = renderHook(() => useRefreshNow());
+
+    act(() => own.result.current[1]());
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(own.result.current[0]).toBe(true);
+
+    act(() => live.result.current());
+    advance(LIVE_REFRESH_INTERVAL);
+    act(() => live.result.current());
+    advance(LIVE_REFRESH_INTERVAL);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      land();
+      await Promise.resolve();
+    });
+
+    expect(own.result.current[0]).toBe(false);
+    expect(refresh).toHaveBeenCalledTimes(2);
+
+    own.unmount();
+    live.unmount();
   });
 });

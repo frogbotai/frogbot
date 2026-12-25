@@ -3,7 +3,7 @@
 import './InlineAdd.css';
 
 import { getTranslation } from '@payloadcms/translations';
-import { useConfig, useLocale, useRouter, useTranslation } from '@payloadcms/ui';
+import { useConfig, useLocale, useTranslation } from '@payloadcms/ui';
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -12,7 +12,6 @@ import {
   useEffect,
   useRef,
   useState,
-  useTransition,
 } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -28,6 +27,7 @@ import { type InlineAddPick, InlineAddPicker } from '../inlineAdd/InlineAddPicke
 import { sentence, useTranslate } from '../notify.js';
 import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
+import { useRefreshNow } from '../records/useLiveRefresh.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { headerAccessor } from './grid/grid.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
@@ -210,7 +210,6 @@ export function InlineAddRows({
   const { i18n } = useTranslation();
   const t = useTranslate();
   const locale = useLocale();
-  const router = useRouter();
   const panel = useRecordPanel();
   const undo = useUndoableChange();
   const labels = useRecordLabels();
@@ -223,7 +222,7 @@ export function InlineAddRows({
   const [invalid, setInvalid] = useState(false);
   const [picks, setPicks] = useState<Record<string, InlineAddPick>>({});
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [refreshing, startRefresh] = useTransition();
+  const [refreshing, refreshNow] = useRefreshNow();
   const queue = useRef<Promise<void>>(Promise.resolve());
   const nextId = useRef(0);
   const seen = useRef(false);
@@ -281,7 +280,7 @@ export function InlineAddRows({
         const { id } = body.doc;
 
         patch(draft.id, { saved: true });
-        startRefresh(() => router.refresh());
+        refreshNow();
 
         if (!deleteMode) return;
 
@@ -290,7 +289,7 @@ export function InlineAddRows({
             undo.remove({
               collectionSlug,
               id,
-              onReverted: () => startRefresh(() => router.refresh()),
+              onReverted: refreshNow,
               trash: deleteMode === 'trash',
             }),
           ],

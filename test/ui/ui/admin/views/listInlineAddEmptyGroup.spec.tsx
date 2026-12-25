@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +7,10 @@ import {
   type GroupSectionProps,
 } from '../../../../../packages/ui/src/admin/views/List/GroupSection.client.js';
 import { InlineAddRows } from '../../../../../packages/ui/src/admin/views/List/InlineAdd.client.js';
+import {
+  LIVE_REFRESH_INTERVAL,
+  useLiveRefresh,
+} from '../../../../../packages/ui/src/admin/views/records/useLiveRefresh.js';
 
 const selection = vi.hoisted(() => ({ props: [] as Record<string, unknown>[] }));
 
@@ -233,6 +237,53 @@ describe("a group's selection", () => {
       hasDeletePermission: true,
       hasTrashPermission: false,
     });
+  });
+});
+
+describe('an inline add and the live update it causes', () => {
+  it('refreshes the page one at a time', async () => {
+    routerRefresh.mockClear();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ doc: { id: 1 } }), { status: 201 })),
+      ),
+    );
+
+    let land = () => {};
+
+    routerRefresh.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        land = resolve;
+      }),
+    );
+
+    const live = renderHook(() => useLiveRefresh());
+
+    render(<GroupSection {...props} count={0} />);
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'First' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalledTimes(1));
+
+    vi.useFakeTimers();
+
+    act(() => {
+      live.result.current();
+      vi.advanceTimersByTime(LIVE_REFRESH_INTERVAL);
+    });
+
+    vi.useRealTimers();
+
+    expect(routerRefresh).toHaveBeenCalledTimes(1);
+
+    act(() => land());
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalledTimes(2));
+
+    live.unmount();
   });
 });
 

@@ -10,16 +10,16 @@ import {
   useConfig,
   useDocumentDrawer,
   usePreferences,
-  useRouter,
 } from '@payloadcms/ui';
 import type { OptionColor } from 'frogbot';
 import type { PaginatedDocs, ViewTypes, Where } from 'payload';
-import { type ReactNode, useRef, useState, useTransition } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import type { DeleteAccess } from '../deleteAccess.js';
 import { toggleCollapsed } from '../groups/layout.js';
+import { useRefreshNow } from '../records/useLiveRefresh.js';
 import { useDelayedFlag } from '../records/useViewRecords.js';
 import { PROGRESS_DELAY } from '../states/useViewStates.js';
 import { GroupLoadMore } from './GroupLoadMore.client.js';
@@ -84,11 +84,11 @@ export function GroupSection({
   where,
 }: GroupSectionProps) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
-  const [opening, startOpening] = useTransition();
+  const [opening, loadRows] = useRefreshNow();
+  const [, refreshNow] = useRefreshNow();
   const skeleton = useDelayedFlag(opening, PROGRESS_DELAY);
   const { setPreference } = usePreferences();
   const { getEntityConfig } = useConfig();
-  const router = useRouter();
   const [CreateDrawer, , drawer] = useDocumentDrawer({ collectionSlug });
   const collectionConfig = getEntityConfig({ collectionSlug });
   const contentId = `${tableId}-content`;
@@ -105,7 +105,7 @@ export function GroupSection({
       collapsed: toggleCollapsed(current?.collapsed, groupKey, next),
     }));
 
-    if (!next && !children && count > 0) startOpening(() => router.refresh());
+    if (!next && !children && count > 0) loadRows();
   };
 
   const docs = data?.docs ?? [];
@@ -208,7 +208,7 @@ export function GroupSection({
           redirectAfterCreate={false}
           onSave={() => {
             drawer.closeDrawer();
-            router.refresh();
+            refreshNow();
           }}
         />
       ) : null}

@@ -1,9 +1,9 @@
 'use client';
 
 import { getTranslation } from '@payloadcms/translations';
-import { EditIcon, useAuth, useConfig, useLocale, useRouter, useTranslation } from '@payloadcms/ui';
+import { EditIcon, useAuth, useConfig, useLocale, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
-import { type RefObject, useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Tooltip } from '../../../../components/tooltip.js';
@@ -14,6 +14,7 @@ import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
 import type { RecordPanelCellEdit } from '../../panel/types.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
+import { useRefreshNow } from '../../records/useLiveRefresh.js';
 import { useUndoableChange } from '../../undo/useUndoableChange.js';
 import { cellChangeLabel } from './cellChangeLabel.js';
 import { cellCopyText, isCellCopy } from './cellCopy.js';
@@ -107,7 +108,6 @@ export function CellEditing({
 }) {
   const { getEntityConfig } = useConfig();
   const { permissions } = useAuth();
-  const router = useRouter();
   const panel = useRecordPanel();
   const locale = useLocale();
   const { i18n } = useTranslation();
@@ -117,7 +117,7 @@ export function CellEditing({
   const [active, setActive] = useState<ActiveCell>();
   const [settling, setSettling] = useState<ActiveCell[]>([]);
   const [titleCells, setTitleCells] = useState<HTMLTableCellElement[]>([]);
-  const [refreshing, startTransition] = useTransition();
+  const [refreshing, refreshNow] = useRefreshNow();
   const refreshSeen = useRef(false);
   const handleRef = useRef<RecordPanelCellEdit | null>(null);
   const activeRef = useRef(active);
@@ -348,11 +348,9 @@ export function CellEditing({
     (id: string | undefined) => {
       if (id) panelRef.current.reload(id);
 
-      const { pathname, search } = window.location;
-
-      startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
+      refreshNow();
     },
-    [router],
+    [refreshNow],
   );
 
   const onSaved = useCallback(

@@ -1,9 +1,9 @@
 'use client';
 
 import { getTranslation } from '@payloadcms/translations';
-import { useConfig, useLocale, useRouter, useTranslation } from '@payloadcms/ui';
+import { useConfig, useLocale, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
-import { createContext, type ReactNode, use, useRef, useTransition } from 'react';
+import { createContext, type ReactNode, use, useRef } from 'react';
 
 import { setPath } from '../../cells.js';
 import { resolveFieldAtPath } from '../../fieldPath.js';
@@ -11,6 +11,7 @@ import { useTranslate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
 import { useSaveRecord } from '../../records/saveRecord.js';
+import { useRefreshNow } from '../../records/useLiveRefresh.js';
 import { useUndoableChange } from '../../undo/useUndoableChange.js';
 import { cellChangeLabel } from './cellChangeLabel.js';
 
@@ -40,13 +41,12 @@ export function CellToggleProvider({
   const { getEntityConfig } = useConfig();
   const saveRecord = useSaveRecord();
   const locale = useLocale();
-  const router = useRouter();
   const panel = useRecordPanel();
   const undo = useUndoableChange();
   const labels = useRecordLabels();
   const { i18n } = useTranslation();
   const t = useTranslate();
-  const [, startTransition] = useTransition();
+  const [, refreshNow] = useRefreshNow();
   const unsaved = useRef(new Map<string, { before: boolean; token: number }>());
   const collection = getEntityConfig({ collectionSlug });
   const drafts = Boolean(collection?.versions?.drafts);
@@ -58,10 +58,7 @@ export function CellToggleProvider({
 
   const refresh = (rowId: string) => {
     panel.reload(rowId);
-
-    const { pathname, search } = window.location;
-
-    startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
+    refreshNow();
   };
 
   const offerUndo = (

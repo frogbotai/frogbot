@@ -17,7 +17,7 @@ vi.mock('@payloadcms/ui', () => ({
     getEntityConfig: () => ({ slug: 'tasks', versions: undefined }),
   }),
   useLocale: () => ({ code: 'en' }),
-  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn() }),
   useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
 }));
 

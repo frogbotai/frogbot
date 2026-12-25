@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from '@payloadcms/ui';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useTransition } from 'react';
 
 import { whenChangesFree } from '../../../hooks/use-change-hold.js';
 
@@ -75,12 +75,26 @@ export function useRefreshHold(active: boolean): void {
 }
 
 /**
+ * Renders the server view again right away for a person's own change, such as a saved cell or a new
+ * row, and says while it is on its way. The page's live refreshes wait until it lands.
+ */
+export function useRefreshNow(): [refreshing: boolean, refresh: () => void] {
+  const router = useRouter();
+  const [refreshing, startTransition] = useTransition();
+
+  useRefreshHold(refreshing);
+
+  return [refreshing, useCallback(() => startTransition(() => router.refresh()), [router])];
+}
+
+/**
  * Asks the server-rendered view to render again, after a save in the record panel or a change made
  * elsewhere. Every caller on the page shares one schedule: at most one refresh a second, and never
- * while a cell editor or inline add holds text, or the record panel's create form is open. Two
- * refreshes in flight at once make Next.js give up on the soft refresh and reload the whole page,
- * which loses open drafts and focus. So does a `?record=` write while a refresh is in flight, which
- * a create form's save makes when the panel switches to the new record.
+ * while a cell editor or inline add holds text, the record panel's create form is open
+ * (`useRefreshHold`), or a person's own refresh is on its way (`useRefreshNow`). Two refreshes in
+ * flight at once make Next.js give up on the soft refresh and reload the whole page, which loses
+ * open drafts and focus. So does a `?record=` write while a refresh is in flight, which a create
+ * form's save makes when the panel switches to the new record.
  */
 export function useLiveRefresh(): Refresh {
   const router = useRouter();
