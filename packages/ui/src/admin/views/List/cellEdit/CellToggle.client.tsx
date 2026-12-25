@@ -1,19 +1,13 @@
 'use client';
 
-import { getTranslation } from '@payloadcms/translations';
-import { useConfig, useLocale, useTranslation } from '@payloadcms/ui';
-import type { ClientField } from 'payload';
+import { useConfig, useLocale } from '@payloadcms/ui';
 import { createContext, type ReactNode, use, useRef } from 'react';
 
 import { setPath } from '../../cells.js';
-import { resolveFieldAtPath } from '../../fieldPath.js';
-import { useTranslate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
-import { useRecordLabels } from '../../records/recordLabels.js';
 import { useSaveRecord } from '../../records/saveRecord.js';
 import { useRefreshNow } from '../../records/useLiveRefresh.js';
-import { useUndoableChange } from '../../undo/useUndoableChange.js';
-import { cellChangeLabel } from './cellChangeLabel.js';
+import { useCellUndo } from './useCellUndo.js';
 
 type CellToggleContext = {
   canEdit: (rowId: string, path: string) => boolean;
@@ -42,10 +36,7 @@ export function CellToggleProvider({
   const saveRecord = useSaveRecord();
   const locale = useLocale();
   const panel = useRecordPanel();
-  const undo = useUndoableChange();
-  const labels = useRecordLabels();
-  const { i18n } = useTranslation();
-  const t = useTranslate();
+  const offerUndo = useCellUndo(collectionSlug);
   const [, refreshNow] = useRefreshNow();
   const unsaved = useRef(new Map<string, { before: boolean; token: number }>());
   const collection = getEntityConfig({ collectionSlug });
@@ -60,43 +51,6 @@ export function CellToggleProvider({
     panel.reload(rowId);
     refreshNow();
   };
-
-  const offerUndo = (
-    rowId: string,
-    path: string,
-    value: boolean,
-    before: boolean,
-    show: (v: boolean) => void,
-  ) =>
-    undo.offer({
-      changes: [
-        undo.record({
-          before: patchOf(path, before),
-          collectionSlug,
-          id: rowId,
-          onReverted: () => {
-            show(before);
-            refresh(rowId);
-          },
-          save: { extraQuery },
-        }),
-      ],
-      kind: 'edited',
-      label: (count) =>
-        count > 1
-          ? t('frogbot:toastChangedMany', { count, objects: labels(collectionSlug).plural })
-          : cellChangeLabel({
-              after: setPath(path, value),
-              field: resolveFieldAtPath<ClientField>(collection?.fields ?? [], path)?.field ?? {
-                name: path,
-                type: 'checkbox',
-              },
-              label: (text) => getTranslation(text, i18n),
-              path,
-              t,
-            }),
-      view: `list:${collectionSlug}`,
-    });
 
   const save: CellToggleContext['save'] = (rowId, path, value, show) =>
     panel.guard(
@@ -126,7 +80,19 @@ export function CellToggleProvider({
           () => {
             if (!settle(false)) return;
             refresh(rowId);
-            if (before !== value) offerUndo(rowId, path, value, before, show);
+
+            if (before === value) return;
+
+            offerUndo({
+              after: setPath(path, value),
+              before: setPath(path, before),
+              id: rowId,
+              onReverted: () => {
+                show(before);
+                refresh(rowId);
+              },
+              path,
+            });
           },
           () => void settle(true),
         );

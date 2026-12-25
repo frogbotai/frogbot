@@ -1,7 +1,6 @@
 'use client';
 
-import { getTranslation } from '@payloadcms/translations';
-import { EditIcon, useAuth, useConfig, useLocale, useTranslation } from '@payloadcms/ui';
+import { EditIcon, useAuth, useConfig } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -9,16 +8,13 @@ import { createPortal } from 'react-dom';
 import { Tooltip } from '../../../../components/tooltip.js';
 import { copyText } from '../../../../lib/copy-text.js';
 import { resolveFieldAtPath } from '../../fieldPath.js';
-import { useTranslate } from '../../notify.js';
 import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
 import type { RecordPanelCellEdit } from '../../panel/types.js';
-import { useRecordLabels } from '../../records/recordLabels.js';
 import { useRefreshNow } from '../../records/useLiveRefresh.js';
-import { useUndoableChange } from '../../undo/useUndoableChange.js';
-import { cellChangeLabel } from './cellChangeLabel.js';
 import { cellCopyText, isCellCopy } from './cellCopy.js';
 import { CellEditor, type CellEditorDone, type CellEditorSaved } from './CellEditor.client.js';
+import { useCellUndo } from './useCellUndo.js';
 
 const RENAME_TYPES = new Set(['text', 'textarea', 'email']);
 
@@ -109,11 +105,7 @@ export function CellEditing({
   const { getEntityConfig } = useConfig();
   const { permissions } = useAuth();
   const panel = useRecordPanel();
-  const locale = useLocale();
-  const { i18n } = useTranslation();
-  const t = useTranslate();
-  const undo = useUndoableChange();
-  const labels = useRecordLabels();
+  const offerUndo = useCellUndo(collectionSlug);
   const [active, setActive] = useState<ActiveCell>();
   const [settling, setSettling] = useState<ActiveCell[]>([]);
   const [titleCells, setTitleCells] = useState<HTMLTableCellElement[]>([]);
@@ -124,7 +116,6 @@ export function CellEditing({
   const panelRef = useRef(panel);
   const collection = getEntityConfig({ collectionSlug });
   const fields = collection?.fields ?? [];
-  const drafts = Boolean(collection?.versions?.drafts);
   const title = collection?.admin?.useAsTitle;
   const columnsKey = columns
     .filter((path) => resolveFieldAtPath<ClientField>(fields, path)?.field.type !== 'checkbox')
@@ -365,39 +356,9 @@ export function CellEditing({
       }
 
       refresh(id);
-
-      const field = resolveFieldAtPath<ClientField>(
-        getEntityConfig({ collectionSlug })?.fields ?? [],
-        path,
-      )?.field;
-
-      if (!field) return;
-
-      undo.offer({
-        changes: [
-          undo.record({
-            before: { ...before, ...(drafts ? { _status: 'draft' } : {}) },
-            collectionSlug,
-            id,
-            onReverted: () => refresh(id),
-            save: { extraQuery: { locale: locale?.code, ...(drafts ? { draft: true } : {}) } },
-          }),
-        ],
-        kind: 'edited',
-        label: (count) =>
-          count > 1
-            ? t('frogbot:toastChangedMany', { count, objects: labels(collectionSlug).plural })
-            : cellChangeLabel({
-                after,
-                field,
-                label: (value) => getTranslation(value, i18n),
-                path,
-                t,
-              }),
-        view: `list:${collectionSlug}`,
-      });
+      offerUndo({ after, before, id, onReverted: () => refresh(id), path });
     },
-    [collectionSlug, drafts, getEntityConfig, i18n, labels, locale?.code, refresh, t, undo],
+    [offerUndo, refresh],
   );
 
   const onDone = useCallback(
