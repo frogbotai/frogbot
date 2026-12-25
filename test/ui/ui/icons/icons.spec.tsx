@@ -454,6 +454,22 @@ describe('icon line weight', () => {
     expect(rendered).toEqual(excludedIcons);
   });
 
+  it('icons painted in fixed colors have no outline over their artwork', () => {
+    const outlined = loadedIcons.flatMap(({ name, Component }) => {
+      const { svg, unmount } = renderSvg(Component);
+      const strokeWidth = svg.getAttribute('stroke-width');
+      const painted = [...svg.querySelectorAll('[fill]')].some(
+        (shape) => !['none', 'currentColor'].includes(shape.getAttribute('fill')!),
+      );
+
+      unmount();
+
+      return painted && Number(strokeWidth) !== 0 ? [name] : [];
+    });
+
+    expect(outlined).toEqual(['InvalidStepIcon']);
+  });
+
   it('the guard covers internal icons and has no stale exclusions', () => {
     const names = loadedIcons.map(({ name }) => name);
 

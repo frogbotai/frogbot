@@ -10,7 +10,6 @@ export const brandDiscoverIcon: IconNode = [
       x: '0.21897811',
       y: '5.2554746',
       fill: '#ffffff',
-      strokeWidth: '0',
     },
   ],
   [
@@ -205,6 +204,6 @@ export const brandDiscoverIcon: IconNode = [
   ],
 ];
 
-const BrandDiscoverIcon = createLucideIcon('BrandDiscoverIcon', brandDiscoverIcon, 2, '0 0 24 24');
+const BrandDiscoverIcon = createLucideIcon('BrandDiscoverIcon', brandDiscoverIcon, 0, '0 0 24 24');
 
 export default BrandDiscoverIcon;
