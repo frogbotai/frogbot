@@ -290,6 +290,14 @@ describe('recordTools', () => {
     }
   });
 
+  it('tells the model where the link to a record it couldn’t open is, also after an update', () => {
+    const open_ = openRecord({ collections: ['tasks'] });
+
+    expect(open_.description).toContain(
+      'tell them its link opens it: under your answer, or for a record you updated, its title on the change card.',
+    );
+  });
+
   it('keeps a trusted run trusted', async () => {
     const { ctx, find } = makeCtx({ overrideAccess: true });
 
