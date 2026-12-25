@@ -8,7 +8,7 @@ import {
   isToolUIPart,
   type UIMessage,
 } from 'ai';
-import { createContext, type ReactNode, use, useState } from 'react';
+import { createContext, type ReactNode, use, useMemo, useState } from 'react';
 
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import ListIcon from '../icons/icons/ListIcon.js';
@@ -16,6 +16,7 @@ import { kindFrom } from './attachment-kind.js';
 import type { DataPartValue } from './data-part.js';
 import { MessagePart } from './message-part.js';
 import { fallbackSummary, isSkippedPart, type PartRun, partRuns, runKey } from './part-runs.js';
+import { RecordChangesContext, recordChangesOf } from './record-changes.js';
 import { ToolCardLineContext } from './tool-card.js';
 import type { ToolPartValue } from './tool-registry.js';
 import { LiveContext } from './use-paced-text.js';
@@ -187,7 +188,18 @@ function isHiddenUserPart(part: Part): boolean {
  * still streaming shows its last two steps. Errors, approvals, denied calls and interactive cards
  * always show.
  */
-export function MessageParts({ dataRenderer, id, parts, role }: MessagePartsProps) {
+export function MessageParts(props: MessagePartsProps) {
+  const { parts } = props;
+  const changes = useMemo(() => recordChangesOf(parts), [parts]);
+
+  return (
+    <RecordChangesContext value={changes}>
+      <DetailParts {...props} />
+    </RecordChangesContext>
+  );
+}
+
+function DetailParts({ dataRenderer, id, parts, role }: MessagePartsProps) {
   const detail = use(ChatDetailContext);
   const live = use(LiveContext);
 

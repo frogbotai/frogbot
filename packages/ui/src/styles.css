@@ -109,6 +109,7 @@
 @import "./chat/model-selector.css";
 @import "./chat/page-context-button.css";
 @import "./chat/question-tool-render.css";
+@import "./chat/record-change-card.css";
 @import "./chat/part-runs.css";
 @import "./chat/reasoning-part.css";
 @import "./chat/rename-chat-dialog.css";

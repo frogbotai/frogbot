@@ -195,7 +195,7 @@ export function openRecord(
       `Show the person one record from one of these collections beside the chat, in Live Preview when its collection has one: ${listed}.`,
       "Use it when they ask to see a record, or when seeing it is the point of the answer, such as a page you just built for them. Saving a record doesn't show it.",
       "Their browser answers with `status`: `shown` when the panel shows it; `held` when unsaved edits kept the record named by `showing` on screen; `unavailable` when there is no panel to show it or they can't read it (`reason`).",
-      "Unless it is `shown`, don't say the record is open: tell them its link under your answer opens it.",
+      "Unless it is `shown`, don't say the record is open: tell them its link opens it: under your answer, or for a record you updated, its title on the change card.",
     ].join(' '),
     inputSchema: openInputOf(collection),
     outputSchema: openOutput,

@@ -353,7 +353,11 @@ describe('edge cases', () => {
     height = 120;
     act(() => resize());
 
-    expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
+    const toggle = screen.getByRole('button', { name: 'Show more' });
+    const text = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+
+    expect(text?.textContent).toContain('long text');
+    expect(text?.style.webkitLineClamp).toBe('');
 
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
