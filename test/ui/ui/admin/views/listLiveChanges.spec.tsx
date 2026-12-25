@@ -257,6 +257,7 @@ describe('a list that hears a change made elsewhere', () => {
       panel.hear?.({ doc: row(2, { updatedAt: LATER }), operation: 'update', type: 'saved' }),
     );
 
+    await wait(100);
     await hear({ id: 2 });
 
     expect(refresh).toHaveBeenCalledTimes(1);
