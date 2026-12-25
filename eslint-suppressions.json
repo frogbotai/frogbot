@@ -14,11 +14,6 @@
       "count": 1
     }
   },
-  "packages/gateway/src/routes/messages/handler.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "packages/ui/src/chat/chat.tsx": {
     "max-lines": {
       "count": 1

@@ -1,8 +1,6 @@
 export type ProviderCredentialForm = Readonly<Record<string, string | null>>;
 
-export interface ProviderDefinition<TName extends string, TConfig, TInstance> {
-  /** Stable identifier; doubles as the registry key and the `provider/model` ID prefix. */
-  readonly name: TName;
+export interface ProviderDefinition<TConfig, TInstance> {
   /**
    * Env vars this provider reads. The FIRST entry is the credential gate —
    * its presence is what enables the provider in CLI env-discovery. Remaining
