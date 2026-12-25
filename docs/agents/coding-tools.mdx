@@ -43,12 +43,13 @@ This agent can look around and edit files on its own, and asks before each comma
 
 ## The chat's VM
 
-Every coding tool works in one VM per chat. The first call finds the chat's VM, or makes one from the agent's [`environment`](/vm/environments) and starts it. The run's user owns it, and every later call in the chat, from any server, uses the same one. A stopped VM is started again on the next call.
+Every coding tool works in one VM per chat. The first call finds the chat's VM, or makes one from the agent's [`environment`](/vm/environments) and starts it. The person who started the chat owns it, and every later call in the chat, from any server, uses the same one. A stopped VM is started again on the next call.
 
 - **A run without a chat is refused.** Leave the coding tools off agents that run outside a chat, such as a scheduled job with no chat.
-- **Every call uses the run's access.** A person who can't use the chat's VM gets an error, never someone else's machine. See [VM access](/vm/overview#access).
+- **Only the person who started the chat can create its VM.** Someone else in a shared chat can't become its owner by going first. They can use the VM once it exists, if the adapter's [`access`](/vm/overview#access) allows them, and get an error otherwise.
 - **Set an environment.** Without one, the VM uses the adapter's default image and reaches nothing on the network, so it can't install packages or clone a repo.
-- **Deleted with the chat.** Deleting a chat deletes its VM, and any work that was never pushed is lost. Moving a chat to the trash keeps it. A VM that also belongs to another document is kept.
+- **Pick an image with `bash` and `rg`.** The commands and searches need them, and smolvm's default image has neither. `node:22` has `bash` and `git`, and `apt-get update && apt-get install -y ripgrep` in the environment's `scripts.setup` adds `rg`.
+- **Deleted with the chat.** Deleting a chat deletes its VM, and any work that was never pushed is lost. Moving a chat to the trash stops its VM and keeps the files, and the VM starts again on the first call after the chat is restored. A VM that also belongs to another document is kept.
 - **A VM that won't boot is kept.** The call fails with the reason and the next one tries again, so work in the VM is never swapped for an empty machine.
 
 ## What each tool does
