@@ -118,7 +118,7 @@
 
   .fb-record-change__table thead th:first-child,
   .fb-record-change__label {
-    width: 30%;
+    width: max(7rem, 18%);
   }
 
   .fb-record-change__label {

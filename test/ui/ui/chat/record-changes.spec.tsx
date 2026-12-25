@@ -248,6 +248,22 @@ describe('record change card', () => {
     ]);
   });
 
+  it('skips a change part whose values are not text, and keeps the JSON card', () => {
+    const { container } = renderParts([
+      call('call-1'),
+      change({
+        id: 1,
+        title: 'Harbor',
+        fields: [{ path: 'x', label: 'X', before: { a: 1 } as never, after: 'b' }],
+      }),
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: /update_records/ }));
+
+    expect(container.querySelector('.fb-record-change')).toBeNull();
+    expect(container.querySelector('.fb-tool-part__content')).not.toBeNull();
+  });
+
   it('keeps the JSON card for a tool call without changes', () => {
     const { container } = renderParts([
       {

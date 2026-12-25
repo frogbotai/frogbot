@@ -31,8 +31,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isValue(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === 'string';
+}
+
 function isField(value: unknown): value is RecordChangeField {
-  return isRecord(value) && typeof value.path === 'string' && typeof value.label === 'string';
+  return (
+    isRecord(value) &&
+    typeof value.path === 'string' &&
+    typeof value.label === 'string' &&
+    isValue(value.before) &&
+    isValue(value.after)
+  );
 }
 
 function isRecordChange(value: unknown): value is RecordChange {
