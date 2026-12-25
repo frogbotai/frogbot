@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { reviewArtifactSuggestion, type ToolCtx } from 'frogbot';
+import { reviewArtifactSuggestion, type ToolCtx, updateChatArtifact } from 'frogbot';
+import { documentArtifact } from 'frogbot/agents';
 import { resolveChatContext } from 'frogbot/test';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CHAT_ARTIFACTS_SLUG } from '../../packages/frogbot/src/artifacts/collection.js';
 import {
@@ -17,7 +18,7 @@ import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
 import type { StubChatModel } from '../__helpers/shared/StubChatModel';
 import { startStubChatModel } from '../__helpers/shared/StubChatModel';
 import { generalAgentSlug } from './config.js';
-import { agentSlug, modelPort, usersSlug } from './shared.js';
+import { agentSlug, chatsSlug, modelPort, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -150,6 +151,31 @@ describe('chat artifact suggestions', () => {
 
   beforeEach(async () => {
     await clearAndSeed(booted.frogbot, 'empty');
+  });
+
+  it('applies the same review rules to a custom tool that updates a text artifact', async () => {
+    const { ctx, created } = await documentIn('suggesting', 'Ship Friday.\n');
+    const result = await updateChatArtifact(ctx, documentArtifact, {
+      id: created.id,
+      baseRevision: 1,
+      content: 'Ship Monday.\n',
+    });
+
+    expect(result).toMatchObject({ revision: 2, suggestions: [expect.any(String)] });
+    expect(await stored(created.id)).toMatchObject({
+      content: 'Ship Friday.\n',
+      suggestions: [{ anchor: { quote: 'Friday' }, change: 'Monday' }],
+    });
+
+    inMode(ctx, created.id, 'editing');
+
+    await expect(
+      updateChatArtifact(ctx, documentArtifact, {
+        id: created.id,
+        baseRevision: 2,
+        content: 'Ship Tuesday.\n',
+      }),
+    ).rejects.toThrow(/open suggestion/);
   });
 
   it('in Suggesting, artifact_edit proposes one suggestion per match in one write and leaves content alone', async () => {
@@ -384,11 +410,23 @@ describe('chat artifact suggestions', () => {
       { text: 'Done.' },
     );
 
+    model.respondTitle({ text: 'Suggestion review' });
+
     await booted.frogbot.agents.general.generate({
       req: await booted.frogbot.createRequest({
         user: { ...user, collection: usersSlug },
       } as never),
       prompt: 'Accept it.',
+    });
+
+    await vi.waitFor(async () => {
+      const { docs } = await booted.frogbot.find({
+        collection: chatsSlug,
+        where: { title: { equals: 'Suggestion review' } },
+        overrideAccess: true,
+      });
+
+      expect(docs).toHaveLength(1);
     });
 
     expect(outcome).toBe('artifact.person-only');
@@ -477,6 +515,97 @@ describe('chat artifact suggestions', () => {
 
     expect(accept.status).toBe(409);
     expect((await stored(created.id)).content).toBe('The fox two.\n');
+  });
+
+  it('keeps a suggestion on the original year when an edit inserts a similar sentence before it', async () => {
+    const { ctx, created, token } = await documentIn(
+      'suggesting',
+      'Our plan is simple. We hire in 2025. We train the team in stages.\n',
+    );
+
+    const { suggestions } = (await tool('artifact_edit')(
+      { id: created.id, baseRevision: 1, find: '2025', replace: '2026' },
+      ctx,
+    )) as Proposed;
+
+    inMode(ctx, created.id, 'editing');
+
+    await tool('artifact_edit')(
+      {
+        id: created.id,
+        baseRevision: 2,
+        find: 'simple. ',
+        replace: 'simple. We hire in 2025 and 2026. ',
+      },
+      ctx,
+    );
+
+    const accept = await rest('POST', `/${created.id}/suggestions/${suggestions[0]}/accept`, token);
+
+    expect(accept.status).toBe(200);
+    expect((await stored(created.id)).content).toBe(
+      'Our plan is simple. We hire in 2025 and 2026. We hire in 2026. We train the team in stages.\n',
+    );
+  });
+
+  it('keeps a suggestion on the original word when an accepted insert starts with that word', async () => {
+    const { ctx, created, token } = await documentIn('suggesting', 'Ship.\n');
+    const { suggestions } = (await tool('artifact_edit')(
+      { id: created.id, baseRevision: 1, find: 'Ship', replace: 'Launch' },
+      ctx,
+    )) as Proposed;
+
+    const patch = await rest('PATCH', `/${created.id}`, token, {
+      revision: 2,
+      suggestions: [
+        ...((await stored(created.id)).suggestions ?? []),
+        { anchor: { before: '', quote: '', after: 'Ship.\n' }, change: 'Ship v1. ' },
+      ],
+    });
+
+    expect(patch.status).toBe(200);
+
+    const [, insert] = (await stored(created.id)).suggestions ?? [];
+    const acceptInsert = await rest(
+      'POST',
+      `/${created.id}/suggestions/${insert.id}/accept`,
+      token,
+    );
+
+    expect(acceptInsert.status).toBe(200);
+
+    const accept = await rest('POST', `/${created.id}/suggestions/${suggestions[0]}/accept`, token);
+
+    expect(accept.status).toBe(200);
+    expect((await stored(created.id)).content).toBe('Ship v1. Launch.\n');
+  });
+
+  it('allows rejection only after a save deletes the original line and leaves a similar one', async () => {
+    const heading = 'Shopping list for the coming week.\n\n';
+    const { ctx, created, token } = await documentIn(
+      'suggesting',
+      heading + 'The fox one.\n\nThe fox two.\n',
+    );
+
+    const { suggestions } = (await tool('artifact_write')(
+      { id: created.id, baseRevision: 1, content: heading + 'The cat one.\n\nThe fox two.\n' },
+      ctx,
+    )) as Proposed;
+
+    const remaining = heading + 'The fox two.\n';
+    const save = await rest('PATCH', `/${created.id}`, token, { content: remaining, revision: 2 });
+
+    expect(save.status).toBe(200);
+
+    const review = `/${created.id}/suggestions/${suggestions[0]}`;
+    const accept = await rest('POST', `${review}/accept`, token);
+
+    expect(accept.status).toBe(409);
+
+    const reject = await rest('POST', `${review}/reject`, token);
+
+    expect(reject.status).toBe(200);
+    expect(await stored(created.id)).toMatchObject({ content: remaining, suggestions: [] });
   });
 
   it('keeps protecting a suggestion after an edit beside it', async () => {

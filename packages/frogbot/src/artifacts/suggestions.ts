@@ -59,8 +59,10 @@ function places(
  */
 export function locateSuggestion(
   content: string,
-  { quote, before, after }: ArtifactSuggestionAnchor,
+  { quote, before, after, orphaned }: ArtifactSuggestionAnchor,
 ): SuggestionPlace {
+  if (orphaned) return { orphaned: 'The original text changed or can no longer be identified.' };
+
   const atStart = before === '';
   const atEnd = after === '';
   const tries = LOCATE_CONTEXT.map((size) => ({
@@ -115,12 +117,15 @@ export function anchorAt(content: string, { start, end }: TextRange): ArtifactSu
 export function applySuggestion(
   content: string,
   suggestion: Pick<ArtifactSuggestion, 'anchor' | 'change'>,
-): { content: string } | { orphaned: string } {
+): { content: string; change: TextChange } | { orphaned: string } {
   const place = locateSuggestion(content, suggestion.anchor);
 
   if ('orphaned' in place) return place;
 
-  return { content: content.slice(0, place.start) + suggestion.change + content.slice(place.end) };
+  return {
+    content: content.slice(0, place.start) + suggestion.change + content.slice(place.end),
+    change: { ...place, change: suggestion.change },
+  };
 }
 
 type Hunk = { a: TextRange; b: TextRange };
@@ -306,26 +311,48 @@ function overlaps(change: TextRange, place: TextRange): boolean {
   return change.start < place.end && place.start < change.end;
 }
 
+function orphan(suggestion: ArtifactSuggestion): ArtifactSuggestion {
+  return { ...suggestion, anchor: { ...suggestion.anchor, orphaned: true } };
+}
+
+function ambiguousBoundary(old: string, edit: TextChange, place: TextRange): boolean {
+  if (place.start === place.end || (edit.start !== edit.end && edit.change)) return false;
+
+  const quote = old.slice(place.start, place.end);
+  const text = edit.change || old.slice(edit.start, edit.end);
+
+  return (
+    (edit.start === place.end && text.endsWith(quote)) ||
+    (edit.end === place.start && text.startsWith(quote))
+  );
+}
+
 /**
- * The suggestions with anchors taken again after `old` became `next`, so the next lookup finds
- * each one on its own text. A suggestion's place in `old` moves by the length the changes before
- * it add or remove. One that a change touches, that is orphaned already, or whose text repeats
- * too often to anchor keeps its anchor.
+ * Move each anchor by the length of the edits before it. Use the actual ranges for a targeted
+ * edit or review. With only two snapshots, a diff can leave two equally valid targets. Keep
+ * such suggestions for rejection, without letting a later lookup silently choose a different word.
  */
 export function followSuggestions(
   old: string,
   next: string,
   suggestions: readonly ArtifactSuggestion[],
+  edits?: readonly TextChange[],
 ): ArtifactSuggestion[] {
   if (old === next || suggestions.length === 0) return [...suggestions];
 
-  const changes = diffText(old, next, { exact: true });
+  const changes = edits ?? diffText(old, next, { exact: true });
 
   return suggestions.map((suggestion) => {
     const place = locateSuggestion(old, suggestion.anchor);
 
-    if ('orphaned' in place || changes.some((change) => overlaps(change, place))) {
-      return suggestion;
+    if ('orphaned' in place) return orphan(suggestion);
+
+    if (
+      changes.some(
+        (change) => overlaps(change, place) || (!edits && ambiguousBoundary(old, change, place)),
+      )
+    ) {
+      return orphan(suggestion);
     }
 
     const shift = changes
@@ -335,9 +362,11 @@ export function followSuggestions(
     try {
       const anchor = anchorAt(next, { start: place.start + shift, end: place.end + shift });
 
-      return { ...suggestion, anchor };
+      return anchor.quote === suggestion.anchor.quote
+        ? { ...suggestion, anchor }
+        : orphan(suggestion);
     } catch {
-      return suggestion;
+      return orphan(suggestion);
     }
   });
 }

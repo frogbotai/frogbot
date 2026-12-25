@@ -7,7 +7,12 @@ import { FrogBotError } from '../errors/FrogBotError.js';
 import { asAttachedRequest, toPayloadRequest } from '../seams/request.js';
 import type { AnyTool, ToolCtx } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { ARTIFACT_AGENT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG, suggestionsOf } from './collection.js';
+import {
+  ARTIFACT_AGENT_CONTEXT_KEY,
+  artifactEditContext,
+  CHAT_ARTIFACTS_SLUG,
+  suggestionsOf,
+} from './collection.js';
 import { editsOf, editsText, resolveArtifactMode } from './mode.js';
 import { artifactIdOf } from './pointer.js';
 import {
@@ -107,24 +112,21 @@ function toModelConflict(kind: AnyArtifactKind, conflict: ArtifactConflict): Art
     : conflict;
 }
 
+type ArtifactSave = {
+  id: DocID;
+  baseRevision: number;
+  content: unknown;
+  title?: string;
+  suggestions?: unknown[];
+  changes?: TextChange[];
+};
+
 async function saveArtifact(
   ctx: ToolCtx,
   kind: AnyArtifactKind,
-  {
-    id,
-    baseRevision,
-    content,
-    title,
-    suggestions,
-  }: {
-    id: DocID;
-    baseRevision: number;
-    content: unknown;
-    title?: string;
-    suggestions?: unknown[];
-  },
+  input: ArtifactSave,
 ): Promise<ArtifactToolResult | ArtifactConflict> {
-  const saved = await saveDocument(ctx, kind, { id, baseRevision, content, title, suggestions });
+  const saved = await saveDocument(ctx, kind, input);
 
   return 'code' in saved ? saved : toResult(saved);
 }
@@ -132,19 +134,7 @@ async function saveArtifact(
 async function saveDocument(
   ctx: ToolCtx,
   kind: AnyArtifactKind,
-  {
-    id,
-    baseRevision,
-    content,
-    title,
-    suggestions,
-  }: {
-    id: DocID;
-    baseRevision: number;
-    content: unknown;
-    title?: string;
-    suggestions?: unknown[];
-  },
+  { id, baseRevision, content, title, suggestions, changes }: ArtifactSave,
 ): Promise<ArtifactDocument | ArtifactConflict> {
   try {
     return (await ctx.req.frogbot.update({
@@ -159,7 +149,10 @@ async function saveDocument(
       depth: 0,
       req: outsideRunTransaction(ctx.req),
       overrideAccess: ctx.overrideAccess,
-      context: { [ARTIFACT_AGENT_CONTEXT_KEY]: chatOf(ctx) },
+      context: {
+        [ARTIFACT_AGENT_CONTEXT_KEY]: chatOf(ctx),
+        ...artifactEditContext(id, baseRevision, content, changes),
+      },
     })) as ArtifactDocument;
   } catch (error) {
     if (error instanceof FrogBotError && error.code === 'artifact.version-conflict') {
@@ -245,21 +238,60 @@ export async function readChatArtifact(ctx: ToolCtx, id: DocID): Promise<Artifac
   return findArtifact(ctx, id);
 }
 
+type ArtifactWrite = { id: DocID; baseRevision: number; content: unknown; title?: string };
+
+async function writeArtifact(
+  ctx: ToolCtx,
+  kind: AnyArtifactKind,
+  { id, baseRevision, content, title }: ArtifactWrite,
+  current?: ArtifactDocument,
+): Promise<ArtifactToolResult | ArtifactProposedResult | ArtifactConflict> {
+  const next = checkContent(kind, content);
+
+  if (typeof next !== 'string') {
+    return saveArtifact(ctx, kind, { id, baseRevision, content: next, title });
+  }
+
+  const doc = current ?? (await findArtifact(ctx, id));
+
+  if (doc.kind !== kind.slug) throw frogbotError('artifact.not-found');
+
+  const conflict = staleRead(kind, doc, baseRevision);
+
+  if (conflict) return conflict;
+
+  if (typeof doc.content === 'string') {
+    const mode = await resolveArtifactMode({ req: ctx.req, kind, id: doc.id });
+
+    if (editsOf(mode) === 'suggest') {
+      return propose(
+        ctx,
+        kind,
+        { ...doc, content: doc.content },
+        baseRevision,
+        diffText(doc.content, next),
+      );
+    }
+
+    const open = suggestionsOf(doc);
+
+    if (open.length) {
+      assertUntouched(doc.content, diffText(doc.content, next, { exact: true }), open);
+    }
+  }
+
+  return saveArtifact(ctx, kind, { id: doc.id, baseRevision, content: next, title });
+}
+
 /**
- * Validates and saves an artifact update for a custom `ArtifactKind` tool, using optimistic revision
- * locking and attributing the write to the agent.
+ * Saves a custom tool's update with the same revision, mode and suggestion checks as artifact_write.
  */
 export async function updateChatArtifact(
   ctx: ToolCtx,
   kind: AnyArtifactKind,
-  input: { id: DocID; baseRevision: number; content: unknown; title?: string },
-): Promise<ArtifactToolResult | ArtifactConflict> {
-  return saveArtifact(ctx, kind, {
-    id: input.id,
-    baseRevision: input.baseRevision,
-    content: checkContent(kind, input.content),
-    title: input.title,
-  });
+  input: ArtifactWrite,
+): Promise<ArtifactToolResult | ArtifactProposedResult | ArtifactConflict> {
+  return writeArtifact(ctx, kind, input);
 }
 
 function contentSchema(kinds: readonly AnyArtifactKind[]): z.ZodType {
@@ -391,40 +423,11 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
         content: content.describe('The full new content'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-      execute: async (
-        {
-          id,
-          baseRevision,
-          title,
-          content: value,
-        }: { id: DocID; baseRevision: number; title?: string; content: unknown },
-        ctx,
-      ) => {
-        const doc = await findArtifact(ctx, id);
+      execute: async (input: ArtifactWrite, ctx) => {
+        const doc = await findArtifact(ctx, input.id);
         const kind = kindOf(kinds, doc.kind);
-        const next = checkContent(kind, value);
 
-        if (typeof doc.content !== 'string' || typeof next !== 'string') {
-          return saveArtifact(ctx, kind, { id: doc.id, baseRevision, content: next, title });
-        }
-
-        const conflict = staleRead(kind, doc, baseRevision);
-
-        if (conflict) return conflict;
-
-        const mode = await resolveArtifactMode({ req: ctx.req, kind, id: doc.id });
-
-        if (editsOf(mode) === 'suggest') {
-          const changes = diffText(doc.content, next);
-
-          return propose(ctx, kind, { ...doc, content: doc.content }, baseRevision, changes);
-        }
-
-        const changes = diffText(doc.content, next, { exact: true });
-
-        assertUntouched(doc.content, changes, suggestionsOf(doc));
-
-        return saveArtifact(ctx, kind, { id: doc.id, baseRevision, content: next, title });
+        return writeArtifact(ctx, kind, { ...input, id: doc.id }, doc);
       },
     },
   ];
@@ -495,6 +498,7 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
         id: doc.id,
         baseRevision,
         content: checkContent(kind, next),
+        changes,
       });
     },
   });

@@ -116,7 +116,7 @@ describe('anchors', () => {
     const s = suggestion(content, start, start + 6, 'chosen');
     const edited = content.replace('Intro.', 'A new intro.');
 
-    expect(applySuggestion(edited, s)).toEqual({
+    expect(applySuggestion(edited, s)).toMatchObject({
       content: edited.replace('target', 'chosen'),
     });
   });
@@ -136,7 +136,7 @@ describe('anchors', () => {
     const s = suggestion(content, start, start + 4, '4');
     const edited = content.replace('three', '3');
 
-    expect(applySuggestion(edited, s)).toEqual({ content: 'One two 3 4 five six seven.' });
+    expect(applySuggestion(edited, s)).toMatchObject({ content: 'One two 3 4 five six seven.' });
   });
 
   it('orphans rather than move to another occurrence', () => {
@@ -164,7 +164,10 @@ describe('anchors', () => {
   it('inserts into an empty document', () => {
     const s = suggestion('', 0, 0, 'Hello');
 
-    expect(applySuggestion('', s)).toEqual({ content: 'Hello' });
+    expect(applySuggestion('', s)).toEqual({
+      content: 'Hello',
+      change: { start: 0, end: 0, change: 'Hello' },
+    });
   });
 });
 
@@ -260,7 +263,7 @@ describe('followSuggestions', () => {
     const open = suggestion(old, 11, 15, '2026');
     const [followed] = followSuggestions(old, next, [open]);
 
-    expect(applySuggestion(next, followed)).toEqual({
+    expect(applySuggestion(next, followed)).toMatchObject({
       content: 'We ship in 2026.\nWe hire in 2025.\n',
     });
   });
@@ -273,10 +276,40 @@ describe('followSuggestions', () => {
     expect(locateSuggestion(next, followed.anchor)).toEqual({ start: 11, end: 15 });
   });
 
-  it('leaves the anchor of a suggestion whose own text changed', () => {
+  it('uses the actual boundary when identical snapshots could mean either insertion', () => {
+    const old = 'Ship.';
+    const next = 'Ship v1. Ship.';
+    const open = suggestion(old, 0, 4, 'Launch');
+    const [before] = followSuggestions(
+      old,
+      next,
+      [open],
+      [{ start: 0, end: 0, change: 'Ship v1. ' }],
+    );
+
+    const [after] = followSuggestions(
+      old,
+      next,
+      [open],
+      [{ start: 4, end: 4, change: ' v1. Ship' }],
+    );
+
+    const [unknown] = followSuggestions(old, next, [open]);
+
+    expect(applySuggestion(next, before)).toMatchObject({ content: 'Ship v1. Launch.' });
+    expect(applySuggestion(next, after)).toMatchObject({ content: 'Launch v1. Ship.' });
+    expect(applySuggestion(next, unknown)).toHaveProperty('orphaned');
+  });
+
+  it('does not revive a lost target when the same words reappear', () => {
     const old = 'Alpha beta.\n';
     const open = suggestion(old, 6, 10, 'BETA');
 
-    expect(followSuggestions(old, 'Alpha gamma.\n', [open])).toEqual([open]);
+    const next = 'Alpha gamma.\n';
+    const [lost] = followSuggestions(old, next, [open]);
+    const [again] = followSuggestions(next, old, [lost]);
+
+    expect(lost.anchor).toMatchObject(open.anchor);
+    expect(applySuggestion(old, again)).toHaveProperty('orphaned');
   });
 });

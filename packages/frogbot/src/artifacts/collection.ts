@@ -17,7 +17,7 @@ import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { reviewSuggestionEndpoint } from './review.js';
-import { followSuggestions } from './suggestions.js';
+import { followSuggestions, type TextChange } from './suggestions.js';
 import type {
   AnyArtifactKind,
   ArtifactAuthor,
@@ -269,15 +269,48 @@ function nextSuggestions({
   return next;
 }
 
+type ArtifactEdit = {
+  id: DocID;
+  revision: number;
+  content: string;
+  changes: TextChange[];
+};
+
+/** Keep known edit positions on the server. A diff can place repeated words on either side of an insert. */
+export function artifactEditContext(
+  id: DocID,
+  revision: number,
+  content: unknown,
+  changes?: TextChange[],
+) {
+  if (!changes || typeof content !== 'string') return {};
+
+  return { frogbotArtifactEdit: { id, revision, content, changes } satisfies ArtifactEdit };
+}
+
 function followKept(
-  old: string,
-  next: string,
+  doc: ArtifactDocument | undefined,
+  next: unknown,
   suggestions: ArtifactSuggestion[],
-  original: ArtifactSuggestion[],
+  req: FrogBotRequest,
 ): ArtifactSuggestion[] {
+  if (typeof doc?.content !== 'string' || typeof next !== 'string' || doc.content === next) {
+    return suggestions;
+  }
+
+  const original = suggestionsOf(doc);
+  const edit = req.context.frogbotArtifactEdit as ArtifactEdit | undefined;
+  const changes =
+    edit?.id === doc.id && edit.revision === doc.revision && edit.content === next
+      ? edit.changes
+      : undefined;
+
   const kept = suggestions.filter((suggestion) => original.includes(suggestion));
   const followed = new Map(
-    followSuggestions(old, next, kept).map((suggestion, index) => [kept[index], suggestion]),
+    followSuggestions(doc.content, next, kept, changes).map((suggestion, index) => [
+      kept[index],
+      suggestion,
+    ]),
   );
 
   return suggestions.map((suggestion) => followed.get(suggestion) ?? suggestion);
@@ -434,11 +467,7 @@ export function defaultChatArtifactsCollection({
             };
           }
 
-          const followed =
-            typeof original?.content === 'string' && typeof parsed.data === 'string'
-              ? followKept(original.content, parsed.data, suggestions, originalSuggestions)
-              : suggestions;
-
+          const followed = followKept(original, parsed.data, suggestions, req);
           const current = original?.revision ?? 0;
           const base = req.context.isRestoringVersion === true ? original?.revision : data.revision;
           const updatedBy = authorOf(req);
@@ -447,7 +476,10 @@ export function defaultChatArtifactsCollection({
 
           const metadataOnly =
             detachingChat ||
-            (data.content === undefined && data.title === undefined && base === undefined);
+            (data.content === undefined &&
+              data.title === undefined &&
+              data.suggestions === undefined &&
+              base === undefined);
 
           if (!metadataOnly && typeof base === 'number' && original) {
             if (base !== original.revision) throw versionConflict(original);

@@ -29,7 +29,13 @@ export type ArtifactMode = {
 };
 
 /** Where a suggestion applies: the text it replaces, with a little of the text around it. */
-export type ArtifactSuggestionAnchor = { quote: string; before: string; after: string };
+export type ArtifactSuggestionAnchor = {
+  quote: string;
+  before: string;
+  after: string;
+  /** Set by the server when an edit loses the original target, even if its words occur elsewhere. */
+  orphaned?: true;
+};
 
 /** A proposed change to a text artifact, waiting for a person to accept or reject it. */
 export type ArtifactSuggestion = {

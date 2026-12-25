@@ -2,8 +2,13 @@ import type { DocID } from '../collections/config/types.js';
 import type { Endpoint } from '../endpoints/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { ARTIFACT_AGENT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG, suggestionsOf } from './collection.js';
-import { applySuggestion } from './suggestions.js';
+import {
+  ARTIFACT_AGENT_CONTEXT_KEY,
+  artifactEditContext,
+  CHAT_ARTIFACTS_SLUG,
+  suggestionsOf,
+} from './collection.js';
+import { applySuggestion, type TextChange } from './suggestions.js';
 import type { ArtifactDocument } from './types.js';
 
 /** What a person does with a suggestion: apply it to the content, or drop it. */
@@ -43,6 +48,7 @@ export async function reviewArtifactSuggestion({
 
   const rest = suggestions.filter((candidate) => candidate !== suggestion);
   let content = doc.content;
+  let changes: TextChange[] | undefined;
 
   if (action === 'accept') {
     const applied =
@@ -53,11 +59,13 @@ export async function reviewArtifactSuggestion({
     }
 
     content = applied.content;
+    changes = [applied.change];
   }
 
   return (await req.frogbot.update({
     collection: CHAT_ARTIFACTS_SLUG,
     id: doc.id,
+    context: artifactEditContext(doc.id, doc.revision, content, changes),
     data: { content, suggestions: rest, revision: doc.revision },
     depth: 0,
     req,
