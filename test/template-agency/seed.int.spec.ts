@@ -10,14 +10,7 @@ import { SAMPLE_COLLECTIONS, seed } from '../../templates/agency/src/seed/index.
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import {
-  brokenSeedError,
-  brokenSeedPath,
-  filesDir,
-  importsDir,
-  mediaDir,
-  ownerCredentials,
-} from './shared.js';
+import { filesDir, importsDir, mediaDir, ownerCredentials } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const today = new Date('2026-06-15T12:00:00Z');
@@ -96,12 +89,10 @@ describe('agency template sample records', () => {
     };
   }
 
-  async function post(headers?: Record<string, string>, route = '/seed') {
-    return booted.restClient.post<{ error?: string; success?: boolean }>(
-      `/api${route}`,
-      undefined,
-      { headers },
-    );
+  async function post(headers?: Record<string, string>) {
+    return booted.restClient.post<{ error?: string; success?: boolean }>('/api/seed', undefined, {
+      headers,
+    });
   }
 
   async function counts() {
@@ -377,12 +368,17 @@ describe('agency template sample records', () => {
   it('removes what a failed load added, so the next press loads everything', async () => {
     const { headers } = await signUp();
     const create = booted.frogbot.create.bind(booted.frogbot);
+    const errors = vi.spyOn(booted.frogbot.logger, 'error');
 
     vi.spyOn(booted.frogbot, 'create').mockImplementation((args) =>
       args.collection === 'invoices' ? Promise.reject(new Error('disk full')) : create(args),
     );
 
     expect((await post(headers)).status).toBe(500);
+    expect(errors).toHaveBeenCalledWith(
+      { err: expect.objectContaining({ message: 'disk full' }) },
+      'Loading the sample records failed',
+    );
     expect(await counts()).toEqual(EMPTY);
 
     vi.restoreAllMocks();
@@ -391,18 +387,5 @@ describe('agency template sample records', () => {
 
     expect(retry.status, retry.body.error).toBe(200);
     expect(await counts()).toEqual(FULL);
-  });
-
-  it('logs a failing load and answers 500', async () => {
-    const { headers } = await signUp();
-    const errors = vi.spyOn(booted.frogbot.logger, 'error');
-
-    const response = await post(headers, brokenSeedPath);
-
-    expect(response.status).toBe(500);
-    expect(errors).toHaveBeenCalledWith(
-      { err: expect.objectContaining({ message: brokenSeedError }) },
-      'Loading the sample records failed',
-    );
   });
 });

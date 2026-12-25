@@ -8,7 +8,7 @@ import { SAMPLE_COLLECTIONS, seed } from '../../templates/crm/src/seed/index.js'
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { brokenSeedError, brokenSeedPath, mediaDir, ownerCredentials } from './shared.js';
+import { mediaDir, ownerCredentials } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const today = new Date('2026-06-15T12:00:00Z');
@@ -54,12 +54,10 @@ describe('crm template seed', () => {
     };
   }
 
-  async function post(headers?: Record<string, string>, route = '/seed') {
-    return booted.restClient.post<{ error?: string; success?: boolean }>(
-      `/api${route}`,
-      undefined,
-      { headers },
-    );
+  async function post(headers?: Record<string, string>) {
+    return booted.restClient.post<{ error?: string; success?: boolean }>('/api/seed', undefined, {
+      headers,
+    });
   }
 
   async function counts() {
@@ -235,10 +233,15 @@ describe('crm template seed', () => {
 
   it('removes what a failed seed added, so the next press loads the full sample', async () => {
     const { headers } = await signUp();
+    const errors = vi.spyOn(booted.frogbot.logger, 'error');
 
     failOn('deals');
 
     expect((await post(headers)).status).toBe(500);
+    expect(errors).toHaveBeenCalledWith(
+      { err: expect.objectContaining({ message: 'disk full' }) },
+      'Seeding the database failed',
+    );
     expect(await counts()).toMatchObject({ companies: 0, contacts: 0, media: 0 });
 
     vi.restoreAllMocks();
@@ -262,18 +265,5 @@ describe('crm template seed', () => {
 
     expect((await post(headers)).status).toBe(200);
     expect((await counts()).media).toBe((await counts()).companies);
-  });
-
-  it('logs a failing seed and answers 500', async () => {
-    const { headers } = await signUp();
-    const errors = vi.spyOn(booted.frogbot.logger, 'error');
-
-    const response = await post(headers, brokenSeedPath);
-
-    expect(response.status).toBe(500);
-    expect(errors).toHaveBeenCalledWith(
-      { err: expect.objectContaining({ message: brokenSeedError }) },
-      'Seeding the database failed',
-    );
   });
 });

@@ -5,7 +5,7 @@ import { hasRecords, seed } from './index';
 let seeding = false;
 
 /** `POST /api/seed`: adds the sample data for a signed-in user while the CRM is empty. */
-export function seedEndpoint(run: typeof seed = seed): Endpoint {
+export function seedEndpoint(): Endpoint {
   return {
     path: '/seed',
     method: 'post',
@@ -24,7 +24,7 @@ export function seedEndpoint(run: typeof seed = seed): Endpoint {
       try {
         if (await hasRecords({ req })) return refused();
 
-        await run({ req, today: new Date() });
+        await seed({ req, today: new Date() });
       } catch (err) {
         req.frogbot.logger.error({ err }, 'Seeding the database failed');
 
