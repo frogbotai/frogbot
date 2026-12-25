@@ -8,6 +8,7 @@ it.each([
   ['file:/data/app.db', '/data/app.db'],
   ['file:///data/app.db', '/data/app.db'],
   ['file://localhost/data/app.db', '/data/app.db'],
+  ['file://LOCALHOST/data/app.db', '/data/app.db'],
 ])('reads %s as %s', (url, path) => {
   expect(databasePath(url)).toBe(path);
 });

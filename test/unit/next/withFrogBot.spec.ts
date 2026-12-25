@@ -254,6 +254,28 @@ describe('withFrogBot', () => {
     });
   });
 
+  it("leaves the other build's types out of a tsconfig in a subfolder", () => {
+    const root = createFixtureRoot();
+
+    vi.spyOn(process, 'cwd').mockReturnValue(root);
+    vi.stubEnv('FROGBOT_DIST_DIR', '.frogbot/builds/b');
+    mkdirSync(join(root, 'config'));
+
+    writeFileSync(
+      join(root, 'config/tsconfig.json'),
+      '{ "include": ["../src", "../.next/types/**/*.ts", "../.frogbot/builds/"] }\n',
+    );
+
+    withFrogBot({ typescript: { tsconfigPath: 'config/tsconfig.json' } });
+
+    const written = readFileSync(join(root, '.frogbot/builds/b.tsconfig.json'), 'utf8');
+
+    expect(JSON.parse(written)).toEqual({
+      extends: '../../config/tsconfig.json',
+      include: ['../../src', 'b/types/**/*.ts', 'b/dev/types/**/*.ts'],
+    });
+  });
+
   it.each([
     [
       "leaves the other build's types out of a shared tsconfig's list",

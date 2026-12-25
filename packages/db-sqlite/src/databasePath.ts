@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 export function databasePath(url: string): string {
   const [location] = url.split('?');
 
-  return /^file:\/\/(localhost)?\//.test(location)
+  return /^file:\/\/(localhost)?\//i.test(location)
     ? fileURLToPath(location)
     : decodeURIComponent(location.slice('file:'.length));
 }

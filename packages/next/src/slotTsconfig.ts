@@ -5,7 +5,7 @@ import { parseTsconfig } from 'get-tsconfig';
 
 const toPosix = (path: string) => path.replaceAll('\\', '/');
 
-const generatedTypes = /^(?:\.next|\.frogbot\/builds)\//;
+const generatedTypes = /^(?:\.next|\.frogbot\/builds)(?:\/|$)/;
 
 /**
  * Writes `<distDir>.tsconfig.json` beside the build folder: the app's tsconfig, with only this build's
@@ -22,14 +22,13 @@ export function writeSlotTsconfig(
   if (!existsSync(root)) return undefined;
 
   const { files, include } = parseTsconfig(root);
-  const folder = dirname(root);
   const dir = join(cwd, dirname(distDir));
   const slot = basename(distDir);
   const file = join(dir, `${slot}.tsconfig.json`);
 
   const own = (include ?? (files ? [] : ['**/*']))
-    .map((entry) => resolve(folder, entry))
-    .filter((path) => !generatedTypes.test(toPosix(relative(folder, path))))
+    .map((entry) => resolve(dirname(root), entry))
+    .filter((path) => !generatedTypes.test(toPosix(relative(cwd, path))))
     .map((path) => toPosix(relative(dir, path)));
 
   const tsconfig = {
