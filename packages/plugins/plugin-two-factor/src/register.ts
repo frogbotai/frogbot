@@ -1,6 +1,5 @@
-import { addDataAndFileToRequest, type Endpoint, headersWithCors } from 'frogbot';
+import { addDataAndFileToRequest, type Endpoint } from 'frogbot';
 import { registerFirstUserOperation } from 'payload';
-import { generatePayloadCookie } from 'payload/shared';
 
 import {
   invalidReturnTo,
@@ -11,7 +10,13 @@ import {
   type TwoFactorContext,
   writeUser,
 } from './context.js';
-import { pendingResponse, startPending, text, twoFactorStep } from './login.js';
+import {
+  credentials,
+  pendingResponse,
+  signedInResponse,
+  startPending,
+  twoFactorStep,
+} from './login.js';
 
 /**
  * `POST /first-register`, Payload's handler except for a first user that `require` covers: the
@@ -32,15 +37,11 @@ export const createFirstRegisterEndpoint = (ctx: TwoFactorContext): Endpoint => 
 
     if (returnTo === null) return invalidReturnTo(req);
 
-    const authData = collection.config.auth.loginWithUsername
-      ? { email: text(data.email), password: text(data.password), username: text(data.username) }
-      : { email: text(data.email), password: text(data.password) };
-
     req.context.twoFactorFirstUser = true;
 
     const result = await registerFirstUserOperation({
       collection,
-      data: { ...data, ...authData },
+      data: { ...data, ...credentials(collection, data) },
       req: payloadReq,
     }).finally(() => {
       delete req.context.twoFactorFirstUser;
@@ -65,20 +66,16 @@ export const createFirstRegisterEndpoint = (ctx: TwoFactorContext): Endpoint => 
       return pendingResponse({ req, mode, url: base, cookie });
     }
 
-    const cookie = generatePayloadCookie({
-      collectionAuthConfig: collection.config.auth,
-      cookiePrefix: req.frogbot.config.cookiePrefix,
+    return signedInResponse({
+      req,
+      collection,
       token: result.token!,
-    });
-
-    return Response.json(
-      {
+      body: {
         exp: result.exp,
         message: req.t('authentication:successfullyRegisteredFirstUser'),
         token: result.token,
         user: result.user,
       },
-      { headers: headersWithCors({ headers: new Headers({ 'Set-Cookie': cookie }), req }) },
-    );
+    });
   },
 });
