@@ -103,7 +103,7 @@ export function fakeVMAdapter(
         disk,
         env: () => envOf(machine),
         ...(options.handler ? { handler: options.handler } : {}),
-        isRunning: () => machine.state === 'running',
+        requireRunning: () => void runningOf({ machine: name }),
       }),
     };
 
@@ -248,7 +248,7 @@ export function fakeVMAdapter(
         return {
           cwd,
           exec,
-          files: whenRunning(fakeFiles(machine.disk, cwd), () => machine.state === 'running'),
+          files: whenRunning(fakeFiles(machine.disk, cwd), () => void runningOf(binding)),
           endpoint: ({ port, protocol }) =>
             Promise.resolve({ url: `${protocol}://${machine.name}.fake.invalid:${port}` }),
           close: () => Promise.resolve(),
