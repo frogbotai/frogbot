@@ -190,12 +190,13 @@ export function inlineSidebarFields(fields: ClientField[]): ClientField[] {
   );
 }
 
-const CONTAINER_TYPES = new Set(['array', 'blocks', 'group']);
+const CONTAINER_TYPES = new Set(['array', 'blocks', 'group', 'join']);
 
 /**
  * The panel's property paths: the configured ones, or the top-level sidebar fields. A sidebar
- * group, array or blocks field holds its own fields, so it stays out of the label and value grid
- * and renders whole, with its heading and description, among the panel's sections.
+ * group, array or blocks field holds its own fields, and a join lists records, so they stay out of
+ * the label and value grid and render whole, with their heading and description, among the panel's
+ * sections.
  */
 export function resolvePropertyPaths(
   collectionConfig: ClientCollectionConfig,
