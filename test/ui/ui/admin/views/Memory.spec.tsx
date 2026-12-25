@@ -1,26 +1,30 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { Memory } from '../../../../../packages/frogbot/src/memory/types.js';
 import { MemoryView } from '../../../../../packages/ui/src/admin/views/Memory/index.js';
 import { MemoryViewClient } from '../../../../../packages/ui/src/admin/views/Memory/MemoryView.client.js';
-import type { MemoryItem } from '../../../../../packages/ui/src/admin/views/Memory/types.js';
 
 const getCachedFrogBot = vi.hoisted(() => vi.fn<() => unknown>());
 
 vi.mock('frogbot', () => ({ getCachedFrogBot }));
 
-const tea: MemoryItem = {
+const tea: Memory = {
   id: 'm/1',
+  scope: 'me',
   key: 'drink',
   text: 'Drinks green tea',
   pinned: true,
+  createdAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-01T00:00:00.000Z',
 };
 
-const trains: MemoryItem = {
+const trains: Memory = {
   id: 'm2',
+  scope: 'me',
   text: 'Likes trains',
   pinned: false,
+  createdAt: '2026-11-02T00:00:00.000Z',
   updatedAt: '2026-11-02T00:00:00.000Z',
 };
 
@@ -132,7 +136,7 @@ describe('MemoryViewClient', () => {
   });
 
   it('loads the next page', async () => {
-    const more: MemoryItem = { ...trains, id: 'm3', text: 'Lives in Lisbon' };
+    const more: Memory = { ...trains, id: 'm3', text: 'Lives in Lisbon' };
 
     fetchMock.mockResolvedValue(Response.json({ docs: [more], hasNextPage: false }));
     render(<MemoryViewClient {...props} initialHasNextPage />);
@@ -145,9 +149,9 @@ describe('MemoryViewClient', () => {
   });
 
   it('skips no memory when loading more after a forget', async () => {
-    const third: MemoryItem = { ...trains, id: 'm3', text: 'Lives in Lisbon' };
-    const fourth: MemoryItem = { ...trains, id: 'm4', text: 'Has a cat' };
-    const pages: Record<string, MemoryItem[]> = { '1': [trains, third], '2': [fourth] };
+    const third: Memory = { ...trains, id: 'm3', text: 'Lives in Lisbon' };
+    const fourth: Memory = { ...trains, id: 'm4', text: 'Has a cat' };
+    const pages: Record<string, Memory[]> = { '1': [trains, third], '2': [fourth] };
 
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
       if (init?.method === 'DELETE') return Promise.resolve(Response.json({ deleted: 1 }));
