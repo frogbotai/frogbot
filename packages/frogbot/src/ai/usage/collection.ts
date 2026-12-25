@@ -77,6 +77,7 @@ export function defaultUsageCollection({
       { name: 'cacheWriteTokens', type: 'number' },
       { name: 'reasoningTokens', type: 'number' },
       { name: 'totalTokens', type: 'number', defaultValue: 0, required: true },
+      { name: 'audioSeconds', type: 'number' },
       moneyField({ name: 'costUSD', label: 'Cost (USD)', defaultValue: 0, required: true }),
       { name: 'finishReason', type: 'text' },
       {

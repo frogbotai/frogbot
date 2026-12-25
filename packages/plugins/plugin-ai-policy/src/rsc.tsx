@@ -9,24 +9,27 @@ type OwnerDocument = Record<string, unknown> & { id?: number | string };
 type DescriptionProps = {
   authCollection: string;
   data?: { owner?: unknown };
-  payload: {
-    findByID: (args: {
-      collection: string;
-      id: number | string;
-      depth: number;
-      overrideAccess: boolean;
-    }) => Promise<unknown>;
+  req?: {
+    frogbot?: {
+      findByID: (args: {
+        collection: string;
+        id: number | string;
+        depth: number;
+        overrideAccess: boolean;
+        req: unknown;
+      }) => Promise<unknown>;
+    };
   };
   titleField?: string;
 };
 
-async function findOwner({ authCollection, data, payload }: DescriptionProps) {
+async function findOwner({ authCollection, data, req }: DescriptionProps) {
   const id = relationID(data?.owner);
 
-  if (id === null) return undefined;
+  if (id === null || !req?.frogbot) return undefined;
 
-  return (await payload
-    .findByID({ collection: authCollection, id, depth: 0, overrideAccess: true })
+  return (await req.frogbot
+    .findByID({ collection: authCollection, id, depth: 0, overrideAccess: true, req })
     .catch(() => undefined)) as OwnerDocument | undefined;
 }
 

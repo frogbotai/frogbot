@@ -1,4 +1,46 @@
 @layer frogbot {
+  .fb-composer-add__input {
+    position: fixed;
+    top: -1rem;
+    left: -1rem;
+    width: 0.125rem;
+    height: 0.125rem;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  .fb-composer-add__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--fb-composer-action-size);
+    height: var(--fb-composer-action-size);
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    color: var(--color-text-secondary);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .fb-composer-add__button:disabled {
+    cursor: default;
+  }
+
+  .fb-composer-add__button:hover {
+    color: var(--color-text);
+    background-color: var(--color-bg-transparent-hover);
+  }
+
+  .fb-composer-add__button:active {
+    background-color: var(--color-bg-transparent-pressed);
+  }
+
+  .fb-composer-add__icon {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
   .fb-composer-add__content {
     min-width: 13rem;
   }

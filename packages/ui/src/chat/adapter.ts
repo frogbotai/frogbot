@@ -119,8 +119,8 @@ export type ChatPlatformAdapter = {
   /**
    * Live dictation: the mic passes its audio as it records, and the adapter reports text as it
    * arrives. Each update is the whole current segment, `final` once it won't change. Stopping the mic
-   * ends the stream's tracks and aborts `signal`; report what is left, then resolve. When the adapter
-   * also has `transcribe`, only `dictate` runs.
+   * ends the stream's tracks and aborts `signal`; report what is left, then resolve. The mic calls it
+   * only when the manifest has `dictate: true`, and then never calls `transcribe`.
    */
   dictate?: (options: {
     stream: MediaStream;

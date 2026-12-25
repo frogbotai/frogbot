@@ -177,7 +177,7 @@ export const slidesArtifact: ArtifactKind<typeof slidesContent> = {
 const agents = [general({ artifacts: [documentArtifact, pageArtifact, slidesArtifact] })];
 ```
 
-Run `frogbot generate:importmap` after adding a kind. A tool that should show its own live screen beside the chat takes `component` and `panel: true | 'auto'` instead; its component gets `placement: 'card' | 'panel'`. The full slides kind is in `examples/slides`; docs: [Build your own panel](https://docs.frogbot.ai/chat/build-your-own-panel).
+Run `frogbot generate:importmap` after adding a kind. A tool that should show its own live screen beside the chat takes `component` and `panel: true | 'auto'` instead; its component gets `placement: 'card' | 'panel'`. A tool whose call waits for a person (a client tool such as `question`, or a tool with `approval`) shows its card in the conversation with the composer still usable; `position: 'composer'` shows it in the composer's place until it's answered. The full slides kind is in `examples/slides`; docs: [Build your own panel](https://docs.frogbot.ai/chat/build-your-own-panel).
 
 ## Runtime skills
 

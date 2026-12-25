@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { runInit } from '../../../../packages/gateway/src/cli/init.js';
+import { GATEWAY_PACKAGE_VERSION } from '../../../../packages/gateway/src/version.js';
 
 const scratch = () => mkdtempSync(join(tmpdir(), 'frogbotai-gateway-init-'));
 
@@ -35,7 +36,7 @@ describe('runInit', () => {
 
     expect(pkg.name).toBe('my-gateway');
     expect(pkg.scripts.dev).toBe('tsx watch src/server.ts');
-    expect(pkg.dependencies['@frogbotai/gateway']).toMatch(/^(\^\d|latest)/);
+    expect(pkg.dependencies['@frogbotai/gateway']).toBe(`^${GATEWAY_PACKAGE_VERSION}`);
 
     const server = readFileSync(join(root, 'src/server.ts'), 'utf8');
 

@@ -39,7 +39,7 @@ export function slugs(ctx: ToolCtx): { chats: CollectionSlug; messages: Collecti
 export type ChatSearchScope = 'all' | 'agent';
 
 function personChats(ctx: ToolCtx): Where[] {
-  const fields = ctx.req.frogbot.db.payload.collections[slugs(ctx).chats]?.config.flattenedFields;
+  const fields = ctx.req.frogbot.collections[slugs(ctx).chats]?.config.flattenedFields;
 
   return fields?.some(({ name }) => name === 'kind') ? [{ kind: { not_equals: 'consult' } }] : [];
 }

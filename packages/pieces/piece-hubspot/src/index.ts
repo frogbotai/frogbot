@@ -51,7 +51,7 @@ import {
   listRecords,
 } from './actions/reads.js';
 import { uploadFile } from './actions/uploadFile.js';
-import { createHubSpotClient, type HubSpotClient, HubSpotError, signal } from './client.js';
+import { createHubSpotClient, type HubSpotClient, HubSpotError } from './client.js';
 import { type HubSpotAuth, hubspotAuth } from './config.js';
 import { owner } from './records.js';
 import {
@@ -118,12 +118,12 @@ export const hubspotScopes = scope(
 
 const tokenIdentity = z.object({ hub_id: z.number(), user_id: z.number() });
 
-async function ownerEmail(client: HubSpotClient, userId: number, abort?: AbortSignal) {
+async function ownerEmail(client: HubSpotClient, userId: number, signal?: AbortSignal) {
   try {
     const found = await client.request(owner, {
       path: `/crm/v3/owners/${userId}`,
       query: { idProperty: 'userId' },
-      signal: abort,
+      signal,
     });
 
     return found.email;
@@ -165,7 +165,7 @@ export const hubspotOAuth = {
     if (!identity.success) throw new Error('HubSpot sign-in did not name the user and portal.');
 
     const { hub_id: hubId, user_id: userId } = identity.data;
-    const email = await ownerEmail(client, userId, signal(req));
+    const email = await ownerEmail(client, userId, req.signal ?? undefined);
 
     return {
       id: `${hubId}:${userId}`,

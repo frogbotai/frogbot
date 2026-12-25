@@ -4,8 +4,6 @@ import { findSimilarPages, generateAnswer, getContents, search } from './actions
 import { createExaClient } from './client.js';
 import { exaAuth } from './config.js';
 
-export const exaActions = ['search', 'getContents', 'generateAnswer', 'findSimilarPages'] as const;
-
 export const createExa = definePiece({
   slug: 'exa',
   label: 'Exa',

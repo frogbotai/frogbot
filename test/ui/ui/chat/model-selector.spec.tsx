@@ -10,11 +10,7 @@ import {
   type ModelSelectorModel,
 } from '../../../../packages/ui/src/chat/model-selector';
 import { providers } from '../../../../packages/ui/src/chat/providers';
-import {
-  compactModelSearch,
-  matchesModelSearch,
-  normalizeModelSearch,
-} from '../../../../packages/ui/src/exports/chat';
+import { matchesModelSearch } from '../../../../packages/ui/src/exports/chat';
 import { sparkleIcon } from '../../../../packages/ui/src/icons/icons/SparkleIcon';
 
 const gpt: ModelSelectorModel = {
@@ -1523,10 +1519,7 @@ describe('ModelSelector open', () => {
   });
 
   it('exports the picker search for typed commands', () => {
-    const values = ['Claude Sonnet', 'anthropic/claude-sonnet-4'].map((value) => ({
-      normalized: normalizeModelSearch(value),
-      compact: compactModelSearch(value),
-    }));
+    const values = ['Claude Sonnet', 'anthropic/claude-sonnet-4'];
 
     expect(matchesModelSearch('sonnet', values)).toBe(true);
     expect(matchesModelSearch('opus', values)).toBe(false);

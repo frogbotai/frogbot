@@ -1,4 +1,4 @@
-import { definePiece, quoted } from 'frogbot/pieces';
+import { definePiece, quoted, times } from 'frogbot/pieces';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import Showdown from 'showdown';
 import slugify from 'slugify';
@@ -129,10 +129,7 @@ const markdownToHtmlInput = z.object({
 const convertMarkdownToHtml = defineAction({
   slug: 'convertMarkdownToHtml',
   label: { en: 'Convert Markdown to HTML' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'converted Markdown to HTML'
-      : `converted Markdown to HTML ${calls.length} times`,
+  summary: times('converted Markdown to HTML'),
   description: 'Convert Markdown to HTML.',
   input: markdownToHtmlInput,
   output: textOutput,
@@ -157,10 +154,7 @@ const htmlInput = z.object({ html: z.string().meta({ label: 'HTML Content' }) })
 const convertHtmlToMarkdown = defineAction({
   slug: 'convertHtmlToMarkdown',
   label: { en: 'Convert HTML to Markdown' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'converted HTML to Markdown'
-      : `converted HTML to Markdown ${calls.length} times`,
+  summary: times('converted HTML to Markdown'),
   description: 'Convert HTML to Markdown.',
   input: htmlInput,
   output: textOutput,
@@ -218,11 +212,7 @@ const useDefaultValue = defineAction({
   input: defaultValueInput,
   output: z.union([z.string(), z.array(z.unknown())]),
   run({ input }) {
-    if (input.value === undefined || input.value === '' || input.value.length === 0) {
-      return Promise.resolve(input.defaultValue);
-    }
-
-    return Promise.resolve(input.value);
+    return Promise.resolve(input.value?.length ? input.value : input.defaultValue);
   },
 });
 

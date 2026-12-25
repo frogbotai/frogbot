@@ -5,6 +5,7 @@ import { FieldCell as FieldCell_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbo
 import { RscEntryLexicalCell as RscEntryLexicalCell_df584c9e88c59c17b34d89d97a69ba99 } from '@frogbotai/richtext-lexical/rsc';
 import { RscEntryLexicalField as RscEntryLexicalField_df584c9e88c59c17b34d89d97a69ba99 } from '@frogbotai/richtext-lexical/rsc';
 import { LexicalDiffComponent as LexicalDiffComponent_df584c9e88c59c17b34d89d97a69ba99 } from '@frogbotai/richtext-lexical/rsc';
+import { MentionFeatureClient as MentionFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
 import { InlineToolbarFeatureClient as InlineToolbarFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
 import { HorizontalRuleFeatureClient as HorizontalRuleFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
 import { UploadFeatureClient as UploadFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
@@ -54,7 +55,7 @@ import { ExportSaveButton as ExportSaveButton_4174734ae0c0aa7fd57002a832979351 }
 import { ImportColumnsField as ImportColumnsField_6771adfffbedc23be239d1e57fc08159 } from '@frogbotai/plugin-import-export/client';
 import { ImportPreview as ImportPreview_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
 import { ImportSaveButton as ImportSaveButton_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
-import { MentionFeatureClient as MentionFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
+import { BackfillMenuItem as BackfillMenuItem_6fb75e39b842054d6fb951058a57fcb8 } from '@frogbotai/plugin-mentions/client';
 import { ChatView as ChatView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { LLMInstructionsDescription as LLMInstructionsDescription_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { FixedToolbarFeatureClient as FixedToolbarFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
@@ -103,6 +104,8 @@ export const importMap = {
     RscEntryLexicalField_df584c9e88c59c17b34d89d97a69ba99,
   '@frogbotai/richtext-lexical/rsc#LexicalDiffComponent':
     LexicalDiffComponent_df584c9e88c59c17b34d89d97a69ba99,
+  '@frogbotai/richtext-lexical/client#MentionFeatureClient':
+    MentionFeatureClient_54ba8335448b80c9678012348095a8b7,
   '@frogbotai/richtext-lexical/client#InlineToolbarFeatureClient':
     InlineToolbarFeatureClient_54ba8335448b80c9678012348095a8b7,
   '@frogbotai/richtext-lexical/client#HorizontalRuleFeatureClient':
@@ -197,8 +200,8 @@ export const importMap = {
     ImportPreview_4174734ae0c0aa7fd57002a832979351,
   '@frogbotai/plugin-import-export/rsc#ImportSaveButton':
     ImportSaveButton_4174734ae0c0aa7fd57002a832979351,
-  '@frogbotai/richtext-lexical/client#MentionFeatureClient':
-    MentionFeatureClient_54ba8335448b80c9678012348095a8b7,
+  '@frogbotai/plugin-mentions/client#BackfillMenuItem':
+    BackfillMenuItem_6fb75e39b842054d6fb951058a57fcb8,
   '@frogbotai/ui/admin/rsc#ChatView': ChatView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin#LLMInstructionsDescription':
     LLMInstructionsDescription_53ccb9913b2925da8adcdf5fd85e01f4,

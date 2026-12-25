@@ -8,15 +8,10 @@ vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pi
 import {
   pieceActionDefinition,
   pieceFactoryDefinition,
-  pieceInstanceTools,
 } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createIncident } from '../../../packages/pieces/piece-pagerduty/src/actions.js';
 import { createPagerdutyClient } from '../../../packages/pieces/piece-pagerduty/src/client.js';
-import {
-  createPagerduty,
-  pagerdutyActions,
-  pagerdutyTriggers,
-} from '../../../packages/pieces/piece-pagerduty/src/index.js';
+import { createPagerduty } from '../../../packages/pieces/piece-pagerduty/src/index.js';
 import {
   incidentAcknowledged,
   incidentResolved,
@@ -38,15 +33,6 @@ const response = (body: unknown, status = 200) => new Response(JSON.stringify(bo
 afterEach(() => vi.unstubAllGlobals());
 
 describe('pagerduty', () => {
-  it('exposes semantic actions and every upstream trigger', () => {
-    const piece = createPagerduty({ auth });
-
-    expect(pieceInstanceTools(piece)?.map(({ slug }) => slug)).toEqual(
-      pagerdutyActions.map((slug) => `pagerduty_${slug}`),
-    );
-    expect(Object.keys(piece.triggers)).toEqual(pagerdutyTriggers);
-  });
-
   it('creates incidents with PagerDuty auth and the full optional payload', async () => {
     const fetch = vi
       .fn()

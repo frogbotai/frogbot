@@ -34,29 +34,9 @@
     white-space: nowrap;
   }
 
-  .color-field__control {
-    display: flex;
-    align-items: stretch;
-  }
-
-  .color-field__control .fb-input {
-    min-width: 0;
-    border-start-end-radius: 0;
-    border-end-end-radius: 0;
-  }
-
   .color-field__picker {
     position: relative;
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
     justify-content: center;
-    padding: 0 0.75rem;
-    border: 1px solid var(--field-color-border);
-    border-inline-start: 0;
-    border-start-end-radius: var(--fb-radius-lg);
-    border-end-end-radius: var(--fb-radius-lg);
-    background-color: var(--color-bg-secondary);
     cursor: pointer;
   }
 
@@ -82,11 +62,6 @@
     border: 0;
     opacity: 0;
     cursor: inherit;
-  }
-
-  .color-field.error .color-field__picker,
-  .color-field.error .fb-input {
-    border-color: var(--field-color-border-error);
   }
 
   .color-field__swatches {

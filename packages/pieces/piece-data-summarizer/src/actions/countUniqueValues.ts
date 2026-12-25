@@ -1,3 +1,4 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -27,8 +28,7 @@ function selectFields(value: unknown, fields: string[]) {
 export const countUniqueValues = defineAction({
   slug: 'countUniqueValues',
   label: 'Count Unique Values',
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'counted unique values' : `counted unique values ${calls.length} times`,
+  summary: times('counted unique values'),
   description: 'Count unique values, optionally using selected object fields.',
   input: inputSchema,
   output: outputSchema,

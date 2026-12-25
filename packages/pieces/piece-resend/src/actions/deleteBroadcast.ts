@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineAction } from '../define.js';
 
-const input = z.object({ broadcast_id: z.string() }).passthrough();
+const input = z.object({ broadcast_id: z.string() });
 
 export const deleteBroadcast = defineAction({
   slug: 'deleteBroadcast',

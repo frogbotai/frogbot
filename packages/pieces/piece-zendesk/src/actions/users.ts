@@ -2,7 +2,6 @@ import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { zendeskBody } from '../body.js';
-import { signal } from '../client.js';
 import { zendeskId } from '../config.js';
 import { defineAction } from '../define.js';
 import { user } from '../records.js';
@@ -62,17 +61,17 @@ export const createUser = defineAction({
   }),
   output: userOutput,
   idempotent: false,
-  run: ({ client, input, req }) =>
+  run: ({ client, input: { organizationName, ...fields }, signal }) =>
     client.data(userOutput, {
       method: 'POST',
       path: '/api/v2/users',
       body: {
         user: {
-          ...zendeskBody(input, ['organizationName']),
-          ...(input.organizationName ? { organization: { name: input.organizationName } } : {}),
+          ...zendeskBody(fields),
+          ...(organizationName ? { organization: { name: organizationName } } : {}),
         },
       },
-      signal: signal(req),
+      signal,
     }),
 });
 
@@ -91,12 +90,12 @@ export const updateUser = defineAction({
   input: z.object({ userId, name: z.string().min(1).optional(), ...userFields }),
   output: userOutput,
   idempotent: true,
-  run: ({ client, input, req }) =>
+  run: ({ client, input: { userId, ...fields }, signal }) =>
     client.data(userOutput, {
       method: 'PUT',
-      path: `/api/v2/users/${input.userId}`,
-      body: { user: zendeskBody(input, ['userId']) },
-      signal: signal(req),
+      path: `/api/v2/users/${userId}`,
+      body: { user: zendeskBody(fields) },
+      signal,
     }),
 });
 
@@ -110,10 +109,10 @@ export const deleteUser = defineAction({
   input: z.object({ userId }),
   output: userOutput,
   idempotent: false,
-  run: ({ client, input, req }) =>
+  run: ({ client, input, signal }) =>
     client.data(userOutput, {
       method: 'DELETE',
       path: `/api/v2/users/${input.userId}`,
-      signal: signal(req),
+      signal,
     }),
 });

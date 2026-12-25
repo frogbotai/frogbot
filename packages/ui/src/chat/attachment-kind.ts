@@ -194,7 +194,7 @@ function normalizeType(mediaType: string | undefined): string {
   return type.endsWith('/*') ? type.slice(0, -2) : type;
 }
 
-function fileExtension(filename: string | undefined): string {
+export function fileExtension(filename: string | undefined): string {
   const index = filename?.lastIndexOf('.') ?? -1;
 
   return index === -1 ? '' : filename!.slice(index + 1).toLowerCase();

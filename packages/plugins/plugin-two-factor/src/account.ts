@@ -1,5 +1,4 @@
-import { type Endpoint, frogbotError, type FrogBotRequest } from 'frogbot';
-import { combineQueries, executeAccess } from 'payload';
+import { type Endpoint, executeAccess, frogbotError, type FrogBotRequest } from 'frogbot';
 
 import {
   codeRefusal,
@@ -15,7 +14,6 @@ import {
   hasTwoFactor,
   jsonError,
   noStore,
-  payloadRequest,
   problemError,
   readBody,
   readUser,
@@ -53,26 +51,25 @@ async function findResettable(
   slug: string,
   id: string | number,
 ): Promise<TwoFactorUser | 'forbidden' | null> {
-  const payloadReq = payloadRequest(req);
-  const visible = await payloadReq.payload.count({
+  const visible = await req.frogbot.count({
     collection: slug,
     overrideAccess: false,
-    req: payloadReq,
+    req,
     where: { id: { equals: id } },
   });
 
   if (!visible.totalDocs) return null;
 
   const access = await executeAccess(
-    { slug, req: payloadReq },
-    payloadReq.payload.collections[slug].config.access.update,
+    { slug, req },
+    req.frogbot.collections[slug]?.config.access.update,
   );
 
   if (typeof access === 'object') {
-    const updatable = await payloadReq.payload.db.count({
+    const updatable = await req.frogbot.db.count({
       collection: slug,
-      req: payloadReq,
-      where: combineQueries({ id: { equals: id } }, access),
+      req,
+      where: { and: [{ id: { equals: id } }, access] },
     });
 
     if (!updatable.totalDocs) return 'forbidden';

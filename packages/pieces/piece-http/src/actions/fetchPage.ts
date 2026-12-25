@@ -1,4 +1,4 @@
-import { decodeHTML } from 'entities';
+import { decodeHTML, decodeHTMLAttribute } from 'entities';
 import { bare, host } from 'frogbot/pieces';
 import TurndownService from 'turndown';
 import { z } from 'zod';
@@ -88,17 +88,13 @@ function toMarkdown(html: string): string {
 }
 
 function toText(html: string): string {
-  return html
+  const text = html
     .replace(new RegExp(`<(${dropped.join('|')})\\b[\\s\\S]*?</\\1\\s*>`, 'gi'), ' ')
     .replace(/<br\s*\/?>|<\/(p|div|li|h[1-6]|tr|section|article)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/[ \t]+/g, ' ')
+    .replace(/<[^>]+>/g, ' ');
+
+  return decodeHTML(text)
+    .replace(/[^\S\n]+/g, ' ')
     .replace(/\s*\n\s*/g, '\n')
     .trim();
 }
@@ -131,7 +127,7 @@ function pageFavicon(html: string, baseUrl: string): string | undefined {
 
   for (const { href } of icons) {
     try {
-      const url = new URL(href.replaceAll('&amp;', '&'), baseUrl);
+      const url = new URL(decodeHTMLAttribute(href), baseUrl);
 
       if (url.protocol === 'https:') return url.href;
     } catch {
