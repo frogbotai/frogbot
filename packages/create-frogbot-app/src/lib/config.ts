@@ -61,19 +61,18 @@ function valueReferences(file: SourceFile): Set<string> {
   );
 }
 
+function localNames(declaration: ImportDeclaration): string[] {
+  return [
+    ...declaration
+      .getNamedImports()
+      .map((named) => named.getAliasNode()?.getText() ?? named.getName()),
+    declaration.getDefaultImport()?.getText(),
+    declaration.getNamespaceImport()?.getText(),
+  ].filter((name) => name !== undefined);
+}
+
 function importedNames(file: SourceFile): Set<string> {
-  return new Set(
-    file
-      .getImportDeclarations()
-      .flatMap((declaration) => [
-        ...declaration
-          .getNamedImports()
-          .map((named) => named.getAliasNode()?.getText() ?? named.getName()),
-        declaration.getDefaultImport()?.getText(),
-        declaration.getNamespaceImport()?.getText(),
-      ])
-      .filter((name) => name !== undefined),
-  );
+  return new Set(file.getImportDeclarations().flatMap(localNames));
 }
 
 function buildConfigName(file: SourceFile): string {
@@ -293,19 +292,10 @@ export function setImport(
 
 /** The module `name` is imported from, if it is imported. */
 export function importSource(file: SourceFile, name: string): string | undefined {
-  for (const declaration of file.getImportDeclarations()) {
-    const names = [
-      ...declaration
-        .getNamedImports()
-        .map((named) => named.getAliasNode()?.getText() ?? named.getName()),
-      declaration.getDefaultImport()?.getText(),
-      declaration.getNamespaceImport()?.getText(),
-    ];
-
-    if (names.includes(name)) return declaration.getModuleSpecifierValue();
-  }
-
-  return undefined;
+  return file
+    .getImportDeclarations()
+    .find((declaration) => localNames(declaration).includes(name))
+    ?.getModuleSpecifierValue();
 }
 
 export function quote(value: string): string {

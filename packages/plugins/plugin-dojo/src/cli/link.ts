@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import ignore from 'ignore';
 
-import { ShareError } from './error.js';
+import { DojoStop } from './error.js';
 
 /** The Dojo app a folder deploys to, from `.frogbot/app.json`. */
 export type AppLink = { appId: string | number };
@@ -23,7 +23,7 @@ export async function readLink(root: string): Promise<AppLink | undefined> {
   const link = parseJSON(text) as Partial<AppLink> | undefined;
 
   if (typeof link?.appId !== 'string' && typeof link?.appId !== 'number') {
-    throw new ShareError(`${linkPath} has no appId. Delete it to deploy as a new app.`);
+    throw new DojoStop(`${linkPath} has no appId. Delete it to deploy as a new app.`);
   }
 
   return { appId: link.appId };
@@ -41,16 +41,8 @@ function parseJSON(text: string): unknown {
 export async function folderAppStop(cwd: string, ref: string, error: unknown): Promise<never> {
   const link = await readLink(cwd).catch(() => undefined);
 
-  if (error instanceof ShareError && error.status === 404 && String(link?.appId) === ref) {
-    throw new ShareError(
-      `${error.message} Delete ${linkPath} to deploy as a new app.`,
-      error.exitCode,
-      {
-        code: error.code,
-        status: error.status,
-        cause: error,
-      },
-    );
+  if (error instanceof DojoStop && error.status === 404 && String(link?.appId) === ref) {
+    throw error.withNote(`Delete ${linkPath} to deploy as a new app.`);
   }
 
   throw error;
