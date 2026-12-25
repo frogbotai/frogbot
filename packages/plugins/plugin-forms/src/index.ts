@@ -2,12 +2,12 @@ import { definePlugin, type OnInit } from 'frogbot';
 import type { AdminViewConfig } from 'payload';
 
 import { wrapCreateAccess, wrapLinkAccess } from './access.js';
-import { createFormsCollection, FORMS_SLUG } from './collection.js';
+import { createFormsCollection } from './collection.js';
 import { createEmbedEndpoints, resolveFrameAncestors } from './embed/endpoints.js';
 import { FORM_LINKS_SLUG } from './links/access.js';
 import { createFormLinksCollection } from './links/collection.js';
 import { resolveLinkLimits } from './links/token.js';
-import type { FormsRuntime } from './lookup.js';
+import { FORMS_SLUG, type FormsRuntime } from './lookup.js';
 import { collectFields, type FormTarget } from './questions.js';
 import { resolveSpamOptions, spamWarnings } from './spam.js';
 import { createFormStatsCollection, FORM_STATS_SLUG } from './stats.js';
@@ -33,10 +33,10 @@ const PREVIEW_VIEW: AdminViewConfig = {
 };
 
 export { isFormSubmission } from './access.js';
-export { FORMS_SLUG } from './collection.js';
 export type { EmbedMessage } from './embed/messages.js';
 export { FORM_LINKS_SLUG } from './links/access.js';
 export { createFormLink } from './links/create.js';
+export { FORMS_SLUG } from './lookup.js';
 export { FORM_STATS_SLUG } from './stats.js';
 export type {
   CreatedFormLink,

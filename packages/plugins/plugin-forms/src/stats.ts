@@ -8,7 +8,7 @@ import {
 
 import { formIsClosed } from './closing.js';
 import { formError } from './errors.js';
-import { findForm, type FormsRuntime } from './lookup.js';
+import { findForm, FORMS_SLUG, type FormsRuntime } from './lookup.js';
 import type { FormDocument, FormEvent } from './types.js';
 
 export const FORM_STATS_SLUG = 'form-stats';
@@ -115,7 +115,7 @@ export function createFormStatsCollection(): CollectionConfig {
       {
         name: 'form',
         type: 'relationship',
-        relationTo: 'forms',
+        relationTo: FORMS_SLUG,
         required: true,
         index: true,
       },

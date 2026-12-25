@@ -2,6 +2,7 @@ import { type CollectionConfig, type FieldHook, frogbotError } from 'frogbot';
 import { isId } from 'frogbot/internal';
 import { Forbidden } from 'payload';
 
+import { FORMS_SLUG } from '../lookup.js';
 import type { FormLinkDocument, FormLinkDuration, FormLinkStatus } from '../types.js';
 import { FORM_LINKS_SLUG, isLinkCreate, linksAccess } from './access.js';
 import { createFormLink } from './create.js';
@@ -114,7 +115,7 @@ export function createFormLinksCollection({
       {
         name: 'form',
         type: 'relationship',
-        relationTo: 'forms',
+        relationTo: FORMS_SLUG,
         required: true,
         access: fixed,
       },

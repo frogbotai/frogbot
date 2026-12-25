@@ -7,15 +7,11 @@ import { countKey } from './closing.js';
 import { DEFAULT_CONFIRMATION } from './definition.js';
 import { createDefinitionEndpoint, createSubmitEndpoint } from './endpoints.js';
 import { FORM_LINKS_SLUG } from './links/access.js';
-import type { FormsRuntime } from './lookup.js';
+import { FORMS_SLUG, type FormsRuntime, RUNTIME_KEY } from './lookup.js';
 import { createEventsEndpoint, FORM_STATS_SLUG } from './stats.js';
 import type { FormDocument } from './types.js';
 
-export const FORMS_SLUG = 'forms';
-
 const signedIn: Access = ({ req }) => Boolean(req.user);
-
-export const RUNTIME_KEY = 'plugin-forms';
 
 const FORM_BUILDER_FIELD = '@frogbotai/plugin-forms/rsc#FormBuilderField';
 
