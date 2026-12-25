@@ -215,6 +215,25 @@ describe('handovers accept', () => {
       link: url,
     });
   });
+
+  it("asks for a workspace owner when Dojo's refusal leaves the payment to them", async () => {
+    const url = 'https://dojo.example/billing/upgrade?workspace=2';
+    const message = "Acme has no paid app free for this app. The workspace's Owner can add one.";
+    const { run } = await setup({
+      'GET /api/handovers/h1/details': { body: pending },
+      'POST /api/handovers/h1/accept': {
+        status: 409,
+        body: { errors: [{ message, data: { code: 'conflict', url } }] },
+      },
+    });
+
+    const result = await run(['handovers', 'accept', 'h1', '--yes']);
+
+    expect(result.code).toBe(4);
+    expect(result.stderr()).toEqual([
+      `[frogbot] Dojo couldn't accept the project Ops: ${message} Ask a workspace owner to pay for it at ${url}, then run the command again. Add --wait to wait for the payment here.`,
+    ]);
+  });
 });
 
 describe('--wait on a move or accept that needs room paid for', () => {

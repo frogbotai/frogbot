@@ -407,6 +407,17 @@ describe('frogbot pull', () => {
       });
     });
 
+    it('a download that stopped short prints one sentence with one full stop', async () => {
+      const { dojo, run } = await owner();
+
+      dojo.dataZip = zipOf({ 'frogbot.db': 'SQLite format 3\0' }).subarray(0, 40);
+
+      const result = await run(['deals', '--data']);
+
+      expect(result.code).toBe(1);
+      expect(result.stderr()).toEqual([expect.stringMatching(/truncated\.$/)]);
+    });
+
     it('refuses a zip holding frogbot.db twice', async () => {
       const { cwd, dojo, run } = await owner();
       const zip = zipOf({ 'frogbot.db': 'SQLite format 3\0', 'frogbot.dX': 'second' });

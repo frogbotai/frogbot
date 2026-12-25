@@ -73,7 +73,7 @@ Add `--json` whenever you read a result to act on it: stdout then holds one JSON
 
 - `npx frogbot dojo apps list [--workspace <slug>]` prints `<slug>  <url>` for every app the user can see.
 - `npx frogbot dojo apps get <app>` prints the address, `Started: yes` or `Started: not yet`, and `Your access: use|editor|owner`.
-- `npx frogbot dojo apps create <name> [--workspace <slug>]` makes an empty app to deploy to later. When the name is taken (`code: "name_taken"`), ask for another. When the workspace's plan doesn't cover another app, it prints the upgrade link and waits for the payment; pass the link on.
+- `npx frogbot dojo apps create <name> [--workspace <slug>]` makes an empty app to deploy to later. When the name is taken (`code: "name_taken"`), ask for another. `code: "conflict"` comes with Dojo's own reason, such as an app in Trash holding the name: pass it on. When the workspace's plan doesn't cover another app, it prints the upgrade link and waits for the payment; pass the link on.
 - `npx frogbot dojo apps rename <app> <name>` changes the name; the slug and address stay. Owners only.
 - `npx frogbot dojo apps create <name> --template <template>` builds the new app from a template, named by id or name, and prints its first deployment's id; a template saved in a workspace makes the app in that workspace. Follow it with `deployments logs <id> --follow`. `npx frogbot dojo templates list` prints `<id>  <name>  <summary>` for FrogBot's templates and the ones saved in the user's workspaces.
 - `npx frogbot dojo apps delete <app> --yes` moves the app to Trash: it stops at once and Dojo deletes it, its versions and its data for good after 30 days. Owners only, and only after the user says yes to the question above.

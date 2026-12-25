@@ -42,7 +42,7 @@ async function listFiles(zip: ZipFile): Promise<Entry[]> {
 }
 
 const refuse = (error: unknown): never => {
-  throw new ZipError((error as Error).message);
+  throw new ZipError((error as Error).message.replace(/\.$/, ''));
 };
 
 /**

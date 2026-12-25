@@ -120,16 +120,13 @@ async function deploy(context: DeployContext): Promise<Record<string, unknown>> 
   let archive: SourceArchive | undefined;
 
   try {
-    const packed = await packSource(context, fileEnv.DATABASE_URL);
+    const { files, symlinks } = await filesToSend(context, fileEnv.DATABASE_URL);
 
-    archive = packed.archive;
-
-    if (packed.symlinks.length > 0) {
-      say(
-        io,
-        `[frogbot] Skipped ${count(packed.symlinks.length, 'symlink')}: ${packed.symlinks.join(', ')}`,
-      );
+    if (symlinks.length > 0) {
+      say(io, `[frogbot] Skipped ${count(symlinks.length, 'symlink')}: ${symlinks.join(', ')}`);
     }
+
+    archive = await createArchive({ root, files });
 
     const localKeys = flags.keys ? allKeys.filter((key) => !flags.skipKey.includes(key.name)) : [];
 
@@ -202,18 +199,13 @@ async function deploy(context: DeployContext): Promise<Record<string, unknown>> 
   }
 }
 
-async function packSource(
-  { root, config, io }: DeployContext,
-  databaseUrl: string | undefined,
-): Promise<{ files: string[]; symlinks: string[]; archive: SourceArchive }> {
-  const { files, symlinks } = await sourceFiles({
+function filesToSend({ root, config, io }: DeployContext, databaseUrl: string | undefined) {
+  return sourceFiles({
     root,
     collections: config.collections,
     databaseUrl: databaseUrl ?? io.env.DATABASE_URL,
     authFile: resolve(io.cwd, authPath(io.env)),
   });
-
-  return { files, symlinks, archive: await createArchive({ root, files }) };
 }
 
 async function watchBuild({
@@ -268,7 +260,8 @@ async function dryRun({
   databaseUrl: string | undefined;
 }): Promise<Record<string, unknown>> {
   const { root, config } = context;
-  const { files, archive } = await packSource(context, databaseUrl);
+  const { files } = await filesToSend(context, databaseUrl);
+  const archive = await createArchive({ root, files });
 
   try {
     const sent = flags.keys
