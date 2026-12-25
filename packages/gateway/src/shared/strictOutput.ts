@@ -9,13 +9,14 @@ import { wrapLanguageModel } from 'ai';
 import { z } from 'zod';
 
 import { StructuredOutputError } from '../errors/gatewayError.js';
+import type { GatewayLanguageModel } from '../providers/registry.js';
 
 type Check = (text: string) => string | undefined;
 
 const MAX_ISSUES = 5;
 
 /** Wrap `model` so strict JSON-schema replies are checked against the schema. */
-export function withStrictOutput(model: LanguageModelV4): LanguageModelV4 {
+export function withStrictOutput(model: GatewayLanguageModel): LanguageModelV4 {
   return wrapLanguageModel({
     model,
     middleware: {

@@ -171,7 +171,7 @@ function reasoningField(testCase: Case): string[] {
   if (provider === 'bedrock') {
     if (model.includes('gpt-oss')) return ['additionalModelRequestFields', 'reasoning_effort'];
 
-    return model.includes('.openai.')
+    return model.includes('.openai.') || model.includes('amazon.ergo-')
       ? ['additionalModelRequestFields', 'reasoning', 'effort']
       : ['additionalModelRequestFields', 'reasoningConfig'];
   }

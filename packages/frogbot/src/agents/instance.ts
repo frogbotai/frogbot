@@ -474,9 +474,7 @@ export function createAgentInstance(
 
   const baseAgent = new ToolLoopAgent(agentSettings());
 
-  const agentFor = <O extends AIOutput>(
-    output?: O,
-  ): ToolLoopAgent<AgentCallOptions, typeof tools, Record<string, unknown>, O> =>
+  const agentFor = <O extends AIOutput>(output?: O) =>
     output === undefined ? baseAgent : new ToolLoopAgent(agentSettings(output));
 
   type Call = AgentCallParameters<AgentCallOptions, typeof tools, Record<string, unknown>>;

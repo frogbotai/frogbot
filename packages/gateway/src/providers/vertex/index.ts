@@ -7,6 +7,7 @@ import {
   createGoogleVertexAnthropic,
   type GoogleVertexAnthropicProvider,
 } from '@ai-sdk/google-vertex/anthropic';
+import type { LanguageModelV4 } from '@ai-sdk/provider';
 
 import { ConfigError } from '../../errors/gatewayError.js';
 import { readEnv } from '../../shared/runtimeDetection.js';
@@ -60,7 +61,7 @@ export const vertexProvider = {
     const gemini = createGoogleVertex(settings);
     let claude: GoogleVertexAnthropicProvider | undefined;
 
-    const languageModel: GoogleVertexProvider['languageModel'] = (modelId) => {
+    const languageModel = (modelId: string): LanguageModelV4 => {
       if (!isVertexAnthropicModel(`vertex/${modelId}`)) return gemini.languageModel(modelId);
 
       claude ??= buildAnthropic(cfg);

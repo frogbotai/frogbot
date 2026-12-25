@@ -533,13 +533,19 @@ describe('resolveReasoningVariants — OpenAI-compatible families', () => {
     },
   );
 
-  it('sends Perplexity efforts as snake_case reasoning_effort', () => {
+  it('sends Perplexity efforts as the Agent API reasoning effort', () => {
     const low = variant(
-      { modelId: 'perplexity/sonar-reasoning-pro', options: [effort('minimal', 'low')] },
+      { modelId: 'perplexity/sonar', options: [effort('minimal', 'low', 'xhigh')] },
       'low',
     );
 
-    expect(low?.providerOptions).toEqual({ perplexity: { reasoning_effort: 'low' } });
+    const xhigh = variant(
+      { modelId: 'perplexity/sonar', options: [effort('minimal', 'low', 'xhigh')] },
+      'xhigh',
+    );
+
+    expect(low?.providerOptions).toEqual({ perplexity: { reasoning: { effort: 'low' } } });
+    expect(xhigh?.providerOptions).toEqual({ perplexity: { reasoning: { effort: 'xhigh' } } });
   });
 
   it('sends xAI and Cerebras efforts in their own namespaces', () => {
