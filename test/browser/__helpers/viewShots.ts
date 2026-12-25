@@ -4,6 +4,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { today } from '../fixtures/crm/shared';
 import { setAdminTheme } from './adminTheme';
+import { installClock } from './clock';
 
 export const themes = ['light', 'dark'] as const;
 
@@ -23,7 +24,7 @@ const transparentPixel = Buffer.from(
  * the network. Call before the first navigation.
  */
 export async function prepareView(page: Page) {
-  await page.clock.setFixedTime(today);
+  await installClock(page, today);
 
   await page.route(
     (url) => url.hostname !== 'localhost' && url.hostname !== '127.0.0.1',

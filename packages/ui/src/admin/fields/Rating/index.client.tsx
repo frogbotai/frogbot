@@ -17,6 +17,7 @@ import { useCallback } from 'react';
 import StarIcon from '../../../icons/icons/StarIcon.js';
 import { getFieldKind, isEmptyKindValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
+import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 
 export type RatingStarsProps = {
   max: number;
@@ -106,7 +107,9 @@ function RatingFieldComponent(props: NumberFieldClientProps) {
       showError={showError}
     >
       {readOnly ? (
-        <div className="rating-field__value">{readOnlyRating({ max, value })}</div>
+        <ReadOnlyValue className="rating-field__value">
+          {readOnlyRating({ max, value })}
+        </ReadOnlyValue>
       ) : (
         <div
           aria-label={label ? getTranslation(label, i18n) : undefined}

@@ -6,6 +6,9 @@ settings:
 
 catalogs:
   default:
+    '@floating-ui/dom':
+      specifier: 1.7.6
+      version: 1.7.6
     '@next/env':
       specifier: 16.4.6
       version: 16.4.6
@@ -49,6 +52,9 @@ catalogs:
       specifier: 4.0.0-beta.14
       version: 4.0.0-beta.14
     '@payloadcms/plugin-mcp':
+      specifier: 4.0.0-beta.14
+      version: 4.0.0-beta.14
+    '@payloadcms/plugin-multi-tenant':
       specifier: 4.0.0-beta.14
       version: 4.0.0-beta.14
     '@payloadcms/plugin-nested-docs':
@@ -1046,6 +1052,19 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/pieces/piece-figma:
+    dependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/pieces/piece-file-helper:
     dependencies:
       '@zip.js/zip.js':
@@ -1756,6 +1775,31 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/plugins/plugin-ai-media:
+    dependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      payload:
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/plugins/plugin-ai-policy:
     devDependencies:
       '@frogbotai/gateway':
@@ -2121,6 +2165,43 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/plugins/plugin-multi-tenant:
+    dependencies:
+      '@floating-ui/dom':
+        specifier: 'catalog:'
+        version: 1.7.6
+      '@payloadcms/plugin-multi-tenant':
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
+    devDependencies:
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@payloadcms/translations':
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: 19.2.3
+        version: 19.2.3(@types/react@19.2.14)
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      payload:
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/plugins/plugin-nested-docs:
     dependencies:
       '@payloadcms/plugin-nested-docs':
@@ -2257,6 +2338,31 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
+  packages/plugins/plugin-slides:
+    dependencies:
+      pptxgenjs:
+        specifier: ^3.12.0
+        version: 3.12.0
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
+    devDependencies:
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -3161,6 +3267,9 @@ importers:
       '@frogbotai/piece-exa':
         specifier: workspace:*
         version: link:../packages/pieces/piece-exa
+      '@frogbotai/piece-figma':
+        specifier: workspace:*
+        version: link:../packages/pieces/piece-figma
       '@frogbotai/piece-file-helper':
         specifier: workspace:*
         version: link:../packages/pieces/piece-file-helper
@@ -3287,6 +3396,9 @@ importers:
       '@frogbotai/plugin-ai-evals':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-ai-evals
+      '@frogbotai/plugin-ai-media':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-ai-media
       '@frogbotai/plugin-ai-policy':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-ai-policy
@@ -3323,6 +3435,9 @@ importers:
       '@frogbotai/plugin-mentions':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-mentions
+      '@frogbotai/plugin-multi-tenant':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-multi-tenant
       '@frogbotai/plugin-nested-docs':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-nested-docs
@@ -3344,6 +3459,9 @@ importers:
       '@frogbotai/plugin-seo':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-seo
+      '@frogbotai/plugin-slides':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-slides
       '@frogbotai/plugin-stripe':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-stripe
@@ -3491,6 +3609,9 @@ importers:
       pino:
         specifier: ^9.14.0
         version: 9.14.0
+      pptxgenjs:
+        specifier: ^3.12.0
+        version: 3.12.0
       qs-esm:
         specifier: 8.0.1
         version: 8.0.1
@@ -6767,6 +6888,12 @@ packages:
       '@payloadcms/ui': 4.0.0-beta.14
       payload: 4.0.0-beta.14
 
+  '@payloadcms/plugin-multi-tenant@4.0.0-beta.14':
+    resolution: {integrity: sha512-E8j+/+izePP5Tyqsqo14OepXwyLougJlFz00jTd/L2rfa4ptjkUNxLLoxQfi0mfNKRkDagoByw1Z1Hw9yr4rYg==}
+    peerDependencies:
+      '@payloadcms/ui': 4.0.0-beta.14
+      payload: 4.0.0-beta.14
+
   '@payloadcms/plugin-nested-docs@4.0.0-beta.14':
     resolution: {integrity: sha512-o7BHq+9L9jtpSEHda6q9wBXdltobP/FD8cos5I7xQWy8klQ91dZ/cFC5gcAZjto231SuMcxdU2lUMh6g6yq6IQ==}
     peerDependencies:
@@ -8088,6 +8215,9 @@ packages:
 
   '@types/node@16.9.1':
     resolution: {integrity: sha512-QpLcX9ZSsq3YYUUnD3nFDY8H7wctAhQj/TFKL8Ya8v5fMm3CFXxo8zStsLAl780ltoYoo1WvKUVGBQK+1ifr7g==}
+
+  '@types/node@18.19.130':
+    resolution: {integrity: sha512-GRaXQx6jGfL8sKfaIDD6OupbIHBr9jv7Jnaml9tB7l4v068PAOXqfcujMMo5PhbIs6ggR1XODELqahT2R8v0fg==}
 
   '@types/node@24.12.3':
     resolution: {integrity: sha512-8oljBDGun9cIsZRJR6fkihn0TSXJI0UDOOhncYaERq6M0JMDoPLxyscwruJcb4GKS6dvK/d8xebYBg27h/duaQ==}
@@ -9895,6 +10025,9 @@ packages:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
     engines: {node: '>= 14'}
 
+  https@1.0.0:
+    resolution: {integrity: sha512-4EC57ddXrkaF0x83Oj8sM6SLQHAWXw90Skqu2M4AEWENZ3F02dFJE/GARA8igO79tcgYqGrD7ae4f5L3um2lgg==}
+
   human-signals@2.1.0:
     resolution: {integrity: sha512-B4FFZ6q/T2jhhksgkbEW3HBvWIfDW85snkQgawt07S7J5QXTk6BkNV+0yAeZrM5QpMAdYlocGoljn0sJ/WQkFw==}
     engines: {node: '>=10.17.0'}
@@ -9934,6 +10067,11 @@ packages:
 
   image-q@4.0.0:
     resolution: {integrity: sha512-PfJGVgIfKQJuq3s0tTDOKtztksibuUEbJQIYT3by6wctQo+Rdlh7ef4evJ5NCdxY4CfMbvFkocEwbl4BF8RlJw==}
+
+  image-size@1.2.1:
+    resolution: {integrity: sha512-rH+46sQJ2dlwfjfhCyNx5thzrv+dtmBIhPHk0zgRUukHzZ/kRueTJXoYYsclBaKcSMBWuGbOFXtioLpzTb5euw==}
+    engines: {node: '>=16.x'}
+    hasBin: true
 
   immediate@3.0.6:
     resolution: {integrity: sha512-XXOFtyqDjNDAQxVfYxuF7g9Il/IbWmmlQg2MYKOH8ExIT1qg6xc4zyS3HaEEATgs1btfzxq15ciUiY7gjSXRGQ==}
@@ -10336,6 +10474,7 @@ packages:
 
   libsql@0.4.7:
     resolution: {integrity: sha512-T9eIRCs6b0J1SHKYIvD8+KCJMcWZ900iZyxdnSCdqxN12Z1ijzT+jY5nrk72Jw4B0HGzms2NgpryArlJqvc3Lw==}
+    cpu: [x64, arm64, wasm32]
     os: [darwin, linux, win32]
 
   lie@3.3.0:
@@ -11395,6 +11534,9 @@ packages:
   postgres-range@1.1.4:
     resolution: {integrity: sha512-i/hbxIE9803Alj/6ytL7UHQxRvZkI9O4Sy+J3HGc4F4oo/2eQAjTSNJ0bfxyse3bH0nuVesCk+3IRLaMtG3H6w==}
 
+  pptxgenjs@3.12.0:
+    resolution: {integrity: sha512-ZozkYKWb1MoPR4ucw3/aFYlHkVIJxo9czikEclcUVnS4Iw/M+r+TEwdlB3fyAWO9JY1USxJDt0Y0/r15IR/RUA==}
+
   prelude-ls@1.2.1:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
@@ -11479,6 +11621,9 @@ packages:
 
   querystringify@2.2.0:
     resolution: {integrity: sha512-FIqgj2EUvTa7R50u0rGsyTftzjYmv/a3hO345bZNrqabNqjtgiDMgmo4mkUjd+nzU5oF3dClKqFIPUKybUyqoQ==}
+
+  queue@6.0.2:
+    resolution: {integrity: sha512-iHZWu+q3IdFZFX36ro/lKBkSvfkztY5Y7HMiPlOUjhupPcG2JMfst2KKEpu5XndviX/3UhFbRngUPNKtgvtZiA==}
 
   quick-format-unescaped@4.0.4:
     resolution: {integrity: sha512-tYC1Q1hgyRuHgloV/YXs2w15unPVh8qfu/qCTfhTYamaw7fyhumKa2yGpdSo87vY32rIclj+4fWYQXUMs9EHvg==}
@@ -12298,6 +12443,9 @@ packages:
 
   underscore@1.13.8:
     resolution: {integrity: sha512-DXtD3ZtEQzc7M8m4cXotyHR+FAS18C64asBYY5vqZexfYryNNnDc02W4hKg3rdQuqOYas1jkseX0+nZXjTXnvQ==}
+
+  undici-types@5.26.5:
+    resolution: {integrity: sha512-JlCMO+ehdEIKqlFxk6IfVoAUVmgz7cU7zD/h9XZ0qzeosSHmUJVOzSQvvYSYWXkFXC+IfLKSIffhv0sVZup6pA==}
 
   undici-types@7.16.0:
     resolution: {integrity: sha512-Zz+aZWSj8LE6zoxD+xrjh4VfkIG8Ya6LvYkZqtUQGJPZjYl53ypCaUwWqo7eI0x66KBGeRo+mlBEkMSeSZ38Nw==}
@@ -16156,6 +16304,11 @@ snapshots:
       payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
       tsx: 4.23.15
 
+  '@payloadcms/plugin-multi-tenant@4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
+    dependencies:
+      '@payloadcms/ui': 4.0.0-beta.14(@types/react@19.2.14)(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
+
   '@payloadcms/plugin-nested-docs@4.0.0-beta.14(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))':
     dependencies:
       payload: 4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3)
@@ -17710,6 +17863,10 @@ snapshots:
       '@types/node': 24.12.3
 
   '@types/node@16.9.1': {}
+
+  '@types/node@18.19.130':
+    dependencies:
+      undici-types: 5.26.5
 
   '@types/node@24.12.3':
     dependencies:
@@ -19791,6 +19948,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  https@1.0.0: {}
+
   human-signals@2.1.0: {}
 
   human-signals@5.0.0: {}
@@ -19816,6 +19975,10 @@ snapshots:
   image-q@4.0.0:
     dependencies:
       '@types/node': 16.9.1
+
+  image-size@1.2.1:
+    dependencies:
+      queue: 6.0.2
 
   immediate@3.0.6: {}
 
@@ -21526,6 +21689,13 @@ snapshots:
 
   postgres-range@1.1.4: {}
 
+  pptxgenjs@3.12.0:
+    dependencies:
+      '@types/node': 18.19.130
+      https: 1.0.0
+      image-size: 1.2.1
+      jszip: 3.10.2
+
   prelude-ls@1.2.1: {}
 
   prettier@3.9.5: {}
@@ -21609,6 +21779,10 @@ snapshots:
       side-channel: 1.1.1
 
   querystringify@2.2.0: {}
+
+  queue@6.0.2:
+    dependencies:
+      inherits: 2.0.4
 
   quick-format-unescaped@4.0.4: {}
 
@@ -22605,6 +22779,8 @@ snapshots:
       which-boxed-primitive: 1.1.1
 
   underscore@1.13.8: {}
+
+  undici-types@5.26.5: {}
 
   undici-types@7.16.0: {}
 

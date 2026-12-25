@@ -147,8 +147,6 @@ describePostgres(`postgres vector search [${driver}]`, () => {
   });
 
   it('does not leak transaction-scoped HNSW settings to pooled connections', async () => {
-    await search('content', { limit: 200 });
-
     const { drizzle } = booted.payload.db as unknown as {
       drizzle: {
         transaction<T>(
@@ -157,21 +155,27 @@ describePostgres(`postgres vector search [${driver}]`, () => {
       };
     };
 
-    const settings = await Promise.all(
-      Array.from({ length: 4 }, () =>
-        drizzle.transaction<string>(async (tx) => {
-          await tx.execute(sql`select '[1,2,3]'::vector`);
+    const readSettings = () =>
+      Promise.all(
+        Array.from({ length: 4 }, () =>
+          drizzle.transaction<string>(async (tx) => {
+            await tx.execute(sql`select '[1,2,3]'::vector`);
 
-          const { rows } = await tx.execute<{ value: string }>(
-            sql`select current_setting('hnsw.iterative_scan') || ',' || current_setting('hnsw.ef_search') as value, pg_sleep(0.05)`,
-          );
+            const { rows } = await tx.execute<{ value: string }>(
+              sql`select current_setting('hnsw.iterative_scan') || ',' || current_setting('hnsw.ef_search') as value, pg_sleep(0.05)`,
+            );
 
-          return rows[0].value;
-        }),
-      ),
-    );
+            return rows[0].value;
+          }),
+        ),
+      );
 
-    expect(settings).toEqual(['off,40', 'off,40', 'off,40', 'off,40']);
+    const before = await readSettings();
+
+    await search('content', { limit: 200 });
+
+    expect(before.every((value) => value.endsWith(',40'))).toBe(true);
+    expect(await readSettings()).toEqual(before);
   });
 
   it('reads uncommitted rows through the request transaction', async () => {

@@ -54,13 +54,6 @@
     color: var(--color-icon-danger);
   }
 
-  .ai-cell__spinner,
-  .ai-field__spinner {
-    flex-shrink: 0;
-    color: var(--color-icon-secondary);
-    animation: ai-field-spin 1s linear infinite;
-  }
-
   .ai-field__status {
     display: flex;
     flex-wrap: wrap;
@@ -77,18 +70,5 @@
     padding: 0;
     background: transparent;
     font-weight: 600;
-  }
-
-  @keyframes ai-field-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ai-cell__spinner,
-    .ai-field__spinner {
-      animation: none;
-    }
   }
 }

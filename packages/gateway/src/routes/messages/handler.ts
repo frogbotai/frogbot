@@ -22,7 +22,11 @@ import {
 import type { AiSdkTelemetry } from '../../observability/aiSdkTelemetry.js';
 import { type GatewayLogger, resolveLogger } from '../../observability/logger.js';
 import { otelContextKey } from '../../observability/tracing.js';
-import { getProviderHooks, mergeHooks } from '../../providers/middleware.js';
+import {
+  getProviderDefaultHooks,
+  getProviderHooks,
+  mergeHooks,
+} from '../../providers/middleware.js';
 import { resolveModelAlias } from '../../providers/modelAlias.js';
 import {
   type ProviderModelPolicy,
@@ -199,7 +203,7 @@ export function messagesRoute(ctx: MessagesRouteContext) {
           ? Output.object({ schema: jsonSchema(outputFormat.schema) })
           : undefined;
 
-      await runHooks(hooks.beforeUpstream, {
+      const upstreamArgs = {
         ...base,
         phase,
         messages,
@@ -209,10 +213,13 @@ export function messagesRoute(ctx: MessagesRouteContext) {
         headers,
         providerOptions,
         resolvedModel: model,
-      });
+      };
+
+      await runHooks(hooks.beforeUpstream, upstreamArgs);
 
       forwardMessageProviderOptions(messages, resolved.providerName);
       forwardLanguageParams(providerOptions, resolved.providerName);
+      await runHooks(getProviderDefaultHooks(resolved.providerName), upstreamArgs);
 
       const upstream = createUpstreamSignal(c.req.raw.signal, ctx.upstreamTimeoutMs);
       const aiOptions = {

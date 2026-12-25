@@ -61,6 +61,7 @@ describe('generateMessage', () => {
       { type: 'text', text: 'Found it', state: 'done' },
     ]);
     expect(message.metadata).toEqual({
+      finishReason: 'stop',
       usage: expect.objectContaining({
         totalTokens: 5,
         lastStepInputTokens: 2,

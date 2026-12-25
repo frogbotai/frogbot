@@ -149,12 +149,12 @@ function useArtifactCall(part: ToolPartValue) {
       const entry = artifactEntry({ id: key, label: latest.current.label });
 
       if (watched.current.length === 0) {
-        panelNow?.open(entry, { agent: true });
+        void panelNow?.open(entry, { agent: true });
       } else if (
         !watched.current.includes(key) &&
         watched.current.includes(panelNow?.entry?.id ?? '')
       ) {
-        panelNow?.open(entry, { replace: true });
+        void panelNow?.open(entry, { replace: true });
       }
 
       if (!watched.current.includes(key)) watched.current.push(key);
@@ -189,7 +189,7 @@ function useArtifactCall(part: ToolPartValue) {
     const shown = panelNow?.entry?.id;
 
     if (finalId && shown && shown !== finalId && streamed.includes(shown)) {
-      panelNow.open(artifactEntry({ id: finalId, label: latest.current.label }));
+      void panelNow.open(artifactEntry({ id: finalId, label: latest.current.label }));
     }
   }, [
     changes,

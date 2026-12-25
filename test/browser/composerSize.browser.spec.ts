@@ -274,9 +274,11 @@ for (const width of [1280, 375]) {
     }
 
     const recorder = recorders.nth(0);
-    const stop = recorder.getByRole('button', { name: 'Stop dictation' });
 
-    await stop.click();
+    await recorder.getByRole('button', { name: 'Stop dictation' }).click();
+
+    const stop = recorder.getByRole('button', { name: 'Finishing dictation…' });
+
     await expect(stop).toHaveAttribute('aria-busy', 'true');
     await expect(stop).toHaveAttribute('aria-disabled', 'true');
     await expect(stop.locator('.fb-mic-control__spinner')).toBeVisible();
@@ -292,6 +294,10 @@ for (const width of [1280, 375]) {
 
     expect(spinner?.width).toBeCloseTo(18, 0);
     expect(spinner?.height).toBeCloseTo(18, 0);
+
+    await page.mouse.move(0, 0);
+    await stop.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Finishing dictation…');
   });
 }
 

@@ -71,18 +71,22 @@ function inside(dir: string, file: string): string | undefined {
 /**
  * Calls `onChange` with the paths that changed once `debounce` ms pass with no change that needs a
  * rebuild: agents write several files over a second or two (420 D4). `ignore` names a file the
- * build itself writes, such as the types file, so its write starts no second build.
+ * build itself writes, such as the types file, so its write starts no second build. `skip` is asked
+ * as each change happens, so a change it skips starts nothing even when the answer would differ
+ * once the debounce ends, such as a dev-mode edit made just before a switch to production.
  */
 export function watchApp({
   dir,
   onChange,
   ignore = () => undefined,
+  skip = () => false,
   debounce = 1500,
   watch = fsWatch,
 }: {
   dir: string;
   onChange: (paths: string[]) => void;
   ignore?: () => string | undefined;
+  skip?: (path: string) => boolean;
   debounce?: number;
   watch?: Watch;
 }): { close: () => void; forget: (file: string) => void } {
@@ -105,6 +109,8 @@ export function watchApp({
     const ignored = ignore();
 
     if (ignored && path === inside(dir, ignored)) return;
+
+    if (skip(path)) return;
 
     if (path === 'tsconfig.json') {
       const next = readShape(tsconfig);

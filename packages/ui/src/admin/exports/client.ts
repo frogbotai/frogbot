@@ -43,6 +43,7 @@ export { MoneyCell, MoneyField } from '../fields/Money/index.client.js';
 export { PercentCell, PercentField } from '../fields/Percent/index.client.js';
 export { PhoneCell, PhoneField } from '../fields/Phone/index.client.js';
 export { RatingCell, RatingField } from '../fields/Rating/index.client.js';
+export { ReadOnlyField } from '../fields/ReadOnly/index.client.js';
 export { UrlCell } from '../fields/Url/index.client.js';
 export { useRecordDateContext } from '../fields/ViewerTime/index.client.js';
 export { shallowPopEvent, shallowRouteState } from '../utilities/shallowRoute.js';
@@ -60,12 +61,20 @@ export {
   type CreateFirstUserClientProps,
 } from '../views/CreateFirstUser/index.client.js';
 export { DefaultListView } from '../views/List/DefaultListView.client.js';
+export { useHotkey } from '../views/panel/HeaderCopy.client.js';
 export {
   type RecordPanelContextValue,
   type RecordPanelEvent,
   useRecordPanel,
   useRecordPanelEvents,
 } from '../views/panel/RecordPanelProvider.client.js';
+export { useOnline } from '../views/panel/useOnline.js';
+export {
+  type RecordChange,
+  type RecordChangesEvent,
+  useRecordChanges,
+  type UseRecordChangesProps,
+} from '../views/records/useRecordChanges.js';
 export { PHONE_VIEW_WIDTH, useViewWidth, type ViewWidth } from '../views/viewWidth.js';
 export type { FieldType } from '@payloadcms/ui';
 export type { Options } from '@payloadcms/ui';
@@ -144,6 +153,7 @@ export { useRootTheme } from '@payloadcms/ui';
 export { ThemeProvider } from '@payloadcms/ui';
 export { defaultTheme } from '@payloadcms/ui';
 export { useModal } from '@payloadcms/ui';
+export { ConfirmationModal } from '@payloadcms/ui';
 export { useServerFunctions } from '@payloadcms/ui';
 export { ServerFunctionsProvider } from '@payloadcms/ui';
 export { ServerFunctionsContext } from '@payloadcms/ui';
@@ -246,6 +256,7 @@ export { PasswordField } from '@payloadcms/ui';
 export { SlugField } from '@payloadcms/ui';
 export { CheckboxInput } from '@payloadcms/ui';
 export { RelationshipInput } from '@payloadcms/ui';
+export { ReactSelect } from '@payloadcms/ui';
 export { SelectInput } from '@payloadcms/ui';
 export { TextInput } from '@payloadcms/ui';
 export { TextareaInput } from '@payloadcms/ui';

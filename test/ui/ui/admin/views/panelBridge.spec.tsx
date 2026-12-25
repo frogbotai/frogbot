@@ -31,6 +31,7 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useDocumentTitle: () => ({ title: use(Doc).title }),
   useFormModified: () => false,
+  useLivePreviewContext: () => ({ isLivePreviewing: false }),
   useModal: () => ({ closeModal: vi.fn(), modalState: {}, openModal: vi.fn() }),
   usePreferences: () => ({
     getPreference: () => Promise.resolve(undefined),

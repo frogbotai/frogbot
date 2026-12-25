@@ -7,7 +7,9 @@ export type {
   KVDatabaseAdapter,
   KVLock,
   KVLockCallback,
+  KVMessageHandler,
+  KVPubSubAdapter,
   KVSetOptions,
 } from '../kv/types.js';
-export { kvAtomic } from '../kv/types.js';
+export { kvAtomic, kvPubSub } from '../kv/types.js';
 export { validateKVTTL } from '../kv/validateTTL.js';

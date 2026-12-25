@@ -7,6 +7,8 @@ import type { Block, Field } from '../../../../packages/frogbot/src/fields/confi
 
 const FIELD_CELL = '@frogbotai/ui/admin#FieldCell';
 
+const READ_ONLY_FIELD = '@frogbotai/ui/admin#ReadOnlyField';
+
 function projectBudget(overrides: Record<string, unknown> = {}): Field {
   return {
     name: 'projectBudget',
@@ -109,7 +111,12 @@ describe('virtual path fields', () => {
 
     expect(result.admin).toEqual({
       description: 'From the project',
-      components: { Cell: './BudgetCell#Cell', Filter: './BudgetFilter#Filter' },
+      components: {
+        Cell: './BudgetCell#Cell',
+        Field: READ_ONLY_FIELD,
+        Filter: './BudgetFilter#Filter',
+      },
+      custom: { frogbot: { readOnlyField: true } },
     });
   });
 
@@ -120,6 +127,7 @@ describe('virtual path fields', () => {
 
     expect(result.admin?.components).toEqual({
       Cell: FIELD_CELL,
+      Field: READ_ONLY_FIELD,
       Filter: './BudgetFilter#Filter',
     });
   });
@@ -133,15 +141,15 @@ describe('virtual path fields', () => {
     });
 
     expect(result.admin).toEqual({
-      components: { Cell: FIELD_CELL },
-      custom: { frogbot: { optionColors: { active: 'green' } } },
+      components: { Cell: FIELD_CELL, Field: READ_ONLY_FIELD },
+      custom: { frogbot: { optionColors: { active: 'green' }, readOnlyField: true } },
     });
   });
 
   it.each<[string, Field]>([
     ['virtual: true', { name: 'total', type: 'number', virtual: true }],
     ['an ordinary field', { name: 'title', type: 'text' }],
-  ])('returns %s as the same object', (_, field) => {
-    expect(sanitizeOne(field)).toBe(field);
+  ])('gives %s no Cell', (_, field) => {
+    expect(sanitizeOne(field).admin?.components).not.toHaveProperty('Cell');
   });
 });

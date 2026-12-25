@@ -7,15 +7,21 @@ import { ThemeProvider } from '../../../../packages/ui/src/theme/provider';
 
 type Say = (text: string, final?: boolean) => void;
 
+type Fail = (message: string) => void;
+
 declare global {
   interface Window {
+    errors: string[];
+    fail: Fail;
     say: Say;
   }
 }
 
-const script: { say: Say } = { say: () => undefined };
+const script: { fail: Fail; say: Say } = { fail: () => undefined, say: () => undefined };
 
 window.say = (text, final) => script.say(text, final);
+window.fail = (message) => script.fail(message);
+window.errors = [];
 
 Object.defineProperty(navigator, 'mediaDevices', {
   configurable: true,
@@ -42,8 +48,9 @@ Object.defineProperty(navigator, 'mediaDevices', {
 });
 
 const dictate: ChatPlatformAdapter['dictate'] = ({ onText, signal }) =>
-  new Promise<void>((resolve) => {
+  new Promise<void>((resolve, reject) => {
     script.say = (text, final = false) => onText({ text, final });
+    script.fail = (message) => reject(new Error(message));
     signal.addEventListener('abort', () => resolve());
   });
 
@@ -70,6 +77,7 @@ createRoot(document.getElementById('root')!).render(
         <Composer
           adapter={adapter}
           defaultValue="Draft the launch note."
+          onError={(error, source) => window.errors.push(`${source}: ${error.message}`)}
           onSubmit={noop}
           placeholder="Message"
           submitContent="Send"

@@ -3,6 +3,7 @@
 import { Children, type ComponentProps, createContext, type ReactNode, use } from 'react';
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/collapsible.js';
+import { GlowSpinner } from '../components/glow-spinner.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import { type IconName, iconRegistry } from '../icons/registry.js';
 import { isInterruptedCall } from './interrupted.js';
@@ -32,6 +33,9 @@ const PREFIX: Partial<Record<ToolCardStatus, string>> = {
   stopped: 'Stopped: ',
 };
 
+/** The logo of the tool a card draws, such as its piece's `brand-notion`; it replaces the card's own icon. */
+export const ToolCardIconContext = createContext<IconName | undefined>(undefined);
+
 /** Whether tool cards show as one-line steps that open to the card, as inside a folded run. */
 export const ToolCardLineContext = createContext(false);
 
@@ -49,17 +53,18 @@ export function ToolCard({
   title,
   ...props
 }: ToolCardProps) {
-  const Icon = iconRegistry[icon];
+  const logo = use(ToolCardIconContext);
+  const Icon = iconRegistry[logo ?? icon];
   const body = Children.toArray(children).length > 0;
   const line = use(ToolCardLineContext);
 
   const header = (
     <>
-      <span className={`fb-tool-card__icon fb-tool-card__icon--${status}`}>
+      <span
+        className={`fb-tool-card__icon fb-tool-card__icon--${status}${logo ? ' fb-tool-card__icon--logo' : ''}`}
+      >
         {status === 'running' ? (
-          <span className="fb-glow-spinner fb-tool-card__spinner" role="img" aria-label="Running">
-            <span className="fb-glow-spinner__ring" />
-          </span>
+          <GlowSpinner className="fb-tool-card__spinner" label="Running" />
         ) : (
           <Icon aria-hidden />
         )}
@@ -70,7 +75,9 @@ export function ToolCard({
           {title}
         </span>
         {subtitle !== undefined && subtitle !== null && subtitle !== '' && (
-          <span className="fb-tool-card__subtitle">{subtitle}</span>
+          <span className="fb-tool-card__subtitle" dir="auto">
+            {subtitle}
+          </span>
         )}
       </span>
       {body && <ChevronDownIcon className="fb-tool-card__chevron" aria-hidden />}

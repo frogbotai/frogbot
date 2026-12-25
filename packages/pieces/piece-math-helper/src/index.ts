@@ -10,6 +10,7 @@ import { subtractNumbers } from './actions/subtractNumbers.js';
 export const createMathHelper = definePiece({
   slug: 'mathHelper',
   label: 'Math Helper',
+  icon: 'calculator',
   admin: { description: 'Perform mathematical operations', group: 'Core' },
   actions: [
     addNumbers,

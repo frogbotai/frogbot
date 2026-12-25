@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { notionId } from '../config.js';
+import { propertyIds, resolveDataSource } from '../dataSources.js';
 import { definePollingTrigger } from '../define.js';
 import { notionComment, notionPage } from '../schemas.js';
 
@@ -23,9 +24,16 @@ function databaseTrigger<const TSlug extends string>(
 
       const filter = { timestamp, [timestamp]: { on_or_after: new Date(cursor).toISOString() } };
 
+      const source = await resolveDataSource({
+        client,
+        id: input.databaseId,
+        signal: req.signal ?? undefined,
+      });
+
       const pages = z.array(notionPage).parse(
         await client.listAll({
-          path: `/databases/${input.databaseId}/query`,
+          path: `/data_sources/${source.id}/query`,
+          query: propertyIds(source),
           body: { filter, sorts: [{ timestamp, direction: 'descending' }] },
           signal: req.signal ?? undefined,
         }),

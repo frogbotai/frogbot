@@ -26,6 +26,7 @@ export const dateHelperScopes = [] as const;
 export const createDateHelper = definePiece({
   slug: 'date-helper',
   label: 'Date Helper',
+  icon: 'calendar',
   admin: {
     description: 'Manipulate, format, and extract dates and times',
     group: 'Core',

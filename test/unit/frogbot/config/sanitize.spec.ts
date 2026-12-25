@@ -1649,14 +1649,15 @@ describe('frogbot sanitize', () => {
       expect(req).not.toHaveProperty('frogbot');
     });
 
-    it('throws a [frogbot] error when no instance is registered and none is attached', async () => {
+    it('leaves req as it is when no instance is registered, as before FrogBot starts', async () => {
       const sanitized = await sanitizeFields([
         { name: 'status', type: 'text', defaultValue: (() => 'draft') as never },
       ]);
 
-      const status = findField(sanitized.fields, 'status');
+      const req = { payload: {} };
 
-      expect(() => status.defaultValue({ req: { payload: {} } })).toThrow('[frogbot]');
+      expect(await findField(sanitized.fields, 'status').defaultValue({ req })).toBe('draft');
+      expect(req).not.toHaveProperty('frogbot');
     });
 
     it('keeps an attached req.frogbot when no instance is registered', async () => {
@@ -1922,7 +1923,7 @@ describe('frogbot sanitize', () => {
   });
 
   it('prepends the bootstrap beforeOperation hook in the payload config', async () => {
-    const existingHook = () => {};
+    const existingHook = vi.fn();
 
     const config = makeConfig({
       collections: [
@@ -1941,7 +1942,10 @@ describe('frogbot sanitize', () => {
     const hooks = users.hooks?.beforeOperation ?? [];
 
     expect(hooks.length).toBe(2);
-    expect(hooks[1]).toBe(existingHook);
+
+    await hooks[1]({ req: {} });
+
+    expect(existingHook).toHaveBeenCalledOnce();
   });
 
   it('prepends the FrogBot setup hook to afterMe, afterLogout, and afterError when declared', async () => {
@@ -1978,11 +1982,6 @@ describe('frogbot sanitize', () => {
       const setupResult = await hooks[0]({ req } as never);
 
       expect(hooks).toHaveLength(3);
-
-      if (phase !== 'afterError') {
-        expect(hooks[1]).toBe(first);
-        expect(hooks[2]).toBe(second);
-      }
 
       expect(req).toHaveProperty('frogbot', frogbot);
       expect(setupResult).toBeUndefined();
@@ -2055,12 +2054,11 @@ describe('frogbot sanitize', () => {
     } as never);
 
     expect(users.hooks.afterMe).toHaveLength(2);
-    expect(users.hooks.afterMe[1]).toBe(afterMe);
     expect(afterMe).toHaveBeenCalledOnce();
     expect(response).toEqual({ user: null });
   });
 
-  it('reproduces missing FrogBot in anonymous afterMe when only the setup hook is removed', async () => {
+  it('gives an anonymous afterMe req.frogbot even without the setup hook', async () => {
     const observed: unknown[] = [];
     const result = sanitize(
       makeConfig({
@@ -2101,7 +2099,7 @@ describe('frogbot sanitize', () => {
 
     expect(before).toEqual({ user: null });
     expect(after).toEqual(before);
-    expect(observed).toEqual([undefined, frogbot]);
+    expect(observed).toEqual([frogbot, frogbot]);
   });
 
   it('leaves empty afterMe, afterLogout, and afterError arrays unchanged', async () => {
@@ -2231,7 +2229,7 @@ describe('frogbot sanitize', () => {
     const payloadConfig = await result._internal.payloadConfig;
     const endpoints = (payloadConfig as any).endpoints as any[];
 
-    expect(endpoints).toHaveLength(10);
+    expect(endpoints).toHaveLength(11);
     expect(endpoints.find(({ path }) => path === '/health').handler).not.toBe(handler);
   });
 
@@ -2966,7 +2964,14 @@ describe('frogbot sanitize', () => {
     const payloadConfig = (await result._internal.payloadConfig) as any;
 
     expect(payloadConfig.i18n.fallbackLanguage).toBe('en');
+
+    const permanentDelete =
+      "You are about to permanently delete {{count}} {{label}}. This can't be undone.";
+
     expect(payloadConfig.i18n.translations.en.general).toEqual({
+      aboutToDeleteCount_many: permanentDelete,
+      aboutToDeleteCount_one: permanentDelete,
+      aboutToDeleteCount_other: permanentDelete,
       dashboard: 'Home',
       payloadSettings: 'FrogBot Settings',
     });
@@ -3208,7 +3213,7 @@ describe('frogbot sanitize', () => {
           providers: {
             bedrock: {
               region: 'us-east-1',
-              models: ['zai.glm-5'],
+              models: ['us.zai.glm-5.4'],
             },
           },
         },
@@ -3615,6 +3620,19 @@ describe('frogbot sanitize', () => {
       );
 
       expect(result.ai?.transcriptionModel).toBe('stt');
+    });
+
+    it('preserves Gemini Transcribe 1 as the only allowed Google model', () => {
+      const result = sanitize(
+        makeConfig({
+          ai: {
+            providers: { google: { apiKey: 'k', models: ['gemini-transcribe-1'] } },
+            transcriptionModel: 'google/gemini-transcribe-1',
+          },
+        }),
+      );
+
+      expect(result.ai?.transcriptionModel).toBe('google/gemini-transcribe-1');
     });
 
     it.each(rejections)('rejects $name', ({ ai, transcriptionModel, message }) => {
@@ -4087,14 +4105,14 @@ describe('frogbot sanitize', () => {
     });
 
     it('expands wildcard options to only the configured Bedrock chat allowlist', () => {
-      const defaultModel = 'bedrock/zai.glm-5';
+      const defaultModel = 'bedrock/us.zai.glm-5.4';
 
       const config = makeConfig({
         ai: {
           providers: {
             bedrock: {
               region: 'us-east-1',
-              models: ['zai.glm-5', 'amazon.nova-lite-v1:0'],
+              models: ['us.zai.glm-5.4', 'amazon.nova-lite-v1:0'],
             },
             openai: undefined,
           },
@@ -5127,6 +5145,37 @@ describe('frogbot sanitize', () => {
         sanitize(
           makeConfig({
             ai,
+            agents: [{ ...agent, tools: [{ ...question, position: 'composer' }] }],
+          }),
+        ),
+      ).not.toThrow();
+
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
+            agents: [{ ...agent, tools: [{ ...question, position: 'dock' as never }] }],
+          }),
+        ),
+      ).toThrow(
+        "[frogbot] Client tool 'question' in agent 'support' `position` must be 'composer' or left out.",
+      );
+
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
+            agents: [{ ...agent, tools: [{ ...makeTool('plain'), position: 'composer' }] }],
+          }),
+        ),
+      ).toThrow(
+        "[frogbot] Tool 'plain' in agent 'support' `position` places a card that waits for a person, so it needs `approval`.",
+      );
+
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
             agents: [{ ...agent, tools: [{ ...example.send }, { ...example.send }] }],
           }),
         ),
@@ -5202,6 +5251,7 @@ describe('frogbot sanitize', () => {
         'head /frogbot/app-icon/:size',
         'head /frogbot/app-manifest',
         'get /frogbot/sign-in/local',
+        'get /frogbot/changes',
         'post /agents/:slug',
         'get /agents/:slug/chats/:chatId/pending',
         'post /agents/:slug/chats/:chatId/settle',
@@ -5241,6 +5291,7 @@ describe('frogbot sanitize', () => {
         '/frogbot/app-icon/:size',
         '/frogbot/app-manifest',
         '/frogbot/sign-in/local',
+        '/frogbot/changes',
       ]);
     });
 
@@ -5254,6 +5305,7 @@ describe('frogbot sanitize', () => {
           '/frogbot/app-icon/:size',
           '/frogbot/app-manifest',
           '/frogbot/sign-in/local',
+          '/frogbot/changes',
         ],
       },
       {
@@ -5266,6 +5318,7 @@ describe('frogbot sanitize', () => {
           '/frogbot/app-icon/:size',
           '/frogbot/app-manifest',
           '/frogbot/sign-in/local',
+          '/frogbot/changes',
         ],
       },
     ])(
@@ -5678,6 +5731,64 @@ describe('frogbot sanitize', () => {
           }),
         ),
       ).toThrow("[frogbot] Agent 'support' tools must be an array when configured.");
+    });
+
+    it('keeps valid call settings on the agent', () => {
+      const settings = {
+        maxOutputTokens: 32_000,
+        temperature: 0,
+        topP: 1,
+        stopSequences: ['</report>'],
+        providerOptions: { bedrock: { additionalModelRequestFields: { top_k: 40 } } },
+      };
+
+      expect(sanitize(makeConfig({ ai, agents: [{ ...agent, ...settings }] })).agents?.[0]).toEqual(
+        expect.objectContaining(settings),
+      );
+    });
+
+    it.each([
+      [{ maxOutputTokens: 0 }, 'maxOutputTokens must be a positive integer'],
+      [{ maxOutputTokens: 1.5 }, 'maxOutputTokens must be a positive integer'],
+      [{ maxOutputTokens: '100' }, 'maxOutputTokens must be a positive integer'],
+      [{ temperature: -0.1 }, 'temperature must be a finite number at or above 0'],
+      [
+        { temperature: Number.POSITIVE_INFINITY },
+        'temperature must be a finite number at or above 0',
+      ],
+      [{ topP: -1 }, 'topP must be a number from 0 to 1'],
+      [{ topP: 1.1 }, 'topP must be a number from 0 to 1'],
+      [{ stopSequences: [] }, 'stopSequences must hold at least one non-empty string'],
+      [{ stopSequences: ['end', ''] }, 'stopSequences must hold at least one non-empty string'],
+      [{ providerOptions: [] }, 'providerOptions must be a plain object'],
+      [{ providerOptions: 'openai' }, 'providerOptions must be a plain object'],
+      [
+        { providerOptions: { openai: 'flex' } },
+        'providerOptions.openai must be a plain object of JSON values',
+      ],
+      [
+        { providerOptions: { bedrock: { additionalModelRequestFields: { top_k: Number.NaN } } } },
+        'providerOptions.bedrock must be a plain object of JSON values',
+      ],
+      [
+        { providerOptions: { openai: { scores: [1, Number.POSITIVE_INFINITY] } } },
+        'providerOptions.openai must be a plain object of JSON values',
+      ],
+    ])('rejects the call setting %j', (setting, rule) => {
+      expect(() =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, ...(setting as object) }] })),
+      ).toThrow(`[frogbot] Agent 'support' ${rule}.`);
+    });
+
+    it('ends a providerOptions load error with one period', () => {
+      expect(() =>
+        sanitize(
+          makeConfig({
+            ai,
+            agents: [{ ...agent, providerOptions: { openai: { n: Number.NaN } } }],
+          }),
+        ),
+      ).toThrow(/JSON values\.$/);
     });
 
     it('rejects an unknown promptCache.ttl', () => {

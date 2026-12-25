@@ -1,14 +1,31 @@
 import { type DynamicToolUIPart, getToolName, type ToolUIPart, type UITools } from 'ai';
 
+import { isIconName } from '../icons/registry.js';
 import { PanelToolCard } from './panel/tool-panel.js';
 import { useChatProvider } from './provider.js';
 import { useToolActions } from './tool-actions.js';
-import { ToolCard, toolCardStatus, useToolApprovalFooter } from './tool-card.js';
+import {
+  ToolCard,
+  ToolCardIconContext,
+  toolCardStatus,
+  useToolApprovalFooter,
+} from './tool-card.js';
 import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
 import { resolveToolRenderer } from './tool-registry.js';
+import { useWaitingDecisions } from './waiting-decisions.js';
 
 const SUMMARY_KEYS = ['description', 'query', 'url', 'path', 'pattern', 'name'];
 const SUMMARY_FIELDS = 3;
+const SUMMARY_VALUE_MAX = 48;
+
+function clip(value: string | number | boolean) {
+  const flat = String(value).replace(/\s+/g, ' ').trim();
+  const chars = Array.from(flat);
+
+  return chars.length <= SUMMARY_VALUE_MAX
+    ? flat
+    : `${chars.slice(0, SUMMARY_VALUE_MAX - 1).join('')}…`;
+}
 
 function serialize(value: unknown) {
   if (typeof value === 'string') return value;
@@ -49,7 +66,7 @@ function humanize(key: string) {
 }
 
 function summarize(input: unknown) {
-  if (!isRecord(input)) return isPrimitive(input) ? String(input) : '';
+  if (!isRecord(input)) return isPrimitive(input) ? clip(input) : '';
 
   const lead = SUMMARY_KEYS.find((key) => {
     const value = input[key];
@@ -58,11 +75,14 @@ function summarize(input: unknown) {
   });
 
   const fields = Object.entries(input)
-    .filter(([key, value]) => key !== lead && isPrimitive(value))
-    .slice(0, SUMMARY_FIELDS)
-    .map(([key, value]) => `${humanize(key)}: ${String(value)}`);
+    .flatMap(([key, value]) =>
+      key !== lead && isPrimitive(value) ? [`${humanize(key)}: ${clip(value)}`] : [],
+    )
+    .slice(0, SUMMARY_FIELDS);
 
-  return [lead === undefined ? undefined : String(input[lead]), ...fields]
+  const leadValue = lead === undefined ? undefined : input[lead];
+
+  return [isPrimitive(leadValue) ? clip(leadValue) : undefined, ...fields]
     .filter((value) => value !== undefined)
     .join(' · ');
 }
@@ -122,12 +142,55 @@ export function ToolPart({
   part: DynamicToolUIPart | ToolUIPart<UITools>;
   renderers?: readonly ToolRenderer[];
 }) {
+  const { inline, docked } = useWaitingDecisions();
+
+  if (docked.has(part.toolCallId)) return null;
+
+  const card = <ToolPartCard part={part} renderers={renderers} />;
+
+  if (!inline.has(part.toolCallId)) return card;
+
+  return (
+    <div className="fb-tool-part__waiting" data-waiting-tool-call={part.toolCallId} tabIndex={-1}>
+      {card}
+    </div>
+  );
+}
+
+/** One tool call's card. `'composer'` draws a waiting call in the composer's place. */
+export function ToolPartCard({
+  part,
+  renderers,
+  placement,
+}: {
+  part: DynamicToolUIPart | ToolUIPart<UITools>;
+  renderers?: readonly ToolRenderer[];
+  placement?: 'composer';
+}) {
+  const actions = useToolActions();
+  const name = getToolName(part);
+  const icon = actions?.toolIcons?.[name];
+
+  return (
+    <ToolCardIconContext value={icon !== undefined && isIconName(icon) ? icon : undefined}>
+      <ToolPartBody name={name} part={part} renderers={renderers} placement={placement} />
+    </ToolCardIconContext>
+  );
+}
+
+function ToolPartBody({
+  name,
+  part,
+  renderers,
+  placement,
+}: {
+  name: string;
+  part: DynamicToolUIPart | ToolUIPart<UITools>;
+  renderers?: readonly ToolRenderer[];
+  placement?: 'composer';
+}) {
   const provider = useChatProvider();
   const actions = useToolActions();
-
-  if (actions?.dockedToolCallIds?.has(part.toolCallId)) return null;
-
-  const name = getToolName(part);
   const renderer = resolveToolRenderer(renderers ?? provider?.toolRenderers ?? [], name);
 
   if (renderer) {
@@ -142,6 +205,8 @@ export function ToolPart({
               actions.addToolOutput({ tool: name, toolCallId: part.toolCallId, output }),
             dismiss: dismissToolCall ? () => dismissToolCall(part.toolCallId) : undefined,
           };
+
+    if (placement === 'composer') return <renderer.render {...props} placement="composer" />;
 
     if (renderer.panel) {
       return (

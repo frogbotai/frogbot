@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => {
         beforeActions?: ReactNode[];
         hasCreatePermission?: boolean;
         listMenuItems?: ReactNode[];
+        selection?: ReactNode;
       }) => <div data-testid="view-controls" />,
     ),
   };
@@ -194,12 +195,10 @@ describe('CollectionViewFrame', () => {
     );
   });
 
-  it('puts Bulk upload and the selection at the end of the tabs row', () => {
+  it('puts Bulk upload at the end of the tabs row, and hands the selection to the toolbar', () => {
+    const select = <button key="s">Select</button>;
     const { container } = render(
-      frame({
-        HeaderActions: [<button key="s">Select</button>],
-        TitleActions: [<button key="u">Bulk upload</button>],
-      }),
+      frame({ Selection: select, TitleActions: [<button key="u">Bulk upload</button>] }),
     );
 
     const row = container.querySelector(
@@ -210,9 +209,8 @@ describe('CollectionViewFrame', () => {
       'fb-view-tabs',
       'collection-view__tabs-actions',
     ]);
-    expect(row?.querySelector('.collection-view__tabs-actions')?.textContent).toBe(
-      'Bulk uploadSelect',
-    );
+    expect(row?.querySelector('.collection-view__tabs-actions')?.textContent).toBe('Bulk upload');
+    expect(mocks.ViewControls.mock.lastCall?.[0].selection).toBe(select);
   });
 
   it('renders the tabs row for actions alone, with no tabs', () => {
@@ -229,7 +227,7 @@ describe('CollectionViewFrame', () => {
   it("keeps Trash's title row, with its actions beside the title", () => {
     const { container } = render(
       frame({
-        HeaderActions: [<button key="s">Select</button>],
+        Selection: <button key="s">Select</button>,
         TitleActions: [<button key="u">Bulk upload</button>],
         type: 'trash',
         viewType: 'trash',
@@ -240,9 +238,7 @@ describe('CollectionViewFrame', () => {
       'Tasks',
     );
     expect(container.querySelector('.list-header__title-actions')?.textContent).toBe('Bulk upload');
-    expect(
-      container.querySelector('.list-header__content > .list-header__actions')?.textContent,
-    ).toBe('Select');
+    expect(container.querySelector('.list-header')?.textContent).not.toContain('Select');
     expect(container.querySelector('.collection-view__tabs-actions')).toBeNull();
   });
 

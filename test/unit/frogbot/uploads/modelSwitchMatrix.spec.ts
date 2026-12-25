@@ -46,7 +46,7 @@ const families: Family[] = [
   {
     name: 'open-weight on Bedrock',
     model: 'bedrock/us.moonshotai.kimi-k3',
-    sibling: 'bedrock/zai.glm-5',
+    sibling: 'bedrock/us.zai.glm-5.4',
     namespace: 'bedrock',
   },
   {

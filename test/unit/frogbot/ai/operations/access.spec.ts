@@ -9,6 +9,10 @@ import { generateImageOperation } from '../../../../../packages/frogbot/src/ai/o
 import { generateSpeechOperation } from '../../../../../packages/frogbot/src/ai/operations/generateSpeech.js';
 import { generateTextOperation } from '../../../../../packages/frogbot/src/ai/operations/generateText.js';
 import { generateVideoOperation } from '../../../../../packages/frogbot/src/ai/operations/generateVideo.js';
+import {
+  getVideoStatusOperation,
+  startVideoOperation,
+} from '../../../../../packages/frogbot/src/ai/operations/generateVideo.js';
 import { rerankOperation } from '../../../../../packages/frogbot/src/ai/operations/rerank.js';
 import { streamTextOperation } from '../../../../../packages/frogbot/src/ai/operations/streamText.js';
 import { transcribeOperation } from '../../../../../packages/frogbot/src/ai/operations/transcribe.js';
@@ -22,7 +26,9 @@ describe('AI operation access', () => {
     generateSpeechOperation,
     generateTextOperation,
     generateVideoOperation,
+    getVideoStatusOperation,
     rerankOperation,
+    startVideoOperation,
     streamTextOperation,
     transcribeOperation,
   ];

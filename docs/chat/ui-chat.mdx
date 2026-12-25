@@ -71,13 +71,13 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `SendButton` | `ComponentType` | Send, Stop and Queue | Replaces the send, stop and queue buttons. |
 | `dockSlot` | `ReactNode` | — | Cards docked above the composer, such as a permission request. See [Dock](#dock). |
 | `dockBlocking` | `boolean` | `false` | Hides the composer while `dockSlot` needs an answer. The draft is kept. |
-| `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
+| `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each message is sent, with `{ text, mentions, attachments }`, except one queued while a reply runs or a question or approval waits. Return `true` to handle it yourself, such as a typed command. See [Typed commands](#typed-commands). |
 | `placeholder` | `string` | — | Text shown in the empty composer, such as `Ask anything`. |
 | `submitContent` | `ReactNode` | `'Send'` | Accessible label for the send button. |
 | `stopContent` | `ReactNode` | `'Stop'` | Accessible label for the stop button. |
 | `fallbackTitle` | `string` | `'Untitled'` | Sidebar title for the active chat before it has a title and before its first message has text. |
 | `errorContent` | `((error: Error) => ReactNode) \| false` | An inline alert with `error.message` | Renders errors above the composer, and a manifest failure in place of the chat. `false` hides inline errors. |
-| `onError` | `(error: Error) => void` | — | Called for reply and chat-action failures. Conflicts that `Chat` resolves itself are not reported. |
+| `onError` | `(error: Error) => void` | — | Called for reply, chat-action and microphone failures. Conflicts that `Chat` resolves itself are not reported. |
 | `abortedContent` | `ReactNode` | Nothing | Shown above the composer after the user stops a reply. |
 | `warningContent` | `ReactNode` | — | Shown above the composer whenever it is set. |
 | `renderSidebar` | `(context: ChatSidebarContext) => ReactNode` | No sidebar | Renders a history surface. It receives `chats`, `activeChatId`, `selectChat`, and `actions(chat)`, which returns `rename(title)` and `delete()`, each `undefined` when the adapter lacks `renameChat` or `deleteChat`. |
@@ -91,9 +91,9 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 
 The dock sits between the queued messages and the composer. It holds requests that need the user before the chat can go on.
 
-- **Client tool calls dock on their own.** A waiting client tool call with a registered renderer, such as a [question](/chat/questions#answer-in-the-chat-ui), docks there and hides the composer until it is answered or dismissed. It then shows in the conversation as usual.
-- **Your own cards go in `dockSlot`.** They show below any docked call. Set `dockBlocking` while they wait for an answer.
+- **Your own cards go in `dockSlot`.** Set `dockBlocking` while they wait for an answer.
 - **The composer stays mounted while hidden,** so its text and attachments come back with it.
+- **Tool calls dock only when their tool asks.** A [question](/chat/questions#answer-in-the-chat-ui) or a [tool approval](/chat/tool-approval) waits in the conversation, where the agent asked. See [Waiting decisions](#waiting-decisions). A tool with `position: 'composer'` docks its waiting card instead and hides the composer until it's answered; see [Show it in the composer](/chat/tool-approval#show-it-in-the-composer).
 
 `ChatDock` gives a docked card FrogBot's look: an optional `header`, the body, and an optional `footer` with a top border for actions.
 
@@ -121,6 +121,16 @@ import { Chat, ChatDock } from '@frogbotai/ui/chat'
 />
 ```
 
+## Waiting decisions
+
+While a question or an approval waits, its card stays in the conversation and the composer stays usable:
+
+- **A send queues.** It shows in the Queued list and runs after the turn resumes, in order. It never answers the question or approves the tool. Only the card's own controls do.
+- **The placeholder says so.** It reads "Answer above, or add a follow-up" until the last waiting call settles, then your `placeholder` returns.
+- **Esc never declines.** In the composer it does nothing to the card. Inside the card it moves focus back to the composer.
+- **A way back.** Scrolled away from the card, the jump-to-latest button becomes a pill, "Waiting for your answer" ("2 waiting for your answer" for more). It scrolls to the first waiting card and focuses the card itself, not a button on it.
+- **A new card takes no focus,** so typing in the composer is never interrupted.
+
 ## Typed commands
 
 Register `/` commands with [`commands`](/chat/ui-registries#composer-commands) on `ChatProvider`: typing `/` opens a menu of them, and `/id rest` runs one that takes arguments. For anything else, use `onBeforeSubmit`.
@@ -139,7 +149,7 @@ Register `/` commands with [`commands`](/chat/ui-registries#composer-commands) o
 | Returns `false` | The message is sent as usual. |
 | Throws or rejects | Nothing is sent, and the chat shows `Command failed: <message>`. |
 
-`onBeforeSubmit` isn't called in two cases. A registered command that matches runs first. A send made while a reply runs is [queued](#queued-messages).
+`onBeforeSubmit` isn't called in two cases. A registered command that matches runs first. A send made while a reply runs, or while a question or approval waits, is [queued](#queued-messages).
 
 ```tsx
 const [pickerOpen, setPickerOpen] = useState(false)
@@ -182,9 +192,9 @@ With an adapter [`steerMessage`](/chat/ui-provider#adapter-options), a queued me
 
 ## Errors
 
-When a reply or a chat action fails, `Chat` shows the error above the composer. Provider failures read as actionable messages, such as `The AI provider rejected the API key. Check OPENAI_API_KEY in .env.` for a rejected key, and never include the provider's raw response. The full error is still logged on the server.
+When a reply, a chat action or the microphone fails, `Chat` shows the error above the composer. Provider failures read as actionable messages, such as `The AI provider rejected the API key. Check OPENAI_API_KEY in .env.` for a rejected key, and never include the provider's raw response. The full error is still logged on the server.
 
-Pass `onError` to handle failures yourself, and `errorContent` to replace the inline error, or `false` to hide it. The FrogBot admin uses both to show failures as toasts:
+Pass `onError` to handle failures yourself, and `errorContent` to replace the inline error, or `false` to hide it. The FrogBot admin uses both to show failures in its own toasts, and an app with a toaster of its own can do the same:
 
 ```tsx
 <Chat
@@ -562,6 +572,7 @@ The composer row holds the + button, then `afterAddMenu`, then on the right `bef
 | `appendText` | `(text: string) => void` | Adds text at the end of the prompt, wherever the caret is. |
 | `insertText` | `(text: string) => void` | Puts text at the caret, replacing any selection, and focuses the prompt. The text goes where the caret last was, or at the end if the prompt was never focused. |
 | `setRecording` | `(recording: boolean) => void` | Tells the composer the microphone is recording: `afterAddMenu`, `beforeModelPicker` and `modelPicker` hide so the recorder has room. |
+| `reportError` | `(error: Error) => void` | Reports a microphone failure to `Chat`'s [`onError`](#errors). |
 | `submitLabel`, `stopLabel` | `ReactNode` | The `submitContent` and `stopContent` labels. |
 
 ```tsx
@@ -825,9 +836,9 @@ const mic = useTranscription({
 
 `stop()` waits up to 8 seconds for the service's last words, then ends with an empty `partial`. While recording, `mic.stream` is the live microphone, for a waveform of your own.
 
-While the microphone records, the composer row keeps only the + button and Send, and the microphone grows into a recorder between them: a live waveform of the microphone, the time so far, and **Stop dictation**, with Send still beside it. While the last words arrive, the waveform gives way to "Finishing…". The composer keeps its height throughout.
+While the microphone records, the composer row keeps only the + button and Send, and the microphone grows into a recorder between them: a live waveform of the microphone, the time so far, and **Stop dictation**, with Send still beside it. While the last words arrive, the waveform gives way to "Finishing…" and Stop turns into a busy **Finishing dictation…** button with the rainbow spinner. The composer keeps its height throughout.
 
-Permission, access, network, and empty-audio failures appear beside the microphone without clearing the draft.
+Permission, access, network, and empty-audio failures go to `Chat`'s [`onError`](#errors), so the admin shows them as a toast; nothing is added to the composer's row and the draft stays. `MicControl` and `useTranscription` take `onError` too, and `useTranscription` also returns the last failure as `error`.
 
 ## Read aloud
 

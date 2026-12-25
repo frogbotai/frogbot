@@ -22,6 +22,7 @@ import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import { useUserAvatar } from '../../utilities/useUserAvatar.js';
 import type { Translate } from '../notify.js';
 import { emptyText } from './emptyText.js';
+import { PanelFieldLabel } from './PanelFieldLabel.client.js';
 
 type Id = number | string;
 
@@ -245,12 +246,18 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
         .join(' ')}
       id={`field-${id}`}
     >
-      <FieldLabel
+      <PanelFieldLabel
+        fallback={
+          <FieldLabel
+            htmlFor={inputId}
+            label={field.label}
+            localized={field.localized}
+            path={path}
+            required={field.required}
+          />
+        }
         htmlFor={inputId}
-        label={field.label}
-        localized={field.localized}
         path={path}
-        required={field.required}
       />
       <div className="field-type__wrap fb-panel-person__wrap">
         <FieldError path={path} showError={showError} />

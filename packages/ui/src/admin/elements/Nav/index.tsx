@@ -284,6 +284,9 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     render(component, `after-nav-${index}`),
   );
 
+  const beforeNav = renderMany(admin.components.beforeNav, 'before-nav-slot');
+  const afterNav = renderMany(admin.components.afterNav, 'after-nav-slot');
+
   const logo = render(admin.components.graphics?.Icon);
   const homePath = formatAdminURL({ adminRoute: routes.admin, path: '' });
 
@@ -295,8 +298,10 @@ export async function FrogBotNav(props: FrogBotNavProps) {
       {...account}
       accountPath={formatAdminURL({ adminRoute: routes.admin, path: admin.routes.account })}
       afterBottomRail={renderMany(shellComponents.afterBottomRail, 'after-bottom-rail')}
+      afterNav={afterNav?.length ? afterNav : undefined}
       afterNavLinks={afterNavLinks}
       beforeBottomRail={renderMany(shellComponents.beforeBottomRail, 'before-bottom-rail')}
+      beforeNav={beforeNav?.length ? beforeNav : undefined}
       beforeNavLinks={beforeNavLinks}
       beforeSidebarClose={renderMany(shellComponents.beforeSidebarClose, 'before-sidebar-close')}
       homePath={homePath}

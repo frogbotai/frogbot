@@ -8,6 +8,8 @@ import {
 } from '../../../../../packages/ui/src/admin/views/List/GroupSection.client.js';
 import { InlineAddRows } from '../../../../../packages/ui/src/admin/views/List/InlineAdd.client.js';
 
+const selection = vi.hoisted(() => ({ props: [] as Record<string, unknown>[] }));
+
 vi.mock('@payloadcms/ui', () => {
   const Section = Object.assign(
     ({ children }: { children?: ReactNode }) => <section>{children}</section>,
@@ -26,29 +28,48 @@ vi.mock('@payloadcms/ui', () => {
     ChevronIcon: () => null,
     Form: ({ children }: { children?: ReactNode }) => <>{children}</>,
     GroupByPageControls: () => null,
-    ListSelection: () => null,
     OperationProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
     SelectionProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
     TableSection: Section,
     useConfig: () => ({
       config: { routes: { api: '/api' } },
-      getEntityConfig: () => ({ fields: [], labels: { singular: 'Task' }, slug: 'tasks' }),
+      getEntityConfig: () => ({
+        fields: [],
+        labels: { singular: 'Task' },
+        slug: 'tasks',
+        trash: true,
+      }),
     }),
     useDocumentDrawer: () => [() => null, null, { closeDrawer: vi.fn(), openDrawer: vi.fn() }],
     useForm: () => ({ getData: () => ({}) }),
+    useListQuery: () => ({ refineListData: vi.fn() }),
     useLocale: () => ({ code: 'en' }),
     usePreferences: () => ({ setPreference: vi.fn() }),
-    useRouter: () => ({ refresh: vi.fn() }),
+    useRouter: () => ({ refresh: routerRefresh }),
     useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   };
 });
+
+vi.mock(
+  '../../../../../packages/ui/src/admin/views/List/selection/ListSelection.client.js',
+  () => ({
+    ListSelection: (props: Record<string, unknown>) => {
+      selection.props.push(props);
+
+      return null;
+    },
+  }),
+);
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
   useRecordPanel: () => ({ create: vi.fn() }),
 }));
 
+const routerRefresh = vi.hoisted(() => vi.fn());
+const undoRemove = vi.hoisted(() => vi.fn((_: unknown) => ({})));
+
 vi.mock('../../../../../packages/ui/src/admin/views/undo/useUndoableChange.js', () => ({
-  useUndoableChange: () => ({ offer: vi.fn(), remove: vi.fn(() => ({})) }),
+  useUndoableChange: () => ({ offer: vi.fn(), remove: undoRemove }),
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/records/recordLabels.js', () => ({
@@ -58,6 +79,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/records/recordLabels.js', ()
 const setup = { data: { status: 'todo' }, form: false, pickers: [], titlePath: 'title' };
 
 const props: Omit<GroupSectionProps, 'count'> = {
+  access: { hasDeletePermission: true, hasTrashPermission: false, mode: 'permanent' },
   canCreate: true,
   collapsed: false,
   collectionSlug: 'tasks',
@@ -139,6 +161,7 @@ describe('Esc with a required picker still empty', () => {
       <InlineAddRows
         collectionSlug="activities"
         containerRef={{ current: container }}
+        deleteMode="permanent"
         setup={{ data: {}, form: false, pickers: ['start'], titlePath: 'title' }}
       />,
     );
@@ -152,5 +175,84 @@ describe('Esc with a required picker still empty', () => {
 
     expect(fetch).not.toHaveBeenCalled();
     expect(screen.queryByRole<HTMLInputElement>('textbox')?.value).toBe('Kickoff');
+  });
+});
+
+describe("a group's selection", () => {
+  it('passes a denied trash permission on, so bulk Delete never defaults to Trash', () => {
+    selection.props = [];
+
+    render(
+      <GroupSection {...props} count={1} data={{ docs: [{ id: 1 }] } as never}>
+        {table}
+      </GroupSection>,
+    );
+
+    expect(selection.props.at(-1)).toMatchObject({
+      hasDeletePermission: true,
+      hasTrashPermission: false,
+    });
+  });
+});
+
+describe('Undo of an inline add', () => {
+  it.each([
+    { mode: 'permanent' as const, trash: false },
+    { mode: 'trash' as const, trash: true },
+  ])('removes the record the way the user may delete it ($mode)', async ({ mode, trash }) => {
+    undoRemove.mockClear();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ doc: { id: 1 } }), { status: 201 })),
+      ),
+    );
+
+    render(
+      <GroupSection
+        {...props}
+        access={{ hasDeletePermission: true, hasTrashPermission: mode === 'trash', mode }}
+        count={0}
+      />,
+    );
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'First' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(undoRemove).toHaveBeenCalled());
+
+    expect(undoRemove.mock.lastCall?.[0]).toMatchObject({ trash });
+  });
+
+  it('offers no Undo when the user may neither trash nor delete the record', async () => {
+    undoRemove.mockClear();
+    routerRefresh.mockClear();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ doc: { id: 1 } }), { status: 201 })),
+      ),
+    );
+
+    render(
+      <GroupSection
+        {...props}
+        access={{ hasDeletePermission: false, hasTrashPermission: false }}
+        count={0}
+      />,
+    );
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'First' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled());
+
+    expect(undoRemove).not.toHaveBeenCalled();
   });
 });

@@ -48,6 +48,11 @@ export const supportAgent: AgentConfig = {
 | `inheritTools` | `false` | Inherits root `tools` | Set `false` to skip the root `tools` list. |
 | `chat` | `{ detail?: 'verbose' \| 'normal' \| 'focus' }` | `{ detail: 'normal' }` | How much of a turn's work the agent's chats show until a person picks a level on their account page. See [Detail levels](/chat/overview#detail-levels). |
 | `stopWhen` | `StopCondition<ToolSet> \| StopCondition<ToolSet>[]` | `isStepCount(20)` | When to stop the tool loop. An array must be non-empty. |
+| `maxOutputTokens` | `number` | Not sent | Most tokens each model call may write. Lowered to the picked model's own output limit. See [Call settings](#call-settings). |
+| `temperature` | `number` | Not sent | Sampling temperature, 0 or more, sent on every model call. |
+| `topP` | `number` | Not sent | Nucleus sampling, from 0 to 1, sent on every model call. |
+| `stopSequences` | `string[]` | Not sent | Text that ends the reply when the model writes it. Must be non-empty. |
+| `providerOptions` | `Record<string, object>` | `{}` | [AI SDK provider options](https://ai-sdk.dev/docs/foundations/prompts#provider-options), keyed by provider, JSON values only (no `NaN` or `Infinity`). A reasoning level picked in the chat wins on a clash; the agent wins over the model's default. See [Call settings](#call-settings). |
 | `access` | `({ req, agent }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Who may run the agent. See [Control access](#control-access). |
 | `triggers` | `(AgentScheduleTrigger \| AgentPieceTrigger)[]` | — | [Schedule triggers](#schedule-runs) and [piece triggers](/pieces/triggers#mount-a-trigger). |
 
@@ -80,7 +85,7 @@ import type { AgentConfig } from 'frogbot'
 
 export const assistant: AgentConfig = {
   slug: 'assistant',
-  model: { default: 'bedrock/zai.glm-5', options: '*' },
+  model: { default: 'bedrock/us.zai.glm-5.4', options: '*' },
   instructions: 'You are a concise and friendly assistant.'
 }
 ```
@@ -158,6 +163,32 @@ Each model call in a run marks two cache breakpoints: the end of the system prom
 - `'5m'`: every run, for an agent whose chats are quick back-and-forth.
 
 **Check your hits.** Each model call's row in the AI usage collection records `cachedInputTokens` (read from cache) and `cacheWriteTokens` (written). On a working tool loop, steps after the first show most of the prompt under `cachedInputTokens`. If both stay at 0, the prefix before the breakpoint is probably below the model's minimum (1,024 tokens for most Claude models, 4,096 for Haiku 4.5 and Opus 4.5–4.7), and a shorter prompt is never cached. Claude also looks back only about 20 content blocks from a breakpoint, so a step that adds more than 20 tool-result, image or document blocks reads from the system breakpoint instead. `costUSD` prices cache writes at the model's catalog `cache_write` rate, which is the 5-minute rate, so it under-reports 1-hour writes.
+
+### Call settings
+
+`maxOutputTokens`, `temperature`, `topP`, `stopSequences` and `providerOptions` sit beside `model`, with the same names as `frogbot.generateText` and the AI SDK. They go on every model call the agent makes: chat turns, schedule and trigger runs, `ask_agent` consults, and `agent.generate()` and `agent.stream()`. Chat titles and compaction summaries keep their own limits. An agent without them sends what it always has, so the provider's default applies (Claude on Bedrock stops at 4,096 output tokens).
+
+```ts
+export const writer: AgentConfig = {
+  slug: 'writer',
+  model: { default: 'bedrock/us.anthropic.claude-sonnet-5-5', options: '*' },
+  instructions,
+  maxOutputTokens: 32_000,
+  temperature: 0.3,
+  stopSequences: ['</report>'],
+  providerOptions: {
+    bedrock: { additionalModelRequestFields: { top_k: 40 } },
+    openai: { serviceTier: 'flex' },
+  },
+}
+```
+
+- `maxOutputTokens` is lowered to the picked model's output limit (the catalog's, or a custom model's `limit.output`) on each step, so a person who switches to a smaller model mid-chat gets no error. A model with no known limit gets the value as set.
+- Claude on Anthropic, Vertex and Bedrock adds a thinking budget on top of `maxOutputTokens`, so when the call sends one (from the picked reasoning level, or the agent's own `anthropic.thinking` or `bedrock.reasoningConfig`), the limit is lowered by the budget too and the request stays within the model's limit. Only the budget the picked model's provider reads counts.
+- A thinking budget that would leave the reply fewer than 1,024 tokens, such as an agent's own `budgetTokens` at or above the model's limit, is lowered to half the model's limit, the most FrogBot's own reasoning levels give. It is never an error.
+- On a reasoning level with a fixed budget, `maxOutputTokens` doesn't change the budget: the budget comes from the model's output limit. On an adaptive level, Claude's thinking counts against `maxOutputTokens`, so the setting bounds thinking and reply together.
+- `providerOptions` is deep merged with the options FrogBot builds, key by key, so nested objects such as `bedrock.additionalModelRequestFields` keep the keys that don't clash. On a clash, a reasoning level picked in the chat and OpenAI's `promptCacheKey` win over the agent, and the agent wins over the model's default reasoning, so `anthropic: { thinking: { type: 'disabled' } }` holds until a person picks a level. Options for a provider the picked model doesn't use are ignored. Bedrock options go under `bedrock`; `amazonBedrock` is read as `bedrock`.
+- A model that doesn't support a setting gets it dropped by the AI SDK with a warning.
 
 ### In a chat, the system prompt is frozen
 
@@ -387,7 +418,7 @@ It returns `{ answer, sources, chatId }`: the text of the asked agent's last ste
 
 Agents accept FrogBot `Tool` objects, not raw AI SDK tools. FrogBot converts them internally and supplies request, runtime, slug, and run ID context to every execution.
 
-To add integration actions, pass individual piece actions or a whole piece instance. To let an agent search your app's records, use [`searchTool()`](/search/overview#search-from-an-agent). To add current web results, use the [web search pieces](/pieces/web-search). To give an agent the tools of an MCP server, such as Sidekick's browser, add an [`mcpServer()`](/mcp/overview).
+To add integration actions, pass individual piece actions or a whole piece instance. To let an agent search your app's records, use [`searchTool()`](/search/overview#search-from-an-agent); to let it read, count, total and change them, use [`recordTools()`](/agents/record-tools). To add current web results, use the [web search pieces](/pieces/web-search). To give an agent the tools of an MCP server, such as Sidekick's browser, add an [`mcpServer()`](/mcp/overview).
 
 ```ts
 import type { Tool } from 'frogbot'
@@ -427,12 +458,14 @@ export const lookupTicket: Tool<
 | `inputSchema` | `z.ZodType` | Required | Zod schema for the input. The model's arguments are validated against it before `execute` runs. |
 | `execute` | `(input, ctx: ToolCtx) => TResult \| Promise<TResult>` | Required | Runs the tool and returns its result to the model. `ctx` is described in [Tool context](#tool-context). |
 | `component` | `FrogBotComponent` | Generic tool render | Import-map component that renders the tool call in chat. See below. |
-| `ownRow` | `boolean` | `true` for client tools and tools with `panel`, `false` otherwise | Whether the `component` card stays out of [folded chat lines](/chat/overview#detail-levels). Set it on an interactive card, such as a to-do list; leave it off for a display card, such as search results, which folds with the run and shows when the line opens. |
+| `ownRow` | `boolean` | `true` for client tools and tools with `panel`, `false` otherwise | Whether the `component` card stays out of [folded chat lines](/chat/overview#detail-levels). Set it on an interactive card, such as a question; leave it off for a display card, such as search results, which folds with the run and shows when the line opens. |
 | `panel` | `true \| 'auto'` | — | Lets `component` open in the chat's [side panel](/chat/side-panel#tool-views). `true` passes the card `openPanel`; `'auto'` also opens the panel when a call starts, if it's closed. |
+| `position` | `'composer'` | — | Where the call's card shows while it waits for a person. Left out, the card stays in the conversation and the composer stays usable. `'composer'` shows the card in the composer's place until it's answered. See [Tool approval](/chat/tool-approval#show-it-in-the-composer). Needs `approval` on a server tool. |
 | `maxOutput` | `{ lines?: number; bytes?: number } \| false` | `{ lines: 2000, bytes: 51200 }` | How much of the result the model sees. A longer result is cut to its first lines, followed by `[showing lines 1-N of M; output truncated]`; the line that crosses the byte limit keeps its start, and the note then adds `line N cut`. An object result is cut from its indented JSON, so a long string field keeps its start. `false` sends the whole result. The chat keeps the full result, and errors are never cut. |
+| `modelOutput` | `(output) => { text: string; files?: string[] }` | — | What the model sees of a finished call, in place of the result: `text`, cut by `maxOutput`, and saved files as pointers: `file:<id>` for the files collection, `asset:<id>` for a chat asset (the `id` [`createPieceFile`](/pieces/overview) returns in a chat). The model gets each file as an image or document, so it can look at a picture a tool saved. The chat keeps the full result and never the files' bytes: core reads each file again with the run's access whenever the call is sent to a model, also when the chat is replayed. A trusted run (`overrideAccess: true`) reads `asset:` files only from its own chat, as [`readPieceFile`](/pieces/overview) does. A file that no longer loads becomes a line such as `[Can't read file:7: the file couldn't be loaded]`. A model reached through a Chat Completions API, such as an `openai-compatible` provider, can't take files in a tool result, so it gets them in a user message right after it. Keep it pure, since it runs on every replay; when it throws or returns another shape, the model gets the capped result instead. A piece action takes the same field. |
 | `approval` | `false \| 'ask' \| 'required' \| ToolApproval` | `false` | Whether a person approves each call before `execute` runs. `'ask'` pauses for Approve or Deny unless the chat auto-approves, `'required'` always pauses, and a function `({ input, req, agent, tool }) => false \| 'ask' \| 'required' \| { mode, reason? }` decides per call. |
 | `access` | `ToolAccess` | Offered to every run | `({ req, agent, tool }) => boolean \| Promise<boolean>`, checked once per run before the first model call. A tool it denies, or whose rule throws, is left out of the run: the model never sees it and can't call it. |
-| `sources` | `(result, ctx: ToolCtx) => ToolSource[] \| Promise<ToolSource[]>` | — | The records a finished call drew on, each `{ collection, id, title? }`. A streamed chat turn saves them with the reply, and the chat shows them as a list under the answer, once per record in a message, each linking to its edit page; an empty or missing `title` defaults to the `id`. Runs after `execute` with the same `ctx`, and the model never sees what it returns. A failed call adds none, an entry without a string `collection` and a string or number `id` is skipped, and an error it throws is logged. [`searchTool`](/search/overview#search-from-an-agent) sets it. |
+| `sources` | `(result, ctx: ToolCtx, input) => ToolSource[] \| Promise<ToolSource[]>` | — | The records a finished call drew on, each `{ collection, id, title? }`, given the call's result, `ctx` and parsed input. Listing a record never opens it: the agent shows one with [`open_record`](/agents/record-tools). A streamed chat turn saves them with the reply, and the chat shows them as a list under the answer, once per record in a message, each linking to its edit page; an empty or missing `title` defaults to the `id`. Runs after `execute` with the same `ctx`, and the model never sees what it returns. A failed call adds none, an entry without a string `collection` and a string or number `id` is skipped, and an error it throws is logged. [`searchTool`](/search/overview#search-from-an-agent) and the [record tools](/agents/record-tools) set it. |
 | `annotations` | `{ title?, readOnlyHint?, destructiveHint?, idempotentHint?, openWorldHint? }` | — | Hints about what a call does, in the shape of MCP's tool annotations. Agents ignore them; [MCP](/plugins/mcp#tools) sends them to clients, which may ask before a destructive call. A piece action takes the same field, and its `idempotent` flag fills `idempotentHint`. |
 
 Client tools replace `execute` with `outputSchema` and `client`; see [Build a client tool](/chat/questions#build-a-client-tool).
@@ -697,7 +730,7 @@ Piece actions and whole piece instances can be supplied directly in root and age
 
 ## Track chat todos
 
-FrogBot provides `write_todos` and `read_todos` as an optional toolkit. `write_todos` replaces the entire list, and `read_todos` returns the current chat's list. Both render a task-list card with pending and completed counts by default.
+FrogBot provides `write_todos` and `read_todos` as an optional toolkit. `write_todos` replaces the entire list, and `read_todos` returns the current chat's list. Each turn that writes the list shows one closed **Task List** card, such as "Task List · 5 steps", where its first write is; it opens to the list the turn ended on, and a write that replaces a finished list starts a new card, so a new plan never changes a finished one. The card shows its list with a spinner on the step in progress, checks on finished steps and the active step in bold. The turn's other to-do calls fold with their run like any tool call, and a failed write shows its error and no list. While a turn that has written or read the list runs, the same card is pinned above the composer, titled with the active step and "3 of 5"; it goes away when the turn ends or a person is asked to approve something. When more than 2 finished steps lead a list, all but the last 2 fold into an "N earlier steps" row. The chat remembers whether the pinned card is open and whether earlier steps are shown while it stays open.
 
 ```ts
 import { todoTools } from 'frogbot/tools'
@@ -722,6 +755,16 @@ export const supportAgent: AgentConfig = {
 Each item has `content` and a `status` of `pending`, `in_progress`, or `completed`. Keep one item `in_progress` at a time.
 
 Todos are stored on the current chat, survive continuations, and are deleted with that chat. Chat persistence must be enabled, and the tool must run within a persisted agent chat.
+
+## Work with records
+
+`recordTools()` lets an agent describe, find, count, total, create, update and delete records in the collections you list, as the person chatting. See [Record tools](/agents/record-tools).
+
+```ts
+import { recordTools } from 'frogbot/tools'
+
+tools: [...recordTools({ collections: ['tasks', 'clients'] })]
+```
 
 ## Search earlier chats
 

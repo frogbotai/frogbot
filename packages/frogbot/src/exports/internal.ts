@@ -6,6 +6,12 @@ export { CELL_EDIT_FIELD_TYPES, getCellEditMode } from '../admin/views/cellEdit.
 export type { SummaryKind } from '../admin/views/summary.js';
 export { getSummaryKind, SUMMARY_OPERATIONS } from '../admin/views/summary.js';
 export { canUseAgent, listAgents } from '../agents/service.js';
+export type { ArtifactsCollectionTransform, ChatArtifactsHook } from '../artifacts/collection.js';
+export {
+  ARTIFACT_DETACH_CHAT_CONTEXT_KEY,
+  CHAT_ARTIFACTS_SLUG,
+  withChatArtifactsHook,
+} from '../artifacts/collection.js';
 export { executeAuthStrategy } from '../auth/executeAuthStrategy.js';
 export { localSignInPath } from '../auth/localSignIn.js';
 export type { SignInFailure } from '../auth/signIn/failure.js';
@@ -16,6 +22,7 @@ export type { RunDeployOptions } from '../bin/deploy/run.js';
 export { runDeploy } from '../bin/deploy/run.js';
 export { formatCliError } from '../bin/formatCliError.js';
 export { loadEnv } from '../bin/loadEnv.js';
+export { publishesChanges } from '../changes/hooks.js';
 export { PERSON_CHATS } from '../chat/collections/chats.js';
 export { toolErrorText } from '../chat/toolErrorText.js';
 export type { CascadeDeleteProps } from '../collections/config/cascadeDelete.js';
@@ -67,5 +74,6 @@ export { checkOfficeZip } from '../uploads/office/zipGuard.js';
 export { fileReadError, pointerCollection } from '../uploads/readPointer.js';
 export type { StorageAdapterOptions, StorageAdapterProps } from '../uploads/storage.js';
 export { storageAdapter } from '../uploads/storage.js';
+export { readStoredBytes } from '../uploads/storedFile.js';
 export { isId } from '../utilities/isId.js';
 export { relationID } from '../utilities/relationID.js';

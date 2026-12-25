@@ -1,5 +1,5 @@
+import { GlowSpinner } from '../components/glow-spinner.js';
 import { HorizontalSeparatorWithText } from '../components/separator.js';
-import LoadingIcon from '../icons/icons/LoadingIcon.js';
 import { DataPartJson, type DataPartValue } from './data-part.js';
 import { Markdown } from './markdown.js';
 
@@ -68,7 +68,7 @@ export function CompactionPart({ part }: { part: DataPartValue }) {
       )}
       {status === 'running' && (
         <div role="status" className="fb-compaction__running">
-          <LoadingIcon className="fb-compaction__spinner" />
+          <GlowSpinner size={14} />
           Compacting…
         </div>
       )}

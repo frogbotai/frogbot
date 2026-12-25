@@ -49,6 +49,7 @@ const props = (cellData: unknown, rowData: Record<string, unknown> = {}) =>
 const originalTZ = process.env.TZ;
 
 beforeEach(() => {
+  vi.useFakeTimers({ now: serverNow, toFake: ['Date'] });
   document.cookie = 'frogbot-tz=; Max-Age=0; Path=/';
   refresh.mockClear();
   DefaultCell.mockClear();
@@ -56,6 +57,7 @@ beforeEach(() => {
 
 afterEach(() => {
   process.env.TZ = originalTZ;
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 

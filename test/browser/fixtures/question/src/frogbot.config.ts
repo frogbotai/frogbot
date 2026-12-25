@@ -68,6 +68,7 @@ import {
   verboseEffort,
 } from '../shared';
 import { cellAccess, cellDrafts, cellKinds } from './cellEdits';
+import { todoChatEndpoint } from './todoChat';
 import { toolRunEndpoint, toolRunTools } from './toolRun';
 
 const projectStatusOptions = [
@@ -487,6 +488,7 @@ export default buildConfig({
   ],
   endpoints: [
     toolRunEndpoint,
+    todoChatEndpoint,
     {
       path: '/browser/reset',
       method: 'post',

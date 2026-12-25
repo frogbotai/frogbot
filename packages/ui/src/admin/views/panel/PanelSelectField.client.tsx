@@ -15,6 +15,7 @@ import { OptionPill } from '../../../components/option-pill.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import { getOptionColor } from '../../fields/optionColor.js';
 import { emptyText } from './emptyText.js';
+import { PanelFieldLabel } from './PanelFieldLabel.client.js';
 
 export type PanelSelectFieldProps = {
   field: RadioFieldClient | SelectFieldClient;
@@ -77,12 +78,18 @@ export function PanelSelectField({ field, path, readOnly = false }: PanelSelectF
         .join(' ')}
       id={`field-${id}`}
     >
-      <FieldLabel
+      <PanelFieldLabel
+        fallback={
+          <FieldLabel
+            htmlFor={inputId}
+            label={field.label}
+            localized={field.localized}
+            path={path}
+            required={required}
+          />
+        }
         htmlFor={inputId}
-        label={field.label}
-        localized={field.localized}
         path={path}
-        required={required}
       />
       <div className="field-type__wrap">
         <FieldError path={path} showError={showError} />
