@@ -1,7 +1,7 @@
 import {
   type Access,
   type CollectionConfig,
-  type CollectionView,
+  type CollectionOverrides,
   type Endpoint,
   type Field,
   frogbotError,
@@ -35,8 +35,7 @@ type CollectionOptions = {
   tokenPrefix: string;
   usageCollection?: string;
   canRevokeAnyKey?: (req: FrogBotRequest) => boolean | Promise<boolean>;
-  collection?: Partial<CollectionConfig>;
-  existing?: CollectionConfig;
+  overrides: CollectionOverrides;
 };
 
 function routeKeyID(req: FrogBotRequest): string {
@@ -68,46 +67,6 @@ function withFieldDetail(error: unknown): never {
 }
 
 const ownKeys: Access = ({ req }) => (req.user ? { owner: { equals: req.user.id } } : false);
-
-function mergeFields(...groups: (Field[] | undefined)[]): Field[] {
-  const fields = new Map<string, Field>();
-
-  for (const group of groups) {
-    for (const field of group ?? []) {
-      const key = 'name' in field && field.name ? field.name : JSON.stringify(field);
-      fields.set(key, field);
-    }
-  }
-
-  return [...fields.values()];
-}
-
-function createViews({
-  usageCollection,
-  views,
-}: Pick<CollectionOptions, 'usageCollection'> & {
-  views?: CollectionView[];
-}): CollectionView[] {
-  if (!views?.length) {
-    return [
-      {
-        type: 'list',
-        defaultFields: [
-          'name',
-          'prefix',
-          ...(usageCollection ? ['totalCostUSD'] : []),
-          'mintedBy',
-          'lastUsedAt',
-          'expiresAt',
-          'revokedAt',
-          'actions',
-        ],
-      },
-    ];
-  }
-
-  return views;
-}
 
 function createEndpoints({
   collectionSlug,
@@ -212,8 +171,9 @@ function createEndpoints({
 }
 
 export function createApiKeysCollection(options: CollectionOptions): CollectionConfig {
-  const { authCollection, collectionSlug, collection, existing, usageCollection } = options;
-  const fields: Field[] = [
+  const { authCollection, collectionSlug, usageCollection } = options;
+  const { fields: overrideFields, ...overrides } = options.overrides;
+  const builtIns: Field[] = [
     { name: 'name', type: 'text', required: true },
     {
       name: 'owner',
@@ -324,10 +284,7 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
     },
   ];
 
-  const endpoints = createEndpoints(options);
-
   return {
-    slug: collectionSlug,
     labels: { singular: 'API Key', plural: 'API Keys' },
     timestamps: true,
     versions: false,
@@ -335,40 +292,44 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
     custom: { frogbot: { internal: true } },
     select: ({ select }) =>
       select && Object.values(select).includes(true) ? { ...select, owner: true } : undefined,
-    ...existing,
-    ...collection,
+    ...overrides,
+    slug: collectionSlug,
     access: {
       create: () => false,
       delete: () => false,
       read: ownKeys,
       update: ownKeys,
-      ...existing?.access,
-      ...collection?.access,
+      ...overrides.access,
     },
     admin: {
       icon: 'key-round',
       useAsTitle: 'name',
-      ...existing?.admin,
-      ...collection?.admin,
+      views: [
+        {
+          type: 'list',
+          defaultFields: [
+            'name',
+            'prefix',
+            ...(usageCollection ? ['totalCostUSD'] : []),
+            'mintedBy',
+            'lastUsedAt',
+            'expiresAt',
+            'revokedAt',
+            'actions',
+          ],
+        },
+      ],
+      ...overrides.admin,
       components: {
         CreateButton: managerComponent(collectionSlug),
-        ...existing?.admin?.components,
-        ...collection?.admin?.components,
+        ...overrides.admin?.components,
       },
-      views: createViews({
-        usageCollection,
-        views: collection?.admin?.views ?? existing?.admin?.views,
-      }),
     },
-    endpoints: [...endpoints, ...(existing?.endpoints ?? []), ...(collection?.endpoints ?? [])],
-    fields: mergeFields(fields, existing?.fields, collection?.fields),
+    endpoints: [...createEndpoints(options), ...(overrides.endpoints ?? [])],
     hooks: {
-      ...existing?.hooks,
-      ...collection?.hooks,
-      beforeValidate: [
-        keyScopeBeforeValidate,
-        ...(collection?.hooks?.beforeValidate ?? existing?.hooks?.beforeValidate ?? []),
-      ],
+      ...overrides.hooks,
+      beforeValidate: [keyScopeBeforeValidate, ...(overrides.hooks?.beforeValidate ?? [])],
     },
+    fields: overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns,
   };
 }

@@ -1,5 +1,5 @@
 import {
-  type CollectionConfig,
+  type CollectionOverrides,
   definePlugin,
   type FrogBotConfig,
   type FrogBotRequest,
@@ -29,18 +29,17 @@ export { apiKeyChallenge, apiKeyRefusal, isApiKeyStrategy } from './strategy.js'
 
 export type ApiKeysPluginOptions = {
   authCollection?: string;
-  collectionSlug?: string;
   tokenPrefix?: string;
   headerNames?: string[];
-  collection?: Partial<CollectionConfig>;
+  overrides?: CollectionOverrides;
   canRevokeAnyKey?: (req: FrogBotRequest) => boolean | Promise<boolean>;
 };
 
 /** `apiKeysPlugin` options with defaults filled, read by other plugins through `plugins['plugin-api-keys']`. */
 export type ApiKeysResolvedOptions = ApiKeysPluginOptions &
-  Required<
-    Pick<ApiKeysPluginOptions, 'authCollection' | 'collectionSlug' | 'headerNames' | 'tokenPrefix'>
-  >;
+  Required<Pick<ApiKeysPluginOptions, 'authCollection' | 'headerNames' | 'tokenPrefix'>> & {
+    collectionSlug: string;
+  };
 
 declare module 'frogbot' {
   interface RegisteredPlugins {
@@ -75,7 +74,10 @@ const apiKeys = definePlugin<ApiKeysResolvedOptions>({
       );
     }
 
-    const existing = config.collections.find((collection) => collection.slug === collectionSlug);
+    if (config.collections.some((collection) => collection.slug === collectionSlug)) {
+      throw new Error(`[plugin-api-keys] Collection slug '${collectionSlug}' already exists.`);
+    }
+
     const usageLog = config.ai
       ? (config.collections.find((item) => item.usageLog === true) ?? {
           slug: 'usage-logs',
@@ -90,8 +92,7 @@ const apiKeys = definePlugin<ApiKeysResolvedOptions>({
       tokenPrefix,
       usageCollection: usageLog?.slug,
       canRevokeAnyKey: options.canRevokeAnyKey,
-      collection: options.collection,
-      existing,
+      overrides: options.overrides ?? {},
     });
 
     const strategy = createApiKeyStrategy({
@@ -110,7 +111,6 @@ const apiKeys = definePlugin<ApiKeysResolvedOptions>({
 
     const collections = config.collections.map((item) => {
       let next = item;
-      if (item.slug === collectionSlug) next = collection;
       if (item.slug === authCollection) {
         const authConfig = typeof next.auth === 'object' ? next.auth : {};
 
@@ -133,7 +133,7 @@ const apiKeys = definePlugin<ApiKeysResolvedOptions>({
       ...config,
       collections: [
         ...collections,
-        ...(existing ? [] : [collection]),
+        collection,
         ...(usageLog && !config.collections.includes(usageLog)
           ? [{ ...usageLog, fields: [usageField] }]
           : []),
@@ -163,7 +163,7 @@ export function apiKeysPlugin(options: ApiKeysPluginOptions = {}): Plugin {
   return apiKeys({
     ...options,
     authCollection: options.authCollection ?? 'users',
-    collectionSlug: options.collectionSlug ?? 'api-keys',
+    collectionSlug: options.overrides?.slug ?? 'api-keys',
     headerNames: options.headerNames ?? ['x-api-key'],
     tokenPrefix: options.tokenPrefix ?? 'fb',
   });

@@ -1,14 +1,13 @@
-import type { CollectionConfig, Field } from 'frogbot';
+import type { CollectionConfig, CollectionOverrides, Field } from 'frogbot';
 
 import { readAccess } from './access.js';
 import { backfillEndpoint } from './backfill.js';
-import type { MentionsCollectionOverrides } from './types.js';
 
 export const defaultMentionsSlug = 'mentions';
 
 type CollectionOptions = {
   commentsSlug?: string;
-  overrides: MentionsCollectionOverrides;
+  overrides: CollectionOverrides;
   sources: string[];
   targets: string[];
 };

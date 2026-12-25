@@ -186,7 +186,7 @@ export default await buildTestConfig({
   collections: [Users, Members, Posts, Tickets, Secrets, StaffNotes, Articles],
   plugins: [
     rolesPlugin(),
-    apiKeysPlugin({ authCollection: usersSlug, collectionSlug: apiKeysSlug }),
+    apiKeysPlugin({ authCollection: usersSlug, overrides: { slug: apiKeysSlug } }),
     mcpPlugin({
       resourceMetadataURL,
       tools: [

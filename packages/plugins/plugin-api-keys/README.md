@@ -32,17 +32,17 @@ Build and start-only workflows must run `frogbot generate:importmap` after addin
 ```ts
 apiKeysPlugin({
   authCollection: 'accounts',
-  collectionSlug: 'credentials',
   tokenPrefix: 'acme',
   headerNames: ['x-service-key'],
-  collection: {
+  overrides: {
+    slug: 'credentials',
     admin: { group: 'Security' },
-    fields: [{ name: 'environment', type: 'text' }],
+    fields: ({ defaultFields }) => [...defaultFields, { name: 'environment', type: 'text' }],
   },
 });
 ```
 
-Collection overrides merge with the generated fields, access, endpoints, hooks, admin components, and transforms applied by other plugins. The manager uses the default admin components, and the token dialog ships a small stylesheet built on the admin theme variables.
+`overrides` changes the keys collection: `access` and `admin` merge over the defaults, and `fields` receives the default fields and returns the ones to use. The manager uses the default admin components, and the token dialog ships a small stylesheet built on the admin theme variables.
 
 The plugin has no role system of its own. Keys are owner-scoped. To layer roles on top, install `@frogbotai/plugin-roles` and pass `canRevokeAnyKey` and collection access:
 
@@ -55,7 +55,7 @@ apiKeysPlugin({
       (roles) => roles.includes('admin') || roles.includes('support'),
       () => false,
     ),
-  collection: {
+  overrides: {
     access: {
       read: allow('auditor', 'support', { role: 'member', own: 'owner' }),
       update: allow('support', { role: 'member', own: 'owner' }),

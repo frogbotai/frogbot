@@ -1,4 +1,4 @@
-import type { Access } from 'frogbot';
+import type { CollectionOverrides } from 'frogbot';
 import type { Retention } from 'frogbot/jobs';
 
 export type CaptureStorage = {
@@ -34,6 +34,5 @@ export type AICapturePluginOptions = {
   retention?: false | Retention;
   sampleRate?: number;
   maxBodyBytes?: number;
-  collectionSlug?: string;
-  access?: Access;
+  overrides?: CollectionOverrides;
 };

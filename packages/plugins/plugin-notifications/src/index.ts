@@ -9,7 +9,6 @@ import type { NotificationsConfig, NotificationsPluginOptions } from './types.js
 export { notificationsConfig, notify } from './notify.js';
 export type {
   NotificationDoc,
-  NotificationsCollectionOverrides,
   NotificationsConfig,
   NotificationsPluginOptions,
   Notify,

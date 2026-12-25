@@ -260,6 +260,7 @@ export type {
   Collection,
   CollectionAdminConfig,
   CollectionConfig,
+  CollectionOverrides,
   PanelComponentProps,
   RecordPanelComponents,
   RecordPanelConfig,

@@ -9,7 +9,6 @@ import type { AuditCollectionSelection, AuditLogPluginOptions } from './types.js
 export { computeChanges } from './diff.js';
 export { activityField };
 export type {
-  AuditCollectionOverrides,
   AuditCollectionSelection,
   AuditEntry,
   AuditEntryArgs,

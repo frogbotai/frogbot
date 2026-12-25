@@ -1,11 +1,10 @@
-import type { CollectionConfig, Field } from 'frogbot';
+import type { CollectionConfig, CollectionOverrides, Field } from 'frogbot';
 
 import { createAccess, ownAccess } from './access.js';
 import { defaultNotificationsSlug } from './shared.js';
-import type { NotificationsCollectionOverrides } from './types.js';
 
 type CollectionOptions = {
-  overrides: NotificationsCollectionOverrides;
+  overrides: CollectionOverrides;
   userSlug: string;
 };
 

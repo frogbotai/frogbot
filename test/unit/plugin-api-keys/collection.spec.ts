@@ -582,45 +582,41 @@ describe('API keys collection', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('merges an existing transformed collection and explicit overrides', async () => {
-    const config = makeConfig();
-
-    config.collections.push({
-      slug: 'api-keys',
-      fields: [{ name: 'tenant', type: 'text' }],
-      admin: {
-        views: [
-          {
-            type: 'list',
-            defaultFields: ['name', 'tenant'],
-            components: { beforeTable: ['./TenantControl.js'], afterTable: ['./Footer.js'] },
-          },
-        ],
+  it('applies overrides over the defaults', async () => {
+    const early = vi.fn();
+    const collection = await getCollection({
+      overrides: {
+        access: { read: () => true },
+        endpoints: [{ method: 'get', path: '/custom', handler: () => Response.json({}) }],
+        fields: ({ defaultFields }) => [...defaultFields, { name: 'metadata', type: 'json' }],
+        hooks: { beforeValidate: [early] },
       },
-      access: { read: () => true },
-      endpoints: [{ method: 'get', path: '/custom', handler: () => Response.json({}) }],
     });
 
-    const result = await apiKeysPlugin({
-      collection: { fields: [{ name: 'metadata', type: 'json' }] },
-    })(config);
-
-    const collection = result.collections.find((item) => item.slug === 'api-keys')!;
     const names = collection.fields.map((field) => ('name' in field ? field.name : null));
 
-    expect(names).toEqual(expect.arrayContaining(['tokenHash', 'tenant', 'metadata']));
-    expect(collection.endpoints?.map((endpoint) => endpoint.path)).toContain('/custom');
-    expect(collection.admin?.views).toEqual([
-      {
-        type: 'list',
-        defaultFields: ['name', 'tenant'],
-        components: {
-          beforeTable: ['./TenantControl.js'],
-          afterTable: ['./Footer.js'],
-        },
-      },
+    expect(names).toEqual(expect.arrayContaining(['tokenHash', 'metadata']));
+    expect(collection.endpoints?.map(({ path }) => path)).toEqual([
+      '/mint',
+      '/:id/revoke',
+      '/:id/minted-count',
+      '/:id/rotate',
+      '/custom',
     ]);
+    expect(collection.hooks?.beforeValidate).toHaveLength(2);
+    expect(collection.hooks?.beforeValidate?.at(-1)).toBe(early);
     expect(await collection.access?.read?.({ slug: 'test', req: request() })).toBe(true);
+    expect(await collection.access?.create?.({ slug: 'test', req: request() })).toBe(false);
+  });
+
+  it('rejects a slug the app already uses', () => {
+    const config = makeConfig();
+
+    config.collections.push({ slug: 'api-keys', fields: [] });
+
+    expect(() => apiKeysPlugin()(config)).toThrow(
+      "[plugin-api-keys] Collection slug 'api-keys' already exists.",
+    );
   });
 
   it('keeps explicit override views as written', async () => {
@@ -629,7 +625,7 @@ describe('API keys collection', () => {
       { type: 'list' as const, slug: 'all', components: { actions: ['./Other.js'] } },
     ];
 
-    const collection = await getCollection({ collection: { admin: { views } } });
+    const collection = await getCollection({ overrides: { admin: { views } } });
 
     expect(collection.admin?.views).toEqual(views);
     expect(collection.admin?.components?.CreateButton).toEqual(manager());
@@ -637,14 +633,14 @@ describe('API keys collection', () => {
 
   it("lets an override's own CreateButton win", async () => {
     const collection = await getCollection({
-      collection: { admin: { components: { CreateButton: './Mine.js' } } },
+      overrides: { admin: { components: { CreateButton: './Mine.js' } } },
     });
 
     expect(collection.admin?.components?.CreateButton).toBe('./Mine.js');
   });
 
   it('gives the manager a custom collection slug', async () => {
-    const config = await apiKeysPlugin({ collectionSlug: 'credentials' })(makeConfig());
+    const config = await apiKeysPlugin({ overrides: { slug: 'credentials' } })(makeConfig());
     const collection = config.collections.find((item) => item.slug === 'credentials')!;
 
     expect(collection.admin?.components?.CreateButton).toEqual(manager('credentials'));
@@ -657,19 +653,8 @@ describe('API keys collection', () => {
   });
 
   it('prefers an explicit collection icon over the default', async () => {
-    const collection = await getCollection({ collection: { admin: { icon: 'lock' } } });
+    const collection = await getCollection({ overrides: { admin: { icon: 'lock' } } });
 
     expect(collection.admin?.icon).toBe('lock');
-  });
-
-  it('keeps the icon of an existing API keys collection', async () => {
-    const config = makeConfig();
-
-    config.collections.push({ slug: 'api-keys', fields: [], admin: { icon: 'square-lock' } });
-
-    const result = await apiKeysPlugin()(config);
-    const collection = result.collections.find((item) => item.slug === 'api-keys')!;
-
-    expect(collection.admin?.icon).toBe('square-lock');
   });
 });

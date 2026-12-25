@@ -9,7 +9,6 @@ import { filesystemCaptureStorage } from './storage/filesystem.js';
 import type { AICapturePluginOptions, CaptureStorage } from './types.js';
 
 export { decodeCapture, encodeCapture } from './blob.js';
-export { createCapturesCollection } from './collection.js';
 export { filesystemCaptureStorage } from './storage/filesystem.js';
 export { exportTrainingData } from './training/exportTrainingData.js';
 export type {
@@ -20,7 +19,8 @@ export type {
 export type { AICapturePluginOptions, CaptureRecord, CaptureStorage } from './types.js';
 
 type CaptureResolvedOptions = AICapturePluginOptions &
-  Required<Pick<AICapturePluginOptions, 'collectionSlug' | 'maxBodyBytes' | 'sampleRate'>> & {
+  Required<Pick<AICapturePluginOptions, 'maxBodyBytes' | 'sampleRate'>> & {
+    collectionSlug: string;
     storage: CaptureStorage;
   };
 
@@ -86,7 +86,11 @@ const aiCapture = definePlugin<CaptureResolvedOptions>({
       },
       collections: [
         ...collections,
-        createCapturesCollection({ slug: collectionSlug, access: options.access, storage }),
+        createCapturesCollection({
+          slug: collectionSlug,
+          overrides: options.overrides ?? {},
+          storage,
+        }),
       ],
       jobs: { ...config.jobs, tasks: [...(config.jobs?.tasks ?? []), ...prune] },
       ai: {
@@ -122,7 +126,7 @@ export function aiCapturePlugin(options: AICapturePluginOptions = {}): Plugin {
 
   return aiCapture({
     ...options,
-    collectionSlug: options.collectionSlug ?? 'ai-captures',
+    collectionSlug: options.overrides?.slug ?? 'ai-captures',
     sampleRate,
     maxBodyBytes,
     storage: options.storage ?? filesystemCaptureStorage(options.storageRoot),

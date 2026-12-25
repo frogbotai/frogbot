@@ -1,4 +1,10 @@
-import { type CollectionConfig, type FieldHook, frogbotError } from 'frogbot';
+import {
+  type CollectionConfig,
+  type CollectionOverrides,
+  type Field,
+  type FieldHook,
+  frogbotError,
+} from 'frogbot';
 import { isId } from 'frogbot/internal';
 import { Forbidden } from 'payload';
 
@@ -46,20 +52,100 @@ const readStatus: FieldHook = async ({ originalDoc, req, siblingData }) => {
   return linkStatus(row as FormLinkDocument);
 };
 
+function defaultFields(targets: string[]): Field[] {
+  return [
+    { name: 'label', type: 'text', access: fixed },
+    {
+      name: 'form',
+      type: 'relationship',
+      relationTo: FORMS_SLUG,
+      required: true,
+      access: fixed,
+    },
+    {
+      name: 'collection',
+      type: 'select',
+      options: targets,
+      required: true,
+      access: fixed,
+    },
+    {
+      name: 'recordId',
+      type: 'text',
+      required: true,
+      index: true,
+      access: fixed,
+    },
+    {
+      name: 'tokenHash',
+      type: 'text',
+      required: true,
+      unique: true,
+      index: true,
+      hidden: true,
+      access: fixed,
+    },
+    {
+      name: 'status',
+      type: 'text',
+      virtual: true,
+      admin: { readOnly: true },
+      hooks: { afterRead: [readStatus] },
+    },
+    {
+      name: 'expiresAt',
+      type: 'date',
+      required: true,
+      access: fixed,
+      admin: { date: { pickerAppearance: 'dayAndTime' } },
+    },
+    {
+      name: 'maxSubmissions',
+      type: 'number',
+      min: 1,
+      access: fixed,
+      admin: { description: 'Empty: the link works until it expires.' },
+    },
+    {
+      name: 'submissions',
+      type: 'number',
+      defaultValue: 0,
+      access: fixed,
+    },
+    {
+      name: 'lastSubmittedAt',
+      type: 'date',
+      access: fixed,
+      admin: { date: { pickerAppearance: 'dayAndTime' } },
+    },
+    {
+      name: 'revokedAt',
+      type: 'date',
+      admin: {
+        position: 'sidebar',
+        date: { pickerAppearance: 'dayAndTime' },
+      },
+      hooks: { beforeChange: [({ previousValue, value }) => previousValue ?? value] },
+    },
+  ];
+}
+
 export function createFormLinksCollection({
   targets,
-  access,
+  overrides: { fields: overrideFields, ...overrides },
 }: {
   targets: string[];
-  access?: CollectionConfig['access'];
+  overrides: Omit<CollectionOverrides, 'slug'>;
 }): CollectionConfig {
   const manage = linksAccess(targets);
+  const builtIns = defaultFields(targets);
 
   return {
-    slug: FORM_LINKS_SLUG,
     labels: { singular: 'Edit link', plural: 'Edit links' },
     disableDuplicate: true,
     versions: false,
+    ...overrides,
+    slug: FORM_LINKS_SLUG,
     admin: {
       icon: 'link-square',
       useAsTitle: 'label',
@@ -72,12 +158,13 @@ export function createFormLinksCollection({
           components: { menuItems: ['@frogbotai/plugin-forms/client#RevokeLinksMenuItem'] },
         },
       ],
+      ...overrides.admin,
     },
     access: {
       read: manage,
       update: manage,
       delete: manage,
-      ...access,
+      ...overrides.access,
       create: never,
     },
     endpoints: [
@@ -102,88 +189,17 @@ export function createFormLinksCollection({
           return Response.json(link, { status: 201 });
         },
       },
+      ...(overrides.endpoints ?? []),
     ],
     hooks: {
+      ...overrides.hooks,
       beforeChange: [
         ({ operation, req }) => {
           if (operation === 'create' && !isLinkCreate(req)) throw new Forbidden(req.t);
         },
+        ...(overrides.hooks?.beforeChange ?? []),
       ],
     },
-    fields: [
-      { name: 'label', type: 'text', access: fixed },
-      {
-        name: 'form',
-        type: 'relationship',
-        relationTo: FORMS_SLUG,
-        required: true,
-        access: fixed,
-      },
-      {
-        name: 'collection',
-        type: 'select',
-        options: targets,
-        required: true,
-        access: fixed,
-      },
-      {
-        name: 'recordId',
-        type: 'text',
-        required: true,
-        index: true,
-        access: fixed,
-      },
-      {
-        name: 'tokenHash',
-        type: 'text',
-        required: true,
-        unique: true,
-        index: true,
-        hidden: true,
-        access: fixed,
-      },
-      {
-        name: 'status',
-        type: 'text',
-        virtual: true,
-        admin: { readOnly: true },
-        hooks: { afterRead: [readStatus] },
-      },
-      {
-        name: 'expiresAt',
-        type: 'date',
-        required: true,
-        access: fixed,
-        admin: { date: { pickerAppearance: 'dayAndTime' } },
-      },
-      {
-        name: 'maxSubmissions',
-        type: 'number',
-        min: 1,
-        access: fixed,
-        admin: { description: 'Empty: the link works until it expires.' },
-      },
-      {
-        name: 'submissions',
-        type: 'number',
-        defaultValue: 0,
-        access: fixed,
-      },
-      {
-        name: 'lastSubmittedAt',
-        type: 'date',
-        access: fixed,
-        admin: { date: { pickerAppearance: 'dayAndTime' } },
-      },
-      {
-        name: 'revokedAt',
-        type: 'date',
-        admin: {
-          position: 'sidebar',
-          date: { pickerAppearance: 'dayAndTime' },
-        },
-        hooks: { beforeChange: [({ previousValue, value }) => previousValue ?? value] },
-      },
-    ],
+    fields: overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns,
   };
 }

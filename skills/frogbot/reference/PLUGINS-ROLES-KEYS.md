@@ -49,10 +49,10 @@ Helpers exported by the package are `allow`, `getRoles`, `hasRole`, `isLoggedIn`
 ```ts
 apiKeysPlugin({
   authCollection: 'accounts',
-  collectionSlug: 'credentials',
   tokenPrefix: 'acme',
   headerNames: ['x-service-key'],
-  collection: {
+  overrides: {
+    slug: 'credentials',
     admin: { group: 'Security' },
   },
 });
@@ -61,11 +61,11 @@ apiKeysPlugin({
 | Option           | Default         |
 | ---------------- | --------------- |
 | `authCollection` | `users`         |
-| `collectionSlug` | `api-keys`      |
+| `overrides.slug` | `api-keys`      |
 | `tokenPrefix`    | `fb`            |
 | `headerNames`    | `['x-api-key']` |
 
-`collection` supplies collection overrides. `canRevokeAnyKey(req)` may authorize revoking another owner's key; rotating always stays with the owner. It widens only a signed-in session's reach. A request made with a key still reaches only that key and the keys it minted.
+`overrides` changes the keys collection: `access` and `admin` merge over the defaults, and `fields: ({ defaultFields }) => [...]` returns the fields to use. `canRevokeAnyKey(req)` may authorize revoking another owner's key; rotating always stays with the owner. It widens only a signed-in session's reach. A request made with a key still reaches only that key and the keys it minted.
 
 Authenticate with `Authorization: Bearer <token>` or an accepted API-key header. A successful request authenticates as the owning user. Plaintext is returned only when a key is minted or rotated; storage contains a SHA-256 hash and display prefix. Unknown, malformed, or revoked keys do not authenticate.
 

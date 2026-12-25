@@ -1,28 +1,71 @@
-import type { Access, CollectionConfig } from 'frogbot';
+import type {
+  CollectionBeforeDeleteHook,
+  CollectionConfig,
+  CollectionOverrides,
+  Field,
+} from 'frogbot';
 
 import type { CaptureStorage } from './types.js';
 
-type CapturesCollectionProps = {
+type CollectionOptions = {
   slug: string;
+  overrides: CollectionOverrides;
   storage: CaptureStorage;
-  access?: Access;
 };
+
+const immutable = () => false;
+
+function defaultFields(): Field[] {
+  return [
+    { name: 'captureId', type: 'text', required: true, unique: true, index: true },
+    { name: 'requestId', type: 'text', required: true, index: true },
+    { name: 'user', type: 'text', index: true },
+    { name: 'apiKey', type: 'text', index: true },
+    { name: 'operation', type: 'text', required: true, index: true },
+    { name: 'model', type: 'text', required: true, index: true },
+    { name: 'blobKey', type: 'text', required: true, unique: true },
+    { name: 'sizeBytes', type: 'number', required: true },
+    {
+      name: 'status',
+      type: 'select',
+      required: true,
+      options: ['success', 'error'],
+      index: true,
+    },
+    { name: 'requestedAt', type: 'date', required: true, index: true },
+    { name: 'completedAt', type: 'date', required: true },
+  ];
+}
 
 export function createCapturesCollection({
   slug,
+  overrides: { fields: overrideFields, ...overrides },
   storage,
-  access,
-}: CapturesCollectionProps): CollectionConfig {
-  const immutable = () => false;
+}: CollectionOptions): CollectionConfig {
+  const builtIns = defaultFields();
+
+  const deleteBlob: CollectionBeforeDeleteHook = async ({ id, req }) => {
+    const { blobKey } = await req.frogbot.findByID({
+      collection: slug,
+      id,
+      select: { blobKey: true },
+      depth: 0,
+      overrideAccess: true,
+      req,
+    });
+
+    await storage.delete(blobKey as string);
+  };
 
   return {
-    slug,
     versions: false,
     authorship: false,
     custom: { frogbot: { internal: true } },
     labels: { singular: 'AI Capture', plural: 'AI Captures' },
     timestamps: false,
-    access: { create: immutable, update: immutable, delete: immutable, read: access },
+    ...overrides,
+    slug,
+    access: { create: immutable, update: immutable, delete: immutable, ...overrides.access },
     admin: {
       icon: 'database',
       useAsTitle: 'captureId',
@@ -32,41 +75,12 @@ export function createCapturesCollection({
           defaultFields: ['requestId', 'operation', 'model', 'status', 'requestedAt'],
         },
       ],
+      ...overrides.admin,
     },
     hooks: {
-      beforeDelete: [
-        async ({ id, req }) => {
-          const { blobKey } = await req.frogbot.findByID({
-            collection: slug,
-            id,
-            select: { blobKey: true },
-            depth: 0,
-            overrideAccess: true,
-            req,
-          });
-
-          await storage.delete(blobKey as string);
-        },
-      ],
+      ...overrides.hooks,
+      beforeDelete: [...(overrides.hooks?.beforeDelete ?? []), deleteBlob],
     },
-    fields: [
-      { name: 'captureId', type: 'text', required: true, unique: true, index: true },
-      { name: 'requestId', type: 'text', required: true, index: true },
-      { name: 'user', type: 'text', index: true },
-      { name: 'apiKey', type: 'text', index: true },
-      { name: 'operation', type: 'text', required: true, index: true },
-      { name: 'model', type: 'text', required: true, index: true },
-      { name: 'blobKey', type: 'text', required: true, unique: true },
-      { name: 'sizeBytes', type: 'number', required: true },
-      {
-        name: 'status',
-        type: 'select',
-        required: true,
-        options: ['success', 'error'],
-        index: true,
-      },
-      { name: 'requestedAt', type: 'date', required: true, index: true },
-      { name: 'completedAt', type: 'date', required: true },
-    ],
+    fields: overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns,
   };
 }

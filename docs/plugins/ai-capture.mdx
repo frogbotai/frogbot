@@ -49,13 +49,13 @@ When the API keys plugin is also listed, in any order, capture adds `capture` an
 
 Incoming HTTP headers are never persisted. Set `maxBodyBytes` to reject captures whose serialized request, response, or error envelope exceeds the limit. The default is 10 MiB.
 
-The first release does not scrub fields inside messages, tools, responses, or errors. Treat the blob store as sensitive data and control access separately from ordinary admin access. Pass `access` to control who can read index rows.
+The first release does not scrub fields inside messages, tools, responses, or errors. Treat the blob store as sensitive data and control access separately from ordinary admin access. Set `overrides.access.read` to control who can read index rows.
 
 Capture writes run out of band. A storage or index failure is logged but does not fail the AI request. Because the blob and index are separate writes, an interrupted write can leave an unindexed blob. Content is never written to the primary database.
 
 ## Retention
 
-Set `retention: { days, cron? }` to register the pruning task `frogbot-prune-<collectionSlug>`. If you omit `retention`, captures are retained until you delete them.
+Set `retention: { days, cron? }` to register the pruning task `frogbot-prune-<slug>`. If you omit `retention`, captures are retained until you delete them.
 
 - **Schedule.** The task runs at midnight daily unless you set `cron`, on the `frogbot` queue, so FrogBot's runner prunes without extra setup.
 - **Each run** deletes captures whose `requestedAt` is older than `days`, 100 at a time, and fails the job if any capture can't be deleted.
@@ -91,5 +91,4 @@ Each line is one decompressed capture record, in `requestedAt` order. Every flag
 | `retention` | `false \| { days: number; cron?: string }` | `false` | Schedules deletion of captures older than `days` on the `frogbot` queue. `days` must be a positive integer; unset retains captures indefinitely. |
 | `sampleRate` | `number` | `1` | Fraction of enabled requests to capture, from `0` to `1`. |
 | `maxBodyBytes` | `number` | `10485760` | Maximum serialized size of the request, response, or error envelope. Larger captures are skipped and logged. Must be a positive integer. |
-| `collectionSlug` | `string` | `'ai-captures'` | Slug for the content-free index collection. |
-| `access` | `Access` | Authenticated users | Read access for index rows. Index rows can't be created, updated, or deleted through the API. |
+| `overrides` | `CollectionOverrides` | None | Changes the content-free index collection: `slug` (default `'ai-captures'`), `access` (authenticated users read; nobody creates, updates or deletes rows through the API), `admin`, `hooks`, `fields` and any other collection key. |

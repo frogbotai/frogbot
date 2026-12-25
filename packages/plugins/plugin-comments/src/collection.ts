@@ -5,20 +5,21 @@ import {
   type CollectionBeforeChangeHook,
   type CollectionBeforeValidateHook,
   type CollectionConfig,
+  type CollectionOverrides,
   type Field,
 } from 'frogbot';
 
 import { authorAccess, createAccess, readAccess } from './access.js';
 import { mentionChanges, notifyMentions } from './mentions.js';
 import { hasContent } from './shared.js';
-import type { CommentsCollectionOverrides, CommentsEditor } from './types.js';
+import type { CommentsEditor } from './types.js';
 
 export const defaultCommentsSlug = 'comments';
 
 type CollectionOptions = {
   bodies: Record<string, string>;
   editors: Map<string, CommentsEditor>;
-  overrides: CommentsCollectionOverrides;
+  overrides: CollectionOverrides;
   userSlug: string;
 };
 

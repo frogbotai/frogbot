@@ -96,7 +96,7 @@ describe('aiPolicyPlugin key limits', () => {
     ['after', (keys: Plugin, policy: Plugin) => [keys, policy]],
   ])('adds limit fields to API keys when listed %s the API keys plugin', async (_name, list) => {
     const built = await buildConfig(
-      base(list(apiKeysPlugin({ collectionSlug: 'credentials' }), aiPolicyPlugin())),
+      base(list(apiKeysPlugin({ overrides: { slug: 'credentials' } }), aiPolicyPlugin())),
     );
 
     const { collections } = await built._internal.payloadConfig;

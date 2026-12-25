@@ -1,10 +1,14 @@
-import { type Access, type CollectionConfig, type Field, flattenTopLevelFields } from 'frogbot';
-
-import type { AuditCollectionOverrides } from './types.js';
+import {
+  type Access,
+  type CollectionConfig,
+  type CollectionOverrides,
+  type Field,
+  flattenTopLevelFields,
+} from 'frogbot';
 
 type CollectionOptions = {
   ipAddress: boolean;
-  overrides: AuditCollectionOverrides;
+  overrides: CollectionOverrides;
   userSlug: string;
 };
 

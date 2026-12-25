@@ -21,7 +21,6 @@ export { type CommentFeatures, commentFeatures } from './editors.js';
 export { commentsField, type CommentsFieldOptions } from './fields/comments.js';
 export type {
   CommentsCollectionOptions,
-  CommentsCollectionOverrides,
   CommentsConfig,
   CommentsEditor,
   CommentsPluginOptions,

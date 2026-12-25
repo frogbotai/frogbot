@@ -105,6 +105,7 @@ describe('capture index', () => {
   it('contains metadata only and is immutable through collection access', () => {
     const collection = createCapturesCollection({
       slug: 'captures',
+      overrides: { access: { read: () => true } },
       storage: {} as CaptureStorage,
     });
 
@@ -117,6 +118,28 @@ describe('capture index', () => {
     expect(collection.access?.create?.({} as never)).toBe(false);
     expect(collection.access?.update?.({} as never)).toBe(false);
     expect(collection.access?.delete?.({} as never)).toBe(false);
+    expect(collection.access?.read?.({} as never)).toBe(true);
+  });
+
+  it("runs an override's beforeDelete before it deletes the stored file", async () => {
+    const storage = { delete: vi.fn() } as unknown as CaptureStorage;
+    const refuse = () => {
+      throw new Error('On legal hold.');
+    };
+
+    const { hooks } = createCapturesCollection({
+      slug: 'captures',
+      overrides: { hooks: { beforeDelete: [refuse] } },
+      storage,
+    });
+
+    await expect(
+      (async () => {
+        for (const hook of hooks?.beforeDelete ?? []) await hook({} as never);
+      })(),
+    ).rejects.toThrow('On legal hold.');
+
+    expect(storage.delete).not.toHaveBeenCalled();
   });
 });
 
@@ -408,7 +431,7 @@ describe('capture plugin', () => {
       collections: [{ slug: 'users', auth: true, fields: [] }],
       ai: { providers: { openai: { apiKey: 'test' } } },
       plugins: list(
-        apiKeysPlugin({ collectionSlug: 'credentials' }),
+        apiKeysPlugin({ overrides: { slug: 'credentials' } }),
         aiCapturePlugin({ storage: {} as CaptureStorage }),
       ),
     });
@@ -459,10 +482,10 @@ describe('capture retention', () => {
     ]);
   });
 
-  it('follows a custom collectionSlug', async () => {
+  it('follows a custom slug', async () => {
     const config = await aiCapturePlugin({
       storage: {} as CaptureStorage,
-      collectionSlug: 'captures',
+      overrides: { slug: 'captures' },
       retention: { days: 30 },
     })({ secret: 'secret', db: {} as never, collections: [], ai: { providers: {} } });
 

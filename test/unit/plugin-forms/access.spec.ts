@@ -10,6 +10,7 @@ import {
   wrapLinkAccess,
 } from '../../../packages/plugins/plugin-forms/src/access.js';
 import { formsPlugin } from '../../../packages/plugins/plugin-forms/src/index.js';
+import { RUNTIME_KEY } from '../../../packages/plugins/plugin-forms/src/lookup.js';
 import type { FormDocument } from '../../../packages/plugins/plugin-forms/src/types.js';
 
 const form = { id: 1, title: 'Contact', slug: 'contact', collection: 'leads' } as FormDocument;
@@ -142,7 +143,7 @@ describe('formsPlugin', () => {
   it('defaults forms access to public reads and signed-in writes, and merges overrides', async () => {
     const result = await formsPlugin({
       collections: ['leads'],
-      access: { read: ({ req }) => Boolean(req.user) },
+      formOverrides: { access: { read: ({ req }) => Boolean(req.user) } },
     })(config([leads]));
 
     const access = result.collections.find(({ slug }) => slug === 'forms')?.access;
@@ -156,6 +157,26 @@ describe('formsPlugin', () => {
     ).collections.find(({ slug }) => slug === 'forms')?.access;
 
     expect(await defaults?.read?.(args(request()))).toBe(true);
+  });
+
+  it('never lets an override create links or drop what forms run on', async () => {
+    const result = await formsPlugin({
+      collections: ['leads'],
+      formOverrides: { custom: { team: 'growth' }, admin: { group: 'Marketing' } },
+      formLinkOverrides: {
+        access: { create: () => true, read: () => false },
+        fields: ({ defaultFields }) => [...defaultFields, { name: 'note', type: 'text' }],
+      },
+    })(config([leads]));
+
+    const forms = result.collections.find(({ slug }) => slug === 'forms');
+    const links = result.collections.find(({ slug }) => slug === 'form-links');
+
+    expect(forms?.custom).toEqual({ team: 'growth', [RUNTIME_KEY]: expect.anything() });
+    expect(forms?.admin).toMatchObject({ group: 'Marketing', useAsTitle: 'title' });
+    expect(await links?.access?.create?.(args(request({}, { id: 1 })))).toBe(false);
+    expect(await links?.access?.read?.(args(request({}, { id: 1 })))).toBe(false);
+    expect(links?.fields.at(-1)).toEqual({ name: 'note', type: 'text' });
   });
 
   it('fails for unknown or missing collections and a taken forms slug', () => {

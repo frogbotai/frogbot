@@ -126,4 +126,4 @@ Change them with `overrides.access`.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `bell` | `boolean` | `true` | Adds the bell to the admin header. Set `false` to place your own. |
-| `overrides` | `Partial<CollectionConfig>` with `fields?: ({ defaultFields }) => Field[]` | None | Changes the notifications collection: `slug` (default `'notifications'`), `access`, `admin`, `hooks`, `fields` and any other collection key. |
+| `overrides` | `CollectionOverrides` | None | Changes the notifications collection: `slug` (default `'notifications'`), `access`, `admin`, `hooks`, `fields` and any other collection key. |

@@ -56,9 +56,9 @@ export default await buildTestConfig({
   plugins: [
     apiKeysPlugin({
       authCollection: 'accounts',
-      collectionSlug: 'credentials',
+      overrides: { slug: 'credentials' },
       tokenPrefix: 'attr',
     }),
-    aiCapturePlugin({ enabled: true, collectionSlug: 'captures', storage: captureStorage }),
+    aiCapturePlugin({ enabled: true, overrides: { slug: 'captures' }, storage: captureStorage }),
   ],
 });

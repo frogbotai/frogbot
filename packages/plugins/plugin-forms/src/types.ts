@@ -1,5 +1,5 @@
 import type { FormRuleMatch, FormRuleOperator } from '@frogbotai/ui/forms';
-import type { CollectionAccess, CollectionSlug, FrogBotRequest } from 'frogbot';
+import type { CollectionOverrides, CollectionSlug, FrogBotRequest } from 'frogbot';
 
 export type {
   FormConfirmation,
@@ -19,8 +19,13 @@ export type {
 export type FormsPluginOptions<S extends CollectionSlug = CollectionSlug> = {
   /** Collections that forms may create records in. Others are left untouched. */
   collections: S[];
-  /** Access for the `forms` collection, merged over the defaults: anyone reads, signed-in users write. */
-  access?: CollectionAccess;
+  /** Changes to the `forms` collection. By default anyone reads it and signed-in users write it. */
+  formOverrides?: Omit<CollectionOverrides, 'slug'>;
+  /**
+   * Changes to the `form-links` collection. By default people who can update a record read, revoke
+   * and delete its links. Links are only made by `createFormLink`, whatever `access.create` says.
+   */
+  formLinkOverrides?: Omit<CollectionOverrides, 'slug'>;
   /** Cloudflare Turnstile keys. When set, every submit needs a token that Cloudflare accepts. */
   turnstile?: FormsTurnstileOptions;
   /**
@@ -37,7 +42,7 @@ export type FormsPluginOptions<S extends CollectionSlug = CollectionSlug> = {
    * @default false
    */
   trustProxy?: boolean;
-  /** Edit links: how long they last, and who manages them. */
+  /** Edit links: how long they last. */
   links?: FormsLinksOptions;
   /**
    * Count views, starts and completions per form per day in a `form-stats` collection that
@@ -75,11 +80,6 @@ export type FormsLinksOptions = {
    * @default '30d'
    */
   maxExpiry?: FormLinkDuration;
-  /**
-   * Access for the `form-links` collection, merged over the default: people who can update a
-   * record read, revoke and delete its links. Links are only made by `createFormLink`.
-   */
-  access?: Pick<CollectionAccess, 'delete' | 'read' | 'update'>;
 };
 
 export type FormsTurnstileOptions = {

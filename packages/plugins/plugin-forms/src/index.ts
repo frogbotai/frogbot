@@ -184,7 +184,7 @@ export const formsPlugin = definePlugin<FormsPluginOptions>({
         ...collections,
         createFormsCollection({
           runtime,
-          access: options.access,
+          overrides: options.formOverrides ?? {},
           previewUrl: formatAdminURL({ adminRoute, path: PREVIEW_PATH }),
           embed: createEmbedEndpoints({
             runtime,
@@ -192,7 +192,10 @@ export const formsPlugin = definePlugin<FormsPluginOptions>({
             base: `${apiRoute}/${FORMS_SLUG}`,
           }),
         }),
-        createFormLinksCollection({ targets: [...allowed], access: options.links?.access }),
+        createFormLinksCollection({
+          targets: [...allowed],
+          overrides: options.formLinkOverrides ?? {},
+        }),
         ...(runtime.analytics ? [createFormStatsCollection()] : []),
       ],
       admin: {

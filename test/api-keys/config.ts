@@ -66,10 +66,12 @@ export default await buildTestConfig({
     rolesPlugin(),
     apiKeysPlugin({
       authCollection: 'accounts',
-      collectionSlug: 'credentials',
       tokenPrefix: 'test',
       headerNames: ['x-service-key'],
-      collection: { fields: [{ name: 'environment', type: 'text' }] },
+      overrides: {
+        slug: 'credentials',
+        fields: ({ defaultFields }) => [...defaultFields, { name: 'environment', type: 'text' }],
+      },
     }),
     addTenant,
   ],

@@ -186,7 +186,7 @@ The task `frogbot-prune-<slug>` is named after the audit collection's slug.
 | --- | --- | --- | --- |
 | `collections` | `string[] \| { include?: string[]; exclude?: string[] }` | All collections | Selects audited collections. |
 | `operations` | `('create' \| 'update' \| 'delete')[]` | All operations | Selects audited operations. |
-| `overrides` | `Partial<CollectionConfig>` with `fields?: ({ defaultFields }) => Field[]` | None | Changes the audit collection: `slug` (default `'audit-logs'`), `access` (read defaults to authenticated users), `admin`, `fields` and any other collection key. |
+| `overrides` | `CollectionOverrides` | None | Changes the audit collection: `slug` (default `'audit-logs'`), `access` (read defaults to authenticated users), `admin`, `fields` and any other collection key. |
 | `entry` | `({ entry, collection, operation, doc, previousDoc, req }) => entry \| false` | None | Returns the entry to save, or `false` to skip it. May be async. |
 | `ipAddress` | `boolean` | `false` | Records user agent and trusted forwarded IP metadata. |
 | `trustProxy` | `boolean` | `false` | Trusts forwarded IP headers when IP capture is enabled. |
