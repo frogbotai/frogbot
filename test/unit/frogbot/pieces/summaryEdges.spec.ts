@@ -7,6 +7,11 @@ vi.mock(
   () => import('../../../../packages/pieces/piece-google/src/index.js'),
 );
 
+vi.mock(
+  '@frogbotai/piece-http',
+  () => import('../../../../packages/pieces/piece-http/src/index.js'),
+);
+
 import { bare, host, quoted, times } from '../../../../packages/frogbot/src/exports/pieces.js';
 import { pieceFactoryDefinition } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import type { PieceActionDefinition } from '../../../../packages/frogbot/src/pieces/types.js';
