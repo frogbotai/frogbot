@@ -12,7 +12,8 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { generateEnv, readJSON, ROOT } from './lib/workspace.mjs';
+import { changedFiles } from './lib/git.mjs';
+import { generateEnv, PLAIN_ENV, readJSON, ROOT } from './lib/workspace.mjs';
 
 export const MAX_LINES = 40;
 
@@ -41,8 +42,6 @@ const FULL_ONLY = '// check: full-only';
 const HEAVY = '// check: heavy';
 
 const MARKER_LINES = 5;
-
-const ENV = { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' };
 
 const USAGE = 'usage: pnpm check [--full] | pnpm check <name> [args]';
 
@@ -273,7 +272,7 @@ function sh(log, command, args) {
   const result = spawnSync(command, args, {
     cwd: ROOT,
     encoding: 'utf8',
-    env: ENV,
+    env: PLAIN_ENV,
     maxBuffer: 64 * 1024 * 1024,
   });
 
@@ -284,7 +283,7 @@ function sh(log, command, args) {
   return { code: result.status, stdout: result.stdout ?? '' };
 }
 
-function run(log, command, args, { cwd = ROOT, env = ENV } = {}) {
+function run(log, command, args, { cwd = ROOT, env = PLAIN_ENV } = {}) {
   const started = performance.now();
 
   return new Promise((resolve) => {
@@ -390,15 +389,6 @@ export function eslintResult(result) {
   };
 }
 
-function changedFiles(log) {
-  const base = sh(log, 'git', ['merge-base', 'main', 'HEAD']);
-  const ref = base.code === 0 ? base.stdout.trim() : 'HEAD';
-  const diff = sh(log, 'git', ['diff', '--name-only', ref]);
-  const untracked = sh(log, 'git', ['ls-files', '--others', '--exclude-standard']);
-
-  return [...lines(diff.stdout), ...lines(untracked.stdout)];
-}
-
 export function workspacePackages(log) {
   const listed = sh(log, 'pnpm', ['ls', '-r', '--depth', '-1', '--json']);
 
@@ -467,7 +457,10 @@ async function build(log, { packages, changed }) {
 export async function buildStale(log) {
   const packages = workspacePackages(log);
 
-  return build(log, { packages, changed: changedPackages({ files: changedFiles(log), packages }) });
+  return build(log, {
+    packages,
+    changed: changedPackages({ files: changedFiles(ROOT), packages }),
+  });
 }
 
 export async function importMaps(log) {
@@ -571,7 +564,7 @@ export async function runChecks({ checks, heavy, run }) {
 
 async function runAll(log, { checks, full }) {
   const packages = workspacePackages(log);
-  const changed = changedPackages({ files: changedFiles(log), packages });
+  const changed = changedPackages({ files: changedFiles(ROOT), packages });
   const [built, ...stages] = await Promise.all([
     build(log, { packages, changed }),
     prettier(log),

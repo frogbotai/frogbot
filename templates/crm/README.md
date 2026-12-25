@@ -71,19 +71,19 @@ trash, `frogbot dev` adds the column by itself; a production PostgreSQL or SQLit
 
 ## Sample data
 
-In development, the dashboard shows a **Load sample data** panel. Its button calls
+While the CRM is empty, the dashboard shows a **Load sample data** panel. Its button calls
 `POST /api/seed`, which adds eight fictional companies with logos, their contacts and deals, a
 week of activities around today, and a few tasks. Everything is assigned to you.
 
-- It only adds records, and only while companies, contacts, deals, activities and tasks are all
-  empty. Otherwise it answers `409` and changes nothing.
+- It only adds. Once companies, contacts, deals, activities or tasks has a record, even in the
+  trash, the panel hides and the endpoint answers `409`.
 - It creates no login and never deletes anything.
-- With `NODE_ENV=production`, as in `npm run start` and the Dockerfile, the panel renders nothing
-  and the endpoint answers `404`.
+- It works on a deployed app too.
 
 To remove the sample data, delete its records in the admin panel. To remove the feature, delete
-`src/seed/` and `src/components/SeedPanel.tsx`, then remove `seedEndpoint()` and the `SeedPanel`
-entry from `src/frogbot.config.ts` and run `npm run generate:importmap`.
+`src/seed/`, `src/components/SeedPanel.tsx` and `src/components/SeedButton.tsx`, then remove
+`seedEndpoint()` and the `SeedPanel` entry from `src/frogbot.config.ts` and run
+`npm run generate:importmap`.
 
 ## Roles
 
@@ -133,7 +133,8 @@ which fields changed. Admins and managers can read it; nobody can edit it.
 | `src/roles.ts`                      | The roles and who can do what                                    |
 | `src/importExport.ts`               | Which collections import and export, and who deletes a run       |
 | `src/seed/`                         | The sample data, its logos and the `POST /api/seed` endpoint     |
-| `src/components/SeedPanel.tsx`      | The dashboard panel with the sample data button                  |
+| `src/components/SeedPanel.tsx`      | The dashboard panel, shown while the CRM is empty                |
+| `src/components/SeedButton.tsx`     | The panel's sample data button                                   |
 | `src/components/PipelineHeader.tsx` | The deals board's column header, with the stage's total amount   |
 | `src/app/(frogbot)/`                | Admin panel + API routes (owned by FrogBot, safe to leave alone) |
 | `src/app/(frogbot)/api/health/`     | Health check, `GET /api/health`, for hosting                     |

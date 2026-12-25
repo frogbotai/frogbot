@@ -70,10 +70,8 @@ const replacesModules = globSync('test/unit/**/*.spec.ts').filter((file) =>
 const createFirstUser = /@payloadcms\/ui\/dist\/views\/CreateFirstUser\//;
 
 export default defineConfig({
-  plugins: [packageTestResolver()],
   test: {
     watch: false,
-    retry: process.env.CI ? 2 : 0,
     projects: [
       {
         plugins: [workspaceSource(), packageTestResolver()],
@@ -85,7 +83,6 @@ export default defineConfig({
             '**/dist/**',
             '**/.next/**',
             '**/*.legacy/**',
-            'test/unit/gateway/**',
             ...replacesModules,
           ],
           environment: 'node',
@@ -140,17 +137,6 @@ export default defineConfig({
           fileParallelism: false,
           hookTimeout: 240000,
           testTimeout: 120000,
-        },
-      },
-      {
-        plugins: [workspaceSource(), packageTestResolver()],
-        test: {
-          name: 'gateway-unit',
-          include: ['test/unit/gateway/**/*.spec.ts'],
-          exclude: ['**/node_modules/**', '**/dist/**', '**/*.legacy/**', ...replacesModules],
-          environment: 'node',
-          isolate: false,
-          setupFiles: ['./test/unit/setup.ts'],
         },
       },
       {

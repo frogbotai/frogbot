@@ -7,8 +7,6 @@ import { ROOT } from './lib/workspace.mjs';
 
 export const LOCKFILE = 'pnpm-lock.yaml';
 
-export const ALLOWED = [];
-
 const IMPORTER = /^ {2}(\S.*):$/;
 
 const DEPENDENCY = /^ {6}(\S.*):$/;
@@ -56,20 +54,14 @@ function baseVersion(version) {
   return version.replace(/\(.*$/, '');
 }
 
-function allowed(name, importer, allow) {
-  return allow.some((entry) => entry.name === name && entry.importer === importer);
-}
-
-export function peerVariants({ lockfile, allow = ALLOWED }) {
+export function peerVariants({ lockfile }) {
   const problems = [];
 
   for (const [name, versions] of Object.entries(importerVersions(lockfile))) {
     const byBase = {};
 
     for (const [version, importers] of Object.entries(versions)) {
-      const kept = importers.filter((importer) => !allowed(name, importer, allow));
-
-      if (kept.length > 0) (byBase[baseVersion(version)] ??= []).push({ version, importers: kept });
+      (byBase[baseVersion(version)] ??= []).push({ version, importers });
     }
 
     for (const [version, variants] of Object.entries(byBase)) {
@@ -80,25 +72,11 @@ export function peerVariants({ lockfile, allow = ALLOWED }) {
   return problems.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function unusedAllowances({ lockfile, allow = ALLOWED }) {
-  const problems = peerVariants({ lockfile, allow: [] });
-
-  return allow.filter(
-    ({ name, importer }) =>
-      !problems.some(
-        (problem) =>
-          problem.name === name &&
-          problem.variants.some(({ importers }) => importers.includes(importer)),
-      ),
-  );
-}
-
 function main() {
   const lockfile = readFileSync(path.join(ROOT, LOCKFILE), 'utf8');
   const problems = peerVariants({ lockfile });
-  const unused = unusedAllowances({ lockfile });
 
-  if (problems.length === 0 && unused.length === 0) {
+  if (problems.length === 0) {
     console.log(`✔ No workspace dependency in ${LOCKFILE} installs as two peer variants.`);
 
     return;
@@ -112,13 +90,7 @@ function main() {
     }
   }
 
-  for (const { name, importer } of unused) {
-    console.error(`✖ ALLOWED lists ${name} in ${importer}, which no longer installs a variant`);
-  }
-
-  console.error(
-    '\nAlign the peer sets (the same peers installed in each folder), or add an ALLOWED entry with its reason.',
-  );
+  console.error('\nAlign the peer sets (the same peers installed in each folder).');
 
   process.exit(1);
 }

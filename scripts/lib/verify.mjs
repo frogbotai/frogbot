@@ -22,19 +22,12 @@ import {
   resolveExtensionless,
 } from '../check-tests.mjs';
 import { commandName, groupSize, testTypeDirs, typecheckAreas } from './affected.mjs';
+import { changedFiles, git, lines } from './git.mjs';
+import { PLAIN_ENV } from './workspace.mjs';
 
 const MAIN = 'main';
 
-const ENV = { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' };
-
-const VITEST_PROJECTS = [
-  'unit',
-  'unit-isolated',
-  'gateway-unit',
-  'ui',
-  'int',
-  'gateway-integration',
-];
+const VITEST_PROJECTS = ['unit', 'unit-isolated', 'ui', 'int', 'gateway-integration'];
 
 const PLAYWRIGHT_CONFIG = 'test/browser/playwright.config.ts';
 
@@ -43,6 +36,7 @@ const BROWSER_SCRIPTS = [
   'test/browser/buildFixtures.mjs',
   'test/browser/pushSchema.ts',
   'test/browser/resetDatabase.mjs',
+  'test/browser/shardByDuration.ts',
 ];
 
 const RELATIVE_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
@@ -53,39 +47,12 @@ const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 
 const RUNTIME_FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies'];
 
-function git(root, args, { ok = [0] } = {}) {
-  const result = spawnSync('git', args, {
-    cwd: root,
-    encoding: 'utf8',
-    env: ENV,
-    maxBuffer: 256 * 1024 * 1024,
-  });
-
-  if (!ok.includes(result.status)) {
-    throw new Error(`git ${args.join(' ')} failed: ${(result.stderr ?? '').split('\n')[0]}`);
-  }
-
-  return result.stdout ?? '';
-}
-
-function lines(text) {
-  return text.split('\n').filter(Boolean);
-}
-
 function read(root, file) {
   try {
     return readFileSync(path.join(root, file), 'utf8');
   } catch {
     return undefined;
   }
-}
-
-export function changedFiles(root) {
-  const base = git(root, ['merge-base', MAIN, 'HEAD']).trim();
-  const changed = lines(git(root, ['diff', '--name-only', base]));
-  const untracked = lines(git(root, ['ls-files', '--others', '--exclude-standard']));
-
-  return [...new Set([...changed, ...untracked])].sort();
 }
 
 export function worktreePatchId(root) {
@@ -102,7 +69,7 @@ export function worktreePatchId(root) {
       utimesSync(index, atime, mtime);
     }
 
-    const env = { ...ENV, GIT_INDEX_FILE: index };
+    const env = { ...PLAIN_ENV, GIT_INDEX_FILE: index };
     const run = (args, input) =>
       spawnSync('git', args, {
         cwd: root,
@@ -302,16 +269,20 @@ export async function verifyInputs(
   return { built, files, packages, vitest, related, browser, checks: discoverChecks() };
 }
 
-function duration(ms) {
+export function duration(ms) {
   return ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms / 1000)}s`;
 }
 
-function runCommand(log, args, cwd) {
+export function runCommand(log, args, cwd) {
   appendFileSync(log, `\n$ ${args.join(' ')}  (${cwd})\n`);
 
   const start = statSync(log).size;
   const fd = openSync(log, 'a');
-  const result = spawnSync(args[0], args.slice(1), { cwd, env: ENV, stdio: ['ignore', fd, fd] });
+  const result = spawnSync(args[0], args.slice(1), {
+    cwd,
+    env: PLAIN_ENV,
+    stdio: ['ignore', fd, fd],
+  });
 
   closeSync(fd);
 
