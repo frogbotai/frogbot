@@ -25,6 +25,6 @@ export const brandVisaIcon: IconNode = [
   ],
 ];
 
-const BrandVisaIcon = createLucideIcon('BrandVisaIcon', brandVisaIcon, 0, '0 0 24 24');
+const BrandVisaIcon = createLucideIcon('BrandVisaIcon', brandVisaIcon, 0);
 
 export default BrandVisaIcon;

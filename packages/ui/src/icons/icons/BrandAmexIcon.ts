@@ -124,6 +124,6 @@ export const brandAmexIcon: IconNode = [
   ],
 ];
 
-const BrandAmexIcon = createLucideIcon('BrandAmexIcon', brandAmexIcon, 0, '0 0 24 24');
+const BrandAmexIcon = createLucideIcon('BrandAmexIcon', brandAmexIcon, 0);
 
 export default BrandAmexIcon;

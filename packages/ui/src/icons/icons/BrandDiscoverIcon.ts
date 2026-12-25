@@ -204,6 +204,6 @@ export const brandDiscoverIcon: IconNode = [
   ],
 ];
 
-const BrandDiscoverIcon = createLucideIcon('BrandDiscoverIcon', brandDiscoverIcon, 0, '0 0 24 24');
+const BrandDiscoverIcon = createLucideIcon('BrandDiscoverIcon', brandDiscoverIcon, 0);
 
 export default BrandDiscoverIcon;

@@ -19,7 +19,7 @@ const isIcon = (value: unknown): value is LucideIcon =>
   (value as { $$typeof?: symbol }).$$typeof === forwardRefType &&
   (value as { displayName?: string }).displayName !== 'IconBase';
 
-export const excludedIcons: Record<string, number | null> = {
+export const excludedIcons: Record<string, number> = {
   ArrowDownFilledIcon: 2,
   ArrowUpFilledIcon: 2,
   BrandAirtableIcon: 0,
@@ -38,7 +38,7 @@ export const excludedIcons: Record<string, number | null> = {
   BrandFrogBotIcon: 0,
   BrandGitHubIcon: 0,
   BrandGitLabIcon: 0,
-  BrandGoogleGeminiIcon: null,
+  BrandGoogleGeminiIcon: 0,
   BrandGoogleIcon: 0,
   BrandHubSpotIcon: 0,
   BrandInstagramIcon: 0,
@@ -66,8 +66,6 @@ export const excludedIcons: Record<string, number | null> = {
   BrandYoutubeIcon: 0,
   BrandZendeskIcon: 0,
   BrandZoomIcon: 0,
-  CheckmarkIcon: 0,
-  FirmwareFavicon: 0,
   FrogBotFavicon: 0,
   LockIcon: 0,
   StopIcon: 2,

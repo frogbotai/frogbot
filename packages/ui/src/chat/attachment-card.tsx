@@ -4,10 +4,10 @@ import { type ReactNode, useId } from 'react';
 
 import { GlowSpinner } from '../components/glow-spinner.js';
 import { Tooltip } from '../components/tooltip.js';
-import CloseIcon from '../icons/icons/CloseIcon.js';
 import FileIcon from '../icons/icons/FileIcon.js';
 import InfoCircleIcon from '../icons/icons/InfoCircleIcon.js';
 import RefreshIcon from '../icons/icons/RefreshIcon.js';
+import XIcon from '../icons/icons/XIcon.js';
 
 export type AttachmentCardState =
   'uploading' | 'loading' | 'ready' | 'text' | 'refused' | 'failed' | 'too-large' | 'unavailable';
@@ -331,7 +331,7 @@ export function AttachmentCard({
           onClick={onRemove}
           className="fb-attachment-card__remove fb-slide-up-1"
         >
-          <CloseIcon className="fb-attachment-card__remove-icon" />
+          <XIcon className="fb-attachment-card__remove-icon" />
         </button>
       )}
     </div>

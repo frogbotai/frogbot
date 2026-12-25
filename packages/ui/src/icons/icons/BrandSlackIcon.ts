@@ -11,6 +11,6 @@ export const brandSlackIcon: IconNode = [
   ],
 ];
 
-const BrandSlackIcon = createLucideIcon('BrandSlackIcon', brandSlackIcon, 0, '0 0 24 24');
+const BrandSlackIcon = createLucideIcon('BrandSlackIcon', brandSlackIcon, 0);
 
 export default BrandSlackIcon;

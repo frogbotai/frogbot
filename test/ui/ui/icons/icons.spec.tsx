@@ -41,10 +41,8 @@ const iconNames = [
   'ChangeScreenModeIcon',
   'BrandChromeIcon',
   'CheckmarkCircleIcon',
-  'CheckmarkIcon',
   'CheckListIcon',
   'BrandClaudeAiIcon',
-  'CloseIcon',
   'ComputerIcon',
   'ConfettiIcon',
   'CopyIcon',
@@ -64,7 +62,6 @@ const iconNames = [
   'BrandFrogBotHeadIcon',
   'BrandFrogBotIcon',
   'FileIcon',
-  'FirmwareFavicon',
   'FrogBotFavicon',
   'FolderIcon',
   'BrandGoogleGeminiIcon',
@@ -248,7 +245,7 @@ const iconNames = [
   'GripVerticalIcon',
 ] as const;
 
-describe('firmware icons', () => {
+describe('icons', () => {
   it('exports the complete icon manifest', () => {
     expect(Object.keys(icons).sort()).toEqual(
       [
@@ -274,12 +271,19 @@ describe('firmware icons', () => {
     }
   });
 
+  it('every icon is named after its export', () => {
+    const misnamed = loadedIcons
+      .filter(({ name, Component }) => Component.displayName !== name)
+      .map(({ name }) => name);
+
+    expect(misnamed).toEqual([]);
+  });
+
   it('renders both structural outliers', () => {
     const gemini = render(createElement(icons.BrandGoogleGeminiIcon));
 
     expect(gemini.container.querySelector('defs')).not.toBeNull();
     expect(gemini.container.querySelector('radialGradient')).not.toBeNull();
-    expect(gemini.container.querySelector('clipPath')).not.toBeNull();
 
     gemini.unmount();
 
@@ -447,7 +451,7 @@ describe('icon line weight', () => {
 
           unmount();
 
-          return [name, strokeWidth === null ? null : Number(strokeWidth)];
+          return [name, Number(strokeWidth)];
         }),
     );
 

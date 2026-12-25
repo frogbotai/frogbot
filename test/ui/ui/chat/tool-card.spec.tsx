@@ -50,7 +50,7 @@ describe('toolCard', () => {
     expect(container.querySelectorAll('.fb-glow-spinner')).toHaveLength(1);
     expect(container.querySelector('.fb-tool-card__icon svg')).toBeNull();
     expect(container.querySelector('.fb-tool-card')?.getAttribute('data-status')).toBe('running');
-    expect(container.querySelector('.lucide-web')).toBeNull();
+    expect(container.querySelector('.lucide-web-icon')).toBeNull();
     expect(container.querySelector('.fb-tool-card__chevron')).toBeNull();
   });
 
@@ -61,7 +61,7 @@ describe('toolCard', () => {
 
       expect(container.querySelector('.fb-glow-spinner')).toBeNull();
       expect(screen.queryByLabelText('Running')).toBeNull();
-      expect(container.querySelector('.fb-tool-card__icon .lucide-web')).toBeTruthy();
+      expect(container.querySelector('.fb-tool-card__icon .lucide-web-icon')).toBeTruthy();
     },
   );
 
@@ -107,7 +107,7 @@ describe('toolCard', () => {
   it("shows the tool's icon in the done colour with its title and subtitle", () => {
     const { container } = renderCall('output-available', { output: {} });
 
-    expect(container.querySelector('.fb-tool-card__icon--done .lucide-web')).toBeTruthy();
+    expect(container.querySelector('.fb-tool-card__icon--done .lucide-web-icon')).toBeTruthy();
     expect(container.querySelector('.fb-tool-card__title')?.textContent).toBe('“tree frogs”');
     expect(container.querySelector('.fb-tool-card__subtitle')?.textContent).toBe('2 results');
     expect(screen.queryByLabelText('Running')).toBeNull();
@@ -116,7 +116,7 @@ describe('toolCard', () => {
   it('prefixes failed and denied calls and colours their icon', () => {
     const { container, rerender } = renderCall('output-error', { errorText: 'Rate limited' });
 
-    expect(container.querySelector('.fb-tool-card__icon--error .lucide-web')).toBeTruthy();
+    expect(container.querySelector('.fb-tool-card__icon--error .lucide-web-icon')).toBeTruthy();
     expect(container.querySelector('.fb-tool-card__title')?.textContent).toBe(
       'Failed: “tree frogs”',
     );
