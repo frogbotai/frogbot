@@ -21,6 +21,7 @@ import {
   replaceDeckFont,
   sanitizeSlideHtml,
   SLIDE_LAYOUTS,
+  SLIDE_LIMITS,
   SLIDE_THEMES,
   slideDimensions,
   slidesArtifact,
@@ -94,6 +95,23 @@ describe('@frogbotai/plugin-slides schema & normalization', () => {
     expect(extractSpeakerNotes({ html: updated.html })).toBe('It costs $&');
     expect(updated.html).toContain(inner);
     expect(extractSlideTitle(slide)).toBe('Real');
+  });
+
+  it('reads speaker notes from the last aside', () => {
+    const slide = {
+      id: 's1',
+      html: '<section><aside><h2>Agenda</h2></aside><h2>Real</h2><aside>Say hi</aside></section>',
+    };
+
+    expect(extractSpeakerNotes(slide)).toBe('Say hi');
+    expect(extractSlideTitle(slide)).toBe('Real');
+  });
+
+  it('cuts speaker notes at the limit', () => {
+    const { maxNotesLength } = SLIDE_LIMITS;
+    const html = `<section><aside>${'a'.repeat(maxNotesLength + 1)}</aside></section>`;
+
+    expect(extractSpeakerNotes({ html })).toHaveLength(maxNotesLength);
   });
 
   it('reads speaker notes from an aside left open', () => {

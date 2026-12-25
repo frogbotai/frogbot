@@ -21,16 +21,30 @@ export const PARSE_LIMIT_REASON = `Slide has over ${MAX_TAGS} tags, or nests the
 class OverLimit extends Error {}
 
 class SlideParser extends Parser<DefaultTreeAdapterMap> {
+  private elements = 0;
+
   private tags = 0;
+
+  private countTag(): void {
+    this.tags += 1;
+
+    if (this.tags > MAX_TAGS) throw new OverLimit();
+  }
 
   override onItemPush(...item: Parameters<Parser<DefaultTreeAdapterMap>['onItemPush']>): void {
     super.onItemPush(...item);
-    this.tags += 1;
+    this.elements += 1;
 
-    if (this.tags > MAX_TAGS || this.openElements.stackTop > MAX_DEPTH) throw new OverLimit();
+    if (this.elements > MAX_TAGS || this.openElements.stackTop > MAX_DEPTH) throw new OverLimit();
+  }
+
+  override onComment(token: Token.CommentToken): void {
+    this.countTag();
+    super.onComment(token);
   }
 
   override onStartTag(token: Token.TagToken): void {
+    this.countTag();
     super.onStartTag(token);
 
     const { current } = this.openElements;
@@ -40,18 +54,6 @@ class SlideParser extends Parser<DefaultTreeAdapterMap> {
     if (token.selfClosing) this.openElements.pop();
     else this.tokenizer.state = TokenizerMode.RAWTEXT;
   }
-}
-
-function isTooDeep(slide: SlideParent): boolean {
-  let level: SlideNode[] = slide.childNodes;
-
-  for (let depth = 0; level.length > 0; depth += 1) {
-    if (depth > MAX_DEPTH) return true;
-
-    level = level.flatMap((node) => ('childNodes' in node ? node.childNodes : []));
-  }
-
-  return false;
 }
 
 /**
@@ -66,9 +68,7 @@ export function parseSlide(html: string): SlideParent | undefined {
   try {
     parser.tokenizer.write(html, true);
 
-    const slide = parser.getFragment();
-
-    return isTooDeep(slide) ? undefined : slide;
+    return parser.getFragment();
   } catch (error) {
     if (error instanceof OverLimit) return undefined;
 

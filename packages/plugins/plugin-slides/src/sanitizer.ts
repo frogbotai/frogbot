@@ -68,6 +68,8 @@ export const ALLOWED_HTML_TAGS = new Set([
   'x-embed',
 ]);
 
+const TOO_BIG_REASON = `Slide exceeds the ${Math.round(SLIDE_LIMITS.maxSlideHtmlLength / 1000)} KB size limit.`;
+
 const VOID_TAGS = new Set(['br', 'hr', 'img']);
 
 const DROPPED_TAGS = new Set([
@@ -452,11 +454,7 @@ function holdSlide(
  * from the source is passed through. Slides over a limit are held. Runs in Node and the browser.
  */
 export function sanitizeSlideHtml(rawHtml: string, slideId = 'slide'): SanitizedSlideResult {
-  if (rawHtml.length > SLIDE_LIMITS.maxSlideHtmlLength) {
-    return holdSlide(
-      `Slide exceeds the ${Math.round(SLIDE_LIMITS.maxSlideHtmlLength / 1000)} KB size limit.`,
-    );
-  }
+  if (rawHtml.length > SLIDE_LIMITS.maxSlideHtmlLength) return holdSlide(TOO_BIG_REASON);
 
   const slide = parseSlide(rawHtml);
 
@@ -473,6 +471,8 @@ export function sanitizeSlideHtml(rawHtml: string, slideId = 'slide'): Sanitized
   const html = /^<section\b/.test(content)
     ? content
     : `<section id="${escapeAttr(slideId)}">${content}</section>`;
+
+  if (html.length > SLIDE_LIMITS.maxSlideHtmlLength) return holdSlide(TOO_BIG_REASON);
 
   const reason = getLimitReason(walk);
 

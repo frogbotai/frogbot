@@ -7,6 +7,7 @@ import {
   normalizeDeck,
   sanitizeSlideHtml,
 } from '../../../packages/plugins/plugin-slides/src/index.js';
+import { runInTime } from './runInTime.js';
 
 function clean(inner: string): string {
   return sanitizeSlideHtml(`<section id="s1">${inner}</section>`, 's1').html;
@@ -92,6 +93,12 @@ describe('sanitizeSlideHtml', () => {
     expect(clean(input)).toBe(`<section id="s1">${output}</section>`);
   });
 
+  it('leaves out an attribute with a name HTML cannot hold', () => {
+    expect(clean('<p data-a"b="1" data-c="2">A</p>')).toBe(
+      '<section id="s1"><p data-c="2">A</p></section>',
+    );
+  });
+
   it('keeps attribute values exactly', () => {
     const body = render(
       '<a href="https://example.com/?a=1&amp;b=2">Link</a><p style="font-family: &quot;Space Grotesk&quot;">Text</p><svg viewBox="0 0 8 8"><linearGradient id="g"></linearGradient><use xlink:href="#g" /></svg>',
@@ -151,12 +158,10 @@ describe('sanitizeSlideHtml', () => {
     ['nested tags it does not know', '<video>'.repeat(4_000)],
     ['open embeds', '<x-embed '.repeat(22_000)],
     ['stray end tags', `<svg>${'<g>'.repeat(4_900)}${'</z>'.repeat(46_000)}`],
+    ['line breaks between table rows', `<table>${'<br>'.repeat(49_000)}`],
+    ['styles with brackets left open', '<p style="((((((">a</p><p style="())(">b</p>'],
   ])('answers quickly for a slide of %s', (_name, html) => {
-    const started = performance.now();
-
-    sanitizeSlideHtml(html);
-
-    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(() => runInTime(() => sanitizeSlideHtml(html))).not.toThrow();
   });
 
   it.each([
@@ -164,7 +169,9 @@ describe('sanitizeSlideHtml', () => {
     ['deep divs', '<div>'.repeat(16), '16 levels deep'],
     ['an unknown shape', '<x-shape kind="blob"></x-shape>', 'kind="blob"'],
     ['deep tags', '<span>'.repeat(101), 'levels deep'],
-    ['too many tags', `<svg>${'<g></g>'.repeat(5_000)}</svg>`, 'over 5000 tags'],
+    ['too many tags', '<br>'.repeat(5_001), 'over 5000 tags'],
+    ['too many comments', '<!-->'.repeat(5_001), 'over 5000 tags'],
+    ['text that grows past the size limit', '>'.repeat(60_000), 'size limit'],
   ])('holds a slide with %s', (_name, inner, reason) => {
     const slide = sanitizeSlideHtml(`<section>${inner}</section>`);
 
@@ -203,6 +210,15 @@ describe('hydrateSlideHtmlString', () => {
 
     expect(html).toContain('data-style="background:blue"');
     expect(html).toContain('--shape-fill:red');
+  });
+
+  it('cleans the style it writes for a shape', () => {
+    const style = '--a:";background:red";--b:"mask:url(//example.com/a)"';
+
+    expect(clean(`<x-shape style='${style}'></x-shape>`)).toContain('example.com');
+    expect(hydrateSlideHtmlString(clean(`<x-shape style='${style}'></x-shape>`))).not.toContain(
+      'example.com',
+    );
   });
 });
 

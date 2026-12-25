@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  loadsFile,
   sanitizeInlineStyle,
   scopeDeckCss,
 } from '../../../packages/plugins/plugin-slides/src/css-scope.js';
+import { runInTime } from './runInTime.js';
 
 const BASE_RULES = scopeDeckCss('', '.s').trimEnd();
 
@@ -19,6 +21,9 @@ describe('scopeDeckCss', () => {
     [':is(.a, .b) [title="a,b"] { top: 0 }', '.s :is(.a,.b) [title="a,b"] { top:0; }'],
     ['@media (width > 9px) { p { top: 0 } }', '@media (width>9px) { .s p { top:0; } }'],
     ['@keyframes a { 50% { top: 0;; left: 0 } }', '@keyframes a { 50% { top:0; left:0; } }'],
+    ['@-webkit-keyframes a { to { top: 0 } }', '@-webkit-keyframes a { to { top:0; } }'],
+    ['@starting-style { p { top: 0 } }', '@starting-style { .s p { top:0; } }'],
+    ['@media (prefers-reduced-motion: reduce) { p { top: 0 } }', ''],
     ['.a { width: if(style(--a): 1px; else: 2px); top: 0 }', '.s .a { top:0; }'],
     [
       '@import "a"; @property --a { inherits: false } @supports (top: 0) { p { top: 0 } } p { top: 1px }',
@@ -37,6 +42,11 @@ describe('scopeDeckCss', () => {
       'b:where(.s, .s *) { i:where(.s, .s *) { top:0; } } top:0;',
     ],
     ['.a { :is(&, body) .menu { top: 0 } }', ':is(&,body) :where(.s, .s *).menu { top:0; }'],
+    ['.a { li :hover { top: 0 } }', 'li :where(.s, .s *):hover { top:0; }'],
+    [
+      '.a { a:hover { top: 0 } left: 0; p::before { b:not(.c) { top: 0 } } }',
+      'a:where(.s, .s *):hover { top:0; } left:0; p:where(.s, .s *)::before { b:where(.s, .s *):not(.c) { top:0; } }',
+    ],
     [
       '.a { @media print { ~ .menu { top: 0 } } }',
       '@media print { ~:where(.s, .s *).menu { top:0; } }',
@@ -77,12 +87,18 @@ describe('scopeDeckCss', () => {
     `a{b:${'"\n'.repeat(49_000)}`,
     `a{--x:${'{}'.repeat(49_000)}`,
     `a{${'b{'.repeat(49_000)}`,
+    `a{${'b:hover{'.repeat(12_000)}`,
   ])('answers quickly for %.12s', (css) => {
-    const started = performance.now();
+    expect(() => runInTime(() => scope(css))).not.toThrow();
+  });
 
-    scope(css);
+  it('reads a stray bracket the same after CSS with many open brackets', () => {
+    const css = '.b { width: calc(1px)) } .c { top: 0 }';
+    const scoped = scope(css);
 
-    expect(performance.now() - started).toBeLessThan(2_000);
+    scope(`a{b:${'('.repeat(100)}`);
+
+    expect(() => runInTime(() => expect(scope(css)).toBe(scoped))).not.toThrow();
   });
 });
 
@@ -125,10 +141,20 @@ describe('sanitizeInlineStyle', () => {
   });
 
   it('answers quickly for a long run of spaces', () => {
-    const started = performance.now();
+    const style = `background: url(${' '.repeat(50_000)}x"`;
 
-    sanitizeInlineStyle(`background: url(${' '.repeat(50_000)}x"`);
+    expect(() => runInTime(() => sanitizeInlineStyle(style))).not.toThrow();
+  });
+});
 
-    expect(performance.now() - started).toBeLessThan(2_000);
+describe('loadsFile', () => {
+  it.each([
+    ['url(#shade)', false],
+    ['url( "#shade" ) none', false],
+    ['url(/api/media/1)', true],
+    ['image-set("/a" 1x)', true],
+    ['u\\72l(/a)', true],
+  ])('answers %s with %s', (value, loads) => {
+    expect(loadsFile(value)).toBe(loads);
   });
 });

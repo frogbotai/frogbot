@@ -1,4 +1,13 @@
-import type { Atrule, CssNode, ListItem, ParseOptions, Raw, Rule, Selector } from 'css-tree';
+import type {
+  Atrule,
+  CssNode,
+  Declaration,
+  ListItem,
+  ParseOptions,
+  Raw,
+  Rule,
+  Selector,
+} from 'css-tree';
 import generate from 'css-tree/generator';
 import parse from 'css-tree/parser';
 import walk from 'css-tree/walker';
@@ -28,12 +37,19 @@ function isUnreadable(node: CssNode): boolean {
   return node.type === 'Raw';
 }
 
+function clearLastParse(length: number): void {
+  parse(';'.repeat(length + 1), { context: 'declarationList' });
+}
+
 function parseCss(css: string, context: ParseOptions['context']): CssNode {
   let mistakes = 0;
+
+  clearLastParse(css.length);
 
   return parse(css, {
     context,
     parseCustomProperty: true,
+    positions: true,
     onParseError() {
       mistakes += 1;
 
@@ -42,11 +58,24 @@ function parseCss(css: string, context: ParseOptions['context']): CssNode {
   });
 }
 
+function isNestedRule(node: CssNode): node is Declaration {
+  return (
+    node.type === 'Declaration' && node.value.type === 'Raw' && !node.property.startsWith('--')
+  );
+}
+
 function readNodes(css: string, context: ParseOptions['context']): CssNode[] {
   const tree = parseCss(css, context);
 
   walk(tree, (node, item) => {
     if (isExternal(node)) item.data = { type: 'Identifier', name: 'none' };
+
+    if (isNestedRule(node)) {
+      item.data = {
+        type: 'Raw',
+        value: css.slice(node.loc?.start.offset, node.loc?.end.offset),
+      };
+    }
   });
 
   return 'children' in tree && tree.children ? tree.children.toArray() : [];
@@ -173,6 +202,8 @@ function scopeRules(css: string, scope: string): string {
  *
  * - The CSS is parsed and written again from the rules and declarations the parser understood. CSS
  *   that is nested or broken past a limit is left out.
+ * - A nested rule such as `a:hover { … }` starts like a declaration, so what can't be read as one is
+ *   read again as rules.
  * - Nested selectors are limited to elements inside the scope. A prefix can't do that, because `&`
  *   may stand anywhere, as in `:is(&, body) .menu`.
  * - `</style` comes out as `<\/style`, which CSS reads the same way, so the result can't close its
