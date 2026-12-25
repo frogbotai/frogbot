@@ -138,7 +138,7 @@ describe('ai media plugin: images', () => {
       overrideAccess,
     };
 
-    const output: Result = await found.execute(input, ctx);
+    const output: Result = await found.execute(found.inputSchema.parse(input), ctx);
     const sources = await found.sources?.(output, ctx, input);
 
     return { output, sources };
@@ -154,9 +154,7 @@ describe('ai media plugin: images', () => {
         { prompt: 'A frog', alt: 'A frog', model: 'test/other-image' },
         chatId,
       ),
-    ).rejects.toThrow(
-      'Model "test/other-image" isn\'t one this tool may use. Use one of: test/image.',
-    );
+    ).rejects.toMatchObject({ issues: [{ path: ['model'] }] });
     expect(calls).toHaveLength(0);
   });
 

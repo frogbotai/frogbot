@@ -17,6 +17,7 @@ import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
 import { UserAvatar } from '../../../components/user-avatar.js';
+import { serverMessage } from '../../utilities/serverMessage.js';
 import { useUserAvatar } from '../../utilities/useUserAvatar.js';
 import { isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
@@ -41,10 +42,9 @@ function toId(value: unknown): Id | undefined {
 }
 
 async function errorOf(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => undefined)) as
-    { errors?: { message?: string }[]; message?: string } | undefined;
+  const body: unknown = await response.json().catch(() => undefined);
 
-  return body?.errors?.[0]?.message ?? body?.message ?? 'The photo could not be uploaded.';
+  return serverMessage(body) ?? 'The photo could not be uploaded.';
 }
 
 function AvatarFieldComponent(props: UploadFieldClientProps) {

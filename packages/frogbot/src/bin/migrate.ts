@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { loadConfig } from '../config/load.js';
 import { isFrogBotError } from '../errors/FrogBotError.js';
 import { formatCliError } from './formatCliError.js';
-import { migrateUsage } from './help.js';
+import { commandHelp } from './help.js';
 import { CliError, usageError } from './json.js';
 import { assertFrogBotPredefined, rewriteMigrationFile } from './migrationFile.js';
 
@@ -20,7 +20,6 @@ const COMMANDS = [
 type Flags = {
   file?: string;
   forceAcceptWarning?: boolean;
-  help?: boolean;
   name?: string;
   skipEmpty?: boolean;
 };
@@ -36,7 +35,6 @@ function parseFlags(command: string, args: string[]): { flags: Flags; positional
         'force-accept-warning': { type: 'boolean' },
         yes: { type: 'boolean', short: 'y' },
         'skip-empty': { type: 'boolean' },
-        help: { type: 'boolean', short: 'h' },
         name: { type: 'string' },
       },
     });
@@ -45,7 +43,6 @@ function parseFlags(command: string, args: string[]): { flags: Flags; positional
       flags: {
         file: values.file,
         forceAcceptWarning: values['force-accept-warning'] || values.yes,
-        help: values.help,
         name: values.name,
         skipEmpty: values['skip-empty'],
       },
@@ -79,16 +76,10 @@ export async function migrate(args: string[]): Promise<Record<string, unknown>> 
   const command = args[0];
 
   if (!command || !(COMMANDS as readonly string[]).includes(command)) {
-    throw usageError(`[frogbot] unknown command: ${command}\n\n${migrateUsage}`);
+    throw usageError(`[frogbot] unknown command: ${command}\n\n${commandHelp('migrate')}`);
   }
 
   const { flags, positional } = parseFlags(command, args.slice(1));
-
-  if (flags.help) {
-    console.log(migrateUsage);
-
-    return {};
-  }
 
   const yes = Boolean(flags.forceAcceptWarning);
   const shouldPrompt = Boolean(process.stdin.isTTY);

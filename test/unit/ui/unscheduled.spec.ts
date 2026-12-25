@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   groupTrayRows,
-  trayLabel,
+  trayCount,
   unscheduledWhere,
 } from '../../../packages/ui/src/admin/views/unscheduled/unscheduled.js';
 
-describe('unscheduled tray (116, 308)', () => {
+describe('unscheduled tray', () => {
   it('counts records with no start, and no end when the view has one', () => {
     expect(unscheduledWhere({ start: 'startDate' })).toEqual({
       or: [{ startDate: { exists: false } }, { startDate: { equals: null } }],
@@ -20,12 +20,12 @@ describe('unscheduled tray (116, 308)', () => {
     });
   });
 
-  it('labels the button "Unscheduled (N)", hides it at zero and caps it at 99+', () => {
-    expect(trayLabel(0)).toBeUndefined();
-    expect(trayLabel(undefined)).toBeUndefined();
-    expect(trayLabel(3)).toBe('Unscheduled (3)');
-    expect(trayLabel(99)).toBe('Unscheduled (99)');
-    expect(trayLabel(100)).toBe('Unscheduled (99+)');
+  it('counts beside the button as "(N)", shows nothing at zero and caps it at 99+', () => {
+    expect(trayCount(0)).toBeUndefined();
+    expect(trayCount(undefined)).toBeUndefined();
+    expect(trayCount(3)).toBe('(3)');
+    expect(trayCount(99)).toBe('(99)');
+    expect(trayCount(100)).toBe('(99+)');
   });
 
   it('groups rows by band in band order, five each until a group is opened', () => {

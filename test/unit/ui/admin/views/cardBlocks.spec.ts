@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   cardDateTone,
-  findCardField,
   resolveCardDates,
 } from '../../../../../packages/ui/src/admin/views/cards/blocks/cardFields';
 import { fitMetaItems } from '../../../../../packages/ui/src/admin/views/cards/blocks/CardMeta.client';
 import { hasCardImage } from '../../../../../packages/ui/src/admin/views/cards/thumbnail';
+import { resolveFieldAtPath } from '../../../../../packages/ui/src/admin/views/fieldPath';
 import { avatarColor } from '../../../../../packages/ui/src/components/user-avatar';
 
 const fields: Field[] = [
@@ -71,8 +71,8 @@ describe('resolveCardDates', () => {
   });
 
   it('finds fields through rows and named groups', () => {
-    expect(findCardField(fields, 'deal.closeDeadline')?.type).toBe('date');
-    expect(findCardField(fields, 'deal.missing')).toBeUndefined();
+    expect(resolveFieldAtPath(fields, 'deal.closeDeadline')?.field.type).toBe('date');
+    expect(resolveFieldAtPath(fields, 'deal.missing')).toBeUndefined();
   });
 });
 

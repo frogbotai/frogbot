@@ -24,6 +24,7 @@ export {
   searchNotReady,
   searchUnavailable,
 } from '../search/errors.js';
+export { buildSearchRanking } from '../search/ranking.js';
 export type {
   SearchCollection,
   SearchComponentRanking,

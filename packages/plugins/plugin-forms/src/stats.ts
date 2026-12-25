@@ -1,14 +1,17 @@
 import {
   type Access,
   type CollectionConfig,
+  type CollectionOverrides,
   type Endpoint,
+  type Field,
   type FrogBot,
   frogbotError,
 } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 import { formIsClosed } from './closing.js';
 import { formError } from './errors.js';
-import { findForm, type FormsRuntime } from './lookup.js';
+import { findForm, FORMS_SLUG, type FormsRuntime } from './lookup.js';
 import type { FormDocument, FormEvent } from './types.js';
 
 export const FORM_STATS_SLUG = 'form-stats';
@@ -95,34 +98,53 @@ export function createEventsEndpoint(runtime: FormsRuntime): Endpoint {
   };
 }
 
+function defaultFields(): Field[] {
+  return [
+    {
+      name: 'form',
+      type: 'relationship',
+      relationTo: FORMS_SLUG,
+      required: true,
+      index: true,
+    },
+    { name: 'day', type: 'text', required: true, index: true },
+    { name: 'views', type: 'number', label: 'Views (estimate)', defaultValue: 0 },
+    { name: 'starts', type: 'number', label: 'Starts (estimate)', defaultValue: 0 },
+    { name: 'completions', type: 'number', defaultValue: 0 },
+  ];
+}
+
 /** One row per form per UTC day. Views and starts come from browser pings, so they are estimates. */
-export function createFormStatsCollection(): CollectionConfig {
+export function createFormStatsCollection({
+  fields,
+  ...overrides
+}: Omit<CollectionOverrides, 'slug'>): CollectionConfig {
   return {
-    slug: FORM_STATS_SLUG,
     labels: { singular: 'Form stats', plural: 'Form stats' },
     disableDuplicate: true,
     versions: false,
+    defaultSort: '-day',
+    ...overrides,
+    slug: FORM_STATS_SLUG,
     admin: {
       icon: 'chart-bar',
       description:
         'Views, starts and completions per form per day (UTC). Completions are exact; views and starts come from visitors’ browsers, so they are estimates.',
       views: [{ type: 'list', defaultFields: ['form', 'day', 'views', 'starts', 'completions'] }],
+      ...overrides.admin,
     },
-    defaultSort: '-day',
-    access: { read: signedIn, delete: signedIn, create: never, update: never },
-    indexes: [{ fields: ['form', 'day'], unique: true }],
-    fields: [
-      {
-        name: 'form',
-        type: 'relationship',
-        relationTo: 'forms',
-        required: true,
-        index: true,
-      },
-      { name: 'day', type: 'text', required: true, index: true },
-      { name: 'views', type: 'number', label: 'Views (estimate)', defaultValue: 0 },
-      { name: 'starts', type: 'number', label: 'Starts (estimate)', defaultValue: 0 },
-      { name: 'completions', type: 'number', defaultValue: 0 },
-    ],
+    access: {
+      read: signedIn,
+      delete: signedIn,
+      create: never,
+      update: never,
+      ...overrides.access,
+    },
+    indexes: [{ fields: ['form', 'day'], unique: true }, ...(overrides.indexes ?? [])],
+    fields: overrideFields({
+      option: '[plugin-forms] formStatOverrides',
+      defaultFields: defaultFields(),
+      fields,
+    }),
   };
 }

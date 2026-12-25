@@ -4,9 +4,9 @@ import { ConfigProvider, useConfig } from '@payloadcms/ui';
 import type { ClientCollectionConfig, ClientConfig, ClientField } from 'payload';
 import { createContext, type ReactNode, use, useMemo } from 'react';
 
+import { resolveFieldAtPath } from '../fieldPath.js';
 import { getUseAsDone } from '../records/state.js';
 import {
-  findPanelField,
   getPanelSettings,
   inlineSidebarFields,
   omitPanelFields,
@@ -57,9 +57,11 @@ export function PanelConfig({
     const titlePath = resolveTitlePath(collectionConfig);
     const paths = settings ? resolvePropertyPaths(collectionConfig, settings) : [];
     const properties = paths.flatMap((path) => {
-      const found = findPanelField(collectionConfig.fields, path);
+      const found = resolveFieldAtPath(collectionConfig.fields, path);
 
-      return found && path !== titlePath ? [{ ...found, path }] : [];
+      return found && path !== titlePath
+        ? [{ field: found.field, parentPath: found.parentPath, path }]
+        : [];
     });
 
     const useAsDone = getUseAsDone(collectionConfig);
@@ -72,9 +74,9 @@ export function PanelConfig({
 
     const autoRows = settings
       ? resolveAutoRowPaths(collectionConfig, excluded).flatMap((path) => {
-          const found = findPanelField(collectionConfig.fields, path);
+          const found = resolveFieldAtPath(collectionConfig.fields, path);
 
-          return found ? [{ ...found, path }] : [];
+          return found ? [{ field: found.field, parentPath: found.parentPath, path }] : [];
         })
       : [];
 

@@ -38,8 +38,7 @@ vi.mock('../../../packages/ui/src/admin/views/records/findRecords.js', () => ({
   },
 }));
 
-vi.mock('../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
-  toggleRecord: vi.fn(),
+vi.mock('../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ state: { mode: 'closed' }, subscribe }),
   useRecordPanelEvents: (listener: (event: PanelEvent) => void) => {
     const ref = useRef(listener);

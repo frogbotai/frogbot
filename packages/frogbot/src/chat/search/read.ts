@@ -1,8 +1,9 @@
 import type { Where } from 'payload';
 
 import type { ToolCtx } from '../../tools/types.js';
+import { SENT_MESSAGES } from '../collections/messages.js';
 import { messageTextParts } from '../messageText.js';
-import { clip, DATA_NOTE, type MessageRow, SENT, slugs } from './shared.js';
+import { clip, DATA_NOTE, type MessageRow, slugs } from './shared.js';
 
 export const MAX_WINDOW = 40;
 
@@ -81,7 +82,7 @@ export async function readWindow({
     ? ((
         await ctx.req.frogbot.find({
           collection: messages,
-          where: { and: [{ id: { equals: around } }, { chat: { equals: chat } }, SENT] },
+          where: { and: [{ id: { equals: around } }, { chat: { equals: chat } }, SENT_MESSAGES] },
           limit: 1,
           ...access,
         })
@@ -90,7 +91,7 @@ export async function readWindow({
 
   if (!anchor) return `No message ${around} in chat ${chat} that you can read.`;
 
-  const others = [{ chat: { equals: chat } }, { id: { not_equals: anchor.id } }, SENT];
+  const others = [{ chat: { equals: chat } }, { id: { not_equals: anchor.id } }, SENT_MESSAGES];
 
   const [previous, next] = await Promise.all([
     before

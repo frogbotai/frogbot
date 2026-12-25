@@ -18,6 +18,11 @@ export interface FrogBotRequest extends Omit<PayloadRequest, 'payload' | 'user'>
 
 export type FrogBotArgs<TArgs> = Omit<TArgs, 'req'> & { req: FrogBotRequest };
 
+/** A Payload callback, retyped to get a `FrogBotRequest`. */
+export type FrogBotCallback<F> = F extends (args: infer A) => infer R
+  ? (args: FrogBotArgs<A>) => R
+  : F;
+
 /**
  * The request a migration gets. It carries the migration's transaction. Migrations run before the app
  * exists, so it has no `frogbot`: change data through the adapter's `db` (or `session` on MongoDB).

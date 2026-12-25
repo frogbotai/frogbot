@@ -2,7 +2,7 @@
 
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 
-import type { TimelineDateOnly, TimelineMode, TimelineRange } from './core.js';
+import { getDayAt, type TimelineDateOnly, type TimelineMode, type TimelineRange } from './core.js';
 import { createSpan, createTimelineRange, type TimelineCreateRange } from './create.js';
 import { ROW_HEIGHT, TRACK_PADDING } from './trackGeometry.js';
 
@@ -34,8 +34,7 @@ export function locateTimelineDrop({
 
   if (!track || !days) return undefined;
   const box = track.getBoundingClientRect();
-  const dayWidth = box.width / days;
-  const day = Math.min(days - 1, Math.max(0, Math.floor((x - box.left) / dayWidth)));
+  const day = getDayAt(x, box, days);
   const row = Math.max(0, Math.floor((y - box.top - TRACK_PADDING) / ROW_HEIGHT));
 
   return { band: track.dataset.band ?? '', ...createSpan(day, undefined, mode), row };
@@ -43,7 +42,7 @@ export function locateTimelineDrop({
 
 /**
  * Follows an outside drag over the timeline, such as a row from the Unscheduled tray: the mode's
- * create length (310) from the day under the pointer, in the band under it. Reports each new
+ * create length from the day under the pointer, in the band under it. Reports each new
  * target, and undefined once the pointer leaves the tracks or the drag ends.
  */
 export function useTimelineDrop({

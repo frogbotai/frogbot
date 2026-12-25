@@ -100,7 +100,7 @@ export const Tasks: CollectionConfig = {
 };
 ```
 
-A timeline draws each record as a bar from `start` to `end` (date fields), in bands by `groupBy`, colored by `color`, on `scales` of `'week'`, `'month'` and `'day'`; people drag bars to change dates and click them to open the record. A record with one of the two dates is a one-day bar. Docs: https://docs.frogbot.ai/admin/collection-timeline
+A timeline draws each record as a bar from `start` to `end` (date fields), in bands by `groupBy`, colored by `color`, on `modes` of `'day'`, `'week'`, `'month'` and `'quarter'`; people drag bars to change dates and click them to open the record. A record with one of the two dates is a one-day bar. Docs: https://docs.frogbot.ai/admin/collection-timeline
 
 ```ts
 { type: 'timeline', start: 'startDate', end: 'dueDate', groupBy: 'project', color: 'status' }

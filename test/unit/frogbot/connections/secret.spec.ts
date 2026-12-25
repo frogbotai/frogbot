@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { linkedModels } from '../../../../packages/frogbot/src/ai/providerModels.js';
 import { createCredentialEncryption } from '../../../../packages/frogbot/src/connections/encryption.js';
 import { buildSecretEndpoints } from '../../../../packages/frogbot/src/connections/secret.js';
-import { kvLockHeld } from '../../../../packages/frogbot/src/kv/errors.js';
+import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import { definePiece } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import { routed } from '../../../__helpers/shared/routed.js';
 
@@ -14,11 +14,11 @@ const failed = (detail: string, code: string, data?: Record<string, unknown>) =>
   ...(data ? { data } : {}),
 });
 
-function setup(auth: z.ZodType | null = z.object({ token: z.string().min(1) })) {
+function setup(auth: z.ZodType = z.object({ token: z.string().min(1) })) {
   const piece = definePiece({
     slug: 'example',
     label: 'Example',
-    ...(auth ? { auth } : {}),
+    auth,
     client: () => ({}),
     actions: [],
   })({ slug: 'alias' });
@@ -169,17 +169,6 @@ describe('static connection endpoints', () => {
     expect(text).not.toContain('SECRET');
   });
 
-  it('says the piece takes no key when its entry has no auth schema', async () => {
-    const { endpoints, request, upsert } = setup(null);
-    const response = await routed(() => endpoints[0].handler(request()));
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject(
-      failed('Example takes no key.', 'connection.no-credentials'),
-    );
-    expect(upsert).not.toHaveBeenCalled();
-  });
-
   it('redacts thrown schema errors', async () => {
     const { endpoints, request } = setup(
       z.object({
@@ -289,7 +278,7 @@ describe('static connection endpoints', () => {
 
   it('reports lock contention without leaking the lock key', async () => {
     const { endpoints, request, upsert } = setup();
-    upsert.mockRejectedValue(kvLockHeld());
+    upsert.mockRejectedValue(frogbotError('kv.lock-held'));
     const response = await routed(() => endpoints[0].handler(request()));
 
     expect(response.status).toBe(409);

@@ -67,8 +67,9 @@ vi.mock('@payloadcms/ui', () => ({
   withCondition: <T,>(Component: T) => Component,
 }));
 
-const { AICell, AIField } =
-  await import('../../../../../packages/ui/src/admin/fields/AI/index.client.js');
+const { AICell } = await import('../../../../../packages/ui/src/admin/fields/AI/Cell.client.js');
+
+const { AIField } = await import('../../../../../packages/ui/src/admin/fields/AI/index.client.js');
 
 const { AI_FIELD_POLL_INTERVAL, watchAIFieldRecord } =
   await import('../../../../../packages/ui/src/admin/fields/AI/poller.js');

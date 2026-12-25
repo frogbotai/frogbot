@@ -1,5 +1,7 @@
 'use client';
 
+import './PanelPickers.css';
+
 import { getTranslation } from '@payloadcms/translations';
 import {
   FieldError,

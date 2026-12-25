@@ -6,8 +6,9 @@ import { isFrogBotError } from '../errors/FrogBotError.js';
 import type { FrogBot } from '../frogbot.js';
 import { toPayloadRequest } from '../seams/request.js';
 import { formatCliError } from './formatCliError.js';
+import { commandHelp } from './help.js';
 import type { JobsRunOptions } from './jobsRunOptions.js';
-import { jobsRunUsage, parseJobsRunOptions } from './jobsRunOptions.js';
+import { parseJobsRunOptions } from './jobsRunOptions.js';
 import { CliError } from './json.js';
 
 /** `frogbot jobs:run`: runs jobs on a cron until SIGINT or SIGTERM, or a failure, which it throws once drained. */
@@ -18,15 +19,9 @@ export async function jobsRun(args: string[]): Promise<void> {
     options = parseJobsRunOptions(args);
   } catch (error) {
     console.error(formatCliError(error, 'jobs:run'));
-    console.error(jobsRunUsage);
+    console.error(commandHelp('jobs:run'));
 
     throw new CliError(formatCliError(error, 'jobs:run'), { exitCode: 2, reported: true });
-  }
-
-  if (options.help) {
-    console.log(jobsRunUsage);
-
-    return;
   }
 
   let payload: Payload | undefined;
@@ -89,41 +84,47 @@ export async function jobsRun(args: string[]): Promise<void> {
     return activeTick;
   };
 
+  const boot = async (): Promise<void> => {
+    const config = await loadConfig({ cwd: process.cwd() });
+
+    if (stopping) return;
+
+    const payloadConfig = await config._internal.payloadConfig;
+
+    payloadConfig.jobs = { ...payloadConfig.jobs, autoRun: [] };
+    if (process.env.NODE_ENV !== 'production') payloadConfig.logger = 'sync';
+
+    const [{ BasePayload }, { initFrogBotFromPayload }, { seedFrogBotCache }] = await Promise.all([
+      import('payload'),
+      import('../frogbot.js'),
+      import('../getFrogBot.js'),
+    ]);
+
+    if (stopping) return;
+
+    const runtime = new BasePayload();
+
+    payload = runtime;
+
+    await runtime.init({ config: payloadConfig, cron: false, disableOnInit: true });
+
+    if (stopping) return;
+
+    frogbot = await initFrogBotFromPayload(runtime, config, {
+      runPayloadOnInit: true,
+      startChannelGateway: false,
+    });
+
+    seedFrogBotCache(frogbot, config);
+  };
+
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
 
   try {
     cron = new Cron(options.cron, { paused: true, protect: true, catch: fail }, tick);
 
-    const config = await loadConfig({ cwd: process.cwd() });
-
-    if (!stopping) {
-      const payloadConfig = await config._internal.payloadConfig;
-
-      payloadConfig.jobs = { ...payloadConfig.jobs, autoRun: [] };
-      if (process.env.NODE_ENV !== 'production') payloadConfig.logger = 'sync';
-
-      const [{ BasePayload }, { initFrogBotFromPayload }, { seedFrogBotCache }] = await Promise.all(
-        [import('payload'), import('../frogbot.js'), import('../getFrogBot.js')],
-      );
-
-      if (!stopping) {
-        const runtime = new BasePayload();
-
-        payload = runtime;
-
-        await runtime.init({ config: payloadConfig, cron: false, disableOnInit: true });
-
-        if (!stopping) {
-          frogbot = await initFrogBotFromPayload(runtime, config, {
-            runPayloadOnInit: true,
-            startChannelGateway: false,
-          });
-
-          seedFrogBotCache(frogbot, config);
-        }
-      }
-    }
+    await boot();
 
     if (!stopping) cron.resume();
 

@@ -1,5 +1,5 @@
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
-import type { CollectionConfig, FrogBotConfig, FrogBotInstance } from 'frogbot';
+import type { CollectionConfig, FrogBot, FrogBotConfig } from 'frogbot';
 import { buildConfig, getFrogBot } from 'frogbot';
 
 import { domainConfig } from './domain-context.js';
@@ -30,7 +30,7 @@ export async function generateUpdate() {
   return result;
 }
 
-export async function streamReleasePlan(frogbot: FrogBotInstance) {
+export async function streamReleasePlan(frogbot: FrogBot) {
   const result = await frogbot.streamText({
     model: 'zen/big-pickle',
     prompt: 'Explain the release plan.',

@@ -11,6 +11,7 @@ import CheckmarkCircleIcon from '../icons/icons/CheckmarkCircleIcon.js';
 import HourglassIcon from '../icons/icons/HourglassIcon.js';
 import QuestionMarkCircleIcon from '../icons/icons/QuestionMarkCircleIcon.js';
 import XIcon from '../icons/icons/XIcon.js';
+import { isRecord } from '../lib/isRecord.js';
 import type { ToolRendererProps } from './tool-registry.js';
 
 type QuestionOption = {
@@ -38,9 +39,6 @@ type QuestionDraft = {
 };
 
 const emptyDraft: QuestionDraft = { selected: [], custom: '' };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
 
 const isQuestion = (value: unknown): value is Question =>
   isRecord(value) &&

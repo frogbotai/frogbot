@@ -15,8 +15,11 @@ vi.mock('@payloadcms/ui', () => ({
   useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k }, t: (k: string) => k }),
 }));
 
-const { RecordPanelProvider, useRecordPanel } =
+const { RecordPanelProvider } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js');
+
+const { useRecordPanel } =
+  await import('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js');
 
 const { SidePanelProvider, useSidePanel } =
   await import('../../../../../packages/ui/src/components/side-panel-host.js');

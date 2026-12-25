@@ -1,11 +1,10 @@
-import { randomBytes } from 'node:crypto';
-
 import { type AccessResult, executeAccess, ValidationError } from 'payload';
 import { z } from 'zod';
 
 import { frogbotError } from '../../errors/catalog.js';
 import { toPayloadRequest } from '../../seams/request.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { newUser } from '../newUser.js';
 import { withSessionOperation } from '../operation.js';
 
 const REUSED_TTL = 5 * 60_000;
@@ -116,18 +115,7 @@ export async function resolveSignInIdentity({
       let createdId: string | number | undefined;
       try {
         signal.throwIfAborted();
-        const created = await req.frogbot.create({
-          collection: collectionSlug,
-          data: {
-            email,
-            password: randomBytes(32).toString('base64url'),
-            ...(collection.auth.verify ? { _verified: true } : {}),
-          },
-          disableVerificationEmail: true,
-          overrideAccess: true,
-          depth: 0,
-          req,
-        });
+        const created = await req.frogbot.create({ ...newUser({ collection, email }).create, req });
 
         createdId = created.id;
         await req.frogbot.kv.delete(reusedKey(collectionSlug, created.id));

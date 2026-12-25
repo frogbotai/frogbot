@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance, FrogBotRequest } from 'frogbot';
+import type { FrogBot, FrogBotRequest } from 'frogbot';
 import { ensureAutonumbers } from 'frogbot/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -28,7 +28,7 @@ const day = (offset: number) => new Date(today.getTime() + offset * DAY).toISOSt
 
 describe('agency template Home and Revenue', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     booted = await bootFrogBot(dirname, 'template-agency-home');

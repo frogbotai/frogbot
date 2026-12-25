@@ -67,7 +67,6 @@ export function OpenRecordToolRender({ addToolOutput, part }: ToolRendererProps)
   const id = call?.id;
   const toolCallId = part.toolCallId;
   const hasRecordPanel = Boolean(provider?.recordPanel);
-  const preview = call !== undefined && Boolean(provider?.recordPreview?.(call));
 
   useEffect(() => {
     if (collection === undefined || id === undefined || !addToolOutput) return;
@@ -98,7 +97,7 @@ export function OpenRecordToolRender({ addToolOutput, part }: ToolRendererProps)
       collection,
       id,
       label: current?.kind === 'record' && current.id === key ? current.label : String(id),
-      ...(preview ? { view: 'preview' as const } : {}),
+      view: 'preview',
     });
 
     if (current?.id !== key) views.forgetFailedRecord(key);
