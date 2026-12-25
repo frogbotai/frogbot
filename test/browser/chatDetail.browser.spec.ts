@@ -109,7 +109,9 @@ async function shootLine(page: Page, line: Locator, name: string) {
 
 async function firstLineOffsets(line: Locator) {
   return line.evaluate(async (toggle) => {
-    await Promise.all(toggle.getAnimations({ subtree: true }).map(({ finished }) => finished));
+    const moving = () => toggle.getAnimations({ subtree: true });
+
+    while (moving().length) await Promise.allSettled(moving().map(({ finished }) => finished));
 
     const title = toggle.querySelector('.fb-part-run__title')!;
     const { top } = title.getBoundingClientRect();
