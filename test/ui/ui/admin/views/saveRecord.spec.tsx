@@ -25,15 +25,20 @@ type Sent = { body?: unknown; method: string; url: string };
 
 let sent: Sent[];
 let answerFirst: () => void;
+let refused: string | undefined;
 
 beforeEach(() => {
   sent = [];
+  refused = undefined;
 
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       const body = init?.body ? (JSON.parse(String(init.body)) as object) : undefined;
-      const answer = () => Response.json({ doc: { ...body, id: 1 } });
+      const answer = () =>
+        body && refused && refused in body
+          ? Response.json({ errors: [{ message: 'No' }] }, { status: 400 })
+          : Response.json({ doc: { ...body, id: 1 } });
 
       sent.push({ body, method: init?.method ?? 'GET', url });
 
@@ -98,6 +103,40 @@ describe('saves of one record that wait for each other', () => {
       { body: { status: 'done' }, method: 'PATCH' },
       { body: undefined, method: 'DELETE' },
       { body: { title: 'Hello' }, method: 'PATCH' },
+    ]);
+  });
+
+  it('stand apart when one is refused: only those sent the same way fail with it', async () => {
+    refused = 'title';
+
+    const save = renderHook(() => useSaveRecord()).result.current;
+    const { remove } = renderHook(() => useUndoableChange()).result.current;
+    const undo = remove({ collectionSlug: 'tasks', id: 1, trash: false });
+    const german = { collectionSlug: 'tasks', extraQuery: { locale: 'de' }, id: 1 };
+    const saves = [
+      save({ ...german, patch: { title: 'Zu lang' } }),
+      save({ ...german, patch: { note: 'Notiz' } }),
+      save({ collectionSlug: 'tasks', id: 1, patch: { status: 'done' } }),
+      undo.revert(null),
+    ];
+
+    const settled = Promise.allSettled(saves);
+
+    await act(async () => {
+      answerFirst();
+      await settled;
+    });
+
+    expect((await settled).map(({ status }) => status)).toEqual([
+      'rejected',
+      'rejected',
+      'fulfilled',
+      'fulfilled',
+    ]);
+    expect(sent.map(({ body, method }) => body ?? method)).toEqual([
+      { title: 'Zu lang' },
+      { status: 'done' },
+      'DELETE',
     ]);
   });
 });

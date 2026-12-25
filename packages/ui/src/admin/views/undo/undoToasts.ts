@@ -22,13 +22,16 @@ export class UndoConflictError extends Error {
  * One record's change to undo. `revert` puts back `before`. When a merged toast holds two
  * changes to one record, the befores merge with the earlier value winning on a shared path, and
  * the first change's `revert` (its anchors and columns) and the latest change's `since` are kept,
- * so Undo returns the record to where it started.
+ * so Undo returns the record to where it started. Two changes sent differently, such as edits in
+ * two languages, are each reverted on their own, the latest first.
  */
 export type UndoChange<B = unknown> = {
   before: B;
   /** The record, such as `tasks:42`. */
   key: string;
   revert: (before: B, since?: string) => Promise<void>;
+  /** How `revert` saves, such as its `locale`. Only changes that save the same way merge. */
+  sentAs?: string;
   /** The record's `updatedAt` after this change, for views that refuse to undo over a newer edit. */
   since?: string;
 };
@@ -96,6 +99,19 @@ type Failure = { change: UndoChange; error: unknown };
 
 function mergeChange(earlier: UndoChange | undefined, later: UndoChange): UndoChange {
   if (!earlier) return later;
+
+  if (earlier.sentAs !== later.sentAs) {
+    let isLaterReverted = false;
+
+    return {
+      ...later,
+      revert: async (before, since) => {
+        if (!isLaterReverted) await later.revert(before, since);
+        isLaterReverted = true;
+        await earlier.revert(earlier.before);
+      },
+    };
+  }
 
   const before =
     isRecord(earlier.before) && isRecord(later.before)

@@ -36,9 +36,10 @@ type Entry<D> = { inFlight: boolean; waiting: Batch<D>[] };
 /**
  * A per-record save queue. While a record's save is in flight, a new change waits; the next one
  * merges into it when both are sent the same way, so only the latest goes out once the first
- * settles, and otherwise waits its own turn. A failed save drops the waiting changes too and
- * rejects every caller, so the view returns the record to the last value the server confirmed. One
- * request per record at a time also means an older answer can never land after a newer one.
+ * settles, and otherwise waits its own turn. A failed save drops the waiting changes sent the same
+ * way too and rejects their callers, so the view returns the record to the last value the server
+ * confirmed; a change sent another way, such as a delete, still goes out. One request per record at
+ * a time also means an older answer can never land after a newer one.
  */
 export function createSaveQueue<D>(): SaveQueue<D> {
   const entries = new Map<string, Entry<D>>();
@@ -69,7 +70,12 @@ export function createSaveQueue<D>(): SaveQueue<D> {
         flush(key);
       },
       (error: unknown) => {
-        [batch, ...entry.waiting.splice(0)]
+        const waiting = entry.waiting;
+        const fails = ({ sentAs }: Batch<D>) => sentAs === batch.sentAs;
+
+        entry.waiting = waiting.filter((other) => !fails(other));
+
+        [batch, ...waiting.filter(fails)]
           .flatMap(({ waiters }) => waiters)
           .forEach(({ reject }) => reject(error));
 

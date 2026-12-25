@@ -174,6 +174,7 @@ export function useUndoableChange() {
 
         await onReverted?.(doc);
       },
+      sentAs: JSON.stringify(save?.extraQuery ?? {}),
       since,
     }),
     [api, queuedSave],
