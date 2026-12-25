@@ -295,6 +295,25 @@ describe('loadLayeredConfig', () => {
     ]);
   });
 
+  it('searches every parent directory when GATEWAY_CONFIG_ROOT is not one of them', async () => {
+    const dir = scratch();
+    const outer = join(dir, 'outer');
+    const inner = join(outer, 'inner');
+    mkdirSync(inner, { recursive: true });
+    writeFileSync(join(inner, 'package.json'), '{}');
+    writeFileSync(join(outer, 'gateway.config.json'), JSON.stringify({ basePath: '/outer' }));
+
+    const result = await loadLayeredConfig({
+      cwd: inner,
+      env: testEnv({ GATEWAY_CONFIG_ROOT: join(dir, 'elsewhere') }),
+    });
+
+    expect(result.sources).toContainEqual({
+      kind: 'project',
+      path: join(outer, 'gateway.config.json'),
+    });
+  });
+
   it('labels a malformed GATEWAY_CONFIG_JSON parse error with its source (D5a)', async () => {
     const dir = scratch();
 

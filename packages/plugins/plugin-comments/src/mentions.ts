@@ -1,7 +1,5 @@
-import {
-  convertLexicalToPlaintext,
-  MentionPlaintextConverter,
-} from '@frogbotai/richtext-lexical/plaintext';
+import { mentionText, type SerializedMentionNode } from '@frogbotai/richtext-lexical';
+import { convertLexicalToPlaintext } from '@frogbotai/richtext-lexical/plaintext';
 import type { CollectionAfterChangeHook, FrogBotRequest } from 'frogbot';
 
 type Id = number | string;
@@ -35,12 +33,18 @@ function idOf(value: unknown): Id | undefined {
   return undefined;
 }
 
-/** The comment's text, with mentions as `@Name`, clipped to `EXCERPT_LENGTH` characters. */
-export function excerptOf(body: unknown): string {
+/**
+ * The comment's text, clipped to `EXCERPT_LENGTH` characters. People and agents show as `@Name`; a
+ * mentioned record shows as `@…`, because the recipient may not be allowed to read its name.
+ */
+export function excerptOf(body: unknown, userSlug: string): string {
   if (!body || typeof body !== 'object') return '';
 
   const text = convertLexicalToPlaintext({
-    converters: MentionPlaintextConverter,
+    converters: {
+      mention: ({ node }: { node: SerializedMentionNode }) =>
+        node.kind === 'agent' || node.relationTo === userSlug ? mentionText(node) : '@…',
+    },
     data: body as Parameters<typeof convertLexicalToPlaintext>[0]['data'],
   })
     .replace(/\s+/g, ' ')
@@ -134,7 +138,7 @@ export function notifyMentions(userSlug: string): CollectionAfterChangeHook {
     const documentId = String(saved.documentId);
     const admin = req.frogbot.config.routes.admin;
     const link = `${admin === '/' ? '' : admin}/collections/${collection}/${documentId}`;
-    const excerpt = excerptOf(saved[saved.bodyField as string]);
+    const excerpt = excerptOf(saved[saved.bodyField as string], userSlug);
     const title = `${nameOf(author, titleField)} mentioned you in a comment`;
 
     for (const id of fresh) {

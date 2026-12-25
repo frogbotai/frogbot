@@ -2,19 +2,16 @@ import type { Attributes } from '@opentelemetry/api';
 import { transcribe } from 'ai';
 import { Hono } from 'hono';
 
-import { isClientAbort } from '../../errors/clientAbort.js';
-import { toContentfulStatus, toOpenAIErrorResponse } from '../../errors/envelope.js';
+import { openAIErrorHandler } from '../../errors/errorHandler.js';
 import {
   BodyTooLargeError,
   isGatewayError,
   RequestValidationError,
 } from '../../errors/gatewayError.js';
-import { headersForError } from '../../errors/normalizeAiSdkError.js';
 import {
   type GatewayEnv,
   type HookPhase,
   type Hooks,
-  type HookUsage,
   type OperationBase,
   runHooks,
 } from '../../hooks.js';
@@ -30,8 +27,7 @@ import {
 import { createUpstreamSignal } from '../../shared/upstreamTimeout.js';
 import { prepareForwardHeaders } from '../../utils/headers.js';
 import { ensureRequestId } from '../../utils/requestId.js';
-import { withStreamBodyLimit } from '../../utils/streamBodyLimit.js';
-import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
+import { limitRequestBody } from '../../utils/streamBodyLimit.js';
 import { parseTranscriptionRequest } from './schema.js';
 import { toOpenAITranscriptionResponse, toTranscribeParams } from './translators/index.js';
 
@@ -60,8 +56,6 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
 
     let base: OperationBase<typeof operation> | undefined;
     let phase: HookPhase = 'beforeOperation';
-    let finishReason: string | undefined;
-    let usage: HookUsage | undefined;
     let operationError: unknown;
     let hooks: Hooks = ctx.hooks ?? {};
 
@@ -77,25 +71,7 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
       });
 
       const maxBodyBytes = ctx.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
-      const contentLengthHeader = c.req.header('content-length');
-      const contentLength = contentLengthHeader == null ? undefined : Number(contentLengthHeader);
-      if (contentLength != null && (!Number.isFinite(contentLength) || contentLength < 0)) {
-        throw new RequestValidationError({
-          message: 'Invalid Content-Length header',
-          param: 'content-length',
-        });
-      }
-
-      if (contentLength != null && contentLength > maxBodyBytes) {
-        throw new BodyTooLargeError({
-          message: `Request body exceeds ${maxBodyBytes} bytes`,
-          param: 'content-length',
-        });
-      }
-
-      const request =
-        contentLength == null ? withStreamBodyLimit(c.req.raw, maxBodyBytes) : c.req.raw;
-
+      const request = limitRequestBody(c.req.raw, maxBodyBytes);
       const body = parseTranscriptionRequest(
         normalizeMultipartBody(await parseMultipartBody(request)),
       );
@@ -122,11 +98,7 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
         call: { context, via: 'http' },
       });
 
-      const model = requireTranscriptionModel({
-        provider: resolved.instance,
-        providerName: resolved.providerName,
-        modelName: resolved.modelName,
-      });
+      const model = requireTranscriptionModel(resolved);
 
       hooks = mergeHooks(getProviderHooks(resolved.providerName), ctx.hooks ?? {});
 
@@ -147,9 +119,7 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
         providerName: resolved.providerName,
       });
 
-      const headers = prepareForwardHeaders(c.req.raw.headers, {
-        userAgent: `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
-      });
+      const headers = prepareForwardHeaders(c.req.raw.headers);
 
       await runHooks(hooks.beforeUpstream, {
         ...base,
@@ -171,7 +141,7 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
 
       await runHooks(
         hooks.afterUpstream,
-        { ...base, phase, finishReason, usage, response: result.responses },
+        { ...base, phase, response: result.responses },
         { isolate: true, logger },
       );
 
@@ -209,8 +179,6 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
           {
             ...base,
             phase: 'afterOperation',
-            finishReason,
-            usage,
             durationMs: Date.now() - startedAt,
             error: operationError,
           },
@@ -220,21 +188,7 @@ export function transcriptionsRoute(ctx: TranscriptionsRouteContext) {
     }
   });
 
-  app.onError((err, c) => {
-    if (isClientAbort(err, c.req.raw.signal)) {
-      return new Response(null, { status: 499 });
-    }
-
-    const requestId = ensureRequestId(c.req.raw);
-    c.header('x-request-id', requestId);
-    const { body, status } = toOpenAIErrorResponse(err, { requestId });
-
-    for (const [k, v] of Object.entries(headersForError(err, status))) {
-      c.header(k, v);
-    }
-
-    return c.json(body, toContentfulStatus(status));
-  });
+  app.onError(openAIErrorHandler);
 
   return app;
 }
@@ -253,7 +207,10 @@ async function parseMultipartBody(request: Request) {
   } catch (err) {
     if (isGatewayError(err)) throw err;
 
-    return {};
+    throw new RequestValidationError({
+      message: 'Request body is not valid multipart form data',
+      param: '(body)',
+    });
   }
 
   const body: Record<string, unknown> = {};

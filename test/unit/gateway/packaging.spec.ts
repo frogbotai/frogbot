@@ -3,12 +3,15 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { GATEWAY_PACKAGE_VERSION } from '../../../packages/gateway/src/version.js';
+
 const pkg = JSON.parse(
   readFileSync(
     fileURLToPath(new URL('../../../packages/gateway/package.json', import.meta.url)),
     'utf8',
   ),
 ) as {
+  version: string;
   bin?: Record<string, string>;
   engines?: Record<string, string>;
   publishConfig?: { access?: string };
@@ -16,6 +19,10 @@ const pkg = JSON.parse(
 };
 
 describe('G104 — publishing readiness metadata', () => {
+  it('reports the package version at run time', () => {
+    expect(GATEWAY_PACKAGE_VERSION).toBe(pkg.version);
+  });
+
   it('exposes the bin command as frogbotai-gateway (npm normalizes scoped keys to basename)', () => {
     expect(pkg.bin).toEqual({ 'frogbotai-gateway': './dist/cli/index.js' });
   });
