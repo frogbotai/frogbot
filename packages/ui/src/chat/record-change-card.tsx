@@ -72,7 +72,7 @@ function ClippedValue({ as: Value, value }: { as: 'del' | 'ins'; value: string }
       {(clipped || expanded) && (
         <button
           type="button"
-          className="fb-record-change__more"
+          className="fb-record-change__more fb-slide-none"
           aria-controls={id}
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
@@ -124,7 +124,11 @@ function RecordHeading({ change }: { change: RecordChange }) {
 
   if (open) {
     return (
-      <button type="button" className="fb-record-change__title" onClick={() => void open()}>
+      <button
+        type="button"
+        className="fb-record-change__title fb-slide-none"
+        onClick={() => void open()}
+      >
         {change.title}
       </button>
     );
