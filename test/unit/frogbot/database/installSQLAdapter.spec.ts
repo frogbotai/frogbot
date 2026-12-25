@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { BasePayload, buildConfig, type Payload } from 'payload';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,7 +26,7 @@ describe.each([
 
   afterEach(() => rm(dir, { recursive: true, force: true }));
 
-  it('generates a schema file whose imports are entry points of the installed package', async () => {
+  it('generates a schema file that imports only what the installed package exports', async () => {
     const db = create();
     const payload = new BasePayload();
 
@@ -35,7 +35,15 @@ describe.each([
     payload.config = await buildConfig({
       secret: 'generated-schema-test',
       db,
-      collections: [{ slug: 'posts', fields: [{ name: 'title', type: 'text' }] }],
+      collections: [
+        {
+          slug: 'posts',
+          fields: [
+            { name: 'title', type: 'text' },
+            { name: 'place', type: 'point' },
+          ],
+        },
+      ],
     });
 
     payload.collections = Object.fromEntries(
@@ -53,16 +61,29 @@ describe.each([
     await database.generateSchema!({ log: false, outputFile, prettify: false });
 
     const source = await readFile(outputFile, 'utf8');
-    const imports = [...source.matchAll(/from '([^']+)'/g)].map(([, specifier]) => specifier);
+    const imports = [...source.matchAll(/^import (?:type )?{(.*)} from '([^']+)'/gm)];
 
     const manifest = JSON.parse(await readFile(`packages/${folder}/package.json`, 'utf8')) as {
       name: string;
-      exports: Record<string, unknown>;
+      exports: Record<string, { import: string }>;
     };
 
-    const entries = Object.keys(manifest.exports).map((entry) => manifest.name + entry.slice(1));
+    expect(imports.length).toBeGreaterThan(2);
 
-    expect(source).toContain('posts');
-    expect(imports.filter((specifier) => !entries.includes(specifier))).toEqual([]);
+    for (const [, names, specifier] of imports) {
+      const entry = manifest.exports[specifier.replace(manifest.name, '.')];
+
+      expect(entry, specifier).toBeDefined();
+
+      const file = entry.import.replace('/dist/', '/src/').replace(/\.js$/, '.ts');
+      const exported = Object.keys(await import(resolve('packages', folder, file)));
+
+      const missing = names
+        .split(',')
+        .map((name) => name.trim())
+        .filter((name) => name && !name.startsWith('type ') && !exported.includes(name));
+
+      expect(missing, specifier).toEqual([]);
+    }
   });
 });

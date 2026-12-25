@@ -12,7 +12,7 @@ import { postgresSearchAdapter } from 'frogbot/search';
 import { syncSchema } from './schema/sync.js';
 
 export type { PostgresAdapter, PostgresAdapterArgs } from '@payloadcms/db-postgres';
-export { sql } from '@payloadcms/db-postgres';
+export { geometryColumn, sql } from '@payloadcms/db-postgres';
 
 /** What a migration's `up` gets: `db`, the Drizzle instance inside the migration's transaction, and `req`. */
 export type MigrateUpArgs = MigrationArgs<PayloadMigrateUpArgs>;

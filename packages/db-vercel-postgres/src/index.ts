@@ -13,7 +13,7 @@ export type {
   VercelPostgresAdapter,
   VercelPostgresAdapterArgs,
 } from '@payloadcms/db-vercel-postgres';
-export { sql } from '@payloadcms/db-vercel-postgres';
+export { geometryColumn, sql } from '@payloadcms/db-vercel-postgres';
 
 /** What a migration's `up` gets: `db`, the Drizzle instance inside the migration's transaction, and `req`. */
 export type MigrateUpArgs = MigrationArgs<PayloadMigrateUpArgs>;
