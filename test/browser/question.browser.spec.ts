@@ -140,7 +140,7 @@ test('dismissing a question closes it without another model call', async ({ page
   expect(model.requests).toHaveLength(1);
 });
 
-test('a waiting question docks over the composer and a message queued through the API runs after the answer', async ({
+test('a waiting question stays in the transcript with the composer live, and a message queued through the API runs after the answer', async ({
   page,
 }) => {
   model.respond(
@@ -151,11 +151,16 @@ test('a waiting question docks over the composer and a message queued through th
 
   await send(page, 'Deploy it');
 
-  const staging = page.locator('.fb-chat__dock').getByRole('button', { name: /Staging/ });
+  const staging = page.locator('.fb-message-list').getByRole('button', { name: /Staging/ });
 
   await expect(staging).toBeEnabled();
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/\\d+$`));
-  await expect(page.locator('.fb-composer')).toBeHidden();
+  await expect(page.locator('.fb-chat__dock')).toHaveCount(0);
+  await expect(composerInput(page)).toBeVisible();
+  await expect(composerInput(page)).toHaveAttribute(
+    'aria-placeholder',
+    'Answer above, or add a follow-up',
+  );
 
   const chatId = Number(new URL(page.url()).pathname.split('/').at(-1));
   const queuedResponse = await page.request.post(`/api/agents/${agentSlug}`, {
@@ -170,7 +175,8 @@ test('a waiting question docks over the composer and a message queued through th
 
   await expect(queued).toContainText('Queued');
   await expect(queued).toContainText('Also check the logs');
-  await expect(page.locator('.fb-composer')).toBeHidden();
+  await expect(staging).toHaveCount(1);
+  await expect(composerInput(page)).toBeVisible();
 
   await staging.click();
 

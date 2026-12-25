@@ -1,5 +1,5 @@
 import type { ImportBeforeHook } from '@payloadcms/plugin-import-export/types';
-import type { FlattenedField, PayloadRequest, RelationshipField } from 'payload';
+import type { FlattenedField, FrogBotRequest, RelationshipField } from 'frogbot';
 
 import { previewRelationship, resolveRelationship } from '../relationships.js';
 import type { ImportColumn } from './columnMap.js';
@@ -12,11 +12,17 @@ type Row = Record<string, unknown>;
 
 type SingleRelationshipField = RelationshipField & { relationTo: string };
 
+/** The import `hooks.before` arguments, with FrogBot's request. */
+export type ImportRowsArgs = Omit<Parameters<ImportBeforeHook>[0], 'req'> & { req: FrogBotRequest };
+
+/** An import `hooks.before` that gets FrogBot's request. */
+export type ImportRowsHook = (args: ImportRowsArgs) => ReturnType<ImportBeforeHook>;
+
 type RewriteContext = {
   fields: FlattenedField[];
   format: string;
   preview: boolean;
-  req: PayloadRequest;
+  req: FrogBotRequest;
 };
 
 /**
@@ -24,13 +30,13 @@ type RewriteContext = {
  * columns are read from the raw row, relationship cells are linked by their match-by field, and
  * unmapped columns are dropped. Without a `columnMap` the rows pass through untouched.
  */
-export function createColumnRewrite(collectionSlug: string): ImportBeforeHook {
+export function createColumnRewrite(collectionSlug: string): ImportRowsHook {
   return async ({ data, format, importDoc, originalData, req }) => {
     const columnMap = readColumnMap(importDoc[columnMapFieldName]);
 
     if (!columnMap) return data;
 
-    const fields = req.payload.collections[collectionSlug]?.config.flattenedFields ?? [];
+    const fields = req.frogbot.collections[collectionSlug]?.config.flattenedFields ?? [];
 
     const context: RewriteContext = { fields, format, preview: importDoc.id === undefined, req };
 

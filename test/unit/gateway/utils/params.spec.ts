@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   forwardLanguageParams,
   parsePromptCachingOptions,
+  providerOptionsNamespace,
 } from '../../../../packages/gateway/src/utils/params.js';
 
 describe('parsePromptCachingOptions', () => {
@@ -118,5 +119,11 @@ describe('forwardLanguageParams', () => {
     forwardLanguageParams(opts, 'anthropic');
 
     expect(opts['anthropic']).toEqual({ thinking: { type: 'enabled' } });
+  });
+});
+
+describe('providerOptionsNamespace', () => {
+  it('maps black-forest-labs to the SDK blackForestLabs namespace', () => {
+    expect(providerOptionsNamespace('black-forest-labs')).toBe('blackForestLabs');
   });
 });

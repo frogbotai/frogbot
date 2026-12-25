@@ -1,22 +1,25 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
+import {
+  cancelResponseBody,
+  DownloadError,
+  readResponseWithSizeLimit,
+} from '@ai-sdk/provider-utils';
+import type { Experimental_DownloadFunction } from 'ai';
+
 import { GatewayError } from '../errors/gatewayError.js';
 
 const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 3;
 
-type GuardedDownload = (
-  requestedDownloads: Array<{ url: URL; isUrlSupportedByModel: boolean }>,
-) => Promise<Array<{ data: Uint8Array; mediaType: string | undefined } | null>>;
-
 /**
  * Drop-in `experimental_download` for `generateText`/`streamText`.
  * Model-supported URLs pass through (`null`); everything else is fetched
  * through the SSRF gate above.
  */
-export const guardedDownload: GuardedDownload = (requestedDownloads) =>
+export const guardedDownload: Experimental_DownloadFunction = (requestedDownloads) =>
   Promise.all(
     requestedDownloads.map(async (requested) =>
       requested.isUrlSupportedByModel ? null : await fetchPublicUrl(requested.url),
@@ -127,7 +130,7 @@ async function fetchPublicUrl(
 
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get('location');
-      await response.body?.cancel().catch(() => undefined);
+      await cancelResponseBody(response);
       if (!location) {
         throw downloadRejected(url, 'redirect without a location header');
       }
@@ -137,7 +140,7 @@ async function fetchPublicUrl(
     }
 
     if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
+      await cancelResponseBody(response);
       throw downloadRejected(url, `upstream returned status ${response.status}`);
     }
 
@@ -151,38 +154,15 @@ async function fetchPublicUrl(
 }
 
 async function readCapped(response: Response, url: URL): Promise<Uint8Array> {
-  const contentLength = Number(response.headers.get('content-length'));
-  if (Number.isFinite(contentLength) && contentLength > MAX_DOWNLOAD_BYTES) {
-    await response.body?.cancel().catch(() => undefined);
+  try {
+    return await readResponseWithSizeLimit({
+      response,
+      url: url.href,
+      maxBytes: MAX_DOWNLOAD_BYTES,
+    });
+  } catch (error) {
+    if (!DownloadError.isInstance(error)) throw error;
+
     throw downloadRejected(url, `content exceeds the ${MAX_DOWNLOAD_BYTES}-byte download limit`);
   }
-
-  if (!response.body) return new Uint8Array(0);
-
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    total += value.byteLength;
-    if (total > MAX_DOWNLOAD_BYTES) {
-      await reader.cancel().catch(() => undefined);
-      throw downloadRejected(url, `content exceeds the ${MAX_DOWNLOAD_BYTES}-byte download limit`);
-    }
-
-    chunks.push(value);
-  }
-
-  const data = new Uint8Array(total);
-  let offset = 0;
-
-  for (const chunk of chunks) {
-    data.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  return data;
 }

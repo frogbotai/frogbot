@@ -25,6 +25,7 @@ import {
   buildProviderRegistry,
   type ProviderRegistry,
 } from '../../packages/gateway/src/providers/registry.js';
+import { GATEWAY_PACKAGE_VERSION } from '../../packages/gateway/src/version.js';
 import { postJson } from '../__helpers/gateway/post-json.js';
 import { providerMap } from '../unit/gateway/config/fixtures.js';
 import { finish, mockModel, mockUsage, partStream } from './mockModel.js';
@@ -499,7 +500,9 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
       'openai-beta': 'assistants=v2',
       traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
     });
-    expect(callOptions?.headers?.['user-agent']).toContain('@frogbotai/gateway/0.0.0');
+    expect(callOptions?.headers?.['user-agent']).toContain(
+      `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
+    );
     expect(callOptions?.headers?.authorization).toBeUndefined();
   });
 
@@ -542,7 +545,9 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
       'anthropic-beta': 'prompt-caching-2024-07-31',
       traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
     });
-    expect(callOptions?.headers?.['user-agent']).toContain('@frogbotai/gateway/0.0.0');
+    expect(callOptions?.headers?.['user-agent']).toContain(
+      `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
+    );
   });
 
   it('forwards top_k to chat completions', async () => {

@@ -316,6 +316,18 @@ describe('createResponsesStreamTransform', () => {
     expect(terminal.data.response.error).toBeDefined();
   });
 
+  it('terminates with response.failed when the upstream stream was cut off', async () => {
+    const events = await collectEvents([
+      { type: 'text-delta', text: 'hi' } as TextStreamPart<ToolSet>,
+      finishStep('interrupted'),
+    ]);
+
+    const terminal = events[events.length - 1];
+
+    expect(terminal.event).toBe('response.failed');
+    expect(terminal.data.response).toMatchObject({ status: 'failed', output_text: 'hi' });
+  });
+
   it('surfaces a mid-stream error part as response.failed with error detail', async () => {
     const events = await collectEvents([
       { type: 'text-delta', text: 'hi' } as TextStreamPart<ToolSet>,

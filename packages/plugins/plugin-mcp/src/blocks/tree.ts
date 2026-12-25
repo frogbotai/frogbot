@@ -2,10 +2,12 @@ import type {
   FlattenedBlock,
   FlattenedBlocksField,
   FlattenedField,
-  SanitizedConfig,
-} from 'payload';
+  FrogBotSanitizedConfig,
+} from 'frogbot';
 
 import { blockError } from './errors.js';
+
+type BlockConfig = Pick<FrogBotSanitizedConfig, 'blocks'>;
 
 export type BlockData = Record<string, unknown> & { blockType: string; id?: number | string };
 
@@ -40,10 +42,7 @@ export function isRecord(value: unknown): value is Container {
 }
 
 /** The blocks a field accepts, with `config.blocks` references resolved. */
-export function fieldBlocks(
-  field: FlattenedBlocksField,
-  config: SanitizedConfig,
-): FlattenedBlock[] {
+export function fieldBlocks(field: FlattenedBlocksField, config: BlockConfig): FlattenedBlock[] {
   return field.blocks.flatMap((block) => {
     if (typeof block !== 'string') return [block];
 
@@ -57,7 +56,7 @@ export function fieldBlocks(
 export function collectBlockLists(
   doc: Container,
   fields: FlattenedField[],
-  config: SanitizedConfig,
+  config: BlockConfig,
 ): BlockList[] {
   const lists: BlockList[] = [];
 
@@ -78,7 +77,7 @@ function walk({
   container: Container;
   fields: FlattenedField[];
   prefix: string;
-  config: SanitizedConfig;
+  config: BlockConfig;
   lists: BlockList[];
   chain: FieldLink[];
   blockData: Container | undefined;
@@ -184,7 +183,7 @@ export type BoundField = { path: string; readable: boolean };
 export function rowBoundFields(
   row: BlockData,
   block: FlattenedBlock,
-  config: SanitizedConfig,
+  config: BlockConfig,
 ): { guarded: BoundField[]; localized: BoundField[] } {
   const found = { guarded: [] as BoundField[], localized: [] as BoundField[] };
 
@@ -205,7 +204,7 @@ function scan({
   fields: FlattenedField[];
   prefix: string;
   readable: boolean;
-  config: SanitizedConfig;
+  config: BlockConfig;
   found: { guarded: BoundField[]; localized: BoundField[] };
 }): void {
   if (!isRecord(value)) return;
@@ -221,7 +220,7 @@ function scan({
 
     if (field.access?.update) found.guarded.push({ path, readable });
 
-    if (field.localized && config.localization) found.localized.push({ path, readable });
+    if (field.localized) found.localized.push({ path, readable });
 
     if (field.type === 'group' || field.type === 'tab') {
       scan({ ...next, value: child, fields: field.flattenedFields, prefix: `${path}.` });
@@ -256,7 +255,7 @@ export function resolveBlockList(
   doc: Container,
   fields: FlattenedField[],
   path: string,
-  config: SanitizedConfig,
+  config: BlockConfig,
 ): BlockList {
   const segments = path.split('.');
   const notFound = blockError(

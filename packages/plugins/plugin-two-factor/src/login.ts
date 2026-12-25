@@ -17,7 +17,7 @@ import {
   invalidReturnTo,
   noStore,
   passedKey,
-  payloadRequest,
+  payloadAuth,
   readUser,
   routes,
   safeReturnTo,
@@ -201,8 +201,7 @@ export const createLoginEndpoint = (ctx: TwoFactorContext): Endpoint => ({
   handler: async (req) => {
     await addDataAndFileToRequest(req);
 
-    const payloadReq = payloadRequest(req);
-    const collection = payloadReq.payload.collections[ctx.slug];
+    const { req: payloadReq, collection } = payloadAuth(req, ctx.slug);
     const data = (req.data ?? {}) as Record<string, unknown>;
     const { origin, base } = routes(req, ctx.slug);
     const returnTo =
@@ -225,7 +224,7 @@ export const createLoginEndpoint = (ctx: TwoFactorContext): Endpoint => ({
 
       const cookie = generatePayloadCookie({
         collectionAuthConfig: collection.config.auth,
-        cookiePrefix: payloadReq.payload.config.cookiePrefix,
+        cookiePrefix: req.frogbot.config.cookiePrefix,
         token: result.token!,
       });
 
@@ -267,8 +266,7 @@ export const createResetPasswordEndpoint = (ctx: TwoFactorContext): Endpoint => 
   handler: async (req) => {
     await addDataAndFileToRequest(req);
 
-    const payloadReq = payloadRequest(req);
-    const collection = payloadReq.payload.collections[ctx.slug];
+    const { req: payloadReq, collection } = payloadAuth(req, ctx.slug);
     const data = (req.data ?? {}) as Record<string, unknown>;
 
     const result = await resetPasswordOperation({
@@ -287,7 +285,7 @@ export const createResetPasswordEndpoint = (ctx: TwoFactorContext): Endpoint => 
 
     const cookie = generatePayloadCookie({
       collectionAuthConfig: collection.config.auth,
-      cookiePrefix: payloadReq.payload.config.cookiePrefix,
+      cookiePrefix: req.frogbot.config.cookiePrefix,
       token: result.token,
     });
 

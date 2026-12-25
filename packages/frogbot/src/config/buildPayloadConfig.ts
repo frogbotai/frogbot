@@ -30,7 +30,10 @@ import {
   defaultAutonumbersCollection,
 } from '../fields/baseFields/autonumber/collection.js';
 import { getBlockUses, sanitizeVectorFields } from '../fields/config/sanitizeVector.js';
-import { wrapFieldRequestFunctions } from '../fields/config/wrapRequestFunctions.js';
+import {
+  wrapFieldRequestFunctions,
+  wrapRichTextEditor,
+} from '../fields/config/wrapRequestFunctions.js';
 import { buildResumeEndpoints } from '../jobs/endpoints/resume.js';
 import { pieceEmailAdapter } from '../pieces/email.js';
 import { toPayloadConfig, toPayloadFields, toPayloadJobs } from '../seams/config.js';
@@ -38,6 +41,7 @@ import { buildSearchQueries } from '../search/graphQL.js';
 import type { SearchCollection } from '../search/types.js';
 import { withLocalizedRowRepair } from '../versions/repairLocalizedRows.js';
 import { defaultLogger } from './logger.js';
+import { rootDefaults } from './rootValues.js';
 import type { AutonumberEntry, AutonumberKeyDeclaration } from './sanitized.js';
 import { resolveSourceDir } from './sourceDir.js';
 import { frogbotTranslations } from './translations.js';
@@ -213,6 +217,9 @@ export function buildPayloadConfig({
         }
       : {}),
     collections,
+    ...(config.editor
+      ? { editor: wrapRichTextEditor(config.editor) as PayloadConfig['editor'] }
+      : {}),
     hooks: wrapRootHooks(config.hooks, attachFrogBot),
     logger: config.logger ?? defaultLogger(),
     loggingLevels,
@@ -220,10 +227,7 @@ export function buildPayloadConfig({
     ...(config.localization !== undefined
       ? { localization: wrapLocalization(config.localization, attachFrogBot) }
       : {}),
-    routes: {
-      ...config.routes,
-      admin: config.routes?.admin ?? '/',
-    },
+    routes: { ...config.routes, ...rootDefaults(config).routes },
     telemetry: false,
   };
 
@@ -314,7 +318,7 @@ export function buildPayloadConfig({
     autoGenerate: false,
   };
 
-  out.cookiePrefix = config.cookiePrefix ?? 'frogbot';
+  out.cookiePrefix = rootDefaults(config).cookiePrefix;
 
   const { admin } = config;
   const settings = sanitizeSettings(config.settings);

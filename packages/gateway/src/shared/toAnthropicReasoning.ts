@@ -1,19 +1,9 @@
+import type { ReasoningFilePart, ReasoningPart } from '@ai-sdk/provider-utils';
+
 import { extractReasoningMetadata } from './extractReasoningMetadata.js';
 
-export function toAnthropicReasoning(
-  reasoning: Array<{
-    type: string;
-    text?: string;
-    providerMetadata?: Record<string, Record<string, unknown>>;
-    providerOptions?: Record<string, Record<string, unknown>>;
-  }>,
-) {
-  if (reasoning.length === 0) return undefined;
-
+export function toAnthropicReasoning(reasoning: Array<ReasoningPart | ReasoningFilePart>) {
   return reasoning
-    .filter((r) => r.type === 'reasoning' && typeof r.text === 'string')
-    .map((r) => ({
-      text: r.text as string,
-      ...extractReasoningMetadata(r.providerMetadata ?? r.providerOptions),
-    }));
+    .filter((part) => part.type === 'reasoning')
+    .map((part) => ({ text: part.text, ...extractReasoningMetadata(part.providerOptions) }));
 }

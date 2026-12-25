@@ -11,6 +11,7 @@ import type { AutonumberEntry, AutonumberKeyEntry } from '../../../config/saniti
 import { isFrogBotError } from '../../../errors/FrogBotError.js';
 import type { FrogBot } from '../../../frogbot.js';
 import type { KV } from '../../../kv/types.js';
+import { toPayloadDatabase } from '../../../seams/request.js';
 import { AUTONUMBER_KEYS_SLUG, AUTONUMBERS_SLUG } from './collection.js';
 
 type AutonumberCounterArgs = {
@@ -518,7 +519,7 @@ export async function ensureAutonumbers(frogbot: FrogBot): Promise<void> {
     try {
       if (await hasAutonumber({ db: frogbot.db, key })) continue;
 
-      await ensureAutonumber({ ...target, db: frogbot.db, kv: frogbot.kv });
+      await ensureAutonumber({ ...target, db: toPayloadDatabase(frogbot.db), kv: frogbot.kv });
     } catch (error) {
       if (isFrogBotError(error, 'kv.lock-held')) continue;
 
@@ -530,7 +531,7 @@ export async function ensureAutonumbers(frogbot: FrogBot): Promise<void> {
 
   for (const entry of frogbot.config._internal.autonumberKeys) {
     try {
-      await keyExistingRecords({ db: frogbot.db, entry });
+      await keyExistingRecords({ db: toPayloadDatabase(frogbot.db), entry });
     } catch (error) {
       frogbot.logger.warn(
         `[frogbot] Autonumber keys failed for '${entry.collection}.${entry.path}': ${error instanceof Error ? error.message : String(error)}`,

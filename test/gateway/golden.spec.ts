@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../../packages/gateway/src/app.js';
-import { cohereProvider } from '../../packages/gateway/src/providers/cohere/index.js';
 import { openaiProvider } from '../../packages/gateway/src/providers/openai/index.js';
+import { providers } from '../../packages/gateway/src/providers/registry.js';
 import { postJson } from '../__helpers/gateway/post-json.js';
 import {
   createProviderFixtureFetch,
@@ -31,7 +31,7 @@ function makeOpenAIHttpFixtureApp(scenario: string) {
 }
 
 function makeCohereHttpFixtureApp(scenario: string) {
-  const cohere = cohereProvider.build({
+  const cohere = providers.cohere.build({
     apiKey: 'co-test-golden',
     fetch: createProviderFixtureFetch({
       fixturePath: join(FIXTURES_DIR, scenario, 'provider-http.json'),

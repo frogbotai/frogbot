@@ -11,7 +11,7 @@ import type { GatewayConfig } from '../config/schema.js';
 import { buildGateway } from '../gateway.js';
 import { PROVIDER_NAMES, type ProviderConfigMap, providers } from '../providers/registry.js';
 import { helpText, parseCliArgs, parsePort } from './args.js';
-import { startupBanner } from './banner.js';
+import { displayHost, startupBanner } from './banner.js';
 
 const DEFAULT_PORT = 3939;
 const DEFAULT_HOST = '0.0.0.0';
@@ -126,11 +126,7 @@ async function main() {
     configPath: args.configPath,
   });
 
-  const configured = Object.keys(merged.providers).filter(
-    (k) => merged.providers[k as keyof ProviderConfigMap] != null,
-  );
-
-  if (configured.length === 0) {
+  if (Object.keys(merged.providers).length === 0) {
     console.error(missingProvidersMessage());
     process.exit(1);
   }
@@ -169,10 +165,7 @@ async function main() {
       hostname: host,
     },
     (info) => {
-      const displayHost =
-        info.address === '0.0.0.0' || info.address === '::' ? 'localhost' : info.address;
-
-      console.log(`listening on http://${displayHost}:${info.port}`);
+      console.log(`listening on http://${displayHost(info.address)}:${info.port}`);
     },
   );
 

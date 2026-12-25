@@ -20,8 +20,9 @@ async function loadStrategyModule() {
   return import('../../../packages/plugins/plugin-api-keys/src/strategy.js');
 }
 
-function makeFrogBot() {
+function makeFrogBot(api = '/api') {
   return {
+    config: { routes: { api } },
     find: vi.fn().mockResolvedValue({ docs: [{ id: 'key-1', owner: 'user-1' }] }),
     findByID: vi.fn().mockResolvedValue({ id: 'user-1', email: 'test@example.com' }),
     db: { updateOne: vi.fn().mockResolvedValue(null) },
@@ -138,8 +139,8 @@ describe('API key authentication strategy', () => {
       'API key expired at 2025-12-31T23:00:00.000Z. Mint a new one with POST /v1/api-keys/mint.',
     ],
   ])('refuses %s and records why on the request', async (_name, fields, message) => {
-    const frogbot = makeFrogBot();
-    const req = { payload: { config: { routes: { api: '/v1/' } } } };
+    const frogbot = makeFrogBot('/v1/');
+    const req = {};
 
     frogbot.find.mockResolvedValue({ docs: [{ id: 'key-1', owner: 'user-1', ...fields }] });
 
@@ -157,7 +158,7 @@ describe('API key authentication strategy', () => {
 
   describe('refuseRejectedApiKey', () => {
     async function refusedRequest(user: unknown = null) {
-      const req = { user, payload: { config: { routes: { api: '/api' } } } };
+      const req = { user };
       const frogbot = makeFrogBot();
 
       frogbot.find.mockResolvedValue({

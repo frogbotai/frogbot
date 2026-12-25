@@ -70,13 +70,14 @@ test('folds each run into a worded line that opens to step lines, each opening i
   await expect(
     thread(page).locator('[data-part="tool"]:visible', { hasText: 'Task List' }),
   ).toHaveText(/Task List\s*3 steps/);
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(2);
-  await expect(page.locator('.fb-chat__dock [data-part="tool"]')).toHaveCount(1);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(3);
+  await expect(thread(page).locator('[data-waiting-tool-call] [data-part="tool"]')).toHaveCount(1);
+  await expect(page.locator('.fb-chat__dock')).toHaveCount(0);
 
   await line.click();
 
   await expect(line).toHaveAttribute('aria-expanded', 'true');
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(9);
   await expect(line.locator('.fb-part-run__icon')).toBeVisible();
 
   const steps = line.locator('xpath=..').locator('.fb-tool-card--line');
@@ -119,7 +120,7 @@ async function firstLineOffsets(line: Locator) {
     const center = (selector: string) => {
       const box = toggle.querySelector(selector)!.getBoundingClientRect();
 
-      return box.top + box.height / 2 - (top + lineHeight / 2);
+      return Math.round((box.top + box.height / 2 - (top + lineHeight / 2)) * 100) / 100 + 0;
     };
 
     return {

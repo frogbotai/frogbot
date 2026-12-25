@@ -288,11 +288,11 @@ test('a message queued through the API behind a question runs with the model it 
   await chooseLevel(page, 'End');
   await send(page, 'Deploy it');
 
-  const staging = page.locator('.fb-chat__dock').getByRole('button', { name: /Staging/ });
+  const staging = page.locator('.fb-message-list').getByRole('button', { name: /Staging/ });
 
   await expect(staging).toBeEnabled();
   await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/\\d+$`));
-  await expect(page.locator('.fb-composer')).toBeHidden();
+  await expect(page.locator('.fb-composer')).toBeVisible();
 
   const chatId = Number(new URL(page.url()).pathname.split('/').at(-1));
   const queued = await page.request.post(`/api/agents/${agentSlug}`, {

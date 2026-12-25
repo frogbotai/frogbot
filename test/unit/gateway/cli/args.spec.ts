@@ -35,6 +35,11 @@ describe('parseCliArgs', () => {
     expect(() => parseCliArgs(['--config='])).toThrow('--config requires a value');
   });
 
+  it('names the flag it does not know or that is missing a value', () => {
+    expect(() => parseCliArgs(['--nope'])).toThrow('--nope');
+    expect(() => parseCliArgs(['--port'])).toThrow('--port');
+  });
+
   it('parses the init command with and without a directory', () => {
     expect(parseCliArgs(['init'])).toEqual({ command: 'init', help: false, quiet: false });
     expect(parseCliArgs(['init', 'my-gateway'])).toEqual({
