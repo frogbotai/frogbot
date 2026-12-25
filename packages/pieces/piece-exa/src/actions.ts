@@ -64,11 +64,11 @@ export const search = defineAction({
   component: '@frogbotai/ui/chat#WebSearchToolRender',
   input: searchInput,
   output: results,
-  async run({ input, client, req }) {
+  async run({ input, client, signal }) {
     const response = await client<{ results: z.output<typeof results> }>(
       '/search',
       { ...input, contents: { text: true } },
-      req.signal ?? undefined,
+      signal,
     );
 
     return response.results;
@@ -96,11 +96,11 @@ export const getContents = defineAction({
   idempotent: true,
   input: getContentsInput,
   output: results,
-  async run({ input, client, req }) {
+  async run({ input, client, signal }) {
     const response = await client<{ results: z.output<typeof results> }>(
       '/contents',
       input,
-      req.signal ?? undefined,
+      signal,
     );
 
     return response.results;
@@ -128,8 +128,8 @@ export const generateAnswer = defineAction({
   idempotent: true,
   input: generateAnswerInput,
   output: z.string(),
-  async run({ input, client, req }) {
-    const response = await client<{ answer: string }>('/answer', input, req.signal ?? undefined);
+  async run({ input, client, signal }) {
+    const response = await client<{ answer: string }>('/answer', input, signal);
 
     return response.answer;
   },
@@ -156,11 +156,11 @@ export const findSimilarPages = defineAction({
   idempotent: true,
   input: findSimilarPagesInput,
   output: results,
-  async run({ input, client, req }) {
+  async run({ input, client, signal }) {
     const response = await client<{ results: z.output<typeof results> }>(
       '/findSimilar',
       input,
-      req.signal ?? undefined,
+      signal,
     );
 
     return response.results;
