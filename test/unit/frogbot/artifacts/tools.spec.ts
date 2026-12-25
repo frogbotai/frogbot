@@ -73,7 +73,7 @@ describe('artifact tool conflicts', () => {
   it('refuses to update an artifact of another kind', async () => {
     const update = vi.fn();
     const ctx = ctxWith(() => Promise.reject(new Error('unreachable')));
-    const notes = { ...deck, slug: 'notes' } as AnyArtifactKind;
+    const notes: AnyArtifactKind = { ...deck, slug: 'notes' };
 
     await expect(
       updateChatArtifact(ctx, notes, { id: 7, baseRevision: 3, update }),
