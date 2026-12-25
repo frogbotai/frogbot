@@ -23,7 +23,8 @@ export type ResetViewProps = {
 /**
  * Deletes the user's saved setup and collapsed groups for a view and reloads it with the view's
  * config defaults. It clears the query through the list, because the list keeps its own copy and
- * writes it back to the URL whenever the page renders again.
+ * writes it back to the URL whenever the page renders again. A search stays, as it is typed text
+ * and no part of the setup.
  */
 export function useResetView({ collectionSlug, resetListPreference, viewSlug }: ResetViewProps) {
   const { config } = useConfig();
@@ -56,13 +57,9 @@ export function useResetView({ collectionSlug, resetListPreference, viewSlug }: 
     await refreshPage(() => {
       const params = new URLSearchParams(window.location.search).keys();
       const names = [...params].map((param) => param.split('[', 1)[0]);
+      const setup = [...names, ...Object.keys(query ?? {})].filter((name) => name !== 'search');
 
-      void refineListData(
-        Object.fromEntries(
-          [...names, ...Object.keys(query ?? {})].map((name) => [name, undefined]),
-        ),
-        false,
-      );
+      void refineListData(Object.fromEntries(setup.map((name) => [name, undefined])), false);
 
       router.refresh();
     });
