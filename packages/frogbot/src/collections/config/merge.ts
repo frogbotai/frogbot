@@ -1,12 +1,9 @@
 import type { Field } from '../../fields/config/types.js';
+import { isRecord } from '../../utilities/isRecord.js';
 import type { CollectionConfig } from './types.js';
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function deepMergeUserWins(base: unknown, user: unknown): unknown {
-  if (isPlainObject(base) && isPlainObject(user)) {
+  if (isRecord(base) && isRecord(user)) {
     const out: Record<string, unknown> = { ...base };
 
     for (const [key, value] of Object.entries(user)) {

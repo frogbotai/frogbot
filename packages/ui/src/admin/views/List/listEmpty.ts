@@ -1,6 +1,7 @@
 import { getTranslation, type I18nClient } from '@payloadcms/translations';
 import type { Option, PayloadRequest, SanitizedCollectionConfig, Where } from 'payload';
 
+import { isRecord } from '../../../lib/isRecord.js';
 import { optionLabel } from '../../fields/optionLabel.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
 import type { ViewEmptyReason } from '../states/ViewStates.js';
@@ -47,10 +48,6 @@ const DATE_OPERATORS: Record<string, string> = {
   less_than: 'is before',
   less_than_equal: 'is on or before',
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 type WhereNode = Condition | { conjunction: 'and' | 'or'; parts: WhereNode[] };
 

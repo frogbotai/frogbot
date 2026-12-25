@@ -1,3 +1,4 @@
+import { isRecord } from '../../../lib/isRecord.js';
 import { mergePaths } from '../cells.js';
 
 /** How long a toast with Undo stays; a merge, or the pointer leaving it, restarts the full time. */
@@ -32,10 +33,10 @@ export type UndoChange<B = unknown> = {
   since?: string;
 };
 
-/** A live undo toast as the screen draws it. */
 /** A second button on an undo toast, beside Undo, such as Show for a card moved into a folded column. */
 export type UndoToastExtra = { label: string; run: () => void };
 
+/** A live undo toast as the screen draws it. */
 export type UndoToastState = {
   /** How many changes it undoes. */
   count: number;
@@ -93,14 +94,11 @@ const browserTimers: UndoTimers = {
 
 type Failure = { change: UndoChange; error: unknown };
 
-const isPatch = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 function mergeChange(earlier: UndoChange | undefined, later: UndoChange): UndoChange {
   if (!earlier) return later;
 
   const before =
-    isPatch(earlier.before) && isPatch(later.before)
+    isRecord(earlier.before) && isRecord(later.before)
       ? mergePaths(later.before, earlier.before)
       : earlier.before;
 

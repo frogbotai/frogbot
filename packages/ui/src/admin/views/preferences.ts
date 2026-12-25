@@ -1,6 +1,8 @@
 import type { ColumnPreference, ServerFunctionClient } from 'payload';
 import { transformColumnsToPreferences } from 'payload/shared';
 
+import { isRecord } from '../../lib/isRecord.js';
+
 /** The preference that remembers the view a user last chose for a collection. */
 export function getLastViewPreferenceKey(collectionSlug: string): string {
   return `frogbot:collection-view:${collectionSlug}`;
@@ -54,10 +56,6 @@ export type PatchPreferenceArgs = {
   key: string;
   patch: PreferencePatch;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function patchRecord(stored: unknown, patch: PreferencePatch): Record<string, unknown> {
   const next: Record<string, unknown> = isRecord(stored) ? { ...stored } : {};

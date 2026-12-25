@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { isRecord } from '../../utilities/isRecord.js';
 import { formatCliError } from '../formatCliError.js';
 import { checkLockfile, findAppRoot } from './appRoot.js';
 import { dockerfile } from './dockerfile.js';
@@ -122,7 +123,7 @@ export async function runDeploy(
     if (json) {
       const result =
         dryRun && exitCode === 0
-          ? { steps, ...(isObject(fields.result) ? fields.result : {}) }
+          ? { steps, ...(isRecord(fields.result) ? fields.result : {}) }
           : fields.result;
 
       const base = {
@@ -279,8 +280,4 @@ export async function runDeploy(
 
 function isIssue(issue: PreflightIssue | undefined): issue is PreflightIssue {
   return issue !== undefined;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

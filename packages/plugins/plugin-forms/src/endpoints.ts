@@ -8,7 +8,7 @@ import {
   problemResponse,
 } from 'frogbot';
 
-import { bodyAnswers, pickSubmission, shownQuestions } from './answers.js';
+import { bodyAnswers, isRecord, pickSubmission, shownQuestions } from './answers.js';
 import { countResponse, formIsClosed, isClosed } from './closing.js';
 import { buildConfirmation } from './definition.js';
 import { formError } from './errors.js';
@@ -75,10 +75,6 @@ const confirmed = (form: FormDocument, ignored: FormIgnoredAnswer[] = []) =>
     confirmation: buildConfirmation(form),
     ...(ignored.length ? { ignored } : {}),
   } satisfies FormSubmitResponse);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function fieldErrors(error: unknown): FormFieldError[] | undefined {
   if (!(error instanceof APIError) || error.name !== 'ValidationError') return;

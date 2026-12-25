@@ -6,6 +6,7 @@ import { fromPayloadFields } from '../seams/config.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { CollectionSlug } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { isRecord } from '../utilities/isRecord.js';
 import {
   describeSearchIndex,
   searchFilterUnsupported,
@@ -51,10 +52,6 @@ const searchManyCollectionKeys = new Set<string>([
   'select',
   'where',
 ] satisfies (keyof SearchManyCollection)[]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isComponentRanking(value: unknown): value is SearchComponentRanking {
   return (

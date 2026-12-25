@@ -1,5 +1,6 @@
 'use client';
 
+import { isRecord } from '../lib/isRecord.js';
 import { text } from '../lib/text.js';
 import type { LinkListItem } from './link-list.js';
 import { toolCard } from './tool-card.js';
@@ -8,9 +9,6 @@ import type { ToolPartValue } from './tool-registry.js';
 const SNIPPET_LENGTH = 300;
 
 type Fields = Record<string, unknown>;
-
-const isRecord = (value: unknown): value is Fields =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const NAMED: Record<string, string> = {
   amp: '&',

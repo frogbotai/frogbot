@@ -1,3 +1,5 @@
+import { isRecord } from '../../lib/isRecord.js';
+
 export function toCellData(value: unknown): unknown {
   if (!value || typeof value !== 'object') return value;
   const relationship = value as { id?: unknown; relationTo?: unknown; value?: unknown };
@@ -34,10 +36,6 @@ export function setPath(path: string, value: unknown): Record<string, unknown> {
   return { [first]: rest.reduceRight<unknown>((result, key) => ({ [key]: result }), value) };
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
 /** Deep-merges objects such as `setPath` results: nested groups merge, and any other later value wins. */
 export function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
   return values.reduce<Record<string, unknown>>((earlier, later) => {
@@ -46,8 +44,7 @@ export function mergePaths(...values: Record<string, unknown>[]): Record<string,
     for (const [key, value] of Object.entries(later)) {
       const before = merged[key];
 
-      merged[key] =
-        isPlainObject(before) && isPlainObject(value) ? mergePaths(before, value) : value;
+      merged[key] = isRecord(before) && isRecord(value) ? mergePaths(before, value) : value;
     }
 
     return merged;

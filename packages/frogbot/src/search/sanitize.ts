@@ -1,5 +1,6 @@
 import type { CollectionConfig } from '../collections/config/types.js';
 import type { Field } from '../fields/config/types.js';
+import { isRecord } from '../utilities/isRecord.js';
 import { getEligibleFields, getFieldNodes, type SearchFieldNode } from './getEligibleFields.js';
 import type {
   SearchFieldPath,
@@ -14,10 +15,6 @@ type IndexContext = {
   collection: string;
   index: string;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function fail({ collection, index }: IndexContext, reason: string): never {
   throw new Error(`[frogbot] Search index '${index}' in collection '${collection}': ${reason}.`);

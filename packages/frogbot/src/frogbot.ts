@@ -99,6 +99,7 @@ import { writeGeneratedTypes } from './typegen/index.js';
 import type { CollectionSlug, TypedCollection } from './types/generated.js';
 import type { FrogBotRequest } from './types/request.js';
 import { warnMovedStaticDirs } from './uploads/missingFile.js';
+import { isRecord } from './utilities/isRecord.js';
 import type {
   CountVersionsArgs,
   FindVersionByIDArgs,
@@ -142,10 +143,6 @@ type FrogBotState = {
 };
 
 const states = new WeakMap<FrogBot, FrogBotState>();
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function state(frogbot: FrogBot): FrogBotState {
   const current = states.get(frogbot);
