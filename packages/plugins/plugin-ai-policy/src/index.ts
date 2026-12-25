@@ -4,6 +4,7 @@ import {
   type FrogBotConfig,
   getConfiguredModelIds,
   type Plugin,
+  resolveUserSlug,
 } from 'frogbot';
 
 import { createPolicyAccess } from './access.js';
@@ -27,23 +28,6 @@ declare module 'frogbot' {
   interface RegisteredPlugins {
     'plugin-ai-policy': AIPolicyPluginOptions;
   }
-}
-
-function resolveAuthCollection(
-  config: Parameters<Plugin>[0],
-  options: AIPolicyPluginOptions,
-): string {
-  if (options.authCollection) return options.authCollection;
-
-  const authSlugs = config.collections
-    .filter((collection) => collection.auth !== undefined && collection.auth !== false)
-    .map((collection) => collection.slug);
-
-  if (authSlugs.length === 0) return 'users';
-  if (authSlugs.length === 1) return authSlugs[0];
-  if (config.admin?.user && authSlugs.includes(config.admin.user)) return config.admin.user;
-
-  throw new Error('[plugin-ai-policy] Set authCollection when multiple auth collections exist.');
 }
 
 type Admin = NonNullable<FrogBotConfig['admin']> & {
@@ -82,7 +66,7 @@ const aiPolicy = definePlugin<AIPolicyPluginOptions>({
   plugin: ({ config, options, plugins }) => {
     if (!config.ai) throw new Error('[plugin-ai-policy] AI configuration is required.');
 
-    const authCollection = resolveAuthCollection(config, options);
+    const authCollection = options.authCollection ?? resolveUserSlug(config);
     const period = resolvePeriod(options.timeZone);
     const models = getConfiguredModelIds(config.ai);
     const fields = createPolicyFields(models);

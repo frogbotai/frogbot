@@ -1,4 +1,4 @@
-import { definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
+import { definePlugin, type FrogBotConfig, type Plugin, resolveUserSlug } from 'frogbot';
 import { question } from 'frogbot/tools';
 
 import { researchTask } from './job.js';
@@ -21,20 +21,6 @@ const FOLDER_FIELD = '_h_folders';
 
 function fail(message: string): never {
   throw new Error(`[plugin-deep-research] ${message}`);
-}
-
-function userSlug(config: FrogBotConfig): string {
-  const auth = config.collections.filter((collection) => Boolean(collection.auth));
-  if (auth.length === 1) return auth[0].slug;
-  if (config.admin?.user && auth.some((collection) => collection.slug === config.admin?.user)) {
-    return config.admin.user;
-  }
-
-  return fail(
-    auth.length === 0
-      ? 'needs an auth collection.'
-      : 'set admin.user when several auth collections exist.',
-  );
 }
 
 function whole(name: string, value: number | undefined, fallback: number, max: number): number {
@@ -75,7 +61,7 @@ const plugin = definePlugin<DeepResearchPluginOptions>({
 
     const folders = config.collections.find((collection) => collection.folders)?.slug ?? 'folders';
     const folder = options.folder?.trim() || 'Research';
-    const users = userSlug(config);
+    const users = resolveUserSlug(config);
     const store = { files, folders, folderField: FOLDER_FIELD };
     const maxActiveRuns = whole('maxActiveRuns', options.maxActiveRuns, 2, 100);
 

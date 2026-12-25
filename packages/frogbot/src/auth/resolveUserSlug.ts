@@ -1,5 +1,10 @@
 import type { FrogBotConfig } from '../config/types.js';
 
+/**
+ * The slug of the collection that holds the app's users: its only auth collection, or the one `admin.user` names when
+ * there are several. An app without one gets `users`, which FrogBot adds. Throws when there are several and `admin.user`
+ * names none of them. Takes the config as a plugin receives it.
+ */
 export function resolveUserSlug(config: Pick<FrogBotConfig, 'collections' | 'admin'>): string {
   const authSlugs = config.collections
     .filter((c) => c.auth !== undefined && c.auth !== false)

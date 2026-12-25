@@ -5,6 +5,7 @@ import {
   getChatArtifactsHooks,
 } from '../artifacts/collection.js';
 import { collectArtifactKinds } from '../artifacts/sanitize.js';
+import { resolveUserSlug } from '../auth/resolveUserSlug.js';
 import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import { resolveMarkedCollection } from '../collections/config/resolveMarkedCollection.js';
 import type { CollectionConfig } from '../collections/config/types.js';
@@ -15,7 +16,6 @@ import { defaultChatsCollection, PERSON_CHATS } from './collections/chats.js';
 import { defaultMessagesCollection } from './collections/messages.js';
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
-import { resolveUserSlug } from './resolveUserSlug.js';
 import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
 import type { SanitizedChatConfig } from './types.js';
 

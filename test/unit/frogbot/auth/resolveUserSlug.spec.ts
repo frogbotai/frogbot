@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveUserSlug } from '../../../../packages/frogbot/src/chat/resolveUserSlug.js';
+import { resolveUserSlug } from '../../../../packages/frogbot/src/auth/resolveUserSlug.js';
 import type { CollectionConfig } from '../../../../packages/frogbot/src/collections/config/types.js';
 
 function make(collections: CollectionConfig[], adminUser?: string) {

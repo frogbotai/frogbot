@@ -1,4 +1,4 @@
-import { resolveUserSlug } from '../../chat/resolveUserSlug.js';
+import { resolveUserSlug } from '../../auth/resolveUserSlug.js';
 import { resolveMarkedCollection } from '../../collections/config/resolveMarkedCollection.js';
 import type { CollectionAccess } from '../../collections/config/types.js';
 import type { CollectionConfig } from '../../collections/config/types.js';

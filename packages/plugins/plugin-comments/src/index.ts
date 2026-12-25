@@ -6,6 +6,7 @@ import {
   type Field,
   type FrogBotConfig,
   type Plugin,
+  resolveUserSlug,
 } from 'frogbot';
 
 import { createCommentsCollection, defaultCommentsSlug } from './collection.js';
@@ -35,17 +36,6 @@ declare module 'frogbot' {
 }
 
 type Placed = (CommentsEditor | undefined)[];
-
-function userSlug(config: FrogBotConfig): string {
-  const authSlugs = config.collections
-    .filter((collection) => collection.auth !== undefined && collection.auth !== false)
-    .map((collection) => collection.slug);
-
-  if (authSlugs.length === 0) return 'users';
-  if (authSlugs.length === 1) return authSlugs[0];
-  if (config.admin?.user && authSlugs.includes(config.admin.user)) return config.admin.user;
-  throw new Error('[plugin-comments] Set admin.user when multiple auth collections exist.');
-}
 
 function placedEditors(fields: readonly Field[]): Placed {
   return fields.flatMap((field): Placed => {
@@ -146,7 +136,7 @@ const comments = definePlugin<CommentsPluginOptions>({
     }
 
     const { bodies, collections, editors } = resolveEditors(config, options);
-    const users = userSlug(config);
+    const users = resolveUserSlug(config);
     const custom: CommentsConfig = { bodies, commentsSlug, userSlug: users };
 
     return {

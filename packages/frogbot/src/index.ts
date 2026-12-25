@@ -1,6 +1,6 @@
-export { defaultNavItems, defaultNavSections } from './admin/config/sanitize.js';
 export type * from './admin/fields/types.js';
 export type { IconName } from './admin/icons.js';
+export { defaultNavItems, defaultNavSections } from './admin/navItems.js';
 export type {
   ChatFileViewerConfig,
   NavItem,
@@ -204,6 +204,7 @@ export type { ExecuteAccessProps } from './auth/executeAccess.js';
 export { executeAccess } from './auth/executeAccess.js';
 export type { FirstUser, FirstUserArgs } from './auth/firstUser.js';
 export { firstUser } from './auth/firstUser.js';
+export { resolveUserSlug } from './auth/resolveUserSlug.js';
 export type { CompleteSignInArgs } from './auth/signIn/complete.js';
 export { completeSignIn } from './auth/signIn/complete.js';
 export type { FinishSignInArgs } from './auth/signIn/finish.js';
