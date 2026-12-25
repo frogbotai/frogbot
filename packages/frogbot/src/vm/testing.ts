@@ -207,6 +207,14 @@ async function checkExec(
 
   check(name, failed.exit.code === 3, 'the exit code must come back');
 
+  const relative = `kit-relative-${randomUUID()}.txt`;
+
+  await driver.files.write({ path: relative, body: new TextEncoder().encode('workspace') });
+
+  const fromShell = await run(name, driver, ['cat', relative], timeoutMs);
+
+  check(name, fromShell.stdout === 'workspace', 'commands and files must use the same directory');
+
   await driver.exec.start({ execId: shell.execId, command: 'echo hello' });
 
   const reread = await drain('exec retry and re-read', driver, shell.execId, timeoutMs);
@@ -294,8 +302,15 @@ async function checkExec(
   if (adapter.capabilities.pty) {
     const tty = randomUUID();
 
-    await driver.exec.start({ execId: tty, command: 'echo tty', tty: { cols: 80, rows: 24 } });
+    await driver.exec.start({
+      execId: tty,
+      command: 'cat',
+      stdin: true,
+      tty: { cols: 80, rows: 24 },
+    });
+
     await driver.exec.resize({ execId: tty, cols: 100, rows: 30 });
+    await driver.exec.kill({ execId: tty });
     await drain('pty', driver, tty, timeoutMs);
   }
 

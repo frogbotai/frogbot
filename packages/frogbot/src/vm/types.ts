@@ -59,6 +59,8 @@ export type VM = {
   environment: string | null;
   /** What its machine was made with. */
   machine: VMMachine;
+  /** The VM it was copied from by `branch`. A copy whose machine was never made is `failed`, never a fresh machine. */
+  branchOf: string | null;
   binding: VMBinding | null;
   state: VMState;
   stateReason: string | null;
