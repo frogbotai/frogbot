@@ -82,6 +82,8 @@ export type ChatPlatformAdapter = {
   renameChat?: (chatId: ChatId, title: string) => Promise<ChatDocument>;
   /** Moves the chat to the trash, where it can be restored. With it, deleting for good is a second step. */
   trashChat?: (chatId: ChatId) => Promise<void>;
+  /** Takes the chat out of the trash. */
+  restoreChat?: (chatId: ChatId) => Promise<void>;
   /** Deletes the chat for good. */
   deleteChat?: (chatId: ChatId) => Promise<void>;
   /** What `deleteChat` would lose, for each VM it deletes. The UI warns about it before deleting for good. */

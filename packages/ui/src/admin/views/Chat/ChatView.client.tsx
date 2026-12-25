@@ -37,6 +37,7 @@ import { ChatRecordPanel } from './ChatRecordPanel.client.js';
 import { ChatStepNav } from './ChatStepNav.client.js';
 import { ChatWithPanelContext, recordFromAdminHref } from './panelContext.client.js';
 import { type ChatViewSlots, renderSlots, withProps } from './slots.client.js';
+import { TrashedChatNotice } from './TrashedChatNotice.client.js';
 import { useChatPicks } from './useChatPicks.client.js';
 
 const adapter = createRestChatAdapter({ fetch: cookieFetch() });
@@ -94,6 +95,8 @@ export type ChatViewClientProps = {
   logo?: ReactNode;
   slots?: ChatViewSlots;
   toolRenderersByAgent?: Record<string, readonly ToolRenderer[]>;
+  /** The chat is in the trash: it opens read-only, with Restore in place of the composer. */
+  trashed?: boolean;
   userName?: string;
 };
 
@@ -122,6 +125,7 @@ export function ChatViewClient({
   logo,
   slots,
   toolRenderersByAgent = {},
+  trashed = false,
   userName,
 }: ChatViewClientProps) {
   const pathname = usePathname();
@@ -259,6 +263,10 @@ export function ChatViewClient({
           onNewChat={() => {
             void startRouteTransition(() => router.push(newChatPath));
           }}
+          onRestored={(id) => {
+            void startRouteTransition(() => router.push(chatPath(id)));
+          }}
+          trashed={trashed}
           userMessageActionsProps={userMessageActionsProps}
         />
       </ChatProvider>
@@ -287,10 +295,12 @@ function ChatViewInner({
   newChatHref,
   onChatIdChange,
   onNewChat,
+  onRestored,
   selectedAgent,
   setSelectedAgent,
   slots = {},
   titleChatId,
+  trashed = false,
   userName,
 }: Omit<
   ChatViewClientProps,
@@ -304,6 +314,7 @@ function ChatViewInner({
   newChatHref: string;
   onChatIdChange: (chatId: string | number | undefined) => void;
   onNewChat: () => void;
+  onRestored: (chatId: string | number) => void;
   selectedAgent: string;
   setSelectedAgent: (agent: string) => void;
   titleChatId: string | number | undefined;
@@ -449,7 +460,7 @@ function ChatViewInner({
     assistantMessageActions: AssistantActions,
   } satisfies Partial<ChatProps>;
 
-  if (!entry || !activeModel) {
+  if (trashed || !entry || !activeModel) {
     if (!manifest) return null;
 
     return (
@@ -464,6 +475,8 @@ function ChatViewInner({
             readonlyNotice={
               chatId === undefined ? (
                 <NoAgentsNotice />
+              ) : trashed ? (
+                <TrashedChatNotice adapter={adapter} chatId={chatId} onRestored={onRestored} />
               ) : (
                 <AgentUnavailableNotice newChatHref={newChatHref} onNewChat={onNewChat} />
               )

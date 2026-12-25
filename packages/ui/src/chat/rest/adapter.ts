@@ -234,6 +234,13 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         headers: JSON_HEADERS,
       });
     },
+    restoreChat: async (chatId) => {
+      await chatRequest(sdk, `${await chatPath(chatId)}?trash=true`, {
+        method: 'PATCH',
+        body: JSON.stringify({ deletedAt: null }),
+        headers: JSON_HEADERS,
+      });
+    },
     deleteChat: async (chatId) => {
       await chatRequest(sdk, await chatPath(chatId), { method: 'DELETE' });
     },

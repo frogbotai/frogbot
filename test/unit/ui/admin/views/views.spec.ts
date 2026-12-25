@@ -593,6 +593,22 @@ describe('FrogBot admin views', () => {
     });
   });
 
+  it('ChatView opens a chat from the trash by its own ID', async () => {
+    const find = vi.fn(() => Promise.resolve({ docs: [] }));
+
+    const element = await ChatView({
+      doc: { id: 'chat-1', agent: 'general' },
+      payload: { config: { routes: { admin: '/admin' } }, find },
+      routeSegments: ['collections', 'conversations', 'trash', 'chat-1'],
+      user: { id: 'user-1' },
+    } as never);
+
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 500, where: { chat: { equals: 'chat-1' } } }),
+    );
+    expect(element?.props).toMatchObject({ chatId: 'chat-1', trashed: true });
+  });
+
   it('ChatView starts an existing chat at its latest active user message selection', async () => {
     const user = { id: 'user-1' };
     const latest = { id: 14, role: 'user', parts: [], model: 'openai/gpt-5.5', reasoning: 'high' };
