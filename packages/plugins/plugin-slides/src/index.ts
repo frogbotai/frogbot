@@ -11,6 +11,7 @@ import { createStarterDeck } from './layouts.js';
 import { deckToModel, slidesContentSchema, type SlidesDeck } from './schema.js';
 import { createSlidesTools } from './tools.js';
 
+export { scopeDeckCss } from './css-scope.js';
 export {
   deleteElementAtPath,
   duplicateElementAtPath,
@@ -52,16 +53,14 @@ export {
   type SlideLayoutDefinition,
   type SlideLayoutId,
 } from './layouts.js';
+export { SLIDE_LIMITS } from './limits.js';
 export {
   ALLOWED_HTML_TAGS,
   ALLOWED_SHAPE_KINDS,
   isSafeHref,
   isSafeImageSrc,
-  sanitizeDeckCss,
   type SanitizedSlideResult,
-  sanitizeInlineStyle,
   sanitizeSlideHtml,
-  scopeDeckCss,
   type SlideDiagnostic,
   type SlideShapeKind,
 } from './sanitizer.js';
@@ -76,7 +75,6 @@ export {
   resolveSlideTransition,
   SLIDE_DIMENSIONS,
   SLIDE_ID_PATTERN,
-  SLIDE_LIMITS,
   slideDimensions,
   type SlideFace,
   slideFaceSchema,

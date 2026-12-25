@@ -1,3 +1,5 @@
+import { sanitizeInlineStyle } from './css-scope.js';
+import { decodeEntities, escapeAttr } from './html-entities.js';
 import { slideIconSvgMarkup } from './icons.js';
 import { ALLOWED_SHAPE_KINDS, type SlideShapeKind } from './sanitizer.js';
 
@@ -116,30 +118,22 @@ export function renderConnectorSvg(attrs: {
   };
 }
 
-function escapeAttr(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
 function readAttr(attrs: string, name: string): string | undefined {
-  const re = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i');
+  const re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i');
   const match = re.exec(attrs);
 
-  return match?.[1] ?? match?.[2];
+  const value = match?.[1] ?? match?.[2];
+
+  return value === undefined ? undefined : decodeEntities(value);
 }
 
+const EMBED_POLICY =
+  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:;\">";
+
 function buildEmbedSrcdoc(rawDoc: string): string {
-  const csp =
-    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:;\">";
+  const body = /<head\b/i.test(rawDoc) ? '' : '<body style="margin:0;background:transparent">';
 
-  if (/<head\b/i.test(rawDoc)) {
-    return rawDoc.replace(/<head\b[^>]*>/i, (m) => `${m}${csp}`);
-  }
-
-  return `<!doctype html><html><head>${csp}</head><body style="margin:0;background:transparent">${rawDoc}</body></html>`;
+  return `<!doctype html>${EMBED_POLICY}${body}${rawDoc}`;
 }
 
 /**
@@ -165,9 +159,9 @@ export function hydrateSlideHtmlString(sanitizedHtml: string, scopeId = 'slide')
         .trim();
 
       const mergedStyle = `${strippedStyle ? `${strippedStyle}; ` : ''}display:block; --shape-fill:${fill}`;
-      const attrsWithoutStyle = attrs.replace(/\s*\bstyle\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
+      const attrsWithoutStyle = attrs.replace(/(?:^|\s)style\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
 
-      return `<x-shape${attrsWithoutStyle} style="${escapeAttr(mergedStyle)}">${renderShapeSvg(kind)}</x-shape>`;
+      return `<x-shape${attrsWithoutStyle} style="${escapeAttr(sanitizeInlineStyle(mergedStyle))}">${renderShapeSvg(kind)}</x-shape>`;
     },
   );
 
@@ -206,7 +200,7 @@ export function hydrateSlideHtmlString(sanitizedHtml: string, scopeId = 'slide')
         markerId: `fb-conn-${scopeId}-${idx}`,
       });
 
-      const attrsWithoutStyle = attrs.replace(/\s*\bstyle\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
+      const attrsWithoutStyle = attrs.replace(/(?:^|\s)style\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
       const style = `${rawStyle ? `${rawStyle}; ` : ''}position:absolute; left:${rendered.left}px; top:${rendered.top}px; width:${rendered.width}px; height:${rendered.height}px; border:none; display:block`;
 
       return `<x-connector${attrsWithoutStyle} style="${escapeAttr(style)}">${rendered.svg}</x-connector>`;
@@ -230,13 +224,7 @@ export function hydrateSlideHtmlString(sanitizedHtml: string, scopeId = 'slide')
   });
 
   out = out.replace(/<x-embed\b([^>]*)>[\s\S]*?<\/x-embed>/gi, (_full, attrs: string) => {
-    const rawDoc = (readAttr(attrs, 'data-embed-srcdoc') ?? '')
-      .replace(/&quot;/g, '"')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&amp;/g, '&');
-
-    const srcdoc = buildEmbedSrcdoc(rawDoc);
+    const srcdoc = buildEmbedSrcdoc(readAttr(attrs, 'data-embed-srcdoc') ?? '');
 
     return `<x-embed${attrs}><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="Slide embed" srcdoc="${escapeAttr(srcdoc)}" style="width:100%;height:100%;border:0;pointer-events:none"></iframe></x-embed>`;
   });
