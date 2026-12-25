@@ -66,7 +66,7 @@ export function installWriteLock({
   const execute = client.execute.bind(client);
   const transaction = client.transaction.bind(client);
   const lock = createLock(timeout);
-  const inTurn = wal ? createTurns() : <T>(call: () => T) => call();
+  const turns = wal ? createTurns() : undefined;
 
   const replaceConnection = (mode?: Mode) => {
     const begun = transaction(mode);
@@ -99,7 +99,14 @@ export function installWriteLock({
   client.execute = (...args) => {
     const call = () => run(() => execute(...args));
 
-    return isRead(args[0]) ? inTurn(call) : lock.run(call);
+    if (!turns) return isRead(args[0]) ? call() : lock.run(call);
+    if (isRead(args[0])) return turns.run(call);
+
+    return lock.run(() => {
+      if (!isUpdate(args[0])) turns.wrote();
+
+      return call();
+    });
   };
 
   client.transaction = async (mode?: Mode) => {
@@ -117,16 +124,15 @@ export function installWriteLock({
     const { batch, close, execute, executeMultiple, rollback } = begun;
     const line = createLine();
 
-    const inOrder = <T>(call: () => Promise<T>, last?: boolean) =>
-      inTurn(
-        () => {
-          lock.progress();
+    const inOrder = <T>(statement: () => Promise<T>, last?: boolean) => {
+      const call = () => {
+        lock.progress();
 
-          return call();
-        },
-        line,
-        last,
-      );
+        return statement();
+      };
+
+      return turns ? turns.run(call, line, last) : call();
+    };
 
     begun.execute = (...args) => inOrder(() => execute.apply(begun, args));
     begun.batch = (...args) => inOrder(() => batch.apply(begun, args));
@@ -265,13 +271,19 @@ const readPragmasWithArgument = new Set([
 
 const writePragmas = new Set(['incremental_vacuum', 'optimize', 'wal_checkpoint']);
 
-function isRead(statement: unknown): boolean {
+function maskedSQL(statement: unknown): string | undefined {
   const text =
     typeof statement === 'string' ? statement : (statement as { sql?: unknown } | undefined)?.sql;
 
-  if (typeof text !== 'string') return false;
+  return typeof text === 'string' ? mask(text) : undefined;
+}
 
-  const sql = mask(text);
+function isUpdate(statement: unknown): boolean {
+  return maskedSQL(statement)?.startsWith('update') ?? false;
+}
+
+function isRead(statement: unknown): boolean {
+  const sql = maskedSQL(statement);
 
   if (sql === undefined) return false;
 

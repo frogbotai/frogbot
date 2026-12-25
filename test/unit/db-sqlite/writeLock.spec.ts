@@ -4,13 +4,16 @@ import { join } from 'node:path';
 import { nextTick } from 'node:process';
 import { setImmediate } from 'node:timers/promises';
 
-import { type Client, createClient } from '@libsql/client';
-import type { SQLiteAdapter } from '@payloadcms/db-sqlite';
+import { drizzle } from 'drizzle-orm/libsql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installWriteLock } from '../../../packages/db-sqlite/src/writeLock.js';
 
+type Client = Parameters<typeof installWriteLock>[0]['client'];
+
 const TIMEOUT = 5000;
+
+const createClient = (url: string): Client => drizzle({ connection: { url } }).$client;
 
 let client: Client;
 let directory: string;
@@ -32,7 +35,7 @@ function advanceClockPerRead(ms: number) {
 
 const install = (target: Client, wal = true) =>
   installWriteLock({
-    client: target as SQLiteAdapter['client'],
+    client: target,
     pragmas: [],
     timeout: TIMEOUT,
     wal,
@@ -45,6 +48,13 @@ const add = (value: string, db: Pick<Client, 'execute'> = client) =>
 
 async function readInARow(times: number) {
   for (let index = 0; index < times; index += 1) await read();
+}
+
+async function readAndAdd(times: number) {
+  for (let index = 0; index < times; index += 1) {
+    await read();
+    await add(`Row ${index}`);
+  }
 }
 
 function startBulk() {
@@ -68,7 +78,7 @@ const values = async () =>
 
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'frogbot-write-lock-'));
-  client = createClient({ url: `file:${join(directory, 'lock.db')}` });
+  client = createClient(`file:${join(directory, 'lock.db')}`);
   await client.execute('pragma journal_mode = wal');
   await client.execute('create table rows (id integer primary key, value text)');
   install(client);
@@ -90,10 +100,7 @@ describe('event loop turns during a long run of statements', () => {
   it('lets the loop turn while one caller reads and writes in a row', async () => {
     advanceClockPerRead(5);
 
-    for (let index = 0; index < 50; index += 1) {
-      await read();
-      await add(`Row ${index}`);
-    }
+    await readAndAdd(50);
 
     expect(turns).toBeGreaterThanOrEqual(20);
   });
@@ -147,7 +154,7 @@ describe('event loop turns during a long run of statements', () => {
   });
 
   it('runs a short transaction in one go', async () => {
-    advanceClockPerRead(1);
+    advanceClockPerRead(0.5);
     turns = 0;
 
     const transaction = await client.transaction('write');
@@ -219,21 +226,51 @@ describe('event loop turns during a long run of statements', () => {
 
     advanceClockPerRead(5);
 
-    const long = readInARow(100).then(() => {
+    const long = readAndAdd(50).then(() => {
       finished = true;
     });
 
-    const newcomers: Promise<void>[] = [];
+    const newcomers: Promise<unknown>[] = [];
 
-    while (!finished && newcomers.length < 500) {
+    while (!finished && newcomers.length < 200) {
       await setImmediate();
 
-      newcomers.push(readInARow(40));
+      newcomers.push(Promise.all(Array.from({ length: 20 }, () => readAndAdd(3))));
     }
 
     await Promise.all([long, ...newcomers]);
 
-    expect(newcomers.length).toBeLessThan(100);
+    expect(newcomers.length).toBeLessThan(150);
+  });
+
+  it('lets nobody insert between a read and the insert that depends on it', async () => {
+    const append = async () => {
+      const { rows } = await client.execute('select max(id) as last from rows');
+
+      await client.execute("update rows set value = value || '' where id = 0");
+      await read();
+      await add(`After ${rows[0].last}`);
+      await read();
+    };
+
+    advanceClockPerRead(5);
+
+    const long = (async () => {
+      for (let index = 0; index < 200; index += 1) await append();
+    })();
+
+    const others: Promise<void>[] = [];
+
+    for (let turn = 0; turn < 50; turn += 1) {
+      await setImmediate();
+      others.push(append());
+    }
+
+    await Promise.all([long, ...others]);
+
+    const saved = await values();
+
+    expect(new Set(saved).size).toBe(saved.length);
   });
 
   it('never shows other requests a record between two of its writes', async () => {
@@ -313,7 +350,7 @@ describe('a transaction whose statements wait for a turn', () => {
 
   it('does not wait without WAL, where it could lock readers out', async () => {
     client.close();
-    client = createClient({ url: `file:${join(directory, 'journal.db')}` });
+    client = createClient(`file:${join(directory, 'journal.db')}`);
     await client.execute('create table rows (id integer primary key, value text)');
     install(client, false);
 

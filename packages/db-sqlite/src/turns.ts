@@ -4,8 +4,8 @@ import { setImmediate } from 'node:timers';
 /** Statements waiting for a turn. The first `ahead` of them continue work that already began. */
 export type Line = { since: number; ahead: number; waiting: Array<() => void> };
 
-const FIRST_BUDGET = 100;
 const TURN_BUDGET = 10;
+const LONGEST_READ = 100;
 const TOGETHER = 16;
 
 export const createLine = (): Line => ({ since: performance.now(), ahead: 0, waiting: [] });
@@ -16,15 +16,18 @@ async function settled() {
 }
 
 /**
- * Makes a function that runs one statement when it's its turn. libsql runs every statement
- * synchronously, so a chain of awaited statements never lets the event loop turn: nobody else is
- * served, and finished statements aren't freed.
+ * Runs a statement when it's its turn. libsql runs every statement synchronously, so a chain of
+ * awaited statements never lets the event loop turn: nobody else is served, and finished statements
+ * aren't freed.
  *
- * What arrives between two turns of the loop runs for 100 ms, so a short request finishes in one
- * go, with nobody else in between. After that, statements wait in their request's own line. Each
- * turn serves one line for about 10 ms, and every second turn goes to the oldest line. So a page
+ * After 10 ms of statements, the next one waits in its request's own line. Each turn of the loop
+ * serves one line for another 10 ms, and every second turn goes to the oldest line. So a page
  * doesn't queue behind the thousand statements a bulk edit lined up, and new requests can't starve
  * a long one.
+ *
+ * Outside a transaction, only a request's first read waits, or a read right after `wrote`, or any
+ * read after 100 ms. A create reads the last place on the board, reserves its number with an
+ * `update`, then inserts its row, so nobody else may create in between.
  *
  * A line lets 16 statements go at a time, and what they lead to goes before the rest. So a bulk
  * edit finishes some records before it starts others and holds little in memory, and it still runs
@@ -37,7 +40,8 @@ export function createTurns() {
   const lines = new Set<Line>();
   let current = createLine();
   let claimed = false;
-  let deadline: number | undefined;
+  let started: number | undefined;
+  let saved = false;
   let scheduled = false;
   let oldestNext = true;
 
@@ -64,7 +68,7 @@ export function createTurns() {
 
     claimed = true;
     current = line;
-    deadline = performance.now() + TURN_BUDGET;
+    started = performance.now();
 
     do {
       line.ahead = 0;
@@ -72,7 +76,7 @@ export function createTurns() {
       for (const go of line.waiting.splice(0, TOGETHER)) go();
 
       await settled();
-    } while (line.waiting.length > 0 && performance.now() < deadline);
+    } while (line.waiting.length > 0 && performance.now() < started + TURN_BUDGET);
 
     lines.delete(line);
 
@@ -86,17 +90,20 @@ export function createTurns() {
 
   const finish = () => {
     unclaim();
-    deadline = undefined;
+    started = undefined;
     scheduled = false;
 
     if (lines.size > 0) schedule();
   };
 
-  const take = (line = current, last = false): Promise<void> | undefined => {
+  const take = (line?: Line, last = false): Promise<void> | undefined => {
     const now = performance.now();
-    const continues = line === current && !last;
+    const own = line ?? current;
+    const continues = own === current && !last;
 
-    deadline ??= now + FIRST_BUDGET;
+    const budget = line || saved || !claimed ? TURN_BUDGET : LONGEST_READ;
+
+    started ??= now;
 
     if (!scheduled) schedule();
 
@@ -105,18 +112,24 @@ export function createTurns() {
       void settled().then(unclaim);
     }
 
-    if (now < deadline && (continues || line.waiting.length === 0)) return undefined;
+    if (now < started + budget && (continues || own.waiting.length === 0)) return undefined;
 
-    lines.add(line);
+    lines.add(own);
 
     return new Promise((resolve) => {
-      line.waiting.splice(continues ? line.ahead++ : line.waiting.length, 0, resolve);
+      own.waiting.splice(continues ? own.ahead++ : own.waiting.length, 0, resolve);
     });
   };
 
-  return async <T>(call: () => Promise<T>, line?: Line, last?: boolean): Promise<T> => {
-    await take(line, last);
+  return {
+    async run<T>(call: () => Promise<T>, line?: Line, last?: boolean): Promise<T> {
+      await take(line, last);
+      saved = false;
 
-    return call();
+      return call();
+    },
+    wrote() {
+      saved = true;
+    },
   };
 }
