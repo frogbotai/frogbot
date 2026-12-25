@@ -49,58 +49,55 @@ async function streamChanges(req: FrogBotRequest): Promise<Response> {
 
   const collections = parseCollections(req);
   const encoder = new TextEncoder();
-  const queued: string[] = [];
-  let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
-  let keepAlive: ReturnType<typeof setInterval> | undefined;
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  let unsubscribe = () => {};
 
-  const write = (text: string) => {
-    if (!controller) return queued.push(text);
+  const body = new ReadableStream<Uint8Array>({
+    start(started) {
+      controller = started;
+    },
+    cancel: stop,
+  });
 
+  const keepAlive = setInterval(() => write(': keep-alive\n\n'), KEEP_ALIVE_MS);
+
+  function write(text: string) {
     try {
       controller.enqueue(encoder.encode(text));
     } catch {
       stop();
-    }
-  };
-
-  const unsubscribe = await runtime.subscribe({
-    close: () => abort(),
-    collections,
-    headers: new Headers(headers),
-    send: (changes: RecordChange[]) =>
-      write(`event: changes\ndata: ${JSON.stringify(changes)}\n\n`),
-  });
-
-  function abort() {
-    stop();
-
-    try {
-      controller?.close();
-    } catch {
-      return;
     }
   }
 
   function stop() {
     clearInterval(keepAlive);
     unsubscribe();
-    req.signal?.removeEventListener('abort', abort);
+    req.signal?.removeEventListener('abort', close);
   }
 
-  req.signal?.addEventListener('abort', abort, { once: true });
+  function close() {
+    stop();
 
-  const body = new ReadableStream<Uint8Array>({
-    start(started) {
-      controller = started;
-      keepAlive = setInterval(() => write(': keep-alive\n\n'), KEEP_ALIVE_MS);
-      write(': connected\n\n');
+    try {
+      controller.close();
+    } catch {
+      return;
+    }
+  }
 
-      for (const text of queued.splice(0)) write(text);
-    },
-    cancel() {
-      stop();
-    },
+  req.signal?.addEventListener('abort', close, { once: true });
+
+  write(': connected\n\n');
+
+  unsubscribe = await runtime.subscribe({
+    close,
+    collections,
+    headers: new Headers(headers),
+    send: (changes: RecordChange[]) =>
+      write(`event: changes\ndata: ${JSON.stringify(changes)}\n\n`),
   });
+
+  if (req.signal?.aborted) close();
 
   return new Response(body, {
     headers: {
