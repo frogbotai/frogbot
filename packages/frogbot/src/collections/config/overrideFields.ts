@@ -3,7 +3,7 @@ import { flattenTopLevelFields } from '../../seams/config.js';
 import type { CollectionOverrides } from './types.js';
 
 export type OverrideFieldsProps = {
-  /** The plugin and its option, for the error: `[plugin-forms] formOverrides`. */
+  /** The plugin and its option, for the error: `[plugin-<name>] overrides`. */
   option: string;
   defaultFields: Field[];
   fields: CollectionOverrides['fields'];

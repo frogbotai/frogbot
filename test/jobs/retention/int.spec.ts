@@ -1,15 +1,20 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
 
 let booted: BootedFrogBot;
 
 beforeAll(async () => {
   booted = await bootFrogBot(path.dirname(fileURLToPath(import.meta.url)), 'jobs-retention');
+});
+
+beforeEach(async () => {
+  await clearAndSeed(booted.frogbot, 'empty');
 });
 
 afterAll(async () => {
