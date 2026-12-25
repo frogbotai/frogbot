@@ -1,6 +1,6 @@
 'use client';
 
-import { Children, type ReactNode } from 'react';
+import { createElement, Fragment, type ReactNode } from 'react';
 
 import { toolCard, toolCardStatus } from './tool-card.js';
 import type { ToolPartValue } from './tool-registry.js';
@@ -27,9 +27,7 @@ function failure(part: ToolPartValue) {
 }
 
 function shown(...nodes: ReactNode[]): ReactNode {
-  const kept = Children.toArray(nodes).filter((node) => node !== '');
-
-  return kept.length > 0 ? kept : undefined;
+  return nodes.some(Boolean) ? createElement(Fragment, null, ...nodes) : undefined;
 }
 
 function Note({ children, alert }: { children: string; alert?: boolean }) {
