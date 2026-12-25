@@ -1,6 +1,6 @@
 /**
  * Runs `work(item, index)` over the items, at most `limit` at a time, and returns the results in
- * order.
+ * order. When one fails, it starts no more.
  */
 export async function mapLimit(items, limit, work) {
   const results = [];
@@ -10,7 +10,12 @@ export async function mapLimit(items, limit, work) {
     while (next < items.length) {
       const index = next++;
 
-      results[index] = await work(items[index], index);
+      try {
+        results[index] = await work(items[index], index);
+      } catch (error) {
+        next = items.length;
+        throw error;
+      }
     }
   };
 

@@ -382,6 +382,8 @@ async function main() {
   await acquireSlot('test-types');
 
   const { write } = options;
+  const file = path.join(ROOT, BASELINE);
+  const baseline = readJSON(file);
   const { errors, global } = await typecheck();
 
   if (global.length > 0) {
@@ -392,8 +394,6 @@ async function main() {
   }
 
   const counts = countErrors(errors);
-  const file = path.join(ROOT, BASELINE);
-  const baseline = readJSON(file);
   const { over, dropped } = compareBaseline({ counts, baseline });
 
   if (write && over.length === 0) {
