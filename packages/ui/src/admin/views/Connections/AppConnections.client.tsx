@@ -4,19 +4,9 @@ import { useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
 import { Dialog, DialogContent } from '../../../components/dialog.js';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../../../components/dropdown-menu.js';
-import { GlowSpinner } from '../../../components/glow-spinner.js';
-import DeleteIcon from '../../../icons/icons/DeleteIcon.js';
-import LinkSquareIcon from '../../../icons/icons/LinkSquareIcon.js';
-import MoreHorizontalIcon from '../../../icons/icons/MoreHorizontalIcon.js';
+import { ConnectionControls } from './ConnectionControls.js';
 import { ConnectionForm } from './ConnectionForm.js';
 import { PieceLogo } from './PieceLogo.js';
-import { connectionStatus } from './status.js';
 import type { ConnectionSlot } from './types.js';
 
 const slotKey = ({ app, piece }: ConnectionSlot) => `${app}/${piece.slug}`;
@@ -33,7 +23,6 @@ function SlotRow({
   onDisconnect: () => void;
 }) {
   const { app, piece, connection } = slot;
-  const status = connection ? connectionStatus(connection, piece.scopes) : undefined;
   const account = connection?.account;
 
   return (
@@ -49,41 +38,15 @@ function SlotRow({
         </div>
       </div>
       <div className="frogbot-connections__row-actions">
-        {connection && status ? (
-          <>
-            <span className={`frogbot-connections__status frogbot-connections__status--${status}`}>
-              {status === 'relink' ? 'needs re-link' : status}
-            </span>
-            <span className="frogbot-connections__muted">
-              {connection.method === 'oauth' ? (piece.oauthLabel ?? 'OAuth') : 'Static credentials'}
-            </span>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="frogbot-connections__menu"
-                  disabled={busy}
-                  aria-label={`Options for ${app}`}
-                >
-                  {busy ? <GlowSpinner delay={200} size={16} /> : <MoreHorizontalIcon size={16} />}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={onLink}>
-                  <LinkSquareIcon size={16} />
-                  Reconnect
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="frogbot-connections__disconnect"
-                  onSelect={onDisconnect}
-                >
-                  <DeleteIcon size={16} />
-                  Disconnect
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
+        {connection ? (
+          <ConnectionControls
+            busy={busy}
+            connection={connection}
+            name={app}
+            piece={piece}
+            onDisconnect={onDisconnect}
+            onReconnect={onLink}
+          />
         ) : (
           <>
             <span className="frogbot-connections__status frogbot-connections__status--missing">
