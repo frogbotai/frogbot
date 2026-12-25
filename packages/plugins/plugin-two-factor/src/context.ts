@@ -185,11 +185,7 @@ export async function writeUser({
     let next: Record<string, unknown> = { ...data };
 
     if (sessions && useSessions) {
-      const user = await db.findOne<TwoFactorUser>({
-        collection: slug,
-        req,
-        where: { id: { equals: id } },
-      });
+      const user = await readUser(req, slug, id);
 
       if (user) {
         next = {
