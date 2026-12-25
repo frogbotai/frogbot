@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ getFormState: vi.fn(), serverFunction: vi.fn() }));
@@ -87,7 +87,9 @@ const Form = () => (
   </div>
 );
 
-const savedElsewhere = () =>
+const savedElsewhere = async () => {
+  await waitFor(() => expect(FakeEventSource.all).not.toHaveLength(0));
+
   act(() => {
     for (const source of FakeEventSource.all) {
       source.emit(
@@ -103,6 +105,7 @@ const savedElsewhere = () =>
       );
     }
   });
+};
 
 describe('a record beside the chat that is trashed or restored elsewhere', () => {
   beforeEach(() => {
@@ -125,7 +128,7 @@ describe('a record beside the chat that is trashed or restored elsewhere', () =>
     );
 
     await screen.findByText(/is in the trash/);
-    savedElsewhere();
+    await savedElsewhere();
 
     await screen.findByText(/the form/);
 
@@ -143,7 +146,7 @@ describe('a record beside the chat that is trashed or restored elsewhere', () =>
     );
 
     await screen.findByText(/the form/);
-    savedElsewhere();
+    await savedElsewhere();
 
     await screen.findByText(/is in the trash/);
 
