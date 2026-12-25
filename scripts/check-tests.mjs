@@ -27,6 +27,8 @@ export const READ_ONLY = {
   'test/search/mongodb/hybrid.int.spec.ts': 'searches articles seeded once in beforeAll',
   'test/search/mongodb/indexes.int.spec.ts': 'checks search index definitions, not documents',
   'test/search/mongodb/searchMany.int.spec.ts': 'searches articles seeded once in beforeAll',
+  'test/search/sqlite/palette/palette.int.spec.ts':
+    'searches deals seeded once in beforeAll, as one signed-in user',
   'test/share-data/int.spec.ts': 'seeds a fresh app once in beforeAll, then reads its snapshot',
 };
 

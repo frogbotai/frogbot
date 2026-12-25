@@ -1,10 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import {
+  approvalsSlug,
   hiddenSettings,
+  photosSlug,
   projectsSlug,
   robotSettings,
   secretsSlug,
+  tagsSlug,
   tasksSlug,
 } from './fixtures/question/shared';
 
@@ -186,4 +189,92 @@ test('the palette lists the Settings pages the user can open, not refused ones',
   await page.keyboard.press('Enter');
 
   await expect(page).toHaveURL(new RegExp(`/settings/${robotSettings.path}$`));
+});
+
+test.describe('subtitles and images', () => {
+  const pixel = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
+
+  const longNotes = 'marketing.harbor-logistics-international.com/products/enterprise/pricing';
+  let renewals: (number | string)[];
+
+  test.beforeEach(async ({ page }) => {
+    const harbor = await create(page, tagsSlug, { name: 'Harbor' });
+    const aspen = await create(page, tagsSlug, { name: 'Aspen' });
+
+    renewals = [
+      await create(page, tasksSlug, { notes: 'West region', tags: [harbor], title: 'Renewal' }),
+      await create(page, tasksSlug, { notes: longNotes, tags: [aspen], title: 'Renewal' }),
+    ];
+
+    const photo = await page.request.post(`/api/${photosSlug}`, {
+      multipart: {
+        _payload: JSON.stringify({ alt: 'Renewal photo' }),
+        file: { buffer: pixel, mimeType: 'image/png', name: 'renewal.png' },
+      },
+    });
+
+    expect(photo.ok()).toBe(true);
+
+    const { doc } = (await photo.json()) as { doc: { id: number | string } };
+
+    await create(page, approvalsSlug, { approver: 'Ada', photo: doc.id, title: 'Renewal' });
+    await create(page, approvalsSlug, { approver: 'Ada', title: 'Renewal plan' });
+  });
+
+  for (const width of [1280, 320]) {
+    test(`two records with one title read apart, with images, at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+
+      const dialog = await openPalette(page);
+
+      await dialog.getByRole('combobox').fill('Renewal');
+
+      const tasks = dialog.getByRole('group', { name: 'Tasks' }).getByRole('option');
+
+      await expect(tasks).toHaveCount(2);
+      await expect(
+        dialog.getByRole('option', { name: 'Renewal Harbor · West region' }),
+      ).toBeVisible();
+
+      const aspen = dialog.getByRole('option', { name: `Renewal Aspen · ${longNotes}` });
+      const subtitle = aspen.locator('.fb-command-menu__description');
+
+      await expect(subtitle).toHaveAttribute('title', `Aspen · ${longNotes}`);
+
+      const lines = await subtitle.evaluate((element) => {
+        const { height, lineHeight } = getComputedStyle(element);
+
+        return Math.round(Number.parseFloat(height) / Number.parseFloat(lineHeight));
+      });
+
+      expect(lines).toBe(width === 320 ? 2 : 1);
+      expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+        true,
+      );
+
+      const approvals = dialog.getByRole('group', { name: 'Approvals' });
+      const withPhoto = approvals.getByRole('option', { name: 'Renewal', exact: true });
+
+      await expect(withPhoto.locator('img')).toHaveAttribute('alt', '');
+      await expect(withPhoto.locator('img')).toHaveJSProperty('complete', true);
+      await expect(
+        approvals
+          .getByRole('option', { name: 'Renewal plan' })
+          .locator('.fb-command-menu__media svg'),
+      ).toBeVisible();
+
+      const box = await withPhoto.locator('.fb-command-menu__media').boundingBox();
+
+      expect(box).toMatchObject({ height: 32, width: 32 });
+
+      await aspen.hover();
+      await expect(aspen).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press('Enter');
+
+      await expect(page).toHaveURL(new RegExp(`/collections/${tasksSlug}/${renewals[1]}$`));
+    });
+  }
 });

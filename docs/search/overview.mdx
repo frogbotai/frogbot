@@ -152,6 +152,7 @@ export async function searchArticles(req: FrogBotRequest, vector: number[]) {
 | `candidates` | `number` | The index's `defaultCandidates`, then `100` | See [Candidates](#candidates). Must be a positive integer. |
 | `select` | `SelectType` | Every field | Fields to return on each `doc`. |
 | `depth` | `number` | `0` | Relationship depth for each `doc`. Must be a non-negative integer. |
+| `populate` | `PopulateType` | Each related collection's `defaultPopulate` | Fields to return on each related record that `depth` populates, keyed by collection slug. See [Populate](/queries/select#populate). |
 | `draft` | `boolean` | `false` | Search and return draft versions. |
 | `locale` | `string` | The request locale | Locale to search and return. `'all'` is rejected because each hit needs one locale. |
 | `fallbackLocale` | `string \| false` | The request fallback | Locale used for missing localized values, or `false` for none. |
@@ -411,6 +412,7 @@ Each entry in `collections` accepts:
 | `select` | `SelectType` | Every field | Fields to return on each `doc`. |
 | `candidates` | `number` | The index's `defaultCandidates`, then `100` | See [Candidates](#candidates). Must be a positive integer. |
 | `depth` | `number` | `0` | Relationship depth for each `doc`. Must be a non-negative integer. |
+| `populate` | `PopulateType` | Each related collection's `defaultPopulate` | Fields to return on each related record that `depth` populates, keyed by collection slug. See [Populate](/queries/select#populate). |
 
 Any other key on an entry, such as its own `query` or `limit`, fails with `search.invalid`.
 

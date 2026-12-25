@@ -14,6 +14,7 @@ const searchBodyKeys = new Set<string>([
   'index',
   'limit',
   'locale',
+  'populate',
   'query',
   'select',
   'where',

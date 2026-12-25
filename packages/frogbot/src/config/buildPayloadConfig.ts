@@ -125,6 +125,7 @@ export function buildPayloadConfig({
   const collections = config.collections.map((collection) =>
     withChangeHooks(
       sanitizeCollection(withAdminDefaults(collection), attachFrogBot, {
+        collections: config.collections,
         mapVectorField,
         onAutonumber: (path, scope) =>
           autonumbers.push({ collection: collection.slug, path, ...(scope ? { scope } : {}) }),

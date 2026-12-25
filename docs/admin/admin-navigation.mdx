@@ -501,6 +501,31 @@ export const Tickets: CollectionConfig = {
 
 Each record shows its `useAsTitle` field, or its ID when that's empty. Every result comes from the REST API as the signed-in user, so collection and document read access apply: the palette never lists a collection the user can't read, and a request that fails hides only that collection's group.
 
+### Subtitles and images
+
+Each record shows its `useAsTitle` field. When two records share a title, such as two deals called "Renewal", list the fields that tell them apart in `admin.useAsSubtitle`. Each result then shows them as a smaller second line, in order and joined with ` · `, such as "Harbor · West region". To show a related record's value, add a [virtual path field](/fields/overview#string-path-virtual-fields) and list it:
+
+```ts
+export const Deals: CollectionConfig = {
+  slug: 'deals',
+  admin: { useAsTitle: 'name', useAsSubtitle: ['companyName', 'region'] },
+  fields: [
+    { name: 'name', type: 'text', required: true },
+    { name: 'company', type: 'relationship', relationTo: 'companies' },
+    { name: 'companyName', type: 'text', virtual: 'company.name' },
+    { name: 'region', type: 'text' },
+  ],
+}
+```
+
+- **Fields:** text, textarea, email or number fields, top level or a dot path into a group, or virtual path fields that end at a stored field of those types. Any other entry stops startup with an error naming the collection and the entry: a relationship, a path through one, or a virtual path that ends at a relationship, an upload or an `id`, ends at another virtual field, or passes a field that sets `access.read` (its value would show past that access).
+- **Values:** a `hasMany` value joins with `, `. Empty values show nothing and leave no stray ` · `. A line that only repeats the title isn't shown, and a record with no values has no second line.
+- **Phones:** a long line wraps to at most two lines, and its full text shows on hover.
+- **Access:** the fields load in the same request as the results, as the signed-in user. A related record they can't read, or a deleted one, adds no text.
+- **Search:** subtitle fields only show. They don't change which records match or their order.
+
+Collections with an image also show it as a 32px square beside each result: an upload collection's own file, or the upload field the collection's [`admin.useAsThumbnail`](/configuration/collections#card-images) names, which defaults to its first upload field. A record with no image, or one that fails to load, shows the collection's icon in the same square. Images load in the same request as the results.
+
 The default sidebar starts with a Search item, `SearchNavItem`, which opens the palette like Cmd+K. It matters most on a phone, where there's no keyboard. With the sidebar open it shows "Search" and the Cmd+K hint, on the collapsed rail an icon with a tooltip, and in the phone drawer it closes the drawer as the palette opens. When you set `navItems`, list `'@frogbotai/ui/admin#SearchNavItem'` to keep it.
 
 The palette is part of FrogBot's default sidebar. If you [replace the sidebar](#replace-the-sidebar), Cmd+K opens the built-in admin palette instead, which goes to collections and create pages but doesn't search records.

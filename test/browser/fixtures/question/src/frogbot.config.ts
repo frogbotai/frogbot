@@ -137,6 +137,7 @@ export default buildConfig({
           },
         },
         description: 'Tasks for the team.',
+        useAsSubtitle: ['tagNames', 'notes'],
         useAsTitle: 'title',
         views: [
           {

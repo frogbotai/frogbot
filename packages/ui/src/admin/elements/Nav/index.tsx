@@ -1,7 +1,7 @@
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent';
 import type { RootAdminComponents } from 'frogbot';
 import { attachRegisteredFrogBot, isNavLink } from 'frogbot/internal';
-import type { NavPreferences, PayloadRequest, ServerProps } from 'payload';
+import type { CustomComponent, NavPreferences, PayloadRequest, ServerProps } from 'payload';
 import { formatAdminURL, PREFERENCE_KEYS } from 'payload/shared';
 import { Fragment, type ReactNode } from 'react';
 
@@ -162,7 +162,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
         ).accessible
       : [];
 
-  const palette = buildPaletteModel({ ...modelProps, settingsEntries });
+  const paletteModel = buildPaletteModel({ ...modelProps, settingsEntries });
 
   const serverProps = {
     collectionSlug,
@@ -176,6 +176,30 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     searchParams,
     user,
     visibleEntities,
+  };
+
+  const configBySlug = new Map(payload.config.collections.map((entry) => [entry.slug, entry]));
+  const palette = {
+    ...paletteModel,
+    collections: paletteModel.collections.map((entry) =>
+      entry.thumbnail
+        ? {
+            ...entry,
+            thumbnail: {
+              ...entry.thumbnail,
+              icon: renderNavIcon({
+                icon: (
+                  configBySlug.get(entry.slug)?.admin as
+                    { icon?: CustomComponent | string } | undefined
+                )?.icon,
+                importMap: payload.importMap,
+                serverProps,
+                size: 18,
+              }),
+            },
+          }
+        : entry,
+    ),
   };
 
   const clientProps = { documentSubViewType, viewType };
