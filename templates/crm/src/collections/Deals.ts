@@ -1,5 +1,6 @@
 import { activityField } from '@frogbotai/plugin-audit-log';
 import { commentsField } from '@frogbotai/plugin-comments';
+import { mentionedInField } from '@frogbotai/plugin-mentions';
 import type { CollectionConfig } from 'frogbot';
 import { moneyField } from 'frogbot';
 
@@ -69,6 +70,7 @@ export const Deals: CollectionConfig = {
       access: reassignAccess,
     },
     { name: 'notes', type: 'richText' },
+    mentionedInField({ admin: { position: 'sidebar' } }),
     {
       type: 'tabs',
       admin: { className: 'fb-pill-tabs' },

@@ -615,6 +615,7 @@ const testProjects = [
       'cellMenus.browser.spec.ts',
       'comments.browser.spec.ts',
       'crm.browser.spec.ts',
+      'mentions.browser.spec.ts',
       'gallery.browser.spec.ts',
       'listGrid.browser.spec.ts',
       'listGridFit.browser.spec.ts',
