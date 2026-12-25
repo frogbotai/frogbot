@@ -42,6 +42,26 @@ const read = (db: Pick<Client, 'execute'> = client) => db.execute('select count(
 const add = (value: string, db: Pick<Client, 'execute'> = client) =>
   db.execute({ sql: 'insert into rows (value) values (?)', args: [value] });
 
+async function readInARow(times: number) {
+  for (let index = 0; index < times; index += 1) await read();
+}
+
+function startBulk() {
+  let done = 0;
+
+  const finished = Promise.all(
+    Array.from({ length: 1000 }, async (_, index) => {
+      await read();
+      await read();
+      await add(`Row ${index}`);
+      await read();
+      done += 1;
+    }),
+  );
+
+  return { done: () => done, finished };
+}
+
 const values = async () =>
   (await client.execute('select value from rows order by id')).rows.map(({ value }) => value);
 
@@ -90,7 +110,7 @@ describe('event loop turns during a long run of statements', () => {
   });
 
   it('runs a short request in one go', async () => {
-    advanceClockPerRead(1);
+    advanceClockPerRead(0.2);
     turns = 0;
 
     for (let index = 0; index < 20; index += 1) await read();
@@ -99,7 +119,7 @@ describe('event loop turns during a long run of statements', () => {
   });
 
   it('runs a short transaction in one go', async () => {
-    advanceClockPerRead(1);
+    advanceClockPerRead(0.2);
     turns = 0;
 
     const transaction = await client.transaction('write');
@@ -112,31 +132,58 @@ describe('event loop turns during a long run of statements', () => {
   });
 
   it('serves a newcomer long before a bulk of a thousand is done', async () => {
-    let done = 0;
-
     advanceClockPerRead(5);
 
-    const bulk = Promise.all(
-      Array.from({ length: 1000 }, async (_, index) => {
-        await read();
-        await read();
-        await add(`Row ${index}`);
-        await read();
-        done += 1;
-      }),
-    );
+    const bulk = startBulk();
 
     for (let turn = 0; turn < 10; turn += 1) await setImmediate();
 
     const before = turns;
 
-    for (let index = 0; index < 40; index += 1) await read();
+    await readInARow(40);
 
     expect(turns - before).toBeLessThan(40);
-    expect(done).toBeLessThan(200);
+    expect(bulk.done()).toBeLessThan(200);
 
     counting = false;
-    await bulk;
+    await bulk.finished;
+  });
+
+  it('serves a request that arrives right behind a bulk long before the bulk is done', async () => {
+    advanceClockPerRead(5);
+
+    const bulk = new Promise<ReturnType<typeof startBulk>>((resolve) => {
+      setTimeout(() => resolve(startBulk()), 1);
+    });
+
+    await new Promise<void>((resolve) => {
+      setTimeout(() => resolve(readInARow(40)), 1);
+    });
+
+    const { done, finished } = await bulk;
+
+    expect(done()).toBeLessThan(200);
+
+    await finished;
+  });
+
+  it('finishes the records of a bulk it began before it begins others', async () => {
+    let open = 0;
+    let most = 0;
+
+    advanceClockPerRead(5);
+
+    await Promise.all(
+      Array.from({ length: 1000 }, async () => {
+        await read();
+        open += 1;
+        most = Math.max(most, open);
+        await readInARow(3);
+        open -= 1;
+      }),
+    );
+
+    expect(most).toBeLessThan(50);
   });
 
   it('finishes a long request while every turn brings new ones', async () => {
@@ -144,22 +191,16 @@ describe('event loop turns during a long run of statements', () => {
 
     advanceClockPerRead(5);
 
-    const long = (async () => {
-      for (let index = 0; index < 100; index += 1) await read();
-
+    const long = readInARow(100).then(() => {
       finished = true;
-    })();
+    });
 
     const newcomers: Promise<void>[] = [];
 
     while (!finished && newcomers.length < 500) {
       await setImmediate();
 
-      newcomers.push(
-        (async () => {
-          for (let index = 0; index < 20; index += 1) await read();
-        })(),
-      );
+      newcomers.push(readInARow(20));
     }
 
     await Promise.all([long, ...newcomers]);
@@ -207,13 +248,13 @@ describe('a transaction whose statements wait for a turn', () => {
 
     advanceClockPerRead(5);
 
-    const issued = Array.from({ length: 20 }, (_, index) => add(`Row ${index}`, transaction));
+    const issued = Array.from({ length: 100 }, (_, index) => add(`Row ${index}`, transaction));
 
     await setImmediate();
     await transaction.commit();
     await Promise.all(issued);
 
-    expect(await values()).toEqual(Array.from({ length: 20 }, (_, index) => `Row ${index}`));
+    expect(await values()).toEqual(Array.from({ length: 100 }, (_, index) => `Row ${index}`));
   });
 
   it('discards the statements issued before its rollback without failing them', async () => {
@@ -221,12 +262,12 @@ describe('a transaction whose statements wait for a turn', () => {
 
     advanceClockPerRead(5);
 
-    const issued = Array.from({ length: 20 }, (_, index) => add(`Row ${index}`, transaction));
+    const issued = Array.from({ length: 100 }, (_, index) => add(`Row ${index}`, transaction));
 
     await issued[10];
     await transaction.rollback();
 
-    await expect(Promise.all(issued)).resolves.toHaveLength(20);
+    await expect(Promise.all(issued)).resolves.toHaveLength(100);
     expect(await values()).toEqual([]);
   });
 

@@ -1,77 +1,110 @@
+import { nextTick } from 'node:process';
 import { setImmediate } from 'node:timers';
 
-/** Statements waiting for a turn, first come first served. */
-export type Line = { since: number; waiting: Array<() => void> };
+/** Statements waiting for a turn. The first `ahead` of them continue work that already began. */
+export type Line = { since: number; ahead: number; waiting: Array<() => void> };
 
-const TURN_BUDGET = 25;
+const TURN_BUDGET = 10;
+const TOGETHER = 16;
 
-export const createLine = (): Line => ({ since: performance.now(), waiting: [] });
+export const createLine = (): Line => ({ since: performance.now(), ahead: 0, waiting: [] });
+
+async function settled() {
+  await Promise.resolve();
+  await new Promise<void>((resolve) => nextTick(resolve));
+}
 
 /**
  * Makes a function that runs one statement when it's its turn. libsql runs every statement
  * synchronously, so a chain of awaited statements never lets the event loop turn: nobody else is
  * served, and finished statements aren't freed.
  *
- * A request runs for 25 ms, then its next statement waits in the request's own line. Each turn of
- * the loop lets one waiter go for another 25 ms, and every second turn goes to the oldest line. So
- * a page doesn't queue behind the thousand statements a bulk edit lined up, and new requests can't
+ * A request runs for 10 ms, then its next statements wait in the request's own line. Each turn of
+ * the loop serves one line for another 10 ms, and every second turn goes to the oldest line. So a
+ * page doesn't queue behind the thousand statements a bulk edit lined up, and new requests can't
  * starve a long one.
  *
- * A transaction passes its own `line`, so a statement that arrives while others wait goes behind
- * them. A `last` statement, such as the commit, runs after everything issued before it.
+ * A line lets 16 statements go at a time, and what they lead to goes before the rest. So a bulk
+ * edit finishes some records before it starts others and holds little in memory, and it still runs
+ * the same statement for several records back to back, which is much faster than one by one.
+ *
+ * A transaction passes its own `line`. A `last` statement, such as its commit, runs after
+ * everything issued before it.
  */
 export function createTurns() {
-  const lines: Line[] = [];
+  const lines = new Set<Line>();
   let current = createLine();
+  let claimed = false;
   let deadline: number | undefined;
   let scheduled = false;
   let oldestNext = true;
 
-  const schedule = () => {
-    scheduled = true;
-    setImmediate(release);
-    setImmediate(settle);
-  };
-
   const nextLine = () => {
-    const oldest = lines.reduce((a, b) => (b.since < a.since ? b : a));
-    const next = (!oldestNext && lines.find((line) => line !== oldest)) || oldest;
+    const all = [...lines];
+    const oldest = all.reduce((a, b) => (b.since < a.since ? b : a));
+    const next = (!oldestNext && all.find((line) => line !== oldest)) || oldest;
 
     oldestNext = !oldestNext;
-    lines.splice(lines.indexOf(next), 1);
 
     return next;
   };
 
-  const release = () => {
-    if (lines.length === 0) return;
-
-    current = nextLine();
+  const serve = async (line: Line) => {
+    claimed = true;
     deadline = performance.now() + TURN_BUDGET;
-    current.waiting.shift()!();
 
-    if (current.waiting.length > 0) lines.push(current);
+    do {
+      current = line;
+      line.ahead = 0;
+
+      for (const go of line.waiting.splice(0, TOGETHER)) go();
+
+      await settled();
+    } while (line.waiting.length > 0 && performance.now() < deadline);
+
+    lines.delete(line);
+
+    if (line.waiting.length > 0) lines.add(line);
   };
 
-  const settle = () => {
+  const unclaim = () => {
     current = createLine();
-    deadline = undefined;
-    scheduled = false;
+    claimed = false;
+  };
 
-    if (lines.length > 0) schedule();
+  const turn = async () => {
+    if (lines.size > 0) await serve(nextLine());
+
+    unclaim();
+    deadline = undefined;
+    scheduled = lines.size > 0;
+
+    if (scheduled) setImmediate(turn);
   };
 
   const take = (line = current, last = false): Promise<void> | undefined => {
     const now = performance.now();
-    const free = line.waiting.length === 0;
+    const continues = line === current && !last;
 
     deadline ??= now + TURN_BUDGET;
 
-    if (!scheduled) schedule();
-    if (now < deadline && (free || (line === current && !last))) return undefined;
-    if (free) lines.push(line);
+    if (!claimed) {
+      claimed = true;
+      void settled().then(unclaim);
+    }
 
-    return new Promise((resolve) => line.waiting.push(resolve));
+    if (!scheduled) {
+      scheduled = true;
+      setImmediate(turn);
+    }
+
+    if (now < deadline && (continues || line.waiting.length === 0)) return undefined;
+
+    lines.add(line);
+
+    return new Promise((resolve) => {
+      line.waiting.splice(continues ? line.ahead++ : line.waiting.length, 0, resolve);
+    });
   };
 
   return async <T>(call: () => Promise<T>, line?: Line, last?: boolean): Promise<T> => {
