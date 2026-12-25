@@ -749,7 +749,7 @@ describe('record panel motion', () => {
       expect(mocks.openModal).not.toHaveBeenCalled();
     });
 
-    it('holds when the form reports edits made while the autosave was saving', async () => {
+    it('runs the action once saved, though the form reports its new title before it shows as clean', async () => {
       let finish!: (saved: boolean) => void;
       const flush = () => new Promise<boolean>((resolve) => (finish = resolve));
 
@@ -758,27 +758,12 @@ describe('record panel motion', () => {
       const held = vi.fn();
 
       act(() => panel.guard(action, { ask: false, held }));
-      act(() => panel.setForm({ autosave: true, flush, modified: true }));
-      finish(true);
-      await settle();
-
-      expect(action).not.toHaveBeenCalled();
-      expect(held).toHaveBeenCalledOnce();
-    });
-
-    it('runs the action when the form reports clean after the autosave', async () => {
-      let finish!: (saved: boolean) => void;
-      const flush = () => new Promise<boolean>((resolve) => (finish = resolve));
-
-      await dirty({ autosave: true, flush });
-      const action = vi.fn();
-
-      act(() => panel.guard(action, { ask: false, held: vi.fn() }));
-      act(() => panel.setForm({ autosave: true, flush, modified: false }));
+      act(() => panel.setForm({ autosave: true, flush, modified: true, title: 'Typed' }));
       finish(true);
       await settle();
 
       expect(action).toHaveBeenCalledOnce();
+      expect(held).not.toHaveBeenCalled();
     });
 
     it.each([

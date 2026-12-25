@@ -98,6 +98,48 @@ test('a drafts-autosave collection saves as you type, shows Publish and never as
     .toBe('published');
 });
 
+test('leaving a record while its autosave is still answering saves what was typed meanwhile, and never asks', async ({
+  page,
+}) => {
+  const id = await create(page, 'journal', 'Slow entry');
+  const next = await create(page, 'journal', 'Entry after the slow one');
+  const title = page.locator('.fb-record-panel-title__input');
+  const typedAgain = Promise.withResolvers<void>();
+
+  await page.route(`**/api/journal/${id}?*`, async (route) => {
+    const response = await route.fetch();
+
+    if (route.request().method() === 'PATCH') await typedAgain.promise;
+    await route.fulfill({ response });
+  });
+
+  await page.goto(`/collections/journal?record=${id}`);
+  await expect(title).toHaveValue('Slow entry');
+
+  const saving = page.waitForRequest(
+    (request) => request.method() === 'PATCH' && request.url().includes(`/api/journal/${id}`),
+  );
+
+  await title.fill('Typed first');
+
+  await page
+    .locator('tbody tr', { hasText: 'Entry after the slow one' })
+    .getByRole('link')
+    .first()
+    .click();
+
+  await saving;
+  await title.fill('Typed while saving');
+  typedAgain.resolve();
+
+  await expect.poll(() => recordParam(page)).toBe(String(next));
+  await expect(page.locator('#modal-title-fb-record-panel-leave')).toBeHidden();
+
+  const response = await page.request.get(`/api/journal/${id}?draft=true`);
+
+  expect(((await response.json()) as { title?: string }).title).toBe('Typed while saving');
+});
+
 test('a drafts collection shows Save draft and Publish, like the edit page', async ({ page }) => {
   const id = await create(page, 'briefs', 'Published brief', { _status: 'published' });
   const published = async () =>

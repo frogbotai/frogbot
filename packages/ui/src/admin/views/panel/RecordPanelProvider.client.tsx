@@ -248,12 +248,7 @@ export function RecordPanelProvider({
         const stay = noAsk ? held : () => askToLeave(action, id, collection, held);
 
         if (form.autosave && form.flush) {
-          void form.flush().then((saved) => {
-            const after = formRef.current;
-
-            if (saved && (after === form || !after?.modified)) action();
-            else stay();
-          }, stay);
+          void form.flush().then((saved) => (saved ? action() : stay()), stay);
         } else {
           stay();
         }
