@@ -3,6 +3,7 @@ import { generateId, readUIMessageStream } from 'ai';
 
 import { resolveChatContext } from '../../chat/chatContext.js';
 import { messagesConfig } from '../../chat/turn/messages.js';
+import { isToolSource } from '../../chat/turn/sources.js';
 import { streamTurn } from '../../chat/turn/streamTurn.js';
 import type { DocID } from '../../collections/config/types.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
@@ -215,14 +216,11 @@ function replySources(reply: UIMessage | undefined): ToolSource[] {
   return (reply?.parts ?? []).flatMap((part) => {
     if (part.type !== 'source-document') return [];
 
-    const frogbot = part.providerMetadata?.frogbot as
-      { collection?: unknown; id?: unknown } | undefined;
+    const source: unknown = part.providerMetadata?.frogbot;
 
-    if (typeof frogbot?.collection !== 'string') return [];
-
-    if (typeof frogbot.id !== 'string' && typeof frogbot.id !== 'number') return [];
-
-    return [{ collection: frogbot.collection, id: frogbot.id, title: part.title }];
+    return isToolSource(source)
+      ? [{ collection: source.collection, id: source.id, title: part.title }]
+      : [];
   });
 }
 
