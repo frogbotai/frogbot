@@ -50,6 +50,37 @@ describe('nestedInstructions', () => {
     ]);
   });
 
+  it('logs a folder’s AGENTS.md it can’t read and takes that folder’s CLAUDE.md', async () => {
+    const repo = fakeRepo(tree);
+
+    await repo.ready;
+
+    const files = (
+      repo.req as { frogbot: { vm: { files: { read: (args: { path: string }) => unknown } } } }
+    ).frogbot.vm.files;
+
+    const read = files.read;
+
+    files.read = (args) =>
+      args.path === 'packages/app/src/AGENTS.md'
+        ? Promise.reject(new Error('EACCES: permission denied'))
+        : read(args);
+
+    const found = await nestedInstructions({
+      req: repo.req,
+      vmId: 'vm-1',
+      path: 'packages/app/src/index.ts',
+      overrideAccess: false,
+    });
+
+    expect(found.map(({ path }) => path)).toEqual([
+      'packages/AGENTS.md',
+      'packages/app/CLAUDE.md',
+      'packages/app/src/CLAUDE.md',
+    ]);
+    expect(repo.warn).toHaveBeenCalledWith(expect.stringContaining('EACCES'));
+  });
+
   it('takes an absolute path inside the root the same way, and none outside it or at it', async () => {
     expect((await nested(`${CWD}/packages/app/x.ts`)).map(({ path }) => path)).toEqual([
       'packages/AGENTS.md',

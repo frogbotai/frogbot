@@ -31,7 +31,7 @@ A chat's first turn doesn't start a VM. When a tool call creates the VM partway 
 
 Files are sent whole. A large `AGENTS.md` costs context on every turn of the chat, so keep it to what the agent needs. To protect the server's memory, a repo file over 1 MiB is never read: it is logged and left out, and a resource that large can't be loaded.
 
-When `AGENTS.md` can't be read for a reason other than not being there, for example its permissions, the failure is logged and `CLAUDE.md` is read instead. The skills are still sent.
+When `AGENTS.md` can't be read for a reason other than not being there, for example its permissions, the failure is logged and `CLAUDE.md` is read instead. The skills are still sent. A folder's own instructions fall back the same way.
 
 ## Skills
 
