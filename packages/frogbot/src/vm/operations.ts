@@ -29,23 +29,33 @@ function unsupported(name: string, what: string): never {
   throw frogbotError('vm.unsupported', `The '${name}' VM driver doesn't support \`${what}\`.`);
 }
 
+/** The VM's connected driver, after the same access check as a Local API call of `kind`. */
+export async function connectedDriver({
+  frogbot,
+  call,
+  kind,
+  capability,
+}: {
+  frogbot: FrogBot;
+  call: VMTargetArgs;
+  kind: VMOperationKind;
+  capability?: keyof VMCapabilities;
+}): Promise<VMDriver> {
+  if (capability) requireCapability(requireAdapter(frogbot), capability);
+
+  const loaded = await loadVM({ args: call, frogbot, kind });
+  const { ref, vm } = await bound({ ...loaded, kind });
+  const { workdir } = vm.machine;
+
+  return connectVM({ adapter: loaded.adapter, frogbot, ref, ...(workdir ? { workdir } : {}) });
+}
+
 /** The Local API calls that reach a VM's driver: exec sessions, files and endpoints. */
 export function createVMDriverAPI(
   frogbot: FrogBot,
 ): Pick<FrogBotVM, 'endpoint' | 'exec' | 'files'> {
-  async function driverOf(
-    call: VMTargetArgs,
-    kind: VMOperationKind,
-    capability?: keyof VMCapabilities,
-  ): Promise<VMDriver> {
-    if (capability) requireCapability(requireAdapter(frogbot), capability);
-
-    const loaded = await loadVM({ args: call, frogbot, kind });
-    const { ref, vm } = await bound({ ...loaded, kind });
-    const { workdir } = vm.machine;
-
-    return connectVM({ adapter: loaded.adapter, frogbot, ref, ...(workdir ? { workdir } : {}) });
-  }
+  const driverOf = (call: VMTargetArgs, kind: VMOperationKind, capability?: keyof VMCapabilities) =>
+    connectedDriver({ frogbot, call, kind, ...(capability ? { capability } : {}) });
 
   function on<A extends VMTargetArgs, R>(
     kind: VMOperationKind,

@@ -1,6 +1,7 @@
 import { messagesConfig } from '../../chat/turn/messages.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
+import type { FrogBotRequest } from '../../types/request.js';
 import type { VM, VMContextRef, VMTargetArgs } from '../../vm/types.js';
 import type { ToolCtx } from '../types.js';
 
@@ -33,39 +34,63 @@ function oldest(docs: VM[], since: number): VM | undefined {
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))[0];
 }
 
-async function running(ctx: ToolCtx, vm: VM): Promise<string> {
+/** Starts or resumes the chat's VM unless it is running, as the caller, and returns its id. */
+export async function wakeChatVM(
+  caller: { req: FrogBotRequest; overrideAccess: boolean },
+  vm: VM,
+): Promise<string> {
   if (vm.state === 'running') return vm.id;
 
-  const call = { ...callerOf(ctx), id: vm.id };
+  const call = { req: caller.req, overrideAccess: caller.overrideAccess, id: vm.id };
 
-  if (vm.state === 'paused') await ctx.req.frogbot.vm.resume(call);
-  else await ctx.req.frogbot.vm.start(call);
+  if (vm.state === 'paused') await caller.req.frogbot.vm.resume(call);
+  else await caller.req.frogbot.vm.start(call);
 
   return vm.id;
 }
 
-async function chatCreatedAt(ctx: ToolCtx, ref: VMContextRef): Promise<number> {
-  const chat = (await ctx.req.frogbot.findByID({
+const running = (ctx: ToolCtx, vm: VM) => wakeChatVM(ctx, vm);
+
+async function chatCreatedAt(req: FrogBotRequest, ref: VMContextRef): Promise<number> {
+  const chat = (await req.frogbot.findByID({
     collection: ref.collection,
     id: ref.id,
     depth: 0,
     disableErrors: true,
-    req: ctx.req,
+    req,
     overrideAccess: true,
   })) as { createdAt?: string } | null;
 
   return chat?.createdAt ? Date.parse(chat.createdAt) : Number.NEGATIVE_INFINITY;
 }
 
-async function refuseHidden(ctx: ToolCtx, ref: VMContextRef, since: number): Promise<void> {
-  const { docs } = await ctx.req.frogbot.vm.find({
-    req: ctx.req,
-    overrideAccess: true,
+/**
+ * The chat's VM, in whatever state it is in, or `undefined` when it has none the caller can see. It never creates or
+ * starts one. A VM made before the chat belongs to an earlier chat that had the same id, and is never used.
+ */
+export async function findChatVM({
+  req,
+  chatId,
+  overrideAccess,
+}: {
+  req: FrogBotRequest;
+  chatId: number | string;
+  overrideAccess: boolean;
+}): Promise<VM | undefined> {
+  const ref = { collection: messagesConfig(req).chatsSlug, id: chatId };
+  const since = await chatCreatedAt(req, ref);
+  const { docs } = await req.frogbot.vm.find({
+    req,
+    overrideAccess,
     contextRef: ref,
     limit: MAX_CHAT_VMS,
   });
 
-  if (oldest(docs, since)) {
+  return oldest(docs, since);
+}
+
+async function refuseHidden(ctx: ToolCtx, ref: VMContextRef): Promise<void> {
+  if (await findChatVM({ req: ctx.req, chatId: ref.id, overrideAccess: true })) {
     throw frogbotError('auth.forbidden', {
       detail: "This chat already has a VM, and this user isn't allowed to use it.",
     });
@@ -75,18 +100,17 @@ async function refuseHidden(ctx: ToolCtx, ref: VMContextRef, since: number): Pro
 async function findOrCreate(ctx: ToolCtx, ref: VMContextRef): Promise<string> {
   const { vm } = ctx.req.frogbot;
   const caller = callerOf(ctx);
-  const since = await chatCreatedAt(ctx, ref);
-  const chatVMs = async () =>
-    oldest((await vm.find({ ...caller, contextRef: ref, limit: MAX_CHAT_VMS })).docs, since);
+  const find = () =>
+    findChatVM({ req: ctx.req, chatId: ref.id, overrideAccess: ctx.overrideAccess });
 
-  const found = await chatVMs();
+  const found = await find();
 
   if (found) return running(ctx, found);
 
-  if (!ctx.overrideAccess) await refuseHidden(ctx, ref, since);
+  if (!ctx.overrideAccess) await refuseHidden(ctx, ref);
 
   const created = await vm.create({ ...caller, contextRefs: [ref] });
-  const kept = (await chatVMs()) ?? created;
+  const kept = (await find()) ?? created;
 
   if (kept.id !== created.id) {
     await vm.delete({ ...caller, id: created.id }).catch(() => undefined);

@@ -2,6 +2,8 @@ import { posix } from 'node:path';
 
 import { z } from 'zod';
 
+import { logSkipped } from '../../agents/repo/files.js';
+import { deliveryKey, formatNested, nestedInstructions } from '../../agents/repo/nested.js';
 import { saveChatAsset } from '../../chat/saveAsset.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
 import type { VMDirEntry, VMTargetArgs } from '../../vm/types.js';
@@ -46,7 +48,13 @@ export type ReadMedia = {
   asset: string;
 };
 
-export type ReadResult = ReadText | ReadDirectory | ReadMedia;
+/** A folder's own instructions, shown once per compaction window after a read inside it. */
+export type ReadInstructions = { path: string; sha256: string; text: string };
+
+export type ReadResult = (ReadText | ReadDirectory | ReadMedia) & {
+  /** The `AGENTS.md` or `CLAUDE.md` of the folders the read went into, nearest last. */
+  instructions?: ReadInstructions[];
+};
 
 const readInput = z
   .object({
@@ -110,6 +118,18 @@ function entryName(entry: VMDirEntry): string {
   return entry.name;
 }
 
+function withinBytes(entries: string[]): string[] {
+  let bytes = 0;
+
+  const fit = entries.findIndex((entry, index) => {
+    bytes += Buffer.byteLength(entry, 'utf8') + 1;
+
+    return index > 0 && bytes > MAX_READ_BYTES;
+  });
+
+  return fit === -1 ? entries : entries.slice(0, fit);
+}
+
 async function listing(
   ctx: ToolCtx,
   target: VMTargetArgs,
@@ -126,14 +146,17 @@ async function listing(
   }
 
   const page = pageOf(entries, input);
+  const shown = withinBytes(page.items);
+  const cut = shown.length < page.items.length;
+  const next = cut ? offset + shown.length : page.next;
 
   return {
     type: 'directory',
     path: input.path,
     offset,
-    entries: page.items,
-    truncated: page.truncated,
-    ...(page.next ? { next: page.next } : {}),
+    entries: shown,
+    truncated: cut || page.truncated,
+    ...(next ? { next } : {}),
   };
 }
 
@@ -289,7 +312,38 @@ async function readFile(ctx: ToolCtx, target: VMTargetArgs, input: ReadInput): P
   return textPage(ctx, target, input);
 }
 
-function textOf(output: ReadResult): string {
+async function withInstructions(
+  ctx: ToolCtx,
+  target: VMTargetArgs,
+  output: ReadResult,
+): Promise<ReadResult> {
+  const sent = ctx.agent.repo?.sent;
+
+  if (!sent) return output;
+
+  try {
+    const found = await nestedInstructions({
+      req: ctx.req,
+      vmId: target.id,
+      path: output.path,
+      overrideAccess: ctx.overrideAccess,
+      directory: output.type === 'directory',
+      delivered: sent,
+    });
+
+    const instructions = found.filter((file) => !sent.has(deliveryKey(file)));
+
+    for (const file of instructions) sent.add(deliveryKey(file));
+
+    return instructions.length === 0 ? output : { ...output, instructions };
+  } catch (error) {
+    logSkipped(ctx.req, `instructions near '${output.path}'`, error);
+
+    return output;
+  }
+}
+
+function bodyOf(output: ReadResult): string {
   if (output.type === 'media') {
     return `Read ${output.mimeType === 'application/pdf' ? 'PDF' : 'image'} ${output.path} (${output.size} bytes).`;
   }
@@ -311,6 +365,10 @@ function textOf(output: ReadResult): string {
   const more = output.next ? [`[More left: call again with offset: ${output.next}]`] : [];
 
   return [head, ...body, ...more].join('\n');
+}
+
+function textOf(output: ReadResult): string {
+  return [bodyOf(output), ...(output.instructions ?? []).map(formatNested)].join('\n\n');
 }
 
 /**
@@ -335,10 +393,15 @@ export function read(options: CodingToolOptions = {}): Tool<typeof readInput, Re
     ].join(' '),
     inputSchema: readInput,
     annotations: { readOnlyHint: true, openWorldHint: false },
+    maxOutput: false,
     ...shared,
     async execute(input, ctx) {
-      return onChatVM(ctx, (target) =>
-        plainFileErrors(input.path, () => readFile(ctx, target, input)),
+      return onChatVM(ctx, async (target) =>
+        withInstructions(
+          ctx,
+          target,
+          await plainFileErrors(input.path, () => readFile(ctx, target, input)),
+        ),
       );
     },
     modelOutput(output) {

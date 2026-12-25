@@ -17,6 +17,8 @@ import { isRecord } from '../../utilities/isRecord.js';
 import { toAskTarget } from '../askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
 import { assertAgentCallSettings } from '../callSettings.js';
+import { repoContextOn } from '../repo/option.js';
+import { withRepoSkills } from '../repo/skills.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
 
@@ -383,21 +385,32 @@ function sanitizeAgentList({
       }
 
       sanitizeSkills(agent.slug, agent.skills);
-      if (agent.skills.length > 0) {
-        const toolSlugs = new Set(agentTools?.map(({ slug }) => slug));
+    }
 
-        for (const slug of ['list_skills', 'load_skill', 'load_skill_resource']) {
-          if (toolSlugs.has(slug)) {
-            throw new Error(`[frogbot] Tool slug '${slug}' is reserved for agent skills.`);
-          }
+    if (agent.repoContext !== undefined && typeof agent.repoContext !== 'boolean') {
+      throw new Error(`[frogbot] Agent '${agent.slug}' repoContext must be a boolean.`);
+    }
+
+    const appSkills = agent.skills ?? [];
+    const repoSkills = repoContextOn({ ...agent, tools: agentTools ?? [] });
+
+    if (appSkills.length > 0 || repoSkills) {
+      const toolSlugs = new Set(agentTools?.map(({ slug }) => slug));
+
+      for (const slug of ['list_skills', 'load_skill', 'load_skill_resource']) {
+        if (toolSlugs.has(slug)) {
+          throw new Error(`[frogbot] Tool slug '${slug}' is reserved for agent skills.`);
         }
-
-        skillLines = agent.skills.map(
-          ({ slug, description }) => `- **${slug}**${description ? `: ${description}` : ''}`,
-        );
-
-        agentTools = [...(agentTools ?? []), ...buildSkillTools(agent.skills)];
       }
+
+      skillLines = appSkills.map(
+        ({ slug, description }) => `- **${slug}**${description ? `: ${description}` : ''}`,
+      );
+
+      agentTools = [
+        ...(agentTools ?? []),
+        ...buildSkillTools(repoSkills ? withRepoSkills(appSkills) : () => appSkills),
+      ];
     }
 
     agentTools = withArtifactTools({
