@@ -28,7 +28,7 @@ function sendOptions(overrides: Partial<SendOptions> = {}): SendOptions {
   };
 }
 
-async function captureBody(request?: Parameters<typeof prepareChatRequest>[0]) {
+async function captureBody(request: ReturnType<Parameters<typeof prepareChatRequest>[0]> = {}) {
   const fetch = vi.fn<typeof globalThis.fetch>(() =>
     Promise.resolve(
       new Response(new ReadableStream({ start: (controller) => controller.close() })),
@@ -38,7 +38,7 @@ async function captureBody(request?: Parameters<typeof prepareChatRequest>[0]) {
   const transport = new FrogBotChatTransport({
     agentSlug: 'agent',
     sdk: sdk(fetch),
-    prepareSendMessagesRequest: prepareChatRequest(request),
+    prepareSendMessagesRequest: prepareChatRequest(() => request),
     body: { unsupported: true },
   });
 
@@ -60,13 +60,13 @@ describe('FrogBotChatTransport', () => {
   });
 
   it('sends the selected reasoning level beside the model', async () => {
-    const body = await captureBody({ model: 'openai/gpt-5.5', reasoning: () => 'high' });
+    const body = await captureBody({ model: 'openai/gpt-5.5', reasoning: 'high' });
 
     expect(body).toEqual({ messages: [message], model: 'openai/gpt-5.5', reasoning: 'high' });
   });
 
   it('omits reasoning when the Default level is selected', async () => {
-    const body = await captureBody({ model: 'openai/gpt-5.5', reasoning: () => undefined });
+    const body = await captureBody({ model: 'openai/gpt-5.5', reasoning: undefined });
 
     expect(body).toEqual({ messages: [message], model: 'openai/gpt-5.5' });
   });
@@ -82,10 +82,7 @@ describe('FrogBotChatTransport', () => {
     const transport = new FrogBotChatTransport({
       agentSlug: 'agent',
       sdk: sdk(fetch),
-      prepareSendMessagesRequest: prepareChatRequest({
-        chatId: () => chatId,
-        model: () => 'zen/big-pickle',
-      }),
+      prepareSendMessagesRequest: prepareChatRequest(() => ({ chatId, model: 'zen/big-pickle' })),
     });
 
     const send = () =>
