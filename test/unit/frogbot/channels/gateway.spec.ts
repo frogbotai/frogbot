@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { Adapter } from '../../../../packages/frogbot/node_modules/chat/dist/index.js';
 import { ChannelHost } from '../../../../packages/frogbot/src/channels/host.js';
-import { kvLockHeld } from '../../../../packages/frogbot/src/kv/errors.js';
+import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import { runKVLock } from '../../../../packages/frogbot/src/kv/lock.js';
 
 function deferred() {
@@ -54,7 +54,7 @@ function exclusiveLock() {
   return vi.fn(
     async (_key: string, _ttl: number, run: (args: { signal: AbortSignal }) => Promise<void>) => {
       if (held) {
-        throw kvLockHeld();
+        throw frogbotError('kv.lock-held');
       }
 
       held = true;

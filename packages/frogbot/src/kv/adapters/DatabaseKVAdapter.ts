@@ -4,8 +4,8 @@ import {
   databaseKVAdapter as baseDatabaseKVAdapter,
 } from 'payload';
 
+import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/FrogBotError.js';
-import { kvUnsupported } from '../errors.js';
 import type { KVDatabaseAdapter, KVLock, KVSetOptions } from '../types.js';
 import { kvAtomic } from '../types.js';
 import { createMongoKV } from './mongo.js';
@@ -39,7 +39,7 @@ export class DatabaseKVAdapter extends BaseDatabaseKVAdapter implements KVDataba
 
   private atomic() {
     const backend = this.backend();
-    if (!backend) throw kvUnsupported();
+    if (!backend) throw frogbotError('kv.unsupported');
 
     return backend;
   }
@@ -77,7 +77,7 @@ export class DatabaseKVAdapter extends BaseDatabaseKVAdapter implements KVDataba
   async set(key: string, value: KVStoreValue, options?: KVSetOptions) {
     const backend = this.backend();
     if (backend) return backend.set(key, value, options);
-    if (options?.ttl !== undefined) throw kvUnsupported();
+    if (options?.ttl !== undefined) throw frogbotError('kv.unsupported');
 
     return super.set(key, value);
   }

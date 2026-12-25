@@ -12,8 +12,8 @@ import {
   type User,
 } from 'payload';
 
+import { frogbotError } from '../errors/catalog.js';
 import { isFrogBotError } from '../errors/FrogBotError.js';
-import { kvLockHeld } from '../kv/errors.js';
 import { runKVLock } from '../kv/lock.js';
 import type { KV, KVLockCallback } from '../kv/types.js';
 import { toPayloadRequest } from '../seams/request.js';
@@ -166,14 +166,14 @@ async function withSessionLock<T>({
 
   for (;;) {
     const remaining = deadline - Date.now();
-    if (remaining <= 0) throw kvLockHeld();
+    if (remaining <= 0) throw frogbotError('kv.lock-held');
     const wait = new AbortController();
     let occupied: unknown;
     try {
       occupied = await Promise.race([
         kv.get(key),
         setTimeout(remaining, undefined, { signal: wait.signal, ref: false }).then(() => {
-          throw kvLockHeld();
+          throw frogbotError('kv.lock-held');
         }),
       ]);
     } finally {
