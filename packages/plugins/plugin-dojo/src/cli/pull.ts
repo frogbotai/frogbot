@@ -8,17 +8,15 @@ import type { ReadableStream } from 'node:stream/web';
 
 import { x } from 'tar';
 
+import type { VerbInput } from './command.js';
 import { unzipTo, ZipError } from './data/unzip.js';
 import { formatBytes } from './data/upload.js';
 import { takeUploadFolders } from './data/uploadFolders.js';
 import type { DojoClient } from './dojo.js';
-import { createDojo, segment } from './dojo.js';
-import { dojoMessage, dojoStop, reportStop, ShareError } from './error.js';
-import type { DojoIO } from './io.js';
+import { segment } from './dojo.js';
+import { dojoMessage, dojoStop, ShareError } from './error.js';
 import { done, say } from './io.js';
 import { writeLink } from './link.js';
-
-const usage = (program: string) => `Usage: ${program} apps pull <app> [--data]`;
 
 const slugPattern = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -26,25 +24,15 @@ type App = { id: string | number; slug: string; secret?: unknown };
 
 const databaseEntry = 'frogbot.db';
 
-/** Runs `frogbot dojo apps pull <app>` and returns its exit code; known stops print one `[frogbot]` line. */
-export async function runPull(args: string[], io: DojoIO): Promise<number> {
-  try {
-    return await pull(args, io);
-  } catch (error) {
-    return reportStop(io, error);
-  }
-}
-
-async function pull(args: string[], io: DojoIO): Promise<number> {
-  const withData = args.includes('--data');
-  const rest = args.filter((arg) => arg !== '--data');
-  const [name] = rest;
-
-  if (rest.length !== 1 || !name || name.startsWith('-')) {
-    throw new ShareError(usage(io.program), 2);
-  }
-
-  const dojo = createDojo(io);
+/** Downloads an app's live source into `./<slug>`, with its data for `--data`. */
+export async function pull({
+  io,
+  dojo: client,
+  positionals: [name = ''],
+  values,
+}: VerbInput): Promise<void> {
+  const withData = values.data === true;
+  const dojo = client();
 
   await dojo.signIn();
 
@@ -134,8 +122,6 @@ async function pull(args: string[], io: DojoIO): Promise<number> {
     path: dest,
     ...(typeof data === 'object' && { data: { database: data.databaseBytes, files: data.files } }),
   });
-
-  return 0;
 }
 
 type PulledData = { databaseBytes: number; files: number };

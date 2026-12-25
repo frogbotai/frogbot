@@ -8,8 +8,8 @@ import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
 import { writeToken } from '../../../../packages/plugins/plugin-dojo/src/cli/auth.js';
+import { runDojo } from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
 import { formatBytes } from '../../../../packages/plugins/plugin-dojo/src/cli/data/upload.js';
-import { runPull } from '../../../../packages/plugins/plugin-dojo/src/cli/pull.js';
 import { startFakeDojo } from './fakeDojo.js';
 import { tempDir, testIO, writeFiles } from './helpers.js';
 
@@ -60,7 +60,7 @@ async function setup() {
   const run = async (args: string[]) => {
     const io = testIO({ cwd, env });
 
-    return { code: await runPull(args, io.io), ...io };
+    return { code: await runDojo(['apps', 'pull', ...args], io.io), ...io };
   };
 
   return { cwd, dojo, run };
@@ -177,7 +177,9 @@ describe('frogbot pull', () => {
       const result = await run(args);
 
       expect(result.code).toBe(2);
-      expect(result.stderr()).toEqual(['[frogbot] Usage: frogbot apps pull <app> [--data]']);
+      expect(result.stderr()).toEqual([
+        expect.stringContaining('Usage: frogbot apps pull <app> [--data] [--json] [--wait]'),
+      ]);
       expect(dojo.requests).toEqual([]);
     },
   );

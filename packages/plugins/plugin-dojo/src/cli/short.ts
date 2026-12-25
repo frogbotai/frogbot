@@ -1,4 +1,4 @@
-import type { RawVerb, Verb } from './command.js';
+import type { Verb } from './command.js';
 import { linkedApp } from './command.js';
 import type { DojoClient } from './dojo.js';
 import { dojoJSON, segment } from './dojo.js';
@@ -61,11 +61,11 @@ async function recentDeploys(dojo: DojoClient, app: LiveApp, limit: number): Pro
 const failed = ({ status, runtimeStatus }: Deploy) =>
   status === 'failed' || runtimeStatus === 'failed';
 
-const logs: RawVerb = {
+const logs: Verb = {
   summary: "Print the app's logs: the runtime log, or the build log when the last deploy failed.",
   args: '[app]',
   flags: { follow: { type: 'boolean', help: 'Keep printing new lines. Not with --json.' } },
-  raw: async (args, io) => (await import('./logs.js')).runLogs(args, io, { build: true }),
+  run: async (input) => (await import('./logs.js')).printLogs(input, { build: true }),
 };
 
 const status: Verb = {
@@ -206,4 +206,4 @@ async function previousLive(dojo: DojoClient, app: LiveApp, program: string): Pr
 }
 
 /** The daily commands, which act on the folder's app (`.frogbot/app.json`). */
-export const daily: Record<string, Verb | RawVerb> = { logs, status, open, rollback };
+export const daily: Record<string, Verb> = { logs, status, open, rollback };

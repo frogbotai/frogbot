@@ -8,8 +8,8 @@ import {
   deviceLogin,
   readToken,
 } from '../../../../packages/plugins/plugin-dojo/src/cli/auth.js';
+import { runDojo } from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
 import { ShareError } from '../../../../packages/plugins/plugin-dojo/src/cli/error.js';
-import { runLogout } from '../../../../packages/plugins/plugin-dojo/src/cli/logout.js';
 import { startFakeDojo } from './fakeDojo.js';
 import { tempDir, testIO } from './helpers.js';
 
@@ -262,7 +262,7 @@ describe('Dojo device sign-in without a terminal', () => {
 
     const io = testIO({ cwd: env.XDG_CONFIG_HOME, env: { ...env, FROGBOT_DOJO_URL: dojo.url } });
 
-    expect(await runLogout([], io.io)).toBe(0);
+    expect(await runDojo(['logout'], io.io)).toBe(0);
     await expect(readFile(authPath(env), 'utf8')).rejects.toThrow();
   });
 });

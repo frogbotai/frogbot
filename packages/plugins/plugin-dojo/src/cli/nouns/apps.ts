@@ -50,13 +50,13 @@ export const apps: Noun = {
           help: "Owners only: bring the live database, files and the app's secret too.",
         },
       },
-      raw: async (args, io) => (await import('../pull.js')).runPull(args, io),
+      run: async (input) => (await import('../pull.js')).pull(input),
     },
     logs: {
       summary: "Print an app's runtime logs.",
       args: '[app]',
       flags: { follow: { type: 'boolean', help: 'Keep printing new lines. Not with --json.' } },
-      raw: async (args, io) => (await import('../logs.js')).runLogs(args, io),
+      run: async (input) => (await import('../logs.js')).printLogs(input),
     },
     list: {
       summary: 'List the apps you can see.',

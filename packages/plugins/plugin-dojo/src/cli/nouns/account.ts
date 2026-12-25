@@ -1,4 +1,4 @@
-import type { RawVerb, Verb } from '../command.js';
+import type { Verb } from '../command.js';
 import type { DojoClient, DojoUser } from '../dojo.js';
 import { needsSignIn, ShareError } from '../error.js';
 import type { DojoIO } from '../io.js';
@@ -15,7 +15,7 @@ async function showMe(io: DojoIO, dojo: DojoClient, user: DojoUser): Promise<voi
 }
 
 /** `login`, `logout` and `whoami`. */
-export const account: Record<string, Verb | RawVerb> = {
+export const account: Record<string, Verb> = {
   login: {
     summary:
       'Sign in with a code you confirm in the browser. The first sign-in makes your account.',
@@ -23,7 +23,7 @@ export const account: Record<string, Verb | RawVerb> = {
   },
   logout: {
     summary: 'Revoke and forget the stored sign-in.',
-    raw: async (args, io) => (await import('../logout.js')).runLogout(args, io),
+    run: async ({ io }) => (await import('../logout.js')).logout(io),
   },
   whoami: {
     summary: 'Show who is signed in, to which Dojo, and their workspaces.',

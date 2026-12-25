@@ -355,13 +355,7 @@ describe('git', () => {
 });
 
 describe('--help lists every flag a verb accepts', () => {
-  const verbs = Object.entries(dojoCommands).flatMap(([name, command]) =>
-    'verbs' in command
-      ? Object.entries(command.verbs).map(([verb, spec]) => [`${name} ${verb}`, spec] as const)
-      : [[name, command] as const],
-  );
-
-  it.each(verbs.filter(([, verb]) => 'raw' in verb))(
+  it.each(['logout', 'logs', 'apps pull', 'apps logs'])(
     '%s refuses a flag its help leaves out',
     async (name) => {
       const { dojo, run } = await setup();

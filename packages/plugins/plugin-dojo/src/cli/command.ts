@@ -49,16 +49,8 @@ export type Verb = {
   run: (input: VerbInput) => Promise<number | void>;
 };
 
-/**
- * A verb that reads its own positionals, like `pull`. Its arguments are checked against `flags` first, the table
- * its help comes from, so a flag it reads but doesn't declare is refused instead of missing from `--help`.
- */
-export type RawVerb = Omit<Verb, 'run' | 'confirm'> & {
-  raw: (args: string[], io: DojoIO) => Promise<number>;
-};
-
 /** A noun's verbs: `apps` → `list`, `delete`, … */
-export type Noun = { summary: string; verbs: Record<string, Verb | RawVerb> };
+export type Noun = { summary: string; verbs: Record<string, Verb> };
 
 /** `--yes`, which every destructive verb gets. */
 export const yesFlag: VerbFlag = {
@@ -74,10 +66,10 @@ const waitFlag: VerbFlag = {
 };
 
 /** A verb's flags as help lists them, with `--yes` on destructive verbs and `--json` and `--wait` on all. */
-export function verbFlags(verb: Verb | RawVerb): Record<string, VerbFlag> {
+export function verbFlags(verb: Verb): Record<string, VerbFlag> {
   return {
     ...verb.flags,
-    ...('confirm' in verb && verb.confirm && { yes: yesFlag }),
+    ...(verb.confirm && { yes: yesFlag }),
     json: jsonFlag,
     wait: waitFlag,
   };
@@ -90,14 +82,14 @@ function flagUsage(name: string, flag: VerbFlag): string {
 }
 
 /** `frogbot dojo apps delete <app> [--yes] [--json]`. */
-export function verbUsage(program: string, name: string, verb: Verb | RawVerb): string {
+export function verbUsage(program: string, name: string, verb: Verb): string {
   const flags = Object.entries(verbFlags(verb)).map(([flag, spec]) => flagUsage(flag, spec));
 
   return [`${program} ${name}`, verb.args, ...flags].filter(Boolean).join(' ');
 }
 
 /** The verb's usage, summary and flags, for `--help`. */
-export function verbHelp(program: string, name: string, verb: Verb | RawVerb): string[] {
+export function verbHelp(program: string, name: string, verb: Verb): string[] {
   const flags = Object.entries(verbFlags(verb)).map(([flag, spec]) => {
     const value = spec.type === 'string' ? ` <${spec.value ?? flag}>` : '';
 
@@ -172,8 +164,7 @@ function arity(args: string | undefined): { min: number; max: number; names: str
   return { min: required.length, max: variadic ? Infinity : parts.length, names: required };
 }
 
-/** Parses `args` against the verb's flags, the same table its help lists; an undeclared flag is a usage error. */
-export function parseVerbArgs(verb: Verb | RawVerb, args: string[], usage: string) {
+function parseVerbArgs(verb: Verb, args: string[], usage: string) {
   const { json: _json, wait: _wait, ...options } = verbFlags(verb);
 
   try {

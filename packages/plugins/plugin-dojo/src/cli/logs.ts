@@ -1,113 +1,62 @@
-import { setTimeout } from 'node:timers/promises';
-
-import { linkedApp } from './command.js';
+import type { VerbInput } from './command.js';
 import type { DojoClient } from './dojo.js';
-import { createDojo, dojoJSON, segment } from './dojo.js';
-import { dojoStop, reportStop, ShareError } from './error.js';
+import { dojoJSON, segment } from './dojo.js';
+import { dojoStop, ShareError } from './error.js';
 import type { DojoIO } from './io.js';
 import { done, say } from './io.js';
 import { folderAppStop } from './link.js';
 import { findApp, whereEquals } from './nouns/resolve.js';
-
-const usage = (program: string, short?: boolean) =>
-  `Usage: ${program} ${short ? 'logs' : 'apps logs'} [app] [--follow]`;
 
 const pollMs = 2000;
 
 type LogsReply = { lines: { at: string; message: string }[]; next: string | null };
 
 /**
- * How `--follow` waits between polls and when it stops, which tests drive; `build` shows the last deploy's build log
- * instead when that deploy failed, as `frogbot dojo logs` does.
+ * Prints an app's runtime log, and new lines as they come with `--follow`. With `build`, prints the last deploy's
+ * build log instead when that deploy failed.
  */
-export type LogsFollow = {
-  wait?: (ms: number) => Promise<unknown>;
-  signal?: AbortSignal;
-  build?: boolean;
-};
-
-/**
- * Runs `frogbot dojo apps logs [app] [--follow]`, or `frogbot dojo logs`, and returns its exit code; `[app]` defaults
- * to the folder's. Known stops print one `[frogbot]` line.
- */
-export async function runLogs(
-  args: string[],
-  io: DojoIO,
-  follow: LogsFollow = {},
-): Promise<number> {
-  try {
-    return await logs(args, io, follow);
-  } catch (error) {
-    return reportStop(io, error);
-  }
-}
-
-async function logs(
-  args: string[],
-  io: DojoIO,
-  { wait = setTimeout, signal, build = false }: LogsFollow,
-): Promise<number> {
-  const following = args.includes('--follow');
-  const rest = args.filter((arg) => arg !== '--follow');
-  const [named] = rest;
-
-  if (
-    rest.length > 1 ||
-    named?.startsWith('-') ||
-    named?.trim() === '' ||
-    args.length - rest.length > 1
-  ) {
-    throw new ShareError(usage(io.program, build), 2);
-  }
+export async function printLogs(
+  { io, dojo: client, positionals: [ref = ''], values }: VerbInput,
+  { build = false }: { build?: boolean } = {},
+): Promise<void> {
+  const following = values.follow === true;
 
   if (following && io.json) {
-    throw new ShareError(
-      `--follow keeps printing, so it can't end in one JSON value. ${usage(io.program, build)}`,
-      2,
-    );
+    throw new ShareError("--follow keeps printing, so it can't end in one JSON value.", 2);
   }
 
-  const app = named ?? (await linkedApp(io, usage(io.program, build)));
-  const dojo = createDojo(io);
+  const dojo = client();
 
   await dojo.signIn();
 
-  const fromFolder = async (error: unknown): Promise<never> => {
-    if (named === undefined) return folderAppStop(io.cwd, app, error);
+  const stop = (error: unknown) => folderAppStop(io.cwd, ref, error);
 
-    throw error;
-  };
+  if (build && (await failedBuild(dojo, ref, io).catch(stop))) return;
 
-  if (build && (await failedBuild(dojo, app, io).catch(fromFolder))) return 0;
-
-  const first = await read(dojo, app, null).catch(fromFolder);
+  const first = await read(dojo, ref, null).catch(stop);
 
   if (io.json) {
     done(io, { source: 'runtime', ...first });
 
-    return 0;
+    return;
   }
 
   print(io, first);
 
   if (first.lines.length === 0) say(io, '[frogbot] No logs yet.');
 
-  if (!following) return 0;
+  if (!following) return;
 
   let next = first.next;
 
-  while (!signal?.aborted) {
-    await wait(pollMs);
+  for (;;) {
+    await io.wait(pollMs);
 
-    if (signal?.aborted) break;
-
-    const reply = await read(dojo, app, next);
+    const reply = await read(dojo, ref, next);
 
     print(io, reply);
     next = reply.next;
   }
-
-  return 0;
 }
 
 type LastDeploy = {
