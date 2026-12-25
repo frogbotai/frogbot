@@ -6,7 +6,6 @@ export type JobsRunOptions = {
   queue?: string;
   allQueues: boolean;
   handleSchedules: boolean;
-  help: boolean;
 };
 
 export const jobsRunUsage = `[frogbot] usage: frogbot jobs:run [options]
@@ -32,7 +31,6 @@ export function parseJobsRunOptions(args: string[]): JobsRunOptions {
     queue: 'default',
     allQueues: false,
     handleSchedules: false,
-    help: false,
   };
 
   const seen = new Set<string>();
@@ -40,17 +38,14 @@ export function parseJobsRunOptions(args: string[]): JobsRunOptions {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     const separator = arg.indexOf('=');
-    const flag = separator < 0 ? arg : arg.slice(0, separator);
-    const name = flag === '-h' ? '--help' : flag;
+    const name = separator < 0 ? arg : arg.slice(0, separator);
 
     if (seen.has(name)) throw new Error(`Duplicate option: ${name}`);
 
     seen.add(name);
 
-    if (['--help', '--all-queues', '--handle-schedules'].includes(name)) {
+    if (['--all-queues', '--handle-schedules'].includes(name)) {
       if (separator >= 0) throw new Error(`${name} does not accept a value.`);
-
-      if (name === '--help') options.help = true;
 
       if (name === '--all-queues') options.allQueues = true;
 

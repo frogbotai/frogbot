@@ -17,14 +17,8 @@ type Deps = { uninstall?: typeof uninstallLaunchAgent; log?: (line: string) => v
 export async function down(
   args: string[] = [],
   { uninstall = uninstallLaunchAgent, log = console.log }: Deps = {},
-): Promise<{ folder: string; wasRunning: boolean } | void> {
+): Promise<{ folder: string; wasRunning: boolean }> {
   const option = args.find((arg) => arg.startsWith('-'));
-
-  if (option === '--help' || option === '-h') {
-    log(downUsage);
-
-    return;
-  }
 
   if (option || args.length > 1) {
     throw usageError(

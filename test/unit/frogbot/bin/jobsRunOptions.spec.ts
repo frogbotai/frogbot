@@ -13,7 +13,6 @@ describe('jobs:run options', () => {
       queue: 'default',
       allQueues: false,
       handleSchedules: false,
-      help: false,
     });
 
     expect(jobsRunUsage).toContain('every minute');
@@ -34,7 +33,6 @@ describe('jobs:run options', () => {
       limit: 0,
       allQueues: true,
       handleSchedules: true,
-      help: false,
     });
 
     expect(parseJobsRunOptions(['--queue=mail=priority', '--limit=6']).queue).toBe('mail=priority');
@@ -42,10 +40,6 @@ describe('jobs:run options', () => {
     expect(parseJobsRunOptions(['--cron', '*/5 * * * * *', '--queue', 'mail']).cron).toBe(
       '*/5 * * * * *',
     );
-  });
-
-  it.each(['--help', '-h'])('recognizes %s', (flag) => {
-    expect(parseJobsRunOptions([flag]).help).toBe(true);
   });
 
   it.each(['-1', '1.5', 'NaN', 'Infinity', '1e2', '0x10', '+1', ' 1 ', '9007199254740992'])(
@@ -71,12 +65,11 @@ describe('jobs:run options', () => {
   it.each([
     ['--limit', '1', '--limit=2'],
     ['--all-queues', '--all-queues'],
-    ['--help', '-h'],
   ])('rejects duplicate options %j', (...args) => {
     expect(() => parseJobsRunOptions(args)).toThrow('Duplicate option');
   });
 
-  it.each(['--all-queues=false', '--handle-schedules=true', '--help=yes'])(
+  it.each(['--all-queues=false', '--handle-schedules=true'])(
     'rejects a boolean value for %s',
     (arg) => {
       expect(() => parseJobsRunOptions([arg])).toThrow('does not accept a value');

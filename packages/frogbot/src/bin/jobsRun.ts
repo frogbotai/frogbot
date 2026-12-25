@@ -23,12 +23,6 @@ export async function jobsRun(args: string[]): Promise<void> {
     throw new CliError(formatCliError(error, 'jobs:run'), { exitCode: 2, reported: true });
   }
 
-  if (options.help) {
-    console.log(jobsRunUsage);
-
-    return;
-  }
-
   let payload: Payload | undefined;
   let frogbot: FrogBot;
 
