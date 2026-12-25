@@ -2,6 +2,7 @@
 
 import { createContext, use } from 'react';
 
+import type { UndoChangeOutcome } from './adapter.js';
 import type { ComposerAttachInput } from './composer/composer.js';
 
 export type ToolActions = {
@@ -18,6 +19,13 @@ export type ToolActions = {
   channelLabel?: string;
   /** The person stopped the turn: calls still running show as stopped, not running. */
   aborted?: boolean;
+  /** The agent's turn is running, so a saved call can't be rewritten yet: Undo waits for it. */
+  running?: boolean;
+  /**
+   * Sets back one field an `update_records` call changed, and marks its row Undone once the server
+   * confirms. Unset when the adapter can't, or the chat is read-only.
+   */
+  undoChange?: (toolCallId: string, changeId: string) => Promise<UndoChangeOutcome>;
   /** The names people see for tools, by tool slug, from the agent's manifest entry. */
   toolLabels?: Readonly<Record<string, string>>;
   /** The icons of piece tools, by tool slug, from the agent's manifest entry. Cards draw them for the tool's own icon. */

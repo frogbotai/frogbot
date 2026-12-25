@@ -9,6 +9,8 @@ export type {
   ChatTransportOptions,
   StoredAttachment,
   ToolCallSettlement,
+  UndoChangeOutcome,
+  UndoChangeTarget,
   UploadedAttachment,
 } from '../chat/adapter.js';
 export { ChatAdapterError } from '../chat/adapter.js';
@@ -171,6 +173,7 @@ export { ToolPart } from '../chat/tool-part.js';
 export type { ToolRenderer, ToolRendererProps } from '../chat/tool-registry.js';
 export type { ToolSelectorProps, ToolSelectorTool } from '../chat/tool-selector.js';
 export { ToolSelector } from '../chat/tool-selector.js';
+export { UpdateRecordsToolRender } from '../chat/update-records-tool.js';
 export type { UseChatOptions } from '../chat/use-chat.js';
 export { useChatMessages } from '../chat/use-chat.js';
 export type { UseChatDocumentOptions, UseChatsOptions } from '../chat/use-chats.js';

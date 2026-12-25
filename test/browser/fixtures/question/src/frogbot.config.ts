@@ -20,7 +20,7 @@ import {
 } from 'frogbot';
 import { aiFieldPaths } from 'frogbot/fields';
 import { toPayloadRequest } from 'frogbot/internal';
-import { question } from 'frogbot/tools';
+import { question, updateRecords } from 'frogbot/tools';
 
 import {
   agentSlug,
@@ -38,6 +38,8 @@ import {
   costKeyName,
   costLogs,
   costsPath,
+  dealEditorSlug,
+  dealsSlug,
   deliberatorEfforts,
   detailAgentSlugs,
   hiddenSettings,
@@ -380,6 +382,25 @@ export default buildConfig({
         { name: 'day', type: 'date' },
       ],
     },
+    {
+      slug: dealsSlug,
+      admin: { hidden: true, useAsTitle: 'title' },
+      versions: { drafts: true },
+      fields: [
+        { name: 'title', type: 'text', required: true },
+        { name: 'closeDate', type: 'date', label: 'Close date' },
+        {
+          name: 'stage',
+          type: 'select',
+          options: [
+            { label: 'Qualified', value: 'qualified' },
+            { label: 'Proposal', value: 'proposal' },
+            { label: 'Won', value: 'won' },
+          ],
+        },
+        { name: 'notes', type: 'textarea' },
+      ],
+    },
   ],
   settings: [
     { ...robotSettings, Component: '/components/RobotSettings#RobotSettings' },
@@ -449,6 +470,14 @@ export default buildConfig({
       tools: [question, slack, ...toolRunTools],
     },
     {
+      slug: dealEditorSlug,
+      admin: { page: false },
+      model: 'browser/questioner',
+      instructions: 'Edit deals.',
+      access: ({ req }) => Boolean(req.user),
+      tools: [updateRecords({ collections: [dealsSlug], approval: false })],
+    },
+    {
       slug: detailAgentSlugs.verbose,
       admin: { page: false },
       model: 'browser/questioner',
@@ -508,6 +537,7 @@ export default buildConfig({
           photosSlug,
           boardFirstLinksSlug,
           boardFirstSlug,
+          dealsSlug,
         ] as const) {
           await req.frogbot.delete({ collection, where: {}, overrideAccess: true, req });
         }

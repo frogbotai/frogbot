@@ -442,6 +442,7 @@ const testProjects = [
       'channelChat.browser.spec.ts',
       'chatDetail.browser.spec.ts',
       'chatTodos.browser.spec.ts',
+      'chatUndo.browser.spec.ts',
       'chatErrors.browser.spec.ts',
       'chatPin.browser.spec.ts',
       'messagesOverride.browser.spec.ts',

@@ -20,6 +20,7 @@ import type { ArtifactSaveResult, StoredArtifact } from '../artifacts/types.js';
 import { type MessageDocument, messageDocumentToUIMessage, messageSummaries } from '../messages.js';
 import { chatRequest, type PayloadPage } from './request.js';
 import { FrogBotChatTransport, prepareChatRequest } from './transport.js';
+import { undoChange } from './undo.js';
 
 export type RestChatAdapterOptions = {
   apiBase?: string;
@@ -238,6 +239,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
 
       return result.chatId;
     },
+    undoChange: (target) => undoChange(sdk, target),
     compactChat: async (chatId) => {
       await chatRequest(sdk, '/frogbot/chat/compact', {
         method: 'POST',

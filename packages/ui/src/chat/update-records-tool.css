@@ -1,0 +1,121 @@
+@layer frogbot {
+  .fb-record-changes {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fb-text-sm);
+    line-height: var(--fb-text-sm--line-height);
+  }
+
+  .fb-record-changes__row {
+    display: grid;
+    grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    align-items: baseline;
+    padding-block: 0.5rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .fb-record-changes__row:first-child {
+    border-top: 0;
+  }
+
+  .fb-record-changes__field {
+    color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .fb-record-changes__value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .fb-record-changes__old {
+    color: var(--color-text-secondary);
+  }
+
+  .fb-record-changes__new {
+    text-decoration: none;
+  }
+
+  .fb-record-changes__action {
+    justify-self: end;
+  }
+
+  .fb-record-changes__undo {
+    padding: 0.125rem 0.625rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--fb-radius-sm);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .fb-record-changes__undo:hover:not(:disabled) {
+    background: var(--color-bg-hover);
+  }
+
+  .fb-record-changes__undo:disabled {
+    color: var(--color-text-disabled);
+    cursor: default;
+  }
+
+  .fb-record-changes__undo:focus-visible,
+  .fb-record-changes__state:focus-visible {
+    border-radius: var(--fb-radius-sm);
+    outline: 2px solid var(--accessibility-focus-color);
+    outline-offset: 2px;
+  }
+
+  .fb-record-changes__state {
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    outline: none;
+  }
+
+  .fb-record-changes__state--undone {
+    color: var(--color-text-success);
+  }
+
+  .fb-record-changes__state--conflict {
+    color: var(--color-text-warning);
+  }
+
+  .fb-record-changes__note {
+    grid-column: 2 / 4;
+    color: var(--color-text-secondary);
+  }
+
+  .fb-record-changes__note:empty {
+    display: none;
+  }
+
+  .fb-record-changes__note--error {
+    color: var(--color-text-danger);
+  }
+
+  .fb-record-changes__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @container fb-message-list (width < 28rem) {
+    .fb-record-changes__row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .fb-record-changes__field,
+    .fb-record-changes__note {
+      grid-column: 1 / 3;
+    }
+  }
+}

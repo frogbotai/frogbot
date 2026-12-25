@@ -193,6 +193,8 @@ export function updateRecords(
   return {
     slug: 'update_records',
     label: { en: 'Update records' },
+    component: '@frogbotai/ui/chat#UpdateRecordsToolRender',
+    ownRow: true,
     summary: ({ calls }) => named(calls, 'updated'),
     description: `Change fields of one record by id, or of every record that matches a where query, in one of these collections: ${listed}. Send only the fields to change. Returns the saved records. ${drafts}`,
     inputSchema: updateInputOf(collection),

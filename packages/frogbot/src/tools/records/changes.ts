@@ -1,6 +1,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
+import { getTranslation } from '@payloadcms/translations';
 import type { FlattenedField } from 'payload';
 
 import type { DocID } from '../../collections/config/types.js';
@@ -24,6 +25,11 @@ export type RecordChange = {
   locale?: string;
   old: unknown;
   new: unknown;
+  /** The field's label, for the chat's row. Not signed: it only names what the row shows. */
+  label?: string;
+  /** The labels of a select or radio field's `old` and `new` options, for the chat's row. */
+  oldLabel?: string;
+  newLabel?: string;
   /** The record's `updatedAt` after the save, for the record of what happened. */
   updatedAt?: string;
   state: 'undoable' | 'undone';
@@ -80,6 +86,42 @@ function localeOf(req: FrogBotRequest, field: FlattenedField): string | undefine
   if (!('localized' in field) || !field.localized) return undefined;
 
   return typeof locale === 'string' && locale !== 'all' ? locale : undefined;
+}
+
+type Label = Exclude<Parameters<typeof getTranslation>[0], undefined>;
+
+function text(label: false | Label | undefined, req: FrogBotRequest): string | undefined {
+  if (label === false || label === undefined) return undefined;
+
+  const translated: unknown = getTranslation(label, req.i18n);
+
+  return typeof translated === 'string' && translated.trim() ? translated : undefined;
+}
+
+function optionLabel(req: FrogBotRequest, field: FlattenedField, value: unknown) {
+  if (field.type !== 'select' && field.type !== 'radio') return undefined;
+
+  for (const option of field.options) {
+    if (typeof option !== 'string' && option.value === value) {
+      return typeof option.label === 'string' || typeof option.label === 'object'
+        ? text(option.label, req)
+        : undefined;
+    }
+  }
+
+  return undefined;
+}
+
+function labels(req: FrogBotRequest, field: FlattenedField, old: unknown, next: unknown) {
+  const label = text('label' in field ? field.label : undefined, req);
+  const oldLabel = optionLabel(req, field, old);
+  const newLabel = optionLabel(req, field, next);
+
+  return {
+    ...(label ? { label } : {}),
+    ...(oldLabel ? { oldLabel } : {}),
+    ...(newLabel ? { newLabel } : {}),
+  };
 }
 
 function signed(
@@ -166,6 +208,7 @@ export function recordChanges({
 
     changes.push({
       ...change,
+      ...labels(ctx.req, field, change.old, change.new),
       state: 'undoable',
       signature: signed(ctx.req.frogbot.secret, origin, change),
     });

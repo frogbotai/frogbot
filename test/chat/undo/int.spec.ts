@@ -280,6 +280,19 @@ describe('undo an agent edit', () => {
       expect(changeOf(output, 'stage')).toMatchObject({ old: 'qualified', new: 'proposal' });
     });
 
+    it('names the field and the options it changed between, for the chat row', async () => {
+      const deal = await createDeal();
+      const { output } = await editDealDate(deal.id);
+
+      expect(changeOf(output, 'closeDate')).toMatchObject({ label: 'Expected close' });
+      expect(changeOf(output, 'closeDate')).not.toHaveProperty('oldLabel');
+      expect(changeOf(output, 'stage')).toMatchObject({
+        label: 'Stage',
+        oldLabel: 'Qualified',
+        newLabel: 'Proposal',
+      });
+    });
+
     it('returns changes on a collection without drafts too', async () => {
       const account = await createDeal(accountsSlug);
       const { output } = await agentEdits({
