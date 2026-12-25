@@ -133,7 +133,7 @@ describe('agency template assistant', () => {
       attendees: [member],
     });
 
-    const today = storedDay(dayOf(new Date()));
+    const today = dayOf(new Date());
 
     await create('time-entries', {
       description: 'Map fixes',
