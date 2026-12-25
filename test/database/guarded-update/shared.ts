@@ -19,8 +19,18 @@ const fields: CollectionConfig['fields'] = [
 
 const hooks: CollectionConfig['hooks'] = {
   beforeChange: [
-    async ({ data, context }) => {
+    async ({ data, context, collection, originalDoc, req }) => {
       const pause = context.pause as Pause | undefined;
+
+      if (context.nestedSave && originalDoc) {
+        await req.frogbot.update({
+          collection: collection.slug,
+          id: originalDoc.id,
+          data: { title: 'Saved by a hook' },
+          draft: Boolean(collection.versions?.drafts),
+          overrideAccess: true,
+        });
+      }
 
       if (pause) {
         pause.reached();

@@ -9,7 +9,7 @@ import { frogbotError } from '../errors/catalog.js';
 import type { FrogBotLocalAPI } from '../localAPI.js';
 import { toFrogBotLocalAPI, toPayloadRequest } from '../seams/request.js';
 import type { CollectionSlug } from '../types/generated.js';
-import { lockRecord } from './compareAndSet.js';
+import { lockDocument } from './compareAndSet.js';
 
 type Update = FrogBotLocalAPI['update'];
 
@@ -46,22 +46,35 @@ export function guardedUpdate(payload: Payload, update: Update): Update {
     try {
       const drafts = Boolean(payload.collections[rest.collection]?.config.versions?.drafts);
 
-      await lockRecord({ req, collection: rest.collection, id: rest.id, drafts });
+      await lockDocument({ req, collection: rest.collection, id: rest.id, shared: false });
 
-      const current: Record<string, unknown> = await local.findByID({
-        collection: rest.collection,
-        id: rest.id,
-        depth: 0,
-        draft: drafts,
-        locale: rest.locale,
-        overrideAccess: rest.overrideAccess,
-        user: rest.user,
-        trash: rest.trash,
-        req,
-      });
+      const read = (overrideAccess: boolean | undefined): Promise<Record<string, unknown>> =>
+        local.findByID({
+          collection: rest.collection,
+          id: rest.id,
+          depth: 0,
+          draft: drafts,
+          locale: rest.locale,
+          overrideAccess,
+          user: rest.user,
+          trash: rest.trash,
+          req,
+        });
 
-      for (const [path, expected] of Object.entries(ifUnchanged)) {
+      const current = await read(rest.overrideAccess);
+      const paths = Object.entries(ifUnchanged);
+      const hidden = paths.some(([path]) => valueAt(current, path) === undefined);
+      const stored = hidden && !rest.overrideAccess ? await read(true) : current;
+
+      for (const [path, expected] of paths) {
         const value = valueAt(current, path);
+
+        if (value === undefined && valueAt(stored, path) !== undefined) {
+          throw frogbotError('doc.conflict', {
+            detail: `'${path}' can't be read by this caller, so \`ifUnchanged\` can't check it.`,
+            data: { field: path, expected: normalize(expected) },
+          });
+        }
 
         if (!isDeepStrictEqual(normalize(value), normalize(expected))) {
           throw frogbotError('doc.conflict', {
@@ -115,11 +128,11 @@ function isWriteConflict(error: unknown): boolean {
 }
 
 /**
- * On Postgres, a draft save by `id` takes the document's lock before it reads, so it waits for a
- * guarded update that is between its check and its write. Without it, a save that read first would
+ * On Postgres, an update by `id` takes its document's shared lock before it reads, so it waits for a
+ * guarded update between its check and its write. Without it, a draft save that read first would
  * finish second with an earlier timestamp, and Payload would order its draft before the guarded one.
  */
-export const lockDraftSave: CollectionBeforeOperationHook = async ({
+export const lockSave: CollectionBeforeOperationHook = async ({
   args,
   collection,
   operation,
@@ -128,10 +141,9 @@ export const lockDraftSave: CollectionBeforeOperationHook = async ({
   const id: unknown = args && 'id' in args ? args.id : undefined;
 
   if (operation !== 'update' || (typeof id !== 'string' && typeof id !== 'number')) return args;
-  if (!collection.versions?.drafts || req.payload.db.name !== 'postgres') return args;
-  if (!(await req.transactionID)) return args;
+  if (req.payload.db.name !== 'postgres' || !(await req.transactionID)) return args;
 
-  await lockRecord({ req, collection: collection.slug, id, drafts: true });
+  await lockDocument({ req, collection: collection.slug, id, shared: true });
 
   return args;
 };

@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
 import { dealsSlug, type Pause, tasksSlug } from './guarded-update/shared.js';
 
 const dirname = path.join(path.dirname(fileURLToPath(import.meta.url)), 'guarded-update');
@@ -164,6 +165,38 @@ describe('update with ifUnchanged', () => {
       expect(await current(collection, id)).toMatchObject({ closeDate: DEC_18 });
     });
 
+    it("treats a field the caller can't read as changed when null is expected", async () => {
+      const id = await seed(collection);
+
+      await expect(
+        booted.frogbot.update({
+          collection,
+          id,
+          data: { closeDate: DEC_16 },
+          draft,
+          overrideAccess: false,
+          ifUnchanged: { secret: null },
+        }),
+      ).rejects.toMatchObject({ code: 'doc.conflict', data: { field: 'secret' } });
+
+      expect(await current(collection, id)).toMatchObject({ closeDate: DEC_18 });
+    });
+
+    it('passes null for a field that was never set', async () => {
+      const id = await seed(collection);
+
+      await booted.frogbot.update({
+        collection,
+        id,
+        data: { closeDate: DEC_16 },
+        draft,
+        overrideAccess: false,
+        ifUnchanged: { amount: null },
+      });
+
+      expect(await current(collection, id)).toMatchObject({ closeDate: DEC_16 });
+    });
+
     it('throws not found for a missing document and creates nothing', async () => {
       const id = await seed(collection);
 
@@ -225,6 +258,26 @@ describe('update with ifUnchanged', () => {
 
       expect(await current(collection, id)).toMatchObject({ closeDate: DEC_21 });
     });
+  });
+
+  describe.runIf(getCurrentDatabaseAdapter() === 'postgres')('on postgres', () => {
+    it.each([dealsSlug, tasksSlug] as const)(
+      'lets a %s save whose hook saves the same document without req finish',
+      async (collection) => {
+        const id = await seed(collection);
+
+        await booted.frogbot.update({
+          collection,
+          id,
+          data: { stage: 'won' },
+          draft: collection === dealsSlug,
+          overrideAccess: true,
+          context: { nestedSave: true },
+        });
+
+        expect(await current(collection, id)).toMatchObject({ stage: 'won' });
+      },
+    );
   });
 
   it('refuses ifUnchanged on a where update', async () => {
