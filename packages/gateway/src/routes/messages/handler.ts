@@ -49,9 +49,8 @@ import { parseMessagesRequest } from './schema.js';
 import type { AnthropicMessage, AnthropicSystemParam } from './translators/index.js';
 import {
   createAnthropicStreamTransform,
-  extractCacheCreation,
-  extractThinkingTokens,
   toAnthropicResponse,
+  toAnthropicUsage,
   toModelMessages,
   toProviderOptions,
 } from './translators/index.js';
@@ -311,12 +310,6 @@ export function messagesRoute(ctx: MessagesRouteContext) {
       const anthropicUsage = result.providerMetadata?.anthropic?.usage as
         Record<string, unknown> | undefined;
 
-      const serviceTier =
-        typeof anthropicUsage?.service_tier === 'string' ? anthropicUsage.service_tier : undefined;
-
-      const thinkingTokens =
-        extractThinkingTokens(anthropicUsage) ?? result.usage.outputTokenDetails?.reasoningTokens;
-
       const metaStopSequence = result.providerMetadata?.anthropic?.stopSequence;
       const stopSequence = typeof metaStopSequence === 'string' ? metaStopSequence : undefined;
 
@@ -325,15 +318,7 @@ export function messagesRoute(ctx: MessagesRouteContext) {
         finishReason: result.finishReason,
         rawFinishReason: result.rawFinishReason,
         stopSequence,
-        usage: {
-          inputTokens: result.usage.inputTokens ?? 0,
-          outputTokens: result.usage.outputTokens ?? 0,
-          cacheCreationInputTokens: result.usage.inputTokenDetails?.cacheWriteTokens,
-          cacheReadInputTokens: result.usage.inputTokenDetails?.cacheReadTokens,
-          serviceTier,
-          thinkingTokens,
-          cacheCreation: extractCacheCreation(anthropicUsage),
-        },
+        usage: toAnthropicUsage(result.usage, anthropicUsage),
         response: result.response,
         toolCalls: result.toolCalls.map((tc) => ({
           toolCallId: tc.toolCallId,
