@@ -15,8 +15,8 @@ describe('browser durations', () => {
     const { crm, ...rest } = fileSeconds(log);
 
     expect(rest).toEqual({});
-    expect(crm!['views.browser.spec.ts']).toBeCloseTo(66.9);
-    expect(crm!['crm.browser.spec.ts']).toBeCloseTo(2);
+    expect(crm['views.browser.spec.ts']).toBeCloseTo(66.9);
+    expect(crm['crm.browser.spec.ts']).toBeCloseTo(2);
   });
 
   it('records the median of several runs, sorted, in whole seconds', () => {
