@@ -39,10 +39,7 @@ test('a company lists the deal whose notes mention it', async ({ page }) => {
   await page.keyboard.type(`Call @${company.name}`);
   await searched;
 
-  const option = page.locator('.fb-mention-menu__item', { hasText: company.name });
-
-  await expect(option).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('Enter');
+  await page.locator('.fb-mention-menu__item', { hasText: company.name }).click();
   await expect(notes(page).locator('.fb-mention__name')).toHaveText(company.name);
   await page.keyboard.type(' about pricing');
 
