@@ -145,8 +145,6 @@ export type ModelConfig = {
 
 export type RouterConfig = {
   model: string;
-  /** @notImplemented — reserved for future admin UI integration. */
-  hidden?: boolean;
 };
 
 /**
