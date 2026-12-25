@@ -1,20 +1,18 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { defineAction, defineCustomApiCall } from '../define.js';
+import { telegramValue } from '../client.js';
+import { defineAction, defineCustomApiCall, telegramAction } from '../define.js';
+import { callWithFile, mediaSource } from '../files.js';
 import {
-  callWithFile,
   chatId,
-  mediaSource,
   messageId,
   messageOptions,
   parseMode,
   replyMarkup,
   replyOptions,
   response,
-  telegramAction,
-  telegramValue,
-} from './shared.js';
+} from '../schemas.js';
 
 export const sendTextMessage = defineAction({
   slug: 'sendTextMessage',
@@ -31,11 +29,11 @@ export const sendTextMessage = defineAction({
   }),
   output: response,
   idempotent: false,
-  async run({ client, input }) {
+  async run({ client, input, signal }) {
     const { message, ...options } = input;
     const body = { ...options, text: message };
 
-    return response.parse(await client.call('sendMessage', telegramValue(body)));
+    return response.parse(await client.call('sendMessage', telegramValue(body), signal));
   },
 });
 
@@ -57,7 +55,7 @@ export const sendMedia = defineAction({
   }),
   output: response,
   idempotent: false,
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     const { mediaType, media, message, ...options } = input;
     const method = {
       photo: 'sendPhoto',
@@ -68,7 +66,15 @@ export const sendMedia = defineAction({
 
     const body = { ...options, [mediaType]: media, caption: message };
 
-    return callWithFile(client, req, method, body, mediaType, overrideAccess);
+    return callWithFile({
+      client,
+      req,
+      signal,
+      overrideAccess,
+      method,
+      body,
+      field: mediaType,
+    });
   },
 });
 
@@ -87,8 +93,16 @@ export const sendDocument = defineAction({
   }),
   output: response,
   idempotent: false,
-  async run({ client, input, req, overrideAccess }) {
-    return callWithFile(client, req, 'sendDocument', input, 'document', overrideAccess);
+  async run({ client, input, req, signal, overrideAccess }) {
+    return callWithFile({
+      client,
+      req,
+      signal,
+      overrideAccess,
+      method: 'sendDocument',
+      body: input,
+      field: 'document',
+    });
   },
 });
 
@@ -117,8 +131,16 @@ export const sendAudio = defineAction({
   }),
   output: response,
   idempotent: false,
-  async run({ client, input, req, overrideAccess }) {
-    return callWithFile(client, req, 'sendAudio', input, 'audio', overrideAccess);
+  async run({ client, input, req, signal, overrideAccess }) {
+    return callWithFile({
+      client,
+      req,
+      signal,
+      overrideAccess,
+      method: 'sendAudio',
+      body: input,
+      field: 'audio',
+    });
   },
 });
 
@@ -323,13 +345,13 @@ export const getFile = defineAction({
   input: z.object({ fileId: z.string().min(1), download: z.boolean().default(false) }),
   output: getFileOutput,
   idempotent: true,
-  async run({ client, input }) {
-    const telegramResponse = await client.call('getFile', { file_id: input.fileId });
+  async run({ client, input, signal }) {
+    const telegramResponse = await client.call('getFile', { file_id: input.fileId }, signal);
     const fileInfo = getFileOutput.shape.fileInfo.parse(telegramResponse.result);
     const fileUrl = fileInfo.file_path ? client.fileUrl(fileInfo.file_path) : undefined;
     const fileContentBase64 =
       input.download && fileInfo.file_path
-        ? await client.downloadFile(fileInfo.file_path)
+        ? await client.downloadFile(fileInfo.file_path, signal)
         : undefined;
 
     return { fileInfo, fileUrl, fileContentBase64 };

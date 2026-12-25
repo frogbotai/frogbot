@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto';
-
-import type { PieceJSON } from 'frogbot/pieces';
+import { payloadDedupeKey } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAppTrigger } from '../define.js';
@@ -21,18 +19,7 @@ const updateTypes = z.enum([
 ]);
 
 const input = z.object({ updateTypes: z.array(updateTypes).default([]) });
-const jsonValue: z.ZodType<PieceJSON> = z.lazy(() =>
-  z.union([
-    z.string(),
-    z.number(),
-    z.boolean(),
-    z.null(),
-    z.array(jsonValue),
-    z.record(z.string(), jsonValue),
-  ]),
-);
-
-const update = z.object({ update_id: z.number().optional() }).catchall(jsonValue);
+const update = z.object({ update_id: z.number().optional() }).catchall(z.json());
 
 export const newUpdate = defineAppTrigger({
   slug: 'newUpdate',
@@ -53,9 +40,7 @@ export const newUpdate = defineAppTrigger({
     if (!matches) return Promise.resolve([]);
 
     const dedupeKey =
-      delivery.update_id === undefined
-        ? createHash('sha256').update(JSON.stringify(delivery)).digest('hex')
-        : String(delivery.update_id);
+      delivery.update_id === undefined ? payloadDedupeKey(delivery) : String(delivery.update_id);
 
     return Promise.resolve([{ dedupeKey, data: delivery }]);
   },

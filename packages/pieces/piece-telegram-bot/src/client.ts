@@ -8,7 +8,6 @@ const telegramResponse = z
     result: z.unknown().optional(),
     error_code: z.number().optional(),
     description: z.string().optional(),
-    parameters: z.record(z.string(), z.unknown()).optional(),
   })
   .passthrough();
 
@@ -17,45 +16,40 @@ export type TelegramResponse = z.output<typeof telegramResponse>;
 export class TelegramApiError extends Error {
   readonly code?: number;
   readonly description?: string;
-  readonly retryAfter?: number;
 
   constructor({
     code,
     description,
     method,
-    retryAfter,
   }: {
     code?: number;
     description?: string;
     method: string;
-    retryAfter?: number;
   }) {
     super(`Telegram API ${method} failed${code ? ` (${code})` : ''}: ${description}`);
 
     this.name = 'TelegramApiError';
     this.code = code;
     this.description = description;
-    this.retryAfter = retryAfter;
   }
 }
 
-function apiError({
-  method,
-  response,
-  result,
-}: {
-  method: string;
-  response: Response;
-  result: TelegramResponse;
-}): TelegramApiError {
-  const retryAfter = result.parameters?.retry_after;
+function snakeCase(value: string) {
+  return value.replace(/[A-Z]/g, (character) => `_${character.toLowerCase()}`);
+}
 
-  return new TelegramApiError({
-    method,
-    code: result.error_code,
-    description: result.description ?? response.statusText,
-    ...(typeof retryAfter === 'number' ? { retryAfter } : {}),
-  });
+export function telegramValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(telegramValue);
+
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).flatMap(([key, child]) =>
+        child === undefined || child === 'None' ? [] : [[snakeCase(key), telegramValue(child)]],
+      ),
+    );
+  }
+
+  return value;
 }
 
 export function createTelegramBotClient({ auth: value }: { auth: unknown }) {
@@ -66,44 +60,39 @@ export function createTelegramBotClient({ auth: value }: { auth: unknown }) {
   );
 
   const baseUrl = `${apiUrl}/bot${auth.botToken}`;
-  const { origin } = new URL(apiUrl);
-
-  function botUrl(path: string) {
-    const url = new URL(`${baseUrl}/${path}`);
-
-    if (url.origin !== origin) {
-      throw new Error(`[frogbot] Telegram request URL must stay on ${origin}.`);
-    }
-
-    return url.href;
-  }
-
   const basePath = new URL(apiUrl).pathname.replace(/\/+$/, '');
 
   return {
     apiUrl,
     authorize(url: URL) {
-      url.href = botUrl(`${url.pathname.slice(basePath.length + 1)}${url.search}`);
+      url.pathname = `${basePath}/bot${auth.botToken}${url.pathname.slice(basePath.length)}`;
     },
     fileUrl(path: string) {
       return `${apiUrl}/file/bot${auth.botToken}/${path.replace(/^\/+/, '')}`;
     },
-    async call(method: string, body?: unknown): Promise<TelegramResponse> {
+    async call(method: string, body?: unknown, signal?: AbortSignal): Promise<TelegramResponse> {
       const multipart = body instanceof FormData;
-      const response = await fetch(botUrl(method), {
+      const response = await fetch(`${baseUrl}/${method}`, {
         method: 'POST',
         headers: multipart ? undefined : { 'Content-Type': 'application/json' },
         body: multipart ? body : JSON.stringify(body ?? {}),
+        signal,
       });
 
       const result = telegramResponse.parse(await response.json());
 
-      if (!response.ok || !result.ok) throw apiError({ method, response, result });
+      if (!response.ok || !result.ok) {
+        throw new TelegramApiError({
+          method,
+          code: result.error_code,
+          description: result.description ?? response.statusText,
+        });
+      }
 
       return result;
     },
-    async downloadFile(path: string) {
-      const response = await fetch(this.fileUrl(path));
+    async downloadFile(path: string, signal?: AbortSignal) {
+      const response = await fetch(this.fileUrl(path), { signal });
 
       if (!response.ok) {
         throw new Error(
