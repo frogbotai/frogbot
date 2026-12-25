@@ -12,11 +12,13 @@ Everything an app or plugin needs on the server comes from `frogbot`. Code that 
 | A collection's fields, flattened fields, versions, upload, access or labels | `req.frogbot.collections[slug].config` |
 | The app's routes, cookie prefix, server URL, `custom` or blocks | `req.frogbot.config` |
 | To walk fields, into arrays, blocks, groups, rows and tabs | `traverseFields` |
+| A collection's top-level fields while a plugin changes the config | `flattenTopLevelFields` |
 | The JSON schema of the data a collection accepts | `getCollectionInputSchema` |
 | An upload's stored bytes | `readStoredBytes` |
 | A transaction around several writes | `initTransaction`, `commitTransaction`, `killTransaction` |
 | To run a collection's access function | `executeAccess` |
 | A field error with a 400 response that names the field | `ValidationError` |
+| A "Did you mean" hint for a misspelled name in your own error | `didYouMean` |
 | Cookies from a request, or an admin or API link | `parseCookies`, `formatAdminURL` |
 | A request copy whose later `transactionID` changes stay its own | `isolateObjectProperty` |
 | Direct database writes that skip hooks | `req.frogbot.db`, typed `Database` |

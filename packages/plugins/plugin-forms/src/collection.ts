@@ -1,34 +1,223 @@
-import type { Access, CollectionAccess, CollectionConfig, Endpoint } from 'frogbot';
+import { RULE_OPERATORS } from '@frogbotai/ui/forms/rules';
+import type { Access, CollectionConfig, CollectionOverrides, Endpoint, Field } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 import { ValidationError } from 'payload';
 
+import { checkForm } from './checkForm.js';
 import { countKey } from './closing.js';
 import { DEFAULT_CONFIRMATION } from './definition.js';
 import { createDefinitionEndpoint, createSubmitEndpoint } from './endpoints.js';
 import { FORM_LINKS_SLUG } from './links/access.js';
-import type { FormsRuntime } from './lookup.js';
-import { checkForm } from './questions.js';
+import { FORMS_SLUG, type FormsRuntime, RUNTIME_KEY } from './lookup.js';
 import { createEventsEndpoint, FORM_STATS_SLUG } from './stats.js';
 import type { FormDocument } from './types.js';
 
-export const FORMS_SLUG = 'forms';
-
 const signedIn: Access = ({ req }) => Boolean(req.user);
-
-export const RUNTIME_KEY = 'plugin-forms';
 
 const FORM_BUILDER_FIELD = '@frogbotai/plugin-forms/rsc#FormBuilderField';
 
 /** Payload's Live Preview sizes for forms: the responsive frame, and a phone. */
 export const PREVIEW_BREAKPOINTS = [{ name: 'phone', label: 'Phone', width: 390, height: 844 }];
 
+function defaultFields(collections: string[]): Field[] {
+  return [
+    { name: 'title', type: 'text', required: true },
+    {
+      name: 'slug',
+      type: 'text',
+      required: true,
+      unique: true,
+      index: true,
+      admin: { description: 'The form is at /forms/<slug>.' },
+    },
+    {
+      name: 'collection',
+      type: 'select',
+      required: true,
+      options: collections,
+    },
+    {
+      name: 'mode',
+      type: 'select',
+      required: true,
+      defaultValue: 'create',
+      options: [
+        { label: 'Create records', value: 'create' },
+        { label: 'Edit records through edit links', value: 'update' },
+        { label: 'Both', value: 'both' },
+      ],
+      admin: {
+        position: 'sidebar',
+      },
+    },
+    {
+      type: 'tabs',
+      tabs: [
+        {
+          label: 'Questions',
+          fields: [
+            {
+              name: 'steps',
+              type: 'array',
+              required: true,
+              minRows: 1,
+              admin: { components: { Field: FORM_BUILDER_FIELD } },
+              fields: [
+                { name: 'title', type: 'text', label: 'Step title' },
+                {
+                  name: 'questions',
+                  type: 'array',
+                  required: true,
+                  minRows: 1,
+                  fields: [
+                    {
+                      name: 'field',
+                      type: 'text',
+                      required: true,
+                    },
+                    { name: 'label', type: 'text' },
+                    { name: 'description', type: 'textarea' },
+                    { name: 'placeholder', type: 'text' },
+                    {
+                      name: 'maxFileSize',
+                      type: 'number',
+                      min: 1,
+                      admin: {
+                        description:
+                          "File questions: the largest file, in bytes. Defaults to the app's upload limit.",
+                      },
+                    },
+                    {
+                      name: 'maxFiles',
+                      type: 'number',
+                      min: 1,
+                      max: 5,
+                    },
+                    {
+                      name: 'mimeTypes',
+                      type: 'text',
+                      hasMany: true,
+                      admin: {
+                        description:
+                          'File questions: accepted types, like application/pdf or image/*.',
+                      },
+                    },
+                    {
+                      name: 'rules',
+                      type: 'array',
+                      admin: {
+                        description:
+                          'Show the question only when an earlier answer matches. Not for required fields.',
+                      },
+                      fields: [
+                        {
+                          name: 'question',
+                          type: 'text',
+                          required: true,
+                        },
+                        {
+                          name: 'operator',
+                          type: 'select',
+                          required: true,
+                          defaultValue: 'equals',
+                          options: [...RULE_OPERATORS],
+                        },
+                        {
+                          name: 'value',
+                          type: 'text',
+                          admin: {
+                            condition: (_, sibling) => sibling?.operator !== 'hasValue',
+                          },
+                        },
+                      ],
+                    },
+                    {
+                      name: 'match',
+                      type: 'select',
+                      defaultValue: 'all',
+                      options: ['all', 'any'],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: 'Settings',
+          fields: [
+            {
+              name: 'hiddenParams',
+              type: 'array',
+              admin: {
+                description:
+                  'URL parameters, like utm_source, saved to a text field of the record. Others are dropped.',
+              },
+              fields: [
+                { name: 'name', type: 'text', required: true },
+                { name: 'field', type: 'text', required: true },
+              ],
+            },
+            {
+              name: 'confirmation',
+              type: 'group',
+              fields: [
+                {
+                  name: 'type',
+                  type: 'radio',
+                  options: ['message', 'redirect'],
+                  defaultValue: 'message',
+                },
+                {
+                  name: 'message',
+                  type: 'textarea',
+                  defaultValue: DEFAULT_CONFIRMATION,
+                  admin: { condition: (_, sibling) => sibling?.type !== 'redirect' },
+                },
+                {
+                  name: 'redirect',
+                  type: 'text',
+                  admin: {
+                    condition: (_, sibling) => sibling?.type === 'redirect',
+                    description: 'A path like /thanks, or an http(s) URL.',
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'status',
+      type: 'select',
+      options: ['open', 'closed'],
+      defaultValue: 'open',
+      required: true,
+      admin: { position: 'sidebar' },
+    },
+    {
+      name: 'closesAt',
+      type: 'date',
+      admin: { position: 'sidebar', date: { pickerAppearance: 'dayAndTime' } },
+    },
+    {
+      name: 'maxResponses',
+      type: 'number',
+      min: 1,
+      admin: { position: 'sidebar', step: 1 },
+    },
+  ];
+}
+
 export function createFormsCollection({
   runtime,
-  access,
+  overrides: { fields, ...overrides },
   previewUrl,
   embed,
 }: {
   runtime: FormsRuntime;
-  access?: CollectionAccess;
+  overrides: Omit<CollectionOverrides, 'slug'>;
   /** The admin's `/forms-preview` page. A string, since Payload skips a function URL on create. */
   previewUrl: string;
   /** The embed page, its script tag and their assets. */
@@ -37,28 +226,32 @@ export function createFormsCollection({
   const { targets, uploads: limits } = runtime;
 
   return {
+    ...overrides,
     slug: FORMS_SLUG,
-    custom: { [RUNTIME_KEY]: runtime },
+    custom: { ...overrides.custom, [RUNTIME_KEY]: runtime },
     admin: {
       icon: 'pencil-edit',
       useAsTitle: 'title',
       livePreview: { url: previewUrl, openByDefault: true, breakpoints: PREVIEW_BREAKPOINTS },
       views: [{ type: 'list', defaultFields: ['title', 'slug', 'collection', 'status'] }],
+      ...overrides.admin,
     },
     access: {
       read: () => true,
       create: signedIn,
       update: signedIn,
       delete: signedIn,
-      ...access,
+      ...overrides.access,
     },
     endpoints: [
       createDefinitionEndpoint(runtime),
       createSubmitEndpoint(runtime),
       ...(runtime.analytics ? [createEventsEndpoint(runtime)] : []),
       ...embed,
+      ...(overrides.endpoints ?? []),
     ],
     hooks: {
+      ...overrides.hooks,
       beforeValidate: [
         async ({ data, originalDoc, req }) => {
           const form = { ...originalDoc, ...data } as Partial<FormDocument>;
@@ -68,8 +261,10 @@ export function createFormsCollection({
 
           return data;
         },
+        ...(overrides.hooks?.beforeValidate ?? []),
       ],
       beforeDelete: [
+        ...(overrides.hooks?.beforeDelete ?? []),
         async ({ id, req }) => {
           await req.frogbot.delete({
             collection: FORM_LINKS_SLUG,
@@ -92,202 +287,13 @@ export function createFormsCollection({
         async ({ doc, req }) => {
           await req.frogbot.kv.delete(countKey(doc as FormDocument));
         },
+        ...(overrides.hooks?.afterDelete ?? []),
       ],
     },
-    fields: [
-      { name: 'title', type: 'text', required: true },
-      {
-        name: 'slug',
-        type: 'text',
-        required: true,
-        unique: true,
-        index: true,
-        admin: { description: 'The form is at /forms/<slug>.' },
-      },
-      {
-        name: 'collection',
-        type: 'select',
-        required: true,
-        options: [...targets.keys()],
-      },
-      {
-        name: 'mode',
-        type: 'select',
-        required: true,
-        defaultValue: 'create',
-        options: [
-          { label: 'Create records', value: 'create' },
-          { label: 'Edit records through edit links', value: 'update' },
-          { label: 'Both', value: 'both' },
-        ],
-        admin: {
-          position: 'sidebar',
-        },
-      },
-      {
-        type: 'tabs',
-        tabs: [
-          {
-            label: 'Questions',
-            fields: [
-              {
-                name: 'steps',
-                type: 'array',
-                required: true,
-                minRows: 1,
-                admin: { components: { Field: FORM_BUILDER_FIELD } },
-                fields: [
-                  { name: 'title', type: 'text', label: 'Step title' },
-                  {
-                    name: 'questions',
-                    type: 'array',
-                    required: true,
-                    minRows: 1,
-                    fields: [
-                      {
-                        name: 'field',
-                        type: 'text',
-                        required: true,
-                      },
-                      { name: 'label', type: 'text' },
-                      { name: 'description', type: 'textarea' },
-                      { name: 'placeholder', type: 'text' },
-                      {
-                        name: 'maxFileSize',
-                        type: 'number',
-                        min: 1,
-                        admin: {
-                          description:
-                            "File questions: the largest file, in bytes. Defaults to the app's upload limit.",
-                        },
-                      },
-                      {
-                        name: 'maxFiles',
-                        type: 'number',
-                        min: 1,
-                        max: 5,
-                      },
-                      {
-                        name: 'mimeTypes',
-                        type: 'text',
-                        hasMany: true,
-                        admin: {
-                          description:
-                            'File questions: accepted types, like application/pdf or image/*.',
-                        },
-                      },
-                      {
-                        name: 'rules',
-                        type: 'array',
-                        admin: {
-                          description:
-                            'Show the question only when an earlier answer matches. Not for required fields.',
-                        },
-                        fields: [
-                          {
-                            name: 'question',
-                            type: 'text',
-                            required: true,
-                          },
-                          {
-                            name: 'operator',
-                            type: 'select',
-                            required: true,
-                            defaultValue: 'equals',
-                            options: [
-                              { label: 'Is', value: 'equals' },
-                              { label: 'Is not', value: 'notEquals' },
-                              { label: 'Has an answer', value: 'hasValue' },
-                            ],
-                          },
-                          {
-                            name: 'value',
-                            type: 'text',
-                            admin: {
-                              condition: (_, sibling) => sibling?.operator !== 'hasValue',
-                            },
-                          },
-                        ],
-                      },
-                      {
-                        name: 'match',
-                        type: 'select',
-                        defaultValue: 'all',
-                        options: [
-                          { label: 'Every rule passes', value: 'all' },
-                          { label: 'Any rule passes', value: 'any' },
-                        ],
-                      },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-          {
-            label: 'Settings',
-            fields: [
-              {
-                name: 'hiddenParams',
-                type: 'array',
-                admin: {
-                  description:
-                    'URL parameters, like utm_source, saved to a text field of the record. Others are dropped.',
-                },
-                fields: [
-                  { name: 'name', type: 'text', required: true },
-                  { name: 'field', type: 'text', required: true },
-                ],
-              },
-              {
-                name: 'confirmation',
-                type: 'group',
-                fields: [
-                  {
-                    name: 'type',
-                    type: 'radio',
-                    options: ['message', 'redirect'],
-                    defaultValue: 'message',
-                  },
-                  {
-                    name: 'message',
-                    type: 'textarea',
-                    defaultValue: DEFAULT_CONFIRMATION,
-                    admin: { condition: (_, sibling) => sibling?.type !== 'redirect' },
-                  },
-                  {
-                    name: 'redirect',
-                    type: 'text',
-                    admin: {
-                      condition: (_, sibling) => sibling?.type === 'redirect',
-                      description: 'A path like /thanks, or an http(s) URL.',
-                    },
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      {
-        name: 'status',
-        type: 'select',
-        options: ['open', 'closed'],
-        defaultValue: 'open',
-        required: true,
-        admin: { position: 'sidebar' },
-      },
-      {
-        name: 'closesAt',
-        type: 'date',
-        admin: { position: 'sidebar', date: { pickerAppearance: 'dayAndTime' } },
-      },
-      {
-        name: 'maxResponses',
-        type: 'number',
-        min: 1,
-        admin: { position: 'sidebar', step: 1 },
-      },
-    ],
+    fields: overrideFields({
+      option: '[plugin-forms] formOverrides',
+      defaultFields: defaultFields([...targets.keys()]),
+      fields,
+    }),
   };
 }

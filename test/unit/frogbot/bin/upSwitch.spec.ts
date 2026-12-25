@@ -10,10 +10,10 @@ import { SETTINGS_SIGNAL } from '../../../../packages/frogbot/src/bin/service/su
 import { up } from '../../../../packages/frogbot/src/bin/up.js';
 
 const folders: string[] = [];
-const olderSupervisor = () => {};
+const deafSupervisor = () => {};
 
 afterEach(() => {
-  process.off(SETTINGS_SIGNAL, olderSupervisor);
+  process.off(SETTINGS_SIGNAL, deafSupervisor);
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 
@@ -53,7 +53,7 @@ it('reports a switch the supervisor already has pending as already up, asking fo
   expect(existsSync(join(dir, '.frogbot', 'mode-request'))).toBe(false);
 });
 
-it('fails within seconds when a supervisor from an older FrogBot ignores the switch', async () => {
+it('fails within seconds when the supervisor ignores the switch', async () => {
   const state = mkdtempSync(join(tmpdir(), 'frogbot-up-switch-state-'));
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'frogbot-up-switch-app-')));
 
@@ -63,7 +63,7 @@ it('fails within seconds when a supervisor from an older FrogBot ignores the swi
   vi.stubEnv('XDG_STATE_HOME', state);
   vi.stubEnv('FROGBOT_SERVICE', '');
   vi.spyOn(process, 'cwd').mockReturnValue(dir);
-  process.on(SETTINGS_SIGNAL, olderSupervisor);
+  process.on(SETTINGS_SIGNAL, deafSupervisor);
 
   writeRegistration(registrationFile(serviceId(dir)), {
     id: serviceId(dir),
@@ -74,12 +74,13 @@ it('fails within seconds when a supervisor from an older FrogBot ignores the swi
     frogbot: '0.41.0',
     startedAt: new Date().toISOString(),
     state: 'running',
+    mode: 'production',
     log: join(dir, '.frogbot', 'service.log'),
     autostart: false,
   });
 
   await expect(up(['--dev'], { log: () => {} })).rejects.toThrow(
-    "supervisor didn't take the switch; one from an older FrogBot can't switch modes. Run `frogbot down`, then `frogbot up --dev`",
+    "supervisor didn't take the switch; run `frogbot down`, then `frogbot up --dev`",
   );
   expect(existsSync(join(dir, '.frogbot', 'mode-request'))).toBe(false);
 }, 20_000);

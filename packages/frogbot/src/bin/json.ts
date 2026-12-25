@@ -2,7 +2,7 @@ import fs from 'node:fs';
 
 import { isFrogBotError } from '../errors/FrogBotError.js';
 import { toProblem } from '../errors/toProblem.js';
-import { formatCliError } from './formatCliError.js';
+import { cliErrorMessage } from './formatCliError.js';
 
 /** What a {@link CliError} carries besides its message. */
 export type CliErrorOptions = {
@@ -110,8 +110,6 @@ export function failureJson(command: string, error: unknown) {
     return { command, ok: false, success: false, error: { ...problem, message: problem.detail } };
   }
 
-  const message = formatCliError(error).replace(/^\[frogbot\] /, '');
-
   return {
     command,
     ok: false,
@@ -119,7 +117,7 @@ export function failureJson(command: string, error: unknown) {
     error: {
       code:
         error instanceof CliError ? error.code : isParseArgsError(error) ? 'USAGE_ERROR' : 'FAILED',
-      message,
+      message: cliErrorMessage(error),
     },
   };
 }

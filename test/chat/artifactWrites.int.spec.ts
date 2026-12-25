@@ -247,6 +247,12 @@ describe('chat artifact writes', () => {
     expect(after).toMatchObject({ revision: 2, kind: 'document', content: 'y' });
     expect(String((after.chat as { id?: unknown }).id ?? after.chat)).toBe(String(chatId));
     expect((after as unknown as { updatedBy: string }).updatedBy).toBe('person');
+
+    await rest('PATCH', `/${doc.id}`, owner.token, { chat: null });
+
+    const kept = (await stored(doc.id)).chat;
+
+    expect(String((kept as { id?: unknown } | null)?.id ?? kept)).toBe(String(chatId));
   });
 
   it('REST returns 409 with the conflict data for a stale or future revision', async () => {

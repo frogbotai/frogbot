@@ -6,7 +6,7 @@ import type { RootLivePreviewConfig } from '../config/types.js';
 import type { PayloadConfig } from '../types/payload.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { IconName } from './icons.js';
-import type { DashboardConfig } from './views/types.js';
+import type { DashboardConfig } from './widgets.js';
 
 /** Metadata for the root admin block: Payload's `MetaConfig`, `{ defaultOGImageType?, titleSuffix? }`,
  *  FrogBot's `appIcon` and `Metadata` from `next`. */
@@ -142,6 +142,14 @@ export interface RootAdminComponents {
   views?: AdminViews;
 }
 
+/** `admin.components.chat` in the built config: the app's own parts, plus what its agents' tools and
+ *  artifact kinds add. */
+export type BuiltChatComponents = NonNullable<RootAdminComponents['chat']> & {
+  artifactKinds?: Record<string, { Component: FrogBotComponent }>;
+  toolComponents?: Record<string, Record<string, FrogBotComponent>>;
+  toolPanels?: Record<string, Record<string, true | 'auto'>>;
+};
+
 /** A viewer for files of some media types in the chat's side panel. */
 export type ChatFileViewerConfig = {
   /** The most it shows before it says what it left out; its component reads them from `caps`. */
@@ -227,6 +235,11 @@ export interface RootAdminConfig {
   avatar?: 'default' | 'gravatar' | { Component: FrogBotComponent };
   /** Component slots for admin branding and injected UI. */
   components?: RootAdminComponents;
+  /**
+   * Components to keep in the import map although no slot names them, for plugins that render a
+   * component by path.
+   */
+  dependencies?: NonNullable<PayloadConfig['admin']>['dependencies'];
   /** Metadata for generated/admin surfaces. */
   meta?: RootAdminMetaConfig;
   /**

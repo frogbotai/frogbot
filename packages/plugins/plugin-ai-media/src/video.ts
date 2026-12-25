@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { checkReferences, saveTarget } from './files.js';
 import { referenceSchema } from './image.js';
 import { cancelVideoJob, readVideoJob, startVideoJob, videoCredential } from './job.js';
-import { remember } from './registry.js';
+import { destinations } from './registry.js';
 import type {
   GenerateVideoInput,
   GenerateVideoResult,
@@ -79,10 +79,6 @@ async function checkModelAccess(ctx: ToolCtx, model: string): Promise<void> {
   }
 }
 
-function shared({ access, approval }: VideoToolsOptions) {
-  return { ...(access ? { access } : {}), ...(approval === undefined ? {} : { approval }) };
-}
-
 /**
  * `generate_video`: queues a job that makes a clip with one of `models` and saves it, and returns
  * the job's ID at once. The person sees the job on the call's card.
@@ -100,16 +96,10 @@ export function generateVideoTool(options: VideoToolsOptions): GenerateVideoTool
     description:
       'Make a short video clip with a video model, in the background, and save it. It returns a `jobId` at once and takes a few minutes. The person sees progress, and then the clip, on this call’s card, so don’t describe or link it; tell them it’s on its way. Use video_status to get the saved file once it’s done, for example to pass it on as a reference. Each call is a new paid generation, so don’t call it again for a clip that is still being made.',
     inputSchema: videoInput(models),
-    ...shared(options),
+    access: options.access,
+    approval: options.approval,
     execute: async (input, ctx) => {
       const model = input.model ?? models[0];
-
-      if (!models.includes(model as (typeof models)[number])) {
-        throw new Error(
-          `Model "${model}" isn't one this tool may use. Use one of: ${models.join(', ')}.`,
-        );
-      }
-
       await checkModelAccess(ctx, model);
 
       const call = input as GenerateVideoInput;
@@ -136,7 +126,7 @@ export function generateVideoTool(options: VideoToolsOptions): GenerateVideoTool
     },
   };
 
-  remember(tool, destination);
+  if (destination) destinations.set(tool, destination);
 
   return tool;
 }
@@ -151,7 +141,8 @@ export function videoStatusTool(options: VideoToolsOptions): VideoJobTool {
     description:
       'Check a video job that generate_video started, by its `jobId`. Once `status` is `done`, `file` is the saved clip, with the `collection` and `id` to pass as a reference.',
     inputSchema: jobInput,
-    ...shared(options),
+    access: options.access,
+    approval: options.approval,
     execute: ({ jobId }, ctx) => readVideoJob(ctx.req, jobId, ctx.overrideAccess),
     sources: (result) =>
       result.file && !result.file.pointer?.startsWith('asset:')
@@ -170,7 +161,8 @@ export function cancelVideoTool(options: VideoToolsOptions): VideoJobTool {
     description:
       'Stop a video job that generate_video started, by its `jobId`, when the person no longer wants it. A job that has already finished is left as it is.',
     inputSchema: jobInput,
-    ...shared(options),
+    access: options.access,
+    approval: options.approval,
     execute: ({ jobId }, ctx) => cancelVideoJob(ctx.req, jobId, ctx.overrideAccess),
   };
 }

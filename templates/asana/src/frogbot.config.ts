@@ -3,7 +3,7 @@ import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { auditLogPlugin } from '@frogbotai/plugin-audit-log';
 import { commentsPlugin } from '@frogbotai/plugin-comments';
 import { dojo } from '@frogbotai/plugin-dojo';
-import { drivePlugin } from '@frogbotai/plugin-drive';
+import { drivePlugin, driveTools } from '@frogbotai/plugin-drive';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 import { sharpTransformer } from '@frogbotai/transformer-sharp';
@@ -29,7 +29,7 @@ const config: FrogBotConfig = {
   editor: lexicalEditor(),
   collections: [Projects, Tasks, Users, Files],
   endpoints: [seedEndpoint()],
-  tools: [...todoTools],
+  tools: [...todoTools, ...driveTools],
   ai: {
     defaultModel: 'openai/gpt-5.4-mini',
     providers: { openai: true },

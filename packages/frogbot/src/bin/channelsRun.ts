@@ -37,30 +37,10 @@ export async function channelsRun(): Promise<void> {
 
     const host = getChannelHost(frogbot);
 
-    if (!host?.hasGatewayAdapters()) {
+    if (!host?.gateway.hasAdapters()) {
       console.log('[frogbot] channels:run: no gateway channel adapters configured.');
     } else {
-      while (!controller.signal.aborted) {
-        const ran = await host.runGatewayListener({
-          durationMs: 10 * 60_000,
-          signal: controller.signal,
-        });
-
-        if (!ran) {
-          await new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, 5000);
-
-            controller.signal.addEventListener(
-              'abort',
-              () => {
-                clearTimeout(timer);
-                resolve();
-              },
-              { once: true },
-            );
-          });
-        }
-      }
+      await host.gateway.run(controller.signal);
     }
   } catch (error) {
     exitCode = 1;

@@ -61,32 +61,13 @@ describe('chat search config', () => {
 });
 
 describe('ownChats', () => {
-  function ctxWith(fields: string[]): ToolCtx {
-    return {
-      agent: { slug: 'a' },
-      req: {
-        frogbot: {
-          config: { chat: { enabled: true, chatsSlug: 'chats', messagesSlug: 'messages' } },
-          collections: {
-            chats: { config: { flattenedFields: fields.map((name) => ({ name })) } },
-          },
-        },
-      },
-    } as unknown as ToolCtx;
-  }
+  it('leaves out consult chats', async () => {
+    const ctx = { agent: { slug: 'a' } } as unknown as ToolCtx;
 
-  it('leaves out consult chats once the chats collection has a kind field', async () => {
-    expect(await ownChats(ctxWith(['user', 'agent', 'kind']), 1, 'agent')).toEqual([
+    expect(await ownChats(ctx, 1, 'agent')).toEqual([
       { user: { equals: 1 } },
       { agent: { equals: 'a' } },
       { kind: { not_equals: 'consult' } },
-    ]);
-  });
-
-  it('adds no kind filter to a chats collection without the field', async () => {
-    expect(await ownChats(ctxWith(['user', 'agent']), 1, 'agent')).toEqual([
-      { user: { equals: 1 } },
-      { agent: { equals: 'a' } },
     ]);
   });
 });

@@ -1,23 +1,21 @@
 'use client';
 
-import { getTranslation } from '@payloadcms/translations';
-import { EditIcon, useAuth, useConfig, useLocale, useRouter, useTranslation } from '@payloadcms/ui';
+import { EditIcon, useAuth, useConfig } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
-import { type RefObject, useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Tooltip } from '../../../../components/tooltip.js';
 import { copyText } from '../../../../lib/copy-text.js';
-import { type Translate } from '../../notify.js';
-import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
+import { resolveFieldAtPath } from '../../fieldPath.js';
+import { useRecordPanel } from '../../panel/recordPanelContext.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
 import type { RecordPanelCellEdit } from '../../panel/types.js';
-import { useRecordLabels } from '../../records/recordLabels.js';
-import { useUndoableChange } from '../../undo/useUndoableChange.js';
-import { cellChangeLabel } from './cellChangeLabel.js';
+import { useRefreshNow } from '../../records/useLiveRefresh.js';
+import { LIST_TABLE } from '../tableSlot.js';
 import { cellCopyText, isCellCopy } from './cellCopy.js';
 import { CellEditor, type CellEditorDone, type CellEditorSaved } from './CellEditor.client.js';
-import { resolveFieldAtPath } from './fieldPath.js';
+import { useCellUndo } from './useCellUndo.js';
 
 const RENAME_TYPES = new Set(['text', 'textarea', 'email']);
 
@@ -30,7 +28,7 @@ type ActiveCell = {
   selectAll?: boolean;
 };
 
-const ROWS = '.table:not(.table--drag-preview) tbody > tr';
+const ROWS = `${LIST_TABLE} tbody > tr`;
 
 const EDITOR_LAYERS =
   '.fb-cell-editor, .fb-cell-popover, .rs__menu, .rs__menu-portal, .react-datepicker, .react-datepicker-popper, #date-time-picker-portal, .popup__content, [role="dialog"], [data-sonner-toaster], .payload__modal-item';
@@ -107,24 +105,17 @@ export function CellEditing({
 }) {
   const { getEntityConfig } = useConfig();
   const { permissions } = useAuth();
-  const router = useRouter();
   const panel = useRecordPanel();
-  const locale = useLocale();
-  const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
-  const undo = useUndoableChange();
-  const labels = useRecordLabels();
+  const offerUndo = useCellUndo(collectionSlug);
   const [active, setActive] = useState<ActiveCell>();
   const [settling, setSettling] = useState<ActiveCell[]>([]);
   const [titleCells, setTitleCells] = useState<HTMLTableCellElement[]>([]);
-  const [refreshing, startTransition] = useTransition();
-  const refreshSeen = useRef(false);
+  const [refreshing, refreshNow] = useRefreshNow();
   const handleRef = useRef<RecordPanelCellEdit | null>(null);
   const activeRef = useRef(active);
   const panelRef = useRef(panel);
   const collection = getEntityConfig({ collectionSlug });
   const fields = collection?.fields ?? [];
-  const drafts = Boolean(collection?.versions?.drafts);
   const title = collection?.admin?.useAsTitle;
   const columnsKey = columns
     .filter((path) => resolveFieldAtPath<ClientField>(fields, path)?.field.type !== 'checkbox')
@@ -333,26 +324,16 @@ export function CellEditing({
   }, [commit, containerRef, queueKey, start]);
 
   useEffect(() => {
-    if (refreshing) {
-      refreshSeen.current = true;
-
-      return;
-    }
-
-    if (!refreshSeen.current) return;
-    refreshSeen.current = false;
-    setSettling([]);
+    if (!refreshing) setSettling([]);
   }, [refreshing]);
 
   const refresh = useCallback(
     (id: string | undefined) => {
       if (id) panelRef.current.reload(id);
 
-      const { pathname, search } = window.location;
-
-      startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
+      refreshNow();
     },
-    [router],
+    [refreshNow],
   );
 
   const onSaved = useCallback(
@@ -367,39 +348,9 @@ export function CellEditing({
       }
 
       refresh(id);
-
-      const field = resolveFieldAtPath<ClientField>(
-        getEntityConfig({ collectionSlug })?.fields ?? [],
-        path,
-      )?.field;
-
-      if (!field) return;
-
-      undo.offer({
-        changes: [
-          undo.record({
-            before: { ...before, ...(drafts ? { _status: 'draft' } : {}) },
-            collectionSlug,
-            id,
-            onReverted: () => refresh(id),
-            save: { extraQuery: { locale: locale?.code, ...(drafts ? { draft: true } : {}) } },
-          }),
-        ],
-        kind: 'edited',
-        label: (count) =>
-          count > 1
-            ? t('frogbot:toastChangedMany', { count, objects: labels(collectionSlug).plural })
-            : cellChangeLabel({
-                after,
-                field,
-                label: (value) => getTranslation(value, i18n),
-                path,
-                t,
-              }),
-        view: `list:${collectionSlug}`,
-      });
+      offerUndo({ after, before, id, onReverted: () => refresh(id), path });
     },
-    [collectionSlug, drafts, getEntityConfig, i18n, labels, locale?.code, refresh, t, undo],
+    [offerUndo, refresh],
   );
 
   const onDone = useCallback(
@@ -474,7 +425,6 @@ export function CellEditing({
 
       if (!found) return null;
 
-      const parentPath = found.parents.flatMap(({ name }) => (name ? [name] : [])).join('.');
       const key = cellKey(cell);
 
       return createPortal(
@@ -490,7 +440,7 @@ export function CellEditing({
           values={values?.[cell.rowId]}
           onDone={onDone}
           onSaved={onSaved}
-          parentPath={parentPath}
+          parentPath={found.parentPath}
           path={cell.column}
           permissions={permissions?.collections?.[collectionSlug]}
         />,

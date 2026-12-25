@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const { fetchMock, locale, router, selection, toast } = vi.hoisted(() => ({
   fetchMock: vi.fn<(url: string, init?: RequestInit) => Promise<unknown>>(),
   locale: { code: undefined as string | undefined },
-  router: { refresh: vi.fn() },
+  router: { replace: vi.fn() },
   selection: {
     selectAll: 'none',
     selectedIDs: [] as (number | string)[],
@@ -134,7 +134,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('fetch', fetchMock);
   fetchMock.mockReset();
-  router.refresh.mockClear();
+  router.replace.mockClear();
   selection.selectAll = 'none';
   selection.selectedIDs = [];
   selection.toggleAll.mockClear();
@@ -367,7 +367,7 @@ describe('AIBulkDialog confirm', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(router.refresh).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 });
 
@@ -482,7 +482,7 @@ describe('AIBulkDialog afterwards', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(selection.toggleAll).toHaveBeenCalledTimes(1);
-    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(router.replace).toHaveBeenCalledTimes(1);
   });
 
   it('leaves an empty selection alone and refreshes once', async () => {
@@ -492,6 +492,6 @@ describe('AIBulkDialog afterwards', () => {
     await regenerate();
 
     expect(selection.toggleAll).not.toHaveBeenCalled();
-    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(router.replace).toHaveBeenCalledTimes(1);
   });
 });

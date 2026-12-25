@@ -37,10 +37,10 @@ export const rolesConfig = buildConfig({
 
 export const customApiKeys = apiKeysPlugin({
   authCollection: 'accounts',
-  collectionSlug: 'credentials',
   tokenPrefix: 'acme',
   headerNames: ['x-service-key'],
-  collection: {
+  overrides: {
+    slug: 'credentials',
     admin: { group: 'Security' },
   },
 });

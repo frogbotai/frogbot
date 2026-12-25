@@ -23,7 +23,7 @@ describe('unlisted role errors', () => {
     input.collections[1].access = { read: allow('financ') };
 
     expect(() => plugin(input)).toThrow(
-      "[plugin-roles] Role 'financ' on collection 'ledgers' access.read is not listed in rolesPlugin(); did you mean 'finance'?",
+      "[plugin-roles] Role 'financ' on collection 'ledgers' access.read is not listed in rolesPlugin(). Did you mean \"finance\"?",
     );
   });
 
@@ -35,7 +35,7 @@ describe('unlisted role errors', () => {
     ];
 
     expect(() => plugin(input)).toThrow(
-      "Role 'membr' on field 'total' of collection 'ledgers' is not listed in rolesPlugin(); did you mean 'member'?",
+      "Role 'membr' on field 'total' of collection 'ledgers' is not listed in rolesPlugin(). Did you mean \"member\"?",
     );
   });
 
@@ -50,7 +50,7 @@ describe('unlisted role errors', () => {
     expect(() =>
       plugin(config({ agents: [{ slug: 'ops', instructions: 'Ops.', access: allow('financ') }] })),
     ).toThrow(
-      "Role 'financ' on agent 'ops' is not listed in rolesPlugin(); did you mean 'finance'?",
+      "Role 'financ' on agent 'ops' is not listed in rolesPlugin(). Did you mean \"finance\"?",
     );
     expect(() => plugin(config({ tools: [tool] as never }))).toThrow(
       "Role 'financ' on tool 'refundOrder' is not listed",

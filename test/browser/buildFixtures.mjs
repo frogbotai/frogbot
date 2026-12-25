@@ -12,6 +12,7 @@ const repoRoot = path.resolve(dirname, '..', '..');
 const frogbotBin = path.join(repoRoot, 'packages', 'frogbot', 'bin.js');
 const pushSchemaScript = path.join(dirname, 'pushSchema.ts');
 const concurrentBuilds = 2;
+const stepMinutes = 8;
 
 const sharedInputs = [
   fileURLToPath(import.meta.url),
@@ -152,12 +153,15 @@ const run = (args, { cwd, env }) =>
     const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
 
+    const timer = setTimeout(() => resolve({ code: null, output }), stepMinutes * 60_000);
+
     children.add(child);
     child.stdout.on('data', (chunk) => (output += chunk));
     child.stderr.on('data', (chunk) => (output += chunk));
     child.on('error', (error) => (output += `${error.stack}\n`));
 
     child.on('close', (code) => {
+      clearTimeout(timer);
       children.delete(child);
       resolve({ code, output });
     });
@@ -173,7 +177,11 @@ const build = async (fixture) => {
   const step = async (label, args, stepEnv = env) => {
     const { code, output } = await run(args, { cwd: dir, env: stepEnv });
 
-    if (code !== 0) throw new Error(`${fixture.name}: ${label} failed\n${output}`);
+    if (code !== 0) {
+      const problem = code === null ? `still running after ${stepMinutes} minutes` : 'failed';
+
+      throw new Error(`${fixture.name}: ${label} ${problem}\n${output}`);
+    }
   };
 
   await step('frogbot generate:importmap', [frogbotBin, 'generate:importmap']);

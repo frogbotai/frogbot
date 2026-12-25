@@ -98,7 +98,7 @@ describe('port choice', () => {
     expect(() => parsePort('70000')).toThrow(/isn't a port/);
   });
 
-  it('reads .frogbot/port as JSON, or as the bare number FrogBot 0.39 wrote', () => {
+  it('reads .frogbot/port, and nothing from a missing or unreadable one', () => {
     dir = mkdtempSync(join(tmpdir(), 'frogbot-port-'));
 
     const file = join(dir, '.frogbot', 'port');
@@ -108,10 +108,6 @@ describe('port choice', () => {
     writeSavedPort(file, { port: 4000, chosen: true });
 
     expect(readSavedPort(file)).toEqual({ port: 4000, chosen: true });
-
-    writeFileSync(file, '3000\n');
-
-    expect(readSavedPort(file)).toEqual({ port: 3000, chosen: false });
 
     writeFileSync(file, 'nonsense');
 

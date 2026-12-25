@@ -1,4 +1,4 @@
-import type { UIMessage } from 'ai';
+import type { ToolSet, UIMessage } from 'ai';
 import { commitTransaction, initTransaction, killTransaction } from 'payload';
 
 import type { AgentSelection } from '../agents/types.js';
@@ -8,6 +8,7 @@ import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { ChannelChatAccess } from './channelAccess.js';
 import type { ChatKind } from './collections/chats.js';
+import { SENT_MESSAGES } from './collections/messages.js';
 import type { ChatDocument } from './findChat.js';
 import { findWritableChat } from './findChat.js';
 import { placeholderChatTitle } from './title.js';
@@ -18,13 +19,14 @@ import {
   isToolPart,
   loadChatHistory,
   messagesConfig,
+  type ToolPart,
 } from './turn/messages.js';
 import { findGoverningSelection, selectionData } from './turn/selection.js';
 import { settleCall } from './turn/settle.js';
 import { claimTurn, releaseTurn } from './turn/state.js';
 import type { MessageDelivery, TurnActor, TurnClaim } from './turn/types.js';
 
-export type ChatContext =
+export type TurnStart =
   | {
       status: 'ready';
       chatId: DocID;
@@ -40,7 +42,7 @@ export type ResolveChatContextProps = {
   chatId?: DocID;
   incoming: UIMessage[];
   selection?: AgentSelection;
-  tools: unknown;
+  tools: ToolSet;
   channelAccess?: ChannelChatAccess;
   delivery?: MessageDelivery;
   queue?: boolean;
@@ -68,7 +70,7 @@ export async function resolveChatContext({
   autoApprove,
   parentChat,
   kind,
-}: ResolveChatContextProps): Promise<ChatContext> {
+}: ResolveChatContextProps): Promise<TurnStart> {
   const newMessages = chatId !== undefined ? incoming.slice(-1) : incoming;
   const last = newMessages.at(-1);
 
@@ -277,7 +279,7 @@ async function persistIncoming({
             and: [
               { chat: { equals: chatId } },
               { createdAt: { greater_than: existing.createdAt } },
-              { status: { not_equals: 'queued' } },
+              SENT_MESSAGES,
             ],
           },
           req,
@@ -320,6 +322,14 @@ async function persistIncoming({
   }
 }
 
+type AnsweredPart = Extract<ToolPart, { state: 'output-available' | 'approval-responded' }>;
+
+function isAnswered(part: UIMessage['parts'][number]): part is AnsweredPart {
+  return (
+    isToolPart(part) && (part.state === 'output-available' || part.state === 'approval-responded')
+  );
+}
+
 async function resumeChat({
   req,
   agentSlug,
@@ -331,21 +341,17 @@ async function resumeChat({
   agentSlug: string;
   chat: ChatDocument;
   message: UIMessage;
-  tools: unknown;
-}): Promise<ChatContext> {
+  tools: ToolSet;
+}): Promise<TurnStart> {
   const turnMessage = await findTurnMessage({ req, chatId: chat.id });
 
   if (!turnMessage || turnMessage.id !== message.id) {
     throw frogbotError('turn.not-awaiting', 'This message is not awaiting input.');
   }
 
-  const outputs = message.parts.filter(
-    (part) =>
-      isToolPart(part) &&
-      (part.state === 'output-available' || part.state === 'approval-responded'),
-  );
+  const submitted = message.parts.filter(isAnswered);
 
-  if (outputs.length === 0) {
+  if (submitted.length === 0) {
     throw frogbotError('request.invalid', 'Submit a tool output or approval for a pending call.');
   }
 
@@ -355,7 +361,7 @@ async function resumeChat({
     ),
   );
 
-  const answers = outputs.filter((part) => isToolPart(part) && pending.has(part.toolCallId));
+  const answers = submitted.filter(({ toolCallId }) => pending.has(toolCallId));
 
   if (answers.length === 0) {
     throw frogbotError('turn.already-settled', 'This call has already been answered.');
@@ -364,8 +370,6 @@ async function resumeChat({
   let allSettled = false;
 
   for (const part of answers) {
-    if (!isToolPart(part)) continue;
-
     if (
       part.state === 'approval-responded' &&
       !part.approval.approved &&
@@ -379,16 +383,10 @@ async function resumeChat({
   }
 
   for (const part of answers) {
-    if (!isToolPart(part)) continue;
-
     const outcome =
       part.state === 'approval-responded'
         ? { approved: part.approval.approved, reason: part.approval.reason }
-        : part.state === 'output-available'
-          ? { output: part.output }
-          : undefined;
-
-    if (!outcome) continue;
+        : { output: part.output };
 
     const settlement = await settleCall({
       req,

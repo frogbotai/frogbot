@@ -28,7 +28,6 @@ const runtime: DriveRuntime = {
   hideFilesCollection: false,
   folderField: '_h_folders',
   usersSlug: 'users',
-  access: {},
 };
 
 describe('Drive adopts the items saved before it', () => {

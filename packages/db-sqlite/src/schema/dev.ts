@@ -1,12 +1,6 @@
-import {
-  isSQLiteAdapter,
-  keepLive,
-  keptSummary,
-  pushAdditive,
-  type Reconciled,
-  type SchemaAdapter,
-  syncing,
-} from './sync.js';
+import { type Kept, keptSummary } from 'frogbot/internal';
+
+import { isSQLiteAdapter, keepLive, pushAdditive, type SchemaAdapter, syncing } from './sync.js';
 
 type Logger = {
   info: (message: string) => void;
@@ -17,7 +11,7 @@ type DevAdapter = SchemaAdapter & { payload: { logger: Logger } };
 
 const isDevAdapter = (db: object): db is DevAdapter => isSQLiteAdapter(db) && 'payload' in db;
 
-const reconciled = new WeakMap<object, Reconciled>();
+const kept = new WeakMap<object, Kept[]>();
 const synced = new WeakMap<object, string>();
 const reported = new Set<string>();
 
@@ -34,7 +28,7 @@ export function installDevSync(adapter: object): void {
 
   keepLive(
     adapter,
-    (state) => reconciled.set(adapter, state),
+    (found) => kept.set(adapter, found),
     () => shouldSyncInDev() && !syncing.has(adapter),
   );
 }
@@ -44,9 +38,9 @@ export function installDevSync(adapter: object): void {
  * data is logged with the tables it leaves unchanged, and the app keeps starting; it never prompts.
  */
 export async function syncInDev(adapter: object): Promise<void> {
-  const state = reconciled.get(adapter);
+  const hidden = kept.get(adapter);
 
-  if (!state || !isDevAdapter(adapter) || !shouldSyncInDev() || syncing.has(adapter)) return;
+  if (!hidden || !isDevAdapter(adapter) || !shouldSyncInDev() || syncing.has(adapter)) return;
 
   const schema = JSON.stringify(adapter.rawTables);
 
@@ -54,14 +48,14 @@ export async function syncInDev(adapter: object): Promise<void> {
 
   const { logger } = adapter.payload;
 
-  for (const message of keptSummary(state)) {
+  for (const message of keptSummary(hidden)) {
     if (reported.has(message)) continue;
 
     reported.add(message);
     logger.info(`[db-sqlite] ${message}`);
   }
 
-  const result = await pushAdditive(adapter, state);
+  const result = await pushAdditive(adapter, hidden);
 
   if (!result.ok) {
     const where = result.tables.length ? ` on ${result.tables.join(', ')}` : '';

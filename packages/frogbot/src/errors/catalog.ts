@@ -4,8 +4,6 @@ import { aiErrors, memoryErrors, searchErrors, vmErrors } from './catalogFeature
 import { connectionErrors, runtimeErrors } from './catalogRuntime.js';
 import { defineErrors, type ErrorDefinition } from './FrogBotError.js';
 
-const SIGN_IN = 'Sign in, or send an API key in the Authorization header, then retry.';
-
 const requestErrors = {
   internal: {
     status: 500,
@@ -46,6 +44,7 @@ const requestErrors = {
     causes: [
       'The body has a syntax error, such as a trailing comma or single quotes.',
       'The body was sent as form data or plain text.',
+      "There is no body, or it's JSON but not an object, such as an array.",
     ],
     fix: ['Send `JSON.stringify(body)` with `Content-Type: application/json`.'],
   },
@@ -76,7 +75,7 @@ const authErrors = {
   'auth.unauthenticated': {
     status: 401,
     title: 'Sign-in required.',
-    hint: SIGN_IN,
+    hint: 'Sign in, or send an API key in the Authorization header, then retry.',
     exit: 3,
     docs: '/authentication/overview',
     causes: [
@@ -237,12 +236,6 @@ const agentErrors = {
     title: "This reasoning option isn't available for the model.",
     hint: 'Leave `reasoning` unset, or pick one of the options `detail` lists.',
     docs: '/agents/overview#invoke-over-http',
-  },
-  'agent.primary-only': {
-    status: 403,
-    title: 'This agent only answers people.',
-    hint: "Call an agent with `mode: 'subagent'` or `'all'`. This one is `mode: 'primary'`.",
-    docs: '/agents/overview#set-a-mode',
   },
   'agent.subagent-only': {
     status: 403,

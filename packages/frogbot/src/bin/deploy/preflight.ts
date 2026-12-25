@@ -86,7 +86,9 @@ export async function findTool(
   io: DeployIO,
   commands: string[],
   install: string,
-): Promise<{ command?: string; issue?: PreflightIssue }> {
+): Promise<
+  { command: string; issue?: undefined } | { command?: undefined; issue: PreflightIssue }
+> {
   for (const command of commands) {
     if (await io.which(command)) return { command };
   }

@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '../../../componen
 import FilterIcon from '../../../icons/icons/FilterIcon.js';
 import SearchIcon from '../../../icons/icons/SearchIcon.js';
 import SettingIcon from '../../../icons/icons/SettingIcon.js';
-import { type Translate } from '../notify.js';
+import { useTranslate } from '../notify.js';
 import { DisplaySections } from './DisplayControl.client.js';
 import { SortBuilder } from './SortBuilder.client.js';
 
@@ -54,8 +54,7 @@ function groupFields(fields: ClientField[]) {
 
 function PhoneSearch() {
   const { handleSearchChange, query, setSearchInput } = useListQuery();
-  const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const search = typeof query?.search === 'string' ? query.search : '';
   const [open, setOpen] = useState(Boolean(search));
   const ref = useRef<HTMLDivElement>(null);
@@ -113,7 +112,7 @@ function PhoneSearch() {
 function GroupOptions({ fields }: { fields: ClientField[] }) {
   const { query, refineListData } = useListQuery();
   const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const current = query?.groupBy?.replace(/^-/, '') ?? '';
 
   return (
@@ -175,8 +174,7 @@ export function MobileViewControls({
   toolbar?: ReactNode[];
   whereOpen: boolean;
 }) {
-  const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const groupable = enableGroupBy && groupFields(fields).length > 0;
 
   return (

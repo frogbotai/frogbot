@@ -1,8 +1,10 @@
 import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
 import { type Config, createClient } from '@libsql/client';
+
+import { databasePath } from './databasePath.js';
 
 /**
  * Copies a `file:` database with `VACUUM INTO` on a connection of its own, so it neither waits for
@@ -12,7 +14,7 @@ export function sqliteSnapshot(config: Config) {
   const client = { ...config, syncUrl: undefined, syncInterval: undefined };
 
   return async ({ cwd, to }: { cwd: string; to: string }) => {
-    const path = databasePath(client.url, cwd);
+    const path = resolve(cwd, databasePath(client.url));
 
     if (!(await stat(path).catch(() => undefined))?.isFile()) return undefined;
 
@@ -41,10 +43,4 @@ export function sqliteSnapshot(config: Config) {
       close: () => Promise.resolve(copy.close()),
     };
   };
-}
-
-function databasePath(url: string, cwd: string): string {
-  const [location = ''] = url.split('?');
-
-  return resolve(cwd, location.startsWith('file://') ? fileURLToPath(location) : location.slice(5));
 }

@@ -38,7 +38,7 @@ describe('apiKeysPlugin', () => {
 
   it('leaves existing settings unchanged with a custom collection slug', async () => {
     const existing = { label: 'Usage', path: 'usage', Component: '@app/Usage' };
-    const result = await apiKeysPlugin({ collectionSlug: 'credentials' })({
+    const result = await apiKeysPlugin({ overrides: { slug: 'credentials' } })({
       secret: 'test',
       db,
       settings: [existing],
@@ -127,7 +127,7 @@ describe('apiKeysPlugin', () => {
       },
     } as FrogBotConfig;
 
-    const result = await apiKeysPlugin({ collectionSlug: 'credentials' })(config);
+    const result = await apiKeysPlugin({ overrides: { slug: 'credentials' } })(config);
     const marked = result.collections.filter((collection) => collection.usageLog === true);
     const field = marked[0]?.fields.find((item) => 'name' in item && item.name === 'apiKey');
     const hooks = result.ai?.hooks?.beforeOperation ?? [];
@@ -252,7 +252,7 @@ describe('apiKeysPlugin', () => {
       secret: 'test',
       db: { defaultIDType: 'number' } as never,
       collections: [{ slug: 'users', auth: true, fields: [] }],
-      plugins: [apiKeysPlugin({ collection: { admin: { icon: 'key-rund' as never } } })],
+      plugins: [apiKeysPlugin({ overrides: { admin: { icon: 'key-rund' as never } } })],
     } as FrogBotConfig;
 
     await expect(buildConfig(config)).rejects.toThrowError(

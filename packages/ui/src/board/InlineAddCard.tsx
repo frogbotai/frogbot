@@ -1,17 +1,16 @@
 'use client';
 
 import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
-import { useLayoutEffect, useRef } from 'react';
+import { Fragment, useLayoutEffect, useRef } from 'react';
 
 import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
 
 /** A required field the inline card asks for, with the control that sets it. */
-export type InlineAddPicker = {
+export type InlineAddField = {
   /** Shown when a save is tried without it: "Choose a project". */
   error: string;
-  /** The control, such as a `select` or a date input. */
+  /** The control, named after the field: a text input, or a button that opens a menu. */
   input: ReactNode;
-  label: string;
   path: string;
   set: boolean;
 };
@@ -19,14 +18,13 @@ export type InlineAddPicker = {
 /** Props for a card typed straight into a board column. */
 export type InlineAddCardProps = {
   error?: string;
-  label?: string;
   onCancel: () => void;
   onChange: (value: string) => void;
   onOpenForm?: () => void;
   /** Saves the card; `next` is true when Enter asks for another empty card after it. */
   onSubmit: (next: boolean) => void;
   /** Required fields still missing, each with a small picker under the title. */
-  pickers?: InlineAddPicker[];
+  pickers?: InlineAddField[];
   saving?: boolean;
   /** Set once a save was tried, so missing pickers turn red. */
   tried?: boolean;
@@ -41,7 +39,6 @@ export type InlineAddCardProps = {
  */
 export function InlineAddCard({
   error,
-  label = 'Card title',
   onCancel,
   onChange,
   onOpenForm,
@@ -63,12 +60,15 @@ export function InlineAddCard({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing) return;
+    if (!event.currentTarget.contains(event.target as Node)) return;
 
     if (event.key === 'Escape') {
       event.preventDefault();
       onCancel();
     } else if (event.key === 'Enter') {
-      if (event.target instanceof HTMLButtonElement) return;
+      const button = event.target instanceof HTMLButtonElement && event.target;
+
+      if (button && !(ready && button.hasAttribute('aria-haspopup'))) return;
       event.preventDefault();
 
       if (!value.trim() && event.target === input.current) onCancel();
@@ -81,6 +81,8 @@ export function InlineAddCard({
 
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     if (saving || error || event.currentTarget.contains(event.relatedTarget)) return;
+    if (event.currentTarget.querySelector('[aria-expanded="true"]')) return;
+
     if (ready) onSubmit(false);
     else if (!value.trim()) onCancel();
   };
@@ -93,10 +95,11 @@ export function InlineAddCard({
       className={`frog-board__inline frog-board__card${error || missing.length ? ' frog-board__inline--error' : ''}`}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
+      tabIndex={-1}
     >
       <input
         aria-invalid={Boolean(error)}
-        aria-label={label}
+        aria-label="Card title"
         className="frog-board__inline-input"
         onChange={(event) => onChange(event.target.value)}
         placeholder="Write a title"
@@ -104,15 +107,13 @@ export function InlineAddCard({
         ref={input}
         value={value}
       />
-      {pickers.map((picker) => (
-        <label
-          className={`frog-board__picker${tried && !picker.set ? ' frog-board__picker--missing' : ''}`}
-          key={picker.path}
-        >
-          <span className="frog-board__picker-label">{picker.label}</span>
-          {picker.input}
-        </label>
-      ))}
+      {pickers.length ? (
+        <div className="frog-board__pickers">
+          {pickers.map((picker) => (
+            <Fragment key={picker.path}>{picker.input}</Fragment>
+          ))}
+        </div>
+      ) : null}
       {missing.length ? (
         <div className="frog-board__inline-error" role="alert">
           {missing.map((picker) => (
