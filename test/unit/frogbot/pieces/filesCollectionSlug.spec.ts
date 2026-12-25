@@ -96,7 +96,6 @@ describe('piece files and pointers', () => {
     const doc = await findPieceFile(req, 'PDF', {
       id: 'asset:12',
       depth: 0,
-      req,
       overrideAccess: false,
     });
 
@@ -322,11 +321,7 @@ describe('piece files and pointers', () => {
           description: 'Makes a file',
           input: z.object({}),
           run: async ({ req: actionReq, overrideAccess }) => {
-            const doc = await createPieceFile(actionReq, 'Maker', {
-              req: actionReq,
-              overrideAccess,
-              file,
-            });
+            const doc = await createPieceFile(actionReq, 'Maker', { overrideAccess, file });
 
             return { id: doc.id };
           },

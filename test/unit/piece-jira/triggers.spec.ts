@@ -12,7 +12,7 @@ const minute = 60_000;
 const since = now - 5 * minute;
 const iso = (ms: number) => new Date(ms).toISOString();
 
-type Slug = keyof ReturnType<typeof createJira>['triggers'];
+type Slug = keyof (typeof jira)['triggers'];
 
 async function poll(slug: Slug, input: object, cursor?: unknown) {
   const trigger = jira.triggers[slug] as unknown as {
@@ -187,14 +187,20 @@ describe('Jira triggers', () => {
                 to: '3',
                 toString: 'Done',
               },
-              { field: 'Status', fieldId: 'customfield_10050', from: '7', to: '77' },
+              {
+                field: 'Status',
+                fieldId: 'customfield_10050',
+                from: '7',
+                to: '77',
+                toString: 'Blue',
+              },
               { field: 'summary', fieldId: 'summary', fromString: 'a', toString: 'Fix' },
             ],
           },
           {
             id: 'h0',
             created: iso(since - 20 * minute),
-            items: [{ field: 'status', fieldId: 'status', from: '0', to: '1' }],
+            items: [{ field: 'status', fieldId: 'status', from: '0', to: '1', toString: 'To Do' }],
           },
         ],
       },

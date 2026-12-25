@@ -310,6 +310,7 @@ describe('github', () => {
     const result = await createIssue.run({
       client,
       input,
+      instanceSlug: 'github',
       options: {},
       overrideAccess: false,
       req: request(),
@@ -329,7 +330,14 @@ describe('github', () => {
     vi.mocked(fetch).mockResolvedValueOnce(json({ id: 'wrong', number: 7, title: 'Bug' }));
 
     await expect(
-      createIssue.run({ client, input, options: {}, overrideAccess: false, req: request() }),
+      createIssue.run({
+        client,
+        input,
+        instanceSlug: 'github',
+        options: {},
+        overrideAccess: false,
+        req: request(),
+      }),
     ).rejects.toThrow();
   });
 
@@ -365,7 +373,14 @@ describe('github', () => {
       newBranchName: 'feature',
     });
 
-    await createBranch.run({ client, input, options: {}, overrideAccess: false, req: request() });
+    await createBranch.run({
+      client,
+      input,
+      instanceSlug: 'github',
+      options: {},
+      overrideAccess: false,
+      req: request(),
+    });
 
     expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({
       ref: 'refs/heads/feature',
@@ -449,6 +464,7 @@ describe('github', () => {
     await createDiscussionComment.run({
       client: createGithubClient({ auth }),
       input,
+      instanceSlug: 'github',
       options: {},
       overrideAccess: false,
       req: request(),
