@@ -10,7 +10,6 @@ import { findApp } from './nouns/resolve.js';
 /** A flag of one verb, as `node:util` `parseArgs` takes it, with its help line. */
 export type VerbFlag = {
   type: 'string' | 'boolean';
-  multiple?: boolean;
   /** The value's placeholder in help: `--role <role>`. */
   value?: string;
   help: string;
@@ -20,7 +19,7 @@ export type VerbFlag = {
 export type VerbInput = {
   io: DojoIO;
   positionals: string[];
-  values: Record<string, string | boolean | (string | boolean)[] | undefined>;
+  values: Record<string, string | boolean | undefined>;
   /** One client for the whole command, made on first use. */
   dojo: () => DojoClient;
   /** Asks with a terminal and stops on "no"; passes with `--yes`; stops with exit 2 without either. */
@@ -78,7 +77,7 @@ export function verbFlags(verb: Verb): Record<string, VerbFlag> {
 function flagUsage(name: string, flag: VerbFlag): string {
   const value = flag.type === 'string' ? ` <${flag.value ?? name}>` : '';
 
-  return `[--${name}${value}]${flag.multiple ? '...' : ''}`;
+  return `[--${name}${value}]`;
 }
 
 /** `frogbot dojo apps delete <app> [--yes] [--json]`. */
@@ -171,10 +170,7 @@ function parseVerbArgs(verb: Verb, args: string[], usage: string) {
     return parseArgs({
       args,
       options: Object.fromEntries(
-        Object.entries(options).map(([name, { type, multiple }]) => [
-          name,
-          { type, ...(multiple && { multiple }) },
-        ]),
+        Object.entries(options).map(([name, { type }]) => [name, { type }]),
       ),
       allowPositionals: true,
       strict: true,
