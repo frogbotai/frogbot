@@ -49,8 +49,22 @@ Every coding tool works in one VM per chat. The first call finds the chat's VM, 
 - **Only the person who started the chat can create its VM.** Someone else in a shared chat can't become its owner by going first. They can use the VM once it exists, if the adapter's [`access`](/vm/overview#access) allows them, and get an error otherwise.
 - **Set an environment.** Without one, the VM uses the adapter's default image and reaches nothing on the network, so it can't install packages or clone a repo.
 - **Pick an image with `bash` and `rg`.** The commands and searches need them, and smolvm's default image has neither. `node:22` has `bash` and `git`, and `apt-get update && apt-get install -y ripgrep` in the environment's `scripts.setup` adds `rg`.
-- **Deleted with the chat.** Deleting a chat deletes its VM, and any work that was never pushed is lost. Moving a chat to the trash stops its VM and keeps the files, and the VM starts again on the first call after the chat is restored. A VM that also belongs to another document is kept.
-- **A VM that won't boot is kept.** The call fails with the reason and the next one tries again, so work in the VM is never swapped for an empty machine.
+- **A VM that won't boot is kept.** The call fails with the reason and the next one tries again, so work in the VM is never swapped for an empty machine. The same goes for a server that can't be reached: the call fails with [`vm.unreachable`](/errors#vm.unreachable).
+- **A VM that is gone is replaced once.** When the server answers that the machine no longer exists, the call makes a new VM and tells the model that every file that wasn't pushed is lost. That call doesn't run its command, so the model can clone the repo again first.
+
+### When the chat is deleted
+
+A chat's VM lives as long as the chat:
+
+| The person | The chat | The VM |
+| --- | --- | --- |
+| Moves the chat to the trash | Can be restored | Stops and keeps its files |
+| Restores the chat | Is back | Starts again on the first call |
+| Deletes the chat permanently | Is gone | Is deleted, with everything that wasn't pushed |
+
+- **Delete asks first.** The [delete dialog](/chat/ui-chat#delete-a-chat) moves the chat to the trash by default. Before a permanent delete, it says how many uncommitted files and unpushed commits the VM holds, and warns when it can't tell.
+- **An offline server changes nothing.** When the VM's server can't be reached, moving the chat to the trash or deleting it fails with `vm.unreachable`. The chat and the VM stay as they were, so the person can try again.
+- **A shared VM is kept.** A VM that also belongs to another document is neither stopped nor deleted.
 
 ## What each tool does
 

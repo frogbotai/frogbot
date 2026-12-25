@@ -80,7 +80,7 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `onError` | `(error: Error) => void` | — | Called for reply, chat-action and microphone failures. Conflicts that `Chat` resolves itself are not reported. |
 | `abortedContent` | `ReactNode` | Nothing | Shown above the composer after the user stops a reply. |
 | `warningContent` | `ReactNode` | — | Shown above the composer whenever it is set. |
-| `renderSidebar` | `(context: ChatSidebarContext) => ReactNode` | No sidebar | Renders a history surface. It receives `chats`, `activeChatId`, `selectChat`, and `actions(chat)`, which returns `rename(title)` and `delete()`, each `undefined` when the adapter lacks `renameChat` or `deleteChat`. |
+| `renderSidebar` | `(context: ChatSidebarContext) => ReactNode` | No sidebar | Renders a history surface. It receives `chats`, `activeChatId`, `selectChat`, and `actions(chat)`, which returns `rename(title)`, `trash()` and `delete()`, each `undefined` when the adapter lacks `renameChat`, `trashChat` or `deleteChat`. `delete()` deletes for good without asking: open a [`DeleteChatDialog`](#delete-a-chat) to ask first. |
 | `renderMessage` | `(message: UIMessage) => ReactNode` | FrogBot's message rendering | Replaces how each message renders, including its actions and editor. |
 | `userMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Edit | Actions for user messages. See [Message actions](#message-actions). |
 | `assistantMessageActions` | `ComponentType<MessageActionsSlotProps> \| false` | Copy and Branch | Actions for assistant messages. |
@@ -198,9 +198,9 @@ Stopping a reply is not an error, and conflicts that `Chat` resolves by reloadin
 
 ## Chat row actions
 
-Admin recents include Rename and Delete actions. Hover a row to reveal its menu button, or right-click the row to open the same keyboard-accessible menu. Rename opens with the current title selected and requests one AI title suggestion; selecting the suggestion fills the input without saving it. Delete always asks for confirmation and removes the chat with its messages.
+Admin recents include Rename and Delete actions. Hover a row to reveal its menu button, or right-click the row to open the same keyboard-accessible menu. Rename opens with the current title selected and requests one AI title suggestion; selecting the suggestion fills the input without saving it. Delete opens the [delete dialog](#delete-a-chat).
 
-Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to a portable `ChatHistory`. Rename shows only when the adapter has `renameChat`, Delete only when it has `deleteChat`, and a row with neither has no menu. Use `onNewChat` to clear controlled routing after the active chat is deleted:
+Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to a portable `ChatHistory`. Rename shows only when the adapter has `renameChat`, Delete only when it has `trashChat` or `deleteChat`, and a row with neither has no menu. Use `onNewChat` to clear controlled routing after the active chat is trashed or deleted:
 
 ```tsx
 <ChatHistory
@@ -222,18 +222,18 @@ Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to
 | `renderActions` | `(chat: ChatDocument) => ReactNode` | — | Extra content rendered after each row's button. |
 | `className` | `string` | — | Added to the `nav` element. |
 | `adapter` | `ChatPlatformAdapter` | — | Adds the Rename and Delete row actions the adapter supports. |
-| `onNewChat` | `() => void` | — | Called after the active chat is deleted. |
+| `onNewChat` | `() => void` | — | Called after the active chat is trashed or deleted. |
 
-`ChatRowActions`, `ChatRowMenuItems`, `ChatHistoryActions`, and `RenameChatDialog` are independently exported from `@frogbotai/ui/chat` for custom row composition. They work without `ChatProvider`. The rename dialog's suggestion comes from the adapter's `suggestChatTitle`; the REST adapter calls `POST /frogbot/chat/suggest-title`, which resolves to `undefined` when generation produces no title.
+`ChatRowActions`, `ChatRowMenuItems`, `ChatHistoryActions`, `RenameChatDialog`, and `DeleteChatDialog` are independently exported from `@frogbotai/ui/chat` for custom row composition. They work without `ChatProvider`. The rename dialog's suggestion comes from the adapter's `suggestChatTitle`; the REST adapter calls `POST /frogbot/chat/suggest-title`, which resolves to `undefined` when generation produces no title.
 
-`ChatHistoryActions` wraps one row with the menu, rename dialog, and delete confirmation:
+`ChatHistoryActions` wraps one row with the menu, rename dialog, and delete dialog:
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `children` | `ReactElement` | Required | The row element to wrap. |
 | `chat` | `ChatDocument` | Required | The chat the actions apply to. |
-| `adapter` | `ChatPlatformAdapter` | Required | Renames and deletes the chat. A missing `renameChat` or `deleteChat` hides its menu item. |
-| `onDeleted` | `(chat: ChatDocument) => void` | — | Called after the chat is deleted. |
+| `adapter` | `ChatPlatformAdapter` | Required | Renames, trashes and deletes the chat. Rename needs `renameChat`; Delete needs `trashChat` or `deleteChat`. |
+| `onDeleted` | `(chat: ChatDocument) => void` | — | Called after the chat is trashed or deleted. |
 
 `ChatRowActions` adds the hover menu button and right-click menu to a row without any requests of its own. Leave out a handler to hide its item; with none, the row is rendered without a menu:
 
@@ -263,6 +263,34 @@ Pass the [adapter](/chat/ui-provider#adapter-options) to add the same actions to
 | `open` | `boolean` | Required | Whether the dialog is open. |
 | `onOpenChange` | `(open: boolean) => void` | Required | Called to open or close the dialog, including after a successful save. |
 | `onRenamed` | `(title: string) => void` | — | Called with the saved title. |
+
+### Delete a chat
+
+`DeleteChatDialog` asks before a chat is removed. It is what Delete opens in every chat list:
+
+1. **Move to trash** is the default. The chat can be restored, and its [VM](/agents/coding-tools#when-the-chat-is-deleted) stops and keeps its files.
+2. **Delete permanently** is a checkbox. Ticking it first shows what is lost with the chat's VM: uncommitted files and unpushed commits, or that they couldn't be checked.
+3. **A failure keeps the dialog open** with the reason, so the person can try again.
+
+```tsx
+<DeleteChatDialog
+  adapter={adapter}
+  chat={chat}
+  open={open}
+  onOpenChange={setOpen}
+  onDeleted={() => setChatId(undefined)}
+/>
+```
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `adapter` | `ChatPlatformAdapter` | Required | Trashes and deletes the chat. With only one of `trashChat` and `deleteChat`, the dialog offers that one and has no checkbox. `unsavedWork` supplies the warning. |
+| `chat` | `ChatDocument` | Required | The chat to remove. |
+| `open` | `boolean` | Required | Whether the dialog shows. |
+| `onOpenChange` | `(open: boolean) => void` | Required | Called when the dialog closes: on Cancel, and after the chat is trashed or deleted. |
+| `onDeleted` | `(chat: ChatDocument) => void` | — | Called after the chat is trashed or deleted. |
+
+In the admin, the chat list's bulk Delete and its trash show the same warning before deleting for good, by chat.
 
 ## Message actions
 
