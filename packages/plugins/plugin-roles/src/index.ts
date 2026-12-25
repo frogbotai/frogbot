@@ -2,6 +2,7 @@ import {
   type CollectionAccess,
   type CollectionConfig,
   definePlugin,
+  didYouMean,
   type Field,
   type FrogBotConfig,
   type OnInit,
@@ -11,7 +12,7 @@ import { formatLabels } from 'payload';
 
 import { bindCompiledAccess, compiledAccess, isCompiledAccess } from './allow.js';
 import { bindAgents } from './bindAgents.js';
-import { assertListed, nearest } from './errors.js';
+import { assertListed } from './errors.js';
 import { withRolesFromClaims } from './fromClaims.js';
 import { defaultRoleResolver, resolveRequestRoles, withRoleResolver } from './resolve.js';
 import type { NormalizedRole, RoleResolver, RolesPluginOptions } from './types.js';
@@ -276,13 +277,13 @@ function validateCompiledAccess(config: FrogBotConfig, roleSlugs: readonly strin
 
         const field = fields.find(({ name }) => name === clause.own);
         if (!field || field.type !== 'relationship') {
-          const suggestion = nearest(
+          const suggestion = didYouMean(
             clause.own,
             fields.map(({ name }) => name),
           );
 
           throw new Error(
-            `[plugin-roles] own field '${clause.own}' on '${collection.slug}' must be a relationship to '${authSlug}'${suggestion ? `; did you mean '${suggestion}'?` : '.'}`,
+            `[plugin-roles] own field '${clause.own}' on '${collection.slug}' must be a relationship to '${authSlug}'.${suggestion}`,
           );
         }
 

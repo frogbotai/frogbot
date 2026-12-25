@@ -1,22 +1,13 @@
 'use client';
 
-import {
-  DndContext,
-  DragOverlay,
-  MouseSensor,
-  pointerWithin,
-  rectIntersection,
-  TouchSensor,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 import type { ReactNode } from 'react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
+import { useNow } from '../hooks/use-now.js';
 import { CalendarBars, columnLeft, columnWidth } from './CalendarBars.js';
+import { CalendarDnd } from './CalendarDnd.js';
 import { CalendarMore } from './CalendarMore.js';
 import { CompactMonth } from './CompactMonth.js';
 import {
@@ -28,26 +19,22 @@ import {
   toDayItems,
 } from './core/index.js';
 import { DAY_BAR_HEIGHT, DAY_ROW_PITCH, layoutWeekRow, packRows } from './core/layout/allDay.js';
-import { MONTH_SLOT_METRICS, monthSlots } from './core/layout/month.js';
-import { type CalendarEventLayout, EventChip } from './EventChip.js';
+import { MONTH_DATE_PX, monthSlots } from './core/layout/month.js';
+import type { CalendarEventLayout } from './EventChip.js';
 import { SKELETON_MONTH_BARS } from './skeleton.js';
-import { CALENDAR_SENSORS } from './TimeGrid.js';
-import { BarResizePill, useBarResize } from './useBarResize.js';
+import { useBarResize } from './useBarResize.js';
 import {
-  type CalendarPlacement,
   hasEnded,
   isAllDayEvent,
   placementDays,
   useCalendar,
   type UseCalendarProps,
 } from './useCalendar.js';
+import { useDayDrop } from './useDayDrop.js';
 import { useCellCreate } from './useGesture.js';
 import { useGridEdges } from './useGridEdges.js';
-import { useNow } from './useNow.js';
 
 const DEFAULT_ROW_PX = 96;
-const BAR: CalendarEventLayout = { variant: 'bar' };
-const LINE: CalendarEventLayout = { variant: 'line' };
 
 function dayLabel(date: Date, locale: string, timeZone: string) {
   return new Intl.DateTimeFormat(locale, {
@@ -83,18 +70,7 @@ function MonthCell({
 }) {
   const key = format(date, 'yyyy-MM-dd');
   const weekend = date.getDay() === 0 || date.getDay() === 6;
-  const drop = useDroppable({
-    data: {
-      slotAt: (): CalendarPlacement => ({
-        end: addDays(date, 1).toISOString(),
-        key,
-        kind: 'day',
-        start: date.toISOString(),
-      }),
-    },
-    id: `month-${key}`,
-  });
-
+  const dropRef = useDayDrop('month', date);
   const create = useCellCreate(overlayOpen, onCreate);
 
   return (
@@ -109,7 +85,7 @@ function MonthCell({
         .filter(Boolean)
         .join(' ')}
       data-calendar-day={key}
-      ref={drop.setNodeRef}
+      ref={dropRef}
       {...create}
     >
       <button
@@ -135,13 +111,12 @@ function MonthCell({
 }
 
 export type MonthGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
-  /** Phone-narrow: dots per day and the picked day's list below the grid (121 rule 2). */
+  /** Phone-narrow: dots per day and the picked day's list below the grid. */
   compact?: boolean;
   /** The compact day list's count, such as `11 tasks`. */
   countLabel?: (count: number) => string;
   /** The last load failed: the compact day list shows no count for an empty day. */
   failed?: boolean;
-  isAllDay?: (event: T) => boolean;
   /** Draws skeleton bars in every day while the first events load. */
   loading?: boolean;
   /** Whether a panel or popover is open: a click on an empty cell then only closes it. */
@@ -188,13 +163,7 @@ function useRowHeight() {
  */
 export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
   const calendar = useCalendar(props);
-  const sensors = useSensors(
-    useSensor(MouseSensor, CALENDAR_SENSORS.mouse),
-    useSensor(TouchSensor, CALENDAR_SENSORS.touch),
-  );
-
   const days = getRangeDays(calendar.range, 42);
-  const active = calendar.activeEvent;
   const month = format(parseCalendarDate(props.date, props.timeZone ?? 'UTC'), 'yyyy-MM');
   const now = useNow();
   const today = now === null ? null : dayKey(now, props.timeZone ?? 'UTC');
@@ -219,10 +188,12 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
       : new Set<string>();
 
   const canEdit = props.canEdit ?? (() => true);
-  const isBar =
-    props.isAllDay ??
-    ((event: T) =>
-      isAllDayEvent(event, { dateOnly: props.dateOnly, timeZone: calendar.range.timeZone }));
+  const isBar = (event: T) =>
+    isAllDayEvent(event, { dateOnly: props.dateOnly, timeZone: calendar.range.timeZone });
+
+  const chipLayout = (event: T): CalendarEventLayout => ({
+    variant: isBar(event) ? 'bar' : 'line',
+  });
 
   const cellsOn = (key: string): CalendarCellEvent<T>[] =>
     calendar.cells
@@ -234,13 +205,12 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
       );
 
   return (
-    <DndContext
-      collisionDetection={(args) =>
-        pointerWithin(args).length ? pointerWithin(args) : rectIntersection(args)
-      }
-      autoScroll={false}
-      sensors={sensors}
-      {...edges.handlers}
+    <CalendarDnd
+      active={calendar.activeEvent}
+      handlers={edges.handlers}
+      layout={chipLayout}
+      renderEvent={props.renderEvent}
+      resizeLabel={bars.label}
     >
       <div className="frog-calendar__month-weekdays">
         {days.slice(0, 7).map((day) => (
@@ -320,7 +290,7 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                     onResizeStart={calendar.barsResizable ? bars.begin : undefined}
                     renderEvent={props.renderEvent}
                     selectedId={props.selectedId}
-                    top={MONTH_SLOT_METRICS.dateHeader}
+                    top={MONTH_DATE_PX}
                   />
                   {layout.more.map((more) => {
                     const day = weekDays[more.col];
@@ -338,13 +308,13 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
                         )}
                         heading={dayLabel(day, props.locale ?? 'en-US', calendar.range.timeZone)}
                         key={key}
-                        layout={(event) => (isBar(event) ? BAR : LINE)}
+                        layout={chipLayout}
                         onOpenDay={() => calendar.openDay(key)}
                         renderEvent={props.renderEvent}
                         style={{
                           height: DAY_BAR_HEIGHT,
                           left: columnLeft(more.col, 7),
-                          top: MONTH_SLOT_METRICS.dateHeader + more.row * DAY_ROW_PITCH,
+                          top: MONTH_DATE_PX + more.row * DAY_ROW_PITCH,
                           width: columnWidth(1, 7),
                         }}
                         variant="link"
@@ -359,20 +329,6 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
           })}
         </div>
       )}
-      <DragOverlay>
-        {active ? (
-          <div className="frog-calendar__overlay">
-            <EventChip
-              disabled
-              dragId={`overlay:${active.id}`}
-              event={active}
-              layout={isBar(active) ? { variant: 'bar' } : LINE}
-              renderEvent={props.renderEvent}
-            />
-          </div>
-        ) : null}
-      </DragOverlay>
-      <BarResizePill label={bars.label} />
-    </DndContext>
+    </CalendarDnd>
   );
 }

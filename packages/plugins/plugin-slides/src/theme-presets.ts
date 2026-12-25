@@ -1,4 +1,4 @@
-import type { SlideFace } from './schema.js';
+import { GOOGLE_FONTS_PREFIX, type SlideFace } from './schema.js';
 
 export type SlideThemeLook = {
   id: string;
@@ -20,6 +20,16 @@ export type SlideThemeLook = {
   bodyFont: SlideFace;
 };
 
+/** A Google font. `weights` are the ones to load, such as `400;700`. */
+export function googleFont(family: string, weights?: string): SlideFace {
+  const axis = weights ? `:wght@${weights}` : '';
+
+  return {
+    family,
+    href: `${GOOGLE_FONTS_PREFIX}family=${family.replaceAll(' ', '+')}${axis}&display=swap`,
+  };
+}
+
 export const SLIDE_THEMES: readonly SlideThemeLook[] = [
   {
     id: 'editorial-warm',
@@ -37,14 +47,8 @@ export const SLIDE_THEMES: readonly SlideThemeLook[] = [
       accentSoft: '#dbeafe',
       line: '#e2e5ec',
     },
-    displayFont: {
-      family: 'Space Grotesk',
-      href: 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap',
-    },
-    bodyFont: {
-      family: 'Inter',
-      href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
-    },
+    displayFont: googleFont('Space Grotesk', '500;600;700'),
+    bodyFont: googleFont('Inter', '400;500;600;700'),
   },
   {
     id: 'executive-serif',
@@ -62,14 +66,8 @@ export const SLIDE_THEMES: readonly SlideThemeLook[] = [
       accentSoft: '#ccece8',
       line: '#e3e6e4',
     },
-    displayFont: {
-      family: 'Source Serif 4',
-      href: 'https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@500;600;700&display=swap',
-    },
-    bodyFont: {
-      family: 'DM Sans',
-      href: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap',
-    },
+    displayFont: googleFont('Source Serif 4', '500;600;700'),
+    bodyFont: googleFont('DM Sans', '400;500;600;700'),
   },
   {
     id: 'midnight-ink',
@@ -87,14 +85,8 @@ export const SLIDE_THEMES: readonly SlideThemeLook[] = [
       accentSoft: '#0c4a6e',
       line: '#334155',
     },
-    displayFont: {
-      family: 'Plus Jakarta Sans',
-      href: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap',
-    },
-    bodyFont: {
-      family: 'Inter',
-      href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap',
-    },
+    displayFont: googleFont('Plus Jakarta Sans', '600;700;800'),
+    bodyFont: googleFont('Inter', '400;500;600'),
   },
   {
     id: 'terracotta-craft',
@@ -112,14 +104,8 @@ export const SLIDE_THEMES: readonly SlideThemeLook[] = [
       accentSoft: '#f6d8cc',
       line: '#e6ddd2',
     },
-    displayFont: {
-      family: 'Fraunces',
-      href: 'https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&display=swap',
-    },
-    bodyFont: {
-      family: 'Work Sans',
-      href: 'https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600&display=swap',
-    },
+    displayFont: googleFont('Fraunces', '500;600;700'),
+    bodyFont: googleFont('Work Sans', '400;500;600'),
   },
   {
     id: 'emerald-studio',
@@ -137,14 +123,8 @@ export const SLIDE_THEMES: readonly SlideThemeLook[] = [
       accentSoft: '#d1fae5',
       line: '#d9e7df',
     },
-    displayFont: {
-      family: 'Outfit',
-      href: 'https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap',
-    },
-    bodyFont: {
-      family: 'Manrope',
-      href: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap',
-    },
+    displayFont: googleFont('Outfit', '500;600;700'),
+    bodyFont: googleFont('Manrope', '400;500;600;700'),
   },
   {
     id: 'swiss-minimal',
@@ -162,14 +142,8 @@ export const SLIDE_THEMES: readonly SlideThemeLook[] = [
       accentSoft: '#fee2e2',
       line: '#e5e5e5',
     },
-    displayFont: {
-      family: 'Inter',
-      href: 'https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap',
-    },
-    bodyFont: {
-      family: 'Inter',
-      href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap',
-    },
+    displayFont: googleFont('Inter', '500;600;700;800'),
+    bodyFont: googleFont('Inter', '400;500;600'),
   },
   {
     id: 'obsidian-gold',
@@ -187,14 +161,8 @@ export const SLIDE_THEMES: readonly SlideThemeLook[] = [
       accentSoft: '#422006',
       line: '#323238',
     },
-    displayFont: {
-      family: 'Playfair Display',
-      href: 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&display=swap',
-    },
-    bodyFont: {
-      family: 'DM Sans',
-      href: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap',
-    },
+    displayFont: googleFont('Playfair Display', '500;600;700'),
+    bodyFont: googleFont('DM Sans', '400;500;600'),
   },
   {
     id: 'ocean-clarity',
@@ -212,72 +180,24 @@ export const SLIDE_THEMES: readonly SlideThemeLook[] = [
       accentSoft: '#e0e7ff',
       line: '#d8e2f0',
     },
-    displayFont: {
-      family: 'Manrope',
-      href: 'https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap',
-    },
-    bodyFont: {
-      family: 'Open Sans',
-      href: 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600&display=swap',
-    },
+    displayFont: googleFont('Manrope', '600;700;800'),
+    bodyFont: googleFont('Open Sans', '400;500;600'),
   },
 ];
 
 export const CURATED_GOOGLE_FONTS: readonly SlideFace[] = [
-  {
-    family: 'Inter',
-    href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
-  },
-  {
-    family: 'Space Grotesk',
-    href: 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap',
-  },
-  {
-    family: 'DM Sans',
-    href: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap',
-  },
-  {
-    family: 'Plus Jakarta Sans',
-    href: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
-  },
-  {
-    family: 'Manrope',
-    href: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap',
-  },
-  {
-    family: 'Outfit',
-    href: 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap',
-  },
-  {
-    family: 'Work Sans',
-    href: 'https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&display=swap',
-  },
-  {
-    family: 'Open Sans',
-    href: 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&display=swap',
-  },
-  {
-    family: 'Source Serif 4',
-    href: 'https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;500;600;700&display=swap',
-  },
-  {
-    family: 'Playfair Display',
-    href: 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&display=swap',
-  },
-  {
-    family: 'Fraunces',
-    href: 'https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&display=swap',
-  },
-  {
-    family: 'Roboto Mono',
-    href: 'https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600&display=swap',
-  },
-  {
-    family: 'Bebas Neue',
-    href: 'https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap',
-  },
-  {
-    family: 'Caveat',
-    href: 'https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&display=swap',
-  },
+  googleFont('Inter', '400;500;600;700'),
+  googleFont('Space Grotesk', '400;500;600;700'),
+  googleFont('DM Sans', '400;500;600;700'),
+  googleFont('Plus Jakarta Sans', '400;500;600;700;800'),
+  googleFont('Manrope', '400;500;600;700;800'),
+  googleFont('Outfit', '400;500;600;700'),
+  googleFont('Work Sans', '400;500;600;700'),
+  googleFont('Open Sans', '400;500;600;700'),
+  googleFont('Source Serif 4', '400;500;600;700'),
+  googleFont('Playfair Display', '500;600;700'),
+  googleFont('Fraunces', '500;600;700'),
+  googleFont('Roboto Mono', '400;500;600'),
+  googleFont('Bebas Neue'),
+  googleFont('Caveat', '500;600;700'),
 ];

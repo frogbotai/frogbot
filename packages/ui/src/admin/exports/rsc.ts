@@ -15,6 +15,7 @@ export {
   type FieldDescriptionLabelProps,
   NoFieldDescription,
 } from '../fields/FieldDescriptionLabel/index.js';
+export { type FieldPlacementProps, soleInTab } from '../fields/soleInTab.js';
 export { ViewerTimeProvider, type ViewerTimeProviderProps } from '../fields/ViewerTime/index.js';
 export { FrogBotIcon } from '../graphics/FrogBotIcon.js';
 export { FrogBotLogo } from '../graphics/FrogBotLogo.js';
@@ -24,6 +25,7 @@ export { BoardView } from '../views/Board/index.js';
 export { CalendarView } from '../views/Calendar/index.js';
 export { AgentChatView, type AgentChatViewProps } from '../views/Chat/AgentChatView.js';
 export { ChatView } from '../views/Chat/index.js';
+export { resolveArtifactKinds } from '../views/Chat/resolveArtifactKinds.js';
 export { CollectionViewActions } from '../views/CollectionViewActions.js';
 export { CollectionViewShell } from '../views/CollectionViewShell.js';
 export { ConnectionsView } from '../views/Connections/index.js';

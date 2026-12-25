@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { text } from 'node:stream/consumers';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import type { AgentModelId, FrogBotInstance, FrogBotSanitizedConfig, Where } from 'frogbot';
+import type { AgentModelId, FrogBotSanitizedConfig, Where } from 'frogbot';
 import { buildConfig } from 'frogbot';
 import {
   type ChannelQuestionCall,
@@ -452,7 +452,7 @@ async function identity({
   req,
 }: {
   author: { userId: string };
-  req: { frogbot: FrogBotInstance };
+  req: { frogbot: FrogBot };
 }) {
   const email = people[author.userId];
 
@@ -494,7 +494,7 @@ const createPages = definePiece({
 describe.skipIf(!RUN_E2E)('Channel questions e2e — Slack threads over real HTTP', () => {
   let config: FrogBotSanitizedConfig;
   let dataDir: string;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let model: StubChatModel;
   let server: Awaited<ReturnType<typeof startPieceServer>>;
   let alice: User;

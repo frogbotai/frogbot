@@ -21,7 +21,7 @@ type DragCalendar = {
 };
 
 /**
- * One edge loop for a calendar grid (115, §9): it scrolls `scroller` near its top and bottom
+ * One edge loop for a calendar grid: it scrolls `scroller` near its top and bottom
  * during a create, resize or move, and pages the calendar while a moved chip rests at a side of
  * `area`. Returns the DndContext handlers for moves and the auto-scroll a day column uses.
  */

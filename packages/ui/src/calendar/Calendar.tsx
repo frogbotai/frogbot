@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 
+import { useNow } from '../hooks/use-now.js';
 import { CalendarHeader, type CalendarHeaderLabels } from './CalendarHeader.js';
 import {
   type CalendarEvent,
@@ -12,13 +13,12 @@ import {
   shownDays,
 } from './core/index.js';
 import { calendarTitle } from './core/locale.js';
+import { getCalendarPage } from './getCalendarPage.js';
 import { MonthGrid } from './MonthGrid.js';
 import { TimeGrid, type TimeGridProps } from './TimeGrid.js';
-import { useCalendar } from './useCalendar.js';
-import { useNow } from './useNow.js';
 import { useWidth } from './useWidth.js';
 
-/** Below this calendar width the header is one row with the modes in a menu (121 rule 6). */
+/** Below this calendar width the header is one row with the modes in a menu. */
 export const PHONE_CALENDAR_PX = 560;
 
 export type CalendarLabels = CalendarHeaderLabels & {
@@ -58,12 +58,12 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
   const own = useWidth<HTMLElement>();
   const width = props.width ?? own.width;
   const days = shownDays(props.mode, width);
-  const navigation = useCalendar({ ...props, days });
+  const page = getCalendarPage({ ...props, days });
   const now = useNow();
   const todayShown =
     now !== null &&
-    getRangeDays(navigation.range, days).some(
-      (day) => dayKey(day, navigation.range.timeZone) === dayKey(now, props.timeZone ?? 'UTC'),
+    getRangeDays(page.range, days).some(
+      (day) => dayKey(day, page.range.timeZone) === dayKey(now, props.timeZone ?? 'UTC'),
     );
 
   const phone = width !== undefined && width < PHONE_CALENDAR_PX;
@@ -86,7 +86,7 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
         actions={props.actions}
         compact={phone}
         date={props.date}
-        label={calendarTitle(props.mode, navigation.range, props.locale ?? 'en-US')}
+        label={calendarTitle(props.mode, page.range, props.locale ?? 'en-US')}
         labels={props.labels}
         mode={props.mode}
         modeLabels={{
@@ -94,8 +94,8 @@ export function Calendar<T extends CalendarEvent>(props: CalendarProps<T>) {
           ...(shownDays('week', width) === 3 ? { week: props.labels?.threeDays ?? '3 days' } : {}),
         }}
         modes={props.modes}
-        navigate={navigation.navigate}
-        setMode={navigation.setMode}
+        navigate={page.navigate}
+        setMode={props.onSetMode}
         timeZone={props.timeZone}
         todayShown={todayShown}
       />

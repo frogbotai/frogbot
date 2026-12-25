@@ -1,7 +1,8 @@
 import type { DocID, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
-import { chunks, type DriveRuntime, driveUser, relationId } from './runtime.js';
+import { relationId } from './entry.js';
+import { chunks, type DriveRuntime, driveUser } from './runtime.js';
 
 const VISIBLE_CONTEXT_KEY = 'driveVisibleFolders';
 

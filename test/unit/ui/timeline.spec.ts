@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getRangeWhere } from '../../../packages/ui/src/admin/views/Calendar/data.js';
+import { getRangeWhere } from '../../../packages/ui/src/admin/views/records/rangeWhere.js';
 import {
   centerTimelineDate,
   formatTimelineRange,
@@ -96,7 +96,7 @@ describe('timeline range', () => {
     ).toBe('14. Juni – 4. Juli 2026');
   });
 
-  it('a phone header gets the short label, without the year or a repeated month (314 rule 2)', () => {
+  it('a phone header gets the short label, without the year or a repeated month', () => {
     const week = getTimelineRange({ compact: true, date: '2026-09-06', mode: 'day' });
     const short = (range: ReturnType<typeof getTimelineRange>) =>
       formatTimelineRange(range, 'en-US', true).replace(/\s/g, ' ');
@@ -337,6 +337,14 @@ describe('timeline move and resize', () => {
     ).toMatchObject({ end: '2026-06-20T12:00:00.000Z', start: '2026-06-17T12:00:00.000Z' });
   });
 
+  it('puts a date-only value stored at midnight UTC back at noon when it moves', () => {
+    const item = { id: 'a', start: '2026-06-10T00:00:00.000Z' };
+
+    expect(moveTimelineItem(item, 1, LA, { start: true })).toMatchObject({
+      start: '2026-06-11T12:00:00.000Z',
+    });
+  });
+
   it('moves only the date a one-date record has', () => {
     expect(moveTimelineItem({ end: '2026-06-18T12:00:00.000Z', id: '1' }, 1, 'UTC')).toEqual({
       end: '2026-06-19T12:00:00.000Z',
@@ -455,23 +463,7 @@ describe('timeline resize edge cases', () => {
 describe('range query', () => {
   const range = { end: '2026-06-28T00:00:00.000Z', start: '2026-06-14T00:00:00.000Z' };
 
-  it('keeps the calendar query for records with a start', () => {
-    expect(getRangeWhere({ end: 'endsAt', range, start: 'startsAt' })).toEqual({
-      and: [
-        { startsAt: { less_than_equal: range.end } },
-        {
-          or: [
-            { endsAt: { greater_than_equal: range.start } },
-            {
-              and: [
-                { endsAt: { exists: false } },
-                { startsAt: { greater_than_equal: range.start } },
-              ],
-            },
-          ],
-        },
-      ],
-    });
+  it('loads starts inside the range when records have no end', () => {
     expect(getRangeWhere({ range, start: 'startsAt' })).toEqual({
       and: [
         { startsAt: { less_than_equal: range.end } },
@@ -480,8 +472,8 @@ describe('range query', () => {
     });
   });
 
-  it('adds end-only records inside the range for the timeline, in one flat or', () => {
-    expect(getRangeWhere({ end: 'endsAt', endOnly: true, range, start: 'startsAt' })).toEqual({
+  it('adds end-only records inside the range, in one flat or', () => {
+    expect(getRangeWhere({ end: 'endsAt', range, start: 'startsAt' })).toEqual({
       or: [
         {
           and: [

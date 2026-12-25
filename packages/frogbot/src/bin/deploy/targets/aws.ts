@@ -1,19 +1,23 @@
-import { buildArgs, sourceTag, splitVariables } from '../app.js';
-import { cloudIssues, cloudUsage, readCloudFlags, stringFlag } from '../cloud.js';
+import { buildArgs, parseTargetArgs, sourceTag, splitVariables } from '../app.js';
+import { cloudFlags, cloudIssues, cloudOptions, cloudUsage } from '../cloud.js';
 import { DeployError } from '../error.js';
 import { checkLogin, findTool } from '../preflight.js';
 import type { DeployContext, DeployTarget, PreflightIssue } from '../types.js';
 
 const options = {
+  ...cloudOptions,
   cluster: { type: 'string' },
   'execution-role': { type: 'string' },
   'infrastructure-role': { type: 'string' },
 } as const;
 
-const usage = '[--cluster <name>] [--execution-role <name>] [--infrastructure-role <name>]';
+const usage = cloudUsage(
+  '[--cluster <name>] [--execution-role <name>] [--infrastructure-role <name>]',
+);
 
 function flagsOf(context: DeployContext) {
-  const flags = readCloudFlags(context, { target: 'aws', usage, options });
+  const values = parseTargetArgs(context, { target: 'aws', usage, options });
+  const flags = cloudFlags(context, values);
 
   if (flags.minInstances === 0) {
     throw new DeployError(
@@ -24,18 +28,16 @@ function flagsOf(context: DeployContext) {
 
   return {
     ...flags,
-    cluster: stringFlag(flags.values, 'cluster') ?? 'default',
-    executionRole: stringFlag(flags.values, 'execution-role') ?? 'ecsTaskExecutionRole',
-    infrastructureRole:
-      stringFlag(flags.values, 'infrastructure-role') ?? 'ecsInfrastructureRoleForExpressServices',
+    cluster: values.cluster ?? 'default',
+    executionRole: values['execution-role'] ?? 'ecsTaskExecutionRole',
+    infrastructureRole: values['infrastructure-role'] ?? 'ecsInfrastructureRoleForExpressServices',
   };
 }
 
-async function readRegion(context: DeployContext): Promise<string | undefined> {
-  const flag =
-    flagsOf(context).region ?? context.io.env.AWS_REGION ?? context.io.env.AWS_DEFAULT_REGION;
+async function readRegion(context: DeployContext, region?: string): Promise<string | undefined> {
+  const named = region ?? context.io.env.AWS_REGION ?? context.io.env.AWS_DEFAULT_REGION;
 
-  if (flag) return flag;
+  if (named) return named;
 
   const { code, stdout } = await context.io.exec('aws', ['configure', 'get', 'region']);
 
@@ -99,9 +101,9 @@ async function storeSecrets(
 /** `frogbot deploy aws`: built locally, pushed to ECR, keys in Secrets Manager, one ECS Express Mode task. */
 export const awsTarget: DeployTarget = {
   describe: 'Deploy to your AWS (ECS Express Mode on Fargate) with your aws login',
-  usage: cloudUsage(usage),
+  usage,
   preflight: async (context) => {
-    const { executionRole, infrastructureRole } = flagsOf(context);
+    const { region, executionRole, infrastructureRole } = flagsOf(context);
     const issues: PreflightIssue[] = cloudIssues(context, '@frogbotai/storage-s3');
 
     const docker = await findTool(
@@ -129,7 +131,7 @@ export const awsTarget: DeployTarget = {
 
     if (login) return [login, ...issues];
 
-    if (!(await readRegion(context))) {
+    if (!(await readRegion(context, region))) {
       issues.unshift({
         code: 'NO_REGION',
         message: 'No AWS region.',
@@ -152,8 +154,9 @@ export const awsTarget: DeployTarget = {
     return issues;
   },
   run: async (context) => {
-    const { service, cluster, executionRole, infrastructureRole } = flagsOf(context);
-    const region = (await readRegion(context)) ?? '';
+    const flags = flagsOf(context);
+    const { service, cluster, executionRole, infrastructureRole } = flags;
+    const region = (await readRegion(context, flags.region)) ?? '';
     const account = await readAccount(context);
     const registry = `${account}.dkr.ecr.${region}.amazonaws.com`;
     const image = `${registry}/${service}:${sourceTag(context.root)}`;

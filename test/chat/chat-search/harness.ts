@@ -3,7 +3,7 @@ import { rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import type { PostgresAdapter } from '@frogbotai/db-postgres';
-import type { AgentConfig, FrogBotConfig, FrogBotInstance, Tool } from 'frogbot';
+import type { AgentConfig, FrogBotConfig, Tool } from 'frogbot';
 import { FrogBot, resetFrogBotCache } from 'frogbot/test';
 
 import { buildTestConfig } from '../../__helpers/shared/buildTestConfig.js';
@@ -42,7 +42,7 @@ async function databaseAdapter(name: string, sqlitePath: string): Promise<FrogBo
 export function createChatSearchHarness() {
   const name = `chat_search_${randomUUID().replaceAll('-', '')}`;
   const sqlitePath = fileURLToPath(new URL(`./${name}.db`, import.meta.url));
-  let frogbot: FrogBotInstance | undefined;
+  let frogbot: FrogBot | undefined;
   let booted = false;
 
   async function boot({
@@ -53,7 +53,7 @@ export function createChatSearchHarness() {
     chatSearch: AgentConfig['chatSearch'];
     tools?: Tool[];
     agents?: AgentConfig[];
-  }): Promise<FrogBotInstance> {
+  }): Promise<FrogBot> {
     await frogbot?.destroy();
 
     const config = await buildTestConfig({

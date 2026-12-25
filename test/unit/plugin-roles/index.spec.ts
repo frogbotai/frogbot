@@ -258,7 +258,10 @@ describe('plugin order', () => {
     const result = await built([
       rolesPlugin({ roles: ['admin'] }),
       auditLogPlugin({ overrides: { access: { read: allow('admin') } } }),
-      aiCapturePlugin({ storage: {} as CaptureStorage, access: allow('admin') }),
+      aiCapturePlugin({
+        storage: {} as CaptureStorage,
+        overrides: { access: { read: allow('admin') } },
+      }),
     ]);
 
     expect(binding(result, 'ai-captures')).toBeDefined();
@@ -268,7 +271,10 @@ describe('plugin order', () => {
   it('runs audit-log after plugins that add collections, wherever it is listed', async () => {
     const result = await built([
       auditLogPlugin(),
-      aiCapturePlugin({ storage: {} as CaptureStorage, access: allow('admin') }),
+      aiCapturePlugin({
+        storage: {} as CaptureStorage,
+        overrides: { access: { read: allow('admin') } },
+      }),
       rolesPlugin({ roles: ['admin'] }),
     ]);
 

@@ -1,18 +1,17 @@
 import { downloadBlob } from '@frogbotai/ui';
 
-import { scopeDeckCss } from './css-scope.js';
 import { escapeAttr } from './html-entities.js';
-import { hydrateSlideHtmlString } from './hydrate.js';
-import { sanitizeSlideHtml } from './sanitizer.js';
 import {
   extractSlideTitle,
   extractSpeakerNotes,
+  GOOGLE_FONTS_PREFIX,
   isSlideSkipped,
   resolveSlideTransition,
   slideDimensions,
   type SlideRecord,
   type SlidesDeck,
 } from './schema.js';
+import { renderSlides, slideCss } from './slide-host.js';
 
 export type ExportFontMode = 'current' | 'basic';
 
@@ -73,11 +72,9 @@ export function selectExportSlides(deck: SlidesDeck, slideRange?: string): Slide
 }
 
 function googleFontLinksHtml(deck: SlidesDeck): string {
-  if (!deck.faces) return '';
-
-  return Object.values(deck.faces)
-    .filter((face) => face.href && face.href.startsWith('https://fonts.googleapis.com/css2?'))
-    .map((face) => `<link rel="stylesheet" href="${escapeAttr(face.href!)}">`)
+  return Object.values(deck.faces ?? {})
+    .flatMap(({ href }) => (href?.startsWith(GOOGLE_FONTS_PREFIX) ? [href] : []))
+    .map((href) => `<link rel="stylesheet" href="${escapeAttr(href)}">`)
     .join('\n  ');
 }
 
@@ -89,29 +86,21 @@ function googleFontLinksHtml(deck: SlidesDeck): string {
 export function buildStandaloneHtml(
   deck: SlidesDeck,
   options: ExportOptions = {},
-): {
-  html: string;
-  slideCount: number;
-  warnings: string[];
-} {
+): { html: string; slideCount: number } {
   const slides = selectExportSlides(deck, options.slideRange);
   const { width, height } = slideDimensions(deck.size);
   const title = options.title ?? deck.title ?? 'Presentation';
-  const warnings: string[] = [];
+  const markup = renderSlides(deck, slides);
 
   const slideMarkup = slides
     .map((slide, idx) => {
-      const sanitized = sanitizeSlideHtml(slide.html, slide.id);
-      const hydrated = hydrateSlideHtmlString(sanitized.html, `exp-${idx}`);
       const notes = options.includeNotes === false ? '' : extractSpeakerNotes(slide);
       const heading = extractSlideTitle(slide, idx);
       const transition = resolveSlideTransition(slide);
 
-      return `<div class="deck-slide" data-index="${idx}" data-slide-id="${escapeAttr(slide.id)}" data-title="${escapeAttr(heading)}" data-transition="${escapeAttr(transition)}" data-speaker-notes="${escapeAttr(notes)}">${hydrated}</div>`;
+      return `<div class="deck-slide" data-index="${idx}" data-slide-id="${escapeAttr(slide.id)}" data-title="${escapeAttr(heading)}" data-transition="${escapeAttr(transition)}" data-speaker-notes="${escapeAttr(notes)}">${markup[idx]}</div>`;
     })
     .join('\n');
-
-  const scopedCss = scopeDeckCss(deck.css, '.deck-slide');
 
   const html = `<!doctype html>
 <html lang="en">
@@ -127,8 +116,6 @@ export function buildStandaloneHtml(
     .stage { position: relative; width: ${width}px; height: ${height}px; transform-origin: center center; overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,.45); }
     .deck-slide { position: absolute; inset: 0; width: ${width}px; height: ${height}px; opacity: 0; pointer-events: none; transition: opacity 320ms cubic-bezier(0.33,0.01,0.2,1), transform 420ms cubic-bezier(0.33,0.01,0.2,1); }
     .deck-slide.active { opacity: 1; pointer-events: auto; }
-    .deck-slide > section { position: relative; width: ${width}px; height: ${height}px; overflow: hidden; }
-    .deck-slide > section > aside { display: none; }
     .deck-slide .fragment { opacity: 0; transform: translateY(18px); transition: opacity 260ms ease, transform 260ms ease; }
     .deck-slide .fragment.visible { opacity: 1; transform: none; }
     .blank-overlay { position: fixed; inset: 0; z-index: 40; display: none; }
@@ -147,7 +134,7 @@ export function buildStandaloneHtml(
       .deck-slide { position: relative; opacity: 1 !important; pointer-events: auto; break-after: page; page-break-after: always; }
       .deck-slide .fragment { opacity: 1 !important; transform: none !important; }
     }
-    ${scopedCss}
+    ${slideCss(deck, '.deck-slide')}
   </style>
 </head>
 <body>
@@ -178,7 +165,8 @@ export function buildStandaloneHtml(
         stage.style.transform = 'scale(' + s + ')';
       }
       function fragmentsOf(el) {
-        return Array.from(el.querySelectorAll('.fragment'));
+        const order = f => Number(f.dataset.fragmentIndex ?? Number.MAX_SAFE_INTEGER);
+        return Array.from(el.querySelectorAll('.fragment')).sort((a, b) => order(a) - order(b));
       }
       function updateNotes() {
         if (!notesWin || notesWin.closed) return;
@@ -266,17 +254,17 @@ export function buildStandaloneHtml(
 </body>
 </html>`;
 
-  return { html, slideCount: slides.length, warnings };
+  return { html, slideCount: slides.length };
 }
 
 /** Downloads the deck as a single interactive `.html` presentation file. */
 export function exportDeckToHtml(deck: SlidesDeck, options: ExportOptions = {}): ExportResult {
-  const { html, slideCount, warnings } = buildStandaloneHtml(deck, options);
+  const { html, slideCount } = buildStandaloneHtml(deck, options);
   const filename = safeFileName(options.title ?? deck.title, 'html');
 
   downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), filename);
 
-  return { filename, slideCount, warnings };
+  return { filename, slideCount, warnings: [] };
 }
 
 /** Opens a print-ready 16:9 / 4:3 window with `@page` sizing for Save as PDF. */
@@ -284,22 +272,19 @@ export function exportDeckToPdf(deck: SlidesDeck, options: ExportOptions = {}): 
   const slides = selectExportSlides(deck, options.slideRange);
   const { width, height } = slideDimensions(deck.size);
   const title = options.title ?? deck.title ?? 'Presentation';
-  const warnings: string[] = [];
+  const markup = renderSlides(deck, slides);
 
   const pages = slides
     .map((slide, idx) => {
-      const sanitized = sanitizeSlideHtml(slide.html, slide.id);
-      const hydrated = hydrateSlideHtmlString(sanitized.html, `pdf-${idx}`);
       const notesText = options.includeNotes ? extractSpeakerNotes(slide) : '';
       const notes = notesText
         ? `<div class="pdf-notes"><h3>Speaker notes</h3><p>${escapeAttr(notesText)}</p></div>`
         : '';
 
-      return `<div class="pdf-slide">${hydrated}</div>${notes}`;
+      return `<div class="pdf-slide">${markup[idx]}</div>${notes}`;
     })
     .join('\n');
 
-  const scopedCss = scopeDeckCss(deck.css, '.pdf-slide');
   const win = window.open('', '_blank', 'width=1024,height=720');
 
   if (!win) {
@@ -317,13 +302,11 @@ export function exportDeckToPdf(deck: SlidesDeck, options: ExportOptions = {}): 
     html, body { margin: 0; padding: 0; background: #fff; }
     @page { size: ${width}px ${height}px; margin: 0; }
     .pdf-slide { width: ${width}px; height: ${height}px; overflow: hidden; position: relative; break-after: page; page-break-after: always; }
-    .pdf-slide > section { position: relative; width: ${width}px; height: ${height}px; overflow: hidden; }
-    .pdf-slide > section > aside { display: none; }
     .pdf-slide .fragment { opacity: 1 !important; transform: none !important; }
     .pdf-notes { width: ${width}px; min-height: ${height}px; padding: 96px 128px; font: 28px/1.6 system-ui, sans-serif; color: #1a1f2e; break-after: page; page-break-after: always; }
     .pdf-notes h3 { margin: 0 0 24px; font-size: 32px; color: #525b6c; }
     .pdf-notes p { white-space: pre-wrap; margin: 0; }
-    ${scopedCss}
+    ${slideCss(deck, '.pdf-slide')}
   </style>
 </head>
 <body>
@@ -338,7 +321,7 @@ export function exportDeckToPdf(deck: SlidesDeck, options: ExportOptions = {}): 
 
   win.document.close();
 
-  return { filename: safeFileName(title, 'pdf'), slideCount: slides.length, warnings };
+  return { filename: safeFileName(title, 'pdf'), slideCount: slides.length, warnings: [] };
 }
 
 /** Serializes slide content as well-formed SVG with an XHTML canvas for image export. */
@@ -350,17 +333,17 @@ export function buildSlideSvg(deck: SlidesDeck, slideIndex: number): string {
     throw new Error('Select a visible slide to save as an image.');
   }
 
-  const sanitized = sanitizeSlideHtml(slide.html, slide.id);
-  const hydrated = hydrateSlideHtmlString(sanitized.html, `png-${slideIndex}`);
-  const scopedCss = scopeDeckCss(deck.css, '.png-root');
   const doc = document.implementation.createHTMLDocument();
   const frame = doc.createElement('div');
   const style = doc.createElement('style');
 
   frame.className = 'png-root';
   frame.style.cssText = `width:${width}px;height:${height}px;overflow:hidden;position:relative`;
-  frame.innerHTML = hydrated;
-  style.textContent = `*,*::before,*::after{box-sizing:border-box}.png-root>section{position:relative;width:${width}px;height:${height}px;overflow:hidden}.png-root>section>aside{display:none}${scopedCss}`;
+  frame.innerHTML = renderSlides(deck, [slide])[0];
+
+  style.textContent = `*, *::before, *::after { box-sizing: border-box; }
+    ${slideCss(deck, '.png-root')}`;
+
   frame.prepend(style);
 
   const xhtml = new XMLSerializer().serializeToString(frame);
@@ -375,7 +358,6 @@ export async function exportSlideToPng(
   title?: string | null,
 ): Promise<ExportResult> {
   const { width, height } = slideDimensions(deck.size);
-  const warnings: string[] = [];
   const svgMarkup = buildSlideSvg(deck, slideIndex);
 
   try {
@@ -412,10 +394,8 @@ export async function exportSlideToPng(
 
     downloadBlob(pngBlob, filename);
 
-    return { filename, slideCount: 1, warnings };
+    return { filename, slideCount: 1, warnings: [] };
   } catch {
-    warnings.push('This browser could not create a PNG. Saved an SVG instead.');
-
     const filename = safeFileName(
       `${title ?? deck.title ?? 'slide'}-slide-${slideIndex + 1}`,
       'svg',
@@ -423,8 +403,10 @@ export async function exportSlideToPng(
 
     downloadBlob(new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' }), filename);
 
-    return { filename, slideCount: 1, warnings };
+    return {
+      filename,
+      slideCount: 1,
+      warnings: ['This browser could not create a PNG. Saved an SVG instead.'],
+    };
   }
 }
-
-export { exportDeckToPptx } from './export-pptx.js';

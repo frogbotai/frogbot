@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  jobsRunUsage,
-  parseJobsRunOptions,
-} from '../../../../packages/frogbot/src/bin/jobsRunOptions.js';
+import { commandHelp } from '../../../../packages/frogbot/src/bin/help.js';
+import { parseJobsRunOptions } from '../../../../packages/frogbot/src/bin/jobsRunOptions.js';
 
 describe('jobs:run options', () => {
   it('defaults to ten jobs from the default queue every minute without scheduling', () => {
@@ -13,11 +11,10 @@ describe('jobs:run options', () => {
       queue: 'default',
       allQueues: false,
       handleSchedules: false,
-      help: false,
     });
 
-    expect(jobsRunUsage).toContain('every minute');
-    expect(jobsRunUsage).toContain('default: 10; 0 runs no jobs');
+    expect(commandHelp('jobs:run')).toContain('every minute');
+    expect(commandHelp('jobs:run')).toContain('default: 10; 0 runs no jobs');
   });
 
   it('parses separate and equals values and scheduler-only mode', () => {
@@ -34,7 +31,6 @@ describe('jobs:run options', () => {
       limit: 0,
       allQueues: true,
       handleSchedules: true,
-      help: false,
     });
 
     expect(parseJobsRunOptions(['--queue=mail=priority', '--limit=6']).queue).toBe('mail=priority');
@@ -44,21 +40,23 @@ describe('jobs:run options', () => {
     );
   });
 
-  it.each(['--help', '-h'])('recognizes %s', (flag) => {
-    expect(parseJobsRunOptions([flag]).help).toBe(true);
-  });
-
   it.each(['-1', '1.5', 'NaN', 'Infinity', '1e2', '0x10', '+1', ' 1 ', '9007199254740992'])(
     'rejects invalid limit %s',
     (value) => {
-      expect(() => parseJobsRunOptions(['--limit', value])).toThrow('nonnegative safe integer');
+      expect(() => parseJobsRunOptions([`--limit=${value}`])).toThrow('nonnegative safe integer');
     },
   );
 
-  it.each(['--cron', '--limit', '--queue'])('rejects missing and empty %s values', (flag) => {
-    for (const args of [[flag], [`${flag}=`], [flag, ' '], [flag, '--handle-schedules']]) {
-      expect(() => parseJobsRunOptions(args)).toThrow('requires a value');
-    }
+  it.each([
+    ['--cron', 'Invalid --cron expression'],
+    ['--limit', 'nonnegative safe integer'],
+    ['--queue', '--queue requires a value'],
+  ])('rejects missing and empty %s values', (flag, empty) => {
+    expect(() => parseJobsRunOptions([flag])).toThrow('argument missing');
+    expect(() => parseJobsRunOptions([flag, '--handle-schedules'])).toThrow('ambiguous');
+    expect(() => parseJobsRunOptions([flag, '-1'])).toThrow('ambiguous');
+    expect(() => parseJobsRunOptions([`${flag}=`])).toThrow(empty);
+    expect(() => parseJobsRunOptions([flag, ' '])).toThrow(empty);
   });
 
   it.each([
@@ -71,20 +69,23 @@ describe('jobs:run options', () => {
   it.each([
     ['--limit', '1', '--limit=2'],
     ['--all-queues', '--all-queues'],
-    ['--help', '-h'],
   ])('rejects duplicate options %j', (...args) => {
     expect(() => parseJobsRunOptions(args)).toThrow('Duplicate option');
   });
 
-  it.each(['--all-queues=false', '--handle-schedules=true', '--help=yes'])(
+  it.each(['--all-queues=false', '--handle-schedules=true'])(
     'rejects a boolean value for %s',
     (arg) => {
-      expect(() => parseJobsRunOptions([arg])).toThrow('does not accept a value');
+      expect(() => parseJobsRunOptions([arg])).toThrow('does not take an argument');
     },
   );
 
-  it.each(['--unknown', 'mail', '--', '-q'])('rejects unknown argument %s', (arg) => {
-    expect(() => parseJobsRunOptions([arg])).toThrow('Unknown option');
+  it.each([
+    ['--unknown', 'Unknown option'],
+    ['-q', 'Unknown option'],
+    ['mail', 'Unexpected argument'],
+  ])('rejects unknown argument %s', (arg, message) => {
+    expect(() => parseJobsRunOptions([arg])).toThrow(message);
   });
 
   it.each(['invalid', '* * *', '60 * * * * *', '2026-10-01T00:00:00Z'])(

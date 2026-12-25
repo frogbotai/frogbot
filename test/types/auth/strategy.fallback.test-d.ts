@@ -4,13 +4,13 @@ import type {
   AuthStrategyFunction,
   AuthStrategyFunctionArgs,
   AuthStrategyResult,
-  FrogBotInstance,
+  FrogBot,
   FrogBotRequest,
   TypedUser,
 } from 'frogbot';
 import { expectTypeOf } from 'vitest';
 
-expectTypeOf<AuthStrategyFunctionArgs['frogbot']>().toEqualTypeOf<FrogBotInstance>();
+expectTypeOf<AuthStrategyFunctionArgs['frogbot']>().toEqualTypeOf<FrogBot>();
 expectTypeOf<AuthStrategyFunctionArgs['req']>().toEqualTypeOf<FrogBotRequest | undefined>();
 expectTypeOf<Extract<'payload', keyof AuthStrategyFunctionArgs>>().toEqualTypeOf<never>();
 
@@ -31,6 +31,6 @@ export const strategy: AuthStrategy = {
   authenticate: () => ({ user: { id: 1, email: null, collection: 'users' } }),
 };
 
-export function authenticateWithoutRequest(frogbot: FrogBotInstance) {
+export function authenticateWithoutRequest(frogbot: FrogBot) {
   return strategy.authenticate({ frogbot, headers: new Headers() });
 }

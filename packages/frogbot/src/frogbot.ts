@@ -38,7 +38,8 @@ import type {
   StreamTranscribeOpts,
   TranscribeOpts,
 } from './ai/types.js';
-import { coordinatesSessions, withAuthOperation } from './auth/operation.js';
+import { withAuthOperation } from './auth/operation.js';
+import { isSignInCollection } from './auth/signIn/isSignInCollection.js';
 import type {
   AuthArgs,
   AuthResult,
@@ -99,6 +100,7 @@ import { writeGeneratedTypes } from './typegen/index.js';
 import type { CollectionSlug, TypedCollection } from './types/generated.js';
 import type { FrogBotRequest } from './types/request.js';
 import { warnMovedStaticDirs } from './uploads/missingFile.js';
+import { isRecord } from './utilities/isRecord.js';
 import type {
   CountVersionsArgs,
   FindVersionByIDArgs,
@@ -146,10 +148,6 @@ type FrogBotState = {
 };
 
 const states = new WeakMap<FrogBot, FrogBotState>();
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function state(frogbot: FrogBot): FrogBotState {
   const current = states.get(frogbot);
@@ -343,7 +341,7 @@ export class FrogBot {
   }
 
   async login<T extends CollectionSlug>(args: LoginArgs<T>): Promise<LoginResult<T>> {
-    if (!coordinatesSessions(state(this).payload.collections[args.collection]?.config)) {
+    if (!isSignInCollection(state(this).payload.collections[args.collection]?.config)) {
       return state(this).local.login(args);
     }
 
@@ -364,7 +362,7 @@ export class FrogBot {
   async resetPassword<T extends CollectionSlug>(
     args: ResetPasswordArgs<T>,
   ): Promise<ResetPasswordResult> {
-    if (!coordinatesSessions(state(this).payload.collections[args.collection]?.config)) {
+    if (!isSignInCollection(state(this).payload.collections[args.collection]?.config)) {
       return state(this).local.resetPassword(args);
     }
 

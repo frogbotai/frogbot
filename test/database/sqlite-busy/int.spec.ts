@@ -9,7 +9,7 @@ import {
   sqliteAdapter,
   type SQLiteAdapterArgs,
 } from '@frogbotai/db-sqlite';
-import type { CollectionConfig, FrogBotInstance } from 'frogbot';
+import type { CollectionConfig } from 'frogbot';
 import { FrogBot, getFrogBotPayload, resetFrogBotCache } from 'frogbot/test';
 import Database from 'libsql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -30,7 +30,7 @@ const isSQLite = getCurrentDatabaseAdapter() === 'sqlite';
 const lockTimeoutMessage =
   /waited \d+ ms for the write lock.*ran without `req` while a transaction was open.*long transaction held the lock/s;
 
-type Request = Awaited<ReturnType<FrogBotInstance['createRequest']>>;
+type Request = Awaited<ReturnType<FrogBot['createRequest']>>;
 
 function isBusy(error: unknown): boolean {
   for (let cause = error; cause instanceof Error; cause = cause.cause) {
@@ -60,7 +60,7 @@ async function boot({
   collections = [],
   url = `file:${databasePath}`,
   defaultWal = false,
-}: BootOptions = {}): Promise<FrogBotInstance> {
+}: BootOptions = {}): Promise<FrogBot> {
   const config = await buildTestConfig({
     db: sqliteAdapter({
       client: { url },
@@ -106,7 +106,7 @@ function insert(title: string) {
 }
 
 function useFrogBot(options: BootOptions) {
-  const app = { frogbot: undefined as unknown as FrogBotInstance };
+  const app = { frogbot: undefined as unknown as FrogBot };
 
   beforeEach(async () => {
     await removeDatabase();
@@ -1153,7 +1153,7 @@ describe.skipIf(!isSQLite)('SQLite failed commits beside other commits (tester r
 });
 
 describe.skipIf(!isSQLite)('SQLite WAL default (tester round 2)', () => {
-  let frogbot: FrogBotInstance | undefined;
+  let frogbot: FrogBot | undefined;
 
   beforeEach(removeDatabase);
 
@@ -1498,7 +1498,7 @@ describe.skipIf(!isSQLite)(
   },
 );
 
-let hookFrogBot: FrogBotInstance | undefined;
+let hookFrogBot: FrogBot | undefined;
 const credentials = { email: 'round2@example.com', password: 'test-password' };
 
 describe.skipIf(!isSQLite)(

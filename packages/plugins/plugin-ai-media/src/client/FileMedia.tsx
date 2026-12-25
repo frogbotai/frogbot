@@ -24,7 +24,7 @@ export function FileMedia({
     return <span className="fb-media-card__missing">Unavailable</span>;
   }
 
-  if (!loaded.url) return <span aria-hidden className={`${className} fb-media-gallery__loading`} />;
+  if (!loaded.url) return <span aria-hidden data-loading className={className} />;
 
   const src =
     attempt === 0

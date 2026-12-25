@@ -99,4 +99,4 @@ Nothing is rolled up before rows are deleted. Reports for ranges older than the 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `access` | `Access` | Authenticated users | Access function gating the report endpoint. Return `false` to forbid the request or a `Where` to restrict the rows it reads. |
-| `retention` | `false \| { days: number; cron?: string }` | `false` | Schedules deletion of usage rows older than `days` on the `frogbot` queue. `days` must be a positive integer. |
+| `retention` | `false \| { days: number; cron?: string }` | `false` | Schedules deletion of usage rows older than `days` on the `frogbot` queue. `days` must be a whole number from 1 to 36,500. |

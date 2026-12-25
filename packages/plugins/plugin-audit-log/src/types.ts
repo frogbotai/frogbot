@@ -1,4 +1,5 @@
-import type { CollectionConfig, Field, FrogBotRequest } from 'frogbot';
+import type { CollectionOverrides, FrogBotRequest } from 'frogbot';
+import type { Retention } from 'frogbot/jobs';
 
 import type { AuditChanges } from './diff.js';
 
@@ -43,19 +44,14 @@ export type AuditEntryFn = (
   args: AuditEntryArgs,
 ) => AuditEntry | false | Promise<AuditEntry | false>;
 
-/** Overrides for the audit collection, in Payload's collection-override shape. */
-export type AuditCollectionOverrides = Partial<Omit<CollectionConfig, 'fields'>> & {
-  fields?: (args: { defaultFields: Field[] }) => Field[];
-};
-
 export type AuditLogPluginOptions = {
   collections?: AuditCollectionSelection;
   operations?: AuditOperation[];
-  overrides?: AuditCollectionOverrides;
+  overrides?: CollectionOverrides;
   entry?: AuditEntryFn;
   ipAddress?: boolean;
   trustProxy?: boolean;
-  retention?: false | { days: number; cron?: string };
+  retention?: false | Retention;
   snapshot?: AuditSnapshot;
 };
 
@@ -64,7 +60,6 @@ export type AuditHookOptions = {
   collectionSlug: string;
   entry: AuditEntryFn | undefined;
   blocks: readonly unknown[];
-  fields: readonly unknown[];
   ipAddress: boolean;
   operations: ReadonlySet<AuditOperation>;
   snapshot: AuditSnapshot;

@@ -1,4 +1,4 @@
-/** The band column's default, narrowest and widest widths, in px (312). */
+/** The band column's default, narrowest and widest widths, in px. */
 export const BAND_WIDTH = { default: 200, max: 480, min: 160 } as const;
 
 /** A band column width clamped to 160–480px. */

@@ -5,7 +5,6 @@ vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
     config: { admin: { custom: { frogbot: { dateFormatSet: false, weekStartsOn: 1 } } } },
   }),
-  useField: () => ({ setValue: vi.fn(), value: null }),
   useTranslation: () => ({ i18n: { language: 'en-US' } }),
 }));
 
@@ -20,9 +19,10 @@ it('opens the list cell date menu on admin.weekStartsOn', () => {
     <DateMenu
       cell={cell}
       field={{ name: 'dueDate', type: 'date' }}
+      onChange={() => undefined}
       onPick={() => undefined}
-      path="dueDate"
       settling={false}
+      value={null}
     />,
   );
 

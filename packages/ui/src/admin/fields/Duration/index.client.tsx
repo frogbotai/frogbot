@@ -15,7 +15,7 @@ import type {
 import { useCallback } from 'react';
 
 import { Input } from '../../../components/input.js';
-import { getFieldKind, isEmptyKindValue, isKindReadOnly } from '../kind.js';
+import { getFieldKind, isEmptyValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 import { useParsedInput } from '../KindFieldLayout/useParsedInput.js';
 import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
@@ -29,7 +29,7 @@ function getDurationFormat(field: ClientField): DurationFormat | undefined {
 }
 
 function readOnlyDuration({ format, value }: { format?: DurationFormat; value: unknown }): string {
-  if (isEmptyKindValue(value)) return '';
+  if (isEmptyValue(value)) return '';
 
   return Number.isSafeInteger(value) ? formatDuration({ format, value }) : String(value);
 }
@@ -37,7 +37,7 @@ function readOnlyDuration({ format, value }: { format?: DurationFormat; value: u
 export function DurationCell(props: DefaultCellComponentProps) {
   const { cellData, field } = props;
 
-  if (isEmptyKindValue(cellData)) return null;
+  if (isEmptyValue(cellData)) return null;
 
   if (!Number.isSafeInteger(cellData)) return <DefaultCell {...props} />;
 
