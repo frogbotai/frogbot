@@ -1,8 +1,8 @@
 'use client';
 
 import { format } from 'date-fns';
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { useState } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
 import { useNow } from '../hooks/use-now.js';
@@ -18,13 +18,7 @@ import {
   zoneLabel,
 } from './core/index.js';
 import { allDayHeight, layoutWeekRow, packRows } from './core/layout/allDay.js';
-import {
-  hourPx,
-  initialScrollTop,
-  isNearNow,
-  stepZoom,
-  type WorkHours,
-} from './core/layout/scroll.js';
+import { isNearNow, type WorkHours } from './core/layout/scroll.js';
 import { formatEventTime, hourCycleFor, plainSpaces } from './core/locale.js';
 import { DayColumn } from './DayColumn.js';
 import type { CalendarEventLayout } from './EventChip.js';
@@ -40,6 +34,7 @@ import {
 } from './useCalendar.js';
 import { useGridEdges } from './useGridEdges.js';
 import { useSize } from './useSize.js';
+import { useTimeGridScroll } from './useTimeGridScroll.js';
 
 export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   /** Whether the all-day row shows every row instead of its cap; saved per user by the admin. */
@@ -77,7 +72,6 @@ const NARROW_CALENDAR_PX = 600;
 const NARROW_GUTTER_PX = 480;
 const NARROW_DAY_NAME_PX = 72;
 const DEFAULT_COLUMN_PX = 200;
-const MAX_SCROLL_TRIES = 30;
 
 function hourLabel(hour: number, locale: string) {
   return hourCycleFor(locale) === 'h12'
@@ -107,20 +101,6 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
 
   const columns = useSize('width', DEFAULT_COLUMN_PX * dayCount);
   const columnPx = columns.size / dayCount;
-  const scroll = useSize('height', 0);
-  const edges = useGridEdges({ area: columns.ref, calendar, scroller: scroll.ref });
-  const bars = useBarResize<T>({
-    dateOnly: props.dateOnly,
-    endDateOnly: props.endDateOnly,
-    locale,
-    onCommit: calendar.handlers.resizeBar,
-    onPreview: calendar.preview,
-    timeZone: calendar.range.timeZone,
-  });
-
-  const [ownZoom, setOwnZoom] = useState(0);
-  const zoom = props.zoom ?? ownZoom;
-  const hour = hourPx({ availableHeight: scroll.size, hourHeight: props.hourHeight, zoom });
   const now = useNow();
   const isPast = (event: T) =>
     hasEnded(event, now, { dateOnly: props.dateOnly, timeZone: displayZone });
@@ -152,123 +132,41 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   });
 
   const allDayPx = allDayHeight(allDayLayout.rows, { cap, expanded });
-  const topMinute = useRef<number | null>(null);
-  const shownHour = useRef(hour);
-  const opening = `${calendar.range.start}|${props.mode}`;
-  const fetching = Boolean(props.loading || props.refreshing);
-  const firstLoad = useRef<{ key: string; settled: boolean } | null>(null);
-  const allDayRow = useRef<HTMLDivElement>(null);
-  const drawnAllDayPx = useRef<number | null>(null);
+  const openingMinutes = () => {
+    const current = Date.now();
+    const starts = timed
+      .filter(({ startsBeforeCell }) => !startsBeforeCell)
+      .map(({ start }) => wallMinutes(Date.parse(start), calendar.range.timeZone));
 
-  useLayoutEffect(() => {
-    const drawn = allDayRow.current?.getBoundingClientRect().height ?? 0;
-    const change = drawnAllDayPx.current === null ? 0 : drawn - drawnAllDayPx.current;
-    const node = scroll.ref.current;
-
-    drawnAllDayPx.current = drawn;
-
-    if (change && node && calendar.activeId === null) node.scrollTop += change;
-  }, [allDayPx, calendar.activeId, scroll.ref]);
-
-  const openScroll = () => {
-    if (calendar.activeId !== null) return;
-    let tries = 0;
-    let frame = 0;
-
-    const open = () => {
-      const node = scroll.ref.current;
-
-      if (!node) return;
-
-      if (node.clientHeight === 0 && tries++ < MAX_SCROLL_TRIES) {
-        frame = requestAnimationFrame(open);
-
-        return;
-      }
-
-      const current = Date.now();
-      const zoneToday = dayKey(current, displayZone);
-      const starts = timed
-        .filter(({ startsBeforeCell }) => !startsBeforeCell)
-        .map(({ start }) => wallMinutes(Date.parse(start), calendar.range.timeZone));
-
-      const px = hourPx({
-        availableHeight: node.clientHeight,
-        hourHeight: props.hourHeight,
-        zoom,
-      });
-
-      const target = initialScrollTop({
-        firstEventMinutes: starts.length ? Math.min(...starts) : undefined,
-        hourPx: px,
-        nowMinutes: keys.includes(zoneToday) ? wallMinutes(current, displayZone) : null,
-        visibleHeight: node.clientHeight,
-        workStart: props.workHours?.start,
-      });
-
-      node.scrollTop = target;
-      topMinute.current = (target / px) * 60;
+    return {
+      firstEventMinutes: starts.length ? Math.min(...starts) : undefined,
+      nowMinutes: keys.includes(dayKey(current, displayZone))
+        ? wallMinutes(current, displayZone)
+        : null,
     };
-
-    open();
-
-    return () => cancelAnimationFrame(frame);
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- reopens only when the date or mode changes, never after a save or a drag
-  useLayoutEffect(openScroll, [opening]);
+  const { allDayRow, hour, onKeyDown, onScroll, scroll } = useTimeGridScroll({
+    allDayPx,
+    dragging: calendar.activeId !== null,
+    fetching: Boolean(props.loading || props.refreshing),
+    hourHeight: props.hourHeight,
+    onZoomChange: props.onZoomChange,
+    opening: `${calendar.range.start}|${props.mode}`,
+    openingMinutes,
+    workStart: props.workHours?.start,
+    zoom: props.zoom,
+  });
 
-  useLayoutEffect(() => {
-    const seen = firstLoad.current?.key === opening ? firstLoad.current : null;
-
-    if (seen?.settled) return;
-
-    if (fetching) {
-      firstLoad.current = { key: opening, settled: false };
-
-      return;
-    }
-
-    if (!seen) return;
-
-    firstLoad.current = { key: opening, settled: true };
-
-    return openScroll();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reopens once, when a range's first load ends
-  }, [fetching, opening]);
-
-  useLayoutEffect(() => {
-    const node = scroll.ref.current;
-
-    if (node && topMinute.current !== null && shownHour.current !== hour) {
-      node.scrollTop = (topMinute.current / 60) * hour;
-    }
-
-    shownHour.current = hour;
-  }, [hour, scroll.ref]);
-
-  const zoomBy = (direction: -1 | 0 | 1) => {
-    const next = stepZoom(zoom, direction, {
-      availableHeight: scroll.size,
-      hourHeight: props.hourHeight,
-    });
-
-    if (next === zoom) return;
-
-    setOwnZoom(next);
-    props.onZoomChange?.(next);
-  };
-
-  const onKeyDown = (keyboard: KeyboardEvent) => {
-    if (!keyboard.shiftKey || !(keyboard.metaKey || keyboard.ctrlKey)) return;
-
-    const direction = { Comma: -1, Digit0: 0, Period: 1 }[keyboard.code] as -1 | 0 | 1 | undefined;
-
-    if (direction === undefined) return;
-
-    keyboard.preventDefault();
-    zoomBy(direction);
-  };
+  const edges = useGridEdges({ area: columns.ref, calendar, scroller: scroll.ref });
+  const bars = useBarResize<T>({
+    dateOnly: props.dateOnly,
+    endDateOnly: props.endDateOnly,
+    locale,
+    onCommit: calendar.handlers.resizeBar,
+    onPreview: calendar.preview,
+    timeZone: calendar.range.timeZone,
+  });
 
   return (
     <CalendarDnd
@@ -351,9 +249,7 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
         />
         <div
           className="frog-calendar__time-scroll"
-          onScroll={(scrolled) => {
-            topMinute.current = (scrolled.currentTarget.scrollTop / hour) * 60;
-          }}
+          onScroll={onScroll}
           ref={scroll.ref}
           tabIndex={-1}
         >
