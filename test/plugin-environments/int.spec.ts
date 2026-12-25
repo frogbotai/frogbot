@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { trustedHosts } from '@frogbotai/plugin-environments';
 import type { FrogBotInstance } from 'frogbot';
 import { fakeVMPlaceholder } from 'frogbot/vm/testing';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { environmentsAdapter } from '../../packages/plugins/plugin-environments/src/adapter.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -71,6 +71,7 @@ describe('environmentsPlugin', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     fake.capabilities.credentials = 'host';
     fake.capabilities.network = { methods: true, paths: true, gitPushRefs: true };
   });
@@ -304,10 +305,10 @@ describe('environmentsPlugin', () => {
     delete process.env.TEST_NEW_TOKEN;
   });
 
-  async function restartedAdapter() {
+  async function restartedAdapter(defined = environments) {
     const restarted = environmentsAdapter({
       adapter: vm,
-      environments: new Map(environments.map((each) => [each.name, each])),
+      environments: new Map(defined.map((each) => [each.name, each])),
     });
 
     await restarted.init?.({ frogbot });
@@ -366,6 +367,87 @@ describe('environmentsPlugin', () => {
       reason: expect.stringContaining('auth failed for ***'),
     });
     expect((await fake.inspect(ref)).state).toBe('stopped');
+  });
+
+  it('recovers a VM whose setup failed once the script is fixed and the server restarts', async () => {
+    fake.capabilities.credentials = 'env';
+
+    const user = await createUser('fixed@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'leaky', user });
+
+    await expect(frogbot.vm.start({ id: created.id, user })).rejects.toMatchObject({
+      code: 'vm.failed',
+    });
+
+    const restarted = await restartedAdapter(
+      environments.map((each) =>
+        each.name === 'leaky' ? { ...each, scripts: { setup: 'pnpm install' } } : each,
+      ),
+    );
+
+    const ref = { vmId: created.id, binding: created.binding! };
+
+    await restarted.start({ ...ref, credentials: {} });
+
+    expect(commands('pnpm install')).toHaveLength(1);
+    expect(await restarted.inspect(ref)).toMatchObject({ state: 'running' });
+  });
+
+  it('refuses to start or resume a VM whose environment left the config, instead of booting it bare', async () => {
+    const user = await createUser('removed@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'node-web', user });
+    const ref = { vmId: created.id, binding: created.binding! };
+
+    const restarted = await restartedAdapter(
+      environments.filter(({ name }) => name !== 'node-web'),
+    );
+
+    const refusal = {
+      code: 'vm.invalid',
+      message: expect.stringContaining("Add 'node-web' back"),
+    };
+
+    await expect(restarted.start({ ...ref, credentials: {} })).rejects.toMatchObject(refusal);
+    await expect(restarted.resume!({ ...ref, credentials: {} })).rejects.toMatchObject(refusal);
+    expect(boots).toHaveLength(0);
+
+    await restarted.destroy(ref);
+
+    expect(await fake.inspect(ref)).toMatchObject({ state: 'lost' });
+  });
+
+  it("does not run setup again over a copy's files when the server stopped before its branch was saved", async () => {
+    const user = await createUser('dropped@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'node-web', user });
+
+    await frogbot.vm.start({ id: created.id, user, branchable: true });
+
+    const branch = fake.branch!.bind(fake);
+
+    vi.spyOn(vm, 'branch').mockImplementationOnce(async (args) => {
+      await branch(args);
+
+      throw new Error('The server stopped.');
+    });
+
+    await expect(frogbot.vm.branch({ id: created.id, user })).rejects.toThrow(
+      'The server stopped.',
+    );
+
+    const { docs } = await frogbot.vm.find({ user });
+    const copy = docs.find(({ branchOf }) => branchOf === created.id)!;
+
+    await frogbot.update({
+      collection: 'vms' as never,
+      id: copy.id,
+      data: { state: 'provisioning', stateReason: null },
+      overrideAccess: true,
+    });
+
+    await frogbot.vm.start({ id: copy.id, user });
+
+    expect(commands(' clone ')).toHaveLength(1);
+    expect(commands('pnpm install')).toHaveLength(1);
   });
 
   it('runs a failing setup once when two starts race, and fails both with the output masked', async () => {
