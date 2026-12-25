@@ -40,7 +40,8 @@ export type CommentsFrogBot = {
  */
 export type CommentsAvatars = {
   config: { admin?: { avatar?: AvatarSetting } };
-  importMap: RenderArgs['importMap'];
+  /** Unset until Payload has loaded the admin once. */
+  importMap?: RenderArgs['importMap'];
 };
 
 /** The request the comments components read with: `req.frogbot` and the signed-in user. */

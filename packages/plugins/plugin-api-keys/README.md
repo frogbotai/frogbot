@@ -25,7 +25,7 @@ Plaintext keys are returned only when created. The collection stores SHA-256 has
 
 Keys work until they are revoked, unless minted with `expiresAt`, an ISO date in the future, posted to `mint` beside `name` or passed to `mintApiKey`. Send a day such as `2027-02-07` (midnight UTC) or a date and time with `Z` or an offset; any other format, a day that doesn't exist, or a date that isn't in the future gets `400`. Once it passes, the key stops authenticating. It can't be changed later, rotation keeps it, and rotating an expired key gets `400`. A key minted by a key expires no later than its parent. The create dialog has an Expires day picker, empty by default, with 30 days, 90 days, 1 year and No expiry buttons; the key works through the chosen day.
 
-The plugin adds no budget or model limits; requests use the owner's AI policy. With `@frogbotai/plugin-ai-policy` on the same auth collection, each key also gets a model list and monthly cap inside its owner's, set in a collapsed Limits section of the create dialog. Other plugins add such fields to the keys collection: `mint` accepts them as `data`, `rotate` copies them from the old key, a key minted by a key takes its parent's values, and server components registered under `admin.custom['plugin-api-keys'].createFields` render in the dialog's Limits section, reading and setting values with `useCreateKeyData()` from `@frogbotai/plugin-api-keys/client`. With AI configured, usage rows include an optional `apiKey` relationship to the authenticating key. Cookie-authenticated requests omit it, and the relationship follows `collectionSlug`.
+The plugin adds no budget or model limits; requests use the owner's AI policy. With `@frogbotai/plugin-ai-policy` on the same auth collection, each key also gets a model list and monthly cap inside its owner's, set in a collapsed Limits section of the create dialog. Other plugins add such fields to the keys collection: `mint` accepts them as `data`, `rotate` copies them from the old key, a key minted by a key takes its parent's values, and server components registered under `admin.custom['plugin-api-keys'].createFields` render in the dialog's Limits section, reading and setting values with `useCreateKeyData()` from `@frogbotai/plugin-api-keys/client`. With AI configured, usage rows include an optional `apiKey` relationship to the authenticating key. Cookie-authenticated requests omit it, and the relationship follows `overrides.slug`.
 
 Build and start-only workflows must run `frogbot generate:importmap` after adding the plugin. Add it as a `prebuild` step when CI invokes `next build` directly. If the server console reports a component missing from the import map, run `frogbot generate:importmap` and rebuild, or restart `frogbot dev`.
 
@@ -42,7 +42,7 @@ apiKeysPlugin({
 });
 ```
 
-`overrides` changes the keys collection: `access` and `admin` merge over the defaults, and `fields` receives the default fields and returns the ones to use. The manager uses the default admin components, and the token dialog ships a small stylesheet built on the admin theme variables.
+`overrides` changes the keys collection: `access` and `admin` merge over the defaults, and `fields` receives the default fields, which it must keep, and returns the ones to use. The manager uses the default admin components, and the token dialog ships a small stylesheet built on the admin theme variables.
 
 The plugin has no role system of its own. Keys are owner-scoped. To layer roles on top, install `@frogbotai/plugin-roles` and pass `canRevokeAnyKey` and collection access:
 

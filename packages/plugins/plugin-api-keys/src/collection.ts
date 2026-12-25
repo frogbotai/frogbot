@@ -4,6 +4,7 @@ import {
   type CollectionOverrides,
   type Endpoint,
   type Field,
+  flattenTopLevelFields,
   frogbotError,
   type FrogBotRequest,
   isFrogBotError,
@@ -65,6 +66,11 @@ function withFieldDetail(error: unknown): never {
     cause: error,
   });
 }
+
+const dataFieldNames = (fields: Field[]): string[] =>
+  flattenTopLevelFields(fields).flatMap((field) =>
+    'name' in field && field.name ? [field.name] : [],
+  );
 
 const ownKeys: Access = ({ req }) => (req.user ? { owner: { equals: req.user.id } } : false);
 
@@ -284,6 +290,13 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
     },
   ];
 
+  const required = dataFieldNames(builtIns);
+  const fields = overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns;
+  const names = dataFieldNames(fields);
+  const missing = required.find((name) => !names.includes(name));
+
+  if (missing) throw new Error(`[plugin-api-keys] overrides.fields must keep '${missing}'.`);
+
   return {
     labels: { singular: 'API Key', plural: 'API Keys' },
     timestamps: true,
@@ -330,6 +343,6 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
       ...overrides.hooks,
       beforeValidate: [keyScopeBeforeValidate, ...(overrides.hooks?.beforeValidate ?? [])],
     },
-    fields: overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns,
+    fields,
   };
 }

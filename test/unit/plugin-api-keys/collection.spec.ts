@@ -609,6 +609,19 @@ describe('API keys collection', () => {
     expect(await collection.access?.create?.({ slug: 'test', req: request() })).toBe(false);
   });
 
+  it('rejects overrides.fields that drop a built-in field', () => {
+    const plugin = apiKeysPlugin({
+      overrides: {
+        fields: ({ defaultFields }) =>
+          defaultFields.filter((field) => !('name' in field && field.name === 'revokedAt')),
+      },
+    });
+
+    expect(() => plugin(makeConfig())).toThrow(
+      "[plugin-api-keys] overrides.fields must keep 'revokedAt'.",
+    );
+  });
+
   it('rejects a slug the app already uses', () => {
     const config = makeConfig();
 

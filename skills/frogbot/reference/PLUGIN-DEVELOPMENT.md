@@ -184,7 +184,7 @@ The build must produce every path named by `main`, `types`, and `exports`. Inspe
 
 ## Adding A Collection
 
-Construct defaults first, spread the app's `overrides` over them, and reject slug collisions. `CollectionOverrides` is the shape every first-party plugin takes.
+Construct defaults first, spread the app's `overrides` over them, and reject slug collisions. First-party plugins take the same `CollectionOverrides` type.
 
 ```ts
 import type { CollectionConfig, CollectionOverrides, Field, Plugin } from 'frogbot';
