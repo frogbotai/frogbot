@@ -1,5 +1,7 @@
 'use client';
 
+import { percent } from './trackGeometry.js';
+
 /** The now line across every band, and today's faint column at day and week. */
 export function CurrentTimeIndicator({
   column,
@@ -24,15 +26,15 @@ export function CurrentTimeIndicator({
           className="frog-timeline__today"
           style={{
             gridRow,
-            left: `${(column / days) * 100}%`,
-            width: `${100 / days}%`,
+            left: percent(column, days),
+            width: percent(1, days),
           }}
         />
       )}
       <span
         aria-hidden="true"
         className="frog-timeline__now"
-        style={{ gridRow, left: `${(offset / days) * 100}%` }}
+        style={{ gridRow, left: percent(offset, days) }}
       />
     </>
   );

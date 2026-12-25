@@ -1,8 +1,7 @@
 'use client';
 
 import type { TimelineTick, TimelineTicks } from './ticks.js';
-
-const percent = (value: number, days: number) => `${(value / days) * 100}%`;
+import { percent } from './trackGeometry.js';
 
 function Row({ days, row, ticks }: { days: number; row: 'bottom' | 'top'; ticks: TimelineTick[] }) {
   return (
