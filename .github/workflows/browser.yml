@@ -254,4 +254,4 @@ jobs:
           restore-keys: browser-fixtures-${{ runner.os }}-${{ matrix.cache }}-
       - env:
           GREP: ${{ matrix.grep }}
-        run: pnpm exec playwright test --config test/browser/playwright.config.ts ${{ matrix.files }} --project ${{ matrix.project }} --retries 0 --repeat-each ${{ inputs.again }} --trace off --reporter=line -g "$GREP|signs in to the admin"
+        run: pnpm exec playwright test --config test/browser/playwright.config.ts ${{ matrix.files }} --project ${{ matrix.project }} --retries 0 --max-failures 0 --repeat-each ${{ inputs.again }} --trace off --reporter=line -g "$GREP|signs in to the admin"
