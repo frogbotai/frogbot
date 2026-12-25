@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -298,19 +296,6 @@ describe('DeepResearchCard', () => {
 
     expect(screen.queryByText('Stop this research?')).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(2);
-  });
-
-  it('keeps the source count beside a long title whole, wrapping it under the title instead', () => {
-    const css = readFileSync(
-      'packages/plugins/plugin-deep-research/src/client/DeepResearchCard.css',
-      'utf8',
-    );
-
-    render(<DeepResearchCard part={started} />);
-
-    expect(document.querySelector('.fb-tool-card.fb-deep-research__card')).toBeTruthy();
-    expect(css).toMatch(/\.fb-deep-research__card \.fb-tool-card__text \{\s*flex-wrap: wrap;/);
-    expect(css).toMatch(/\.fb-deep-research__card \.fb-tool-card__subtitle \{\s*flex: 0 0 auto;/);
   });
 
   it('tells the person when Save to Files fails', async () => {

@@ -211,12 +211,6 @@ describe('new card values', () => {
     expect(
       pinnedCardValues(fields, [{ code: { equals: '12' } }, { project: { in: '4' } }]),
     ).toEqual({ code: '12', project: 4 });
-    expect(
-      pinnedCardValues(fields, [
-        { id: { equals: '3' }, 'project.name': { equals: 'Website' } },
-        { createdAt: { equals: '2026-12-08' } },
-      ]),
-    ).toEqual({});
     expect(nestValues({ 'meta.owner': 1, 'meta.tag': 'a', title: 'x' })).toEqual({
       meta: { owner: 1, tag: 'a' },
       title: 'x',

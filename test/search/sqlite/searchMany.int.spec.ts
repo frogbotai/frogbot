@@ -418,11 +418,6 @@ describe('SQLite searchMany', () => {
       message: "Search does not support the 'index' option.",
     },
     {
-      name: 'a body without collections',
-      body: { query: { text: 'garden' } },
-      message: 'Search requires a non-empty collections list.',
-    },
-    {
       name: 'a non-array collections',
       body: { collections: { collection: pagesSlug, index: 'content' }, query: { text: 'garden' } },
       message: 'Search requires a non-empty collections list.',

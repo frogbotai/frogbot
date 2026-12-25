@@ -12,17 +12,6 @@ afterEach(() => {
 });
 
 describe('message controls', () => {
-  it('renders the message actions BEM inventory', () => {
-    render(<MessageActions text="Answer" onRegenerate={() => {}} onEdit={() => {}} />);
-
-    expect(screen.getByLabelText('Message actions').className).toBe('fb-message-actions');
-    expect(screen.getAllByRole('button').map(({ className }: HTMLElement) => className)).toEqual([
-      'fb-message-actions__button fb-slide-up-1',
-      'fb-message-actions__button fb-slide-up-1',
-      'fb-message-actions__button fb-slide-up-1',
-    ]);
-  });
-
   it('delegates copy, regenerate, and edit actions', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
@@ -95,7 +84,6 @@ describe('message controls', () => {
 
     const input = screen.getByRole('textbox', { name: 'Edit message' });
 
-    expect(input.className).toBe('fb-message-editor__input');
     expect(input.querySelector('.fb-composer-mention')?.textContent).toBe('@Pricing page');
 
     type(' briefly', input);

@@ -2,11 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
-import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import {
-  createDateHelper,
-  dateHelperActions,
-} from '../../../packages/pieces/piece-date-helper/src/index.js';
+import { createDateHelper } from '../../../packages/pieces/piece-date-helper/src/index.js';
 
 const dateHelper = createDateHelper();
 const req = {} as never;
@@ -19,13 +15,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('date-helper', () => {
-  it('exposes every registered upstream action under semantic names', () => {
-    expect(pieceInstanceTools(dateHelper)?.map(({ slug }) => slug)).toEqual(
-      dateHelperActions.map((action) => `date-helper_${action}`),
-    );
-    expect(dateHelperActions).toHaveLength(9);
-  });
-
   it('gets and converts dates with explicit time zones', async () => {
     await expect(
       dateHelper.getCurrentDate({

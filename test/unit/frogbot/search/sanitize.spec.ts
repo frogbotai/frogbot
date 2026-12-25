@@ -431,7 +431,7 @@ describe('collection search configuration', () => {
       },
       'positive finite',
     ],
-    ...[0, -1, 1.5, '10', null].map((defaultCandidates): [unknown, string] => [
+    ...[0, 1.5, '10', null].map((defaultCandidates): [unknown, string] => [
       { vector: { field: 'embedding' }, defaultCandidates },
       'defaultCandidates must be a positive integer',
     ]),

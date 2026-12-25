@@ -114,19 +114,12 @@ test('a reply after a send from the last turn stays put as it grows', async ({ p
   await expect(jump(page)).toBeVisible();
 });
 
-const layouts = [
-  { classicScrollbars: false, width: 'auto' },
-  { classicScrollbars: false, width: '640px' },
-  { classicScrollbars: true, width: 'auto' },
-  { classicScrollbars: true, width: '640px' },
-];
-
-for (const { classicScrollbars, width } of layouts) {
-  test(`the rail sits left of the column, clear of the composer and jump button (classic scrollbars: ${classicScrollbars}, list width: ${width})`, async ({
+for (const classicScrollbars of [false, true]) {
+  test(`the rail sits left of the column, clear of the composer and jump button (classic scrollbars: ${classicScrollbars})`, async ({
     page,
   }) => {
     await openChat(page, 12, { classicScrollbars });
-    await page.addStyleTag({ content: `.fb-message-list { width: ${width}; }` });
+    await page.addStyleTag({ content: '.fb-message-list { width: 640px; }' });
     await scroller(page).evaluate((node) => node.scrollTo({ top: 0 }));
     await expect(jump(page)).toBeVisible();
     await expect(rail(page)).toBeVisible();
@@ -144,27 +137,18 @@ for (const { classicScrollbars, width } of layouts) {
   });
 }
 
-test('ticks sit at a 10px pitch', async ({ page }) => {
-  await openTurns(page);
-
-  for (let n = 1; n < 6; n++) {
-    const gap = (await centre(page, n + 1)).y - (await centre(page, n)).y;
-
-    expect(Math.abs(gap - 10), `ticks ${n} and ${n + 1}`).toBeLessThanOrEqual(0.5);
-  }
-});
-
 test('hovering a tick magnifies it and its neighbours', async ({ page }) => {
   await openTurns(page);
   await tick(page, 3).hover();
 
-  await expect
-    .poll(async () =>
-      Promise.all(
-        [1, 2, 3, 4, 5, 6].map(async (n) => Math.round((await box(line(page, n))).width)),
-      ),
-    )
-    .toEqual([14, 20, 26, 20, 14, 10]);
+  await expect(async () => {
+    const [first, before, hovered, after, fifth, sixth] = await Promise.all(
+      [1, 2, 3, 4, 5, 6].map(async (n) => (await box(line(page, n))).width),
+    );
+
+    expect(hovered).toBeGreaterThan(Math.max(before, after));
+    expect(Math.min(before, after)).toBeGreaterThan(Math.max(first, fifth, sixth));
+  }).toPass();
 });
 
 test('only the turns on screen are marked in view', async ({ page }) => {

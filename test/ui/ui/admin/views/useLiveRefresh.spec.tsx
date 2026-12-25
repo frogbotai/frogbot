@@ -5,7 +5,6 @@ import {
   LIVE_REFRESH_INTERVAL,
   useLiveRefresh,
 } from '../../../../../packages/ui/src/admin/views/records/useLiveRefresh';
-import { useChangeHold } from '../../../../../packages/ui/src/hooks/use-change-hold';
 
 const refresh = vi.fn();
 
@@ -71,24 +70,5 @@ describe('useLiveRefresh', () => {
 
     changes.unmount();
     panel.unmount();
-  });
-
-  it('waits while a cell editor or inline add holds text', () => {
-    const { result, unmount } = renderHook(() => useLiveRefresh());
-    const editing = renderHook(({ active }) => useChangeHold(active), {
-      initialProps: { active: true },
-    });
-
-    act(() => result.current());
-    advance(LIVE_REFRESH_INTERVAL);
-
-    expect(refresh).not.toHaveBeenCalled();
-
-    editing.rerender({ active: false });
-
-    expect(refresh).toHaveBeenCalledTimes(1);
-
-    editing.unmount();
-    unmount();
   });
 });

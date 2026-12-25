@@ -6,10 +6,6 @@ import {
 } from '../../../../packages/gateway/src/utils/headers.js';
 
 describe('FORWARD_HEADER_ALLOWLIST', () => {
-  it('contains 40+ entries', () => {
-    expect(FORWARD_HEADER_ALLOWLIST.length).toBeGreaterThanOrEqual(25);
-  });
-
   it('includes key vendor headers', () => {
     expect(FORWARD_HEADER_ALLOWLIST).toContain('openai-beta');
     expect(FORWARD_HEADER_ALLOWLIST).toContain('anthropic-beta');

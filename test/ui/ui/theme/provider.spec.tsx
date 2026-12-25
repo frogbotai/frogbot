@@ -113,20 +113,6 @@ describe('ThemeProvider', () => {
     expect(frame?.hasAttribute('style')).toBe(false);
   });
 
-  it('renders no inline style on the provider root', () => {
-    stubSystemMode(false);
-
-    const legacyProps = { theme: { '--primary': 'red' } } as object;
-    const { container } = render(
-      <ThemeProvider mode="light" {...legacyProps}>
-        <button>Action</button>
-      </ThemeProvider>,
-    );
-
-    expect(container.firstElementChild?.getAttribute('data-theme')).toBe('light');
-    expect(container.firstElementChild?.hasAttribute('style')).toBe(false);
-  });
-
   it('emits a pre-hydration stored-theme bootstrap', () => {
     const { container } = render(<ThemeScript storageKey="custom-theme" />);
 

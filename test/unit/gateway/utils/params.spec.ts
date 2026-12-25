@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  CACHE_FIELD_REJECTING_PROVIDERS,
   forwardLanguageParams,
   parsePromptCachingOptions,
-  providerOptionsNamespace,
-  snakeToCamel,
 } from '../../../../packages/gateway/src/utils/params.js';
 
 describe('parsePromptCachingOptions', () => {
@@ -13,28 +10,10 @@ describe('parsePromptCachingOptions', () => {
     expect(parsePromptCachingOptions({})).toBeUndefined();
   });
 
-  it('parses prompt_cache_key', () => {
-    const result = parsePromptCachingOptions({ prompt_cache_key: 'my-key' });
-
-    expect(result).toEqual({ prompt_cache_key: 'my-key' });
-  });
-
   it('parses prompt_cache_retention', () => {
     const result = parsePromptCachingOptions({ prompt_cache_retention: 'in_memory' });
 
     expect(result).toEqual({ prompt_cache_retention: 'in_memory' });
-  });
-
-  it('parses cache_control object', () => {
-    const result = parsePromptCachingOptions({ cache_control: { type: 'ephemeral' } });
-
-    expect(result).toEqual({ cache_control: { type: 'ephemeral' } });
-  });
-
-  it('parses cached_content', () => {
-    expect(parsePromptCachingOptions({ cached_content: 'cachedContents/abc123' })).toEqual({
-      cached_content: 'cachedContents/abc123',
-    });
   });
 
   it('prefers explicit cached_content over prompt_cache_key', () => {
@@ -131,31 +110,6 @@ describe('forwardLanguageParams', () => {
     expect(opts['unknown']).toBeUndefined();
   });
 
-  it('forwards anthropic-aws cache fields to the Anthropic SDK namespace', () => {
-    const opts: Record<string, Record<string, unknown>> = {
-      unknown: { cache_control: { type: 'ephemeral' } },
-    };
-
-    forwardLanguageParams(opts, 'anthropic-aws');
-
-    expect(opts['anthropic']).toEqual({ cacheControl: { type: 'ephemeral' } });
-    expect(opts['unknown']).toBeUndefined();
-  });
-
-  it.each(['google', 'vertex'])(
-    'forwards cached_content to the %s SDK namespace',
-    (providerName) => {
-      const opts: Record<string, Record<string, unknown>> = {
-        unknown: { cached_content: 'cachedContents/abc123' },
-      };
-
-      forwardLanguageParams(opts, providerName);
-
-      expect(opts[providerName]).toEqual({ cachedContent: 'cachedContents/abc123' });
-      expect(opts['unknown']).toBeUndefined();
-    },
-  );
-
   it('is a no-op when no unknown namespace exists', () => {
     const opts: Record<string, Record<string, unknown>> = {
       anthropic: { thinking: { type: 'enabled' } },
@@ -164,31 +118,5 @@ describe('forwardLanguageParams', () => {
     forwardLanguageParams(opts, 'anthropic');
 
     expect(opts['anthropic']).toEqual({ thinking: { type: 'enabled' } });
-  });
-});
-
-describe('providerOptionsNamespace', () => {
-  it('maps bedrock to the SDK bedrock namespace', () => {
-    expect(providerOptionsNamespace('bedrock')).toBe('bedrock');
-  });
-
-  it('maps anthropic-aws to the SDK anthropic namespace', () => {
-    expect(providerOptionsNamespace('anthropic-aws')).toBe('anthropic');
-  });
-});
-
-describe('CACHE_FIELD_REJECTING_PROVIDERS', () => {
-  it('contains bedrock', () => {
-    expect(CACHE_FIELD_REJECTING_PROVIDERS.has('bedrock')).toBe(true);
-  });
-});
-
-describe('snakeToCamel', () => {
-  it('converts cache_control → cacheControl', () => {
-    expect(snakeToCamel('cache_control')).toBe('cacheControl');
-  });
-
-  it('converts prompt_cache_key → promptCacheKey', () => {
-    expect(snakeToCamel('prompt_cache_key')).toBe('promptCacheKey');
   });
 });

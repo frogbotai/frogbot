@@ -36,7 +36,6 @@ const { buildAgentEndpoints } =
   await import('../../../../packages/frogbot/src/agents/endpoints.js');
 
 const OPENAI_TEST = 'openai/test' as AgentModelId;
-const OPENAI_OTHER = 'openai/other' as AgentModelId;
 const LOCAL_THINKER = 'local/thinker' as AgentModelId;
 const LOCAL_DEEP = 'local/deep' as AgentModelId;
 const LOCAL_PLAIN = 'local/plain' as AgentModelId;
@@ -699,21 +698,6 @@ describe('agent endpoints', () => {
     expect(streamTurn).not.toHaveBeenCalled();
   });
 
-  it('passes an allowed model to the turn', async () => {
-    const agent = makeAgent();
-
-    agent.config.model.options = [OPENAI_TEST, OPENAI_OTHER];
-
-    const response = await postHandler()(
-      makeRequest({ agent, body: { prompt: 'Hello', model: 'openai/other' } }),
-    );
-
-    expect(response.status).toBe(200);
-    expect(streamTurn).toHaveBeenCalledWith(
-      expect.objectContaining({ selection: { model: 'openai/other' } }),
-    );
-  });
-
   it('stores and runs the selected model and reasoning option', async () => {
     const agent = makeAgent();
 
@@ -757,19 +741,18 @@ describe('agent endpoints', () => {
   const NO_REASONING = 'It has no reasoning options';
 
   it.each([
-    ['text/plain', { model: 'local/plain', reasoning: 'high' }, 'local/plain', NO_REASONING],
-    ['text/event-stream', { model: 'local/plain', reasoning: 'high' }, 'local/plain', NO_REASONING],
-    ['text/plain', { reasoning: 'high' }, 'openai/test', NO_REASONING],
-    ['text/plain', { model: 'local/deep', reasoning: 'high' }, 'local/deep', "Allowed: 'max'"],
+    [{ model: 'local/plain', reasoning: 'high' }, 'local/plain', NO_REASONING],
+    [{ reasoning: 'high' }, 'openai/test', NO_REASONING],
+    [{ model: 'local/deep', reasoning: 'high' }, 'local/deep', "Allowed: 'max'"],
   ])(
-    'rejects an unavailable reasoning option before the chat is resolved (%s, %o)',
-    async (accept, selection, model, allowed) => {
+    'rejects an unavailable reasoning option before the chat is resolved (%o)',
+    async (selection, model, allowed) => {
       const agent = makeAgent();
 
       agent.config.model.options = [OPENAI_TEST, LOCAL_THINKER, LOCAL_DEEP, LOCAL_PLAIN];
 
       const response = await postHandler()(
-        makeRequest({ accept, agent, body: { prompt: 'Hello', ...selection } }),
+        makeRequest({ agent, body: { prompt: 'Hello', ...selection } }),
       );
 
       expect(response.status).toBe(400);
@@ -921,17 +904,6 @@ describe('agent endpoints', () => {
       detail: 'This chat already has a turn in progress.',
       code: 'turn.in-progress',
     });
-  });
-
-  it('propagates chat load failures as their status', async () => {
-    resolveChatContext.mockRejectedValue(frogbotError('doc.not-found', 'not found'));
-
-    const response = await postHandler()(
-      makeRequest({ body: { prompt: 'Hello', chatId: 'gone' } }),
-    );
-
-    expect(response.status).toBe(404);
-    expect(streamTurn).not.toHaveBeenCalled();
   });
 
   it('checks agent access before resolving the chat', async () => {

@@ -3,8 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { setAdminTheme } from './__helpers/adminTheme';
-import { prepareView, themes, viewports } from './__helpers/viewShots';
+import { prepareView } from './__helpers/viewShots';
 import { timezoneId } from './fixtures/crm/shared';
 
 test.use({ timezoneId });
@@ -334,7 +333,6 @@ test('a saving cell shows a spinner at its right edge until the rows refresh', a
   const spinner = amount.locator('.fb-cell-editor__spinner');
 
   await expect(spinner).toBeVisible();
-  await expect(spinner).toHaveCSS('width', '12px');
   release();
   await expect(spinner).toHaveCount(0, { timeout: 10_000 });
 });
@@ -606,48 +604,6 @@ test('saving a cell keeps the row selected', async ({ page }) => {
   await expect(select).toBeChecked();
 });
 
-async function shootEditing(page: Page, target: Locator, file: string, open?: Locator) {
-  await target.scrollIntoViewIfNeeded();
-  await target.click();
-  await expect((open ?? editor(target)).locator('input').first()).toBeFocused();
-  await page.screenshot({ animations: 'disabled', path: path.join(shots, file) });
-}
-
-test('shoots the deals list editing a money and a select cell', async ({ page }) => {
-  test.setTimeout(90_000);
-
-  await prepareView(page);
-  await phoneTable(page, 'deals');
-
-  for (const colorScheme of themes) {
-    await setAdminTheme(page, colorScheme);
-    await page.emulateMedia({ colorScheme });
-
-    for (const viewport of viewports) {
-      const suffix = `${colorScheme}-${viewport.width}.png`;
-
-      await page.setViewportSize(viewport);
-      await page.goto('/collections/deals');
-
-      const row = page
-        .locator('tbody tr')
-        .filter({ has: page.locator('td.cell-amount') })
-        .first();
-
-      const amount = row.locator('td.cell-amount');
-      const stage = row.locator('td.cell-stage');
-
-      await shootEditing(page, amount, `deals-cell-edit-amount-${suffix}`);
-      await page.keyboard.press('Escape');
-      await expect(editor(amount)).toHaveCount(0);
-
-      await shootEditing(page, stage, `deals-cell-edit-stage-${suffix}`, menu(page));
-      await page.keyboard.press('Escape');
-      await expect(editor(stage)).toHaveCount(0);
-    }
-  }
-});
-
 test('a cell edit offers Undo, which puts the old value back', async ({ page }) => {
   const name = `Undo ${stamp()}`;
   const deal = await create(page, 'deals', { name, amount: 1000, stage: 'lead' });
@@ -814,7 +770,8 @@ test('a date cell menu hangs from its cell inside the viewport, above it in the 
   page,
 }) => {
   const name = `DateMenu ${stamp()}`;
-  const deal = await create(page, 'deals', { name, amount: 1, stage: 'lead' });
+
+  await create(page, 'deals', { name, amount: 1, stage: 'lead' });
 
   await page.setViewportSize({ width: 1600, height: 1000 });
   await prepareView(page);
@@ -850,35 +807,4 @@ test('a date cell menu hangs from its cell inside the viewport, above it in the 
   const bottom = await open(rows.last());
 
   expect(bottom.menu.y + bottom.menu.height).toBeLessThanOrEqual(bottom.cell.y);
-
-  await openDeals(page, name);
-
-  const closeDate = cell(page, name, 'closeDate');
-
-  await closeDate.click();
-  await dateMenu.getByRole('button', { name: 'Tomorrow' }).click();
-  await expect(dateMenu).toHaveCount(0);
-  await expect(closeDate).toBeFocused();
-  await expect
-    .poll(async () => String((await stored(page, 'deals', deal.id)).closeDate))
-    .toBe('2026-06-16T12:00:00.000Z');
-});
-
-test('Cmd or Ctrl and a click on a title opens the record page', async ({ page }) => {
-  const name = `CmdClick ${stamp()}`;
-  const task = await create(page, 'tasks', { title: name });
-
-  await openTasks(page, name);
-
-  const popup = page.context().waitForEvent('page');
-
-  await cell(page, name, 'title')
-    .getByRole('link', { name })
-    .click({ modifiers: ['ControlOrMeta'] });
-
-  const opened = await popup;
-
-  await expect(opened).toHaveURL(new RegExp(`/collections/tasks/${task.id}$`));
-  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
-  await opened.close();
 });

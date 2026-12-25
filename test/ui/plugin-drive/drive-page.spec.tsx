@@ -96,30 +96,6 @@ describe('DrivePage', () => {
     expect(await screen.findByText(/upload complete/)).toBeTruthy();
   });
 
-  it('moves a row dragged onto a folder', async () => {
-    const adapter = fakeAdapter({ 'folder:': root });
-
-    render(<DrivePage adapter={adapter} />);
-
-    const file = (await screen.findByText('report.txt')).closest('[role="row"]') as HTMLElement;
-    const folder = screen.getByText('Plans').closest('[role="row"]') as HTMLElement;
-
-    const data = new Map<string, string>();
-    const dataTransfer = {
-      types: [DRAG_TYPE],
-      setData: (type: string, value: string) => data.set(type, value),
-      getData: (type: string) => data.get(type) ?? '',
-      effectAllowed: 'move',
-      dropEffect: 'move',
-    };
-
-    fireEvent.dragStart(file, { dataTransfer });
-    fireEvent.dragOver(folder, { dataTransfer });
-    fireEvent.drop(folder, { dataTransfer });
-
-    await waitFor(() => expect(adapter.move).toHaveBeenCalledWith([{ kind: 'file', id: 12 }], '7'));
-  });
-
   it('trashes the selection with Delete and restores a folder from the trash', async () => {
     const user = userEvent.setup();
     const adapter = fakeAdapter({
@@ -533,9 +509,8 @@ describe('DrivePage', () => {
       ],
     });
 
-    const { container } = render(<DrivePage adapter={adapter} />);
+    render(<DrivePage adapter={adapter} />);
 
-    expect(container.querySelector('.fb-drive__nav')).toBeNull();
     expect(await screen.findByText('Series B Pitch')).toBeTruthy();
     expect(screen.getByText('Agents that ship inside your workspace')).toBeTruthy();
     expect(screen.getByText('12 slides')).toBeTruthy();

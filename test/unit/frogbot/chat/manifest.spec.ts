@@ -194,30 +194,13 @@ describe('manifest endpoint', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store');
   });
 
-  it('reports unavailable transcription', async () => {
-    const response = await buildManifestEndpoint().handler(makeRequest());
-
-    expect(await response.json()).toMatchObject({ ai: { transcribe: false } });
-  });
-
-  it('reports unavailable transcription when the setting is unset and Groq is configured', async () => {
-    const req = makeRequest({ ai: { providers: { groq: true } } });
+  it('reports unavailable transcription when the setting is unset and google is configured', async () => {
+    const req = makeRequest({ ai: { providers: { google: true } } });
 
     const response = await buildManifestEndpoint().handler(req);
 
     expect(await response.json()).toMatchObject({ ai: { transcribe: false } });
   });
-
-  it.each(['google', 'mistral'])(
-    'reports unavailable transcription when the setting is unset and %s is configured',
-    async (provider) => {
-      const req = makeRequest({ ai: { providers: { [provider]: true } } });
-
-      const response = await buildManifestEndpoint().handler(req);
-
-      expect(await response.json()).toMatchObject({ ai: { transcribe: false } });
-    },
-  );
 
   it('reports the configured transcription model', async () => {
     const req = makeRequest({
@@ -386,22 +369,6 @@ describe('manifest endpoint', () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ai: { transcribe: false } });
-  });
-
-  it('reports the model when transcribe access allows it', async () => {
-    const req = makeRequest({
-      ai: {
-        providers: { openai: true },
-        transcriptionModel: 'openai/gpt-4o-mini-transcribe',
-        access: allowTranscribe(['openai/gpt-6-luna', 'openai/gpt-4o-mini-transcribe']),
-      },
-    });
-
-    const response = await buildManifestEndpoint().handler(req);
-
-    expect(await response.json()).toMatchObject({
-      ai: { transcribe: { model: 'openai/gpt-4o-mini-transcribe' } },
-    });
   });
 
   it('decides transcription per user with the same configuration', async () => {

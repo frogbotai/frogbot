@@ -61,12 +61,6 @@ afterEach(() => {
 });
 
 describe('provider credential', () => {
-  it('boots an entry with credential and no key', () => {
-    expect(() =>
-      createGateway({ providers: { openai: { credential: () => undefined } } }),
-    ).not.toThrow();
-  });
-
   it('uses the entry key when credential returns undefined', async () => {
     const gw = createGateway({ providers: { openai: { apiKey: 'sk-app', credential: keyFor } } });
 

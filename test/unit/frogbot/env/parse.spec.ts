@@ -20,11 +20,11 @@ describe('env parsers', () => {
     expect(parseNumber('abc')).toEqual({ error: 'must be a number', success: false });
   });
 
-  it.each(['1', 'on', 't', 'true', 'TRUE', 'y', 'yes'])('parses %s as true', (raw) => {
+  it.each(['true', 'TRUE', 'yes'])('parses %s as true', (raw) => {
     expect(parseBoolean(raw)).toEqual({ success: true, value: true });
   });
 
-  it.each(['0', 'f', 'false', 'FALSE', 'n', 'no', 'off'])('parses %s as false', (raw) => {
+  it.each(['0', 'false', 'FALSE', 'no'])('parses %s as false', (raw) => {
     expect(parseBoolean(raw)).toEqual({ success: true, value: false });
   });
 

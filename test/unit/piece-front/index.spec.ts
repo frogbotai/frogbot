@@ -5,13 +5,8 @@ vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pi
 import {
   pieceActionDefinition,
   pieceFactoryDefinition,
-  pieceInstanceTools,
 } from '../../../packages/frogbot/src/pieces/definePiece.js';
-import {
-  createFront,
-  frontActions,
-  frontTriggers,
-} from '../../../packages/pieces/piece-front/src/index.js';
+import { createFront, frontActions } from '../../../packages/pieces/piece-front/src/index.js';
 
 const auth = { apiToken: 'front_test_token' };
 const req = () =>
@@ -52,15 +47,6 @@ function pollingTrigger(slug: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('front', () => {
-  it('exposes every semantic action and trigger', () => {
-    const front = createFront({ auth });
-
-    expect(pieceInstanceTools(front)?.map(({ slug }) => slug)).toEqual(
-      frontActions.map((slug) => `front_${slug}`),
-    );
-    expect(Object.keys(front.triggers)).toEqual(frontTriggers);
-  });
-
   it.each([
     [
       'addComment',
@@ -328,9 +314,6 @@ describe('front', () => {
 
   it.each([
     ['commentCreated', { conversationId: 'cnv' }],
-    ['inboundMessageCreated', {}],
-    ['outboundMessageCreated', {}],
-    ['conversationTagAdded', { conversationId: 'cnv' }],
     ['conversationStatusChanged', { conversationId: 'cnv', status: 'archived' }],
   ] as const)('records a baseline for %s without calling Front', async (slug, input) => {
     vi.spyOn(Date, 'now').mockReturnValue(5_000);

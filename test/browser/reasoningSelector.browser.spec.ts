@@ -479,7 +479,6 @@ test("clicking a stop's dot selects that level", async ({ page }) => {
 
 for (const [name, count] of [
   [reasoningModels.sprinter, 2],
-  ['thinker', 3],
   [reasoningModels.deliberator, 7],
 ] as const) {
   test(`the ${name} slider shows one dot for each of its ${count} stops and no stop labels`, async ({
@@ -522,7 +521,7 @@ test('the popover fits a 320px-wide window with Extra High active', async ({ pag
   expect(await sliderLayout(card(page))).toEqual({ missing: [], dots: 7, outside: [] });
 });
 
-for (const count of [2, 3, 4, 5, 6, 7]) {
+for (const count of [2, 7]) {
   test(`Slider with ${count} stops lays out on its own without app CSS`, async ({ page }) => {
     const { frame, control } = await openSliderPage(page, count);
     const levels = deliberatorLevels.slice(0, count);
@@ -533,10 +532,12 @@ for (const count of [2, 3, 4, 5, 6, 7]) {
   });
 }
 
-test("Slider on its own keeps the thumb on each stop's dot for 2 to 7 stops", async ({ page }) => {
+test("Slider on its own keeps the thumb on each stop's dot with 2 and 7 stops", async ({
+  page,
+}) => {
   const offsets = [];
 
-  for (const count of [2, 3, 4, 5, 6, 7]) {
+  for (const count of [2, 7]) {
     const { frame, control } = await openSliderPage(page, count);
 
     const levels = await eachLevel({

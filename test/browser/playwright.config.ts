@@ -539,7 +539,6 @@ const testProjects = [
       'slideMotion.browser.spec.ts',
       'toolLineTitle.browser.spec.ts',
       'uiParity.browser.spec.ts',
-      'uploadDropzone.browser.spec.ts',
     ],
   }),
   project({

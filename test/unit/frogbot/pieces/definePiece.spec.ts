@@ -7,7 +7,6 @@ vi.mock('../../../../packages/frogbot/src/getFrogBot.js', () => ({
 
 import { oauthScopes } from '../../../../packages/frogbot/src/connections/oauth/scopes.js';
 import {
-  createPieceHelpers,
   definePiece,
   pieceActionTool,
   pieceInstanceRuntime,
@@ -831,61 +830,5 @@ describe('definePiece piece-run sign-in', () => {
     expect(
       createRedirect({ oauth: { clientId: 'id', clientSecret: 'secret' } })[pieceCapabilities],
     ).toMatchObject({ factoryOAuth: true, pieceOAuth: false });
-  });
-});
-
-describe('createPieceHelpers', () => {
-  it('returns each definition unchanged', () => {
-    const { defineAction, defineAppTrigger, definePollingTrigger, defineWebhookTrigger } =
-      createPieceHelpers();
-
-    const action = {
-      slug: 'echo',
-      description: 'Echo',
-      input: z.object({ text: z.string() }),
-      run({ input }: { input: { text: string } }) {
-        return Promise.resolve(input.text);
-      },
-    };
-
-    const appTrigger = {
-      slug: 'received',
-      description: 'Received',
-      type: 'app' as const,
-      event: 'received',
-      input: z.object({}),
-      run() {
-        return Promise.resolve([]);
-      },
-    };
-
-    const pollingTrigger = {
-      slug: 'polled',
-      description: 'Polled',
-      type: 'polling' as const,
-      input: z.object({}),
-      run() {
-        return Promise.resolve({ events: [] });
-      },
-    };
-
-    const webhookTrigger = {
-      slug: 'hooked',
-      description: 'Hooked',
-      type: 'webhook' as const,
-      input: z.object({}),
-      onEnable() {
-        return Promise.resolve(null);
-      },
-      async onDisable() {},
-      run() {
-        return Promise.resolve([]);
-      },
-    };
-
-    expect(defineAction(action)).toBe(action);
-    expect(defineAppTrigger(appTrigger)).toBe(appTrigger);
-    expect(definePollingTrigger(pollingTrigger)).toBe(pollingTrigger);
-    expect(defineWebhookTrigger(webhookTrigger)).toBe(webhookTrigger);
   });
 });

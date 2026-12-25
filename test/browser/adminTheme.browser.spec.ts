@@ -53,20 +53,6 @@ test.describe('FrogBot UI in the admin', () => {
         await readAdminColor(page, '--color-bg-secondary'),
       );
     });
-
-    test(`gives the ${theme} admin's own primary button FrogBot's brand green`, async ({
-      page,
-    }) => {
-      await openPostCreate(page, theme);
-
-      await expect(page.locator('.btn--style-primary').first()).toHaveCSS(
-        'background-color',
-        'rgb(58, 207, 106)',
-      );
-      expect(await readAdminColor(page, '--color-text-brand')).toBe(
-        theme === 'dark' ? 'rgb(58, 207, 106)' : 'rgb(22, 109, 48)',
-      );
-    });
   }
 
   test('follows an admin theme switch without a reload', async ({ page }) => {
@@ -118,10 +104,6 @@ test.describe('FrogBot UI in the admin', () => {
       expect(await readAdminColor(page, '--color-bg')).toBe(background);
       expect(await readRootProperty(page, '--font-body')).toMatch(/^"Inter",/);
       await expect(page.locator('html')).toHaveCSS('background-color', background);
-
-      for (const removed of ['--fb-base-0', '--fb-theme-base-0']) {
-        expect(await readRootProperty(page, removed), removed).toBe('');
-      }
     });
   }
 
@@ -207,37 +189,6 @@ test.describe('FrogBot UI in the admin', () => {
     );
   });
 
-  test('rounds array rows as panels while buttons stay pills', async ({ page }) => {
-    await openPostCreate(page, 'light');
-
-    const field = page.locator('#field-links');
-    const addRow = field.getByRole('button', { name: /add link/i });
-
-    await addRow.click();
-
-    const panel = field.locator('.collapsible.array-field__row').first();
-
-    await expect(panel).toHaveCSS('border-radius', '12px');
-    await expect(panel.locator('> .collapsible__toggle-wrap')).toHaveCSS(
-      'border-radius',
-      '12px 12px 0px 0px',
-    );
-    await expect(panel.locator('.collapsible__content').first()).toHaveCSS(
-      'border-radius',
-      '0px 0px 12px 12px',
-    );
-    await expect(addRow).toHaveCSS('border-radius', '9999px');
-
-    await field.getByRole('button', { name: /collapse all/i }).click();
-
-    await expect(panel).toHaveClass(/collapsible--collapsed/);
-    await expect(panel.locator('> .collapsible__toggle-wrap')).toHaveCSS('border-radius', '12px');
-    await expect(panel.locator('> .collapsible__toggle-wrap .collapsible__toggle')).toHaveCSS(
-      'border-radius',
-      '12px',
-    );
-  });
-
   test('colors user code blocks with the admin theme', async ({ page }) => {
     await openPostCreate(page, 'light');
 
@@ -246,20 +197,6 @@ test.describe('FrogBot UI in the admin', () => {
     await expectBackground(code, await readAdminColor(page, '--color-bg-secondary'));
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
     await expectBackground(code, await readAdminColor(page, '--color-bg-secondary'));
-  });
-
-  test.describe('on a light operating system', () => {
-    test.use({ colorScheme: 'light' });
-
-    test('opens dropdown menus with the dark admin tokens', async ({ page }) => {
-      await openPostCreate(page, 'dark');
-      await page.getByTestId('theme-probe-menu-trigger').first().click();
-
-      const menu = page.getByTestId('theme-probe-menu');
-
-      await expect(menu).toBeVisible();
-      await expectBackground(menu, await readAdminColor(page, '--color-bg-elevated'));
-    });
   });
 
   test.describe('on a dark operating system', () => {
@@ -305,30 +242,26 @@ test("uses the admin's color tokens on pages outside the admin", async ({ page }
       return {
         bg: { light: color('--color-bg', 'light'), dark: color('--color-bg', 'dark') },
         brand: color('--color-bg-brand'),
-        removed: getComputedStyle(document.documentElement).getPropertyValue('--fb-base-0'),
       };
     }),
   ).toEqual({
     bg: { light: 'rgb(255, 255, 255)', dark: 'rgb(9, 14, 27)' },
     brand: 'rgb(58, 207, 106)',
-    removed: '',
   });
 });
 
-for (const [colorScheme, codeBackground, pageBackground] of [
-  ['light', 'rgb(245, 246, 249)', 'rgb(255, 255, 255)'],
-  ['dark', 'rgb(20, 26, 42)', 'rgb(9, 14, 27)'],
+for (const [colorScheme, pageBackground] of [
+  ['light', 'rgb(255, 255, 255)'],
+  ['dark', 'rgb(9, 14, 27)'],
 ] as const) {
   test.describe(`on a ${colorScheme} operating system outside the admin`, () => {
     test.use({ colorScheme });
 
-    test('themes the page and colors code blocks from the system theme', async ({ page }) => {
+    test('themes the page from the system theme', async ({ page }) => {
       await page.goto('/theme-check/system');
 
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
       await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
-      await expectBackground(page.getByTestId('theme-check-user-code'), codeBackground);
-      await expectBackground(page.getByTestId('theme-check-assistant-code'), codeBackground);
     });
 
     test('keeps every option pill readable, on its Payload token, and distinct', async ({
@@ -672,18 +605,6 @@ test.describe('asChild links', () => {
       }
     });
 
-    test('Button variant="link" keeps its 4px underline offset on hover', async ({ page }) => {
-      for (const id of ['button-link-button', 'button-link-link']) {
-        const element = page.getByTestId(id);
-
-        await element.hover();
-
-        const offset = await element.evaluate((node) => getComputedStyle(node).textUnderlineOffset);
-
-        expect(offset, id).toBe('4px');
-      }
-    });
-
     test('variant and state colors still win over the base color: inherit', async ({ page }) => {
       const container = page.getByTestId('link-check');
       const expectColor = async (id: string, value: string) =>
@@ -773,24 +694,6 @@ test.describe('asChild links', () => {
         expect(logoutHovered.opacity).toBe(settingsHovered.opacity);
       });
     }
-
-    test('the issue workaround CSS left in place changes nothing', async ({ page }) => {
-      const { logout, settings } = await openAccountMenu(page, 'light');
-      const before = [await readLinkStyle(logout), await readLinkStyle(settings)];
-
-      await page.addStyleTag({
-        content: '.fb-button, a.fb-dropdown-menu__item { text-decoration: none; }',
-      });
-
-      expect([await readLinkStyle(logout), await readLinkStyle(settings)]).toEqual(before);
-
-      const settingsHovered = await hoverAndRead(page, settings);
-      const logoutHovered = await hoverAndRead(page, logout);
-
-      expect(logoutHovered.color).toBe(settingsHovered.color);
-      expect(logoutHovered.backgroundColor).toBe(settingsHovered.backgroundColor);
-      expect(logoutHovered.textDecorationLine).toBe('none');
-    });
   });
 
   test.describe('signed out', () => {

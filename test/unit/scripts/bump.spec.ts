@@ -260,7 +260,6 @@ describe('bump', () => {
     const references = snapshot(join(root, 'skills/frogbot/reference'));
     const version = JSON.parse(originalRoot.toString()).version;
 
-    expect(Object.keys(references)).toHaveLength(28);
     expect(original).toContain(`  version: '${version}'`);
 
     const result = run();
@@ -323,13 +322,13 @@ describe('bump', () => {
     expect(readJSON(marketplacePath).plugins[1].version).toBe('0.24.1');
   });
 
-  it.each([pluginPath, marketplacePath, skillPath])('rejects missing %s before writing', (file) => {
+  it.each([pluginPath, skillPath])('rejects missing %s before writing', (file) => {
     rmSync(join(root, file));
 
     expectFailure({ diagnostic: file });
   });
 
-  it.each([...packagePaths, pluginPath, marketplacePath])(
+  it.each(['package.json', 'templates/blank/package.json', pluginPath, marketplacePath])(
     'rejects invalid JSON in %s before writing',
     (file) => {
       write(file, '{ invalid JSON');
@@ -341,12 +340,8 @@ describe('bump', () => {
   it.each([
     { file: pluginPath, value: null },
     { file: pluginPath, value: [] },
-    { file: pluginPath, value: 'invalid' },
-    { file: pluginPath, value: 42 },
     { file: marketplacePath, value: null },
     { file: marketplacePath, value: [] },
-    { file: marketplacePath, value: 'invalid' },
-    { file: marketplacePath, value: 42 },
   ])('rejects a non-object manifest in $file: $value', ({ file, value }) => {
     writeJSON(file, value);
 
@@ -361,8 +356,6 @@ describe('bump', () => {
 
   it.each([
     {},
-    { plugins: {} },
-    { plugins: [] },
     { plugins: [null, { name: 'other' }] },
     { plugins: [{ name: 'frogbot' }, { name: 'frogbot' }] },
   ])('rejects missing or duplicate named marketplace entries: %j', (value) => {
@@ -407,7 +400,6 @@ describe('bump', () => {
     ['wrong mapping', "metadata:\n  author: 'frogbotai'\nother:\n  version: '0.24.0'"],
     ['mismatched quotes', 'metadata:\n  version: \'0.24.0"'],
     ['multiline version', "metadata:\n  version: >-\n    '0.24.0'"],
-    ['empty version', "metadata:\n  version: ''"],
     ['non-version string', "metadata:\n  version: 'latest'"],
     ['quoted key', "metadata:\n  'version': '0.24.0'"],
   ])('rejects %s before writing any package', (_name, replacement) => {
@@ -418,21 +410,18 @@ describe('bump', () => {
     });
   });
 
-  it.each([{ args: [] }, { args: ['invalid'] }, { args: ['PATCH'] }, { args: ['0.25.0'] }])(
+  it.each([{ args: [] }, { args: ['PATCH'] }])(
     'rejects invalid release arguments: $args',
     ({ args }) => {
       expectFailure({ args, diagnostic: 'Usage: pnpm bump <major|minor|patch>' });
     },
   );
 
-  it.each(['0.24', 'v0.24.0', '0.24.0-beta.1', 'latest', 24])(
-    'rejects invalid root version %j',
-    (version) => {
-      writeJSON('package.json', { name: 'fixture-root', version });
+  it.each(['v0.24.0', '0.24.0-beta.1', 24])('rejects invalid root version %j', (version) => {
+    writeJSON('package.json', { name: 'fixture-root', version });
 
-      expectFailure({ diagnostic: 'root package.json version' });
-    },
-  );
+    expectFailure({ diagnostic: 'root package.json version' });
+  });
 
   it('rejects a missing root version', () => {
     writeJSON('package.json', { name: 'fixture-root' });

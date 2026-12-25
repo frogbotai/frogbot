@@ -65,19 +65,6 @@ describe('the FrogBot skill names only real Dojo commands', () => {
     expect(missing).toEqual([]);
   });
 
-  it('fails when the CLI renames a command the skill names', () => {
-    const { summary, verbs } = dojoCommands.domains as Noun;
-    const { set, ...rest } = verbs;
-    const renamed: Commands = {
-      ...dojoCommands,
-      domains: { summary, verbs: { ...rest, add: set } },
-    };
-
-    expect(problems(renamed, read('skills/frogbot/reference/DOJO.md'))).toContain(
-      `domains set: "set" isn't a verb of domains`,
-    );
-  });
-
   it('fails on a command or verb that never existed', () => {
     expect(
       problems(

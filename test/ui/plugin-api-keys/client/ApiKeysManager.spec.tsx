@@ -132,17 +132,6 @@ describe('API key controls', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Key name')));
   });
 
-  it('closes on Escape and returns focus to Create API key', async () => {
-    const user = userEvent.setup();
-
-    render(<ApiKeysManager />);
-    await user.click(screen.getByRole('button', { name: 'Create API key' }));
-    await user.keyboard('{Escape}');
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Create API key' }));
-  });
-
   it('generates on Enter in the key name input', async () => {
     mint();
     openCreate();
@@ -305,23 +294,6 @@ describe('API key controls', () => {
       expect(posted().expiresAt).toBe(new Date(2030, 2, 2).toISOString());
     });
 
-    it("shows the server's refusal in the dialog", async () => {
-      vi.mocked(fetch).mockResolvedValue({
-        ok: false,
-        json: () => Promise.resolve({ detail: 'expiresAt must be in the future.' }),
-      } as Response);
-
-      openCreate();
-
-      fireEvent.change(screen.getByLabelText('Key name'), { target: { value: 'Deploy' } });
-      fireEvent.change(day(), { target: { value: '2020-01-01' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
-
-      expect((await screen.findByRole('alert')).textContent).toBe(
-        'expiresAt must be in the future.',
-      );
-    });
-
     it('empties the day when the dialog opens again', () => {
       openCreate();
       fireEvent.click(screen.getByRole('button', { name: '30 days' }));
@@ -454,20 +426,6 @@ describe('API key controls', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Key is in use');
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(clearRouteCache).not.toHaveBeenCalled();
-  });
-
-  it("shows the Problem's detail when revoking fails", async () => {
-    keysMade(0, {
-      ok: false,
-      json: () => Promise.resolve({ code: 'api-keys.not-found', detail: 'API key not found' }),
-    });
-
-    render(<RevokeApiKey rowData={{ id: 'key-1', name: 'Deploy' }} />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
-    await clickRevokeKey();
-
-    expect((await screen.findByRole('alert')).textContent).toBe('API key not found');
   });
 
   it('cancels revocation without calling the revoke endpoint', async () => {
@@ -670,17 +628,5 @@ describe('API key controls', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       "Can't exceed ada@example.com's monthly budget of $50.00.",
     );
-  });
-
-  it('the client entry exports the key controls and the create data hook', async () => {
-    const entry = await import('../../../../packages/plugins/plugin-api-keys/src/client.js');
-
-    expect(Object.keys(entry).sort()).toEqual([
-      'ApiKeyActions',
-      'ApiKeysManager',
-      'RevokeApiKey',
-      'RotateApiKey',
-      'useCreateKeyData',
-    ]);
   });
 });

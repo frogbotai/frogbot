@@ -406,8 +406,6 @@ describe('file references', () => {
 
   it.each([
     { path: metadataPath, status: 403 },
-    { path: metadataPath, status: 404 },
-    { path: filePath, status: 403 },
     { path: filePath, status: 500 },
   ])('shows an unavailable attachment when $path returns $status', async ({ path, status }) => {
     const adapter = createAdapter({

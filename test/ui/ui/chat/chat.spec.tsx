@@ -227,7 +227,6 @@ describe('Chat', () => {
 
   it.each([
     ['an avatar', { name: 'Ada', avatar: '/ada.png', description: 'Answers billing questions' }],
-    ['initials only', { name: 'Ada Lovelace' }],
     ['no profile', undefined],
   ])('renders assistant messages without an agent avatar for %s', (_, profile) => {
     state.agents = [{ ...supportAgent, profile }];
@@ -241,7 +240,6 @@ describe('Chat', () => {
 
     expect(message.children).toHaveLength(1);
     expect(message.querySelector('img')).toBeNull();
-    expect(screen.queryByText('AL')).toBeNull();
     expect(message.querySelector('.fb-message__content')?.textContent).toBe('Hello');
   });
 

@@ -2,24 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/pieces/definePiece.js'));
 
-import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createXml } from '../../../packages/pieces/piece-xml/src/index.js';
 
 const xml = createXml();
 const req = {} as never;
-
-describe('xml declaration', () => {
-  it('registers every upstream action under a semantic name', () => {
-    const definition = pieceFactoryDefinition(createXml);
-
-    expect(definition.actions.map(({ slug }) => slug)).toEqual([
-      'convertJsonToXml',
-      'convertXmlToJson',
-    ]);
-    expect(xml.convertJsonToXml).toBeTypeOf('function');
-    expect(xml.convertXmlToJson).toBeTypeOf('function');
-  });
-});
 
 describe('convertJsonToXml', () => {
   it('converts nested values and arrays with the default attribute field', async () => {

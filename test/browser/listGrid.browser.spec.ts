@@ -1,9 +1,6 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { prepareView, shootView } from './__helpers/viewShots';
+import { prepareView, waitForSettled } from './__helpers/viewShots';
 import { timezoneId } from './fixtures/crm/shared';
 
 test.use({ timezoneId });
@@ -11,7 +8,6 @@ test.use({ timezoneId });
 const preferenceKeys = ['collection-deals', 'collection-deals-view-list'];
 const viewPreference = '/api/payload-preferences/collection-deals-view-list';
 const plainList = '/collections/deals?limit=10';
-const shots = path.join(path.dirname(fileURLToPath(import.meta.url)), 'test-results', 'list-grid');
 
 const header = (page: Page, column: string) =>
   page.locator(`.fb-list-grid .table thead th[id="heading-${column}"]`).first();
@@ -561,9 +557,9 @@ test('switches row height, keeps it after reload, and Reset to default clears it
   await expect(page.locator('.fb-list-grid style', { hasText: `${resized}px` })).toHaveCount(0);
 });
 
-test('shoots resized, frozen, tall and compact lists in light and dark', async ({ page }) => {
-  test.setTimeout(90_000);
-
+test('resized, frozen, tall and compact lists load without console or request errors', async ({
+  page,
+}) => {
   const errors: string[] = [];
 
   page.on('console', (message) => {
@@ -580,24 +576,9 @@ test('shoots resized, frozen, tall and compact lists in light and dark', async (
 
   await savePreference(page, { rowHeight: 'compact', widths: { amount: 200 } });
 
-  const views = [
-    { name: 'contacts-tall-scrolled', path: '/collections/contacts', scroll: 260 },
-    { name: 'deals-grouped-compact', path: '/collections/deals?groupBy=stage', scroll: 0 },
-  ];
-
-  for (const view of views) {
-    await page.goto(view.path);
-
-    await shootView(page, view.name, {
-      path: shots,
-      prepare: async (shot) => {
-        await shot
-          .locator('.fb-list-grid .table')
-          .first()
-          .evaluate((element, left) => element.scrollTo({ left }), view.scroll);
-      },
-      waitFor: '.fb-list-grid tbody tr',
-    });
+  for (const path of ['/collections/contacts', '/collections/deals?groupBy=stage']) {
+    await page.goto(path);
+    await waitForSettled(page, '.fb-list-grid tbody tr');
   }
 
   expect(errors).toEqual([]);

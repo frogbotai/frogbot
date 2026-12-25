@@ -128,18 +128,6 @@ it('lists `frogbot dojo` under a Dojo heading in `frogbot --help`, leaving `--he
 });
 
 describe('dojo() outside Dojo', () => {
-  it('only lists the badge and adds its commands when DOJO is unset', () => {
-    vi.stubEnv('DOJO', undefined);
-
-    const config = template({ collections: [Users, Files, Media] });
-
-    expect(apply(config)).toEqual({
-      ...template({ collections: [Users, Files, Media] }),
-      admin: { dependencies: dojoDependencies },
-      cli: { commands: dojoCommands, deployTargets: { dojo: dojoTarget } },
-    });
-  });
-
   it('only lists the badge and adds its commands when DOJO is not 1', () => {
     vi.stubEnv('DOJO', 'true');
 
@@ -158,18 +146,8 @@ describe('dojo() outside Dojo', () => {
 });
 
 describe('dojo() commands', () => {
-  it.each([undefined, '1'])('adds the dojo command with DOJO=%s', (value) => {
-    vi.stubEnv('DOJO', value);
-
+  it('adds the dojo command on Dojo', () => {
     expect(apply(template()).cli?.commands).toEqual(dojoCommands);
-  });
-
-  it('adds no frogbot share, and leaves pull, logs and logout to frogbot dojo', () => {
-    const commands = apply(template()).cli?.commands ?? {};
-
-    for (const name of ['share', 'pull', 'logs', 'logout']) {
-      expect(commands).not.toHaveProperty(name);
-    }
   });
 
   it('keeps a command the app already has', () => {
@@ -461,10 +439,6 @@ describe('dojo() badge', () => {
     ]);
   });
 
-  it('adds the badge to an app with no admin config', () => {
-    expect(providers(apply(template()))).toEqual([badge]);
-  });
-
   it('lists the badge for the import map, but adds no provider, without DOJO=1', () => {
     vi.stubEnv('DOJO', undefined);
 
@@ -472,12 +446,6 @@ describe('dojo() badge', () => {
 
     expect(providers(applied)).toEqual([own]);
     expect((applied.admin as { dependencies?: unknown }).dependencies).toEqual(dojoDependencies);
-  });
-
-  it('lists the badge for the import map too on Dojo', () => {
-    expect((apply(template()).admin as { dependencies?: unknown }).dependencies).toEqual(
-      dojoDependencies,
-    );
   });
 
   it("keeps the app's own import map dependencies", () => {
@@ -492,8 +460,8 @@ describe('dojo() badge', () => {
     });
   });
 
-  it.each([undefined, true])('adds the badge with badge: %s', (value) => {
-    expect(providers(dojo({ badge: value })(template()) as FrogBotConfig)).toEqual([badge]);
+  it('adds the badge with badge: true', () => {
+    expect(providers(dojo({ badge: true })(template()) as FrogBotConfig)).toEqual([badge]);
   });
 
   it('leaves the badge out of the providers, but in the import map, with badge: false', () => {

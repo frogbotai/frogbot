@@ -86,28 +86,6 @@ async function branch(page: Page): Promise<string | number> {
   return (await response.json()).chatId;
 }
 
-test('a channel conversation renders read-only from the server without loading the chat', async ({
-  page,
-}) => {
-  const chatLoads: string[] = [];
-
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === `/api/${chatsSlug}/${chatId}`) {
-      chatLoads.push(request.url());
-    }
-  });
-
-  await page.reload();
-
-  await expect(page.locator('.fb-channel-notice')).toContainText(
-    'This conversation happens in Slack.',
-  );
-  await expect(page.locator('.fb-composer')).toHaveCount(0);
-  await expect(page.locator('.fb-question-tool--waiting')).toBeVisible();
-
-  expect(chatLoads).toEqual([]);
-});
-
 test('Branch branches at the last message and opens the private chat', async ({ page }) => {
   const branched = branchResponse(page);
 

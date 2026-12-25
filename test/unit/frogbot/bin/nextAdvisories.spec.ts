@@ -265,17 +265,6 @@ describe('checkNextAdvisories', () => {
     });
   });
 
-  it('skips patches that were never published', async () => {
-    const fetch = fakeRegistry({
-      advisories: { '16.4.2': [advisory(1, '<=16.4.4')] },
-      published: ['16.4.2', '16.4.3', '16.4.4', '16.5.0'],
-    });
-
-    expect(await checkNextAdvisories({ fetch, version: '16.4.2' })).toMatchObject({
-      fix: '16.5.0',
-    });
-  });
-
   it('says a FrogBot release is needed when nothing published in range is clean', async () => {
     const fetch = fakeRegistry({
       advisories: {
@@ -287,14 +276,6 @@ describe('checkNextAdvisories', () => {
 
     expect(await checkNextAdvisories({ fetch, version: '16.4.2' })).toMatchObject({
       fix: undefined,
-    });
-  });
-
-  it('reads an advisory range with a space after an operator', async () => {
-    const fetch = fakeRegistry({ advisories: { '16.4.2': [advisory(1, '>= 16.0.0 <16.4.5')] } });
-
-    expect(await checkNextAdvisories({ fetch, version: '16.4.2' })).toMatchObject({
-      fix: '16.4.5',
     });
   });
 

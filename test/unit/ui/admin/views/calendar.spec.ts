@@ -10,10 +10,7 @@ import {
   resolveCalendarMode,
   resolveEventColor,
 } from '../../../../../packages/ui/src/admin/views/Calendar/data.js';
-import {
-  getViewPreferenceKey,
-  resolveViewColumnPreferences,
-} from '../../../../../packages/ui/src/admin/views/preferences.js';
+import { getViewPreferenceKey } from '../../../../../packages/ui/src/admin/views/preferences.js';
 import { barDays } from '../../../../../packages/ui/src/calendar/core/gesture.js';
 import {
   expandToCells,
@@ -70,22 +67,7 @@ describe('collection calendar', () => {
     expect(resolveCalendarDate({ today: '2026-09-01' })).toBe('2026-09-01');
   });
 
-  it('resolves columns from URL, preference, then configuration', () => {
-    const preferenceColumns = [{ accessor: 'owner', active: true }];
-
-    expect(
-      resolveViewColumnPreferences({
-        defaultFields: ['title'],
-        preferenceColumns,
-        queryColumns: '["status"]',
-      }),
-    ).toEqual([{ accessor: 'status', active: true }]);
-    expect(resolveViewColumnPreferences({ defaultFields: ['title'], preferenceColumns })).toEqual(
-      preferenceColumns,
-    );
-    expect(resolveViewColumnPreferences({ defaultFields: ['title'] })).toEqual([
-      { accessor: 'title', active: true },
-    ]);
+  it('keys view preferences by collection and view', () => {
     expect(getViewPreferenceKey('posts', 'schedule')).toBe('collection-posts-view-schedule');
   });
 

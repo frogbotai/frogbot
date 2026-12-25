@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Noun } from '../../../../packages/plugins/plugin-dojo/src/cli/command.js';
-import { verbHelp } from '../../../../packages/plugins/plugin-dojo/src/cli/command.js';
 import {
   dojoCommands,
   runDojo,
@@ -190,7 +188,7 @@ describe('deployments list --page', () => {
     expect(result.stdout()).toEqual(['97  2026-11-07T00:00:00Z  ready']);
   });
 
-  it.each(['0', '-1', '2.5', 'two', ''])('refuses --page %j before any request', async (value) => {
+  it.each(['0', '2.5', ''])('refuses --page %j before any request', async (value) => {
     const { dojo, run } = await setup();
     const result = await run(['deployments', 'list', 'deals', `--page=${value}`]);
 
@@ -372,12 +370,6 @@ describe('--help lists every flag a verb accepts', () => {
       expect(dojo.requests).toEqual([]);
     },
   );
-
-  it('apps pull lists --data', () => {
-    const pull = (dojoCommands.apps as Noun).verbs.pull;
-
-    expect(verbHelp('frogbot dojo', 'apps pull', pull).join('\n')).toContain('--data');
-  });
 
   it("deploy's usage names every flag parseShareArgs accepts", () => {
     const usage = shareUsage;

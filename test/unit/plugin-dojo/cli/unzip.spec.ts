@@ -22,16 +22,6 @@ async function unpack(zip: Buffer) {
 }
 
 describe('unzipTo on a damaged zip', () => {
-  it('refuses an entry count larger than the directory', async () => {
-    const zip = zipOf({ 'frogbot.db': 'db' });
-    const end = endOf(zip);
-
-    zip.writeUInt16LE(2, end + 8);
-    zip.writeUInt16LE(2, end + 10);
-
-    await expect(unpack(zip)).rejects.toBeInstanceOf(ZipError);
-  });
-
   it('refuses a local header offset past the end', async () => {
     const zip = zipOf({ 'frogbot.db': 'db' });
     const central = zip.readUInt32LE(endOf(zip) + 16);

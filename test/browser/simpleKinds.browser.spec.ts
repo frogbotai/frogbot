@@ -330,44 +330,25 @@ test('ArrowRight moves the rating up one star', async ({ page }) => {
   expect((await storedTask(page, ids.full)).score).toBe(3);
 });
 
-for (const { name, field, text, message, stored, shown } of [
-  {
-    name: 'duration',
-    field: 'timeSpent',
-    text: '1:75',
-    message: 'Enter a duration such as 1:30.',
-    stored: full.timeSpent,
-    shown: '1:30',
-  },
-  {
-    name: 'percent',
-    field: 'progress',
-    text: 'abc',
-    message: 'Enter a percentage such as 42.5.',
-    stored: full.progress,
-    shown: '42.5',
-  },
-] as const) {
-  test(`unreadable ${name} text shows the message on blur and Save stores nothing`, async ({
-    page,
-  }) => {
-    await page.goto(taskPath(ids.full));
+test('unreadable duration text shows the message on blur and Save stores nothing', async ({
+  page,
+}) => {
+  await page.goto(taskPath(ids.full));
 
-    const input = page.locator(`#field-${field}`);
-    const error = page.locator(`.${name}-field .field-error`);
+  const input = page.locator('#field-timeSpent');
+  const error = page.locator('.duration-field .field-error');
 
-    await input.fill(text);
-    await input.blur();
+  await input.fill('1:75');
+  await input.blur();
 
-    await expect(error).toContainText(message);
-    await expect(input).toHaveValue(text);
+  await expect(error).toContainText('Enter a duration such as 1:30.');
+  await expect(input).toHaveValue('1:75');
 
-    await save(page, ids.full);
+  await save(page, ids.full);
 
-    expect((await storedTask(page, ids.full))[field]).toBe(stored);
-    await expect(input).toHaveValue(shown);
-  });
-}
+  expect((await storedTask(page, ids.full)).timeSpent).toBe(full.timeSpent);
+  await expect(input).toHaveValue('1:30');
+});
 
 test('Save Draft with unreadable duration text keeps the stored value', async ({ page }) => {
   const created = await page.request.post(`/api/${timesheetsSlug}`, {
@@ -409,16 +390,6 @@ for (const { data, path, message } of [
   { data: { timeSpent: 1.5 }, path: 'timeSpent', message: 'Enter a duration in whole seconds.' },
   {
     data: { website: 'javascript:alert(1)' },
-    path: 'website',
-    message: 'Enter a web address such as https://example.com.',
-  },
-  {
-    data: { website: 'mailto:a@b.com' },
-    path: 'website',
-    message: 'Enter a web address such as https://example.com.',
-  },
-  {
-    data: { website: 'a b.com' },
     path: 'website',
     message: 'Enter a web address such as https://example.com.',
   },

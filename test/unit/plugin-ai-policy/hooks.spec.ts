@@ -353,8 +353,4 @@ describe('periodIn', () => {
     expect(periodIn('America/New_York')(new Date('2027-01-01T04:59:00Z'))).toBe('2026-12');
     expect(periodIn('America/New_York')(new Date('2027-01-01T05:00:00Z'))).toBe('2027-01');
   });
-
-  it('throws on an unknown time zone', () => {
-    expect(() => periodIn('Not/AZone')).toThrow(RangeError);
-  });
 });

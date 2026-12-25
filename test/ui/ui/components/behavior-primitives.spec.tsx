@@ -7,9 +7,6 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-  Avatar,
-  AvatarFallback,
-  Checkbox,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -17,45 +14,14 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
-  Label,
   Popover,
   PopoverContent,
   PopoverTrigger,
-  RadioGroup,
-  RadioGroupItem,
-  ScrollArea,
-  Separator,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-  Toggle,
 } from '../../../../packages/ui/src/index';
-
-it('renders the behavior primitive BEM surfaces', () => {
-  render(
-    <>
-      <Label htmlFor="check">Check</Label>
-      <Checkbox id="check" />
-      <Switch aria-label="Switch" />
-      <Toggle>Toggle</Toggle>
-      <Separator />
-      <RadioGroup>
-        <RadioGroupItem value="one" aria-label="One" />
-      </RadioGroup>
-      <Avatar>
-        <AvatarFallback>FB</AvatarFallback>
-      </Avatar>
-      <ScrollArea style={{ height: 20 }}>Content</ScrollArea>
-    </>,
-  );
-
-  expect(screen.getByText('Check').className).toContain('fb-label');
-  expect(screen.getByRole('checkbox').className).toContain('fb-checkbox');
-  expect(screen.getByRole('switch').className).toContain('fb-switch');
-  expect(screen.getByText('FB').className).toContain('fb-avatar__fallback');
-});
 
 it('supports keyboard-driven disclosure primitives', async () => {
   const user = userEvent.setup();

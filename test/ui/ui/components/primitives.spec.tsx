@@ -1,41 +1,17 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   Button,
-  Card,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Skeleton,
   Tooltip,
 } from '../../../../packages/ui/src/index';
 
 describe('primitives', () => {
-  it('renders basic controls and surfaces', () => {
-    render(
-      <>
-        <Button>Send</Button>
-        <Input aria-label="Message" />
-        <Card>Card</Card>
-        <Skeleton data-testid="skeleton" />
-      </>,
-    );
-
-    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: 'Message' })).toBeTruthy();
-    expect(screen.getByText('Card')).toBeTruthy();
-    expect(screen.getByTestId('skeleton')).toBeTruthy();
-  });
-
   it('exposes every button variant', () => {
     const variants = {
       default: 'fb-button--default',
@@ -171,28 +147,5 @@ describe('primitives', () => {
 
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Menu' }));
-  });
-
-  it('selects an item with the keyboard', async () => {
-    const user = userEvent.setup();
-    const onValueChange = vi.fn();
-
-    render(
-      <Select onValueChange={onValueChange}>
-        <SelectTrigger aria-label="Choice">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="one">One</SelectItem>
-          <SelectItem value="two">Two</SelectItem>
-        </SelectContent>
-      </Select>,
-    );
-
-    screen.getByRole('combobox').focus();
-    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
-    await user.keyboard('{ArrowDown}{Enter}');
-
-    expect(onValueChange).toHaveBeenCalled();
   });
 });

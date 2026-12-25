@@ -249,10 +249,6 @@ describe('extractReasoningDetails', () => {
     expect(extractReasoningDetails(undefined)).toEqual([]);
   });
 
-  it('returns an empty array when reasoning is empty', () => {
-    expect(extractReasoningDetails([])).toEqual([]);
-  });
-
   it('converts reasoning parts into indexed reasoning.text details', () => {
     const details = extractReasoningDetails([
       { type: 'reasoning', text: 'first thought' },

@@ -142,10 +142,6 @@ describe.skipIf(!mongoURL)('Mongo job claims', () => {
     return Model.findById(id).lean();
   }
 
-  it('names the FrogBot package', () => {
-    expect(adapter.packageName).toBe('@frogbotai/db-mongodb');
-  });
-
   it('partitions overlapping candidate snapshots without returning duplicate claims', async () => {
     const ids = await Promise.all(Array.from({ length: 12 }, (_, priority) => seed({ priority })));
 

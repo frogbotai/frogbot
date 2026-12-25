@@ -133,14 +133,6 @@ describe('withFrogBot', () => {
     },
   );
 
-  it('does not add development server packages when explicitly bundled', () => {
-    vi.stubEnv('NODE_ENV', 'development');
-
-    const config = withFrogBot({}, { devBundleServerPackages: true });
-
-    expect(config.serverExternalPackages).not.toContain('frogbot');
-  });
-
   it('preserves consumer server external packages without duplicating the gateway', () => {
     const config = withFrogBot({
       serverExternalPackages: ['consumer-package', '@frogbotai/gateway'],

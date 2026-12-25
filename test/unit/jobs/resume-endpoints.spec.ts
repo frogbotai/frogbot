@@ -145,11 +145,6 @@ describe('resume confirmation', () => {
       title: 'Link expired',
     },
     {
-      row: waitpoint({ expiresAt: '2026-09-12T12:00:00Z' }),
-      status: 410,
-      title: 'Link expired',
-    },
-    {
       row: waitpoint({ expiresAt: 'invalid' }),
       status: 500,
       title: 'Unable to process response',

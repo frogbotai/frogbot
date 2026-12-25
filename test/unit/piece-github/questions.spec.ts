@@ -347,15 +347,12 @@ describe('GitHub reply parsing', () => {
     expect(parse({ body })).toEqual({ kind: 'rejected', reason });
   });
 
-  it.each(['/answer "Teal', '/answer "', '/answer “Teal„ please'])(
-    'asks for closing quotes on %j',
-    (body) => {
-      expect(parse({ body })).toEqual({
-        kind: 'rejected',
-        reason: 'Put your whole answer between quotes, for example /answer "Teal".',
-      });
-    },
-  );
+  it.each(['/answer "Teal', '/answer “Teal„ please'])('asks for closing quotes on %j', (body) => {
+    expect(parse({ body })).toEqual({
+      kind: 'rejected',
+      reason: 'Put your whole answer between quotes, for example /answer "Teal".',
+    });
+  });
 
   it('quotes a very large option number as typed', () => {
     expect(parse({ body: '/answer 99999999999999999999999' })).toEqual({

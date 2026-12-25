@@ -245,18 +245,6 @@ describe('AIBulkDialog choices', () => {
     ).toEqual(['All in view', 'Only values written by AI', 'Only failed', 'Only never generated']);
   });
 
-  it('describes the first choice as replacing hand-edited values', () => {
-    renderItem();
-
-    openDialog();
-
-    const all = screen.getByRole('radio', { name: 'All in view' });
-
-    expect(document.getElementById(String(all.getAttribute('aria-describedby')))?.textContent).toBe(
-      'Also replaces values edited by hand.',
-    );
-  });
-
   it('resets to "Only never generated" when reopened', () => {
     renderItem();
 

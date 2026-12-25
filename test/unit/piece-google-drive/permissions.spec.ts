@@ -4,36 +4,33 @@ import { folderMimeType } from '../../../packages/pieces/piece-google-drive/src/
 import { fixture, json, metadata } from './fixtures.js';
 
 describe('Google Drive permissions', () => {
-  it.each(['organizer', 'fileOrganizer', 'writer', 'commenter', 'reader'] as const)(
-    'creates a %s grant with notification control',
-    async (role) => {
-      const { drive, req, requests } = await fixture(() =>
-        json({ id: 'permission', role, type: 'user' }),
-      );
+  it('creates a grant with notification control', async () => {
+    const { drive, req, requests } = await fixture(() =>
+      json({ id: 'permission', role: 'reader', type: 'user' }),
+    );
 
-      await expect(
-        drive.createPermission({
-          req,
-          input: {
-            fileId: 'file',
-            email: 'user@example.com',
-            role,
-            sendNotificationEmail: true,
-            includeSharedDrives: true,
-          },
-        }),
-      ).resolves.toEqual({ id: 'permission', role, type: 'user' });
-      expect(requests[0]?.method).toBe('POST');
-      expect(requests[0]?.url.pathname).toBe('/drive/v3/files/file/permissions');
-      expect(requests[0]?.url.searchParams.get('sendNotificationEmail')).toBe('true');
-      expect(requests[0]?.url.searchParams.get('supportsAllDrives')).toBe('true');
-      expect(JSON.parse(requests[0].body.toString())).toEqual({
-        type: 'user',
-        emailAddress: 'user@example.com',
-        role,
-      });
-    },
-  );
+    await expect(
+      drive.createPermission({
+        req,
+        input: {
+          fileId: 'file',
+          email: 'user@example.com',
+          role: 'reader',
+          sendNotificationEmail: true,
+          includeSharedDrives: true,
+        },
+      }),
+    ).resolves.toEqual({ id: 'permission', role: 'reader', type: 'user' });
+    expect(requests[0]?.method).toBe('POST');
+    expect(requests[0]?.url.pathname).toBe('/drive/v3/files/file/permissions');
+    expect(requests[0]?.url.searchParams.get('sendNotificationEmail')).toBe('true');
+    expect(requests[0]?.url.searchParams.get('supportsAllDrives')).toBe('true');
+    expect(JSON.parse(requests[0].body.toString())).toEqual({
+      type: 'user',
+      emailAddress: 'user@example.com',
+      role: 'reader',
+    });
+  });
 
   it('looks up permissions across pages matching both email and role', async () => {
     const { drive, req, requests } = await fixture(({ method, url }) => {

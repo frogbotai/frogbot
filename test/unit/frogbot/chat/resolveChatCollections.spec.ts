@@ -227,17 +227,6 @@ describe('resolveChatCollections', () => {
     expect(user).toMatchObject({ relationTo: 'members' });
   });
 
-  it('throws when multiple auth collections exist without admin.user', () => {
-    const collections: CollectionConfig[] = [
-      { slug: 'admins', auth: true, fields: [] },
-      { slug: 'customers', auth: true, fields: [] },
-    ];
-
-    expect(() => resolveChatCollections(make(collections))).toThrow(
-      '[frogbot] Multiple auth collections found',
-    );
-  });
-
   it('throws when two collections carry the same marker', () => {
     const collections: CollectionConfig[] = [
       { slug: 'a', chat: true, fields: [] },

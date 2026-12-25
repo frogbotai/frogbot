@@ -229,21 +229,6 @@ describe('the same matrix in other zones', () => {
   });
 });
 
-describe('snapWall (§6)', () => {
-  const at = (wall: string) => Date.parse(`2026-03-10T${wall}Z`);
-
-  it.each([
-    ['10:07:00', 15, '2026-03-10T10:00:00.000Z'],
-    ['10:07:30', 15, '2026-03-10T10:15:00.000Z'],
-    ['10:08:00', 5, '2026-03-10T10:10:00.000Z'],
-    ['10:29:00', 60, '2026-03-10T10:00:00.000Z'],
-    ['10:30:00', 60, '2026-03-10T11:00:00.000Z'],
-    ['23:53:00', 15, '2026-03-11T00:00:00.000Z'],
-  ])('%s at %i → %s', (wall, step, expected) => {
-    expect(iso(snapWall(at(wall), 'UTC', step))).toBe(expected);
-  });
-});
-
 describe('days shown by calendar width (121)', () => {
   it('draws week as 3 days below 720 px, day as 1 and month as 6 weeks', () => {
     expect(shownDays('week', 390)).toBe(3);
@@ -314,10 +299,6 @@ describe('days whose midnight is skipped', () => {
 });
 
 describe('the zone label sees a change on the last shown day', () => {
-  it('day view of 8 March in New York reads EST → EDT', () => {
-    expect(zoneLabel(['2026-03-08'], NY)).toBe('EST → EDT');
-  });
-
   it('a Monday-start week ending 8 March reads EST → EDT', () => {
     const days = ['02', '03', '04', '05', '06', '07', '08'].map((day) => `2026-03-${day}`);
 

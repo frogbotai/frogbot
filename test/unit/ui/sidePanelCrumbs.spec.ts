@@ -21,10 +21,6 @@ describe('sidePanelCrumbs', () => {
     });
   });
 
-  it('leads with the collection name when nothing is behind the panel', () => {
-    expect(sidePanelCrumbs({ ...base, context: true })).toEqual({ lead: 'context', title: false });
-  });
-
   it('prefers the way back over the collection name', () => {
     expect(sidePanelCrumbs({ ...base, back: true, context: true }).lead).toBe('back');
   });

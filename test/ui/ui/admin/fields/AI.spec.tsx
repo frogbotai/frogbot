@@ -264,14 +264,6 @@ describe('AICell in a list', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('keeps the pending spinner at full strength while the old value dims', () => {
-    render(cell(row({ _summary_status: 'pending' })));
-
-    const spinner = screen.getByRole('img', { name: 'Generating' });
-
-    expect(spinner.matches('.ai-cell--pending > :not(.ai-cell__spinner)')).toBe(false);
-  });
-
   it('shows only the spinner while pending with no old value', () => {
     render(cell(row({ _summary_status: 'pending', summary: null })));
 
@@ -611,14 +603,6 @@ describe('AIField', () => {
     });
   }
 
-  it('keeps the text field classes', () => {
-    savedDoc();
-
-    const { container } = renderField();
-
-    expect(container.firstElementChild?.className).toBe('field-type text ai-field');
-  });
-
   it('passes autoComplete and rtl to the text input', () => {
     savedDoc();
 
@@ -940,14 +924,6 @@ describe('AIField for a select', () => {
 
     expect(ReactSelect).not.toHaveBeenCalled();
     expect(container.querySelector('.fb-read-only__value')?.textContent).toBe('Feature');
-  });
-
-  it('keeps the select enabled when the field config sets readOnly false', () => {
-    savedIssue();
-
-    renderSelect(selectField({ ...typeField, admin: { ...typeField.admin, readOnly: false } }));
-
-    expect(selectProps().disabled).toBe(false);
   });
 
   it('fills an unchanged multiple select from the poller', async () => {

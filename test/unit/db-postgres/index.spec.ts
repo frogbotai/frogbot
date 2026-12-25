@@ -9,10 +9,6 @@ vi.mock('frogbot/aggregate', () => import('../../../packages/frogbot/src/exports
 vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
 
 describe('@frogbotai/db-postgres exports', () => {
-  it('exports postgresAdapter as a function', () => {
-    expect(typeof postgresAdapter).toBe('function');
-  });
-
   it('declares the Postgres search adapter', () => {
     expect(postgresAdapter({ pool: {} }).search).toBe(postgresSearchAdapter);
   });

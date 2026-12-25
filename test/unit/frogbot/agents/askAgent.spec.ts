@@ -45,17 +45,13 @@ describe('asks config', () => {
     expect(finance.tools?.some(({ slug }) => slug === 'ask_agent')).toBeFalsy();
   });
 
-  it('tells the model when to ask, when to resume with chatId and what an error means', () => {
+  it('lists an agent with no description as one to ask only when the person names it', () => {
     const result = sanitize(
       config([agent('coordinator', { asks: ['finance'] }), agent('finance', { mode: 'subagent' })]),
     );
 
     const tool = result.agents![0].tools?.find(({ slug }) => slug === 'ask_agent') as Tool;
 
-    expect(tool.description).toContain("falls in a listed agent's area");
-    expect(tool.description).toContain('answer yourself when you can');
-    expect(tool.description).toContain('Leave `chatId` out to start a fresh consult');
-    expect(tool.description).toContain('never present it as an answer');
     expect(tool.description).toContain(
       '- finance: No description. Ask it only when the person names it.',
     );

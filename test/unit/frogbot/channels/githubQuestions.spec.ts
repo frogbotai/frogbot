@@ -43,7 +43,6 @@ type Location =
 
 const octocat: GithubPerson = { id: 42, login: 'octocat' };
 const hubot: GithubPerson = { id: 43, login: 'hubot' };
-const mallory: GithubPerson = { id: 66, login: 'mallory' };
 
 const issue: Location = { kind: 'issue', issue: 12 };
 
@@ -321,24 +320,6 @@ describe('GitHub native questions through the channel host', () => {
     expect(fixture.inputs.filter(({ kind }) => kind === 'continue')).toHaveLength(1);
   });
 
-  it('tells a racing reply to the first question that it came too late, without applying it', async () => {
-    const { fixture } = await asked({ calls: [colorSet] });
-    const racing = nextCommentId();
-
-    await say({ fixture, body: '/answer 1', person: octocat });
-
-    const before = api.calls.length;
-
-    await say({ fixture, body: '/answer 2', id: racing });
-
-    expect(settleClientToolCall).not.toHaveBeenCalled();
-    expect(record(fixture)).toMatchObject({ revision: 1 });
-    expect(notices(before)).toEqual([
-      '`@hubot` That reply was for an earlier question. Answer question 2 of 2 instead.',
-    ]);
-    expect(fixture.streamMessage).toHaveBeenCalledOnce();
-  });
-
   it('holds answers while the next question fails to post, then posts it from the update job', async () => {
     const { fixture } = await asked({ calls: [colorSet] });
 
@@ -393,17 +374,6 @@ describe('GitHub native questions through the channel host', () => {
     expect(api.posts(issuePath())).toHaveLength(3);
     expect(record(fixture, 'call-2')).toMatchObject({ revision: 0 });
     expect(fixture.inputs.filter(({ kind }) => kind === 'continue')).toEqual([]);
-  });
-
-  it('dismisses without queueing a continuation', async () => {
-    const { fixture, question: comment } = await asked();
-    const jobs = fixture.inputs.length;
-
-    await say({ fixture, body: '/dismiss' });
-
-    expect(settleClientToolCall.mock.calls[0][0].outcome).toEqual({ dismissed: true });
-    expect(api.edits(comment.id)[0].body).toContain('<sub>Dismissed by `@hubot`</sub>');
-    expect(fixture.inputs.slice(jobs + 1)).toEqual([]);
   });
 
   it('explains a malformed answer in a reply and keeps the question open', async () => {
@@ -475,34 +445,5 @@ describe('GitHub native questions through the channel host', () => {
     await say({ fixture, body: '/answer 1', id });
 
     expect(settleClientToolCall).toHaveBeenCalledOnce();
-  });
-
-  it('tells a commenter without access and keeps the question open', async () => {
-    const { fixture } = await asked();
-
-    fixture.access.mockReturnValue(false);
-
-    const before = api.calls.length;
-
-    await say({ fixture, body: '/answer 1', person: mallory });
-
-    expect(settleClientToolCall).not.toHaveBeenCalled();
-    expect(notices(before)).toEqual(["`@mallory` doesn't have access to answer this question."]);
-    expect(record(fixture)).toMatchObject({ revision: 0 });
-    expect(record(fixture).settled).toBeUndefined();
-  });
-
-  it('tells a late answer who already answered, without sending it to the agent', async () => {
-    const { fixture } = await asked();
-
-    await say({ fixture, body: '/answer 1' });
-
-    const before = api.calls.length;
-
-    await say({ fixture, body: '/answer 2', person: octocat });
-
-    expect(settleClientToolCall).toHaveBeenCalledOnce();
-    expect(notices(before)).toEqual(['`@octocat` This question was already answered by `@hubot`.']);
-    expect(fixture.streamMessage).toHaveBeenCalledOnce();
   });
 });

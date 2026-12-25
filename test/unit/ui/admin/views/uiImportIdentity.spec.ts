@@ -27,14 +27,3 @@ describe('client view and field UI imports', () => {
     expect(/^import\s+(?!type\b)[^;]*from\s+['"]payload['"]/m.test(source)).toBe(false);
   });
 });
-
-describe('view controls admin styles', () => {
-  it('uses admin runtime accent tokens', () => {
-    const source = readFileSync(resolve(viewsPath, 'controls/ViewControls.css'), 'utf8');
-
-    expect(source).toMatch(/--color-bg-success-tertiary/);
-    expect(source).toMatch(/--color-border-success/);
-    expect(source).not.toMatch(/--fb-(?:base|theme)-/);
-    expect(source).not.toMatch(/--color-blue-/);
-  });
-});

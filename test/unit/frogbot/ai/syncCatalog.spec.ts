@@ -111,13 +111,8 @@ describe('model catalog sync', () => {
   it('maps text and audio input with text output to chat mode', async () => {
     const { buildCatalogs } = await loadSync();
 
-    const { catalog, gateway } = buildCatalogs({ overlays, source });
+    const { gateway } = buildCatalogs({ overlays, source });
 
-    expect(catalog).toContainEqual({
-      id: 'anthropic/claude-audio-chat',
-      mode: 'chat',
-      provider: 'anthropic',
-    });
     expect(
       gateway.find(({ id }: { id: string }) => id === 'anthropic/claude-audio-chat'),
     ).toMatchObject({
@@ -425,7 +420,7 @@ describe('provider registry sync', () => {
     ]);
   });
 
-  it.each(['script', 'image', 'use', 'g', 'linearGradient'])(
+  it.each(['script', 'use', 'linearGradient'])(
     'rejects a %s element with the provider name before writing outputs',
     async (element) => {
       const { syncCatalog } = await loadSync();

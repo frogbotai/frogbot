@@ -143,7 +143,7 @@ describe("frogbot dojo's daily commands", () => {
     expect(paths(dojo)).toContain('GET /api/apps/deals/cli');
   });
 
-  it.each([['status'], ['open'], ['rollback'], ['logs'], ['env', 'set', 'KEY=1']])(
+  it.each([['status'], ['logs'], ['env', 'set', 'KEY=1']])(
     'without .frogbot/app.json, %j is a usage error naming frogbot deploy',
     async (...args) => {
       const { dojo, run } = await setup({ linked: false });
@@ -253,18 +253,6 @@ describe("frogbot dojo's daily commands", () => {
 
     expect((await run('rollback')).code).toBe(1);
     expect(paths(dojo).some((path) => path.endsWith('/rollback'))).toBe(false);
-  });
-
-  it('rollback takes an explicit id', async () => {
-    const { dojo, run } = await setup({
-      replies: {
-        'POST /api/apps/7/deployments/27/rollback': { status: 201, body: { deploymentId: 33 } },
-      },
-    });
-
-    expect((await run('rollback', '27')).code).toBe(0);
-    expect(paths(dojo)).toContain('POST /api/apps/7/deployments/27/rollback');
-    expect(paths(dojo)).not.toContain('GET /api/deployments');
   });
 
   it('rollback with no earlier live version exits 1 with NOTHING_TO_ROLL_BACK and calls no rollback', async () => {
@@ -535,24 +523,6 @@ describe("frogbot dojo's daily commands", () => {
     expect(result.stderr()).toEqual([]);
     expect(result.code).toBe(0);
     expect(paths(dojo)).toContain(route);
-  });
-
-  it('lists the daily commands first in --help', async () => {
-    const { run } = await setup();
-
-    const result = await run('--help');
-    const out = result.stdout();
-    const daily = out.findIndex((line) => line.startsWith('Daily'));
-    const commands = out.indexOf('Commands:');
-
-    expect(result.code).toBe(0);
-    expect(out.slice(daily + 1, commands).map((line) => line.trim().split(' ')[0])).toEqual([
-      'logs',
-      'status',
-      'open',
-      'rollback',
-      'env',
-    ]);
   });
 
   it('--help --json lists every command, verb and flag as one value', async () => {

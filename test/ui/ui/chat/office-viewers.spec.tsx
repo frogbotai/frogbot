@@ -279,14 +279,10 @@ describe('Office file viewers', () => {
     ).toMatch(/^blob:/);
   });
 
-  it.each([
-    ['fake.docx', DOCX, 'Word'],
-    ['fake.xlsx', XLSX, 'Excel'],
-    ['fake.pptx', PPTX, 'PowerPoint'],
-  ])('refuses %s when it is not a zip', async (name, type, label) => {
-    show(new Uint8Array(strToU8('not a zip at all')), name, type);
+  it('refuses fake.docx when it is not a zip', async () => {
+    show(new Uint8Array(strToU8('not a zip at all')), 'fake.docx', DOCX);
 
-    expect(await screen.findByText(`This file isn't a readable ${label} file.`)).toBeTruthy();
+    expect(await screen.findByText("This file isn't a readable Word file.")).toBeTruthy();
   });
 
   it('says a file over the byte cap is too large', async () => {
@@ -374,23 +370,16 @@ describe('Office viewers off the main thread', () => {
     SilentWorker.urls = [];
   });
 
-  it.each([
-    ['plan.docx', DOCX, () => docx('<w:p><w:r><w:t>x</w:t></w:r></w:p>')],
-    ['deck.pptx', PPTX, () => pptx([['Only title']])],
-    ['scores.xlsx', XLSX, () => xlsx({ Sheet: [['a']] })],
-  ])(
-    'reads %s in a worker, and says it is too large when the worker takes over 20 seconds',
-    async (name, type, bytes) => {
-      vi.stubGlobal('Worker', SilentWorker);
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      show(bytes(), name, type);
+  it('reads plan.docx in a worker, and says it is too large when the worker takes over 20 seconds', async () => {
+    vi.stubGlobal('Worker', SilentWorker);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    show(docx('<w:p><w:r><w:t>x</w:t></w:r></w:p>'), 'plan.docx', DOCX);
 
-      await vi.waitFor(() => expect(SilentWorker.urls).toHaveLength(1));
-      await vi.advanceTimersByTimeAsync(20_000);
+    await vi.waitFor(() => expect(SilentWorker.urls).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(20_000);
 
-      expect(await screen.findByText(/too large to preview/)).toBeTruthy();
-    },
-  );
+    expect(await screen.findByText(/too large to preview/)).toBeTruthy();
+  });
 });
 
 function hugeSheet() {

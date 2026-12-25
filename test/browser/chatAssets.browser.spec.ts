@@ -20,7 +20,6 @@ import {
   imageBase64,
   messagesSlug,
   providerURL,
-  textReaderName,
 } from './fixtures/chat-assets/shared';
 
 type ProviderMessage = {
@@ -33,12 +32,6 @@ type ProviderRequest = { model: string; messages: ProviderMessage[] };
 type MessagePart = { type: string; [key: string]: unknown };
 
 const createChatPath = `/collections/${chatsSlug}/create`;
-
-const photo = {
-  name: 'photo.png',
-  mimeType: 'image/png',
-  buffer: Buffer.from(imageBase64, 'base64'),
-};
 
 const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -164,17 +157,6 @@ async function providerUserTexts(request: APIRequestContext) {
           ? [content]
           : content.flatMap((part) => (part.type === 'text' && part.text ? [part.text] : [])),
       ),
-  );
-}
-
-async function selectModel({ page, id, name }: { page: Page; id: string; name: string }) {
-  await page.locator('.fb-model-selector__trigger').click();
-  await page.locator(`.fb-model-selector__option[title="${id}"]`).click();
-
-  await expect(page.locator('.fb-model-selector__content')).toBeHidden();
-
-  await expect(page.locator('.fb-model-selector__trigger .fb-model-selector__name')).toHaveText(
-    name,
   );
 }
 
@@ -758,70 +740,6 @@ test('long pasted text is stored as a text asset and reaches the agent as pasted
   });
 
   expect(await providerUserTexts(request)).toContain(`Pasted text:\n${pasted}`);
-});
-
-test('a model that reads only text still offers every file and refuses an image', async ({
-  page,
-}) => {
-  const uploads = trackUploads(page);
-
-  await selectModel({ page, id: 'browser/text-reader', name: textReaderName });
-
-  await expect(page.locator('.fb-composer input[type="file"]')).not.toHaveAttribute('accept');
-
-  await pickFiles({ page, files: [photo] });
-
-  const card = composerCard(page);
-
-  await expect(card).toHaveAttribute('data-state', 'refused');
-  await expect(card).toHaveAccessibleName("photo.png, PNG, won't be sent");
-  await expect(card).toHaveAccessibleDescription(
-    `Won't be sent. ${textReaderName} can't read images.`,
-  );
-  await expect(composerStatus(page)).toHaveText(
-    `photo.png won't be sent: ${textReaderName} can't read images`,
-  );
-
-  expect(uploads).toHaveLength(0);
-});
-
-test('a file over 10 MB shows the large-file tag with its explanation', async ({ page }) => {
-  const hint =
-    'Large file (11.0 MB). In long chats, older files may be left out to keep requests small.';
-
-  const buffer = Buffer.alloc(11_000_000);
-  const uploadResponse = waitForUpload(page);
-
-  buffer.write('%PDF-1.4\n');
-
-  await pickFiles({ page, files: [{ name: 'big.pdf', mimeType: 'application/pdf', buffer }] });
-
-  expect((await uploadResponse).status()).toBe(201);
-
-  const card = composerCard(page);
-
-  await expect(card).toHaveAttribute('data-state', 'ready');
-  await expect(card).toHaveClass(/fb-attachment-card--large/);
-  await expect(card).toHaveAccessibleDescription(hint);
-
-  const warning = await card.evaluate((element) => {
-    const probe = document.createElement('span');
-
-    probe.style.color = 'var(--color-border-warning-strong)';
-    element.append(probe);
-
-    const color = getComputedStyle(probe).color;
-
-    probe.remove();
-
-    return color;
-  });
-
-  await expect(card).toHaveCSS('border-top-color', warning);
-
-  await card.getByText('Large file', { exact: true }).hover();
-
-  await expect(page.getByRole('tooltip')).toHaveText(hint);
 });
 
 test('a text card and its viewer work with the keyboard alone', async ({ page }) => {

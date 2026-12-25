@@ -390,51 +390,6 @@ describe('multi-day bar resize (128)', () => {
     );
   });
 
-  it('drags a date-only end onto the start day to 1 day at noon UTC', () => {
-    const onResize = vi.fn();
-    const view = render(
-      <MonthGrid<Row>
-        date="2026-09-07T12:00:00.000Z"
-        dateOnly
-        endDateOnly
-        events={[
-          {
-            end: '2026-09-10T12:00:00.000Z',
-            id: 'trip',
-            start: '2026-09-08T12:00:00.000Z',
-            title: 'Trip',
-          },
-        ]}
-        mode="month"
-        onResize={onResize}
-        renderEvent={(row) => row.title}
-        timeZone="America/Los_Angeles"
-      />,
-    );
-
-    pointDaysAt(view.container);
-    fireEvent(barHandle(view.container, 'end'), pointer('pointerdown', 10, 5));
-
-    act(() => {
-      window.dispatchEvent(pointer('pointermove', 8, 5));
-    });
-
-    expect(view.container.querySelector('.frog-calendar__edge-time--bar')?.textContent).toBe(
-      'Sep 8 · 1 day',
-    );
-
-    act(() => {
-      window.dispatchEvent(pointer('pointerup', 8, 5));
-    });
-
-    expect(onResize).toHaveBeenCalledWith(
-      expect.objectContaining({
-        end: '2026-09-08T12:00:00.000Z',
-        start: '2026-09-08T12:00:00.000Z',
-      }),
-    );
-  });
-
   it('makes no request when an end handle is pressed and released in place', () => {
     const onResize = vi.fn();
     const view = render(

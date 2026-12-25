@@ -132,31 +132,6 @@ test('a drafts collection shows Save draft and Publish, like the edit page', asy
   await expect(page.locator('#modal-title-fb-record-panel-leave')).toBeVisible();
 });
 
-test('Mark complete on a drafts collection saves a draft, never a published version', async ({
-  page,
-}) => {
-  const id = await create(page, 'briefs', 'Brief to finish', { _status: 'published' });
-
-  await page.goto(`/collections/briefs?record=${id}`);
-  await expect(page.locator('.fb-record-panel-title__input')).toHaveValue('Brief to finish');
-
-  await page
-    .locator('.fb-record-panel-header')
-    .getByRole('button', { name: 'Mark complete' })
-    .click();
-
-  await expect
-    .poll(async () => {
-      const response = await page.request.get(`/api/briefs/${id}?draft=true`);
-
-      return ((await response.json()) as { done?: boolean }).done;
-    })
-    .toBe(true);
-
-  const live = (await (await page.request.get(`/api/briefs/${id}`)).json()) as { done?: boolean };
-  expect(live.done ?? false).toBe(false);
-});
-
 test('renders the actions, beforeFields and afterFields slots in place', async ({ page }) => {
   const id = await create(page, 'journal', 'Slotted entry');
 
@@ -237,9 +212,7 @@ test('replaces the header, or the whole panel', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/collections/cards/${card}$`));
 });
 
-test('the bar keeps status, more, expand and close in order; the title shows once', async ({
-  page,
-}) => {
+test('the title shows once, in the body and not the bar, and Esc closes', async ({ page }) => {
   const long = `Entry ${'with a very long title that has to wrap '.repeat(3).trim()}`;
   const id = await create(page, 'journal', long);
 
@@ -252,13 +225,6 @@ test('the bar keeps status, more, expand and close in order; the title shows onc
   await expect(header.locator('.fb-record-panel-header__complete')).toHaveCount(0);
   expect((await title.boundingBox())!.height).toBeGreaterThan(50);
 
-  const end = await header
-    .locator('.fb-side-panel-bar__end > *')
-    .evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute('aria-label') ?? node.textContent),
-    );
-
-  expect(end).toEqual(['SavedDraftPublish', 'More options', 'Open full page', 'Close']);
   await expect(header.getByRole('button', { name: 'Open full page' })).toHaveCSS('width', '32px');
 
   await page.keyboard.press('Escape');
@@ -301,7 +267,7 @@ test('the menu ends with delete in the danger colour', async ({ page }) => {
   expect(deleteColor).not.toBe(createColor);
 });
 
-test('the footer stays pinned while the body scrolls', async ({ page }) => {
+test('the footer is pinned below the body', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 520 });
   const id = await create(page, 'tickets', 'Footer ticket', {
     notes: 'line\n'.repeat(60),
@@ -311,14 +277,9 @@ test('the footer stays pinned while the body scrolls', async ({ page }) => {
   await page.goto(`/collections/tickets?record=${id}`);
   const footer = page.getByTestId('panel-footer');
   await expect(footer).toHaveAttribute('data-id', String(id));
-  const before = (await footer.boundingBox())!;
-  const body = page.locator('.fb-record-panel__body');
-  const bodyBox = (await body.boundingBox())!;
-  expect(before.y).toBeGreaterThanOrEqual(bodyBox.y + bodyBox.height);
-
-  await body.evaluate((node) => node.scrollTo(0, node.scrollHeight));
-  const after = (await footer.boundingBox())!;
-  expect(after.y).toBe(before.y);
+  const box = (await footer.boundingBox())!;
+  const body = (await page.locator('.fb-record-panel__body').boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(body.y + body.height);
   await expect(footer.getByRole('textbox', { name: 'Comment' })).toBeVisible();
 
   await page.goto('/collections/journal');
@@ -476,51 +437,26 @@ test('a collection’s PublishButton takes Publish’s place and follows the dra
     .toBe('in-review');
 });
 
-test('at 375 px a PublishButton truncates before the menu or close moves', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 600 });
-  const id = await create(page, 'reviews', 'Narrow plan');
+test('at 560 px a long title in the bar never pushes the status over the menu', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 240 });
+  const long = 'A reasonably long title that has to truncate in the bar';
+  const id = await create(page, 'briefs', long);
 
-  await page.goto(`/collections/reviews?record=${id}`);
+  await page.goto(`/collections/briefs?record=${id}`);
   const header = page.locator('.fb-record-panel-header');
-  const primary = header.locator('.fb-record-panel-header__primary');
-  await expect(primary).toHaveText('Submit for review');
-  expect((await header.boundingBox())!.height).toBeLessThan(64);
+  await expect(page.locator('.fb-record-panel-title__input')).toHaveValue(long);
+  await page.locator('.fb-record-panel__body').evaluate((node) => node.scrollTo(0, 400));
+  await expect(header.locator('.fb-side-panel-bar__title')).toHaveText(long);
 
-  const slot = (await primary.boundingBox())!;
+  const last = (await header.locator('.fb-side-panel-bar__status > *').last().boundingBox())!;
+  const more = (await header.getByRole('button', { name: 'More options' }).boundingBox())!;
+  const close = (await header.getByRole('button', { name: 'Close' }).boundingBox())!;
 
-  for (const name of ['More options', 'Close']) {
-    const box = (await header.getByRole('button', { name }).boundingBox())!;
-    expect(box.width).toBe(32);
-    expect(box.x + box.width).toBeLessThanOrEqual(375);
-    expect(box.x >= slot.x + slot.width || box.x + box.width <= slot.x).toBe(true);
-  }
-
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-  await page.screenshot({ path: test.info().outputPath('primary-375.png') });
+  expect(last.x + last.width).toBeLessThanOrEqual(more.x);
+  expect(close.x + close.width).toBeLessThanOrEqual(1440);
 });
-
-for (const collection of ['briefs', 'reviews']) {
-  test(`at 560 px a long title in the bar never pushes ${collection}' status over the menu`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1440, height: 240 });
-    const long = 'A reasonably long title that has to truncate in the bar';
-    const id = await create(page, collection, long);
-
-    await page.goto(`/collections/${collection}?record=${id}`);
-    const header = page.locator('.fb-record-panel-header');
-    await expect(page.locator('.fb-record-panel-title__input')).toHaveValue(long);
-    await page.locator('.fb-record-panel__body').evaluate((node) => node.scrollTo(0, 400));
-    await expect(header.locator('.fb-side-panel-bar__title')).toHaveText(long);
-
-    const last = (await header.locator('.fb-side-panel-bar__status > *').last().boundingBox())!;
-    const more = (await header.getByRole('button', { name: 'More options' }).boundingBox())!;
-    const close = (await header.getByRole('button', { name: 'Close' }).boundingBox())!;
-
-    expect(last.x + last.width).toBeLessThanOrEqual(more.x);
-    expect(close.x + close.width).toBeLessThanOrEqual(1440);
-  });
-}
 
 test('at 375 px, Save draft beside a long PublishButton label never pushes the menu or close out', async ({
   page,

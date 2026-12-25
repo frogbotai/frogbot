@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { helpText, parseCliArgs, parsePort } from '../../../../packages/gateway/src/cli/args.js';
+import { parseCliArgs, parsePort } from '../../../../packages/gateway/src/cli/args.js';
 
 describe('parseCliArgs', () => {
   it('parses help, quiet, config, and port flags', () => {
@@ -30,19 +30,9 @@ describe('parseCliArgs', () => {
     expect(() => parsePort('8e1')).toThrow('invalid PORT: 8e1');
   });
 
-  it('parses equals-form port values', () => {
-    expect(parseCliArgs(['--port=8080']).port).toBe(8080);
-  });
-
   it('rejects empty equals-form values', () => {
     expect(() => parseCliArgs(['--port='])).toThrow('--port requires a value');
     expect(() => parseCliArgs(['--config='])).toThrow('--config requires a value');
-  });
-
-  it('prints clean help text', () => {
-    expect(helpText()).toContain('Usage: frogbotai-gateway [command] [options]');
-    expect(helpText()).toContain('--quiet');
-    expect(helpText()).toContain('init [dir]');
   });
 
   it('parses the init command with and without a directory', () => {

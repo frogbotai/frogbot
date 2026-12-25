@@ -80,7 +80,6 @@
     "storage",
     "storage-azure",
     "storage-gcs",
-    "storage-r2",
     "storage-s3",
     "storage-vercel-blob",
     "system-fields",

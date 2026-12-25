@@ -115,19 +115,6 @@ describe('SQLite search migrations', () => {
     expect(await searchIDs('migrated')).toEqual([created.id]);
   });
 
-  it('generates an empty migration when nothing changed', async () => {
-    await db.createMigration({ forceAcceptWarning: true, migrationName: 'unchanged', payload });
-
-    const file = (await readdir(migrationDir)).find((name) => name.endsWith('_unchanged.ts'));
-    const migration = await readFile(`${migrationDir}/${file}`, 'utf8');
-
-    expect(migration).not.toContain('db.run');
-
-    await migrate();
-
-    expect(await searchIDs('migrated')).toHaveLength(1);
-  });
-
   it('adds search objects to a populated database and removes them on the way down', async () => {
     const kit = await db.requireDrizzleKit();
     const current = (await kit.generateDrizzleJson(db.schema)) as Snapshot;

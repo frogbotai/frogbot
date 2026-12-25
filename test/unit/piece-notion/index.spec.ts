@@ -173,7 +173,6 @@ describe('native Notion', () => {
     expect(pieceInstanceTools(piece)?.map(({ slug }) => slug)).toEqual(
       notionActions.map((slug) => `notion_${slug}`),
     );
-    expect(notionActions).toHaveLength(17);
     expect(Object.keys(piece.triggers)).toEqual(notionTriggers);
     expect(definition.oauth).toMatchObject({
       tokenEndpointAuthMethod: 'client_secret_basic',

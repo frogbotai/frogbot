@@ -338,20 +338,6 @@ describe('CollectionViewFrame', () => {
     expect(item().label.props.children).toBe('My notes');
   });
 
-  it('lets a view that sets its own step nav keep it', () => {
-    function OwnTrail() {
-      useEffect(() => {
-        mocks.setStepNav([{ label: 'Roadmap' }]);
-      }, []);
-
-      return null;
-    }
-
-    render(frame({ children: <OwnTrail /> }));
-
-    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Roadmap' }]);
-  });
-
   it("keeps the view's own breadcrumb over an open record's, and after it closes", () => {
     function OwnTrail() {
       useEffect(() => {

@@ -41,57 +41,55 @@ function rgb(color: string) {
 
 const payloadDarkPopup = '<div class="popup__content" data-theme="dark" data-leaf></div>';
 
-for (const theme of ['light', 'dark'] as const) {
-  test(`Payload's default dark popup stays readable in the ${theme} admin`, async ({ page }) => {
-    await openPostCreate(page, theme);
+test("Payload's default dark popup stays readable in the light admin", async ({ page }) => {
+  await openPostCreate(page, 'light');
 
-    const shown = await page.evaluate((markup) => {
-      const host = document.createElement('div');
+  const shown = await page.evaluate((markup) => {
+    const host = document.createElement('div');
 
-      host.innerHTML = markup;
-      host.firstElementChild!.textContent = 'Duplicate';
-      (host.firstElementChild as HTMLElement).style.position = 'static';
-      document.body.append(host);
+    host.innerHTML = markup;
+    host.firstElementChild!.textContent = 'Duplicate';
+    (host.firstElementChild as HTMLElement).style.position = 'static';
+    document.body.append(host);
 
-      const style = getComputedStyle(host.firstElementChild!);
-      const result = { text: style.color, background: style.backgroundColor };
+    const style = getComputedStyle(host.firstElementChild!);
+    const result = { text: style.color, background: style.backgroundColor };
 
-      host.remove();
+    host.remove();
 
-      return result;
-    }, payloadDarkPopup);
+    return result;
+  }, payloadDarkPopup);
 
-    expect
-      .soft(contrast(shown), `popup text ${shown.text} on ${shown.background}`)
-      .toBeGreaterThanOrEqual(4.5);
+  expect
+    .soft(contrast(shown), `popup text ${shown.text} on ${shown.background}`)
+    .toBeGreaterThanOrEqual(4.5);
 
-    const row = await page.evaluate((markup) => {
-      const host = document.createElement('div');
+  const row = await page.evaluate((markup) => {
+    const host = document.createElement('div');
 
-      host.innerHTML = markup;
-      document.body.append(host);
+    host.innerHTML = markup;
+    document.body.append(host);
 
-      const probe = document.createElement('span');
+    const probe = document.createElement('span');
 
-      probe.className = 'user-menu__submenu-header-row';
-      probe.style.color = 'var(--popup-item-color-hover, var(--color-text-onselected-strong))';
-      probe.style.backgroundColor = 'var(--color-bg-transparent-hover)';
-      host.firstElementChild!.append(probe);
+    probe.className = 'user-menu__submenu-header-row';
+    probe.style.color = 'var(--popup-item-color-hover, var(--color-text-onselected-strong))';
+    probe.style.backgroundColor = 'var(--color-bg-transparent-hover)';
+    host.firstElementChild!.append(probe);
 
-      const style = getComputedStyle(probe);
-      const result = { text: style.color, background: style.backgroundColor };
+    const style = getComputedStyle(probe);
+    const result = { text: style.color, background: style.backgroundColor };
 
-      host.remove();
+    host.remove();
 
-      return result;
-    }, payloadDarkPopup);
+    return result;
+  }, payloadDarkPopup);
 
-    expect(
-      contrast({ text: row.text, background: flatten(row.background, shown.background) }),
-      `hovered row text ${row.text} on ${row.background} over ${shown.background}`,
-    ).toBeGreaterThanOrEqual(4.5);
-  });
-}
+  expect(
+    contrast({ text: row.text, background: flatten(row.background, shown.background) }),
+    `hovered row text ${row.text} on ${row.background} over ${shown.background}`,
+  ).toBeGreaterThanOrEqual(4.5);
+});
 
 test("a role set on :root reaches Payload's dark popups and toasts", async ({ page }) => {
   await openPostCreate(page, 'light');

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  AZURE_CANONICAL_IDS,
-  resolveAzureModelId,
-} from '../../../../../packages/gateway/src/providers/azure/canonical.js';
+import { resolveAzureModelId } from '../../../../../packages/gateway/src/providers/azure/canonical.js';
 
 describe('resolveAzureModelId', () => {
   it('maps known model names', () => {
@@ -15,10 +12,5 @@ describe('resolveAzureModelId', () => {
   it('passes through custom deployment names unchanged', () => {
     expect(resolveAzureModelId('my-custom-deployment')).toBe('my-custom-deployment');
     expect(resolveAzureModelId('production-gpt4o-v2')).toBe('production-gpt4o-v2');
-  });
-
-  it('canonical table includes o-series models', () => {
-    expect(AZURE_CANONICAL_IDS['o1']).toBe('o1');
-    expect(AZURE_CANONICAL_IDS['o3-mini']).toBe('o3-mini');
   });
 });

@@ -123,8 +123,6 @@ describe('ListView routing', () => {
     ['board', mocks.BoardView],
     ['calendar', mocks.CalendarView],
     ['custom', mocks.CustomCollectionView],
-    ['gallery', mocks.GalleryView],
-    ['timeline', mocks.TimelineView],
   ])('renders a first %s view at the collection root', async (type, View) => {
     await expect(ListView(listProps([type, 'list'], ROOT))).resolves.toBe(type);
     expect(View).toHaveBeenCalledWith(

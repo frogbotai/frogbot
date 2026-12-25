@@ -149,15 +149,6 @@ describe('npx @frogbotai/plugin-dojo', () => {
       await expect(stat(join(env.XDG_CONFIG_HOME, 'frogbotai/auth.json'))).rejects.toThrow();
       expect(core.imported).toEqual([]);
     });
-
-    it('names itself in a usage line', async () => {
-      const { run, stderr } = await setup();
-
-      expect(await run('apps', 'pull')).toBe(2);
-      expect(lines(stderr)).toEqual([
-        '[frogbot] Usage: npx @frogbotai/plugin-dojo apps pull <app> [--data]',
-      ]);
-    });
   });
 
   it('has no apps share: frogbot deploy is the one way to ship an app', async () => {

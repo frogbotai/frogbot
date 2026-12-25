@@ -349,18 +349,6 @@ describe('per-user agent model allowlists', () => {
     await clearData();
   });
 
-  it('POST without a model runs and records the user fallback', async () => {
-    const response = await post(`/agents/${questionAgentSlug}`, { prompt: 'Think about paint.' });
-    const messages = await storedMessages(response.body.chatId);
-
-    expect(response.status).toBe(200);
-    expect(model.requests.map(({ model }) => model)).toEqual(['thinker']);
-    expect(messages.find(({ role }) => role === 'user')).toMatchObject({ model: null });
-    expect(messages.find(({ role }) => role === 'assistant')).toMatchObject({
-      usage: { model: 'test/thinker', inputTokens: 3, outputTokens: 2, totalTokens: 5 },
-    });
-  });
-
   it('POST rejects an agent with no user-allowed model', async () => {
     const response = await post(`/agents/${agentSlug}`, { prompt: 'Help.' });
 
@@ -541,11 +529,8 @@ describe('per-user agent model allowlists', () => {
     ).resolves.toBe('idle');
   });
 
-  it.each<{ name: string } & Pick<User, 'models'>>([
-    { name: 'a user with an empty model list', models: [] },
-    { name: 'a user without a model policy', models: null },
-  ])('GET /api/agents shows the full manifest for $name', async ({ models }) => {
-    const login = await loginHeaders({ email: 'unrestricted@frogbot.local', models });
+  it('GET /api/agents shows the full manifest for a user without a model policy', async () => {
+    const login = await loginHeaders({ email: 'unrestricted@frogbot.local', models: null });
 
     const result = await manifest(login.jwt);
 

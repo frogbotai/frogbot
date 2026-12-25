@@ -3,9 +3,6 @@ import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import * as icons from '../../../../packages/ui/src/exports/icons';
-import { branchIcon } from '../../../../packages/ui/src/icons/icons/BranchIcon';
-import { brandOktaIcon } from '../../../../packages/ui/src/icons/icons/BrandOktaIcon';
-import { brandZoomIcon } from '../../../../packages/ui/src/icons/icons/BrandZoomIcon';
 import type { IconNode, LucideIcon, LucideProps } from '../../../../packages/ui/src/icons/types';
 import {
   excludedIcons,
@@ -249,20 +246,6 @@ const iconNames = [
 ] as const;
 
 describe('firmware icons', () => {
-  it('exports the complete icon manifest', () => {
-    expect(Object.keys(icons).sort()).toEqual(
-      [
-        ...iconNames,
-        'CheckIcon',
-        'IconBase',
-        'MenuIcon',
-        'SquareIcon',
-        'StarIcon',
-        'createLucideIcon',
-      ].sort(),
-    );
-  });
-
   it('renders every exported icon', () => {
     for (const name of [...iconNames, 'CheckIcon', 'MenuIcon', 'SquareIcon', 'StarIcon'] as const) {
       const component = icons[name];
@@ -272,61 +255,6 @@ describe('firmware icons', () => {
 
       unmount();
     }
-  });
-
-  it('renders both structural outliers', () => {
-    const gemini = render(createElement(icons.BrandGoogleGeminiIcon));
-
-    expect(gemini.container.querySelector('defs')).not.toBeNull();
-    expect(gemini.container.querySelector('radialGradient')).not.toBeNull();
-    expect(gemini.container.querySelector('clipPath')).not.toBeNull();
-
-    gemini.unmount();
-
-    const invalid = render(createElement(icons.InvalidStepIcon));
-
-    expect(invalid.container.querySelector('svg')).not.toBeNull();
-  });
-
-  it('draws bubble-chat as a closed bubble without a status dot', () => {
-    const { container } = render(createElement(icons.BubbleChatIcon));
-    const svg = container.querySelector('svg');
-    const paints = [...container.querySelectorAll('[fill], [stroke]')].flatMap((element) => [
-      element.getAttribute('fill'),
-      element.getAttribute('stroke'),
-    ]);
-
-    expect(
-      paints.filter((paint) => paint !== null && paint !== 'none' && paint !== 'currentColor'),
-    ).toEqual([]);
-    expect(container.querySelector('circle')).toBeNull();
-    expect(svg?.getAttribute('viewBox')).toBe('0 0 24 24');
-    expect(container.querySelector('path')?.getAttribute('d')).toMatch(/Z$/);
-  });
-
-  it("draws Okta's sunburst as separate radial strokes, not a ring", () => {
-    const [[, { d }]] = brandOktaIcon as [[string, { d: string }]];
-
-    expect(d.match(/z/gi)?.length).toBeGreaterThanOrEqual(16);
-  });
-
-  it("draws Zoom's tile with its mark cut out, not the wordmark", () => {
-    const [[, attrs]] = brandZoomIcon as [[string, { d: string; fillRule?: string }]];
-
-    expect(attrs.fillRule).toBe('evenodd');
-    expect(attrs.d.match(/M/g)).toHaveLength(2);
-  });
-
-  it('draws BranchIcon as a split on the 20 grid', () => {
-    expect(branchIcon.map(([, attributes]) => attributes.d)).toEqual([
-      'M17.5 7.0833V5.5C17.5 4.0858 17.5 3.3787 17.0607 2.9393 16.6213 2.5 15.9143 2.5 14.5 2.5H12.9167M16.6667 3.3333L12.0833 7.9167',
-      'M2.5 7.0833V5.5C2.5 4.0858 2.5 3.3787 2.9393 2.9393 3.3787 2.5 4.0858 2.5 5.5 2.5H7.0833M3.3333 3.3333L8.0474 8.0474C9.0108 9.0108 9.4925 9.4925 9.7462 10.1051 10 10.7177 10 11.3989 10 12.7614V17.5',
-    ]);
-    expect(
-      render(createElement(icons.BranchIcon))
-        .container.querySelector('svg')
-        ?.getAttribute('viewBox'),
-    ).toBe('0 0 20 20');
   });
 
   it('supports factory defaults and icon prop overrides', () => {

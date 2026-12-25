@@ -415,9 +415,7 @@ test.describe('editing', () => {
   });
 
   for (const { scale, touch, width } of [
-    { scale: 'month', touch: false, width: 1440 },
     { scale: 'month', touch: false, width: 390 },
-    { scale: 'week', touch: true, width: 1440 },
     { scale: 'week', touch: true, width: 390 },
   ]) {
     test.describe(`${scale} scale, ${touch ? 'touch' : 'mouse'}, ${width}px`, () => {

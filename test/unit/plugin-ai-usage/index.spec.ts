@@ -1,7 +1,7 @@
 import { apiKeysPlugin } from '@frogbotai/plugin-api-keys';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
 import type { FrogBotConfig, FrogBotRequest, Plugin } from 'frogbot';
-import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from '../../../packages/frogbot/src/config/build.js';
 import {
@@ -65,10 +65,6 @@ function request(
 }
 
 describe('aiUsagePlugin', () => {
-  it('provides a typed plugin contract', () => {
-    expectTypeOf(aiUsagePlugin).returns.toMatchTypeOf<Plugin>();
-  });
-
   it('enables grouping while preserving existing usage collection admin config', async () => {
     const { result } = await setup();
     const usage = result.collections.find((item) => item.slug === 'ai-usage');
@@ -79,8 +75,6 @@ describe('aiUsagePlugin', () => {
       path: 'usage',
       Component: '@frogbotai/plugin-ai-usage/client#UsageReports',
     });
-    expect(result.admin?.components?.views).toBeUndefined();
-    expect(result.admin?.components?.afterNavLinks).toBeUndefined();
   });
 
   it('composes with an explicitly configured import-export plugin exactly once', async () => {

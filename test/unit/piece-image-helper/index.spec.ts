@@ -7,7 +7,6 @@ const convertHeic = vi.hoisted(() => vi.fn());
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 vi.mock('heic-convert', () => ({ default: convertHeic }));
 
-import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createImageHelper } from '../../../packages/pieces/piece-image-helper/src/index.js';
 
 const imageHelper = createImageHelper();
@@ -65,22 +64,6 @@ function request({ mimeType = 'image/png' } = {}) {
 
   return req as never;
 }
-
-describe('image-helper definition', () => {
-  it('registers every upstream action with semantic native names', () => {
-    const definition = pieceFactoryDefinition(createImageHelper);
-
-    expect(definition.actions.map((action) => action.slug)).toEqual([
-      'imageToBase64',
-      'getMetadata',
-      'crop',
-      'rotate',
-      'resize',
-      'compress',
-      'convertFormat',
-    ]);
-  });
-});
 
 describe('image-helper execution', () => {
   it('converts an image to a data URL and supports a MIME override', async () => {

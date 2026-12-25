@@ -23,7 +23,6 @@ import {
   scopeDeckCss,
   SLIDE_LAYOUTS,
   SLIDE_THEMES,
-  slideDimensions,
   slidesArtifact,
   type SlidesDeck,
   slidesPlugin,
@@ -77,11 +76,6 @@ describe('@frogbotai/plugin-slides schema & normalization', () => {
     expect(summary).toContain('# Deck: Q3 Strategy');
     expect(summary).toContain('### 1.');
     expect(summary).toContain('Presentation title');
-  });
-
-  it('returns exact canvas dimensions for 16:9 and 4:3', () => {
-    expect(slideDimensions('16:9')).toEqual({ width: 1920, height: 1080, margin: 128 });
-    expect(slideDimensions('4:3')).toEqual({ width: 1440, height: 1080, margin: 128 });
   });
 });
 

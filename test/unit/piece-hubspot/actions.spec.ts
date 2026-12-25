@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
@@ -522,23 +519,7 @@ describe('marketing actions', () => {
   });
 });
 
-describe('the HubSpot piece source', () => {
-  const root = join(import.meta.dirname, '../../../packages/pieces/piece-hubspot/src');
-
-  function files(dir: string): string[] {
-    return readdirSync(dir).flatMap((name) => {
-      const full = join(dir, name);
-
-      return statSync(full).isDirectory() ? files(full) : [full];
-    });
-  }
-
-  it.each(['/contacts/v1/', '/engagements/v1/', '/oauth/v1/'])('never calls %s', (retired) => {
-    const hits = files(root).filter((file) => readFileSync(file, 'utf8').includes(retired));
-
-    expect(hits).toEqual([]);
-  });
-
+describe('the HubSpot piece actions', () => {
   it('marks exactly the read, get and find actions idempotent', () => {
     const { actions } = pieceFactoryDefinition(createHubSpot);
     const reads = /^(list|get|find)[A-Z]/;

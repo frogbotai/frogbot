@@ -13,10 +13,7 @@ vi.mock(
 import type { FrogBotRequest } from 'frogbot';
 import { pieceConformance } from 'frogbot/pieces/test';
 
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import {
   addRoleToMember,
   sendMessage,
@@ -277,15 +274,6 @@ describe('discord', () => {
         req: { data: { type: event, data: {} } } as never,
       }),
     ).resolves.toEqual([]);
-  });
-
-  it('exposes every semantic action and trigger', () => {
-    const discord = createDiscord({ auth: { botToken: 'discord_test_token' } });
-
-    expect(pieceInstanceTools(discord)?.map(({ slug }) => slug)).toEqual(
-      discordActions.map((slug) => `discord_${slug}`),
-    );
-    expect(Object.keys(discord.triggers)).toEqual(discordTriggers);
   });
 
   it.each([

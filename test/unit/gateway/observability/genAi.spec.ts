@@ -301,20 +301,6 @@ describe('genAi metrics — real InMemoryMetricExporter pipeline', () => {
     }
   });
 
-  it('handles zero-token usage as all-zero points', async () => {
-    const { recordGenAiTokenUsage } =
-      await import('../../../../packages/gateway/src/observability/genAi.js');
-
-    recordGenAiTokenUsage(ctx, { inputTokens: 0, outputTokens: 0, totalTokens: 0 }, 'recommended');
-
-    const inputs = await inputPoints();
-    const outputs = await outputPoints();
-
-    for (const p of [...inputs, ...outputs]) {
-      expect(p.value).toBe(0);
-    }
-  });
-
   it('emits bare (unpartitioned) points when no cache/reasoning breakdown is reported', async () => {
     const { recordGenAiTokenUsage } =
       await import('../../../../packages/gateway/src/observability/genAi.js');

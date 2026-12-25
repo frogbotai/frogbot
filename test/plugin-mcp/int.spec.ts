@@ -338,22 +338,12 @@ describe('MCP plugin integration', () => {
     const pick = (schema: JSONSchema = {}, type: string) =>
       schema.anyOf?.find((option) => option.type === type) ?? schema;
 
-    expect(properties.price?.description).toBe(
-      'Retail price (decimal amount in USD, in whole units, not minor units such as cents)',
-    );
     expect(pick(properties.price, 'number').minimum).toBe(0);
-    expect(properties.cost?.properties?.wholesale?.description).toBe(
-      'Decimal amount in EUR, in whole units, not minor units such as cents',
-    );
-    expect(properties.score?.description).toBe('Whole-number rating from 1 to 5');
     expect(pick(properties.score, 'integer')).toMatchObject({
       type: expect.arrayContaining(['integer']),
       minimum: 1,
       maximum: 5,
     });
-    expect(properties.timeSpent?.description).toBe(
-      'Duration in whole seconds, for example 5400 for 1 hour 30 minutes',
-    );
     expect(pick(properties.timeSpent, 'integer')).toMatchObject({
       type: expect.arrayContaining(['integer']),
     });

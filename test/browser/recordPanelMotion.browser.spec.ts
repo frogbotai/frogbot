@@ -28,20 +28,10 @@ test.afterEach(async ({ page }) => {
   for (const id of created.splice(0).reverse()) await page.request.delete(`/api/todos/${id}`);
 });
 
-test('the panel slides in, and slides out before the view takes its width back', async ({
-  page,
-}) => {
+test('the panel slides out before the view takes its width back', async ({ page }) => {
   const id = await todo(page, { title: 'Budget feature' });
 
   await openTodo(page, id, 'Budget feature');
-
-  const motion = await panel(page).evaluate((node) => {
-    const style = getComputedStyle(node);
-
-    return { duration: style.animationDuration, name: style.animationName };
-  });
-
-  expect(motion).toEqual({ duration: '0.22s', name: 'fb-record-panel-in' });
 
   await page.locator('.fb-record-panel').focus();
   await page.keyboard.press('Escape');

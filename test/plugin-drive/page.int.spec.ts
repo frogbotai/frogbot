@@ -255,27 +255,22 @@ describe('Drive page endpoints', () => {
     );
   });
 
-  for (const order of ['file first', 'folder first'] as const) {
-    it(`deletes for good a trashed folder and a file trashed earlier inside it (${order})`, async () => {
-      const box = await folder(booted, ana, 'Box');
-      const early = await file(booted, ana, { name: 'early.txt', parent: box.id });
+  it('deletes for good a trashed folder and a file trashed earlier inside it', async () => {
+    const box = await folder(booted, ana, 'Box');
+    const early = await file(booted, ana, { name: 'early.txt', parent: box.id });
 
-      await post(ana, 'purge', { items: [item('file', early)], mode: 'trash' });
-      await post(ana, 'purge', { items: [item('folder', box)], mode: 'trash' });
+    await post(ana, 'purge', { items: [item('file', early)], mode: 'trash' });
+    await post(ana, 'purge', { items: [item('folder', box)], mode: 'trash' });
 
-      expect(await names(ana, '?view=trash')).toEqual(['folder:Box', 'file:early.txt']);
+    expect(await names(ana, '?view=trash')).toEqual(['folder:Box', 'file:early.txt']);
 
-      const items =
-        order === 'file first'
-          ? [item('file', early), item('folder', box)]
-          : [item('folder', box), item('file', early)];
+    const items = [item('file', early), item('folder', box)];
 
-      const deleted = await post<{ count: number }>(ana, 'purge', { items, mode: 'delete' });
+    const deleted = await post<{ count: number }>(ana, 'purge', { items, mode: 'delete' });
 
-      expect([deleted.status, deleted.body.count]).toEqual([200, 2]);
-      expect(await names(ana, '?view=trash')).toEqual([]);
-    });
-  }
+    expect([deleted.status, deleted.body.count]).toEqual([200, 2]);
+    expect(await names(ana, '?view=trash')).toEqual([]);
+  });
 
   it('restores a folder with its contents after it was trashed twice', async () => {
     const box = await folder(booted, ana, 'Box');

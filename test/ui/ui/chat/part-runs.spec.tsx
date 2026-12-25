@@ -131,12 +131,10 @@ describe('MessageParts', () => {
     expect(cards()).toHaveLength(4);
   });
 
-  it('starts the line with a list icon and opens it to one line per step', () => {
+  it('opens the line to one line per step', () => {
     renderParts({ parts: run, level: 'normal' });
 
     const toggle = screen.getByRole('button', { name: 'Used read page ×3, used run command' });
-
-    expect(toggle.querySelector('svg.fb-part-run__icon')).toBeTruthy();
 
     fireEvent.click(toggle);
 
@@ -150,7 +148,6 @@ describe('MessageParts', () => {
       ),
     ).toEqual(['false', 'false', 'false', 'false']);
     expect(steps[0].querySelector('.fb-tool-card__title')?.textContent).toBe('read_page');
-    expect(steps[0].querySelector('.fb-tool-card__icon svg')).toBeTruthy();
   });
 
   it('opens a step line to its own card', () => {

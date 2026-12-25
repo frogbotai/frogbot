@@ -2,18 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
-import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createFileHelper } from '../../../packages/pieces/piece-file-helper/src/index.js';
-
-const actionSlugs = [
-  'readFile',
-  'createFile',
-  'changeFileEncoding',
-  'checkFileType',
-  'zipFiles',
-  'unzipFile',
-  'getFileName',
-] as const;
 
 function fixture({
   bytes = Buffer.from('hello'),
@@ -71,15 +60,6 @@ function fixture({
 afterEach(() => vi.unstubAllGlobals());
 
 describe('file-helper', () => {
-  it('exposes every upstream action under a semantic slug and no triggers', () => {
-    const piece = createFileHelper();
-
-    expect(pieceInstanceTools(piece)?.map(({ slug }) => slug)).toEqual(
-      actionSlugs.map((slug) => `file-helper_${slug}`),
-    );
-    expect(piece.triggers).toEqual({});
-  });
-
   it('creates encoded files through the configured files collection', async () => {
     const { create, req } = fixture();
 

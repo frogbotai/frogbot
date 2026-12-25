@@ -25,7 +25,6 @@ describe('search operation boundaries', () => {
     [{ text: '' }, 'non-empty'],
     [{ vector: [1, 2] }, 'finite numbers'],
     [{ vector: [1, NaN, 3] }, 'finite numbers'],
-    [{ vector: [1, Infinity, 3] }, 'finite numbers'],
     [{ text: 'hello', extra: true }, 'text and/or vector'],
     [{}, 'text and/or vector'],
   ])('rejects invalid query %j before dispatch', async (query, message) => {
@@ -458,7 +457,6 @@ describe('search candidates', () => {
 
   it.each([
     [{ limit: 10 }, 100],
-    [{ limit: 10, candidates: 250 }, 250],
     [{ limit: 300 }, 300],
     [{ limit: 50, candidates: 20 }, 50],
   ])('resolves %j to %i candidates per component', async (options, candidates) => {

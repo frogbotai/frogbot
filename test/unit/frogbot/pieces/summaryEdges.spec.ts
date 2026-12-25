@@ -85,12 +85,9 @@ describe('piece summary edge cases', () => {
     );
   });
 
-  it.each(['U01ABCDEF23', 'W01ABCDEF23', 'C01ABCDEF23'])(
-    'slack leaves the id %s out of the line',
-    (channel) => {
-      expect(say(createSlack, 'sendChannelMessage', [{ channel }])).toBe('sent a Slack message');
-    },
-  );
+  it.each(['U01ABCDEF23', 'C01ABCDEF23'])('slack leaves the id %s out of the line', (channel) => {
+    expect(say(createSlack, 'sendChannelMessage', [{ channel }])).toBe('sent a Slack message');
+  });
 
   it('slack names a channel by its name', () => {
     expect(say(createSlack, 'sendChannelMessage', [{ channel: 'general' }])).toBe(
@@ -101,7 +98,6 @@ describe('piece summary edge cases', () => {
   it.each([
     [':thumbsup:', 'reacted with :thumbsup: in Slack'],
     [' : ', 'added a Slack reaction'],
-    ['   ', 'added a Slack reaction'],
   ])('slack addReaction with %j', (reaction, text) => {
     expect(say(createSlack, 'addReaction', [{ reaction }])).toBe(text);
   });

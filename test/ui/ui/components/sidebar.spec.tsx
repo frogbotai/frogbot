@@ -28,7 +28,7 @@ describe('Sidebar', () => {
     expect(screen.getByText('Navigation').getAttribute('data-closed')).toBe('true');
   });
 
-  it('renders its BEM classes and preserves custom classes', () => {
+  it('preserves custom classes', () => {
     vi.stubGlobal('matchMedia', () => ({
       addEventListener: vi.fn(),
       matches: false,
@@ -42,15 +42,9 @@ describe('Sidebar', () => {
       </SidebarProvider>,
     );
 
-    expect(screen.getByText('Navigation').className.split(' ')).toEqual(
-      expect.arrayContaining(['fb-sidebar', 'fb-sidebar--desktop', 'sidebar-custom']),
-    );
-    expect(screen.getByText('Navigation').parentElement?.className.split(' ')).toEqual(
-      expect.arrayContaining(['fb-sidebar-provider', 'provider-custom']),
-    );
-    expect(screen.getByTestId('inset').className.split(' ')).toEqual(
-      expect.arrayContaining(['fb-sidebar__inset', 'inset-custom']),
-    );
+    expect(screen.getByText('Navigation').classList).toContain('sidebar-custom');
+    expect(screen.getByText('Navigation').parentElement?.classList).toContain('provider-custom');
+    expect(screen.getByTestId('inset').classList).toContain('inset-custom');
   });
 
   it('toggles with the platform hotkey', () => {

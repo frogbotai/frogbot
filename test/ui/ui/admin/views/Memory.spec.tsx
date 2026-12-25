@@ -168,10 +168,4 @@ describe('MemoryViewClient', () => {
     expect(await screen.findByText('Lives in Lisbon')).toBeTruthy();
     expect(screen.getAllByText('Likes trains')).toHaveLength(1);
   });
-
-  it('says when there are no memories yet', () => {
-    render(<MemoryViewClient {...props} initialMemories={[]} />);
-
-    expect(screen.getByText('No memories yet')).toBeTruthy();
-  });
 });

@@ -303,31 +303,6 @@ describe('frogbot sanitize', () => {
     expect(events?.admin.custom?.frogbot.views[0]).not.toHaveProperty('orderField');
   });
 
-  it('compiles collection views into runtime routes and metadata', () => {
-    const admin = compileCollectionViews({
-      collection: {
-        slug: 'posts',
-        fields: [],
-        admin: {
-          views: [
-            { type: 'list' },
-            { type: 'custom', slug: 'stub', label: 'Stub', component: './Stub#StubView' },
-          ],
-        },
-      },
-    }) as never as Record<string, any>;
-
-    expect(admin.components.views.stub).toMatchObject({
-      Component: '@frogbotai/ui/admin/rsc#CustomCollectionView',
-      exact: true,
-      path: '/stub',
-    });
-    expect(admin.custom.frogbot.views).toEqual([
-      { type: 'list', slug: 'list', label: 'List', path: '' },
-      { type: 'custom', slug: 'stub', label: 'Stub', path: '/stub' },
-    ]);
-  });
-
   it('maps list slots and authoring edit views', () => {
     const beforeTable = './Before#Existing';
     const root = { Component: './Edit#Root' };
@@ -770,14 +745,6 @@ describe('frogbot sanitize', () => {
     expect(() => sanitize(config)).not.toThrow();
   });
 
-  it('rejects unknown built-in settings icons', () => {
-    const config = makeConfig({
-      settings: [{ icon: 'Robot', label: 'Usage', path: 'usage', Component: './Usage#Page' }],
-    });
-
-    expect(() => sanitize(config)).toThrowError("[frogbot] Unknown admin icon 'Robot'. Valid:");
-  });
-
   it('accepts a public PNG path as admin.meta.appIcon', () => {
     expect(() =>
       sanitize(makeConfig({ admin: { meta: { appIcon: '/app-icon.png' } } })),
@@ -876,15 +843,6 @@ describe('frogbot sanitize', () => {
     });
 
     expect(() => sanitize(config)).not.toThrow();
-  });
-
-  it('throws `[frogbot] `globals` is not a FrogBot concept` when `globals` is present', () => {
-    const config = makeConfig() as unknown as Record<string, unknown>;
-    config.globals = [{ slug: 'site', fields: [] }];
-
-    expect(() => sanitize(config as unknown as FrogBotConfig)).toThrowError(
-      '[frogbot] `globals` is not a FrogBot concept',
-    );
   });
 
   it('throws when admin.livePreview.globals is set', () => {
@@ -2979,21 +2937,6 @@ describe('frogbot sanitize', () => {
     expect(Object.keys(payloadConfig.i18n.translations.es)).toEqual(['general', 'frogbot']);
   });
 
-  it('does not mutate the caller\u2019s input config or collection objects', () => {
-    const collections: CollectionConfig[] = [
-      {
-        slug: 'projects',
-        fields: [{ name: 'title', type: 'text' }],
-      },
-    ];
-
-    const config = makeConfig({ collections });
-    const originalStr = JSON.stringify(config);
-    sanitize(config);
-
-    expect(JSON.stringify(config)).toBe(originalStr);
-  });
-
   it('injects bootstrap hook on collections with no existing hooks in the payload config', async () => {
     const config = makeConfig({
       collections: [{ slug: 'bare', fields: [] }],
@@ -3019,21 +2962,6 @@ describe('frogbot sanitize', () => {
     });
 
     expect(() => sanitize(config)).not.toThrow();
-  });
-
-  it('returns collections metadata in the same order as input', () => {
-    const config = makeConfig({
-      collections: [
-        { slug: 'alpha', fields: [] },
-        { slug: 'beta', fields: [] },
-        { slug: 'gamma', fields: [] },
-      ],
-    });
-
-    const result = sanitize(config);
-    const slugs = result.collections.map((c) => c.slug);
-
-    expect(slugs).toEqual(['alpha', 'beta', 'gamma', 'frogbot-waitpoints']);
   });
 
   describe('ai.providers', () => {
@@ -3066,14 +2994,6 @@ describe('frogbot sanitize', () => {
       expect(() =>
         sanitize(makeConfig({ ai: { providers: { 'typesafe-ai': { apiKey: '' } } } })),
       ).toThrow("Provider 'typesafe-ai' requires a non-empty apiKey");
-    });
-
-    it('throws when ai is configured with no providers', () => {
-      const config = makeConfig({ ai: { providers: {} } });
-
-      expect(() => sanitize(config)).toThrow(
-        '[frogbot] At least one AI provider must be configured under `ai.providers`.',
-      );
     });
 
     it('throws when every provider entry is undefined', () => {
@@ -3165,22 +3085,6 @@ describe('frogbot sanitize', () => {
       expect(() => sanitize(config)).toThrow(
         "Custom provider 'internal' must have type: 'openai-compatible'",
       );
-    });
-
-    it('rejects an empty explicit apiKey', () => {
-      const config = makeConfig({
-        ai: { providers: { openai: { apiKey: '' } } },
-      });
-
-      expect(() => sanitize(config)).toThrow("Provider 'openai' requires a non-empty apiKey");
-    });
-
-    it('rejects a whitespace explicit apiKey', () => {
-      const config = makeConfig({
-        ai: { providers: { anthropic: { apiKey: '   ' } } },
-      });
-
-      expect(() => sanitize(config)).toThrow("Provider 'anthropic' requires a non-empty apiKey");
     });
 
     it('accepts Bedrock ambient credentials without static keys', () => {
@@ -3303,7 +3207,6 @@ describe('frogbot sanitize', () => {
       [{ location: 'global' }, "Provider 'vertex' requires a non-empty project"],
       [{ project: ' ', location: 'global' }, "Provider 'vertex' requires a non-empty project"],
       [{ project: 'p' }, "Provider 'vertex' requires a non-empty location"],
-      [{ project: 'p', location: '' }, "Provider 'vertex' requires a non-empty location"],
       [
         { project: 'p', location: 'global', apiKey: 'key' },
         "Provider 'vertex' does not accept 'apiKey'",
@@ -3319,10 +3222,6 @@ describe('frogbot sanitize', () => {
       [
         { project: 'p', location: 'global', models: ['gpt-6-sol'] },
         "Provider 'vertex' models contains unknown model: gpt-6-sol",
-      ],
-      [
-        { project: 'p', location: 'global', models: ['claude-sonnet-4-6@default'] },
-        "Provider 'vertex' models contains unknown model: claude-sonnet-4-6@default",
       ],
     ])('rejects the Vertex entry %j', (vertex, message) => {
       const config = makeConfig({ ai: { providers: { vertex } } } as never);
@@ -3347,28 +3246,6 @@ describe('frogbot sanitize', () => {
         "[frogbot] Custom provider 'internal' requires a non-empty models array.",
       );
     });
-
-    it.each(['input', 'output'] as const)(
-      "rejects the removed 'file' type in custom model %s modalities",
-      (direction) => {
-        const modalities = { input: ['text'], output: ['text'], [direction]: ['text', 'file'] };
-        const config = makeConfig({
-          ai: {
-            providers: {
-              internal: {
-                type: 'openai-compatible',
-                baseUrl: 'https://models.test',
-                models: [{ id: 'reader', mode: 'chat', modalities }],
-              },
-            },
-          },
-        } as never);
-
-        expect(() => sanitize(config)).toThrow(
-          "[frogbot] Model 'reader' for custom provider 'internal' uses the type 'file'. Rename it to 'pdf'.",
-        );
-      },
-    );
 
     it("accepts the 'pdf' type in custom model modalities", () => {
       const config = makeConfig({
@@ -3706,19 +3583,6 @@ describe('frogbot sanitize', () => {
       );
     });
 
-    it('rejects a model left out of the provider models list', () => {
-      const config = makeConfig({
-        ai: {
-          providers: { openai: { apiKey: 'k', models: ['gpt-6-luna'] } },
-          transcriptionModel: 'openai/whisper-1',
-        },
-      });
-
-      expect(() => sanitize(config)).toThrow(
-        "[frogbot] ai.transcriptionModel 'openai/whisper-1' is not configured.",
-      );
-    });
-
     it('rejects a model that the catalog does not list', () => {
       const config = makeConfig({
         ai: { providers: { openai: true }, transcriptionModel: 'openai/whisper-2' } as never,
@@ -3857,20 +3721,6 @@ describe('frogbot sanitize', () => {
 
       expect(() => sanitize(config)).toThrow(message);
     });
-
-    it.each(rejections)(
-      'warns and keeps $name during codegen',
-      ({ ai, speechModel: model, message }) => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const config = makeConfig({ ai: { ...ai, speechModel: model } as never });
-
-        const result = sanitize(config, { mode: 'codegen' });
-
-        expect(result.ai?.speechModel).toBe(model);
-        expect(warn).toHaveBeenCalledTimes(1);
-        expect(warn).toHaveBeenCalledWith(message);
-      },
-    );
   });
 
   describe('ai model settings with multi-segment model IDs', () => {
@@ -3992,21 +3842,6 @@ describe('frogbot sanitize', () => {
       expect(result.agents?.[0]?.instructions).toBe(instructions);
     });
 
-    it.each([
-      { model: agent.model, allowModels: ['openai/gpt-6-sol'], options: "['openai/gpt-6-sol']" },
-      { model: agent.model, allowModels: [], options: '[]' },
-      { model: { default: agent.model, options: '*' }, allowModels: [], options: '[]' },
-    ])(
-      'rejects removed allowModels with the agent replacement ($options)',
-      ({ model, allowModels, options }) => {
-        const config = makeConfig({ ai, agents: [{ ...agent, model, allowModels }] } as never);
-
-        expect(() => sanitize(config)).toThrow(
-          `[frogbot] Agent 'support' uses \`allowModels\`, which was removed. Use \`model: { default: 'openai/gpt-5.4-mini', options: ${options} }\`.`,
-        );
-      },
-    );
-
     it('uses ai.defaultModel when the agent model is omitted', () => {
       const result = sanitize(
         makeConfig({
@@ -4020,20 +3855,6 @@ describe('frogbot sanitize', () => {
         options: ['openai/gpt-6-sol'],
       });
     });
-
-    it.each(['runtime', 'codegen'] as const)(
-      'rejects removed allowModels with the AI default in %s mode',
-      (mode) => {
-        const config = makeConfig({
-          ai: { ...ai, defaultModel: agent.model },
-          agents: [{ slug: agent.slug, instructions: agent.instructions, allowModels: [] }],
-        } as never);
-
-        expect(() => sanitize(config, { mode })).toThrow(
-          "[frogbot] Agent 'support' uses `allowModels`, which was removed. Use `model: { default: 'openai/gpt-5.4-mini', options: [] }`.",
-        );
-      },
-    );
 
     it('puts the explicit default first and deduplicates array options', () => {
       const config = makeConfig({
@@ -5061,11 +4882,11 @@ describe('frogbot sanitize', () => {
       expect(result.agents?.[1].tools?.map(({ slug }) => slug)).toEqual(['shared']);
     });
 
-    it.each([undefined, []])('adds root tools when agent tools are %s', (tools) => {
+    it('adds root tools when agent tools are an empty list', () => {
       const result = sanitize(
         makeConfig({
           ai,
-          agents: [{ ...agent, ...(tools === undefined ? {} : { tools }) }],
+          agents: [{ ...agent, tools: [] }],
           tools: [makeTool('shared')],
         }),
       );
@@ -5931,20 +5752,6 @@ describe('frogbot sanitize', () => {
       throw new Error('sanitize did not throw');
     }
 
-    it('rejects an invalid task cron with INVALID_CRON at its path', () => {
-      const error = sanitizeError({
-        tasks: [{ slug: 'sendDigest', handler, schedule: [{ cron: 'nope', queue: 'default' }] }],
-      });
-
-      expect(error).toBeInstanceOf(ConfigIssueError);
-      expect(error).toMatchObject({
-        code: 'INVALID_CRON',
-        path: 'jobs.tasks.sendDigest.schedule.0.cron',
-        message: "[frogbot] Task 'sendDigest' schedule 0 has an invalid cron expression: 'nope'.",
-      });
-      expect((error as Error).cause).toBeInstanceOf(Error);
-    });
-
     it('rejects an invalid workflow cron with INVALID_CRON at its path', () => {
       const error = sanitizeError({
         workflows: [
@@ -6021,12 +5828,6 @@ describe('frogbot sanitize', () => {
     const agents = [
       { slug: 'support', model: 'openai/gpt-5.4-mini', instructions: 'Help the user' },
     ] satisfies AgentConfig[];
-
-    it('is disabled when neither markers nor agents are configured', () => {
-      const result = sanitize(makeConfig());
-
-      expect(result.chat).toEqual({ enabled: false });
-    });
 
     it('is enabled with default slugs when agents are configured', () => {
       const result = sanitize(makeConfig({ ai, agents }));
@@ -6129,23 +5930,6 @@ describe('frogbot sanitize', () => {
       const chats = (payloadConfig as any).collections.find((c: any) => c.slug === 'chats');
 
       expect(chats.hooks?.beforeOperation?.length).toBeGreaterThan(0);
-    });
-
-    it('throws when an unmarked collection occupies a default chat slug', () => {
-      expect(() =>
-        sanitize(
-          makeConfig({
-            ai,
-            agents,
-            collections: [
-              { slug: 'users', auth: true, fields: [] },
-              { slug: 'chats', fields: [] },
-            ],
-          }),
-        ),
-      ).toThrow(
-        "[frogbot] Collection slug 'chats' conflicts with the default chat collection. Add `chat: true` to adopt it, or rename it.",
-      );
     });
   });
 

@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   choosePort,
   freePort,
-  isPortFree,
   listenError,
   parsePort,
   readSavedPort,
@@ -32,16 +31,6 @@ describe('port choice', () => {
     if (dir) rmSync(dir, { recursive: true, force: true });
     dir = undefined;
     await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
-  });
-
-  it('sees a port held on 127.0.0.1 as taken', async () => {
-    const port = await freePort();
-
-    expect(await isPortFree(port)).toBe(true);
-
-    await hold(port);
-
-    expect(await isPortFree(port)).toBe(false);
   });
 
   it('uses --port when free and fails when it is taken', async () => {

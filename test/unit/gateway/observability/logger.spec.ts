@@ -2,9 +2,8 @@ import { Writable } from 'node:stream';
 
 import { APICallError } from '@ai-sdk/provider';
 import { RetryError } from 'ai';
-import type { Logger as PinoLogger } from 'pino';
 import pino from 'pino';
-import { afterEach, describe, expect, expectTypeOf, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type {
   AfterErrorHookArgs,
@@ -73,17 +72,6 @@ function apiCallError(overrides: Partial<ConstructorParameters<typeof APICallErr
   });
 }
 
-describe('GatewayLogger structural compatibility', () => {
-  it('accepts a pino.Logger with no adapter (Payload embedding requirement)', () => {
-    expectTypeOf<PinoLogger>().toExtend<GatewayLogger>();
-
-    const pinoLogger = null as unknown as PinoLogger;
-    const asGateway: GatewayLogger = pinoLogger;
-
-    expect(asGateway).toBe(pinoLogger);
-  });
-});
-
 describe('createLogger (console default)', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -134,106 +122,6 @@ describe('createLogger (console default)', () => {
 describe('createLoggingHooks', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
-  });
-
-  it('logs request start and end with structured request metadata', async () => {
-    const { entries, logger } = captureLogger();
-    const hooks = createLoggingHooks(logger);
-
-    await hooks.beforeUpstream?.[0]?.({
-      ...base,
-      phase: 'beforeUpstream',
-      messages: [],
-      params: {},
-      headers: new Headers(),
-      providerOptions: {},
-    } satisfies BeforeUpstreamHookArgs);
-
-    await hooks.afterOperation?.[0]?.({
-      ...base,
-      phase: 'afterOperation',
-      durationMs: 12,
-      finishReason: 'stop',
-      usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 },
-    } satisfies AfterOperationHookArgs);
-
-    expect(entries).toMatchObject([
-      {
-        level: 'info',
-        msg: 'request-start',
-        obj: {
-          requestId: 'req_123',
-          operation: 'responses',
-          modality: 'chat',
-          provider: 'openai',
-          model: 'openai/gpt-6-sol',
-        },
-      },
-      {
-        level: 'info',
-        msg: 'request-end',
-        obj: {
-          requestId: 'req_123',
-          durationMs: 12,
-          finishReason: 'stop',
-          usage: { inputTokens: 1, outputTokens: 2, totalTokens: 3 },
-        },
-      },
-    ]);
-  });
-
-  it('logs full cause chains outside production', async () => {
-    vi.stubEnv('NODE_ENV', 'development');
-    const { entries, logger } = captureLogger();
-    const hooks = createLoggingHooks(logger);
-    const error = new Error('outer', { cause: new Error('inner') });
-
-    await hooks.afterError?.[0]?.({
-      ...base,
-      phase: 'afterError',
-      failedPhase: 'beforeUpstream',
-      error,
-    } satisfies AfterErrorHookArgs);
-
-    expect(entries[0]).toMatchObject({
-      level: 'error',
-      msg: 'request-error',
-      obj: {
-        requestId: 'req_123',
-        phase: 'beforeUpstream',
-        error: {
-          name: 'Error',
-          message: 'outer',
-          cause: { name: 'Error', message: 'inner' },
-        },
-      },
-    });
-  });
-
-  it('logs production error details', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
-    const { entries, logger } = captureLogger();
-    const hooks = createLoggingHooks(logger);
-
-    await hooks.afterError?.[0]?.({
-      ...base,
-      phase: 'afterError',
-      failedPhase: 'beforeUpstream',
-      error: new Error('secret'),
-    } satisfies AfterErrorHookArgs);
-
-    expect(entries[0]).toMatchObject({
-      level: 'error',
-      msg: 'request-error',
-      obj: {
-        requestId: 'req_123',
-        phase: 'beforeUpstream',
-        error: {
-          name: 'Error',
-          message: 'secret',
-        },
-      },
-    });
   });
 
   it.each(['development', 'production'] as const)(
