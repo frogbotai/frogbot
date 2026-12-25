@@ -24,7 +24,7 @@ import { applyReadme } from './lib/readme.js';
 import { installSkill } from './lib/skill.js';
 import { PromptCancelledError, resolvePlan } from './prompts.js';
 import type { TemplateRegistryEntry } from './templates.js';
-import type { AgentTarget, AIProvider, Database, PackageManager, ScaffoldPlan } from './types.js';
+import type { AIProvider, Database, PackageManager, ScaffoldPlan } from './types.js';
 
 export { CliError } from './lib/errors.js';
 export { detectPackageManager } from './lib/package-manager.js';
@@ -33,7 +33,6 @@ export type { PackageManager } from './types.js';
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 interface ScaffoldOptions {
-  agents?: AgentTarget[];
   ai?: AIProvider;
   apiKey?: string;
   database?: Database;
@@ -136,16 +135,7 @@ export function scaffold(options: ScaffoldOptions): void {
 }
 
 function scaffoldPlan(plan: ScaffoldPlan): boolean {
-  scaffold({
-    agents: plan.agents,
-    ai: plan.ai,
-    apiKey: plan.apiKey,
-    database: plan.database,
-    dest: plan.dest,
-    packageManager: plan.packageManager,
-    projectName: plan.projectName,
-    template: plan.template,
-  });
+  scaffold(plan);
 
   return installSkill(plan.dest, path.join(dirname, 'skills', 'frogbot'), plan.agents);
 }

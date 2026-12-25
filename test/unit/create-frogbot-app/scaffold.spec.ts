@@ -97,7 +97,7 @@ describe('CLI arguments and plans', () => {
         'claude,codex',
         '--use-pnpm',
         '--no-git',
-        '--no-deps',
+        '--no-install',
       ]),
     ).toMatchObject({
       agents: ['claude', 'codex'],
