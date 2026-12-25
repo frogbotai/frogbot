@@ -3,7 +3,7 @@ import {
   type Context as OtelContext,
   context as otelContext,
 } from '@opentelemetry/api';
-import { generateText, jsonSchema, type JSONValue, Output, streamText } from 'ai';
+import { generateText, jsonSchema, Output, streamText } from 'ai';
 import { Hono } from 'hono';
 
 import { isClientAbort } from '../../errors/clientAbort.js';
@@ -41,16 +41,11 @@ import { createSseResponse, toSseStream } from '../../shared/toSseStream.js';
 import { createUpstreamSignal, upstreamTimeoutError } from '../../shared/upstreamTimeout.js';
 import { guardedDownload } from '../../utils/downloadGuard.js';
 import { prepareForwardHeaders } from '../../utils/headers.js';
-import {
-  collectPassthroughParams,
-  forwardLanguageParams,
-  forwardMessageProviderOptions,
-  parsePromptCachingOptions,
-} from '../../utils/params.js';
+import { forwardLanguageParams, forwardMessageProviderOptions } from '../../utils/params.js';
 import { parseJsonBody } from '../../utils/parseJsonBody.js';
 import { ensureRequestId } from '../../utils/requestId.js';
 import { GATEWAY_PACKAGE_VERSION } from '../../version.js';
-import { type MessagesRequest, messagesRequestSchema, parseMessagesRequest } from './schema.js';
+import { parseMessagesRequest } from './schema.js';
 import type { AnthropicMessage, AnthropicSystemParam } from './translators/index.js';
 import {
   createAnthropicStreamTransform,
@@ -58,6 +53,7 @@ import {
   extractThinkingTokens,
   toAnthropicResponse,
   toModelMessages,
+  toProviderOptions,
 } from './translators/index.js';
 import { toAISDKToolChoice, toAISDKTools } from './translators/tools.js';
 
@@ -70,8 +66,6 @@ export type MessagesRouteContext = ProviderModelPolicy & {
   upstreamTimeoutMs?: number;
   telemetry?: AiSdkTelemetry;
 };
-
-const HANDLED_MESSAGES_PARAMS = new Set(Object.keys(messagesRequestSchema.shape));
 
 const operation = 'messages' as const;
 
@@ -148,43 +142,7 @@ export function messagesRoute(ctx: MessagesRouteContext) {
 
       const tools = toAISDKTools(body.tools);
       const toolChoice = toAISDKToolChoice(body.tool_choice);
-      const providerOptions: Record<string, Record<string, JSONValue>> = {};
-      const passthrough = collectPassthroughParams(body, HANDLED_MESSAGES_PARAMS);
-
-      if (Object.keys(passthrough).length) providerOptions.unknown = passthrough;
-
-      if (body.providerOptions?.gateway) {
-        providerOptions.gateway = body.providerOptions.gateway as Record<string, JSONValue>;
-      }
-
-      applyThinking(providerOptions, body.thinking);
-      if (body.output_config?.effort) {
-        providerOptions.unknown = {
-          ...providerOptions.unknown,
-          reasoning_effort: body.output_config.effort,
-        };
-      }
-
-      applyToolChoiceOptions(providerOptions, body.tool_choice);
-      applyMcpServers(providerOptions, body.mcp_servers);
-      applyContainer(providerOptions, body.container);
-      if (body.service_tier) {
-        providerOptions.unknown = {
-          ...providerOptions.unknown,
-          service_tier: body.service_tier,
-        };
-      }
-
-      const cachingOpts = parsePromptCachingOptions({
-        cache_control: body.cache_control,
-      });
-
-      if (cachingOpts) {
-        providerOptions.unknown = {
-          ...providerOptions.unknown,
-          ...cachingOpts,
-        };
-      }
+      const providerOptions = toProviderOptions(body);
 
       const params = {
         temperature: body.temperature ?? undefined,
@@ -194,14 +152,10 @@ export function messagesRoute(ctx: MessagesRouteContext) {
         stopSequences: body.stop_sequences ?? undefined,
       };
 
-      const outputConfig =
-        body.output_config ?? (body.output_format ? { format: body.output_format } : undefined);
-
-      const outputFormat = outputConfig?.format;
-      const output =
-        outputFormat?.type === 'json_schema'
-          ? Output.object({ schema: jsonSchema(outputFormat.schema) })
-          : undefined;
+      const outputFormat = body.output_config?.format ?? body.output_format;
+      const output = outputFormat
+        ? Output.object({ schema: jsonSchema(outputFormat.schema) })
+        : undefined;
 
       const upstreamArgs = {
         ...base,
@@ -232,11 +186,7 @@ export function messagesRoute(ctx: MessagesRouteContext) {
         abortSignal: upstream.signal,
         headers: Object.fromEntries(headers),
         experimental_download: guardedDownload,
-        temperature: params.temperature,
-        topP: params.topP,
-        topK: params.topK,
-        maxOutputTokens: params.maxOutputTokens,
-        stopSequences: params.stopSequences,
+        ...params,
         telemetry: ctx.telemetry?.forRequest(context),
         ...(output ? { output } : {}),
       };
@@ -458,120 +408,6 @@ export function messagesRoute(ctx: MessagesRouteContext) {
   });
 
   return app;
-}
-
-function applyThinking(
-  providerOptions: Record<string, Record<string, JSONValue>>,
-  thinking: unknown,
-) {
-  if (!thinking || typeof thinking !== 'object') return;
-  const { type, budget_tokens, display } = thinking as {
-    type?: unknown;
-    budget_tokens?: unknown;
-    display?: unknown;
-  };
-
-  if (typeof type !== 'string') return;
-
-  const mapped: Record<string, JSONValue> = { type };
-
-  if (typeof budget_tokens === 'number') mapped.budgetTokens = budget_tokens;
-
-  if (typeof display === 'string') mapped.display = display;
-
-  providerOptions.anthropic = {
-    ...(providerOptions.anthropic ?? {}),
-    thinking: mapped,
-  };
-}
-
-function applyToolChoiceOptions(
-  providerOptions: Record<string, Record<string, JSONValue>>,
-  toolChoice: unknown,
-) {
-  if (!toolChoice || typeof toolChoice !== 'object') return;
-  const { disable_parallel_tool_use } = toolChoice as {
-    disable_parallel_tool_use?: unknown;
-  };
-
-  if (typeof disable_parallel_tool_use !== 'boolean') return;
-
-  providerOptions.anthropic = {
-    ...(providerOptions.anthropic ?? {}),
-    disableParallelToolUse: disable_parallel_tool_use,
-  };
-}
-
-function applyMcpServers(
-  providerOptions: Record<string, Record<string, JSONValue>>,
-  mcpServers: MessagesRequest['mcp_servers'],
-) {
-  if (!mcpServers || mcpServers.length === 0) return;
-
-  const mapped: JSONValue[] = mcpServers.map((s) => {
-    const server: Record<string, JSONValue> = {
-      type: s.type,
-      name: s.name,
-      url: s.url,
-    };
-
-    if (s.authorization_token != null) {
-      server.authorizationToken = s.authorization_token;
-    }
-
-    if (s.tool_configuration != null) {
-      const toolConfiguration: Record<string, JSONValue> = {};
-      if (s.tool_configuration.enabled != null) {
-        toolConfiguration.enabled = s.tool_configuration.enabled;
-      }
-
-      if (s.tool_configuration.allowed_tools != null) {
-        toolConfiguration.allowedTools = s.tool_configuration.allowed_tools;
-      }
-
-      server.toolConfiguration = toolConfiguration;
-    }
-
-    return server;
-  });
-
-  providerOptions.anthropic = {
-    ...(providerOptions.anthropic ?? {}),
-    mcpServers: mapped,
-  };
-}
-
-function applyContainer(
-  providerOptions: Record<string, Record<string, JSONValue>>,
-  container: MessagesRequest['container'],
-) {
-  if (container == null) return;
-
-  const mapped: Record<string, JSONValue> = {};
-  if (typeof container === 'string') {
-    mapped.id = container;
-  } else {
-    if (container.id != null) {
-      mapped.id = container.id;
-    }
-
-    if (container.skills != null) {
-      mapped.skills = container.skills.map((skill): JSONValue => ({
-        type: skill.type,
-        ...(skill.version != null ? { version: skill.version } : {}),
-        ...(skill.skill_id != null
-          ? skill.type === 'custom'
-            ? { providerReference: { anthropic: skill.skill_id } }
-            : { skillId: skill.skill_id }
-          : {}),
-      }));
-    }
-  }
-
-  providerOptions.anthropic = {
-    ...(providerOptions.anthropic ?? {}),
-    container: mapped,
-  };
 }
 
 function firstAnthropicStreamErrorEnvelope(chunk: string) {

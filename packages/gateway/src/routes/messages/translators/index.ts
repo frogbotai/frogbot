@@ -6,6 +6,7 @@ export {
   toAnthropicResponse,
 } from './toAnthropicResponse.js';
 export { toModelMessages } from './toModelMessages/index.js';
+export { toProviderOptions } from './toProviderOptions.js';
 export type {
   AnthropicAssistantBlock,
   AnthropicAssistantMessage,
