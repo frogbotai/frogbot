@@ -1,5 +1,7 @@
 'use client';
 
+import './styles.css';
+
 import {
   Button,
   Dialog,
@@ -13,8 +15,8 @@ import { useAuth, useConfig, useListQuery, useRouteCache } from '@frogbotai/ui/a
 import { RotateIcon } from '@frogbotai/ui/icons';
 import { useState } from 'react';
 
-import { type ApiKeyRow, RevokeApiKey } from './ApiKeysManager.js';
 import { NewKey } from './NewKey.js';
+import type { ApiKeyRow } from './types.js';
 
 const idOf = (value: unknown) =>
   String(typeof value === 'object' && value !== null && 'id' in value ? value.id : value);
@@ -103,15 +105,5 @@ export function RotateApiKey({ rowData }: { rowData: ApiKeyRow }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** The list's Actions cell: Rotate for the owner's live keys, then Revoke. */
-export function ApiKeyActions({ rowData }: { rowData: ApiKeyRow }) {
-  return (
-    <div className="api-keys-actions">
-      <RotateApiKey rowData={rowData} />
-      <RevokeApiKey rowData={rowData} />
-    </div>
   );
 }

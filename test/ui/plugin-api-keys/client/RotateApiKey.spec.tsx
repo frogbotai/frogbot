@@ -11,7 +11,10 @@ vi.mock('@frogbotai/ui/admin', () => ({
   useRouteCache: () => ({ clearRouteCache }),
 }));
 
-const { ApiKeyActions, RotateApiKey } =
+const { ApiKeyActions } =
+  await import('../../../../packages/plugins/plugin-api-keys/src/client/ApiKeyActions.js');
+
+const { RotateApiKey } =
   await import('../../../../packages/plugins/plugin-api-keys/src/client/RotateApiKey.js');
 
 const reply = (body: unknown, ok = true) => ({ ok, json: () => Promise.resolve(body) }) as Response;
