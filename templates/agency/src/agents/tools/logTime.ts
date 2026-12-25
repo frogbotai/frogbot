@@ -1,8 +1,10 @@
 import type { Tool } from 'frogbot';
+import { formatDuration } from 'frogbot/fields';
 import { z } from 'zod';
 
+import { dayOf, storedDay } from '../../days';
 import { findOne } from './lookup';
-import { dayOf, daySchema, hoursAndMinutes, storedDay } from './time';
+import { daySchema } from './time';
 
 const input = z.object({
   description: z
@@ -117,7 +119,7 @@ export const logTime: Tool<typeof input, Logged | { error: string }> = {
       project: project.doc.name,
       ...(task ? { task: task.doc.key ?? task.doc.title } : {}),
       date: day,
-      duration: hoursAndMinutes(duration),
+      duration: formatDuration({ value: duration, format: 'h:mm' }),
       billable,
     };
   },

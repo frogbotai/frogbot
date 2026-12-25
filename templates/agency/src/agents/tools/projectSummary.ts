@@ -1,8 +1,9 @@
 import type { Tool } from 'frogbot';
+import { formatDuration } from 'frogbot/fields';
 import { z } from 'zod';
 
+import { dayOf } from '../../days';
 import { findAll, findOne, idOf, totalSeconds } from './lookup';
-import { dayOf, hoursAndMinutes } from './time';
 
 const input = z.object({
   project: z
@@ -98,15 +99,22 @@ export const projectSummary: Tool<typeof input, Summary | { error: string }> = {
         .map(({ id, key, title, dueDate }) => ({ id, key, title, dueDate })),
       done: tasks.length - open.length,
       hours: {
-        logged: hoursAndMinutes(totalSeconds(entries)),
-        billable: hoursAndMinutes(totalSeconds(billable)),
+        logged: formatDuration({
+          value: totalSeconds(entries),
+          format: 'h:mm',
+        }),
+        billable: formatDuration({
+          value: totalSeconds(billable),
+          format: 'h:mm',
+        }),
       },
     };
 
     if (invoices) {
-      summary.hours.unbilled = hoursAndMinutes(
-        totalSeconds(billable.filter((entry) => !entry.invoice)),
-      );
+      summary.hours.unbilled = formatDuration({
+        value: totalSeconds(billable.filter((entry) => !entry.invoice)),
+        format: 'h:mm',
+      });
 
       const total = (rows: typeof invoices) =>
         rows.reduce((sum, row) => sum + (row.total ?? 0), 0);

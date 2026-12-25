@@ -784,7 +784,7 @@ export default defineConfig<{ signInOptions: SignInOptions; authFile: string }, 
   workers: dev ? 1 : 4,
   maxFailures: process.env.CI ? undefined : 3,
   retries: process.env.CI ? 2 : 0,
-  reporter: [['list', { printSteps: true }]],
+  reporter: [['list', { printSteps: true }], ['./shardByDuration.ts']],
   timeout: 30_000,
   expect: { timeout: 5_000 },
   use: {

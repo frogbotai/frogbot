@@ -24,6 +24,7 @@ import {
   readerAgentSlug,
   turnsSlug,
   usersSlug,
+  viewerAgentSlug,
 } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -542,6 +543,7 @@ describe('per-user agent model allowlists', () => {
       readerAgentSlug,
       compactorAgentSlug,
       coordinatorAgentSlug,
+      viewerAgentSlug,
       generalAgentSlug,
     ]);
     expect(result.agents.find(({ slug }) => slug === questionAgentSlug)).toMatchObject({

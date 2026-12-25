@@ -65,7 +65,7 @@ describe('template prompt', () => {
     const plan = await resolveTemplatePlan(['--template', 'asana']);
 
     expect(p.select).not.toHaveBeenCalled();
-    expect(plan.template).toMatchObject({ dir: 'asana', aiPaths: ['src/agents'] });
+    expect(plan.template).toMatchObject({ name: 'asana', aiPaths: ['src/agents'] });
   });
 });
 

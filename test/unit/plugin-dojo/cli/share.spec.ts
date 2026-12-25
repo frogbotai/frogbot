@@ -239,7 +239,7 @@ describe('frogbot deploy: the link', () => {
     expect(result.code).toBe(0);
     expect(result.stdout()).toContain('[frogbot] Skipped 2 symlinks: a.json, b');
     expect(result.stdout()).toContainEqual(
-      expect.stringMatching(/^\[frogbot\] Uploading 4 files \(\d\.\d KB\)$/),
+      expect.stringMatching(/^\[frogbot\] Uploading 4 files \(\d+ B\)$/),
     );
   });
 });
@@ -255,7 +255,7 @@ describe('frogbot deploy: the build', () => {
     expect(result.code).toBe(0);
     expect(result.stdout()).toEqual([
       '[frogbot] Created deals-app in Trend Capital, linked in .frogbot/app.json.',
-      expect.stringMatching(/^\[frogbot\] Uploading 4 files \(\d\.\d KB\)$/),
+      expect.stringMatching(/^\[frogbot\] Uploading 4 files \(\d+ B\)$/),
       '[build] step 1',
       '[build] step 2',
       shareLink('deals-app'),

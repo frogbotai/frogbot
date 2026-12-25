@@ -11,8 +11,6 @@ import {
   pluginCommands,
 } from '../../../scripts/check-docs-references.mjs';
 
-const allowlist = [{ name: '@frogbotai/your-db-adapter', reason: 'placeholder in migrations.mdx' }];
-
 const packages = [
   { name: 'frogbot', exports: { '.': './index.js' }, bin: { frogbot: './bin.js' } },
   { name: '@frogbotai/next', exports: { '.': './index.js', './rsc': './rsc.js' } },
@@ -41,14 +39,12 @@ function exportsOf(specifiers: string[]) {
   );
 }
 
-function check(content: string, reportStale = false) {
+function check(content: string) {
   return checkDocsReferences({
     files: [{ file: 'fixture.mdx', content }],
     packages,
     commands,
     exportsOf,
-    allowlist,
-    reportStale,
   });
 }
 
@@ -259,32 +255,6 @@ describe('checkDocsReferences', () => {
     const problems = check('Install with `pnpm add @frogbotai/nope -D`.');
 
     expect(problems[0]).toMatchObject({ line: 1, kind: 'package', name: '@frogbotai/nope' });
-  });
-
-  it('accepts the allowlisted placeholder without reporting it as stale', () => {
-    const problems = check(fence("import '@frogbotai/your-db-adapter'", 'ts'), true);
-
-    expect(problems).toEqual([]);
-  });
-
-  it('ignores unused allowlist entries in partial scans', () => {
-    const problems = check('No references.');
-
-    expect(problems).toEqual([]);
-  });
-
-  it('reports unused allowlist entries in full scans', () => {
-    const problems = check('No references.', true);
-
-    expect(problems).toEqual([
-      {
-        file: 'scripts/check-docs-references.mjs',
-        line: 1,
-        kind: 'allowlist',
-        name: '@frogbotai/your-db-adapter',
-        reason: 'stale entry: placeholder in migrations.mdx',
-      },
-    ]);
   });
 
   it('reads identifier and string keys from the commands object literal', () => {

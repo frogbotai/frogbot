@@ -34,7 +34,7 @@ const DATABASE_DEPENDENCIES = {
 };
 
 function templatePath(name: string): string {
-  return path.join(repoRoot, 'templates', getTemplate(name).dir);
+  return path.join(repoRoot, 'templates', name);
 }
 
 function copyTemplate(source = template): string {
@@ -93,7 +93,7 @@ describe('CLI arguments and plans', () => {
         'claude,codex',
         '--use-pnpm',
         '--no-git',
-        '--no-deps',
+        '--no-install',
       ]),
     ).toMatchObject({
       agents: ['claude', 'codex'],
@@ -259,7 +259,7 @@ export default buildConfig({
 
     const kept = readConfig(withAI);
 
-    expect(kept).toContain("defaultModel: 'anthropic/claude-haiku-4-5'");
+    expect(kept).toContain("defaultModel: 'anthropic/claude-haiku-5-5'");
     expect(kept).toContain('agents: [general(), writer]');
     expect(kept).toContain(
       "plugins: [seoPlugin({ collections: ['posts'] }), aiPolicyPlugin(), dojo()]",
@@ -675,6 +675,15 @@ describe('gateway scaffold output', () => {
     expect(readPackage(dest).dependencies).toHaveProperty('@frogbotai/plugin-api-keys');
   });
 
+  it.each(Object.entries(getTemplate('gateway').ai!.defaultModels))(
+    'lists the model it starts on with %s',
+    (provider, model) => {
+      const config = readConfig(templatePath('gateway'));
+
+      expect(config).toContain(`'${model.replace(`${provider}/`, '')}'`);
+    },
+  );
+
   it('refuses to scaffold without AI', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'create-frogbot-app-scaffold-'));
 
@@ -698,7 +707,7 @@ describe('packing matrix', () => {
     const templates = path.join(copyTemplate(), '..', 'templates');
 
     for (const entry of TEMPLATES) {
-      fs.cpSync(path.join(repoRoot, 'templates', entry.dir), path.join(templates, entry.dir), {
+      fs.cpSync(path.join(repoRoot, 'templates', entry.name), path.join(templates, entry.name), {
         recursive: true,
         filter: (source) => !buildOutput.has(path.basename(source)),
       });
@@ -733,7 +742,7 @@ describe('packing matrix', () => {
     writeConfig(blank, 'export default {};\n');
 
     expect(() =>
-      scaffoldMatrix([{ ...getTemplate('blank'), dir: 'app' }], path.dirname(blank)),
+      scaffoldMatrix([{ ...getTemplate('blank'), name: 'app' }], path.dirname(blank)),
     ).toThrow(/^templates\/app × sqlite × openai: Can't edit .*frogbot\.config\.ts: expected/);
   });
 });

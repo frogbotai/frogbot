@@ -2,10 +2,11 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@frogbotai/db-postgres';
 
 export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
-   CREATE TYPE "public"."enum_users_models" AS ENUM('anthropic/claude-haiku-5-5', 'anthropic/claude-sonnet-5-5', 'bedrock/openai.gpt-oss-120b-1:0', 'bedrock/qwen.qwen3-32b-v1:0', 'bedrock/us.amazon.nova-lite-v1:0', 'bedrock/us.anthropic.claude-haiku-5-5', 'bedrock/us.anthropic.claude-sonnet-5-5', 'bedrock/zai.glm-5', 'openai/gpt-5.4-mini', 'openai/gpt-5.5');
+   CREATE TYPE "public"."enum_users_models" AS ENUM('anthropic/claude-haiku-5-5', 'anthropic/claude-sonnet-5-5', 'bedrock/openai.gpt-oss-120b-1:0', 'bedrock/qwen.qwen3-32b-v1:0', 'bedrock/us.amazon.nova-lite-v1:0', 'bedrock/us.anthropic.claude-haiku-5-5', 'bedrock/us.anthropic.claude-sonnet-5-5', 'bedrock/us.zai.glm-5.4', 'openai/gpt-5.4-mini', 'openai/gpt-5.5');
   CREATE TYPE "public"."enum_users_roles" AS ENUM('admin', 'user');
   CREATE TYPE "public"."enum_usage_logs_operation" AS ENUM('chat.completions', 'messages', 'responses', 'embeddings', 'images', 'speech', 'transcriptions', 'videos', 'rerank', 'evaluate');
-  CREATE TYPE "public"."enum_api_keys_models" AS ENUM('anthropic/claude-haiku-5-5', 'anthropic/claude-sonnet-5-5', 'bedrock/openai.gpt-oss-120b-1:0', 'bedrock/qwen.qwen3-32b-v1:0', 'bedrock/us.amazon.nova-lite-v1:0', 'bedrock/us.anthropic.claude-haiku-5-5', 'bedrock/us.anthropic.claude-sonnet-5-5', 'bedrock/zai.glm-5', 'openai/gpt-5.4-mini', 'openai/gpt-5.5');
+  CREATE TYPE "public"."enum_api_keys_models" AS ENUM('anthropic/claude-haiku-5-5', 'anthropic/claude-sonnet-5-5', 'bedrock/openai.gpt-oss-120b-1:0', 'bedrock/qwen.qwen3-32b-v1:0', 'bedrock/us.amazon.nova-lite-v1:0', 'bedrock/us.anthropic.claude-haiku-5-5', 'bedrock/us.anthropic.claude-sonnet-5-5', 'bedrock/us.zai.glm-5.4', 'openai/gpt-5.4-mini', 'openai/gpt-5.5');
+  CREATE TYPE "public"."enum_chats_kind" AS ENUM('consult');
   CREATE TYPE "public"."enum_messages_role" AS ENUM('user', 'assistant', 'system');
   CREATE TYPE "public"."enum_messages_status" AS ENUM('active', 'queued');
   CREATE TYPE "public"."enum_messages_delivery" AS ENUM('queue', 'steer');
@@ -34,7 +35,8 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "users_sessions" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
+  	"_uuid" varchar NOT NULL,
   	"created_at" timestamp(3) with time zone,
   	"expires_at" timestamp(3) with time zone NOT NULL,
   	"refresh_count" numeric,
@@ -84,8 +86,10 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   	"cache_write_tokens" numeric,
   	"reasoning_tokens" numeric,
   	"total_tokens" numeric DEFAULT 0 NOT NULL,
+  	"audio_seconds" numeric,
   	"cost_u_s_d" numeric DEFAULT 0 NOT NULL,
   	"finish_reason" varchar,
+  	"client_user_id" varchar,
   	"requested_at" timestamp(3) with time zone NOT NULL,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
@@ -131,12 +135,15 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   	"title" varchar,
   	"user_id" integer,
   	"agent" varchar,
+  	"parent_chat_id" integer,
+  	"kind" "enum_chats_kind",
   	"channel" varchar,
   	"external_id" varchar,
   	"channel_key" varchar,
   	"channel_thread" jsonb,
   	"last_message_at" timestamp(3) with time zone,
   	"auto_approve" boolean DEFAULT false,
+  	"instructions" jsonb,
   	"todos" jsonb,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
@@ -149,12 +156,14 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   	"role" "enum_messages_role" NOT NULL,
   	"parts" jsonb NOT NULL,
   	"metadata" jsonb,
+  	"text" varchar,
   	"status" "enum_messages_status" DEFAULT 'active',
   	"delivery" "enum_messages_delivery",
   	"model" varchar,
   	"reasoning" varchar,
   	"author" jsonb,
   	"settlements" jsonb,
+  	"context" jsonb,
   	"version" numeric DEFAULT 0,
   	"usage_input_tokens" numeric,
   	"usage_output_tokens" numeric,
@@ -239,7 +248,7 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   CREATE TABLE "payload_jobs_log" (
   	"_order" integer NOT NULL,
   	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
+  	"id" serial PRIMARY KEY NOT NULL,
   	"executed_at" timestamp(3) with time zone NOT NULL,
   	"completed_at" timestamp(3) with time zone NOT NULL,
   	"task_slug" "enum_payload_jobs_log_task_slug" NOT NULL,
@@ -249,7 +258,8 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   	"state" "enum_payload_jobs_log_state" NOT NULL,
   	"error" jsonb,
   	"parent_task_slug" "enum_payload_jobs_log_parent_task_slug",
-  	"parent_task_i_d" varchar
+  	"parent_task_i_d" varchar,
+  	"_uuid" varchar
   );
   
   CREATE TABLE "payload_jobs" (
@@ -359,6 +369,7 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "plugin_ai_policy_spend" ADD CONSTRAINT "plugin_ai_policy_spend_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "plugin_ai_policy_spend" ADD CONSTRAINT "plugin_ai_policy_spend_api_key_id_api_keys_id_fk" FOREIGN KEY ("api_key_id") REFERENCES "public"."api_keys"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "chats" ADD CONSTRAINT "chats_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+  ALTER TABLE "chats" ADD CONSTRAINT "chats_parent_chat_id_chats_id_fk" FOREIGN KEY ("parent_chat_id") REFERENCES "public"."chats"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "messages" ADD CONSTRAINT "messages_chat_id_chats_id_fk" FOREIGN KEY ("chat_id") REFERENCES "public"."chats"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "frogbot_chat_assets" ADD CONSTRAINT "frogbot_chat_assets_owner_id_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
   ALTER TABLE "frogbot_chat_assets" ADD CONSTRAINT "frogbot_chat_assets_chat_id_chats_id_fk" FOREIGN KEY ("chat_id") REFERENCES "public"."chats"("id") ON DELETE set null ON UPDATE no action;
@@ -384,6 +395,7 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "users_roles_parent_idx" ON "users_roles" USING btree ("parent_id");
   CREATE INDEX "users_sessions_order_idx" ON "users_sessions" USING btree ("_order");
   CREATE INDEX "users_sessions_parent_id_idx" ON "users_sessions" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "users_sessions_parent_uuid_idx" ON "users_sessions" USING btree ("_parent_id","_uuid");
   CREATE INDEX "users_spend_counter_idx" ON "users" USING btree ("spend_counter_id");
   CREATE INDEX "users_updated_at_idx" ON "users" USING btree ("updated_at");
   CREATE INDEX "users_created_at_idx" ON "users" USING btree ("created_at");
@@ -398,6 +410,7 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "usage_logs_request_id_idx" ON "usage_logs" USING btree ("request_id");
   CREATE INDEX "usage_logs_run_id_idx" ON "usage_logs" USING btree ("run_id");
   CREATE INDEX "usage_logs_model_idx" ON "usage_logs" USING btree ("model");
+  CREATE INDEX "usage_logs_client_user_id_idx" ON "usage_logs" USING btree ("client_user_id");
   CREATE INDEX "usage_logs_requested_at_idx" ON "usage_logs" USING btree ("requested_at");
   CREATE INDEX "usage_logs_updated_at_idx" ON "usage_logs" USING btree ("updated_at");
   CREATE INDEX "usage_logs_created_at_idx" ON "usage_logs" USING btree ("created_at");
@@ -418,6 +431,8 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "plugin_ai_policy_spend_created_at_idx" ON "plugin_ai_policy_spend" USING btree ("created_at");
   CREATE INDEX "chats_user_idx" ON "chats" USING btree ("user_id");
   CREATE INDEX "chats_agent_idx" ON "chats" USING btree ("agent");
+  CREATE INDEX "chats_parent_chat_idx" ON "chats" USING btree ("parent_chat_id");
+  CREATE INDEX "chats_kind_idx" ON "chats" USING btree ("kind");
   CREATE INDEX "chats_channel_idx" ON "chats" USING btree ("channel");
   CREATE INDEX "chats_external_id_idx" ON "chats" USING btree ("external_id");
   CREATE UNIQUE INDEX "chats_channel_key_idx" ON "chats" USING btree ("channel_key");
@@ -449,6 +464,7 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "payload_kv_expires_at_idx" ON "payload_kv" USING btree ("expires_at");
   CREATE INDEX "payload_jobs_log_order_idx" ON "payload_jobs_log" USING btree ("_order");
   CREATE INDEX "payload_jobs_log_parent_id_idx" ON "payload_jobs_log" USING btree ("_parent_id");
+  CREATE UNIQUE INDEX "payload_jobs_log_parent_uuid_idx" ON "payload_jobs_log" USING btree ("_parent_id","_uuid");
   CREATE INDEX "payload_jobs_completed_at_idx" ON "payload_jobs" USING btree ("completed_at");
   CREATE INDEX "payload_jobs_total_tried_idx" ON "payload_jobs" USING btree ("total_tried");
   CREATE INDEX "payload_jobs_has_error_idx" ON "payload_jobs" USING btree ("has_error");
@@ -524,6 +540,7 @@ export async function down({ db, req }: MigrateDownArgs): Promise<void> {
   DROP TYPE "public"."enum_users_roles";
   DROP TYPE "public"."enum_usage_logs_operation";
   DROP TYPE "public"."enum_api_keys_models";
+  DROP TYPE "public"."enum_chats_kind";
   DROP TYPE "public"."enum_messages_role";
   DROP TYPE "public"."enum_messages_status";
   DROP TYPE "public"."enum_messages_delivery";

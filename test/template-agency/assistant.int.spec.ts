@@ -11,7 +11,7 @@ import { draftInvoice } from '../../templates/agency/src/agents/tools/draftInvoi
 import { logTime } from '../../templates/agency/src/agents/tools/logTime.js';
 import { myWeek } from '../../templates/agency/src/agents/tools/myWeek.js';
 import { projectSummary } from '../../templates/agency/src/agents/tools/projectSummary.js';
-import { dayOf, storedDay, weekOf } from '../../templates/agency/src/agents/tools/time.js';
+import { dayOf, storedDay, weekOf } from '../../templates/agency/src/days.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
@@ -538,6 +538,51 @@ describe('agency template assistant', () => {
       });
 
       expect(again.error).toMatch(/no billable time that isn't on an invoice/);
+    });
+
+    it('asks about the same total the invoice saves when each line ends in half a cent', async () => {
+      const create = (collection: string, data: Record<string, unknown>) =>
+        (frogbot.create as (args: object) => Promise<{ id: ID }>)({
+          collection,
+          data,
+          overrideAccess: true,
+        });
+
+      const client = await create('clients', { name: 'Harbor and Pine', hourlyRate: 87.5 });
+
+      for (const [name, key] of [
+        ['Menu redesign', 'MEN'],
+        ['Booking page', 'BOO'],
+      ]) {
+        const project = await create('projects', { name, key, client: client.id });
+
+        await create('time-entries', {
+          description: name,
+          date: storedDay(dayOf(new Date())),
+          person: people.member.id,
+          project: project.id,
+          duration: 1200,
+        });
+      }
+
+      const ctx = await ctxOf(people.manager);
+      const approval = draftInvoice.approval as (args: object) => Promise<{ reason: string }>;
+
+      const { reason } = await approval({
+        input: { client: 'Harbor and Pine' },
+        req: ctx.req,
+        agent: ctx.agent,
+        tool: draftInvoice,
+      });
+
+      const drafted = await run<{ total: number }>(draftInvoice, people.manager, {
+        client: 'Harbor and Pine',
+      });
+
+      expect(reason).toBe(
+        'Draft an invoice for Harbor and Pine: 0.67 hours on 2 projects, $57.75.',
+      );
+      expect(drafted.total).toBe(57.75);
     });
 
     it('bills each time entry once when two drafts run at the same time', async () => {

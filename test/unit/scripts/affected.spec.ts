@@ -49,7 +49,6 @@ const vitest = [
       'test/unit/scripts/ticket.spec.ts',
     ],
   },
-  { name: 'gateway-unit', specs: [] },
   {
     name: 'ui',
     specs: ['test/ui/next/fields/FieldCell.spec.tsx', 'test/ui/next/elements/Nav/Nav.spec.tsx'],
@@ -114,7 +113,6 @@ describe('affectedSet on past commits', () => {
     ]);
     expect(set.specs).toEqual({
       unit: ['test/unit/frogbot/fields/virtualPaths.spec.ts'],
-      'gateway-unit': [],
       ui: ['test/ui/next/fields/FieldCell.spec.tsx'],
       int: ['test/fields/int.spec.ts'],
     });

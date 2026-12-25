@@ -200,7 +200,7 @@ describe('handovers accept', () => {
 
     expect(text.code).toBe(4);
     expect(text.stderr()).toEqual([
-      `[frogbot] Dojo couldn't accept the project Ops: Acme has no paid app free for this app. Pay for room at ${url}, then run the command again. Add --wait to wait for the payment here.`,
+      `[frogbot] Dojo couldn't accept the project Ops: Acme has no paid app free for this app. Pay for it at ${url}, then run the command again. Add --wait to wait for the payment here.`,
     ]);
 
     const json = await run(['handovers', 'accept', 'h1', '--yes', '--json']);
@@ -214,6 +214,25 @@ describe('handovers accept', () => {
       needs: 'payment',
       link: url,
     });
+  });
+
+  it("asks for a workspace owner when Dojo's refusal leaves the payment to them", async () => {
+    const url = 'https://dojo.example/billing/upgrade?workspace=2';
+    const message = "Acme has no paid app free for this app. The workspace's Owner can add one.";
+    const { run } = await setup({
+      'GET /api/handovers/h1/details': { body: pending },
+      'POST /api/handovers/h1/accept': {
+        status: 409,
+        body: { errors: [{ message, data: { code: 'conflict', url } }] },
+      },
+    });
+
+    const result = await run(['handovers', 'accept', 'h1', '--yes']);
+
+    expect(result.code).toBe(4);
+    expect(result.stderr()).toEqual([
+      `[frogbot] Dojo couldn't accept the project Ops: ${message} Ask a workspace owner to pay for it at ${url}, then run the command again. Add --wait to wait for the payment here.`,
+    ]);
   });
 });
 
@@ -354,8 +373,7 @@ describe('--wait on a move or accept that needs room paid for', () => {
       ok: false,
       code: 'payment_required',
       url,
-      error:
-        "Dojo still has no payment for the room after 30 minutes. Once it's paid, run the command again.",
+      error: "Dojo still has no payment after 30 minutes. Once it's paid, run the command again.",
     });
   });
 });

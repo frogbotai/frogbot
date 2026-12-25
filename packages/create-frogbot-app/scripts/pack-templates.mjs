@@ -21,8 +21,8 @@ const resolveVersion = (name) => {
 };
 
 for (const template of TEMPLATES) {
-  const src = path.join(repoRoot, 'templates', template.dir);
-  const dest = path.join(packageRoot, 'dist', 'templates', template.dir);
+  const src = path.join(repoRoot, 'templates', template.name);
+  const dest = path.join(packageRoot, 'dist', 'templates', template.name);
 
   fs.rmSync(dest, { recursive: true, force: true });
 
@@ -52,7 +52,7 @@ for (const template of TEMPLATES) {
   fs.writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
 
   console.log(
-    `[create-frogbot-app] packed templates/${template.dir} -> dist/templates/${template.dir}`,
+    `[create-frogbot-app] packed templates/${template.name} -> dist/templates/${template.name}`,
   );
 }
 

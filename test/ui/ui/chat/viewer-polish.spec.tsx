@@ -130,6 +130,8 @@ describe('viewer polish', () => {
   });
 
   it('writes byte counts the way people read them', () => {
+    expect(formatBytes(0)).toBe('0 bytes');
+    expect(formatBytes(1)).toBe('1 byte');
     expect(formatBytes(512)).toBe('512 bytes');
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(2 * MIB)).toBe('2 MB');

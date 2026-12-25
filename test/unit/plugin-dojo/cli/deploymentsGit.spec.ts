@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { runDojo } from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
 import {
-  dojoCommands,
-  runDojo,
-} from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
-import {
-  shareOptions,
-  shareUsage,
+  deployOptions,
+  deployUsage,
 } from '../../../../packages/plugins/plugin-dojo/src/cli/flags.js';
 import type { FakeDojo } from './fakeDojo.js';
 import { startFakeDojo } from './fakeDojo.js';
@@ -353,13 +350,7 @@ describe('git', () => {
 });
 
 describe('--help lists every flag a verb accepts', () => {
-  const verbs = Object.entries(dojoCommands).flatMap(([name, command]) =>
-    'verbs' in command
-      ? Object.entries(command.verbs).map(([verb, spec]) => [`${name} ${verb}`, spec] as const)
-      : [[name, command] as const],
-  );
-
-  it.each(verbs.filter(([, verb]) => 'raw' in verb))(
+  it.each(['logout', 'logs', 'apps pull', 'apps logs'])(
     '%s refuses a flag its help leaves out',
     async (name) => {
       const { dojo, run } = await setup();
@@ -371,15 +362,13 @@ describe('--help lists every flag a verb accepts', () => {
     },
   );
 
-  it("deploy's usage names every flag parseShareArgs accepts", () => {
-    const usage = shareUsage;
-
-    for (const [name, option] of Object.entries(shareOptions)) {
+  it("deploy's usage names every flag parseDeployArgs accepts", () => {
+    for (const [name, option] of Object.entries(deployOptions)) {
       const negated = 'default' in option && option.default === true;
 
-      expect(usage).toContain(negated ? `--no-${name}` : `--${name}`);
+      expect(deployUsage).toContain(negated ? `--no-${name}` : `--${name}`);
     }
 
-    expect(usage).toContain('--confirm <app-slug>');
+    expect(deployUsage).toContain('--confirm <app-slug>');
   });
 });
