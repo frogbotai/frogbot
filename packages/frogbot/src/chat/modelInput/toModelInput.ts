@@ -6,10 +6,10 @@ import type { ModelModality } from '../../ai/types.js';
 import type { AttachmentKind, AttachmentMediaKind } from '../../uploads/attachmentParts.js';
 import {
   attachmentKind,
+  certainKind,
   decodeText,
   HEAD_BYTES,
   isMediaKind,
-  kindIsCertain,
   removedMarker,
   repeatedMarker,
   textAttachment,
@@ -293,7 +293,7 @@ function slotFor({
   attachment: Attachment;
   hashes: AttachmentHashes;
 }): Slot {
-  const certain = !data || kindIsCertain({ mediaType, filename });
+  const certain = !data || certainKind({ mediaType, filename }) !== undefined;
   const head = certain ? undefined : data.head();
 
   return {

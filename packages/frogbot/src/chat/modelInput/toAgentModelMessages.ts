@@ -6,12 +6,11 @@ import { resolveModel } from '../../ai/resolve.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { mcpReplayTools } from '../../mcp/tools.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import type { AttachmentKind } from '../../uploads/attachmentParts.js';
 import {
   attachmentKind,
   attachmentLine,
+  certainKind,
   decodeText,
-  kindIsCertain,
   sentMediaType,
   textAttachment,
   unavailableMarker,
@@ -341,10 +340,6 @@ async function linkAsset({
 
     if (!current.chat) throw error;
   }
-}
-
-function certainKind(file: { mediaType: string; filename: string }): AttachmentKind | undefined {
-  return kindIsCertain(file) ? attachmentKind(file) : undefined;
 }
 
 function assetSlot({ doc, filename }: { doc: LoadedAsset; filename: string }): AttachmentSlot {

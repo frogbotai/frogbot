@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { PanelContextPartData } from '@frogbotai/protocol';
 
 import { artifactIdOf, artifactPointer } from '../../artifacts/pointer.js';
@@ -101,13 +103,7 @@ export function panelContextText(data: unknown): string | undefined {
 }
 
 function fenceName(text: string): string {
-  let hash = 0x811c9dc5;
-
-  for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
-  }
-
-  return (hash >>> 0).toString(16).padStart(8, '0');
+  return createHash('sha256').update(text).digest('hex').slice(0, 8);
 }
 
 /**
