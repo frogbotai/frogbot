@@ -1,4 +1,5 @@
-import { formatBytes, matchesMimeType } from '@frogbotai/ui/forms/rules';
+import { matchesMimeType } from '@frogbotai/ui/forms/rules';
+import { formatBytes } from '@frogbotai/ui/shared';
 import type { FrogBotConfig, FrogBotRequest, UploadField } from 'frogbot';
 
 import { createFormSubmission } from './access.js';
