@@ -12,7 +12,7 @@ import { createFolderField } from 'frogbot';
 import { ARTIFACT_DETACH_CHAT_CONTEXT_KEY, withChatArtifactsHook } from 'frogbot/internal';
 import type { Where } from 'payload';
 
-import { allowFolderUpdate, canEditFolder, driveFilter, ownedBy } from './access.js';
+import { allowFolderUpdate, canFileInto, driveFilter, ownedBy } from './access.js';
 import { driveFields, numericParent } from './collections.js';
 import {
   type DriveItemDoc,
@@ -72,14 +72,8 @@ function driveArtifactAccess(
       ),
     create: async (args) => {
       const data = args.data as Record<string, unknown> | undefined;
-      const rawParent = data?.[runtime.folderField];
-      const parent = relationId(rawParent);
 
-      if (rawParent != null && parent === undefined) return false;
-
-      if (parent !== undefined && !(await canEditFolder(runtime, args.req, parent))) {
-        return false;
-      }
+      if (!(await canFileInto(runtime, args.req, data))) return false;
 
       if (data?.chat !== undefined && data.chat !== null) {
         return baseRule('create', args);

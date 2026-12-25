@@ -9,7 +9,7 @@ import type {
 import { FROGBOT_QUEUE, hashUpload, ValidationError } from 'frogbot';
 import { Forbidden } from 'payload';
 
-import { canEditFolder, driveAccess } from './access.js';
+import { canFileInto, driveAccess } from './access.js';
 import { driveError } from './errors.js';
 import {
   activeKinds,
@@ -117,14 +117,7 @@ export function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[]
 
 function refuseUneditableParent(runtime: DriveRuntime): FieldHook {
   return async ({ data, operation, overrideAccess, req, value }) => {
-    if (operation !== 'create' || overrideAccess) return value;
-
-    const raw = data?.[runtime.folderField];
-    const parent = relationId(raw);
-
-    if (raw != null && parent === undefined) throw new Forbidden(req.t);
-
-    if (parent !== undefined && !(await canEditFolder(runtime, req, parent))) {
+    if (operation === 'create' && !overrideAccess && !(await canFileInto(runtime, req, data))) {
       throw new Forbidden(req.t);
     }
 
