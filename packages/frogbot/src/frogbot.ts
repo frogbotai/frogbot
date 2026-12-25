@@ -67,6 +67,7 @@ import type {
   UpdateByIDArgs,
   UpdateManyArgs,
 } from './collections/config/types.js';
+import { toCollection } from './collections/toCollection.js';
 import { resolveConfigDir } from './config/resolveConfigPath.js';
 import type { FrogBotSanitizedConfig } from './config/sanitized.js';
 import { Connections } from './connections/api.js';
@@ -82,7 +83,6 @@ import { createFrogBotLocalAPI } from './localAPI.js';
 import { MCPConnections } from './mcp/connections.js';
 import { createMemory } from './memory/index.js';
 import type { FrogBotMemory } from './memory/types.js';
-import { fromPayloadCollectionConfig } from './seams/config.js';
 import { toFrogBotDatabase, toPayloadRequest } from './seams/request.js';
 import { searchManyOperation, searchOperation } from './search/operation.js';
 import type {
@@ -124,10 +124,6 @@ export type InitOptions = {
   disableOnInit?: boolean;
   startChannelGateway?: boolean;
   onInit?: (frogbot: FrogBot) => Promise<void> | void;
-};
-
-type FrogBotCustom = {
-  auth?: boolean;
 };
 
 type PayloadInitOptions = Pick<InitOptions, 'disableOnInit' | 'onInit' | 'startChannelGateway'> & {
@@ -577,7 +573,9 @@ function refresh(frogbot: FrogBot, config: FrogBotSanitizedConfig): void {
 
   for (const collection of state(frogbot).payload.config.collections) {
     if (!collection.slug.startsWith('payload-')) {
-      frogbot.collections[collection.slug] = toCollection(frogbot, collection);
+      const search = config.collections.find(({ slug }) => slug === collection.slug)?.search;
+
+      frogbot.collections[collection.slug] = toCollection(collection, search);
     }
   }
 }
@@ -598,18 +596,5 @@ function aiDeps(frogbot: FrogBot) {
     config: frogbot.config.ai!,
     frogbot,
     logger: frogbot.logger,
-  };
-}
-
-function toCollection(frogbot: FrogBot, c: Payload['config']['collections'][number]): Collection {
-  const fb = (c.custom as { frogbot?: FrogBotCustom } | undefined)?.frogbot ?? {};
-  const search = frogbot.config.collections.find(({ slug }) => slug === c.slug)?.search;
-
-  return {
-    slug: c.slug,
-    config: fromPayloadCollectionConfig(c),
-    auth: fb.auth ?? false,
-    useAsTitle: c.admin.useAsTitle ?? 'id',
-    ...(search ? { search } : {}),
   };
 }
