@@ -26,7 +26,7 @@ import { settleCall } from './turn/settle.js';
 import { claimTurn, releaseTurn } from './turn/state.js';
 import type { MessageDelivery, TurnActor, TurnClaim } from './turn/types.js';
 
-export type ChatContext =
+export type TurnStart =
   | {
       status: 'ready';
       chatId: DocID;
@@ -70,7 +70,7 @@ export async function resolveChatContext({
   autoApprove,
   parentChat,
   kind,
-}: ResolveChatContextProps): Promise<ChatContext> {
+}: ResolveChatContextProps): Promise<TurnStart> {
   const newMessages = chatId !== undefined ? incoming.slice(-1) : incoming;
   const last = newMessages.at(-1);
 
@@ -334,7 +334,7 @@ async function resumeChat({
   chat: ChatDocument;
   message: UIMessage;
   tools: ToolSet;
-}): Promise<ChatContext> {
+}): Promise<TurnStart> {
   const turnMessage = await findTurnMessage({ req, chatId: chat.id });
 
   if (!turnMessage || turnMessage.id !== message.id) {

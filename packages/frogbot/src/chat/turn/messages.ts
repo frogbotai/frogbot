@@ -6,7 +6,7 @@ import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import type { StoredMessageUsage } from '../collections/messages.js';
+import type { MessageUsage } from '../collections/messages.js';
 import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY, SENT_MESSAGES } from '../collections/messages.js';
 import { messagesToUIMessages, type PersistedMessage } from '../messagesToUIMessages.js';
 import { messageText } from '../messageText.js';
@@ -28,7 +28,7 @@ export type TurnMessageDocument = {
   author?: TurnActor | null;
   settlements?: Record<string, ClientToolSettlement> | null;
   version?: number | null;
-  usage?: StoredMessageUsage | null;
+  usage?: MessageUsage | null;
   createdAt: string;
 };
 
@@ -348,10 +348,10 @@ function isFinished(part: ToolPart): boolean {
   );
 }
 
-function splitMetadata(metadata: unknown): { metadata?: unknown; usage?: StoredMessageUsage } {
+function splitMetadata(metadata: unknown): { metadata?: unknown; usage?: MessageUsage } {
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return { metadata };
 
-  const { usage, ...rest } = metadata as Record<string, unknown> & { usage?: StoredMessageUsage };
+  const { usage, ...rest } = metadata as Record<string, unknown> & { usage?: MessageUsage };
 
   return {
     ...(Object.keys(rest).length === 0 ? {} : { metadata: rest }),

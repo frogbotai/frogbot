@@ -14,6 +14,7 @@ import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { relationID } from '../utilities/relationID.js';
 import { MESSAGE_USAGE_CONTEXT_KEY } from './collections/messages.js';
+import type { ChatDocument } from './findChat.js';
 import { placeholderChatTitle } from './title.js';
 import { findSentMessages, repairInterruptedParts } from './turn/messages.js';
 
@@ -25,13 +26,6 @@ export type BranchChatProps = {
 
 export type BranchChatResult = {
   chatId: DocID;
-};
-
-type ChatDocument = {
-  id: DocID;
-  title?: string | null;
-  user?: { id: DocID } | DocID | null;
-  agent?: string | null;
 };
 
 /** Starts the id of every message `branchChat` copies into a new chat. */
@@ -150,7 +144,7 @@ export async function branchChat({
           id: `${idPrefix}-${String(index).padStart(width, '0')}`,
           chat: chat.id,
           role: message.role,
-          parts: (repairInterruptedParts(message.parts) as Record<string, unknown>[]).map(remap),
+          parts: repairInterruptedParts(message.parts).map(remap),
           metadata: message.metadata,
           [TURN_CONTEXT_FIELD]: contexts.get(String(message.id)) ?? null,
           model: message.model ?? null,
