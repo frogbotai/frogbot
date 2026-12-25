@@ -207,7 +207,7 @@ export function updateRecords(
       return oneAtATime(ctx, async () => {
         const slug = collectionOf(name, input.collection, ctx);
         const draft = savesDraft(input.data);
-        const { result, changes } = await collectChanges(ctx.req.context, () =>
+        const { result, changes } = await collectChanges(toPayloadRequest(ctx.req), () =>
           update(ctx, {
             collection: slug,
             id: input.id,
@@ -246,7 +246,7 @@ export function updateRecords(
         before: write?.previousDoc ?? doc,
         after: write?.doc ?? doc,
       })),
-      ...result.errors.map(({ id, message }): ToolChange => ({
+      ...(result.errors ?? []).map(({ id, message }): ToolChange => ({
         collection: input.collection,
         id,
         status: 'failed',

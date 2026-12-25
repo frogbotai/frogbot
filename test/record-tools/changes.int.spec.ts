@@ -111,7 +111,13 @@ describe('update_records changes', () => {
         fields: [
           { path: 'closeDate', label: 'Close Date', before: 'Dec 16, 2026', after: 'Dec 21, 2026' },
           { path: 'stage', label: 'Stage', before: 'Qualified', after: 'Proposal' },
-          { path: 'mirror', label: 'Mirror', before: null, after: 'Birch expansion' },
+          {
+            path: 'mirror',
+            label: 'Mirror',
+            before: null,
+            after: 'Birch expansion',
+            relations: { before: [], after: [{ collection: dealsSlug, id: linked.id }] },
+          },
         ],
       },
     ]);

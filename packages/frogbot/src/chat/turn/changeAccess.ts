@@ -1,6 +1,7 @@
 import type { PayloadRequest } from 'payload';
 
 import { fieldAtPath } from '../../changes/fields.js';
+import { retitle } from '../../changes/format.js';
 import { groupBy } from '../../utilities/groupBy.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import {
@@ -102,13 +103,14 @@ async function viewable(
     ? data.title
     : String(data.id);
 
-  return { ...data, title, fields };
+  return { ...data, title, fields: await retitle(req, fields) };
 }
 
 /**
  * A message's parts as the viewer may see them now: in each `data-record-change` part, a record
- * the viewer can no longer read becomes `unavailable` with no fields, and a field they can no
- * longer read keeps only its label, as `denied`. Other parts pass through. Reads each record once
+ * the viewer can no longer read becomes `unavailable` with no fields, a field they can no longer
+ * read keeps only its label, as `denied`, and a related record they can no longer read shows as
+ * its id. Other parts pass through. Reads each record once
  * per request, with the viewer's access.
  */
 export async function viewableParts(req: PayloadRequest, parts: unknown[]): Promise<unknown[]> {

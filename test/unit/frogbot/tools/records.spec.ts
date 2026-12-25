@@ -75,6 +75,7 @@ function makeCtx({ overrideAccess = false } = {}) {
       frogbot,
       context,
       payload: {
+        config: {},
         collections: {
           tasks: {
             config: {

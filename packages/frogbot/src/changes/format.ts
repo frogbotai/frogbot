@@ -5,7 +5,8 @@ import { groupBy } from '../utilities/groupBy.js';
 import { isRecord } from '../utilities/isRecord.js';
 import type { ChangedField } from './fields.js';
 
-type Ref = { collection: string; id: number | string };
+/** A related record, by its collection and id. */
+export type Ref = { collection: string; id: number | string };
 
 type Titles = Map<string, string>;
 
@@ -122,6 +123,10 @@ function option(field: FlattenedField, value: unknown, req: PayloadRequest): str
   return typeof label === 'string' ? label : String(value);
 }
 
+function titled(refs: Ref[], titles: Titles): string {
+  return refs.map((ref) => titles.get(refKey(ref)) ?? String(ref.id)).join(', ');
+}
+
 function scalar(value: unknown): string {
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
@@ -145,9 +150,7 @@ function display(
       return req.i18n.t(value ? 'general:yes' : 'general:no');
     case 'relationship':
     case 'upload':
-      return refsOf(field, value)
-        .map((ref) => titles.get(refKey(ref)) ?? String(ref.id))
-        .join(', ');
+      return titled(refsOf(field, value), titles);
     case 'richText':
       return richText(value);
     case 'array':
@@ -162,12 +165,20 @@ function display(
   }
 }
 
-/** A changed field as people see it: its label and display strings, `null` when empty. */
+/** The records a relationship or upload field pointed to, before and after. */
+export type FieldRelations = { before: Ref[]; after: Ref[] };
+
+/**
+ * A changed field as people see it: its label and display strings, `null` when empty. A
+ * relationship or upload field also keeps the records it points to, so a later reader sees their
+ * titles only while they may read them.
+ */
 export type DisplayedField = {
   path: string;
   label: string;
   before: string | null;
   after: string | null;
+  relations?: FieldRelations;
 };
 
 /**
@@ -190,10 +201,44 @@ export async function displayFields({
 
   const titles = refs.length ? await readTitles({ req, overrideAccess, refs }) : new Map();
 
-  return changed.map(({ path, label, field, before, after }) => ({
-    path,
-    label,
-    before: display(field, before, { req, titles }),
-    after: display(field, after, { req, titles }),
-  }));
+  return changed.map(({ path, label, field, before, after }) => {
+    const relations = { before: refsOf(field, before), after: refsOf(field, after) };
+
+    return {
+      path,
+      label,
+      before: display(field, before, { req, titles }),
+      after: display(field, after, { req, titles }),
+      ...(relations.before.length || relations.after.length ? { relations } : {}),
+    };
+  });
+}
+
+/**
+ * Titles the records stored fields point to again, with the request's user's access: a record they
+ * may not read shows as its id, as Payload shows it.
+ */
+export async function retitle<TField extends { before?: string | null; after?: string | null }>(
+  req: PayloadRequest,
+  fields: (TField & { relations?: FieldRelations })[],
+): Promise<TField[]> {
+  const refs = fields.flatMap(({ relations }) =>
+    relations ? [...relations.before, ...relations.after] : [],
+  );
+
+  if (!refs.length) return fields;
+
+  const titles = await readTitles({ req, overrideAccess: false, refs });
+
+  return fields.map((field) => {
+    const { relations } = field;
+
+    if (!relations) return field;
+
+    return {
+      ...field,
+      ...(relations.before.length ? { before: titled(relations.before, titles) } : {}),
+      ...(relations.after.length ? { after: titled(relations.after, titles) } : {}),
+    };
+  });
 }

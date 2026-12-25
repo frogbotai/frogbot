@@ -7,7 +7,7 @@ import type {
 
 import { unwrapSessionPayload } from '../auth/operation.js';
 import { isInternalCollection } from '../collections/config/internal.js';
-import { collectChange } from './collector.js';
+import { collectWrite } from './collector.js';
 import { getChangesRuntime } from './runtime.js';
 import type { RecordChange } from './types.js';
 
@@ -18,16 +18,8 @@ async function record({ change, req }: { change: RecordChange; req: PayloadReque
   });
 }
 
-const publishChange: CollectionAfterChangeHook = async ({
-  collection,
-  doc,
-  operation,
-  previousDoc,
-  req,
-}) => {
+const publishChange: CollectionAfterChangeHook = async ({ collection, doc, operation, req }) => {
   const updatedAt: unknown = doc.updatedAt;
-
-  collectChange(req.context, { collection: collection.slug, id: doc.id, previousDoc, doc });
 
   await record({
     change: {
@@ -66,7 +58,7 @@ export function withChangeHooks(collection: PayloadCollectionConfig): PayloadCol
     ...collection,
     hooks: {
       ...collection.hooks,
-      afterChange: [...(collection.hooks?.afterChange ?? []), publishChange],
+      afterChange: [collectWrite, ...(collection.hooks?.afterChange ?? []), publishChange],
       afterDelete: [...(collection.hooks?.afterDelete ?? []), publishDelete],
     },
   };

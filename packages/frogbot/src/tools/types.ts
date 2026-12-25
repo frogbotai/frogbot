@@ -158,7 +158,9 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
    * their values before and after, in the call's card. Core keeps only the fields that differ,
    * leaves out hidden fields and fields the run's user may not read, and formats the rest. Runs
    * after `execute` with the same `ctx`; the model never sees what it returns. When it throws, the
-   * error is logged and the call shows no changes.
+   * error is logged and the call shows no changes. Keep raw records out of `execute`'s result: the
+   * chat stores the result as it is and the model sees it, unfiltered. Keep them beside it, such
+   * as in a `WeakMap` keyed by the result.
    */
   changes?: (
     result: TResult,

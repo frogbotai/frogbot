@@ -29,6 +29,20 @@ type FieldAccessArgs = {
 
 const SYSTEM_FIELDS = new Set(['id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy']);
 
+const AUTH_FIELDS = new Set([
+  'sessions',
+  'apiKey',
+  'apiKeyIndex',
+  'salt',
+  'hash',
+  'resetPasswordToken',
+  'resetPasswordExpiration',
+  'resetPasswordRequestedAt',
+  '_verificationToken',
+  'loginAttempts',
+  'lockUntil',
+]);
+
 const NO_DATA = new Set(['ui', 'join']);
 
 function isEmpty(value: unknown): boolean {
@@ -39,8 +53,15 @@ function isEmpty(value: unknown): boolean {
 
 function shown(field: FlattenedField): field is FlattenedField & { name: string } {
   return (
-    'name' in field && !NO_DATA.has(field.type) && !('hidden' in field && field.hidden === true)
+    'name' in field &&
+    !NO_DATA.has(field.type) &&
+    !('hidden' in field && field.hidden === true) &&
+    !('admin' in field && field.admin?.disabled === true)
   );
+}
+
+function ownField(name: string, collection: SanitizedCollectionConfig): boolean {
+  return !SYSTEM_FIELDS.has(name) && !(collection.auth && AUTH_FIELDS.has(name));
 }
 
 function nested(field: FlattenedField): FlattenedField[] | undefined {
@@ -130,7 +151,8 @@ async function visibleValue(
 /**
  * The fields whose value differs between `before` and `after`, as dotted paths into groups and
  * named tabs. Leaves out `id`, timestamps and authorship, keys that aren't fields (such as
- * `password`), hidden fields, and, unless `overrideAccess`, fields the request's user may not read
+ * `password`), an auth collection's own fields (such as `sessions`), hidden fields, fields the
+ * admin never shows (`admin.disabled`), and, unless `overrideAccess`, fields the request's user may not read
  * in `after`, also inside array and blocks rows, whose values it compares without them.
  */
 export async function changedFields(
@@ -145,7 +167,7 @@ export async function changedFields(
     prefix: { path: string; label: string },
   ) => {
     for (const field of fields) {
-      if (!shown(field) || (!prefix.path && SYSTEM_FIELDS.has(field.name))) continue;
+      if (!shown(field) || (!prefix.path && !ownField(field.name, args.collection))) continue;
       if (!(await readable(field, after, args))) continue;
 
       const path = `${prefix.path}${field.name}`;

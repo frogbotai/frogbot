@@ -2,7 +2,7 @@ import type { UIMessage, UIMessageChunk } from 'ai';
 import { getToolName, isToolUIPart } from 'ai';
 
 import { changedFields, fieldAtPath } from '../../changes/fields.js';
-import { displayFields } from '../../changes/format.js';
+import { displayFields, type FieldRelations } from '../../changes/format.js';
 import { toPayloadRequest } from '../../seams/request.js';
 import type { AnyTool, ToolChange, ToolCtx } from '../../tools/types.js';
 import { isClientTool } from '../../tools/types.js';
@@ -19,6 +19,8 @@ export type ToolChangeField = {
   after?: string | null;
   /** The viewer may no longer read this field. */
   denied?: true;
+  /** For a relationship or upload field, the records it pointed to. */
+  relations?: FieldRelations;
 };
 
 /** What one tool call did to one record, as the chat stores and shows it. */
