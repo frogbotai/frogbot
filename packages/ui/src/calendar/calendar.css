@@ -30,14 +30,19 @@
   .frog-calendar__header > strong {
     font-size: 17px;
     font-weight: 600;
+    min-width: 0;
+    overflow: hidden;
     text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .frog-calendar__navigation,
-  .frog-calendar__modes {
+  .frog-calendar__navigation {
     display: flex;
     gap: 4px;
   }
   .frog-calendar__modes {
+    display: flex;
+    gap: 0;
     justify-content: flex-end;
   }
   .frog-calendar__header button {
@@ -71,9 +76,6 @@
   .frog-calendar__header .frog-calendar__today[aria-disabled="true"] {
     cursor: default;
     opacity: 0.4;
-  }
-  .frog-calendar__modes {
-    gap: 0;
   }
   .frog-calendar__modes button {
     border-radius: 0;
@@ -453,29 +455,6 @@
     transform: translate(-4px, -3px);
     width: 8px;
   }
-  .frog-calendar__more {
-    background: transparent;
-    border: 0;
-    border-radius: 4px;
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    display: block;
-    font: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 0 6px;
-    position: absolute;
-    text-align: left;
-  }
-  .frog-calendar__more:hover,
-  .frog-calendar__more[data-state="open"] {
-    background: var(--color-bg-transparent-pressed);
-    color: var(--color-text);
-  }
-  .frog-calendar__more:focus-visible {
-    outline: 2px solid var(--color-border-strong);
-    outline-offset: 1px;
-  }
   .fb-popover__content.frog-calendar__more-list {
     display: flex;
     flex-direction: column;
@@ -509,12 +488,6 @@
     flex-shrink: 0;
     font-size: 12px;
     position: relative;
-  }
-  .frog-calendar__header > strong {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .frog-calendar__header--compact {
     display: flex;
