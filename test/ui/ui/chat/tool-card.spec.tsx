@@ -215,13 +215,38 @@ describe('ToolCard', () => {
     expect(screen.getByText('Details')).toBeTruthy();
     expect(container.querySelector('.fb-tool-card__chevron')).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Open Edited Notes' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open Edited Notes', description: 'Done' }),
+    ).toBeTruthy();
   });
 
-  it('prefixes a failed title inside the open name', () => {
+  it.each([
+    ['done', 'Done'],
+    ['error', 'Failed'],
+    ['stopped', 'Stopped'],
+  ] as const)('reads a %s card status as the open button description', (status, text) => {
+    render(
+      <ToolCard
+        icon="web"
+        status={status}
+        title="Frog report"
+        subtitle="2 sources"
+        onOpen={() => undefined}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Open Frog report', description: `${text} 2 sources` }),
+    ).toBeTruthy();
+  });
+
+  it('still shows the Failed prefix, outside the open name', () => {
     render(<ToolCard icon="web" status="error" title="Frog report" onOpen={() => undefined} />);
 
-    expect(screen.getByRole('button', { name: 'Open Failed: Frog report' })).toBeTruthy();
+    expect(screen.getByText('Failed:', { exact: false })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open Frog report', description: 'Failed' }),
+    ).toBeTruthy();
   });
 
   it('gives the summary its own text direction', () => {

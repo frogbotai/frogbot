@@ -193,7 +193,7 @@ describe('DeepResearchCard', () => {
     fireEvent.click(
       await screen.findByRole('button', {
         name: 'Open How far frogs jump',
-        description: '2 sources',
+        description: 'Done 2 sources',
       }),
     );
 
@@ -233,6 +233,29 @@ describe('DeepResearchCard', () => {
     await screen.findByText('Searching: frogs');
 
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it.each([
+    ['failed', { status: 'failed', error: 'The searches found nothing to learn from.' }],
+    ['stopped', { status: 'cancelled' }],
+  ])('has no open button once its run has %s', async (_, run) => {
+    runs.push({ title: 'How far frogs jump', ...run });
+
+    const { container } = render(<DeepResearchCard part={started} openPanel={vi.fn()} />);
+
+    await waitFor(() => expect(container.querySelector('[data-status="running"]')).toBeNull());
+
+    expect(screen.queryByRole('button', { name: /^Open/ })).toBeNull();
+  });
+
+  it('has no open button once its run is gone', async () => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}', { status: 404 })));
+
+    render(<DeepResearchCard part={started} openPanel={vi.fn()} />);
+
+    await screen.findByText("This run isn't available. You may be signed out, or it was deleted.");
+
+    expect(screen.queryByRole('button', { name: /^Open/ })).toBeNull();
   });
 
   it('says a report was cut off, and still offers it', async () => {
