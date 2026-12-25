@@ -5,56 +5,40 @@ import { useEffect, useMemo, useState } from 'react';
 import { GlowSpinner } from '../../../components/glow-spinner.js';
 import { formatBytes } from '../../../lib/format-bytes.js';
 import type { FileViewerProps } from '../file-viewers.js';
-import { type CsvRows, parseCsv, sniffDelimiter } from './csv-parse.js';
+import { type CsvParseProps, type CsvRows, readCsv, sniffDelimiter } from './csv-parse.js';
 import { useFileText, ViewerLoading, ViewerReadFailed } from './notice.js';
 import { countOf, VirtualTable } from './virtual-table.js';
 
-const FIRST_ROWS = 100;
-
-type Parse = (rows: CsvRows) => void;
-
-type CsvParseProps = { columns: number; delimiter: string; limit: number; text: string };
-
-function parseHere({ columns, delimiter, limit, text }: CsvParseProps, onRows: Parse) {
-  onRows(parseCsv(text, delimiter, FIRST_ROWS, false, columns));
-  onRows(parseCsv(text, delimiter, limit, true, columns));
+function startWorker(): Worker | undefined {
+  try {
+    return new Worker(new URL('./csv-worker.js', import.meta.url), { type: 'module' });
+  } catch {
+    return undefined;
+  }
 }
 
-function parseInWorker(props: CsvParseProps, onRows: Parse) {
-  if (typeof Worker === 'undefined' || typeof URL.createObjectURL !== 'function') {
-    parseHere(props, onRows);
+function parseInWorker(props: CsvParseProps, onRows: (rows: CsvRows) => void) {
+  const worker = startWorker();
+
+  if (!worker) {
+    readCsv(props, onRows);
 
     return () => undefined;
   }
 
-  const source = `const parse = ${parseCsv.toString()};
-self.onmessage = (event) => {
-  const { text, delimiter, first, limit, columns } = event.data;
-  self.postMessage(parse(text, delimiter, first, false, columns));
-  self.postMessage(parse(text, delimiter, limit, true, columns));
-};`;
-
-  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
-  const worker = new Worker(url);
-
-  const stop = () => {
-    worker.terminate();
-    URL.revokeObjectURL(url);
-  };
-
   worker.onmessage = (event: MessageEvent<CsvRows>) => {
     onRows(event.data);
-    if (event.data.total !== undefined) stop();
+    if (event.data.total !== undefined) worker.terminate();
   };
 
   worker.onerror = worker.onmessageerror = () => {
-    stop();
-    parseHere(props, onRows);
+    worker.terminate();
+    readCsv(props, onRows);
   };
 
-  worker.postMessage({ ...props, first: FIRST_ROWS });
+  worker.postMessage(props);
 
-  return stop;
+  return () => worker.terminate();
 }
 
 function wholeRows(text: string): string {
@@ -63,12 +47,12 @@ function wholeRows(text: string): string {
   return end === -1 ? text : text.slice(0, end);
 }
 
-function statusText(rows: CsvRows, width: number, columns: number, cutAt: number | undefined) {
+function statusText(rows: CsvRows, columns: number, cutAt: number | undefined) {
   const shown = Math.max(0, rows.rows.length - 1);
 
   if (rows.total === undefined) return `First ${countOf(shown, shown, 'row')} · reading the rest…`;
 
-  const size = `${countOf(shown, Math.max(0, rows.total - 1), 'row')} · ${countOf(Math.min(width, columns), width, 'column')}`;
+  const size = `${countOf(shown, Math.max(0, rows.total - 1), 'row')} · ${countOf(Math.min(rows.width, columns), rows.width, 'column')}`;
 
   return cutAt === undefined ? size : `${size} · first ${formatBytes(cutAt)} read`;
 }
@@ -112,7 +96,6 @@ export default function CsvViewer({ caps, file }: FileViewerProps) {
   if (!rows) return <ViewerLoading label="Reading rows…" />;
 
   const [first = [], ...body] = rows.rows;
-  const width = rows.width ?? first.length;
 
   return (
     <div className="fb-file-view--csv">
@@ -123,10 +106,13 @@ export default function CsvViewer({ caps, file }: FileViewerProps) {
         role="note"
       >
         {rows.total === undefined ? <GlowSpinner size={16} /> : null}
-        {statusText(rows, width, columns, loaded?.cut ? caps.bytes : undefined)}
+        {statusText(rows, columns, loaded?.cut ? caps.bytes : undefined)}
       </p>
       <VirtualTable
-        header={Array.from({ length: Math.min(width, columns) }, (_, index) => first[index] ?? '')}
+        header={Array.from(
+          { length: Math.min(rows.width, columns) },
+          (_, index) => first[index] ?? '',
+        )}
         label={file.name}
         minColumnCh={4}
         rows={body}

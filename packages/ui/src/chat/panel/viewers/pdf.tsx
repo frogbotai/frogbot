@@ -197,10 +197,6 @@ function PdfDocument({ file, pages }: { file: PanelFile; pages?: number }) {
   const drawn = useMemo(() => (pdf ? new DrawnPages(PDF_DRAWN_PAGES) : undefined), [pdf]);
 
   useEffect(() => {
-    zoomRef.current = zoom;
-  }, [zoom]);
-
-  useEffect(() => {
     if (!drawn) return;
 
     drawn.current = current;

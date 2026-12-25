@@ -15,8 +15,9 @@ import {
   ViewerTooLarge,
 } from './notice.js';
 import { type DeferredEntry, inflateEntry } from './office-zip.js';
+import type { Deck, Slide } from './pptx-model.js';
 import { imageType } from './pptx-parts.js';
-import { type Deck, readDeck, readSlide, type Slide, slideImages } from './pptx-read.js';
+import { readDeck, readSlide, slideImages } from './pptx-read.js';
 import { SlideCanvas, type SlideMedia } from './pptx-slide.js';
 import { useOffice } from './use-office.js';
 

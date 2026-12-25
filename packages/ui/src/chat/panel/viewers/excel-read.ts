@@ -1,7 +1,7 @@
 import readXlsxFile from 'read-excel-file/universal';
 
 import { formatNumber } from './excel-format.js';
-import { OfficeZipError, readZip, repackZip } from './office-zip.js';
+import { readZip, repackZip } from './office-zip.js';
 
 const utf8 = new TextDecoder();
 const encoder = new TextEncoder();
@@ -50,9 +50,6 @@ export type ExcelSheet = {
   totalRows: number;
   totalColumns: number;
 };
-
-/** What the Excel worker posts back: the workbook's sheets, or that it couldn't read them. */
-export type ExcelResult = { sheets: ExcelSheet[] } | { error: 'invalid' | 'too-large' };
 
 /** The most a sheet keeps: its first `rows` rows and first `columns` columns. */
 export type ExcelLimits = { columns: number; rows: number };
@@ -244,56 +241,55 @@ export function formatCell(value: unknown, format?: string): [text: string, kind
  * cut to that size before it's parsed, and the archive is repacked from exactly the entries the
  * zip guard counted.
  */
-export async function readWorkbook(buffer: ArrayBuffer, limits: ExcelLimits): Promise<ExcelResult> {
-  try {
-    const files = readZip(new Uint8Array(buffer), () => true);
-    const sizes = new Map<string, Omit<Trimmed, 'xml'>>();
-    const cellStyles = new Map<string, Map<string, number>>();
-    const formats = readNumberFormats(
-      files['xl/styles.xml'] ? utf8.decode(files['xl/styles.xml']) : undefined,
-    );
+export async function readWorkbook(
+  buffer: ArrayBuffer,
+  limits: ExcelLimits,
+): Promise<{ sheets: ExcelSheet[] }> {
+  const files = readZip(new Uint8Array(buffer), () => true);
+  const sizes = new Map<string, Omit<Trimmed, 'xml'>>();
+  const cellStyles = new Map<string, Map<string, number>>();
+  const formats = readNumberFormats(
+    files['xl/styles.xml'] ? utf8.decode(files['xl/styles.xml']) : undefined,
+  );
 
-    for (const [name, data] of Object.entries(files)) {
-      if (!SHEET.test(name)) continue;
+  for (const [name, data] of Object.entries(files)) {
+    if (!SHEET.test(name)) continue;
 
-      const { xml, totalColumns, totalRows } = trimSheet(utf8.decode(data), limits);
+    const { xml, totalColumns, totalRows } = trimSheet(utf8.decode(data), limits);
 
-      files[name] = encoder.encode(xml);
-      sizes.set(name, { totalColumns, totalRows });
+    files[name] = encoder.encode(xml);
+    sizes.set(name, { totalColumns, totalRows });
 
-      if (formats.length > 0) cellStyles.set(name, readCellStyles(xml));
-    }
-
-    const paths = sheetPaths(files);
-    const sheets = await readXlsxFile(repackZip(files).buffer);
-
-    return {
-      sheets: sheets.map(({ sheet, data }) => {
-        const path = paths.get(sheet) ?? '';
-        const styled = cellStyles.get(path);
-        const rows = data
-          .slice(0, limits.rows)
-          .map((row, rowIndex) =>
-            row
-              .slice(0, limits.columns)
-              .map((value, column) =>
-                formatCell(value, formats[styled?.get(`${rowIndex + 1}:${column + 1}`) ?? 0]),
-              ),
-          );
-
-        const size = sizes.get(path);
-        const width = Math.max(0, ...data.map((row) => row.length));
-
-        return {
-          name: sheet,
-          rows: rows.map((row) => row.map(([text]) => text)),
-          kinds: rows.map((row) => row.map(([, kind]) => kind).join('')),
-          totalRows: Math.max(size?.totalRows ?? 0, data.length),
-          totalColumns: Math.max(size?.totalColumns ?? 0, width),
-        };
-      }),
-    };
-  } catch (error) {
-    return { error: error instanceof OfficeZipError ? error.reason : 'invalid' };
+    if (formats.length > 0) cellStyles.set(name, readCellStyles(xml));
   }
+
+  const paths = sheetPaths(files);
+  const sheets = await readXlsxFile(repackZip(files).buffer);
+
+  return {
+    sheets: sheets.map(({ sheet, data }) => {
+      const path = paths.get(sheet) ?? '';
+      const styled = cellStyles.get(path);
+      const rows = data
+        .slice(0, limits.rows)
+        .map((row, rowIndex) =>
+          row
+            .slice(0, limits.columns)
+            .map((value, column) =>
+              formatCell(value, formats[styled?.get(`${rowIndex + 1}:${column + 1}`) ?? 0]),
+            ),
+        );
+
+      const size = sizes.get(path);
+      const width = Math.max(0, ...data.map((row) => row.length));
+
+      return {
+        name: sheet,
+        rows: rows.map((row) => row.map(([text]) => text)),
+        kinds: rows.map((row) => row.map(([, kind]) => kind).join('')),
+        totalRows: Math.max(size?.totalRows ?? 0, data.length),
+        totalColumns: Math.max(size?.totalColumns ?? 0, width),
+      };
+    }),
+  };
 }
