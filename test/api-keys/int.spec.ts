@@ -198,6 +198,43 @@ describe('API keys plugin integration', () => {
     expect(rejected.status).toBe(401);
   });
 
+  it("returns a key's owner with any selected fields, unless the caller leaves it out", async () => {
+    const owner = await createOwner();
+    const login = await booted.restClient.post<{ token: string }>(
+      '/api/accounts/login',
+      credentials,
+    );
+
+    const headers = { Authorization: `JWT ${login.body.token}` };
+
+    await booted.restClient.post('/api/credentials/mint', { name: 'Selected' }, { headers });
+
+    const read = async (select: string) => {
+      const { body } = await booted.restClient.get<{ docs: Record<string, unknown>[] }>(
+        `/api/credentials?depth=0&select${select}`,
+        { headers },
+      );
+
+      return body.docs[0];
+    };
+
+    expect(await read('[name]=true')).toEqual({
+      id: expect.anything() as unknown,
+      name: 'Selected',
+      owner: owner.id,
+    });
+
+    const withoutName = await read('[name]=false');
+
+    expect(withoutName).toMatchObject({ owner: owner.id, prefix: expect.any(String) as unknown });
+    expect(withoutName).not.toHaveProperty('name');
+
+    const withoutOwner = await read('[owner]=false');
+
+    expect(withoutOwner).toMatchObject({ name: 'Selected' });
+    expect(withoutOwner).not.toHaveProperty('owner');
+  });
+
   it('refuses minting and rotating with an API key but lets the key revoke itself', async () => {
     await createOwner();
     const login = await booted.restClient.post<{ token: string }>(

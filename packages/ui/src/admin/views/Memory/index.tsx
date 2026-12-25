@@ -1,8 +1,8 @@
 import { attachRegisteredFrogBot } from 'frogbot/internal';
+import type { MemoryList } from 'frogbot/memory';
 import type { AdminViewServerProps } from 'payload';
 
 import { MemoryViewClient } from './MemoryView.client.js';
-import type { MemoryItem } from './types.js';
 
 const PAGE_SIZE = 100;
 
@@ -12,7 +12,7 @@ export async function MemoryView({ initPageResult, payload }: AdminViewServerPro
 
   if (!req.user || !req.frogbot.config.memory) return null;
 
-  let initial: { docs: MemoryItem[]; hasNextPage: boolean } = { docs: [], hasNextPage: false };
+  let initial: MemoryList = { docs: [], hasNextPage: false };
   let initialError: string | undefined;
 
   try {

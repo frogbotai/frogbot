@@ -1,3 +1,5 @@
+import { ReadableStream as NodeReadableStream } from 'node:stream/web';
+
 import type { TrainingDataRecord } from './types.js';
 
 const encoder = new TextEncoder();
@@ -20,20 +22,5 @@ async function* encodeRecords(
 export function encodeTrainingData(
   records: AsyncIterable<TrainingDataRecord>,
 ): ReadableStream<Uint8Array> {
-  const chunks = encodeRecords(records);
-
-  return new ReadableStream({
-    async cancel() {
-      await chunks.return(undefined);
-    },
-    async pull(controller) {
-      try {
-        const chunk = await chunks.next();
-        if (chunk.done) controller.close();
-        else controller.enqueue(chunk.value);
-      } catch (error) {
-        controller.error(error);
-      }
-    },
-  });
+  return NodeReadableStream.from(encodeRecords(records)) as ReadableStream<Uint8Array>;
 }

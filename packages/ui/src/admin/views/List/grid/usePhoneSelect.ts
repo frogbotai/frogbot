@@ -2,9 +2,10 @@
 
 import { type RefObject, useEffect } from 'react';
 
+import { isMobile } from '../../../../hooks/use-mobile.js';
+
 const HOLD = 500;
 const SLOP = 10;
-const PHONE = '(max-width: 767px)';
 
 /**
  * Long-pressing a phone row selects it, the way phone lists enter selection mode; the row's
@@ -29,7 +30,7 @@ export function usePhoneSelect(ref: RefObject<HTMLElement | null>, enabled: bool
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      if (!window.matchMedia(PHONE).matches || event.button !== 0) return;
+      if (!isMobile() || event.button !== 0) return;
 
       const row = (event.target as Element | null)?.closest<HTMLTableRowElement>('tbody > tr');
       const box = row?.querySelector<HTMLInputElement>('.cell-_select input[type="checkbox"]');
@@ -70,7 +71,7 @@ export function usePhoneSelect(ref: RefObject<HTMLElement | null>, enabled: bool
       if (
         !row ||
         !container.contains(row) ||
-        !window.matchMedia(PHONE).matches ||
+        !isMobile() ||
         target?.closest('.cell-_select') ||
         !container.querySelector('.cell-_select input:checked')
       ) {

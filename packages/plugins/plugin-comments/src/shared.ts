@@ -44,7 +44,7 @@ export const COMMENTS_LIMIT = 50;
 
 const EMAIL = /^\S+@\S+$/;
 
-/** A comment author's name: their title field, or the part of their email before the @. */
+/** A user's display name: their title field, or the part of their email before the @. */
 export function authorName(author: unknown, titleField: string | undefined): string {
   if (!author || typeof author !== 'object') return 'Someone';
 

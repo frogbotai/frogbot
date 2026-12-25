@@ -264,6 +264,7 @@ export type {
   Collection,
   CollectionAdminConfig,
   CollectionConfig,
+  CollectionOverrides,
   PanelComponentProps,
   RecordPanelComponents,
   RecordPanelConfig,
@@ -557,6 +558,7 @@ export type {
   SignInMethod,
 } from './pieces/types.js';
 export type { Plugin, PluginsMap, RegisteredPlugins } from './plugin.js';
+export { flattenTopLevelFields } from './seams/config.js';
 export type {
   SearchCollection,
   SearchComponentRanking,
@@ -684,5 +686,11 @@ export type {
   TransformDataWithSelect,
   Where,
 } from 'payload';
-export { APIError, Forbidden, isolateObjectProperty, ValidationError } from 'payload';
+export {
+  APIError,
+  Forbidden,
+  isolateObjectProperty,
+  JobCancelledError,
+  ValidationError,
+} from 'payload';
 export { formatAdminURL, parseCookies } from 'payload/shared';

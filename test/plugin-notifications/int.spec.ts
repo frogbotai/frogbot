@@ -155,7 +155,7 @@ describe('notifications plugin', () => {
       documentId: String(record.id),
     });
 
-    expect((await inbox('sam'))[0].title).toBe('ana mentioned you in a comment');
+    expect(await inbox('sam')).toMatchObject([{ title: 'ana mentioned you in a comment' }]);
   });
 
   it('notifies nobody on an edit, except a user the edit adds', async () => {

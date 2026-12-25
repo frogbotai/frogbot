@@ -3,21 +3,6 @@
     display: none;
   }
 
-  .fb-nav .usage-reports-nav-link {
-    color: var(--color-text);
-    display: flex;
-    font-size: 14px;
-    font-weight: 500;
-    padding: 8px 10px;
-    text-decoration: none;
-  }
-
-  .fb-nav .usage-reports-nav-link:hover {
-    background: var(--color-bg-hover);
-    border-radius: 8px;
-    color: var(--color-text);
-  }
-
   .frogbot-collections-section {
     display: flex;
     flex-direction: column;

@@ -28,11 +28,6 @@ const captureStorage: CaptureStorage = {
 
     return Promise.resolve();
   },
-  list() {
-    const keys = captureBlobs.keys();
-
-    return { [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve(keys.next()) }) };
-  },
 };
 
 const Accounts: CollectionConfig = {
@@ -61,9 +56,9 @@ export default await buildTestConfig({
   plugins: [
     apiKeysPlugin({
       authCollection: 'accounts',
-      collectionSlug: 'credentials',
+      overrides: { slug: 'credentials' },
       tokenPrefix: 'attr',
     }),
-    aiCapturePlugin({ enabled: true, collectionSlug: 'captures', storage: captureStorage }),
+    aiCapturePlugin({ enabled: true, overrides: { slug: 'captures' }, storage: captureStorage }),
   ],
 });

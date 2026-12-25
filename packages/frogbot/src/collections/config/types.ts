@@ -227,6 +227,14 @@ export type CollectionConfig = Omit<PayloadCollectionConfig, Overridden> & {
   usageLog?: boolean;
 };
 
+/**
+ * An app's changes to a collection that a plugin adds. `fields` gets the plugin's fields and
+ * returns the ones to use.
+ */
+export type CollectionOverrides = Partial<Omit<CollectionConfig, 'fields'>> & {
+  fields?: (args: { defaultFields: Field[] }) => Field[];
+};
+
 /** Collection markers. Sanitization strips these before Payload. */
 export const COLLECTION_MARKERS = ['chat', 'message', 'file', 'usageLog'] as const;
 

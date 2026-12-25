@@ -424,6 +424,73 @@ describe('timeline UI', () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
+  it('stops a drag when the window loses focus, puts the bar back and saves nothing', async () => {
+    const onMove = vi.fn();
+
+    renderTimeline({ onMove });
+
+    pointer(bar('Write copy'), 'pointerdown', 100);
+    pointer(window, 'pointermove', 100 + DAY_WIDTH * 2);
+
+    expect(bar('Write copy').classList).toContain('frog-timeline__bar--dragging');
+    expect(dayOf('Write copy')).toBe(3);
+
+    fireEvent.blur(window);
+
+    expect(bar('Write copy').classList).not.toContain('frog-timeline__bar--dragging');
+    expect(dayOf('Write copy')).toBe(1);
+
+    await act(async () => {
+      pointer(window, 'pointermove', 100 + DAY_WIDTH * 3);
+      pointer(window, 'pointerup', 100 + DAY_WIDTH * 3);
+      await Promise.resolve();
+    });
+
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it('captures the pointer once a drag starts, not on the press, so a link in a bar gets its click', () => {
+    renderTimeline({ onMove: vi.fn() });
+
+    const capture = vi.fn();
+
+    Object.defineProperty(bar('Write copy'), 'setPointerCapture', { value: capture });
+    pointer(screen.getByText('Write copy'), 'pointerdown', 100);
+    pointer(window, 'pointermove', 103);
+
+    expect(capture).not.toHaveBeenCalled();
+
+    pointer(window, 'pointermove', 110);
+    pointer(window, 'pointermove', 120);
+
+    expect(capture).toHaveBeenCalledTimes(1);
+
+    pointer(window, 'pointerup', 120);
+  });
+
+  it('keeps dragging when a finger that pressed the title hands its capture to the bar', async () => {
+    const onMove = vi.fn();
+
+    renderTimeline({ onMove });
+
+    await act(async () => {
+      pointer(screen.getByText('Write copy'), 'pointerdown', 100);
+      pointer(window, 'pointermove', 100 + DAY_WIDTH);
+
+      fireEvent(
+        bar('Write copy').querySelector('.frog-timeline__bar-content') as Element,
+        new Event('lostpointercapture', { bubbles: true }),
+      );
+
+      await Promise.resolve();
+      pointer(window, 'pointermove', 100 + DAY_WIDTH * 2);
+      pointer(window, 'pointerup', 100 + DAY_WIDTH * 2);
+      await Promise.resolve();
+    });
+
+    expect(onMove.mock.calls[0][0]).toMatchObject({ start: '2026-06-17T17:00:00.000Z' });
+  });
+
   it('shows no handles and no drag without edit access or an end field', async () => {
     const onMove = vi.fn();
     const view = renderTimeline({ canEdit: () => false, onMove });
@@ -541,7 +608,7 @@ describe('timeline UI', () => {
   });
 });
 
-describe('timeline bands and windowing (312, 313)', () => {
+describe('timeline bands and windowing', () => {
   it('folds a band to a strip of its bars, keeps its count, and unfolds from the strip', () => {
     const onToggleBand = vi.fn();
     const { container } = renderTimeline({ collapsed: ['web'], onToggleBand });
@@ -616,6 +683,32 @@ describe('timeline bands and windowing (312, 313)', () => {
     expect(section.style.getPropertyValue('--frog-timeline-band-width')).toBe('240px');
   });
 
+  it('puts the band column back on Escape, which reaches nothing else, and saves nothing', () => {
+    const onBandWidth = vi.fn();
+    const onKeyDown = vi.fn();
+    const { container } = renderTimeline({ bandWidth: 240, onBandWidth });
+    const handle = container.querySelector('.frog-timeline__band-resizer') as HTMLElement;
+    const section = container.querySelector('.frog-timeline') as HTMLElement;
+
+    document.addEventListener('keydown', onKeyDown);
+    pointer(handle, 'pointerdown', 240);
+    pointer(window, 'pointermove', 400);
+
+    expect(section.style.getPropertyValue('--frog-timeline-band-width')).toBe('400px');
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    document.removeEventListener('keydown', onKeyDown);
+
+    expect(section.style.getPropertyValue('--frog-timeline-band-width')).toBe('240px');
+    expect(onKeyDown).not.toHaveBeenCalled();
+
+    pointer(window, 'pointermove', 420);
+    pointer(window, 'pointerup', 420);
+
+    expect(section.style.getPropertyValue('--frog-timeline-band-width')).toBe('240px');
+    expect(onBandWidth).not.toHaveBeenCalled();
+  });
+
   it('renders nothing new while a drag stays inside the same day, including its first move', async () => {
     const renderBar = vi.fn((task: Task) => task.title);
 
@@ -682,7 +775,7 @@ describe('timeline bands and windowing (312, 313)', () => {
   });
 });
 
-describe('timeline on a phone (314)', () => {
+describe('timeline on a phone', () => {
   it('sets the header ticks and the Today pill at 12px, and keeps 11px on desktop', () => {
     const css = readFileSync('packages/ui/src/timeline/timeline.css', 'utf8');
     const phoneStart = css.indexOf('@media (max-width: 767px)');

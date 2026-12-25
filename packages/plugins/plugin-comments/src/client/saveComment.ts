@@ -1,6 +1,8 @@
+'use client';
+
 import { toast } from '@frogbotai/ui/admin';
 
-/** Saves a comment through the comments API. Shows why in a toast when it fails, and returns whether it was saved. */
+/** Adds or changes a comment. Says why in a toast and returns false when it wasn't saved. */
 export async function saveComment({
   data,
   method,

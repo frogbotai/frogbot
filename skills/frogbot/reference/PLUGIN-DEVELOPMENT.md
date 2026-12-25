@@ -184,35 +184,35 @@ The build must produce every path named by `main`, `types`, and `exports`. Inspe
 
 ## Adding A Collection
 
-Construct defaults first, apply documented user overrides deliberately, and reject slug collisions unless merging an existing collection is an explicit feature.
+Construct defaults first, spread the app's `overrides` over them, and reject slug collisions. First-party plugins take the same `CollectionOverrides` type.
 
 ```ts
-import type { CollectionConfig, Plugin } from 'frogbot';
+import type { CollectionConfig, CollectionOverrides, Field, Plugin } from 'frogbot';
 
 export type NotesPluginOptions = {
-  collection?: Partial<Omit<CollectionConfig, 'slug'>>;
-  collectionSlug?: string;
+  overrides?: CollectionOverrides;
 };
 
-export function createNotesCollection(options: NotesPluginOptions = {}): CollectionConfig {
-  const collectionSlug = options.collectionSlug ?? 'notes';
-
-  if (!collectionSlug) {
-    throw new Error('[plugin-notes] collectionSlug is required.');
-  }
+export function createNotesCollection({
+  fields,
+  ...overrides
+}: CollectionOverrides = {}): CollectionConfig {
+  const defaultFields: Field[] = [
+    { name: 'title', type: 'text', required: true },
+    { name: 'body', type: 'textarea' },
+  ];
 
   return {
-    fields: [
-      { name: 'title', type: 'text', required: true },
-      { name: 'body', type: 'textarea' },
-    ],
-    ...options.collection,
-    slug: collectionSlug,
+    ...overrides,
+    slug: overrides.slug ?? 'notes',
+    access: { read: ({ req }) => Boolean(req.user), ...overrides.access },
+    admin: { useAsTitle: 'title', ...overrides.admin },
+    fields: fields ? fields({ defaultFields }) : defaultFields,
   };
 }
 
 export function notesPlugin(options: NotesPluginOptions = {}): Plugin {
-  const notes = createNotesCollection(options);
+  const notes = createNotesCollection(options.overrides);
 
   return (config) => {
     if (config.collections.some(({ slug }) => slug === notes.slug)) {
@@ -227,7 +227,7 @@ export function notesPlugin(options: NotesPluginOptions = {}): Plugin {
 }
 ```
 
-The slug is fixed after overrides so the collision check covers the collection actually added. This example deliberately lets `collection.fields` replace all default fields. For the split package layout above, move `NotesPluginOptions` to `src/types.ts` and `createNotesCollection` to `src/collection.ts`, importing them into `src/index.ts`.
+`access` and `admin` merge one level deep, so an app can change one rule and keep the rest. An app adds a field with `overrides: { fields: ({ defaultFields }) => [...defaultFields, { name: 'pinned', type: 'checkbox' }] }`. For the split package layout above, move `NotesPluginOptions` to `src/types.ts` and `createNotesCollection` to `src/collection.ts`, importing them into `src/index.ts`.
 
 ## Adding Fields
 

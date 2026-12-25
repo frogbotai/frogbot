@@ -2111,6 +2111,9 @@ importers:
       '@frogbotai/ui':
         specifier: workspace:*
         version: link:../../ui
+      '@payloadcms/translations':
+        specifier: 'catalog:'
+        version: 4.0.0-beta.14
       '@types/react':
         specifier: 19.2.14
         version: 19.2.14

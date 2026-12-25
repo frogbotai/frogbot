@@ -1,3 +1,5 @@
+import { parseArgs } from 'node:util';
+
 import type { CLICommand, DocID, FrogBot } from 'frogbot';
 
 import { DATASETS, runJobID, RUNS } from './collections.js';
@@ -12,43 +14,27 @@ export type EvalsRunArgs = {
 
 const usage = 'Usage: frogbot evals:run <dataset> [--model <id>] [--min-score <0-1>]';
 
-export function parseEvalsRunArgs(args: readonly string[]): EvalsRunArgs {
-  const positional: string[] = [];
-  const flags: Record<string, string> = {};
+export function parseEvalsRunArgs(args: string[]): EvalsRunArgs {
+  const { positionals, values } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { model: { type: 'string' }, 'min-score': { type: 'string' } },
+  });
 
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index];
+  if (positionals.length !== 1) throw new Error(usage);
 
-    if (!arg.startsWith('--')) {
-      positional.push(arg);
-      continue;
-    }
-
-    const [name, inline] = arg.slice(2).split(/=(.*)/s, 2) as [string, string | undefined];
-    const value = inline ?? args[++index];
-
-    if (name !== 'model' && name !== 'min-score') {
-      throw new Error(`Unknown flag --${name}. ${usage}`);
-    }
-
-    if (value === undefined || value === '') throw new Error(`--${name} needs a value. ${usage}`);
-
-    flags[name] = value;
+  for (const [name, value] of Object.entries(values)) {
+    if (value === '') throw new Error(`--${name} needs a value. ${usage}`);
   }
 
-  if (positional.length !== 1) throw new Error(usage);
-
-  const minScore = flags['min-score'] === undefined ? undefined : Number(flags['min-score']);
+  const { model, 'min-score': score } = values;
+  const minScore = score === undefined ? undefined : Number(score);
 
   if (minScore !== undefined && !(minScore >= 0 && minScore <= 1)) {
     throw new Error(`--min-score must be a number from 0 to 1. ${usage}`);
   }
 
-  return {
-    dataset: positional[0],
-    ...(flags.model === undefined ? {} : { model: flags.model }),
-    ...(minScore === undefined ? {} : { minScore }),
-  };
+  return { dataset: positionals[0], model, minScore };
 }
 
 async function findDataset(frogbot: FrogBot, nameOrID: string): Promise<DocID> {

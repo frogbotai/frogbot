@@ -4,9 +4,6 @@ import type { ResolvedGroup } from './resolve.js';
 /** A group as a list lays it out: the resolved group, and whether it shows with no records. */
 export type LaidOutGroup = ResolvedGroup & { keepEmpty: boolean };
 
-/** A group with its true count, as the list shows it. */
-export type CountedGroup = LaidOutGroup & { count: number };
-
 /**
  * Orders and pages a list's groups before they are counted. Fixed groups (options) all show, empty
  * ones too; stored values that are no longer options follow them. Other groups are the values

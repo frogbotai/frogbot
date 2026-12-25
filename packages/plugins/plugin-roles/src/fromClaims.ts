@@ -55,35 +55,30 @@ function methodLabels(collection: CollectionConfig, fromClaims: RolesFromClaims)
   return labels;
 }
 
-type Labels = Map<string, string>;
-
-const managingMethod = (fromClaims: RolesFromClaims, syncedBy: unknown) =>
-  typeof syncedBy === 'string' && Object.hasOwn(fromClaims, syncedBy) ? syncedBy : undefined;
+type ManagerOf = (syncedBy: unknown) => string | undefined;
 
 function syncHook({
   collectionSlug,
   fromClaims,
-  labels,
+  managerOf,
   roleSlugs,
 }: {
   collectionSlug: string;
   fromClaims: RolesFromClaims;
-  labels: Labels;
+  managerOf: ManagerOf;
   roleSlugs: readonly string[];
 }): CollectionBeforeSignInHook {
   return async ({ method, claims, user, req }) => {
     if (!Object.hasOwn(fromClaims, method)) {
-      const manager = managingMethod(fromClaims, user[syncedByField]);
+      const manager = managerOf(user[syncedByField]);
       if (manager === undefined) return;
 
-      const label = labels.get(manager) ?? manager;
-
       req.frogbot.logger.warn(
-        `[plugin-roles] Refused a ${method} sign-in for user ${String(user.id)}: ${label} manages their roles.`,
+        `[plugin-roles] Refused a ${method} sign-in for user ${String(user.id)}: ${manager} manages their roles.`,
       );
 
       throw frogbotError('oauth.account', {
-        detail: `This account's roles come from ${label}, so sign in with ${label}.`,
+        detail: `This account's roles come from ${manager}, so sign in with ${manager}.`,
       });
     }
 
@@ -126,26 +121,24 @@ function syncHook({
 
 function refuseUnsyncedLogin({
   fromClaims,
-  labels,
+  managerOf,
 }: {
   fromClaims: RolesFromClaims;
-  labels: Labels;
+  managerOf: ManagerOf;
 }): CollectionBeforeLoginHook {
   return ({ req, user }) => {
-    const manager = managingMethod(fromClaims, (user as Record<string, unknown>)[syncedByField]);
+    const manager = managerOf((user as Record<string, unknown>)[syncedByField]);
     if (manager === undefined) return;
 
     const method = req.context.signIn?.method;
     if (typeof method === 'string' && Object.hasOwn(fromClaims, method)) return;
 
-    const label = labels.get(manager) ?? manager;
-
     req.frogbot.logger.warn(
-      `[plugin-roles] Refused a ${method ?? 'password'} login for user ${String(user.id)}: ${label} manages their roles.`,
+      `[plugin-roles] Refused a ${method ?? 'password'} login for user ${String(user.id)}: ${manager} manages their roles.`,
     );
 
     throw frogbotError('auth.forbidden', {
-      detail: `This account's roles come from ${label}, so sign in with ${label}.`,
+      detail: `This account's roles come from ${manager}, so sign in with ${manager}.`,
     });
   };
 }
@@ -157,29 +150,27 @@ function sameRoles(a: readonly unknown[], b: readonly unknown[]) {
   return left.size === right.size && [...left].every((role) => right.has(role));
 }
 
-function lockedUpdate(fromClaims: RolesFromClaims, update: FieldAccess | undefined): FieldAccess {
+function lockedUpdate(managerOf: ManagerOf, update: FieldAccess | undefined): FieldAccess {
   return async (args) => {
     const doc = args.doc as Record<string, unknown> | undefined;
-    if (managingMethod(fromClaims, doc?.[syncedByField]) !== undefined) return false;
+    if (managerOf(doc?.[syncedByField]) !== undefined) return false;
 
     return update ? update(args) : true;
   };
 }
 
 function refuseLockedChange({
-  fromClaims,
-  labels,
+  managerOf,
   rolesField,
 }: {
-  fromClaims: RolesFromClaims;
-  labels: Labels;
+  managerOf: ManagerOf;
   rolesField: string;
 }): FieldHook {
   return ({ operation, overrideAccess, originalDoc, siblingData }) => {
     if (operation !== 'update' || overrideAccess) return;
 
     const stored = originalDoc as Record<string, unknown> | undefined;
-    const manager = managingMethod(fromClaims, stored?.[syncedByField]);
+    const manager = managerOf(stored?.[syncedByField]);
     const next = (siblingData as Record<string, unknown> | undefined)?.[rolesField];
     if (manager === undefined || next === undefined) return;
 
@@ -187,7 +178,7 @@ function refuseLockedChange({
     if (Array.isArray(next) && sameRoles(current, next)) return;
 
     throw frogbotError('auth.forbidden', {
-      detail: `Roles for this user are managed by ${labels.get(manager) ?? manager}.`,
+      detail: `Roles for this user are managed by ${manager}.`,
     });
   };
 }
@@ -217,11 +208,10 @@ export function withRolesFromClaims({
   }
 
   const labels = methodLabels(collection, fromClaims);
-  const managedBy = (slug: unknown) => {
-    const manager = managingMethod(fromClaims, slug);
-
-    return manager === undefined ? undefined : labels.get(manager);
-  };
+  const managerOf: ManagerOf = (syncedBy) =>
+    typeof syncedBy === 'string' && Object.hasOwn(fromClaims, syncedBy)
+      ? (labels.get(syncedBy) ?? syncedBy)
+      : undefined;
 
   const readOnly = { create: () => false, update: () => false };
   const syncedBy: Field[] = [
@@ -235,10 +225,10 @@ export function withRolesFromClaims({
       admin: {
         position: 'sidebar',
         readOnly: true,
-        condition: (data) => managedBy(data?.[syncedByField]) !== undefined,
+        condition: (data) => managerOf(data?.[syncedByField]) !== undefined,
       },
       hooks: {
-        afterRead: [({ siblingData }) => managedBy(siblingData?.[syncedByField])],
+        afterRead: [({ siblingData }) => managerOf(siblingData?.[syncedByField])],
       },
     },
   ];
@@ -251,16 +241,13 @@ export function withRolesFromClaims({
             hooks: {
               ...('hooks' in field ? field.hooks : {}),
               beforeValidate: [
-                refuseLockedChange({ fromClaims, labels, rolesField }),
+                refuseLockedChange({ managerOf, rolesField }),
                 ...(('hooks' in field ? field.hooks?.beforeValidate : undefined) ?? []),
               ],
             },
             access: {
               ...('access' in field ? field.access : {}),
-              update: lockedUpdate(
-                fromClaims,
-                'access' in field ? field.access?.update : undefined,
-              ),
+              update: lockedUpdate(managerOf, 'access' in field ? field.access?.update : undefined),
             },
           } as Field,
           ...syncedBy,
@@ -274,11 +261,11 @@ export function withRolesFromClaims({
     hooks: {
       ...collection.hooks,
       beforeLogin: [
-        refuseUnsyncedLogin({ fromClaims, labels }),
+        refuseUnsyncedLogin({ fromClaims, managerOf }),
         ...(collection.hooks?.beforeLogin ?? []),
       ],
       beforeSignIn: [
-        syncHook({ collectionSlug: collection.slug, fromClaims, labels, roleSlugs }),
+        syncHook({ collectionSlug: collection.slug, fromClaims, managerOf, roleSlugs }),
         ...(collection.hooks?.beforeSignIn ?? []),
       ],
     },

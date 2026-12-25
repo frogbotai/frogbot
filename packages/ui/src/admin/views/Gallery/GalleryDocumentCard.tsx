@@ -1,11 +1,11 @@
 'use client';
 
 import type { ClientCollectionConfig, Column } from 'payload';
-import type { ComponentType, KeyboardEvent, ReactNode } from 'react';
+import type { ComponentType, KeyboardEvent } from 'react';
 
 import { type CardRow, RecordCard } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
-import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 
 /**
@@ -38,22 +38,6 @@ export function GalleryDocumentCard({
     panel.open(row.id);
   };
 
-  let body: ReactNode;
-
-  if (Card) {
-    body = <Card row={row} />;
-  } else {
-    body = (
-      <RecordCard
-        cardColumns={cardColumns}
-        imageArea="always"
-        row={row}
-        thumbnail={thumbnail}
-        viewType="gallery"
-      />
-    );
-  }
-
   return (
     <div
       className={`collection-gallery__card ${recordClassName({ done, selected })}`}
@@ -64,7 +48,17 @@ export function GalleryDocumentCard({
       role="button"
       tabIndex={0}
     >
-      {body}
+      {Card ? (
+        <Card row={row} />
+      ) : (
+        <RecordCard
+          cardColumns={cardColumns}
+          imageArea="always"
+          row={row}
+          thumbnail={thumbnail}
+          viewType="gallery"
+        />
+      )}
     </div>
   );
 }
