@@ -206,7 +206,9 @@ describe('repoSkills', () => {
     );
 
     const [data] = await (
-      skills[0]?.skill.resources as () => Promise<{ content: () => Promise<string> }[]>
+      skills[0]?.skill.resources as () => Promise<
+        { path: string; content: () => Promise<string> }[]
+      >
     )();
 
     await expect(data?.content()).rejects.toThrow(
