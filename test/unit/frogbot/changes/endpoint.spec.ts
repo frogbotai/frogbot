@@ -3,32 +3,18 @@ import { expect, it, vi } from 'vitest';
 
 import { buildChangesEndpoint } from '../../../../packages/frogbot/src/changes/endpoint.js';
 import { installChangesRuntime } from '../../../../packages/frogbot/src/changes/runtime.js';
-import { kvPubSub } from '../../../../packages/frogbot/src/kv/types.js';
 
-it('ends the stream of a browser that left while the subscription was still connecting', async () => {
-  let connect: ((stop: () => Promise<void>) => void) | undefined;
+function connecting() {
+  const payload = { collections: {}, logger: { error: vi.fn() } } as unknown as Payload;
 
-  const payload = {
-    collections: {},
-    kv: {
-      [kvPubSub]: true,
-      publish: vi.fn(),
-      subscribe: vi.fn(
-        () =>
-          new Promise<() => Promise<void>>((resolve) => {
-            connect = resolve;
-          }),
-      ),
-    },
-    logger: { error: vi.fn(), warn: vi.fn() },
-  } as unknown as Payload;
-
-  installChangesRuntime({
+  const runtime = installChangesRuntime({
     db: { commitTransaction: vi.fn(), rollbackTransaction: vi.fn() } as never,
     payload,
   });
 
   const browser = new AbortController();
+  const subscription = Promise.withResolvers<() => void>();
+  const subscribe = vi.spyOn(runtime, 'subscribe').mockReturnValue(subscription.promise);
 
   const responding = buildChangesEndpoint().handler({
     headers: new Headers(),
@@ -38,12 +24,26 @@ it('ends the stream of a browser that left while the subscription was still conn
     user: { id: 1, collection: 'users' },
   } as never) as Promise<Response>;
 
-  await vi.waitFor(() => expect(connect).toBeDefined());
+  return {
+    connect: subscription.resolve,
+    leave: () => browser.abort(),
+    responding,
+    signOut: () => subscribe.mock.calls[0][0].close(),
+  };
+}
 
-  browser.abort();
-  connect!(async () => {});
+it.each([
+  { who: 'a browser that left', end: 'leave' },
+  { who: 'a person the server signed out', end: 'signOut' },
+] as const)('ends the subscription of $who while it was still connecting', async ({ end }) => {
+  const stream = connecting();
+  const unsubscribe = vi.fn();
 
-  const response = await responding;
+  stream[end]();
+  stream.connect(unsubscribe);
+
+  const response = await stream.responding;
 
   expect(await response.text()).toBe(': connected\n\n');
+  expect(unsubscribe).toHaveBeenCalledOnce();
 });

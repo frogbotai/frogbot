@@ -52,6 +52,8 @@ async function streamChanges(req: FrogBotRequest): Promise<Response> {
   let controller!: ReadableStreamDefaultController<Uint8Array>;
   let unsubscribe = () => {};
 
+  let closed = false;
+
   const body = new ReadableStream<Uint8Array>({
     start(started) {
       controller = started;
@@ -70,6 +72,7 @@ async function streamChanges(req: FrogBotRequest): Promise<Response> {
   }
 
   function stop() {
+    closed = true;
     clearInterval(keepAlive);
     unsubscribe();
     req.signal?.removeEventListener('abort', close);
@@ -103,7 +106,7 @@ async function streamChanges(req: FrogBotRequest): Promise<Response> {
     throw error;
   }
 
-  if (req.signal?.aborted) close();
+  if (closed || req.signal?.aborted) close();
 
   return new Response(body, {
     headers: {
