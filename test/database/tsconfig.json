@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
   "include": ["./**/*.ts"],
-  "exclude": ["sqlite-busy", "mongo-startup-seeds"]
+  "exclude": ["sqlite-busy", "mongo-startup-seeds", "guarded-update"]
 }

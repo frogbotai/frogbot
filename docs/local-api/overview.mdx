@@ -369,7 +369,40 @@ Accepts the [common options](#local-options-available) plus:
 | `publishAllLocales` | `boolean` | — | Publishes every locale. Needs [status localization](/configuration/localization#status-localization). |
 | `unpublishAllLocales` | `boolean` | — | Unpublishes every locale. Needs [status localization](/configuration/localization#status-localization). |
 | `disableTransaction` | `boolean` | `false` | Set to `true` to skip the [database transaction](/database/transactions) the operation would otherwise open, so its write isn't rolled back if a later step fails. |
+| `ifUnchanged` | `object` | — | Field paths and the values they must still hold. The update writes only if every one still matches, and throws [`doc.conflict`](/errors#doc.conflict) otherwise. See [Update only if unchanged](#update-only-if-unchanged). |
 | `trash` | `boolean` | `false` | Allow the update to target a trashed document, for example to restore it. Has no effect unless the collection has [`trash`](/trash/overview) enabled. |
+
+#### Update only if unchanged
+
+`ifUnchanged` makes an update conditional: it saves only when the listed fields still hold the values you give, so a save someone made since you read the document isn't overwritten.
+
+```ts
+await frogbot.update({
+  collection: 'deals',
+  id,
+  data: { closeDate: '2026-12-16' },
+  draft: true,
+  ifUnchanged: { closeDate: '2026-12-18T00:00:00.000Z' },
+  overrideAccess: false,
+  req,
+})
+```
+
+Inside one transaction (the caller's when `req` has one), the update locks the document, reads it as the caller, and compares each listed field. A field that holds another value, or that the caller can't read because of its read access or `hidden` (even when you expect `null`), throws `doc.conflict` with `data.field`, `data.expected` and, when the caller can read it, `data.current`, and nothing is written. Otherwise the ordinary update runs, with its hooks, validation, access and drafts.
+
+- On a collection with drafts, the fields are compared on the latest draft, which is what a draft save changes.
+- Values compare as stored JSON: a `Date` matches its ISO string, and `null` matches a field that was never set. A dotted path such as `address.city` reaches into a group. A localized field compares the `locale` the update writes, without falling back to another locale.
+- A missing document throws the same not-found error as any update by `id`.
+- It works on an update by `id` only, and needs a transaction, so it can't be combined with `where` or `disableTransaction`.
+- A hook that saves the same document during a guarded update must pass `req`, so the save joins its transaction. On Postgres, a save without `req` waits for the guarded update and fails with `doc.conflict` after 5 seconds.
+
+With transactions, no other save to the document can land between the check and the write:
+
+- **Postgres.** The guarded update holds the document's lock until it ends. Every update and delete, by `id` or by `where`, takes the same lock before it reads: ordinary saves share it, so they never wait on each other, only on a guarded update. A save that waited runs after the guarded update, so its value is the one that stays. A save without a transaction (`disableTransaction`) waits for a guarded update that already holds the lock, but doesn't hold the lock itself. No save waits longer than 5 seconds: after that it throws `doc.conflict`, so a hook that saves the same document without `req` ends with an error instead of hanging. When that happens inside a transaction you passed in `req`, Postgres aborts the transaction, so roll it back.
+- **SQLite with transactions.** The transaction holds the database's write lock.
+- **MongoDB with transactions** (a replica set). The later of two overlapping writes fails, and a guarded update that loses throws `doc.conflict`.
+
+Without transactions the check and the write are two steps, and a save in between can still be overwritten. That covers Postgres and SQLite with transactions turned off, MongoDB without a replica set, and Cloudflare D1, which has none. SQLite turns transactions on with [`transactionOptions`](/database/sqlite#options) (or `auth.signIn`).
 
 ### Update Many#collection-update-many
 

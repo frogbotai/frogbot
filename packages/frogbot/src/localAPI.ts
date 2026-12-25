@@ -1,6 +1,7 @@
 import type { Payload } from 'payload';
 
 import { pagedDelete } from './collections/bulkDelete.js';
+import { guardedUpdate } from './database/guardedUpdate.js';
 import type { FrogBot } from './frogbot.js';
 import { toFrogBotLocalAPI } from './seams/request.js';
 import { withFileFromPath } from './uploads/fileFromPath.js';
@@ -32,8 +33,8 @@ export function createFrogBotLocalAPI(payload: Payload): FrogBotLocalAPI {
   const create: FrogBotLocalAPI['create'] = async (args) =>
     local.create(await withFileFromPath(args));
 
-  const update = (async (args: Parameters<FrogBotLocalAPI['update']>[0]) =>
-    local.update(await withFileFromPath(args))) as FrogBotLocalAPI['update'];
+  const update = guardedUpdate(payload, (async (args: Parameters<FrogBotLocalAPI['update']>[0]) =>
+    local.update(await withFileFromPath(args))) as FrogBotLocalAPI['update']);
 
   const remove = pagedDelete(payload);
 

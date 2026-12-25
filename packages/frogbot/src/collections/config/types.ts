@@ -579,7 +579,26 @@ export type UpdateByIDArgs<TSlug extends CollectionSlug> = LockedWriteArgs &
     data: Partial<TypedCollection<TSlug>>;
     autosave?: boolean;
     draft?: boolean;
+    /**
+     * Field paths and the values they must still hold. The update locks the document, compares them
+     * (against the latest draft on a collection with drafts) and writes nothing, throwing
+     * `doc.conflict`, when one differs.
+     */
+    ifUnchanged?: Partial<Record<FieldPath<TypedCollection<TSlug>>, unknown>>;
   };
+
+/** Dotted paths to a document's fields, reaching into groups but not into arrays or relationships. */
+export type FieldPath<T> = T extends object
+  ? {
+      [K in keyof T & string]-?: K | NestedPath<K, NonNullable<T[K]>>;
+    }[keyof T & string]
+  : never;
+
+type NestedPath<K extends string, V> = V extends readonly unknown[] | Date
+  ? never
+  : V extends object
+    ? `${K}.${FieldPath<V>}`
+    : never;
 
 export type UpdateManyArgs<TSlug extends CollectionSlug> = LockedWriteArgs &
   UploadArgs &
@@ -589,6 +608,8 @@ export type UpdateManyArgs<TSlug extends CollectionSlug> = LockedWriteArgs &
     where: Where;
     data: Partial<TypedCollection<TSlug>>;
     draft?: boolean;
+    /** Guards one document by `id` only. */
+    ifUnchanged?: never;
   };
 
 export type UpdateArgs<TSlug extends CollectionSlug> =
