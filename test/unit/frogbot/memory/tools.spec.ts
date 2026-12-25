@@ -5,7 +5,10 @@ import { toAISDKTools } from '../../../../packages/frogbot/src/agents/tools.js';
 import { memoryErrors } from '../../../../packages/frogbot/src/errors/catalogFeatures.js';
 import * as memoryExports from '../../../../packages/frogbot/src/exports/memory.js';
 import { databaseMemory } from '../../../../packages/frogbot/src/memory/database/adapter.js';
-import { markMemoryAgentRun } from '../../../../packages/frogbot/src/memory/run-context.js';
+import {
+  markMemoryAgentRun,
+  memoryRun,
+} from '../../../../packages/frogbot/src/memory/run-context.js';
 import { memoryTools } from '../../../../packages/frogbot/src/memory/tools.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
 
@@ -53,5 +56,17 @@ describe('memory tools', () => {
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({ scope: 'agent', agent: 'support', overrideAccess: true }),
     );
+  });
+
+  it('does not treat a marked run copied to another agent as that agent’s own', async () => {
+    const req = {
+      frogbot: { config: { memory: databaseMemory() } },
+    } as unknown as FrogBotRequest;
+
+    const agent = { ...markMemoryAgentRun({ slug: 'support' }), slug: 'billing' };
+
+    const { callArgs } = await memoryRun({ req, agent, overrideAccess: false });
+
+    expect(callArgs).toEqual({ req, overrideAccess: false });
   });
 });

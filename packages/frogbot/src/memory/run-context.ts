@@ -12,7 +12,7 @@ const ownRun = Symbol('memory agent run');
 /** What a memory call from an agent run needs: who runs it, the agent and the chat. */
 export type MemoryRunSource = {
   req: FrogBotRequest;
-  agent: { slug: string; chatId?: number | string; [ownRun]?: true };
+  agent: { slug: string; chatId?: number | string; [ownRun]?: string };
   /** Whether a caller outside an agent run, such as MCP, skips `memory.access`. Defaults to `true`. */
   overrideAccess?: boolean;
 };
@@ -41,9 +41,13 @@ export type MemoryRun = {
 
 const runs = new WeakMap<FrogBotRequest, Map<string, Promise<MemoryRun>>>();
 
-/** Marks `agent` as a `memory: true` agent's own run: its memory calls check only the `memory.access` rules the app defined. A copy of `agent`, such as the one each tool call gets, keeps the mark. */
+/** Marks `agent` as a `memory: true` agent's own run: its memory calls check only the `memory.access` rules the app defined. A copy of `agent`, such as the one each tool call gets, keeps the mark; a copy with another slug loses it. */
 export function markMemoryAgentRun<T extends MemoryRunSource['agent']>(agent: T): T {
-  return { ...agent, [ownRun]: true };
+  return { ...agent, [ownRun]: agent.slug };
+}
+
+function isOwnRun(agent: MemoryRunSource['agent']): boolean {
+  return agent[ownRun] === agent.slug;
 }
 
 async function loadChat({
@@ -69,7 +73,7 @@ async function loadChat({
 async function createRun(source: MemoryRunSource): Promise<MemoryRun> {
   const { req } = source;
   const memory = requireAdapter(req.frogbot);
-  const own = source.agent[ownRun] === true;
+  const own = isOwnRun(source.agent);
   const chat = await loadChat(source);
   const agent = own ? { slug: source.agent.slug } : undefined;
   const overrideAccess = own || source.overrideAccess !== false;
@@ -158,7 +162,7 @@ export function memoryRun(source: MemoryRunSource): Promise<MemoryRun> {
     source.agent.slug,
     source.agent.chatId ?? '',
     source.overrideAccess !== false,
-    source.agent[ownRun] === true,
+    isOwnRun(source.agent),
   ].join('\u0000');
 
   let run = byAgent.get(key);
