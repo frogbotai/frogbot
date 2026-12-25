@@ -1,12 +1,12 @@
 import './ActivityField.css';
 
 import { PanelSection } from '@frogbotai/ui/admin';
+import { type FieldPlacementProps, soleInTab } from '@frogbotai/ui/admin/rsc';
 import type { getTranslation, I18nClient } from '@payloadcms/translations';
 
 import { defaultAuditSlug } from '../collection.js';
 import { auditLogCustomKey } from '../fields/activity.js';
 import type { AuditOperation } from '../types.js';
-import { type PlacementProps, soleInTab } from './heading.js';
 import {
   type ConfigField,
   type FieldInfo,
@@ -43,7 +43,7 @@ type ActivityFrogBot = {
 };
 
 /** The server props FrogBot gives a field component that `ActivityField` reads. */
-export type ActivityFieldProps = PlacementProps & {
+export type ActivityFieldProps = FieldPlacementProps & {
   collectionSlug?: string;
   field?: { label?: Label };
   i18n?: Pick<I18nClient, 'fallbackLanguage' | 'language' | 't'>;

@@ -12,6 +12,8 @@ import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import type { Account } from './frogbot-types.js';
 
+vi.mock('@frogbotai/ui/admin/rsc', () => import('../../packages/ui/src/admin/fields/soleInTab.js'));
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const credentials = { email: 'audit@frogbot.local', password: 'audit-password' };
 

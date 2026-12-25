@@ -1,10 +1,10 @@
+import { type FieldPlacementProps, soleInTab } from '@frogbotai/ui/admin/rsc';
 import { getTranslation, type I18nClient } from '@payloadcms/translations';
 
-import { type PlacementProps, soleInTab } from './heading.js';
 import { RecordComments, type RecordCommentsProps } from './RecordComments.js';
 
 /** The server props Payload gives a field component that `CommentsField` reads. */
-export type CommentsFieldProps = PlacementProps & {
+export type CommentsFieldProps = FieldPlacementProps & {
   collectionSlug?: string;
   field?: { label?: Parameters<typeof getTranslation>[0] | false };
   i18n?: Pick<I18nClient, 'fallbackLanguage' | 'language' | 't'>;
