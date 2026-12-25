@@ -16,6 +16,7 @@ import { syncSchema } from './schema/sync.js';
 import { sqliteSnapshot } from './snapshot.js';
 import { connectionPragmas, installWriteLock, takeCommitError } from './writeLock.js';
 
+export type { GeneratedDatabaseSchema } from '@payloadcms/db-sqlite';
 export { sql } from '@payloadcms/db-sqlite';
 export type { SQLiteAdapter };
 
@@ -25,7 +26,13 @@ export type MigrateUpArgs = MigrationArgs<PayloadMigrateUpArgs>;
 /** What a migration's `down` gets: `db`, the Drizzle instance inside the migration's transaction, and `req`. */
 export type MigrateDownArgs = MigrationArgs<PayloadMigrateDownArgs>;
 
-export type SQLiteAdapterArgs = PayloadSQLiteAdapterArgs & {
+export type SQLiteAdapterArgs = Omit<PayloadSQLiteAdapterArgs, 'prodMigrations'> & {
+  /** Migrations to run on connect when `NODE_ENV` is `production`. */
+  prodMigrations?: {
+    name: string;
+    up: (args: MigrateUpArgs) => Promise<void>;
+    down: (args: MigrateDownArgs) => Promise<void>;
+  }[];
   /**
    * Milliseconds a write waits for the write or transaction ahead of it before it fails. Defaults to `5000`.
    */

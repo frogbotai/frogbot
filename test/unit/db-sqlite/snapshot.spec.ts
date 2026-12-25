@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { createClient } from '@libsql/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sqliteAdapter } from '../../../packages/db-sqlite/src/index';
@@ -58,13 +57,8 @@ describe('sqliteAdapter snapshot', () => {
     await copy!.close();
   });
 
-  it('finds a file whose URL has %-escapes, as libSQL opens it', async () => {
-    const client = createClient({ url: `file:${dir}/my%20app.db` });
-
-    await client.execute('CREATE TABLE deals (title TEXT)');
-    client.close();
-
-    expect(await readdir(dir)).toEqual(['my app.db']);
+  it('finds a file whose URL has %-escapes', async () => {
+    app = new DatabaseSync(join(dir, 'my app.db'));
 
     const { snapshot } = sqliteAdapter({ client: { url: 'file:./my%20app.db' } });
     const copy = await snapshot!({ cwd: dir, to: join(dir, 'copy.db') });

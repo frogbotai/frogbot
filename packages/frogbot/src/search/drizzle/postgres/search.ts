@@ -97,7 +97,7 @@ function vectorQuery(parts: SearchQueryParts, index: SearchIndexDescriptor, vect
   return select(
     parts,
     { id: sql`${parts.id}`.as('id'), distance: distance.as('distance'), score: score.as('score') },
-    isNotNull(column),
+    and(isNotNull(column), sql`(${distance}) <> 'NaN'`),
   ).orderBy(distance);
 }
 

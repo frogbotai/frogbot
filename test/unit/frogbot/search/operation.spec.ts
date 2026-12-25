@@ -426,19 +426,6 @@ describe('search hydration', () => {
     expect(result).toEqual({ mode: 'vector', ranking: expect.any(Object), hits: [] });
     expect(find).not.toHaveBeenCalled();
   });
-
-  it('returns a document whose score is not a number, such as the cosine score of a zero vector', async () => {
-    const { frogbot, payload, req } = searchFixture({ rows: [{ id: 1, score: NaN }] });
-
-    const { hits } = await searchOperation(frogbot, payload, {
-      collection: 'articles',
-      index: 'content',
-      query: { text: 'hello' },
-      req,
-    });
-
-    expect(hits).toEqual([{ doc: { id: 1, title: 'stored' }, score: NaN }]);
-  });
 });
 
 describe('search candidates', () => {
