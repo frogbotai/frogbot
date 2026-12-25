@@ -38,7 +38,7 @@ describe('the unsaved work script', () => {
     git('commit', '-qm', name);
   }
 
-  function count(cwd = workdir, env: NodeJS.ProcessEnv = {}) {
+  function count(cwd = workdir, env: Record<string, string> = {}) {
     const answers = ['/bin/sh', '/bin/bash'].map((shell) =>
       execFileSync(shell, ['-c', UNSAVED_WORK_SCRIPT], {
         cwd,
