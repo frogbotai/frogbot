@@ -2,7 +2,7 @@ import type { Tool, ToolCtx } from 'frogbot';
 import { z } from 'zod';
 
 import { CUSTOM_KEY, type DeepResearchSettings, findRun, RUNS_SLUG } from './runs.js';
-import { checkActiveRuns, startRun } from './start.js';
+import { activeRunsRefusal, startRun } from './start.js';
 
 export const CARD = '@frogbotai/plugin-deep-research/client#DeepResearchCard';
 
@@ -67,7 +67,8 @@ export const deepResearch: Tool<typeof startInput, DeepResearchStarted> = {
       throw new Error(`Sign in as a ${users} user to start deep research.`);
     }
 
-    await checkActiveRuns(ctx.req, user.id, maxActiveRuns);
+    const refusal = await activeRunsRefusal(ctx.req, user.id, maxActiveRuns);
+    if (refusal) throw new Error(refusal);
 
     const target = folder?.trim();
     const inChat = ctx.agent.chatId !== undefined;

@@ -10,7 +10,7 @@ import {
 
 import { retryNote, settleNote } from './note.js';
 import { type FileStore, saveReport } from './report.js';
-import { checkActiveRuns, startRun } from './start.js';
+import { activeRunsRefusal, startRun } from './start.js';
 
 export const RUNS_SLUG = 'deep-research-runs';
 
@@ -208,14 +208,8 @@ function retry(maxActiveRuns: number): Endpoint {
       const user = relationID(run.user);
       if (user === undefined) throw frogbotError('request.invalid', 'The run has no owner.');
 
-      try {
-        await checkActiveRuns(req, user, maxActiveRuns);
-      } catch (error) {
-        throw frogbotError(
-          'request.invalid',
-          error instanceof Error ? error.message : String(error),
-        );
-      }
+      const refusal = await activeRunsRefusal(req, user, maxActiveRuns);
+      if (refusal) throw frogbotError('request.invalid', refusal);
 
       await req.frogbot.update({
         collection: RUNS_SLUG,
