@@ -118,7 +118,7 @@ describe(`aggregate REST [${adapterLabel}]`, () => {
     const { errors } = (await response.json()) as ErrorBody;
 
     expect(response.status).toBe(400);
-    expect(errors[0].message).toBe('Aggregate requires a JSON request body.');
+    expect(errors[0].message).toBe('Send a JSON object as the request body.');
   });
 
   it('totals without groupBy in one row, as the signed-in user', async () => {
