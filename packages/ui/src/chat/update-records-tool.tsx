@@ -4,7 +4,14 @@ import { getToolName } from 'ai';
 import { use, useLayoutEffect, useRef, useState } from 'react';
 
 import type { UndoChangeOutcome } from './adapter.js';
-import { fieldLabel, formatValue, type RecordChangeRow, recordChanges } from './record-changes.js';
+import {
+  fieldLabel,
+  type FixedFieldRow,
+  fixedFields,
+  formatValue,
+  type RecordChangeRow,
+  recordChanges,
+} from './record-changes.js';
 import { useToolActions } from './tool-actions.js';
 import {
   ToolCard,
@@ -23,7 +30,10 @@ type RowState =
   | { kind: 'error'; message: string };
 
 function conflictNote(outcome: Extract<UndoChangeOutcome, { status: 'conflict' }>) {
-  if (outcome.reason === 'changed') return `Now ${formatValue(outcome.current)}. Left as it is.`;
+  if (outcome.reason === 'changed') {
+    return `Now ${formatValue(outcome.current, outcome.currentLabel)}. Left as it is.`;
+  }
+
   if (outcome.reason === 'deleted') return 'The record was deleted. Nothing was changed.';
 
   return "You can't read this field any more. Left as it is.";
@@ -135,17 +145,35 @@ function ChangeRow({ change, toolCallId }: { change: RecordChangeRow; toolCallId
   );
 }
 
+function FixedRow({ row }: { row: FixedFieldRow }) {
+  return (
+    <li className="fb-record-changes__row" data-change-state="fixed">
+      <span className="fb-record-changes__field">{fieldLabel(row)}</span>
+      <span className="fb-record-changes__value">{formatValue(row.value)}</span>
+      <span className="fb-record-changes__action">
+        <span className="fb-record-changes__state">Can't undo</span>
+      </span>
+      <span className="fb-record-changes__note">
+        This kind of field can't be undone from the chat.
+      </span>
+    </li>
+  );
+}
+
 /**
  * The `update_records` card. A call that saved undoable `changes` shows one row per field, with
  * Undo beside the new value. "✓ Undone" takes the button's place only once the server confirms,
  * and stays after a reload because the saved call holds it. A field edited since is left alone,
- * and its row says why. Any other call draws the default card.
+ * and its row says why. A field the call sent that can't be undone, such as a relationship, shows
+ * without Undo. Any other call draws the default card.
  */
 export function UpdateRecordsToolRender({ part }: ToolRendererProps) {
   const actions = useToolActions();
   const footer = useToolApprovalFooter(part);
   const line = use(ToolCardLineContext);
   const changes = recordChanges(part);
+  const fixed = fixedFields(part, changes);
+  const count = changes.length + fixed.length;
   const name = getToolName(part);
 
   if (changes.length === 0) return <GenericToolPart name={name} part={part} />;
@@ -157,13 +185,16 @@ export function UpdateRecordsToolRender({ part }: ToolRendererProps) {
       icon="wrench"
       status={toolCardStatus(part, actions?.aborted)}
       title={actions?.toolLabels?.[name] ?? name}
-      subtitle={changes.length === 1 ? '1 field changed' : `${changes.length} fields changed`}
+      subtitle={count === 1 ? '1 field changed' : `${count} fields changed`}
       footer={footer}
       defaultOpen={!line}
     >
       <ul className="fb-record-changes">
         {changes.map((change) => (
           <ChangeRow key={change.id} change={change} toolCallId={part.toolCallId} />
+        ))}
+        {fixed.map((row) => (
+          <FixedRow key={row.field} row={row} />
         ))}
       </ul>
     </ToolCard>

@@ -112,6 +112,13 @@ function optionLabel(req: FrogBotRequest, field: FlattenedField, value: unknown)
   return undefined;
 }
 
+/** The label of the option a select or radio field holds, such as `Won` for `won`. */
+export function currentLabel(req: FrogBotRequest, change: RecordChange, value: unknown) {
+  const field = undoableField(req, change.collection, change.field);
+
+  return field ? optionLabel(req, field, value) : undefined;
+}
+
 function labels(req: FrogBotRequest, field: FlattenedField, old: unknown, next: unknown) {
   const label = text('label' in field ? field.label : undefined, req);
   const oldLabel = optionLabel(req, field, old);

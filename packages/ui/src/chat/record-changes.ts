@@ -86,6 +86,19 @@ export function markChangeUndone(
   });
 }
 
+/** A field the call sent that has no undoable change, such as a relationship: shown, never undone. */
+export type FixedFieldRow = { field: string; value: unknown };
+
+/** The fields a call with `changes` also sent, which the server can't undo. */
+export function fixedFields(part: ToolPartValue, changes: RecordChangeRow[]): FixedFieldRow[] {
+  const data = isRecord(part.input) && isRecord(part.input.data) ? part.input.data : {};
+  const undoable = new Set(changes.map(({ field }) => field));
+
+  return Object.entries(data)
+    .filter(([field]) => field !== '_status' && !undoable.has(field))
+    .map(([field, value]) => ({ field, value }));
+}
+
 /** The id of the message that holds a tool call. */
 export function messageOfCall(messages: UIMessage[], toolCallId: string): string | undefined {
   return messages.find(({ parts }) =>
@@ -120,9 +133,17 @@ export function formatValue(value: unknown, label?: string, locale?: string): st
     const date = new Date(value);
 
     if (!Number.isNaN(date.getTime())) {
-      return date.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
+      const thisYear = date.getFullYear() === new Date().getFullYear();
+
+      return date.toLocaleDateString(locale, {
+        month: 'short',
+        day: 'numeric',
+        ...(thisYear ? {} : { year: 'numeric' }),
+      });
     }
   }
 
-  return typeof value === 'string' ? value : JSON.stringify(value);
+  if (typeof value === 'string') return value;
+
+  return Array.isArray(value) || isRecord(value) ? 'Changed' : String(value);
 }

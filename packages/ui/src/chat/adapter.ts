@@ -67,12 +67,12 @@ export type UndoChangeTarget = { chatId: ChatId; messageId: string; changeId: st
 
 /**
  * What `undoChange` did: set the field back, left it because it no longer holds the agent's value
- * (`changed`, with what it holds now, `deleted` or `unreadable`), or found no change to undo, as
+ * (`changed`, with what it holds now and, for an option, its label; `deleted` or `unreadable`), or found no change to undo, as
  * when its message is gone or the chat is a copy. A refusal, such as a failed validation, throws.
  */
 export type UndoChangeOutcome =
   | { status: 'undone' }
-  | { status: 'conflict'; reason: 'changed'; current: unknown }
+  | { status: 'conflict'; reason: 'changed'; current: unknown; currentLabel?: string }
   | { status: 'conflict'; reason: 'deleted' | 'unreadable' }
   | { status: 'unavailable' };
 

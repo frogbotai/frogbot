@@ -6,11 +6,20 @@ import { chatRequest } from './request.js';
 const UNAVAILABLE = new Set(['chat.undo-unavailable', 'chat.undo-forged']);
 
 function conflictOf(data: unknown): UndoChangeOutcome {
-  const { reason, current } = (data ?? {}) as { reason?: unknown; current?: unknown };
+  const { reason, current, currentLabel } = (data ?? {}) as {
+    reason?: unknown;
+    current?: unknown;
+    currentLabel?: unknown;
+  };
 
   if (reason === 'deleted' || reason === 'unreadable') return { status: 'conflict', reason };
 
-  return { status: 'conflict', reason: 'changed', current };
+  return {
+    status: 'conflict',
+    reason: 'changed',
+    current,
+    ...(typeof currentLabel === 'string' ? { currentLabel } : {}),
+  };
 }
 
 /** `POST /frogbot/chat/undo`, with its conflict and "no longer available" answers as outcomes. */
