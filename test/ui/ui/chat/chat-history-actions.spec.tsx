@@ -13,10 +13,11 @@ function actions(title: string) {
   );
 }
 
-const adapter = createRestChatAdapter({
-  chatsSlug: 'chats',
-  fetch: vi.fn<typeof globalThis.fetch>(() => Promise.reject(new Error('offline'))),
-});
+const request = vi.fn<typeof globalThis.fetch>(() =>
+  Promise.resolve(new Response(JSON.stringify({ suggestion: 'Night frogs' }))),
+);
+
+const adapter = createRestChatAdapter({ chatsSlug: 'chats', fetch: request });
 
 async function openRename() {
   const user = userEvent.setup();
@@ -71,11 +72,31 @@ it('keeps a typed title when the chat gets a new title meanwhile', async () => {
   expect(input.value).toBe('Bridge plan');
 });
 
-it('follows a new title until something is typed', async () => {
+it('leaves a title that arrived meanwhile alone when nothing was typed', async () => {
   const { rerender } = render(actions('Untitled'));
-  const { input } = await openRename();
+  const { user } = await openRename();
 
+  request.mockClear();
   rerender(actions('Generated title'));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
 
-  expect(input.value).toBe('Generated title');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  expect(request).not.toHaveBeenCalled();
+});
+
+it('saves what the field shows, also when no change event reached React', async () => {
+  render(actions('Generated title'));
+
+  const { input, user } = await openRename();
+
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Plan B');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() =>
+    expect(request).toHaveBeenLastCalledWith(
+      '/api/chats/chat-1',
+      expect.objectContaining({ body: JSON.stringify({ title: 'Plan B' }), method: 'PATCH' }),
+    ),
+  );
 });

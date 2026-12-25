@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '../components/button.js';
 import {
@@ -46,10 +46,11 @@ function RenameChatForm({
   onRenamed,
   title,
 }: Omit<RenameChatDialogProps, 'onOpenChange' | 'open'> & { onClose: () => void }) {
-  const [typed, setTyped] = useState<string>();
+  const input = useRef<HTMLInputElement>(null);
+  const [opened] = useState(title);
+  const [blank, setBlank] = useState(false);
   const [suggestion, setSuggestion] = useState<string>();
   const [saving, setSaving] = useState(false);
-  const value = typed ?? title;
 
   useEffect(() => {
     let current = true;
@@ -67,8 +68,9 @@ function RenameChatForm({
   }, [adapter, chatId]);
 
   const save = async () => {
-    const next = value.trim();
+    const next = input.current?.value.trim();
     if (!next || !adapter.renameChat) return;
+    if (next === opened) return onClose();
     setSaving(true);
     try {
       await adapter.renameChat(chatId, next);
@@ -83,9 +85,10 @@ function RenameChatForm({
   return (
     <>
       <Input
+        ref={input}
         aria-label="Chat title"
-        value={value}
-        onChange={(event) => setTyped(event.target.value)}
+        defaultValue={opened}
+        onChange={(event) => setBlank(!event.target.value.trim())}
         onKeyDown={(event) => {
           if (event.key === 'Enter') void save();
         }}
@@ -93,7 +96,10 @@ function RenameChatForm({
       {suggestion && (
         <button
           className="fb-rename-chat-dialog__suggestion fb-slide-up-1"
-          onClick={() => setTyped(suggestion)}
+          onClick={() => {
+            if (input.current) input.current.value = suggestion;
+            setBlank(false);
+          }}
           type="button"
         >
           <MagicWandIcon />
@@ -104,10 +110,7 @@ function RenameChatForm({
         <Button disabled={saving} onClick={onClose} variant="outline">
           Cancel
         </Button>
-        <Button
-          disabled={saving || !value.trim() || !adapter.renameChat}
-          onClick={() => void save()}
-        >
+        <Button disabled={saving || blank || !adapter.renameChat} onClick={() => void save()}>
           Save
         </Button>
       </DialogFooter>
