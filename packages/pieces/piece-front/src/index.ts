@@ -21,7 +21,7 @@ import {
   sendReply,
 } from './actions.js';
 import { createFrontClient } from './client.js';
-import { frontAuth, frontOptions } from './config.js';
+import { frontAuth } from './config.js';
 import {
   commentCreated,
   conversationStatusChanged,
@@ -31,38 +31,6 @@ import {
 } from './triggers.js';
 import { updateAccount, updateContact, updateConversation, updateLink } from './updates.js';
 
-export const frontActions = [
-  'addComment',
-  'addContactHandle',
-  'addConversationLinks',
-  'addConversationTags',
-  'assignConversation',
-  'createAccount',
-  'createContact',
-  'createDraft',
-  'createDraftReply',
-  'createLink',
-  'listAccounts',
-  'searchContacts',
-  'searchConversations',
-  'removeContactHandle',
-  'removeConversationLinks',
-  'removeConversationTags',
-  'sendMessage',
-  'sendReply',
-  'updateAccount',
-  'updateContact',
-  'updateConversation',
-  'updateLink',
-] as const;
-export const frontTriggers = [
-  'commentCreated',
-  'inboundMessageCreated',
-  'outboundMessageCreated',
-  'conversationTagAdded',
-  'conversationStatusChanged',
-] as const;
-
 export const createFront = definePiece({
   slug: 'front',
   label: 'Front',
@@ -71,7 +39,6 @@ export const createFront = definePiece({
     group: 'Customer Support',
   },
   auth: frontAuth,
-  options: frontOptions,
   client: createFrontClient,
   actions: [
     addComment,

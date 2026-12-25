@@ -1,41 +1,34 @@
-import type { FrogBotRequest } from 'frogbot';
-
 import type { MicrosoftTeamsClient } from './client.js';
-import { signal } from './client.js';
 import { channel, chat, member } from './schemas.js';
 
-type Args = { client: MicrosoftTeamsClient; input: Record<string, unknown>; req: FrogBotRequest };
+type Args = {
+  client: MicrosoftTeamsClient;
+  input: Record<string, unknown>;
+  signal?: AbortSignal;
+};
 
-export async function teams({ client, req }: Args) {
-  const items = await client.list('/v1.0/me/joinedTeams', channel, { signal: signal(req) });
-
-  return items.map((item) => ({ label: item.displayName, value: item.id }));
-}
-
-export async function channels({ client, input, req }: Args) {
-  if (!('teamId' in input) || typeof input.teamId !== 'string') return [];
-
-  const items = await client.list(
-    `/v1.0/teams/${encodeURIComponent(input.teamId)}/channels`,
-    channel,
-    {
-      signal: signal(req),
-    },
-  );
+export async function teams({ client, signal }: Args) {
+  const items = await client.list('/me/joinedTeams', channel, { signal });
 
   return items.map((item) => ({ label: item.displayName, value: item.id }));
 }
 
-export async function members({ client, input, req }: Args) {
+export async function channels({ client, input, signal }: Args) {
   if (!('teamId' in input) || typeof input.teamId !== 'string') return [];
 
-  const items = await client.list(
-    `/v1.0/teams/${encodeURIComponent(input.teamId)}/members`,
-    member,
-    {
-      signal: signal(req),
-    },
-  );
+  const items = await client.list(`/teams/${encodeURIComponent(input.teamId)}/channels`, channel, {
+    signal,
+  });
+
+  return items.map((item) => ({ label: item.displayName, value: item.id }));
+}
+
+export async function members({ client, input, signal }: Args) {
+  if (!('teamId' in input) || typeof input.teamId !== 'string') return [];
+
+  const items = await client.list(`/teams/${encodeURIComponent(input.teamId)}/members`, member, {
+    signal,
+  });
 
   return items.map((item) => ({
     label: item.displayName ?? item.email ?? item.id,
@@ -43,10 +36,10 @@ export async function members({ client, input, req }: Args) {
   }));
 }
 
-export async function chats({ client, req }: Args) {
-  const items = await client.list('/v1.0/chats', chat, {
+export async function chats({ client, signal }: Args) {
+  const items = await client.list('/chats', chat, {
     query: { $expand: 'members', $top: 50 },
-    signal: signal(req),
+    signal,
   });
 
   return items.map((item) => ({

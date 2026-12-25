@@ -3,7 +3,7 @@ import type { ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai'
 import type { FrogBotRequest } from '../types/request.js';
 import { unavailableMarker } from './attachmentParts.js';
 import { parsePointer } from './pointer.js';
-import { readRunFile } from './runFile.js';
+import { readRunFile } from './readPointer.js';
 
 type ContentItem = Extract<ToolResultPart['output'], { type: 'content' }>['value'][number];
 

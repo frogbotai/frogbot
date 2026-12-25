@@ -1,37 +1,30 @@
+import { attioAuth } from './config.js';
+
 export type AttioRequest = {
   body?: unknown;
-  headers?: Record<string, string>;
   method?: string;
   path: string;
   query?: Record<string, unknown>;
-  redirect?: RequestRedirect;
   signal?: AbortSignal;
 };
-
-export type AttioResponse = unknown;
 
 export function createAttioClient({ auth }: { auth: unknown }) {
   const { accessToken } = attioAuth.parse(auth);
 
   return {
-    async request<T = AttioResponse>({
+    async request<T = unknown>({
       body,
-      headers,
       method = 'GET',
       path,
       query,
-      redirect,
       signal,
     }: AttioRequest): Promise<T> {
       if (!path.startsWith('/') || path.split('/').includes('..')) {
         throw new Error('Attio request path must be an API-relative path without parent segments.');
       }
 
-      const url = new URL(`https://api.attio.com/v2${path.startsWith('/') ? path : `/${path}`}`);
-
-      const requestHeaders = new Headers(headers);
-
-      requestHeaders.set('Authorization', `Bearer ${accessToken}`);
+      const url = new URL(`https://api.attio.com/v2${path}`);
+      const requestHeaders = new Headers({ Authorization: `Bearer ${accessToken}` });
 
       if (body !== undefined) requestHeaders.set('Content-Type', 'application/json');
 
@@ -43,15 +36,8 @@ export function createAttioClient({ auth }: { auth: unknown }) {
         method,
         headers: requestHeaders,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        redirect,
         signal,
       });
-
-      if (redirect === 'manual' && response.status >= 300 && response.status < 400) {
-        throw new Error(
-          `Attio API redirected (${response.status}) to ${response.headers.get('location')}.`,
-        );
-      }
 
       const result = await response.json().catch(() => null);
 
@@ -73,5 +59,3 @@ export function createAttioClient({ auth }: { auth: unknown }) {
 }
 
 export type AttioClient = ReturnType<typeof createAttioClient>;
-
-import { attioAuth } from './config.js';

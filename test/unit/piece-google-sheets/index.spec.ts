@@ -14,22 +14,17 @@ vi.mock(
   () => import('../../../packages/pieces/piece-google/src/index.js'),
 );
 
-import { sanitize } from '../../../packages/frogbot/src/config/sanitize.js';
 import { oauthScopes } from '../../../packages/frogbot/src/connections/oauth/scopes.js';
 import { runKVLock } from '../../../packages/frogbot/src/kv/lock.js';
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
-import {
-  createGoogleSheets,
-  googleSheetsActions,
-  googleSheetsScopes,
-} from '../../../packages/pieces/piece-google-sheets/src/index.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import {
   columnIndex,
   columnLabel,
-} from '../../../packages/pieces/piece-google-sheets/src/shared.js';
+} from '../../../packages/pieces/piece-google-sheets/src/columns.js';
+import {
+  createGoogleSheets,
+  googleSheetsScopes,
+} from '../../../packages/pieces/piece-google-sheets/src/index.js';
 
 const auth = { accessToken: 'access-test', refreshToken: 'refresh-test' };
 const selection = { spreadsheetId: 'book', sheetId: 0 };
@@ -93,23 +88,26 @@ async function fixture({
   });
 
   const create = vi.fn().mockResolvedValue({ id: 'saved', url: '/files/export.csv' });
-  const key = {};
-  const instances: object[] = [piece];
+  const accountKeys = { own: {}, linked: {} };
+  const controller = new AbortController();
   const req = {
     url: 'https://app.test/api',
     headers: new Headers({ authorization: 'Bearer app', cookie: 'session=app' }),
-    signal: new AbortController().signal,
+    signal: controller.signal,
     user,
     frogbot: {
       kv,
       findByID,
       create,
       config: {
-        pieces: { instances },
         files: { slug: 'files' },
         _internal: { payloadConfig: Promise.resolve({ serverURL: 'https://app.test' }) },
       },
-      connections: { resolvePieceCredential: vi.fn().mockResolvedValue({ auth, key }) },
+      connections: {
+        resolvePieceCredential: vi.fn(({ connection }: { connection?: number }) =>
+          Promise.resolve({ auth, key: connection === 2 ? accountKeys.linked : accountKeys.own }),
+        ),
+      },
     },
   } as unknown as FrogBotRequest;
 
@@ -269,7 +267,7 @@ async function fixture({
     rows,
     findByID,
     create,
-    instances,
+    controller,
   };
 }
 
@@ -286,13 +284,9 @@ afterEach(() => {
 });
 
 describe('native Google Sheets', () => {
-  it('exposes all 27 native actions, no triggers, shared Google OAuth, and secret auth', async () => {
+  it('exposes no triggers, shared Google OAuth, and secret auth', async () => {
     const { piece, client } = await fixture();
 
-    expect(pieceInstanceTools(piece)?.map(({ slug }) => slug)).toEqual(
-      googleSheetsActions.map((slug) => `google-sheets_${slug}`),
-    );
-    expect(googleSheetsActions).toHaveLength(27);
     expect(piece.triggers).toEqual({});
 
     const definition = pieceFactoryDefinition(createGoogleSheets);
@@ -310,7 +304,7 @@ describe('native Google Sheets', () => {
     });
     expect(
       definition.oauth?.toAuth?.({ tokens: { access_token: 'a', refresh_token: 'r' } }),
-    ).toEqual({ accessToken: 'a', refreshToken: 'r' });
+    ).toEqual({ accessToken: 'a' });
     expect(client.auth.credentials).toEqual({ access_token: 'access-test' });
     expect(() => createGoogleSheets({ auth: { accessToken: '' } })).toThrow();
   });
@@ -480,7 +474,7 @@ describe('native Google Sheets', () => {
   });
 
   it('appends sparse column values in column order, preserving RAW and 1-based returned rows', async () => {
-    const { piece, req, transport } = await fixture();
+    const { piece, req, transport, controller } = await fixture();
 
     expect(
       await piece.appendRow({
@@ -495,9 +489,13 @@ describe('native Google Sheets', () => {
     expect(call.params.valueInputOption).toBe('RAW');
     expect(decodeURIComponent(String(call.url))).toContain("'Owner''s sheet'!A:A");
     expect(call.headers.get('authorization')).toBe('Bearer access-test');
-    expect(call.signal).toBe(req.signal);
     expect(call.redirect).toBe('error');
     expect(call.retry).toBe(false);
+    expect(call.signal.aborted).toBe(false);
+
+    controller.abort(new Error('cancelled'));
+
+    expect(call.signal.reason).toBe(controller.signal.reason);
   });
 
   it('inserts beneath headers or at row one without a truthiness bug for sheet ID zero', async () => {
@@ -672,7 +670,7 @@ describe('native Google Sheets', () => {
     expect(calls(transport, ':append')).toHaveLength(0);
   });
 
-  it('distinguishes omitted duplicate keys from explicit blanks and requires CSV headers', async () => {
+  it('adds rows with a blank duplicate key and requires CSV headers', async () => {
     const { piece, req, transport, rows } = await fixture();
     const result = await piece.appendRows({
       req,
@@ -691,8 +689,12 @@ describe('native Google Sheets', () => {
       },
     });
 
-    expect(result.insertedRows).toBe(2);
-    expect(calls(transport, ':append')[0].data.values).toEqual([['missing key'], ['null key', '']]);
+    expect(result.insertedRows).toBe(3);
+    expect(calls(transport, ':append')[0].data.values).toEqual([
+      ['missing key'],
+      ['blank key', ''],
+      ['null key', ''],
+    ]);
 
     rows[0] = [];
 
@@ -702,6 +704,24 @@ describe('native Google Sheets', () => {
         input: { ...selection, data: { format: 'csv', text: 'Name\nnew' } },
       }),
     ).rejects.toThrow('header row');
+  });
+
+  it('adds CSV rows with a blank key even when the worksheet has a blank cell in that column', async () => {
+    const { piece, req, transport } = await fixture();
+    const result = await piece.appendRows({
+      req,
+      input: {
+        ...selection,
+        duplicateColumn: 'A',
+        data: { format: 'csv', text: 'Name,Count\n,7\nBob,8\nNew,9\n' },
+      },
+    });
+
+    expect(result.insertedRows).toBe(2);
+    expect(calls(transport, ':append')[0].data.values).toEqual([
+      ['', '7', ''],
+      ['New', '9', ''],
+    ]);
   });
 
   it('deletes individual, contiguous, and noncontiguous rows without index shifting', async () => {
@@ -744,7 +764,7 @@ describe('native Google Sheets', () => {
   });
 
   it('finds exact or substring matches and preserves physical rows, zero, false, and missing header fallback', async () => {
-    const { piece, req } = await fixture();
+    const { piece, req, transport } = await fixture();
 
     expect(
       await piece.findRows({
@@ -755,6 +775,7 @@ describe('native Google Sheets', () => {
       { row: 2, values: { Name: 'Alice', Count: '0', C: 'false' } },
       { row: 4, values: { Name: 'alice smith', Count: '2', C: '' } },
     ]);
+    expect(transport).toHaveBeenCalledTimes(3);
     expect(
       await piece.findRows({
         req,
@@ -1043,7 +1064,13 @@ describe('native Google Sheets', () => {
     expect(new URL(String(transport.mock.calls[0][0].url)).searchParams.get('gid')).toBe('0');
     expect(await piece.exportWorksheet({ req, input: { ...selection, format: 'tsv' } })).toEqual({
       format: 'tsv',
-      file: { id: 'saved', filename: 'exported_sheet.tsv', url: '/files/export.csv' },
+      file: {
+        id: 'saved',
+        filename: 'exported_sheet.tsv',
+        mimeType: 'text/tab-separated-values',
+        size: 30,
+        url: '/files/export.csv',
+      },
     });
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1174,7 +1201,7 @@ describe('native Google Sheets', () => {
       }),
     ).toMatchObject({
       status: 200,
-      body: { id: 'saved', name: 'download.csv', mimeType: 'text/csv' },
+      body: { id: 'saved', filename: 'download.csv', mimeType: 'text/csv' },
     });
     expect((fetch.mock.calls[0]?.[1]?.body as FormData).get('text')).toBe('value');
     expect(create).toHaveBeenCalledWith(
@@ -1273,7 +1300,6 @@ describe('persistent row cursors', () => {
     expect([...state.values()]).toEqual([4]);
 
     const restarted = createGoogleSheets({ auth });
-    req.frogbot.config.pieces.instances = [restarted];
     const nextClient = await restarted.client({ req });
 
     expect(nextClient).not.toBe(client);
@@ -1293,6 +1319,15 @@ describe('persistent row cursors', () => {
       expect.stringMatching(/^pieces:google-sheets:cursor:[a-f0-9]{64}:lock$/),
       30000,
     );
+  });
+
+  it('reads the next rows through a chosen linked account', async () => {
+    const { piece, req, transport } = await fixture();
+    useTransport(await piece.client({ req, connection: 2 }), transport);
+
+    expect(
+      await piece.getNextRows({ req, connection: 2, input: { ...selection, startRow: 2 } }),
+    ).toEqual([{ row: 2, values: { A: 'Alice', B: '0', C: 'false' } }]);
   });
 
   it('isolates owner collection/id, instance, spreadsheet, worksheet, and memory keys', async () => {
@@ -1449,31 +1484,14 @@ describe('persistent row cursors', () => {
     expect(kv.releaseLock).toHaveBeenCalled();
   });
 
-  it('advances the cursor for an instance used only through selected agent actions', async () => {
-    const { piece, req, state, rows, instances } = await fixture();
+  it('advances the cursor for an instance that is only used from code', async () => {
+    const { piece, req, state, rows } = await fixture();
     rows.splice(0, rows.length, ['Name'], ['first'], ['second']);
-    const config = sanitize({
-      secret: 'secret',
-      db: {} as never,
-      collections: [],
-      ai: { providers: { openai: { apiKey: 'sk-test' } } },
-      agents: [
-        {
-          slug: 'importer',
-          model: 'openai/gpt-5.4-mini',
-          instructions: 'Import rows',
-          tools: [piece.getNextRows, piece.getRows],
-        },
-      ],
-    });
-
-    instances.splice(0, instances.length, ...config.pieces.instances);
     const input = { ...selection, startRow: 2, batchSize: 1 };
 
     const first = await piece.getNextRows({ req, input });
     const second = await piece.getNextRows({ req, input });
 
-    expect(config.pieces.instances).toEqual([piece]);
     expect([first, second]).toEqual([
       [{ row: 2, values: { A: 'first' } }],
       [{ row: 3, values: { A: 'second' } }],
@@ -1481,49 +1499,17 @@ describe('persistent row cursors', () => {
     expect([...state.values()]).toEqual([4]);
   });
 
-  it('keeps a separate cursor for each Sheets instance on the list', async () => {
-    const { piece, req, state, transport, instances } = await fixture();
+  it('keeps a separate cursor for each Sheets instance', async () => {
+    const { piece, req, state, transport } = await fixture();
     const other = createGoogleSheets({ auth, slug: 'sheets-other' });
     const otherClient = await other.client({ req });
     useTransport(otherClient, transport);
-    const config = sanitize({
-      secret: 'secret',
-      db: {} as never,
-      collections: [],
-      ai: { providers: { openai: { apiKey: 'sk-test' } } },
-      agents: [
-        {
-          slug: 'importer',
-          model: 'openai/gpt-5.4-mini',
-          instructions: 'Import rows',
-          tools: [piece.getNextRows],
-        },
-        {
-          slug: 'auditor',
-          model: 'openai/gpt-5.4-mini',
-          instructions: 'Audit rows',
-          tools: [other.getNextRows],
-        },
-      ],
-    });
-
-    instances.splice(0, instances.length, ...config.pieces.instances);
     const input = { ...selection, startRow: 2, batchSize: 1 };
 
     await piece.getNextRows({ req, input });
     await piece.getNextRows({ req, input });
     await other.getNextRows({ req, input });
 
-    expect(config.pieces.instances).toEqual([piece, other]);
     expect([...state.values()]).toEqual([4, 3]);
-  });
-
-  it('rejects a persistent cursor for an instance used nowhere in config', async () => {
-    const { piece, req } = await fixture();
-    req.frogbot.config.pieces.instances = [];
-
-    await expect(piece.getNextRows({ req, input: selection })).rejects.toThrow(
-      "Use this Google Sheets instance in an agent's tools or triggers, or in `connections`, before using a persistent cursor.",
-    );
   });
 });

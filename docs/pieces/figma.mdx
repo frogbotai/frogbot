@@ -38,7 +38,6 @@ export const connections: ConnectionEntry[] = [{ piece: figma, oauth: true }]
 | --- | --- | --- | --- |
 | `slug` | `string` | `'figma'` | Instance slug. It prefixes tool slugs, such as `figma_findFrame`. |
 | `auth.accessToken` | `string` | — | A personal access token, sent as `X-Figma-Token`. |
-| `auth.refreshToken` | `string` | — | Set by sign-in; FrogBot renews the token with it. |
 | `auth.tokenType` | `'personal' \| 'oauth'` | `'personal'` | How the token is sent: `'oauth'` as `Authorization: Bearer`. Sign-in sets it. |
 | `oauth` | `OAuthApp` | — | Your [Figma OAuth app](#create-a-figma-oauth-app)'s client ID and secret. Enables `oauth: true` connection entries. |
 | `scopes` | Figma scope names, or `({ defaultScopes }) => names` | `file_content:read` | Scopes for sign-in. Add one only for [`customApiCall`](#actions) requests that need it. See [Choose OAuth scopes](/connections/overview#choose-oauth-scopes). |
@@ -105,3 +104,7 @@ The account's monthly limit is used up: a 429 with a `Retry-After` of a day or m
 ### Download failed
 
 An image couldn't be saved: Figma's link wasn't plain `https`, it redirected, the download failed or stopped partway, or the file was larger than 50 MB. Export a smaller node or a lower `scale`.
+
+### Failed
+
+Figma answered with a status this page has no heading for. The message gives the status and what Figma said. Try again; if it keeps failing, check [Figma's status page](https://status.figma.com).

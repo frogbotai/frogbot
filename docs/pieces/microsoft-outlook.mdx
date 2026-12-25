@@ -46,7 +46,6 @@ export const salesMailbox = createMicrosoftOutlook({
 | --- | --- | --- | --- |
 | `slug` | `string` | `'microsoft-outlook'` | Instance slug. It prefixes tool slugs, such as `microsoft-outlook_sendEmail`. |
 | `auth.accessToken` | `string` | — | A delegated Graph access token. A user OAuth connection supplies one; calls go to `/me`. |
-| `auth.refreshToken` | `string` | — | Stored with OAuth connections, which FrogBot refreshes. |
 | `auth.clientId` | `string` | — | With `clientSecret` and `mailbox`, reads one mailbox with app-only access. |
 | `auth.clientSecret` | `string` | — | A client secret for that Entra app. |
 | `auth.mailbox` | `string` | — | The mailbox app-only access reads; calls go to `/users/<mailbox>`. |

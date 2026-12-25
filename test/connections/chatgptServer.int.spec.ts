@@ -3,13 +3,14 @@ import { connect } from 'node:net';
 import { networkInterfaces } from 'node:os';
 
 import { createOpenAI as createOpenAIProvider } from '@ai-sdk/openai';
-import { createChatGPTMiddleware, createOpenAI } from '@frogbotai/piece-openai';
+import { createOpenAI } from '@frogbotai/piece-openai';
 import { generateText, Output, wrapLanguageModel } from 'ai';
 import { createGatewayHandler, type FrogBotRequest } from 'frogbot';
 import { getFrogBotPayload } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { createChatGPTMiddleware } from '../../packages/pieces/piece-openai/src/chatgpt/middleware.js';
 import { completedEvent, failedEvent, textEvents } from '../__helpers/shared/openaiResponses.js';
 import { AGENT_SLUG, bootLinked, lookup } from './aiCredentials.js';
 import { type FakeOpenAI, json, say, sse, startFakeOpenAI } from './fakeOpenAI.js';

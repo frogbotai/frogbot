@@ -16,15 +16,7 @@ export const issueFieldsInput = {
   }),
 };
 
-type IssueFieldsInput = {
-  summary?: string;
-  description?: z.output<typeof richText>;
-  assignee?: string;
-  priority?: string;
-  parentKey?: string;
-  labels?: string[];
-  fields?: Record<string, unknown>;
-};
+type IssueFieldsInput = z.output<z.ZodObject<typeof issueFieldsInput>>;
 
 export function issueFields(input: IssueFieldsInput) {
   return {
