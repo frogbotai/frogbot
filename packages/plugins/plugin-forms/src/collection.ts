@@ -264,6 +264,7 @@ export function createFormsCollection({
         ...(overrides.hooks?.beforeValidate ?? []),
       ],
       beforeDelete: [
+        ...(overrides.hooks?.beforeDelete ?? []),
         async ({ id, req }) => {
           await req.frogbot.delete({
             collection: FORM_LINKS_SLUG,
@@ -281,7 +282,6 @@ export function createFormsCollection({
             });
           }
         },
-        ...(overrides.hooks?.beforeDelete ?? []),
       ],
       afterDelete: [
         async ({ doc, req }) => {

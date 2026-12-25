@@ -1,5 +1,5 @@
 import type { AccessArgs, CollectionConfig, FrogBotConfig, FrogBotRequest } from 'frogbot';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   createFormLinkContext,
@@ -177,6 +177,32 @@ describe('formsPlugin', () => {
     expect(await links?.access?.create?.(args(request({}, { id: 1 })))).toBe(false);
     expect(await links?.access?.read?.(args(request({}, { id: 1 })))).toBe(false);
     expect(links?.fields.at(-1)).toEqual({ name: 'note', type: 'text' });
+  });
+
+  it("keeps a form's links when an override refuses to delete the form", async () => {
+    const result = await formsPlugin({
+      collections: ['leads'],
+      formOverrides: {
+        hooks: {
+          beforeDelete: [
+            () => {
+              throw new Error('Forms with answers stay.');
+            },
+          ],
+        },
+      },
+    })(config([leads]));
+
+    const forms = result.collections.find(({ slug }) => slug === 'forms');
+    const remove = vi.fn();
+    const deleting = async () => {
+      for (const hook of forms?.hooks?.beforeDelete ?? []) {
+        await hook({ id: 1, req: { frogbot: { delete: remove } } } as never);
+      }
+    };
+
+    await expect(deleting()).rejects.toThrow('Forms with answers stay.');
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('fails for unknown or missing collections and a taken forms slug', () => {
