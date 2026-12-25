@@ -201,6 +201,8 @@ const result = await frogbot.db.drizzle
   )
 ```
 
+Table and column helpers, such as `sqliteTable` and `index`, come from `@frogbotai/db-sqlite/drizzle/sqlite-core`. The file that `frogbot.db.generateSchema()` writes imports them from there.
+
 ## Tables and relations
 
 In addition to exposing Drizzle directly, all of the tables and Drizzle relations are exposed for you via the `frogbot.db` property as well.

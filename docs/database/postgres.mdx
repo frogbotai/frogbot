@@ -207,6 +207,8 @@ const result = await frogbot.db.drizzle
   )
 ```
 
+Table and column helpers, such as `pgTable` and `index`, come from `@frogbotai/db-postgres/drizzle/pg-core`. The file that `frogbot.db.generateSchema()` writes imports them from there.
+
 ## Tables, relations, and enums
 
 In addition to exposing Drizzle directly, all of the tables, Drizzle relations, and enum configs are exposed for you via the `frogbot.db` property as well.

@@ -20,7 +20,7 @@ export { checkLockfile, findAppRoot } from '../bin/deploy/appRoot.js';
 export { DeployError } from '../bin/deploy/error.js';
 export type { RunDeployOptions } from '../bin/deploy/run.js';
 export { runDeploy } from '../bin/deploy/run.js';
-export { formatCliError } from '../bin/formatCliError.js';
+export { cliErrorMessage, formatCliError } from '../bin/formatCliError.js';
 export { loadEnv } from '../bin/loadEnv.js';
 export { publishesChanges } from '../changes/hooks.js';
 export { PERSON_CHATS } from '../chat/collections/chats.js';
@@ -33,8 +33,10 @@ export { getPayloadConfig } from '../config/getPayloadConfig.js';
 export { ConfigIssueError } from '../config/issue.js';
 export { loadConfig } from '../config/load.js';
 export { findConfigFile } from '../config/resolveConfigPath.js';
-export type { ComponentPathMap } from '../config/rewriteComponentPaths.js';
-export { mapComponentPaths, rewritePayloadComponent } from '../config/rewriteComponentPaths.js';
+export {
+  renamePluginComponents,
+  rewritePayloadComponent,
+} from '../config/rewriteComponentPaths.js';
 export type { UpdateColumnsProps } from '../database/compareAndSet.js';
 export { updateColumns } from '../database/compareAndSet.js';
 export type { PostgresAdapter, SQLiteAdapter } from '../database/guards.js';
@@ -43,7 +45,7 @@ export {
   assertPostgresAdapter,
   assertSQLiteAdapter,
 } from '../database/guards.js';
-export { installMigrateRefresh } from '../database/migrateRefresh.js';
+export { installSQLAdapter } from '../database/installSQLAdapter.js';
 export { wrapFieldRequestFunctions } from '../fields/config/wrapRequestFunctions.js';
 export { convertRowIDs, installRowIDConversion } from '../migrations/rowIDs.js';
 export { pieceInstanceDefinition } from '../pieces/definePiece.js';
@@ -58,12 +60,7 @@ export {
   toPayloadFields,
   wrapPayloadPlugin,
 } from '../seams/config.js';
-export {
-  hasFrogBot,
-  migrationPayloadRequest,
-  toFrogBotRequest,
-  toPayloadRequest,
-} from '../seams/request.js';
+export { migrationPayloadRequest, toPayloadRequest } from '../seams/request.js';
 export { embedFromText, getEmbedFromOptions } from '../search/embedFrom.js';
 export { canUseTool } from '../tools/access.js';
 export { NOT_APPROVABLE, resolveToolApproval, toApprovalStatus } from '../tools/approval.js';

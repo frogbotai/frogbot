@@ -6,8 +6,7 @@ import {
 } from '@payloadcms/db-d1-sqlite';
 import type { MigrationArgs } from 'frogbot';
 import { sqliteAggregateAdapter } from 'frogbot/aggregate';
-import { installMigrateRefresh } from 'frogbot/internal';
-import { installSQLJobOperations } from 'frogbot/jobs';
+import { installSQLAdapter } from 'frogbot/internal';
 import { sqliteD1SearchAdapter } from 'frogbot/search';
 
 export type { SQLiteAdapter, SQLiteAdapterArgs } from '@payloadcms/db-d1-sqlite';
@@ -30,11 +29,7 @@ export function sqliteD1Adapter(args: SQLiteAdapterArgs) {
     init(initArgs: Parameters<typeof adapter.init>[0]) {
       const database = adapter.init(initArgs);
 
-      database.packageName = '@frogbotai/db-d1-sqlite';
-
-      installSQLJobOperations({ adapter: database, dialect: 'sqlite' });
-
-      installMigrateRefresh(database);
+      installSQLAdapter({ adapter: database, packageName: '@frogbotai/db-d1-sqlite' });
 
       return database;
     },

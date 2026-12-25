@@ -1,4 +1,3 @@
-export { installSQLJobOperations } from '../jobs/drizzle.js';
 export type { JobInsertDatabase, JobInsertOperations } from '../jobs/insert.js';
 export { jobInsertOperations } from '../jobs/insert.js';
 export type { JobLogDatabase, JobLogOperations } from '../jobs/log.js';
