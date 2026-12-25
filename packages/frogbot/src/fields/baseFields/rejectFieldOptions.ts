@@ -1,7 +1,7 @@
 export type RejectFieldOptionsArgs = {
   factory: string;
   field: { name: string };
-  keys: string[];
+  keys: readonly string[];
 };
 
 function readOption(field: object, key: string): unknown {
