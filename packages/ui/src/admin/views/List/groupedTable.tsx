@@ -16,7 +16,7 @@ import { setPath } from '../cells.js';
 import type { DeleteAccess } from '../deleteAccess.js';
 import { canCreateField } from '../fieldPermissions.js';
 import { buildGroupWhere } from '../groups/keys.js';
-import { type CountedGroup, getGroupLimit, layoutGroups } from '../groups/layout.js';
+import { getGroupLimit, layoutGroups } from '../groups/layout.js';
 import {
   hasFixedGroups,
   resolveGroupField,
@@ -184,144 +184,71 @@ export async function renderGroupedTable({
     }),
   );
 
-  const docs: Row[] = [];
-  const Table = counted
-    .filter(({ group }) => group.keepEmpty || group.count > 0)
-    .map(({ data, group, isCollapsed }) => {
-      if (data) docs.push(...(data.docs as Row[]));
+  const shown = counted.filter(({ group }) => group.keepEmpty || group.count > 0);
 
-      const groupCanCreate = group.value === null ? canCreate : canPrefill;
+  const renderGroup = ({ data, group, isCollapsed }: (typeof counted)[number]) => {
+    const canAdd = group.value === null ? canCreate : canPrefill;
+    const prefill = toPrefill(path, group.value, hasMany);
+    const tableId = `payload-table-${collectionSlug}-${encodeURIComponent(group.key)}`;
+    const table = data
+      ? findTable(
+          renderTable({
+            clientCollectionConfig,
+            collectionConfig,
+            columns,
+            data,
+            enableRowSelections,
+            fieldPermissions,
+            groupByFieldPath: path,
+            groupByValue: group.key,
+            heading: group.label,
+            i18n: req.i18n,
+            key: `table-${group.key}`,
+            orderableFieldName: '',
+            payload: req.payload,
+            query: { groupBy },
+            req,
+            useAsTitle: collectionConfig.admin.useAsTitle,
+            viewType,
+          }).Table,
+        )
+      : undefined;
 
-      return renderGroup({
-        access,
-        canCreate: groupCanCreate,
-        clientCollectionConfig,
-        collapsed: isCollapsed,
-        collectionConfig,
-        columns,
-        data,
-        enableRowSelections,
-        fieldPermissions,
-        group,
-        groupBy,
-        hasMany,
-        inlineAdd: groupCanCreate ? inlineAdd : undefined,
-        path,
-        step: limit,
-        navigationLabel,
-        preferenceKey,
-        req,
-        searching,
-        viewType,
-      });
-    });
+    return (
+      <GroupSection
+        access={access}
+        canCreate={canAdd}
+        inlineAdd={canAdd ? inlineAdd?.(prefill) : undefined}
+        collapsed={isCollapsed}
+        collectionSlug={collectionSlug}
+        color={group.color}
+        count={group.count}
+        data={data}
+        groupKey={group.key}
+        key={searching ? `${group.key}:search` : group.key}
+        label={group.label}
+        prefill={prefill}
+        preferenceKey={preferenceKey}
+        step={limit}
+        tableId={tableId}
+        viewType={viewType}
+        where={JSON.parse(JSON.stringify(buildGroupWhere(undefined, path, group.value)))}
+      >
+        {table
+          ? withRowIds(table, {
+              navigationLabel,
+              title: titleLinks({ collectionConfig, req, viewType }),
+            })
+          : null}
+      </GroupSection>
+    );
+  };
 
   return {
     counts: Object.fromEntries(counted.map(({ group }) => [group.key, group.count])),
-    docs,
+    docs: shown.flatMap(({ data }) => (data?.docs ?? []) as Row[]),
     pagedGroups: !fixed && layout.totalPages > 1,
-    Table,
+    Table: shown.map(renderGroup),
     totalDocs,
   };
-}
-
-function renderGroup({
-  access,
-  canCreate,
-  clientCollectionConfig,
-  collapsed,
-  collectionConfig,
-  columns,
-  data,
-  enableRowSelections,
-  fieldPermissions,
-  group,
-  groupBy,
-  hasMany,
-  inlineAdd,
-  path,
-  navigationLabel,
-  preferenceKey,
-  req,
-  searching,
-  step,
-  viewType,
-}: {
-  access: DeleteAccess;
-  canCreate: boolean;
-  clientCollectionConfig: ClientCollectionConfig;
-  collapsed: boolean;
-  collectionConfig: SanitizedCollectionConfig;
-  columns: ColumnPreference[];
-  data?: PaginatedDocs;
-  enableRowSelections: boolean;
-  fieldPermissions?: SanitizedFieldsPermissions;
-  group: CountedGroup;
-  groupBy: string;
-  hasMany: boolean;
-  inlineAdd?: (group?: Record<string, unknown>) => InlineAddSetup;
-  path: string;
-  navigationLabel?: string;
-  preferenceKey: string;
-  req: PayloadRequest;
-  searching: boolean;
-  step: number;
-  viewType?: ViewTypes;
-}): ReactNode {
-  const collectionSlug = collectionConfig.slug;
-  const tableId = `payload-table-${collectionSlug}-${encodeURIComponent(group.key)}`;
-  const table = data
-    ? findTable(
-        renderTable({
-          clientCollectionConfig,
-          collectionConfig,
-          columns,
-          data,
-          enableRowSelections,
-          fieldPermissions,
-          groupByFieldPath: path,
-          groupByValue: group.key,
-          heading: group.label,
-          i18n: req.i18n,
-          key: `table-${group.key}`,
-          orderableFieldName: '',
-          payload: req.payload,
-          query: { groupBy },
-          req,
-          useAsTitle: collectionConfig.admin.useAsTitle,
-          viewType,
-        }).Table,
-      )
-    : undefined;
-
-  const prefill = toPrefill(path, group.value, hasMany);
-
-  return (
-    <GroupSection
-      access={access}
-      canCreate={canCreate}
-      inlineAdd={inlineAdd?.(prefill)}
-      collapsed={collapsed}
-      collectionSlug={collectionSlug}
-      color={group.color}
-      count={group.count}
-      data={data}
-      groupKey={group.key}
-      key={searching ? `${group.key}:search` : group.key}
-      label={group.label}
-      prefill={prefill}
-      preferenceKey={preferenceKey}
-      step={step}
-      tableId={tableId}
-      viewType={viewType}
-      where={JSON.parse(JSON.stringify(buildGroupWhere(undefined, path, group.value)))}
-    >
-      {table
-        ? withRowIds(table, {
-            navigationLabel,
-            title: titleLinks({ collectionConfig, req, viewType }),
-          })
-        : null}
-    </GroupSection>
-  );
 }
