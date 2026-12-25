@@ -6,7 +6,6 @@ import { getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
 
 import type { ChatDocument } from '../../../chat/adapter.js';
-import type { ArtifactKinds, ArtifactViewProps } from '../../../chat/artifacts/types.js';
 import { messageSummaries } from '../../../chat/messages.js';
 import type { FileViewer, FileViewerProps } from '../../../chat/panel/file-viewers.js';
 import type { ToolRenderer, ToolRendererProps } from '../../../chat/tool-registry.js';
@@ -16,6 +15,7 @@ import type {
   ChatViewSlot,
   ChatViewSlots,
 } from './ChatView.client.js';
+import { resolveArtifactKinds } from './resolveArtifactKinds.js';
 
 const DEFAULT_FAVICON_URL = 'https://www.google.com/s2/favicons?domain={host}&sz=32';
 
@@ -82,16 +82,6 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
     },
   );
 
-  const artifactKinds: ArtifactKinds | undefined =
-    chatComponents?.artifactKinds &&
-    Object.fromEntries(
-      Object.entries(chatComponents.artifactKinds).flatMap(([slug, { Component }]) => {
-        const component = resolveChatComponent<ArtifactViewProps<never>>(Component);
-
-        return component ? [[slug, component]] : [];
-      }),
-    );
-
   const slot = <TProps extends object>(
     component: FrogBotComponent | undefined,
     name: string,
@@ -146,7 +136,7 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
   const chatUser = user as { firstName?: unknown; name?: unknown } | undefined;
 
   return {
-    artifactKinds,
+    artifactKinds: resolveArtifactKinds(payload),
     faviconTemplate: faviconUrl === false ? undefined : (faviconUrl ?? DEFAULT_FAVICON_URL),
     fileViewers,
     icon:
