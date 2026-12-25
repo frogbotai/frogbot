@@ -31,13 +31,19 @@ export function ChatHistoryActions({
   const report = (error: unknown) =>
     onError?.(error instanceof Error ? error : new Error(String(error)));
 
+  const exportChat = async () => {
+    try {
+      await adapter.exportChat?.(chat.id);
+    } catch (error) {
+      report(error);
+    }
+  };
+
   return (
     <>
       <ChatRowActions
         onDelete={deletable ? () => setDeleteOpen(true) : undefined}
-        onExport={
-          adapter.exportChat ? () => void adapter.exportChat?.(chat.id).catch(report) : undefined
-        }
+        onExport={adapter.exportChat ? () => void exportChat() : undefined}
         onRename={adapter.renameChat ? () => setRenameOpen(true) : undefined}
       >
         {children}
