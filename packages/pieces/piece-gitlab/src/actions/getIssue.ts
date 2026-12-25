@@ -15,6 +15,6 @@ export const getIssue = defineAction({
   input: z.object({ project, issueIid }),
   output: issue,
   idempotent: true,
-  run: ({ client, input }) =>
-    client.request(`${projectPath(input.project)}/issues/${input.issueIid}`, issue),
+  run: ({ client, input, signal }) =>
+    client.request(`${projectPath(input.project)}/issues/${input.issueIid}`, issue, { signal }),
 });

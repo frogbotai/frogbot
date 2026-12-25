@@ -43,7 +43,7 @@ function trigger<
     type: 'webhook',
     input,
     output: event,
-    async onEnable({ client, input: values, webhookUrl }) {
+    async onEnable({ client, input: values, signal, webhookUrl }) {
       const secret = randomBytes(32).toString('hex');
       const hook = await client.request(
         `${projectPath(values.project)}/hooks`,
@@ -59,15 +59,17 @@ function trigger<
             pipeline_events: events === 'pipeline_events',
             enable_ssl_verification: true,
           },
+          signal,
         },
       );
 
       return { hookId: hook.id, project: values.project, secret };
     },
-    async onDisable({ client, state }) {
+    async onDisable({ client, signal, state }) {
       await client
         .request(`${projectPath(state.project)}/hooks/${state.hookId}`, z.unknown(), {
           method: 'DELETE',
+          signal,
         })
         .catch((error: unknown) => {
           if (!(error instanceof GitlabError && error.status === 404)) throw error;
