@@ -14,7 +14,7 @@ import type { DataInventory } from './data/inventory.js';
 import { describeData, takeInventory } from './data/inventory.js';
 import { askReplace, replaceMessages } from './data/replace.js';
 import { formatBytes, uploadData } from './data/upload.js';
-import type { DojoClient } from './dojo.js';
+import type { BuildStatus, DojoClient } from './dojo.js';
 import { createDojo, followBuild, segment } from './dojo.js';
 import type { EnvKey } from './envKeys.js';
 import { databaseKey, envKeys, readEnvFiles } from './envKeys.js';
@@ -22,6 +22,7 @@ import { dojoStop, ShareError } from './error.js';
 import { shareFiles } from './files.js';
 import type { ShareFlags } from './flags.js';
 import { parseShareArgs } from './flags.js';
+import type { DojoIO } from './io.js';
 import { dojoProgram, say } from './io.js';
 import type { ComparedKeys, LiveKeys } from './keys.js';
 import { chooseFirstKeys, compareLiveKeys } from './keys.js';
@@ -118,21 +119,16 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
   let archive: ShareArchive | undefined;
 
   try {
-    const { files, symlinks } = await shareFiles({
-      root,
-      collections: config.collections,
-      databaseUrl: fileEnv.DATABASE_URL ?? io.env.DATABASE_URL,
-      authFile: resolve(io.cwd, authPath(io.env)),
-    });
+    const packed = await packSource(context, fileEnv.DATABASE_URL);
 
-    if (symlinks.length > 0) {
+    archive = packed.archive;
+
+    if (packed.symlinks.length > 0) {
       say(
         io,
-        `[frogbot] Skipped ${symlinks.length} ${symlinks.length === 1 ? 'symlink' : 'symlinks'}: ${symlinks.join(', ')}`,
+        `[frogbot] Skipped ${packed.symlinks.length} ${packed.symlinks.length === 1 ? 'symlink' : 'symlinks'}: ${packed.symlinks.join(', ')}`,
       );
     }
-
-    archive = await createArchive({ root, files });
 
     const localKeys = flags.keys ? allKeys.filter((key) => !flags.skipKey.includes(key.name)) : [];
 
@@ -186,32 +182,7 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
 
     if (target && !folderLink) await writeLink(root, target.link);
 
-    const build = await followBuild({
-      dojo,
-      deploymentId,
-      program: io.program,
-      onLine: (line) => say(io, `[build] ${line}`),
-    }).catch((error: unknown) => {
-      if (!(error instanceof ShareError) || error.deploymentId !== undefined) throw error;
-
-      throw error.withNote(
-        `The build may still finish: run \`frogbot dojo deployments logs ${deploymentId} --follow\`.`,
-        { deploymentId },
-      );
-    });
-
-    if (build.status === 'failed') {
-      throw new ShareError(
-        [
-          `Build failed: ${build.error || 'see the log above'}`,
-          ...(build.tail ?? []),
-          `Run \`frogbot dojo deployments logs ${deploymentId}\` for the full log.`,
-        ].join('\n'),
-        1,
-        { code: 'BUILD_FAILED', deploymentId },
-      );
-    }
-
+    const build = await watchBuild({ dojo, io, deploymentId });
     const shareLink = editor ? null : `${dojo.url}/collections/apps/${appId}/settings?share=1`;
 
     if (shareLink) {
@@ -230,6 +201,58 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
   }
 }
 
+async function packSource(
+  { root, config, io }: DeployContext,
+  databaseUrl: string | undefined,
+): Promise<{ files: string[]; symlinks: string[]; archive: ShareArchive }> {
+  const { files, symlinks } = await shareFiles({
+    root,
+    collections: config.collections,
+    databaseUrl: databaseUrl ?? io.env.DATABASE_URL,
+    authFile: resolve(io.cwd, authPath(io.env)),
+  });
+
+  return { files, symlinks, archive: await createArchive({ root, files }) };
+}
+
+async function watchBuild({
+  dojo,
+  io,
+  deploymentId,
+}: {
+  dojo: DojoClient;
+  io: DojoIO;
+  deploymentId: string | number;
+}): Promise<BuildStatus> {
+  const build = await followBuild({
+    dojo,
+    deploymentId,
+    program: io.program,
+    onLine: (line) => say(io, `[build] ${line}`),
+  }).catch((error: unknown) => {
+    if (!(error instanceof ShareError) || error.deploymentId !== undefined) throw error;
+
+    throw error.withNote(
+      `The build may still finish: run \`frogbot dojo deployments logs ${deploymentId} --follow\`.`,
+      { deploymentId },
+    );
+  });
+
+  if (build.status === 'failed') {
+    throw new ShareError(
+      [
+        `Build failed: ${build.error || 'see the log above'}`,
+        ...(build.tail ?? []),
+        `Run \`frogbot dojo deployments logs ${deploymentId}\` for the full log.`,
+      ].join('\n'),
+      1,
+      { code: 'BUILD_FAILED', deploymentId },
+    );
+  }
+
+  return build;
+}
+
 async function dryRun({
   context,
   flags,
@@ -243,15 +266,8 @@ async function dryRun({
   keys: EnvKey[];
   databaseUrl: string | undefined;
 }): Promise<Record<string, unknown>> {
-  const { root, config, io } = context;
-  const { files } = await shareFiles({
-    root,
-    collections: config.collections,
-    databaseUrl: databaseUrl ?? io.env.DATABASE_URL,
-    authFile: resolve(io.cwd, authPath(io.env)),
-  });
-
-  const archive = await createArchive({ root, files });
+  const { root, config } = context;
+  const { files, archive } = await packSource(context, databaseUrl);
 
   try {
     const sent = flags.keys
