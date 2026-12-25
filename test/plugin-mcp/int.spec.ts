@@ -534,6 +534,19 @@ describe('MCP plugin integration', () => {
       expect(await read(article.id)).toMatchObject({ title: 'Kept', _status: 'published' });
     });
 
+    it('POST /api/mcp saves a draft when an edit sends back the deletedAt: null it read', async () => {
+      const article = await publish('Live');
+
+      await callTool('updateDocument', {
+        slug: articlesSlug,
+        id: article.id,
+        data: { title: 'Edited', deletedAt: null },
+      });
+
+      expect(await read(article.id)).toMatchObject({ title: 'Live', _status: 'published' });
+      expect(await read(article.id, { draft: true })).toMatchObject({ title: 'Edited' });
+    });
+
     it("POST /api/mcp publishes an update that sets _status to 'published'", async () => {
       const article = await publish('Live');
 

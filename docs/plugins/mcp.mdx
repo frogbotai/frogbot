@@ -98,7 +98,7 @@ Every app collection is exposed by default, through shared tools (`getConfigInfo
 
 - Each call runs as the signed-in user (the key's owner, for an API key), with your collections' [access control](/access-control/overview). Nobody reaches anything over MCP that they can't reach over REST.
 - **Drafts.** In a collection with drafts, `createDocuments` and `updateDocument` save a draft. To publish, the client sets `_status: 'published'` in `data`. `draft: false` writes to the live record, as in the Local API, which is also how a client unpublishes: `draft: false` with `_status: 'draft'`.
-- **Trash.** In a collection with `trash: true`, `deleteDocuments` moves records to the trash and returns their ids. A `where` matches each record's latest version, drafts included. To restore one, the client calls `updateDocument` with `trash: true` and `data: { deletedAt: null }`. Clients can't delete a trashed record for good. Without trash, a delete is permanent.
+- **Trash.** In a collection with `trash: true`, `deleteDocuments` moves records to the trash and returns their ids. A `where` matches each record's latest version, drafts included. To restore one, the client calls `updateDocument` with `trash: true` and `data: { deletedAt: null }`; a record trashed with an unpublished draft comes back as that draft. Clients can't delete a trashed record for good. Without trash, a delete is permanent.
 - A `?overrideAccess=true` query is ignored in development and rejected with `400` elsewhere.
 
 FrogBot's own collections (chats, messages, API keys, connections, logs and the like) are never exposed.
