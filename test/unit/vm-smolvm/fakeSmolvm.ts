@@ -86,7 +86,7 @@ export async function startFakeSmolvm(
         cwd: CWD,
         disk,
         env: () => envOf(name),
-        isRunning: () => machine.state === 'running',
+        requireRunning: () => undefined,
       }),
       sessions: new Map(),
       spent: new Set(),
