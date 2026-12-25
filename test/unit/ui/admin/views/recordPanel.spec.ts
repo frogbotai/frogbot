@@ -266,7 +266,7 @@ describe('record panel fields', () => {
     ).toEqual(['due', 'status']);
   });
 
-  it('leaves sidebar groups, arrays and blocks out of the default properties', () => {
+  it('leaves sidebar groups, arrays, blocks and join tables out of the default properties', () => {
     const sidebar = { position: 'sidebar' };
     const media = {
       fields: [
@@ -279,6 +279,13 @@ describe('record panel fields', () => {
         },
         { name: 'credits', type: 'array', admin: sidebar, fields: [] },
         { name: 'notes', type: 'blocks', admin: sidebar, blocks: [] },
+        {
+          name: 'mentionedIn',
+          type: 'join',
+          admin: sidebar,
+          collection: 'mentions',
+          on: 'target',
+        },
       ],
       slug: 'media',
     } as never;
