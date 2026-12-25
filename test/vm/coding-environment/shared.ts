@@ -7,8 +7,17 @@ export const usersSlug = 'users';
 /** What the `picker` agent's environment function returns. */
 export const picked: { value: unknown } = { value: 'python' };
 
-/** Set to make the next machines fail to be made, to boot or to be destroyed, or to take the whole server offline. */
-export const broken = { create: false, start: false, destroy: false, offline: false };
+/**
+ * Set to make the next machines fail to be made, to boot or to be destroyed, to take the whole server offline, or to
+ * keep it from ever answering a command.
+ */
+export const broken = {
+  create: false,
+  start: false,
+  destroy: false,
+  offline: false,
+  silent: false,
+};
 
 export const environments: Record<string, VMMachine> = {
   'node-web': { image: 'node:22', network: ['registry.npmjs.org'] },
@@ -35,7 +44,11 @@ export const vm: VMAdapter = {
   machineFor({ environment }: { environment: string }) {
     return environments[environment] ?? {};
   },
-  lookup: undefined,
+  async lookup(args) {
+    answer();
+
+    return fake.lookup!(args);
+  },
   async inspect(args) {
     answer();
 
@@ -51,18 +64,22 @@ export const vm: VMAdapter = {
         async start(command) {
           answer();
 
+          if (broken.silent) await new Promise(() => undefined);
+
           return driver.exec.start(command);
         },
       },
     };
   },
   async create(args) {
+    answer();
+
     if (broken.create) throw frogbotError('vm.unsupported', 'The image is gone.');
 
     return fake.create(args);
   },
   async destroy(args) {
-    answer();
+    if (args.binding) answer();
 
     if (broken.destroy) throw frogbotError('vm.unsupported', 'The host is unreachable.');
 

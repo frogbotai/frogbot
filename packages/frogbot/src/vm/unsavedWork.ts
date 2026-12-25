@@ -5,25 +5,42 @@ import type { UnsavedWork, VM } from './types.js';
 const CHECK_TIMEOUT_MS = 10_000;
 
 /**
- * Prints `<files> <commits>` for the Git repositories under the current folder. A file outside every repository counts
- * as uncommitted, and a stash counts as commits. It exits non-zero when a repository can't be read.
+ * Prints `<files> <commits>` for the Git repositories under the current folder, with the ones inside another repository
+ * even when it ignores them. A file outside every repository counts as uncommitted, and a stash counts as a commit. It
+ * exits non-zero when anything can't be read.
  */
 export const UNSAVED_WORK_SCRIPT = `
-find . -name node_modules -prune -o -type d -exec test -e '{}/.git' \\; -print -prune -o -type f -print | {
+{
+  find . -name node_modules -prune -o -name .git -prune -print &&
+    find . -name node_modules -prune -o -type d -exec test -e '{}/.git' \\; -prune -o -type f -print &&
+    echo /
+} | {
   files=0
   commits=0
+  counted=//
+  complete=
   while IFS= read -r path; do
-    if [ -d "$path" ]; then
-      changed=$(git --no-optional-locks -C "$path" status --porcelain -uall) || exit 1
-      [ -z "$changed" ] || files=$((files + $(printf '%s\\n' "$changed" | wc -l)))
-      head=$(git -C "$path" rev-parse -q --verify HEAD)
-      stash=$(git -C "$path" rev-parse -q --verify refs/stash)
-      ahead=$(git -C "$path" rev-list --count $head $stash --branches --not --remotes) || exit 1
-      commits=$((commits + ahead))
-    else
-      files=$((files + 1))
-    fi
+    case $path in
+      /) complete=1 ;;
+      */.git)
+        repo=\${path%/.git}
+        changed=$(git --no-optional-locks -C "$repo" status --porcelain -uall --ignore-submodules=dirty) || exit 1
+        if [ -n "$changed" ]; then
+          own=$(printf '%s\\n' "$changed" | grep -vc '/"\\{0,1\\}$')
+          files=$((files + \${own:?}))
+        fi
+        store=$(cd "$repo" && cd "$(git rev-parse --git-common-dir)" && pwd -P) || exit 1
+        case $counted in *"//$store//"*) continue ;; esac
+        counted=$counted$store//
+        ahead=$(git -C "$repo" rev-list --count --exclude='refs/tags/*' --exclude=refs/stash --all --not --remotes) || exit 1
+        stashes=$(git -C "$repo" stash list) || exit 1
+        [ -z "$stashes" ] || ahead=$((ahead + $(printf '%s\\n' "$stashes" | wc -l)))
+        commits=$((commits + ahead))
+        ;;
+      *) files=$((files + 1)) ;;
+    esac
   done
+  [ "$complete" ] || exit 1
   echo "$files $commits"
 }`;
 

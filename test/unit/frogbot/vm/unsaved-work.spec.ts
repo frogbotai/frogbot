@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -30,9 +38,14 @@ describe('the unsaved work script', () => {
     git('commit', '-qm', name);
   }
 
-  function count(cwd = workdir) {
-    const answers = ['sh', 'bash'].map((shell) =>
-      execFileSync(shell, ['-c', UNSAVED_WORK_SCRIPT], { cwd, encoding: 'utf8', stdio: 'pipe' }),
+  function count(cwd = workdir, env: NodeJS.ProcessEnv = {}) {
+    const answers = ['/bin/sh', '/bin/bash'].map((shell) =>
+      execFileSync(shell, ['-c', UNSAVED_WORK_SCRIPT], {
+        cwd,
+        encoding: 'utf8',
+        env: { ...process.env, ...env },
+        stdio: 'pipe',
+      }),
     );
 
     expect(answers[1]).toBe(answers[0]);
@@ -118,7 +131,57 @@ describe('the unsaved work script', () => {
     appendFileSync(join(repo, 'one'), 'more');
     git('stash', '-q');
 
-    expect(count()).not.toBe('0 0');
+    expect(count()).toBe('0 1');
+  });
+
+  it('counts work in worktrees and repositories inside a repository, ignored or not, once', () => {
+    git('init', '-q', '-b', 'main');
+    writeFileSync(join(repo, '.gitignore'), '.worktrees\n');
+    commit('one');
+    push();
+
+    git('worktree', 'add', '-q', '.worktrees/feature', '-b', 'feature');
+    git('worktree', 'add', '-q', '../beside', '-b', 'beside');
+
+    expect(count()).toBe('0 0');
+
+    writeFileSync(join(repo, '.worktrees/feature/new.ts'), '');
+
+    expect(count()).toBe('1 0');
+
+    commit('two');
+
+    expect(count()).toBe('1 1');
+
+    const nested = join(repo, 'vendor/lib');
+
+    mkdirSync(nested, { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: nested, stdio: 'pipe' });
+    writeFileSync(join(nested, 'lib.js'), '');
+
+    expect(count()).toBe('2 1');
+    expect(count(repo)).toBe('2 1');
+  });
+
+  it("counts a detached worktree's commits, and none for a tag its remote has", () => {
+    git('init', '-q', '-b', 'main');
+    commit('one');
+    push();
+    git('checkout', '-q', '-b', 'release');
+    commit('two');
+    git('tag', 'v1');
+    git('push', '-q', 'origin', 'v1');
+    git('checkout', '-q', 'main');
+    git('branch', '-qD', 'release');
+
+    expect(count()).toBe('0 0');
+
+    git('worktree', 'add', '-q', '--detach', '../beside');
+    writeFileSync(join(workdir, 'beside/three'), '');
+    git('-C', '../beside', 'add', '-A');
+    git('-C', '../beside', 'commit', '-qm', 'three');
+
+    expect(count()).toBe('0 1');
   });
 
   it('adds up every repository, and fails when one cannot be read', () => {
@@ -136,5 +199,23 @@ describe('the unsaved work script', () => {
     writeFileSync(join(other, '.git/HEAD'), 'broken');
 
     expect(() => count()).toThrow();
+  });
+
+  it('fails when an image has no `find`, or a folder cannot be read', () => {
+    writeFileSync(join(workdir, 'notes.txt'), '');
+
+    const bin = join(root, 'bin');
+
+    mkdirSync(bin);
+
+    for (const name of readdirSync('/usr/bin')) {
+      if (name !== 'find') symlinkSync(join('/usr/bin', name), join(bin, name));
+    }
+
+    expect(() => count(workdir, { PATH: bin })).toThrow();
+
+    writeFileSync(join(bin, 'find'), '#!/bin/sh\n/usr/bin/find "$@"\nexit 1\n', { mode: 0o755 });
+
+    expect(() => count(workdir, { PATH: bin })).toThrow();
   });
 });

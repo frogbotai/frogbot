@@ -213,6 +213,10 @@ function filesLost() {
   });
 }
 
+async function isOnlyChats(req: FrogBotRequest, id: string): Promise<boolean> {
+  return (await req.frogbot.vm.get({ req, id })).contextRefs.length === 1;
+}
+
 async function wakeOrCreate(ctx: ToolCtx, ref: VMContextRef, chat: Chat): Promise<string> {
   const { req } = ctx;
   const caller = callerOf(ctx);
@@ -224,8 +228,10 @@ async function wakeOrCreate(ctx: ToolCtx, ref: VMContextRef, chat: Chat): Promis
   const { id, lost } = woken ? { id: woken, lost: false } : await createFor(ctx, ref, chat);
   const after = await chatOf(req, ref);
 
-  if (!after) await req.frogbot.vm.delete({ req, id });
-  else if (after.deletedAt && !lost) await req.frogbot.vm.stop({ req, id });
+  if ((!after || after.deletedAt) && (await isOnlyChats(req, id))) {
+    if (!after) await req.frogbot.vm.delete({ req, id });
+    else if (!lost) await req.frogbot.vm.stop({ req, id });
+  }
 
   await liveChat(req, ref);
 
@@ -241,7 +247,7 @@ async function wakeOrCreate(ctx: ToolCtx, ref: VMContextRef, chat: Chat): Promis
  * gone is replaced, and the call that replaces it throws, so the model learns the files are gone. A VM made before the
  * chat belongs to an earlier chat that had the same id, and is never used. A user's parallel first calls in one
  * process share one attempt, and across processes the oldest VM is kept. A chat deleted or trashed meanwhile is
- * refused, and its VM is deleted or stopped.
+ * refused, and its VM is deleted or stopped, unless it belongs to something else too.
  */
 export async function chatVMId(ctx: ToolCtx): Promise<string> {
   const ref = refOf(ctx);

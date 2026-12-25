@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 import type { FrogBotInstance } from 'frogbot';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
@@ -81,8 +81,13 @@ describe("the unsaved work in a chat's VM", () => {
     await booted?.shutdown();
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   beforeEach(async () => {
     broken.offline = false;
+    broken.silent = false;
     workspace.stdout = '0 0\n';
 
     await clearAndSeed(frogbot, 'empty');
@@ -219,6 +224,50 @@ describe("the unsaved work in a chat's VM", () => {
     expect((await remove()).status).toBe(200);
     expect(await messages()).toBe(0);
     expect((await frogbot.vm.find({})).docs).toHaveLength(0);
+  });
+
+  it('changes nothing offline either when the VM was never made', async () => {
+    const chat = await createChat(ada, 'Fix the build');
+    const consult = await createChat(ada, 'Research', chat);
+
+    broken.offline = true;
+
+    await expect(
+      frogbot.vm.create({ contextRefs: [{ collection: 'chats', id: consult }] }),
+    ).rejects.toMatchObject({ code: 'vm.unreachable' });
+
+    await frogbot.create({
+      collection: 'messages',
+      data: { id: 'msg-1', chat, role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+      overrideAccess: true,
+    });
+
+    const remove = () =>
+      booted.restClient.delete(`/api/chats/${chat}?trash=true`, { headers: ada.headers });
+
+    const count = async (collection: 'chats' | 'messages') =>
+      (await frogbot.count({ collection, trash: true, overrideAccess: true })).totalDocs;
+
+    expect((await remove()).status).toBe(503);
+    expect(await count('chats')).toBe(2);
+    expect(await count('messages')).toBe(1);
+
+    broken.offline = false;
+
+    expect((await remove()).status).toBe(200);
+    expect(await count('chats')).toBe(0);
+    expect((await frogbot.vm.find({})).docs).toHaveLength(0);
+  });
+
+  it("says a VM couldn't be checked when its server never answers", async () => {
+    const chat = await createChat(ada, 'Fix the build');
+
+    await createVM(chat);
+
+    broken.silent = true;
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(AbortSignal.timeout(50));
+
+    expect((await check(ada, only(chat))).body).toMatchObject({ vms: [{ work: null }] });
   });
 
   it("tells a list's bulk delete which chats it kept while their VM's server is offline", async () => {

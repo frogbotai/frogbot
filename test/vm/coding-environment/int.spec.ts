@@ -344,6 +344,36 @@ describe("a chat's VM", () => {
     expect(await chatVMs(deleted)).toHaveLength(0);
   });
 
+  it('leaves a VM it shares alone when its chat goes while the VM starts', async () => {
+    const other = await createChat();
+    const [trashed, deleted] = [await createChat(), await createChat()];
+    const remove = (id: string) =>
+      frogbot.delete({ collection: 'chats', id, overrideAccess: true });
+
+    for (const [chat, leave] of [
+      [trashed, trash],
+      [deleted, remove],
+    ] as const) {
+      const shared = await frogbot.vm.create({
+        user: owner,
+        contextRefs: [chat, other].map((id) => ({ collection: 'chats', id })),
+      });
+
+      const start = frogbot.vm.start.bind(frogbot.vm);
+
+      vi.spyOn(frogbot.vm, 'start').mockImplementationOnce(async (args) => {
+        await leave(chat);
+
+        return start(args);
+      });
+
+      await expect(run('coder', chat)).rejects.toMatchObject({ code: 'request.rejected' });
+      expect(await frogbot.vm.inspect({ id: shared.id })).toMatchObject({ state: 'running' });
+
+      await frogbot.vm.delete({ id: shared.id });
+    }
+  });
+
   it('does not start the VM again for a command that was running when its chat was trashed', async () => {
     const id = await createChat();
 
