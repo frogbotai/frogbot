@@ -27,13 +27,12 @@ import { createPortal } from 'react-dom';
 import { GlowSpinner } from '../../../components/glow-spinner.js';
 import { useChangeHold } from '../../../hooks/use-change-hold.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
-import { getPath, setPath } from '../cells.js';
+import { getPath, mergePaths, setPath } from '../cells.js';
 import type { DeleteAccess } from '../deleteAccess.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
 import { sentence, useTranslate } from '../notify.js';
 import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
-import { mergePatch } from '../records/saveQueue.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { headerAccessor } from './grid/grid.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
@@ -143,10 +142,7 @@ function AddInput({
 
   const picks = useCallback(
     () =>
-      setup.pickers.reduce<Record<string, unknown>>(
-        (data, path) => mergePatch(data, setPath(path, getPath(getData(), path) ?? null)),
-        {},
-      ),
+      mergePaths(...setup.pickers.map((path) => setPath(path, getPath(getData(), path) ?? null))),
     [getData, setup.pickers],
   );
 
@@ -358,7 +354,7 @@ export function InlineAddRows({
   };
 
   const submit = (title: string, picks: Record<string, unknown>) => {
-    const data = mergePatch(mergePatch(setup.data, picks), setPath(setup.titlePath, title));
+    const data = mergePaths(setup.data, picks, setPath(setup.titlePath, title));
 
     if (setup.form) {
       setOpen(autoOpen);

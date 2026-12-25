@@ -15,10 +15,9 @@ import {
 } from 'payload/shared';
 
 import { canCreateField, collectRequired } from '../Board/inlineAdd.js';
-import { getPath, setPath } from '../cells.js';
+import { getPath, mergePaths, setPath } from '../cells.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
 import { newRecordData, type WhereDefaultField } from '../groups/whereDefaults.js';
-import { mergePatch } from '../records/saveQueue.js';
 
 const SYSTEM_PATHS = new Set(['createdAt', 'id', 'updatedAt']);
 
@@ -76,31 +75,29 @@ function gatesAt(fields: Field[], parts: string[], prefix = ''): Gate[] | undefi
 function staticDefaults(fields: Field[], prefix = ''): Record<string, unknown> {
   return fields.reduce<Record<string, unknown>>((data, field) => {
     if (field.type === 'tabs') {
-      return field.tabs.reduce(
-        (merged, tab) =>
-          mergePatch(
-            merged,
-            staticDefaults(tab.fields, tabHasName(tab) ? `${prefix}${tab.name}.` : prefix),
-          ),
+      return mergePaths(
         data,
+        ...field.tabs.map((tab) =>
+          staticDefaults(tab.fields, tabHasName(tab) ? `${prefix}${tab.name}.` : prefix),
+        ),
       );
     }
 
     if (!fieldAffectsData(field)) {
       return fieldHasSubFields(field)
-        ? mergePatch(data, staticDefaults(field.fields, prefix))
+        ? mergePaths(data, staticDefaults(field.fields, prefix))
         : data;
     }
 
     if (field.type === 'group') {
-      return mergePatch(data, staticDefaults(field.fields, `${prefix}${field.name}.`));
+      return mergePaths(data, staticDefaults(field.fields, `${prefix}${field.name}.`));
     }
 
     const value = 'defaultValue' in field ? field.defaultValue : undefined;
 
     return value === undefined || typeof value === 'function'
       ? data
-      : mergePatch(data, setPath(`${prefix}${field.name}`, value));
+      : mergePaths(data, setPath(`${prefix}${field.name}`, value));
   }, {});
 }
 
@@ -218,7 +215,7 @@ export function resolveInlineAdd({
 
   return (group) => {
     const data = newRecordData({ field, group, where });
-    const created = mergePatch(defaults, data);
+    const created = mergePaths(defaults, data);
     const emptied = emptiedPaths(group ?? {}).filter((path) => {
       const found = resolveFieldAtPath<Field>(collectionConfig.fields, path)?.field;
 

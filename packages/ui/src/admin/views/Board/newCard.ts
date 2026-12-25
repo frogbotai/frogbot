@@ -1,33 +1,13 @@
 import { getTranslation } from '@payloadcms/translations';
 import type { ClientField } from 'payload';
 
+import { mergePaths, setPath } from '../cells.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
 import { pinnedValues } from '../groups/keys.js';
 import { describeBoardSort, parseSort } from './data.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
 
 const SYSTEM = new Set(['createdAt', 'id', 'updatedAt']);
-
-/** One nested object from flat dot-path values: `{ 'meta.owner': 1 }` becomes `{ meta: { owner: 1 } }`. */
-export function nestValues(values: Record<string, unknown>): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-
-  for (const [path, value] of Object.entries(values)) {
-    const keys = path.split('.');
-    let node = result;
-
-    for (const key of keys.slice(0, -1)) {
-      const next = node[key];
-
-      node[key] = next && typeof next === 'object' ? next : {};
-      node = node[key] as Record<string, unknown>;
-    }
-
-    node[keys.at(-1) ?? path] = value;
-  }
-
-  return result;
-}
 
 /**
  * A new card's document: the filter's pinned values, then the picked ones, then the column's
@@ -48,12 +28,14 @@ export function newCardData({
   value: unknown;
   values: Record<string, unknown>;
 }): Record<string, unknown> {
-  return nestValues({
+  const byPath = {
     ...pinned,
     ...values,
     [groupBy]: value ?? null,
     ...(title === undefined ? {} : { [titleField]: title }),
-  });
+  };
+
+  return mergePaths(...Object.entries(byPath).map(([path, item]) => setPath(path, item)));
 }
 
 /**

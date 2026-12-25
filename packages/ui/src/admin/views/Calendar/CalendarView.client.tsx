@@ -25,7 +25,7 @@ import { type WeekDay } from '../../../calendar/core/locale.js';
 import { useBrowserTimeZone } from '../../../calendar/useBrowserTimeZone.js';
 import { useWidth } from '../../../calendar/useWidth.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
-import { getPath, setPath } from '../cells.js';
+import { getPath, mergePaths, setPath } from '../cells.js';
 import { useNotify, useTranslate } from '../notify.js';
 import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
@@ -45,7 +45,7 @@ import {
   type Row,
 } from './CalendarEvent.client.js';
 import { useSaveCalendarPreference } from './CalendarPreference.client.js';
-import { mergePaths, useCalendarCreateDefaults } from './createDefaults.client.js';
+import { useCalendarCreateDefaults } from './createDefaults.client.js';
 import {
   anchoredDate,
   endOnlyRange,

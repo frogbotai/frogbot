@@ -34,20 +34,23 @@ export function setPath(path: string, value: unknown): Record<string, unknown> {
   return { [first]: rest.reduceRight<unknown>((result, key) => ({ [key]: result }), value) };
 }
 
-/** Deep-merges objects such as `setPath` results, later values winning. */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Deep-merges objects such as `setPath` results: nested groups merge, and any other later value wins. */
 export function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
-  return values.reduce<Record<string, unknown>>((result, value) => {
-    for (const [key, item] of Object.entries(value)) {
-      result[key] =
-        item && typeof item === 'object' && !Array.isArray(item)
-          ? mergePaths(
-              (result[key] as Record<string, unknown>) ?? {},
-              item as Record<string, unknown>,
-            )
-          : item;
+  return values.reduce<Record<string, unknown>>((earlier, later) => {
+    const merged = { ...earlier };
+
+    for (const [key, value] of Object.entries(later)) {
+      const before = merged[key];
+
+      merged[key] =
+        isPlainObject(before) && isPlainObject(value) ? mergePaths(before, value) : value;
     }
 
-    return result;
+    return merged;
   }, {});
 }
 

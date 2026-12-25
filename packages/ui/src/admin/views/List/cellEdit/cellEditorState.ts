@@ -9,8 +9,7 @@ import type {
 import { formatAdminURL } from 'payload/shared';
 
 import { getFieldKind } from '../../../fields/kind.js';
-import { getPath, setPath } from '../../cells.js';
-import { mergePatch } from '../../records/saveQueue.js';
+import { getPath, mergePaths, setPath } from '../../cells.js';
 import { isDateMenuField } from './DateMenu.client.js';
 import { isOptionField } from './OptionMenu.client.js';
 
@@ -19,9 +18,8 @@ export function cellPaths(field: ClientField, path: string): string[] {
 }
 
 export function valuesAt(data: Data | undefined, paths: string[]): Data {
-  return paths.reduce<Data>(
-    (patch, path) => mergePatch(patch, setPath(path, data ? (getPath(data, path) ?? null) : null)),
-    {},
+  return mergePaths(
+    ...paths.map((path) => setPath(path, data ? (getPath(data, path) ?? null) : null)),
   );
 }
 
@@ -103,7 +101,7 @@ export function rowFormState(values: Data, paths: string[]): { data: Data; state
   for (const path of paths) {
     const value = Object.hasOwn(values, path) ? (values[path] as unknown) : null;
 
-    data = mergePatch(data, setPath(path, value));
+    data = mergePaths(data, setPath(path, value));
     state[path] = { initialValue: value, passesCondition: true, valid: true, value };
   }
 

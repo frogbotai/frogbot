@@ -1,4 +1,4 @@
-import { mergePatch } from '../records/saveQueue.js';
+import { mergePaths } from '../cells.js';
 
 /** How long a toast with Undo stays; a merge, or the pointer leaving it, restarts the full time. */
 export const UNDO_LIFE = 5000;
@@ -101,7 +101,7 @@ function mergeChange(earlier: UndoChange | undefined, later: UndoChange): UndoCh
 
   const before =
     isPatch(earlier.before) && isPatch(later.before)
-      ? mergePatch(later.before, earlier.before)
+      ? mergePaths(later.before, earlier.before)
       : earlier.before;
 
   return { ...earlier, before, since: later.since };

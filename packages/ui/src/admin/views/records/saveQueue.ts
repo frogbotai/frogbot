@@ -1,3 +1,5 @@
+import { mergePaths } from '../cells.js';
+
 /** The changed paths of one record, as the nested object a REST `PATCH` sends. */
 export type SavePatch = Record<string, unknown>;
 
@@ -29,23 +31,6 @@ type Waiter<D> = { reject: (error: unknown) => void; resolve: (doc: D) => void }
 type Batch<D> = { patch: SavePatch; send: (patch: SavePatch) => Promise<D>; waiters: Waiter<D>[] };
 
 type Entry<D> = { inFlight?: Batch<D>; waiting?: Batch<D> };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-/** Merges a later patch over an earlier one: nested groups merge, every other value replaces. */
-export function mergePatch(earlier: SavePatch, later: SavePatch): SavePatch {
-  const merged: SavePatch = { ...earlier };
-
-  for (const [key, value] of Object.entries(later)) {
-    const before = merged[key];
-
-    merged[key] = isPlainObject(before) && isPlainObject(value) ? mergePatch(before, value) : value;
-  }
-
-  return merged;
-}
 
 /**
  * A per-record save queue. While a record's save is in flight, a new change waits; later changes
@@ -104,7 +89,7 @@ export function createSaveQueue<D>(): SaveQueue<D> {
 
       entry.waiting = entry.waiting
         ? {
-            patch: mergePatch(entry.waiting.patch, patch),
+            patch: mergePaths(entry.waiting.patch, patch),
             send,
             waiters: [...entry.waiting.waiters, waiter],
           }

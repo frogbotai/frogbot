@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { mergeColumnPages } from '../../../../../packages/ui/src/admin/views/Board/data.js';
+import { mergePaths } from '../../../../../packages/ui/src/admin/views/cells.js';
 import {
   createSaveQueue,
-  mergePatch,
   type SavePatch,
 } from '../../../../../packages/ui/src/admin/views/records/saveQueue.js';
 
@@ -105,9 +105,9 @@ describe('createSaveQueue', () => {
   });
 });
 
-describe('mergePatch', () => {
+describe('mergePaths', () => {
   it('merges nested groups and replaces every other value', () => {
-    expect(mergePatch({ a: { b: 1, c: 2 }, list: [1] }, { a: { c: 3 }, list: [2] })).toEqual({
+    expect(mergePaths({ a: { b: 1, c: 2 }, list: [1] }, { a: { c: 3 }, list: [2] })).toEqual({
       a: { b: 1, c: 3 },
       list: [2],
     });
