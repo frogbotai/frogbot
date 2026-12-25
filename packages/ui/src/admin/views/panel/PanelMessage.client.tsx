@@ -9,6 +9,7 @@ import DeleteIcon from '../../../icons/icons/DeleteIcon.js';
 import InfoCircleIcon from '../../../icons/icons/InfoCircleIcon.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { useSaveRecord } from '../records/saveRecord.js';
+import { useRecordChanges } from '../records/useRecordChanges.js';
 
 /** Why the panel couldn't show its record: it failed to load, is gone or unreadable, or is in the trash. */
 export type PanelError = { kind: 'load' | 'missing' | 'trashed'; message?: string };
@@ -19,7 +20,8 @@ const baseClass = 'fb-record-panel-message';
  * What the panel body shows in place of a record it can't show, so the panel stays open and
  * `?record=` stays in the URL. A load failure offers Retry and Open full page. A missing or
  * unreadable record offers Close. A trashed record offers Restore to whoever can update the
- * collection, which clears `deletedAt` and loads it again.
+ * collection, which clears `deletedAt` and loads it again. A change to the record made elsewhere,
+ * such as a restore, loads it again too.
  */
 export function PanelMessage({
   collectionSlug,
@@ -31,7 +33,7 @@ export function PanelMessage({
 }: {
   collectionSlug: string;
   error: PanelError;
-  /** The record's id, for Restore. */
+  /** The record's id, for Restore and for hearing about changes to it. */
   id?: string;
   onClose: () => void;
   onExpand: () => void;
@@ -42,6 +44,14 @@ export function PanelMessage({
   const labels = useRecordLabels();
   const saveRecord = useSaveRecord();
   const [restoring, setRestoring] = useState(false);
+
+  useRecordChanges({
+    collections: id === undefined ? [] : [collectionSlug],
+    onChange: ({ changes, resync }) => {
+      if (resync || changes.some((change) => String(change.id) === id)) onRetry();
+    },
+  });
+
   const { singular } = labels(collectionSlug);
   const canRestore =
     error.kind === 'trashed' &&

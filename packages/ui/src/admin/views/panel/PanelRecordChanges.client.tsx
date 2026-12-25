@@ -19,6 +19,7 @@ import { useEffect, useRef } from 'react';
 import { getPath } from '../cells.js';
 import { isNewer } from '../records/state.js';
 import { useRecordChanges } from '../records/useRecordChanges.js';
+import { useRecordPanel } from './recordPanelContext.client.js';
 
 /** Docs loaded from a save elsewhere, which the panel doesn't announce as its own save. */
 export const savedElsewhere = new WeakSet<object>();
@@ -73,7 +74,8 @@ const later = (a: string | true | undefined, b: string | true) =>
  * values, fields with unsaved typing keep it, the live preview follows the form and its URL, and
  * the Draft or Changed tag follows the record's published state. Nothing else shows. It reads the
  * record in the panel's locale with no fallback, through a query, so a record moved to the trash
- * or deleted meanwhile reads as nothing rather than a failed request. A change heard while the
+ * or deleted meanwhile reads as nothing rather than a failed request; the panel then renders again
+ * and says so, unless it holds unsaved typing. A change heard while the
  * panel is saving waits for that save to end, then loads only if it is newer than the save, so
  * the panel's own save is never read back; a load that lands while the panel is saving is dropped,
  * since that save sends every field and wins. Payload's "document modified" dialog never shows in
@@ -107,6 +109,7 @@ export function PanelRecordChanges() {
   const locale = useLocale()?.code;
   const { reportUpdate } = useDocumentEvents();
   const { getFormState } = useServerFunctions();
+  const { reload } = useRecordPanel();
   const record = id === undefined || id === null || id === '' ? undefined : String(id);
   const drafts = Boolean(docConfig && 'versions' in docConfig && docConfig.versions?.drafts);
   const followURL = Boolean(
@@ -149,19 +152,20 @@ export function PanelRecordChanges() {
 
       if (!response.ok) return undefined;
 
-      const { docs } = (await response.json()) as { docs: (Data & { id: number | string })[] };
-
-      return docs[0];
+      return (await response.json()) as { docs: (Data & { id: number | string })[] };
     };
 
     loading.current = true;
 
     try {
-      const doc = await find({
+      const found = await find({
         'where[id][equals]': record,
         ...(drafts ? { draft: 'true' } : {}),
       });
 
+      const doc = found?.docs[0];
+
+      if (found && !doc) reload(record);
       if (!doc || !isNewer(doc.updatedAt, held.current.updatedAt)) return;
 
       const { livePreviewURL, previewURL, state } = await getFormState({
@@ -210,11 +214,13 @@ export function PanelRecordChanges() {
       const published =
         doc._status === 'published'
           ? doc
-          : await find({
-              'select[updatedAt]': 'true',
-              'where[and][0][id][equals]': record,
-              'where[and][1][_status][equals]': 'published',
-            });
+          : (
+              await find({
+                'select[updatedAt]': 'true',
+                'where[and][0][id][equals]': record,
+                'where[and][1][_status][equals]': 'published',
+              })
+            )?.docs[0];
 
       if (signal.aborted || load !== loads.current) return;
 

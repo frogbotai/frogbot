@@ -132,7 +132,12 @@ export function RecordPanelProvider({
   useRefreshHold(!embedded && state.mode === 'create');
 
   const show = useCallback(
-    (next: RecordPanelState, parents: RecordPanelParent[] = [], nav: RecordPanelNav = 'switch') => {
+    (
+      next: RecordPanelState,
+      parents: RecordPanelParent[] = [],
+      nav: RecordPanelNav = 'switch',
+      address?: (was: RecordPanelState['mode']) => void,
+    ) => {
       const was = stateRef.current.mode;
 
       navigationRef.current += 1;
@@ -141,6 +146,7 @@ export function RecordPanelProvider({
       setStack(parents);
       setState(next);
       stateRef.current = next;
+      address?.(was);
 
       if (next.mode === 'closed' && was !== 'closed') {
         for (const listener of listenersRef.current) listener({ mode: was, type: 'closed' });
@@ -155,22 +161,20 @@ export function RecordPanelProvider({
       parents: RecordPanelParent[] = [],
       { label, nav = 'switch' }: { label?: string; nav?: RecordPanelNav } = {},
     ) => {
-      const was = stateRef.current.mode;
-
-      show(next, parents, nav);
-
-      if (!embedded) {
-        replaceRecordParam(
-          next.mode === 'edit'
-            ? formatRecordParam(collectionSlug, next.collection, next.id)
-            : undefined,
-          {
-            keep: next.mode === 'create',
-            push: next.mode !== 'closed' && was === 'closed' && isMobile(),
-          },
-        );
-      } else if (next.mode === 'closed') onCloseRef.current?.();
-      else if (next.mode === 'edit') follow(next.id, label, next.collection);
+      show(next, parents, nav, (was) => {
+        if (!embedded) {
+          replaceRecordParam(
+            next.mode === 'edit'
+              ? formatRecordParam(collectionSlug, next.collection, next.id)
+              : undefined,
+            {
+              keep: next.mode === 'create',
+              push: next.mode !== 'closed' && was === 'closed' && isMobile(),
+            },
+          );
+        } else if (next.mode === 'closed') onCloseRef.current?.();
+        else if (next.mode === 'edit') follow(next.id, label, next.collection);
+      });
     },
     [collectionSlug, embedded, follow, show],
   );

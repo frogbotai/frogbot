@@ -397,30 +397,4 @@
   .fb-record-panel-properties__row .field-type.error .form-input-group input.form-input {
     border-color: transparent;
   }
-
-  /* Long text in the body reads as flat text that becomes an input on click, as in Asana. */
-  .fb-record-panel__body .document-fields__edit .field-type.textarea textarea {
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-    field-sizing: content;
-    min-height: 0;
-    padding-left: var(--spacer-2);
-    padding-right: var(--spacer-2);
-    margin-left: calc(var(--spacer-2) * -1);
-    resize: none;
-    width: calc(100% + var(--spacer-2) * 2);
-  }
-
-  .fb-record-panel__body
-    .document-fields__edit
-    .field-type.textarea
-    textarea:hover:not(:read-only) {
-    border-color: var(--color-border);
-  }
-
-  .fb-record-panel__body .document-fields__edit .field-type.textarea textarea:focus {
-    background: var(--color-bg);
-    border-color: var(--color-border-selected-strong);
-  }
 }
