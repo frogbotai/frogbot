@@ -519,7 +519,7 @@ export const Deals: CollectionConfig = {
 }
 ```
 
-- **Fields:** text, textarea, email or number fields, top level or a dot path into a group, or virtual path fields of those types. Any other entry, a relationship or a path through one, stops startup with an error naming the collection and the entry.
+- **Fields:** text, textarea, email or number fields, top level or a dot path into a group, or virtual path fields that end at a stored field of those types. Any other entry stops startup with an error naming the collection and the entry: a relationship, a path through one, or a virtual path that ends at a relationship, an upload or an `id`, ends at another virtual field, or passes a field that sets `access.read` (its value would show past that access).
 - **Values:** a `hasMany` value joins with `, `. Empty values show nothing and leave no stray ` · `. A line that only repeats the title isn't shown, and a record with no values has no second line.
 - **Phones:** a long line wraps to at most two lines, and its full text shows on hover.
 - **Access:** the fields load in the same request as the results, as the signed-in user. A related record they can't read, or a deleted one, adds no text.
