@@ -101,30 +101,6 @@ jobs:
               grep: '(the task panel a subtask edited while its parent is in the trash is back under it when the parent returns|saving a new record from the panel.s create form keeps its scroll position|the task panel Mark complete shows Completed, offers Undo and leaves the status and column alone)$',
             }
           - {
-              name: 'blank-1',
-              project: 'blank',
-              cache: 'blank',
-              browsers: 'chromium',
-              files: 'iconGeometry.browser.spec.ts',
-              grep: '(no stroked icon draws outside its box)$',
-            }
-          - {
-              name: 'chat-assets-1',
-              project: 'chat-assets',
-              cache: 'chat-assets',
-              browsers: 'chromium',
-              files: 'chatPin.browser.spec.ts',
-              grep: '(a sent message lands the pin offset below the top of the chat.s own scroller)$',
-            }
-          - {
-              name: 'chat-assets-webkit-1',
-              project: 'chat-assets-webkit',
-              cache: 'chat-assets',
-              browsers: 'chromium firefox webkit',
-              files: 'composer.browser.spec.ts composerEdges.browser.spec.ts',
-              grep: '(Shift.Enter adds a line and Enter sends the typed text|editing a sent message keeps its chip, takes a new one, and sends both offsets)$',
-            }
-          - {
               name: 'crm-1',
               project: 'crm',
               cache: 'crm',
@@ -141,84 +117,12 @@ jobs:
               grep: '(adds a task at the end of a group with its status, and keeps the caret for the next|the calendar a chip dragged out of the week ..N. list starts where it is dropped, like a grid chip|a cell edit on the record open in the panel with unsaved edits asks first|a cell edit offers Undo, which puts the old value back|deleting the selected rows of one group leaves the other groups alone|offline, a cell says it is not saved and Retry saves once back online|never shows ..No Owner.. while relationship values load, and keeps card heights)$',
             }
           - {
-              name: 'custom-field-1',
-              project: 'custom-field',
-              cache: 'custom-field',
-              browsers: 'chromium',
-              files: 'recordPanelBody.browser.spec.ts recordPanelEdges.browser.spec.ts recordPanelSlots.browser.spec.ts sidePanelMatrix.browser.spec.ts themeOverrides.browser.spec.ts',
-              grep: '(a drafts-autosave collection saves as you type, shows Publish and never asks to leave|pill tabs switch, show activity, and count errors after Save|side panel matrix, light 3. drilled in from the panel: only the way back|Create new on an autosave collection switches the panel to the saved draft|Create new on an autosave collection keeps keys typed while the draft loads|the header sits above the scrolling body, outside what Payload renders|Payload.s high-contrast mode still raises secondary text and control borders)$',
-            }
-          - {
-              name: 'deep-research-1',
-              project: 'deep-research',
-              cache: 'research-forms',
-              browsers: 'chromium',
-              files: 'deepResearch.browser.spec.ts',
-              grep: '(opens the finished report beside the chat, with linked citations)$',
-            }
-          - {
-              name: 'dojo-1',
-              project: 'dojo',
-              cache: 'dojo',
-              browsers: 'chromium',
-              files: 'chatPin.browser.spec.ts chatSend.browser.spec.ts',
-              grep: '(a sent message lands the pin offset below the top of the chat.s own scroller|a send puts the message at the top once, and the reply fills in below it without moving the view)$',
-            }
-          - {
-              name: 'header-slots-1',
-              project: 'header-slots',
-              cache: 'plugins',
-              browsers: 'chromium',
-              files: 'bulkDelete.browser.spec.ts',
-              grep: '(the dialog names the operation, and Cancel forgets the permanent choice|a permanent delete says so and removes only the selection|a permanent delete that fails for some records names them)$',
-            }
-          - {
-              name: 'live-preview-1',
-              project: 'live-preview',
-              cache: 'plugins',
-              browsers: 'chromium',
-              files: 'agentOpensPreview.browser.spec.ts recordPanelPreview.browser.spec.ts',
-              grep: '(the agent opens a saved record beside the chat a later save of the open page reaches the preview, which stays on|live preview in the record panel a save from elsewhere updates the open form and preview, and keeps unsaved typing)$',
-            }
-          - {
-              name: 'multi-tenant-1',
-              project: 'multi-tenant',
-              cache: 'plugins',
-              browsers: 'chromium',
-              files: 'multiTenant.browser.spec.ts',
-              grep: '(the tenant picker sits under the logo, on its left edge, and scopes lists and new records)$',
-            }
-          - {
-              name: 'plugin-import-export-1',
-              project: 'plugin-import-export',
-              cache: 'plugins',
-              browsers: 'chromium',
-              files: 'importMapping.browser.spec.ts',
-              grep: '(maps a CSV column, previews the linked company, and imports the link)$',
-            }
-          - {
-              name: 'question-1',
-              project: 'question',
-              cache: 'question',
-              browsers: 'chromium',
-              files: 'board.browser.spec.ts calendarGestures.browser.spec.ts modelSelector.browser.spec.ts reasoningSelector.browser.spec.ts timeline.browser.spec.ts',
-              grep: '(opening the model list does not move or wrap the composer at 320, 400 and 480px|a model without levels hides the slider and sends none, and switching back restores its level|editing switches mode around the middle day and steps half a track from the header|waits for a pending save before leaving through the sidebar|dragging from 9:00 to 10:30 draws a labelled block, and the dashed New task block stays while the panel is open|resizing shows the moving edge time beside the chip|on a phone shows one column per screen with a chip strip that follows and jumps)$',
-            }
-          - {
               name: 'question-2',
               project: 'question',
               cache: 'question',
               browsers: 'chromium',
               files: 'calendarTimeZone.browser.spec.ts cellEditKinds.browser.spec.ts chatDetail.browser.spec.ts simpleKinds.browser.spec.ts',
               grep: '(beside the record panel and at narrow widths a calendar 455.490 px wide keeps one gutter width|every kind with an input edits in its cell|a percent typed as 7 saves 0.07 and shows 7 again|week opens a third above now, titled with its range|a resize previews while dragging and saves the new end|Save Draft with unreadable duration text keeps the stored value|centers the run line.s icon and chevron on the summary.s first line, wrapped or not, open or shut)$',
-            }
-          - {
-              name: 'question-webkit-1',
-              project: 'question-webkit',
-              cache: 'question-webkit',
-              browsers: 'chromium webkit',
-              files: 'breadcrumbs.browser.spec.ts modelSelector.browser.spec.ts',
-              grep: '(a new chat label follows the placeholder, generated, and renamed titles|logos render while offline, with the fallback for custom models)$',
             }
           - {
               name: 'rename-1',
@@ -243,22 +147,6 @@ jobs:
               browsers: 'chromium webkit',
               files: 'breadcrumbs.browser.spec.ts',
               grep: '(a new chat label follows the placeholder, generated, and renamed titles)$',
-            }
-          - {
-              name: 'question-webkit-2',
-              project: 'question-webkit',
-              cache: 'question-webkit',
-              browsers: 'chromium webkit',
-              files: 'modelSelector.browser.spec.ts phoneTouch.browser.spec.ts reasoningSelector.browser.spec.ts',
-              grep: '(reloading a chat shows the choice of its latest message, and a new chat the saved one|typing from a row searches, and Down then Enter chooses the first result|on a phone the composer glow stays inside the composer and leaves the greeting tappable)$',
-            }
-          - {
-              name: 'question-webkit-3',
-              project: 'question-webkit',
-              cache: 'question-webkit',
-              browsers: 'chromium webkit',
-              files: 'modelSelector.browser.spec.ts reasoningSelector.browser.spec.ts',
-              grep: '(a long model name truncates on one line and keeps its ID in the row title|opening the model list does not move or wrap the composer at 320, 400 and 480px|clicking a stop.s dot selects that level)$',
             }
     name: proof (${{ matrix.name }})
     steps:
