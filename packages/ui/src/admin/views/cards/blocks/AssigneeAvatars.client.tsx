@@ -4,6 +4,7 @@ import { useConfig } from '@payloadcms/ui';
 
 import { Tooltip } from '../../../../components/tooltip.js';
 import { UserAvatar } from '../../../../components/user-avatar.js';
+import { text } from '../../../../lib/text.js';
 import { useUserAvatar } from '../../../utilities/useUserAvatar.js';
 import { getPath } from '../../cells.js';
 import { resolveFieldAtPath } from '../../fieldPath.js';
@@ -13,10 +14,6 @@ import { useCardContext } from './CardContext.client.js';
 const SHOWN = 3;
 
 type UserDoc = Record<string, unknown> & { id?: unknown };
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
 
 /** The populated users at a path, single or `hasMany`; ids that didn't populate are left out. */
 export function readUsers(value: unknown): UserDoc[] {

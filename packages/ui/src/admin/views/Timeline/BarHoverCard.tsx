@@ -8,16 +8,13 @@ import type { ClientField, Column } from 'payload';
 
 import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
+import { text } from '../../../lib/text.js';
 import { getItemEnds, type TimelineDateOnly } from '../../../timeline/core.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
 import { isEmptyValue } from '../../fields/kind.js';
 import { useUserAvatar } from '../../utilities/useUserAvatar.js';
 import { getPath } from '../cells.js';
 import type { TimelineRow } from './TimelineView.client.js';
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
 
 /**
  * A bar's date range as a person reads it: `Mon, Dec 7 – Fri, Dec 11 · 5 days`, one date for a
