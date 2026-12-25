@@ -43,16 +43,14 @@
     border: 0;
   }
 
-  a.fb-record-change__title,
-  button.fb-record-change__title {
+  .fb-record-change__title--link {
     cursor: pointer;
     text-decoration-line: underline;
     text-decoration-color: var(--color-border-strong);
     text-underline-offset: 0.25em;
   }
 
-  a.fb-record-change__title:hover,
-  button.fb-record-change__title:hover {
+  .fb-record-change__title--link:hover {
     text-decoration-color: currentColor;
   }
 

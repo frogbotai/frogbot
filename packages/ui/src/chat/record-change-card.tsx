@@ -116,7 +116,11 @@ function RecordHeading({ change }: { change: RecordChange }) {
 
   if (href) {
     return (
-      <a className="fb-record-change__title" href={href} onClick={onClick}>
+      <a
+        className="fb-record-change__title fb-record-change__title--link"
+        href={href}
+        onClick={onClick}
+      >
         {change.title}
       </a>
     );
@@ -126,7 +130,7 @@ function RecordHeading({ change }: { change: RecordChange }) {
     return (
       <button
         type="button"
-        className="fb-record-change__title fb-slide-none"
+        className="fb-record-change__title fb-record-change__title--link fb-slide-none"
         onClick={() => void open()}
       >
         {change.title}
