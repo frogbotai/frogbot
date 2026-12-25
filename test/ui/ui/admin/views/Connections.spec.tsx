@@ -858,6 +858,7 @@ describe('app accounts', () => {
           list: vi.fn().mockResolvedValue(Object.keys(entries).length ? [row] : []),
           slots: vi.fn().mockRejectedValue(new Error('database is locked')),
         },
+        logger: { error: vi.fn() },
       },
     };
 
@@ -867,6 +868,11 @@ describe('app accounts', () => {
     } as never);
 
     render(view as never);
+
+    expect(req.frogbot.logger.error).toHaveBeenCalledWith(
+      { err: new Error('database is locked') },
+      expect.any(String),
+    );
 
     const section = screen.getByRole('region', { name: 'App accounts' });
 

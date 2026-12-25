@@ -62,7 +62,8 @@ export async function ConnectionsView({ initPageResult, payload }: AdminViewServ
   let initialError: string | undefined;
   try {
     initialConnections = (await frogbot.connections.list({ req })).map(projectRow);
-  } catch {
+  } catch (error) {
+    frogbot.logger.error({ err: error }, "[frogbot] Loading a user's linked accounts failed");
     initialError = 'Could not load your linked accounts. Please try again.';
   }
 
@@ -85,7 +86,8 @@ export async function ConnectionsView({ initPageResult, payload }: AdminViewServ
         };
       }),
     );
-  } catch {
+  } catch (error) {
+    frogbot.logger.error({ err: error }, "[frogbot] Loading the app's linked accounts failed");
     slotsError = "Could not load the app's accounts. Reload the page to try again.";
   }
 
