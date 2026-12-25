@@ -71,6 +71,7 @@ describe('frogbot up', () => {
       frogbot: '0.38.0',
       startedAt: new Date().toISOString(),
       state: 'running',
+      mode: 'production',
       log: join(dir, '.frogbot', 'service.log'),
       autostart: false,
     });
@@ -99,6 +100,7 @@ describe('frogbot up', () => {
       frogbot: '0.38.0',
       startedAt: new Date().toISOString(),
       state: 'build failed',
+      mode: 'production',
       lastError: 'Type error: nope',
       log: join(dir, '.frogbot', 'service.log'),
       autostart: false,
@@ -151,6 +153,7 @@ describe('frogbot up', () => {
       frogbot: '0.38.0',
       startedAt: new Date().toISOString(),
       state: 'starting' as const,
+      mode: 'production' as const,
       log: join(dir, '.frogbot', 'service.log'),
       autostart: false,
     });
@@ -221,6 +224,7 @@ describe('frogbot up', () => {
       frogbot: '0.38.0',
       startedAt: new Date().toISOString(),
       state: 'update failed',
+      mode: 'production',
       lastError: 'Type error: nope',
       log: join(dir, '.frogbot', 'service.log'),
       autostart: false,
@@ -248,6 +252,7 @@ describe('frogbot up', () => {
       frogbot: '0.39.0',
       startedAt: new Date().toISOString(),
       state: 'running',
+      mode: 'production',
       log: join(dir, '.frogbot', 'service.log'),
       autostart: false,
     });
@@ -295,6 +300,7 @@ describe('frogbot up', () => {
           frogbot: '0.42.0',
           startedAt: new Date().toISOString(),
           state: 'build failed',
+          mode: 'production',
           lastError: 'build failed (exit 1)',
           log: join(dir, '.frogbot', 'service.log'),
           autostart: false,
@@ -329,6 +335,7 @@ describe('frogbot up', () => {
         frogbot: '0.42.0',
         startedAt: new Date().toISOString(),
         state: 'build failed',
+        mode: 'production',
         log: join(dir, '.frogbot', 'service.log'),
         autostart: true,
       });
@@ -418,6 +425,7 @@ describe('the already-up line', () => {
     frogbot: '0.41.0',
     startedAt: '2026-11-12T10:00:00.000Z',
     state: 'running' as const,
+    mode: 'production' as const,
     log: '/apps/crm/.frogbot/service.log',
     autostart: false,
   };

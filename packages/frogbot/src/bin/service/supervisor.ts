@@ -1,6 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { LOCAL_SIGN_IN_ENV } from '../../auth/localSignInEnv.js';
 import { FROGBOT_VERSION } from '../../version.js';
@@ -55,14 +54,6 @@ type Server = {
 export const SETTINGS_SIGNAL = 'SIGUSR2';
 
 const tail = (text: string) => text.trimEnd().split('\n').slice(-ERROR_TAIL_LINES).join('\n');
-
-function includesBuilds(dir: string): boolean {
-  try {
-    return readFileSync(join(dir, 'tsconfig.json'), 'utf8').includes('.frogbot/builds/');
-  } catch {
-    return false;
-  }
-}
 
 export type SuperviseOptions = {
   dir: string;
@@ -151,13 +142,6 @@ export async function supervise({
   );
 
   for (const host of skipped) log.write('supervisor', `not listening on ${host}: no IPv6 here`);
-
-  if (includesBuilds(dir)) {
-    log.write(
-      'supervisor',
-      'tsconfig.json includes .frogbot/builds/…; remove those lines or a deleted route breaks `tsc`',
-    );
-  }
 
   async function launch(slot: Slot, serverMode: ServiceMode): Promise<Server> {
     const serverPort = await freePort();

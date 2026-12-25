@@ -29,7 +29,7 @@ export function statusRows(registrations: Registration[], now = Date.now()): str
     return [
       registration.dir,
       registration.url,
-      registration.mode ?? 'production',
+      registration.mode,
       alive ? registration.state : stoppedState(registration),
       alive ? uptime(registration.startedAt, now) : '-',
       (registration.lastError ?? '')

@@ -21,6 +21,7 @@ const registration = (changes: Partial<Registration>): Registration => ({
   frogbot: '0.38.0',
   startedAt: '2026-11-01T12:00:00.000Z',
   state: 'running',
+  mode: 'production',
   log: '/apps/one/.frogbot/service.log',
   autostart: false,
   ...changes,

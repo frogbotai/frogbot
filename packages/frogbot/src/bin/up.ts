@@ -102,7 +102,7 @@ export type UpResult = {
 const upResult = (registration: Registration): UpResult => ({
   folder: registration.dir,
   url: registration.url,
-  mode: registration.mode ?? 'production',
+  mode: registration.mode,
   state: registration.state,
   log: registration.log,
 });
@@ -427,7 +427,7 @@ async function keepRunning(
 ): Promise<UpResult> {
   const paths = appPaths(found.dir);
   const mode: ServiceMode = dev ? 'dev' : 'production';
-  const switching = mode !== (found.switching ?? found.mode ?? 'production');
+  const switching = mode !== (found.switching ?? found.mode);
 
   if (requested === 'auto' || requested === found.port) {
     writeSavedPort(paths.port, { port: found.port, chosen: requested !== 'auto' });
@@ -464,7 +464,7 @@ async function keepRunning(
     await waitFor(found, () => !existsSync(paths.modeRequest), MOVE_MS).catch(() => {
       rmSync(paths.modeRequest, { force: true });
       throw new Error(
-        `[frogbot] ${found.dir}'s supervisor didn't take the switch; one from an older FrogBot can't switch modes. Run \`frogbot down\`, then \`frogbot up${dev ? ' --dev' : ''}\``,
+        `[frogbot] ${found.dir}'s supervisor didn't take the switch; run \`frogbot down\`, then \`frogbot up${dev ? ' --dev' : ''}\``,
       );
     });
 

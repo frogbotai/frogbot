@@ -23,8 +23,7 @@ export type Registration = {
   frogbot: string;
   startedAt: string;
   state: ServiceState;
-  /** Missing in a registration from before dev mode, which was `production`. */
-  mode?: ServiceMode;
+  mode: ServiceMode;
   /** The mode `frogbot up` asked to switch to, until that switch lands or fails. */
   switching?: ServiceMode;
   /** The build folder being served. */

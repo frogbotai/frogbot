@@ -545,7 +545,7 @@ On an app that is already up, `frogbot up --port 4000` moves it to the new port 
 `up` starts one background supervisor per app. The supervisor holds the port and starts each build, schema sync, and server.
 
 - **Everything stops with the supervisor,** even when it is killed with `SIGKILL` or crashes. An app never leaves a server running beside the next `up`.
-- **A server left by an older FrogBot** is stopped by the next `up` or `down`. Until then, `status` shows `stopped (server left running, pid N)`.
+- **A server that outlives its supervisor** is stopped by the next `up` or `down`. Until then, `status` shows `stopped (server left running, pid N)`.
 
 ### Updates
 
@@ -578,10 +578,6 @@ Two cases rebuild instead:
 #### Build folders
 
 Builds go in `.frogbot/builds/a` and `.frogbot/builds/b`, which take turns. Each build type-checks with its own generated `.frogbot/builds/<a|b>.tsconfig.json`. That file extends your `tsconfig.json` and includes only that build's route types, so deleting a route never breaks the next update.
-
-<Note>
-Apps made with FrogBot 0.39 list both build folders in the `include` of `tsconfig.json`. Remove those four `.frogbot/builds/…` lines, or `tsc` still reads the old routes. The log reminds you once per start.
-</Note>
 
 #### Crashes
 
