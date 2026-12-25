@@ -1,7 +1,6 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 import { message } from '../mail.js';
@@ -22,14 +21,14 @@ export const searchEmails = defineAction({
   }),
   output: z.array(message),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const folder = input.folderId
       ? `/mailFolders/${encodeURIComponent(input.folderId)}/messages`
       : '/messages';
 
     const result = await client.page(`${client.mailbox}${folder}`, message, {
       query: { $search: `"${input.query.replaceAll('"', '\\"')}"`, $top: input.limit },
-      signal: signal(req),
+      signal,
     });
 
     return result.value.sort((a, b) =>

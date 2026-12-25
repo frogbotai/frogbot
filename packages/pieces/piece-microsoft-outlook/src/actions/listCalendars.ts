@@ -1,6 +1,6 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { defineAction } from '../define.js';
 
 const calendar = z
@@ -16,15 +16,12 @@ const calendar = z
 export const listCalendars = defineAction({
   slug: 'listCalendars',
   label: { en: 'List calendars' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'listed Outlook calendars'
-      : `listed Outlook calendars ${calls.length} times`,
+  summary: times('listed Outlook calendars'),
   description: 'List every calendar in the mailbox.',
   input: z.object({}),
   output: z.array(calendar),
   idempotent: true,
-  async run({ client, req }) {
-    return client.list(`${client.mailbox}/calendars`, calendar, { signal: signal(req) });
+  async run({ client, signal }) {
+    return client.list(`${client.mailbox}/calendars`, calendar, { signal });
   },
 });

@@ -1,6 +1,6 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 import { listOutput, listPage, pageInput } from '../pagination.js';
@@ -19,10 +19,7 @@ const folder = z
 export const listMailFolders = defineAction({
   slug: 'listMailFolders',
   label: { en: 'List mail folders' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'listed Outlook mail folders'
-      : `listed Outlook mail folders ${calls.length} times`,
+  summary: times('listed Outlook mail folders'),
   description: 'List one page of mail folders, at the top level or inside a parent folder.',
   input: z.object({
     parentFolderId: identifier
@@ -32,14 +29,14 @@ export const listMailFolders = defineAction({
   }),
   output: listOutput(folder),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return listPage(client, folder, {
       path: input.parentFolderId
         ? `${client.mailbox}/mailFolders/${encodeURIComponent(input.parentFolderId)}/childFolders`
         : `${client.mailbox}/mailFolders`,
       limit: input.limit,
       cursor: input.cursor,
-      signal: signal(req),
+      signal,
     });
   },
 });

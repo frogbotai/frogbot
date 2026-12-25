@@ -1,7 +1,7 @@
-import type { FrogBotRequest } from 'frogbot/pieces';
+import { type FrogBotRequest, pieceFileInput } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { fileAttachment, fileInput } from './files.js';
+import { fileAttachment } from './files.js';
 
 const address = z.object({
   emailAddress: z.object({ name: z.string().nullish(), address: z.string().nullish() }).nullish(),
@@ -44,7 +44,7 @@ export const recipients = {
 export const content = {
   body: z.string(),
   bodyType: z.enum(['text', 'html']).default('text'),
-  attachments: z.array(fileInput).optional().meta({ description: 'FrogBot files to attach.' }),
+  attachments: z.array(pieceFileInput).optional().meta({ description: 'FrogBot files to attach.' }),
 };
 
 export function addresses(list: string[] | undefined) {
@@ -53,7 +53,7 @@ export function addresses(list: string[] | undefined) {
 
 export async function attachments(
   req: FrogBotRequest,
-  files: z.output<typeof fileInput>[] | undefined,
+  files: z.output<typeof pieceFileInput>[] | undefined,
   overrideAccess: boolean,
 ) {
   if (!files?.length) return undefined;
@@ -71,7 +71,7 @@ export async function newMessage(
     subject: string;
     body: string;
     bodyType: 'text' | 'html';
-    attachments?: z.output<typeof fileInput>[];
+    attachments?: z.output<typeof pieceFileInput>[];
   },
   overrideAccess: boolean,
 ) {

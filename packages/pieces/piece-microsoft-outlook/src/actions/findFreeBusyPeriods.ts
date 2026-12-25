@@ -1,8 +1,8 @@
+import { MicrosoftGraphError } from '@frogbotai/piece-microsoft';
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { dateTime, graphDateTime } from '../calendar.js';
-import { MicrosoftGraphError, signal } from '../client.js';
 import { defineAction } from '../define.js';
 
 const slot = z.object({ dateTime: z.string(), timeZone: z.string().nullish() });
@@ -49,7 +49,7 @@ export const findFreeBusyPeriods = defineAction({
   }),
   output: z.array(schedule),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     try {
       return (
         await client.page(`${client.mailbox}/calendar/getSchedule`, schedule, {
@@ -60,7 +60,7 @@ export const findFreeBusyPeriods = defineAction({
             endTime: graphDateTime(input.end, input.timeZone),
             availabilityViewInterval: input.intervalMinutes,
           },
-          signal: signal(req),
+          signal,
         })
       ).value;
     } catch (error) {
@@ -70,7 +70,7 @@ export const findFreeBusyPeriods = defineAction({
         (await client
           .page('/organization', z.object({ id: z.string() }), {
             query: { $select: 'id' },
-            signal: signal(req),
+            signal,
           })
           .then(({ value }) => value.length === 0)
           .catch(() => true))

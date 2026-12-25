@@ -1,16 +1,7 @@
-import { microsoftCloud } from '@frogbotai/piece-microsoft';
-import type { FrogBotRequest } from 'frogbot/pieces';
+import { createGraphClient, microsoftCloud } from '@frogbotai/piece-microsoft';
 import { z } from 'zod';
 
 import { microsoftOutlookAuth } from './config.js';
-
-type RequestOptions = {
-  method?: string;
-  body?: unknown;
-  headers?: Record<string, string>;
-  query?: Record<string, string | number | undefined>;
-  signal?: AbortSignal;
-};
 
 type AppToken = { accessToken: string; expiresAt: number };
 
@@ -19,33 +10,12 @@ export type AppTokenCache = Map<string, Promise<AppToken>>;
 
 export type MicrosoftOutlookClient = ReturnType<typeof createMicrosoftOutlookClient>;
 
-const maxRetries = 3;
 const refreshMargin = 5 * 60 * 1000;
 const sharedTenants = new Set(['common', 'organizations', 'consumers']);
-
-const graphError = z.object({
-  error: z.object({ code: z.string().optional(), message: z.string().optional() }),
-});
 
 const tokenError = z.object({ error_description: z.string() });
 
 const tokenResponse = z.object({ access_token: z.string().min(1), expires_in: z.coerce.number() });
-
-export class MicrosoftGraphError extends Error {
-  readonly status: number;
-  readonly code?: string;
-
-  constructor(status: number, code: string | undefined, message: string) {
-    super(message);
-    this.name = 'MicrosoftGraphError';
-    this.status = status;
-    this.code = code;
-  }
-}
-
-export function graphPage<T extends z.ZodType>(item: T) {
-  return z.object({ value: z.array(item), '@odata.nextLink': z.string().optional() });
-}
 
 function parseJson(text: string): unknown {
   try {
@@ -53,46 +23,6 @@ function parseJson(text: string): unknown {
   } catch {
     return undefined;
   }
-}
-
-function retryDelay(header: string | null) {
-  if (!header) return 1000;
-
-  const seconds = Number(header);
-  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - Date.now();
-
-  return Number.isFinite(ms) ? Math.min(Math.max(ms, 0), 120_000) : 1000;
-}
-
-function wait(ms: number, signal?: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    signal?.throwIfAborted();
-
-    const abort = () => {
-      clearTimeout(timer);
-      reject(signal?.reason instanceof Error ? signal.reason : new Error('Aborted.'));
-    };
-
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', abort);
-      resolve();
-    }, ms);
-
-    signal?.addEventListener('abort', abort, { once: true });
-  });
-}
-
-async function failure(response: Response) {
-  const text = await response.text().catch(() => '');
-  const parsed = graphError.safeParse(parseJson(text));
-  const code = parsed.data?.error.code;
-  const detail = parsed.data?.error.message ?? text;
-
-  return new MicrosoftGraphError(
-    response.status,
-    code,
-    `Microsoft Graph request failed (${response.status}${code ? ` ${code}` : ''})${detail ? `: ${detail}` : ''}`,
-  );
 }
 
 export function createMicrosoftOutlookClient(auth: unknown, tokens: AppTokenCache) {
@@ -164,112 +94,5 @@ export function createMicrosoftOutlookClient(auth: unknown, tokens: AppTokenCach
     return (await pending).accessToken;
   }
 
-  function assertGraphUrl(target: URL) {
-    if (
-      target.origin !== baseUrl ||
-      target.username ||
-      target.password ||
-      !target.pathname.startsWith('/v1.0/')
-    ) {
-      throw new Error('Microsoft Graph URL must stay within the configured cloud.');
-    }
-  }
-
-  function url(pathOrUrl: string, query?: RequestOptions['query']) {
-    const target = /^[a-z][a-z\d+.-]*:/i.test(pathOrUrl)
-      ? new URL(pathOrUrl)
-      : new URL(`${baseUrl}/v1.0${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`);
-
-    assertGraphUrl(target);
-
-    for (const [name, value] of Object.entries(query ?? {})) {
-      if (value !== undefined) target.searchParams.set(name, String(value));
-    }
-
-    return target;
-  }
-
-  async function raw(path: string, options: RequestOptions = {}) {
-    const target = url(path, options.query);
-
-    for (let attempt = 0; ; attempt++) {
-      const response = await fetch(target, {
-        method: options.method ?? 'GET',
-        headers: {
-          authorization: `Bearer ${await accessToken(options.signal)}`,
-          ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
-          ...options.headers,
-        },
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
-        redirect: 'error',
-        signal: options.signal,
-      });
-
-      if (response.ok) return response;
-
-      if ((response.status === 429 || response.status === 503) && attempt < maxRetries) {
-        await response.body?.cancel();
-        await wait(retryDelay(response.headers.get('retry-after')), options.signal);
-        continue;
-      }
-
-      throw await failure(response);
-    }
-  }
-
-  async function request<T>(
-    path: string,
-    schema: z.ZodType<T>,
-    options?: RequestOptions,
-  ): Promise<T> {
-    const response = await raw(path, options);
-    const text = response.status === 204 ? '' : await response.text();
-
-    return schema.parse(text ? JSON.parse(text) : {});
-  }
-
-  async function page<T>(pathOrNextLink: string, item: z.ZodType<T>, options?: RequestOptions) {
-    const result = await request(pathOrNextLink, graphPage(item), options);
-
-    return { value: result.value, nextLink: result['@odata.nextLink'] ?? null };
-  }
-
-  async function list<T>(path: string, item: z.ZodType<T>, options?: RequestOptions) {
-    const items: T[] = [];
-    let next: string | null = path;
-
-    while (next) {
-      const result: { value: T[]; nextLink: string | null } = await page(
-        next,
-        item,
-        next === path ? options : { signal: options?.signal },
-      );
-
-      items.push(...result.value);
-      next = result.nextLink;
-    }
-
-    return items;
-  }
-
-  return {
-    baseUrl,
-    mailbox,
-    request,
-    page,
-    list,
-    async authorize(target: URL, headers: Headers, signal?: AbortSignal) {
-      if (target.origin !== baseUrl || target.username || target.password) {
-        throw new Error('Microsoft Graph URL must stay within the configured cloud.');
-      }
-
-      headers.set('authorization', `Bearer ${await accessToken(signal)}`);
-    },
-  };
-}
-
-export function signal(req: FrogBotRequest) {
-  req.signal?.throwIfAborted();
-
-  return req.signal ?? undefined;
+  return { ...createGraphClient({ graphUrl: baseUrl, accessToken }), mailbox };
 }

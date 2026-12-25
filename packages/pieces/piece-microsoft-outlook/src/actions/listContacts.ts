@@ -1,6 +1,6 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { defineAction } from '../define.js';
 import { listOutput, listPage, pageInput } from '../pagination.js';
 
@@ -24,20 +24,17 @@ const contact = z
 export const listContacts = defineAction({
   slug: 'listContacts',
   label: { en: 'List contacts' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'listed Outlook contacts'
-      : `listed Outlook contacts ${calls.length} times`,
+  summary: times('listed Outlook contacts'),
   description: 'List one page of contacts in the default contacts folder.',
   input: z.object(pageInput),
   output: listOutput(contact),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return listPage(client, contact, {
       path: `${client.mailbox}/contacts`,
       limit: input.limit,
       cursor: input.cursor,
-      signal: signal(req),
+      signal,
     });
   },
 });
