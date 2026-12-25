@@ -371,4 +371,4 @@ For a known key, the instance is checked against that provider's real AI SDK typ
 
 ## Model IDs
 
-Every route dispatches on a canonical `<provider>/<model>` ID. Built-in model IDs must exist in the configured catalog. Bedrock and Anthropic on AWS additionally resolve friendly aliases to the exact ID the upstream API requires — for example `bedrock/claude-4-sonnet` resolves to `anthropic.claude-sonnet-4-20250514-v1:0` before catalog validation and the AI SDK sees it. For Azure, use your deployment name.
+Every route dispatches on a canonical `<provider>/<model>` ID. Built-in model IDs must exist in the configured catalog. Bedrock and Anthropic on AWS additionally resolve friendly aliases to the exact ID the upstream API requires — for example `bedrock/claude-4-sonnet` resolves to `anthropic.claude-sonnet-4-20250514-v1:0` before catalog validation and the AI SDK sees it. The default catalog has no Azure models: add each deployment to [`catalog`](/gateway/configuration#config-options) as `azure/<deployment>`.

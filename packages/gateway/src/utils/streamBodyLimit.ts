@@ -3,16 +3,16 @@ import { BodyTooLargeError } from '../errors/gatewayError.js';
 /** Caps a request body: a declared size over the cap is refused at once, an undeclared one while it is read. */
 export function limitRequestBody(request: Request, maxBytes: number): Request {
   const declared = request.headers.get('content-length');
-  const size = declared === null ? Number.NaN : Number(declared);
+  const size = declared && /^\d+$/.test(declared) ? Number(declared) : undefined;
 
-  if (size > maxBytes) {
+  if (size !== undefined && size > maxBytes) {
     throw new BodyTooLargeError({
       message: `Request body exceeds ${maxBytes} bytes`,
       param: 'content-length',
     });
   }
 
-  if (size >= 0 || !request.body) return request;
+  if (size !== undefined || !request.body) return request;
 
   return new Request(request, {
     body: enforceStreamBodyLimit(request.body, maxBytes),

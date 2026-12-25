@@ -17,8 +17,8 @@ const MIN_BUDGET_TOKENS = 1024;
  * thinking text. Level and on/off models get the model picker's preset for the effort:
  * `thinkingLevel` on Gemini 3 and later, where `none` sends the lowest level because thinking
  * can't be turned off, and `thinkingLevel` `minimal` or `high` on Gemma, which rejects a budget.
- * Budget models (Gemini 2.5, and Gemini IDs the catalog lacks) get a budget sized from the effort
- * and `maxOutputTokens`, within the catalog's limits and leaving 1,024 tokens for the answer, since
+ * Budget models (Gemini 2.5, and Gemini IDs the catalog lacks) get a budget, even where the catalog
+ * also lists levels for them. It is sized from the effort and `maxOutputTokens`, within the catalog's limits and leaving 1,024 tokens for the answer, since
  * Gemini counts thinking against `maxOutputTokens`. When there isn't room for a budget Gemini
  * accepts, it sends none rather than one Gemini rejects. `none` turns a budget model's thinking
  * off. The
