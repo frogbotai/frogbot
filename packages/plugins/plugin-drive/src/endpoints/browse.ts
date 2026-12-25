@@ -1,4 +1,5 @@
 import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
+import { smallImageURL } from 'frogbot/internal';
 import type { Where } from 'payload';
 
 import { ownerFilter } from '../access.js';
@@ -136,6 +137,16 @@ function cursorOf(order: Order, { kind, doc }: Row): Cursor {
   return { kind, value: String(doc[sortField(order, kind)] ?? ''), id: doc.id as DocID };
 }
 
+function tileURL(
+  { filesSlug }: DriveRuntime,
+  req: FrogBotRequest,
+  { mimeType, url }: DriveEntry,
+): DriveEntry['url'] {
+  return url && mimeType?.startsWith('image/')
+    ? smallImageURL({ req, size: 'tile', slug: filesSlug, url })
+    : url;
+}
+
 async function entries(
   runtime: DriveRuntime,
   req: FrogBotRequest,
@@ -150,9 +161,11 @@ async function entries(
   return rows.map(({ kind, doc }) => {
     const key = `${kind}:${String(doc.id)}`;
     const mark = marks.get(key);
+    const entry = toDriveEntry(kind, doc, runtime.folderField);
 
     return {
-      ...toDriveEntry(kind, doc, runtime.folderField),
+      ...entry,
+      url: tileURL(runtime, req, entry),
       ...(kind === 'artifact'
         ? { preview: extractArtifactPreview(String(doc.kind ?? ''), doc.content) }
         : {}),

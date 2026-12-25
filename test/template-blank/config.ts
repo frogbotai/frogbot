@@ -1,4 +1,5 @@
 import { drivePlugin } from '@frogbotai/plugin-drive';
+import { sharpTransformer } from '@frogbotai/transformer-sharp';
 
 import { Files } from '../../templates/blank/src/collections/Files.js';
 import { Users } from '../../templates/blank/src/collections/Users.js';
@@ -8,4 +9,5 @@ import { filesDir } from './shared.js';
 export default await buildTestConfig({
   collections: [Users, { ...Files, upload: { staticDir: filesDir } }],
   plugins: [drivePlugin()],
+  upload: { transformers: [sharpTransformer()] },
 });

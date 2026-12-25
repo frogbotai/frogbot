@@ -27,10 +27,10 @@ export const Files: CollectionConfig = {
 A user read at `depth: 0` then looks like this:
 
 ```json
-{ "id": 1, "name": "Ana", "avatar": 12, "avatarURL": "/api/files/file/ana-400x400.jpg" }
+{ "id": 1, "name": "Ana", "avatar": 12, "avatarURL": "/api/files/file/ana.jpg?width=128&height=128" }
 ```
 
-`avatarURL` is the file's thumbnail when the files collection makes one, otherwise the file itself, and `null` when the user has no photo or the reader can't read the file. It is read-only and never stored, and it follows the avatar field's own read `access`. When you [`select`](/queries/select) fields, select `avatar` along with `avatarURL`.
+With [`sharpTransformer`](/upload/overview#image-sizes), which the app templates set up, `avatarURL` asks for a 128-pixel square copy of the photo, so a page with many people loads kilobytes and not megabytes. For the full photo, read the file `avatar` points at. `avatarURL` is the file's thumbnail instead when the files collection makes one, the file itself in an app without a transformer, and `null` when the user has no photo or the reader can't read the file. It is read-only and never stored, and it follows the avatar field's own read `access`. When you [`select`](/queries/select) fields, select `avatar` along with `avatarURL`.
 
 ## In the admin
 

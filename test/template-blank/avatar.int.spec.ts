@@ -77,7 +77,43 @@ describe('blank template avatars under Drive', () => {
       where: { id: { equals: ana.id } },
     });
 
-    expect(docs[0]?.avatarURL).toBe(photo.url);
+    expect(docs[0]?.avatarURL).toBe(`${photo.url}?width=128&height=128`);
+  });
+
+  it('checks read access on every view, also when the browser already has the photo', async () => {
+    const signedIn = async (user: Doc) => {
+      const { body } = await booted.restClient.post<{ token: string }>('/api/users/login', {
+        email: user.email,
+        password: 'pw-template-blank',
+      });
+
+      return { authorization: `JWT ${body.token}` };
+    };
+
+    const view = (headers: Record<string, string>, tag?: string) =>
+      booted.restClient.get(`${String(photo.url)}?width=128&height=128`, {
+        headers: { ...headers, ...(tag ? { 'if-none-match': tag } : {}) },
+      });
+
+    const teammate = await signedIn(ben);
+    const first = await view(teammate);
+    const tag = first.headers.get('etag')!;
+
+    expect(first.status).toBe(200);
+    expect(first.headers.get('cache-control')).toBe('private, no-cache');
+    expect((await view(teammate, tag)).status).toBe(304);
+    expect((await view({}, tag)).status).toBe(403);
+
+    await payload.update({
+      collection: 'files',
+      id: photo.id,
+      data: { everyone: null },
+      overrideAccess: false,
+      user: as(ana),
+    });
+
+    expect((await view(teammate, tag)).status).toBe(403);
+    expect((await view(await signedIn(ana))).status).toBe(200);
   });
 
   it('shares a new upload with everyone to view, and an explicit choice wins', async () => {

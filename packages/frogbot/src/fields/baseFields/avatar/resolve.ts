@@ -4,6 +4,7 @@ import type { CollectionConfig } from '../../../collections/config/types.js';
 import { flattenTopLevelFields } from '../../../seams/config.js';
 import { toPayloadRequest } from '../../../seams/request.js';
 import type { FrogBotRequest } from '../../../types/request.js';
+import { smallImageURL } from '../../../uploads/smallImage.js';
 import type { Block, Field, FieldHook, TabAsField, TextField } from '../../config/types.js';
 import { assertTopLevelOnly } from '../assertTopLevelOnly.js';
 import { AVATAR_URL_FIELD, isAvatarField } from './select.js';
@@ -15,6 +16,8 @@ export type ResolveAvatarFieldsArgs = {
 };
 
 type FileDoc = { thumbnailURL?: unknown; url?: unknown };
+
+type PictureURLProps = { file: unknown; req: FrogBotRequest; slug: string };
 
 type RecordID = number | string;
 
@@ -39,14 +42,14 @@ function pointAvatarAt(fields: Field[], relationTo: string): Field[] {
   });
 }
 
-function pictureURL(file: unknown): null | string {
+function pictureURL({ file, req, slug }: PictureURLProps): null | string {
   if (!file || typeof file !== 'object') return null;
 
   const { thumbnailURL, url } = file as FileDoc;
 
   if (typeof thumbnailURL === 'string' && thumbnailURL) return thumbnailURL;
 
-  return typeof url === 'string' && url ? url : null;
+  return typeof url === 'string' && url ? smallImageURL({ req, size: 'avatar', slug, url }) : null;
 }
 
 type LoadFileArgs = {
@@ -106,23 +109,23 @@ function avatarURLField({ field, slug }: { field: Field | TabAsField; slug: stri
 
     if (value === null || value === undefined || value === '') return null;
 
-    if (typeof value === 'object') return pictureURL(value);
+    if (typeof value === 'object') return pictureURL({ file: value, req, slug });
 
     if (typeof value !== 'number' && typeof value !== 'string') return null;
 
     try {
-      return pictureURL(
-        await loadFile({
-          currentDepth,
-          depth,
-          draft,
-          id: value,
-          overrideAccess,
-          req,
-          showHiddenFields,
-          slug,
-        }),
-      );
+      const file = await loadFile({
+        currentDepth,
+        depth,
+        draft,
+        id: value,
+        overrideAccess,
+        req,
+        showHiddenFields,
+        slug,
+      });
+
+      return pictureURL({ file, req, slug });
     } catch {
       return null;
     }
