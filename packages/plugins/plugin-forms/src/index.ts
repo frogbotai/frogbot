@@ -1,4 +1,4 @@
-import { definePlugin, type OnInit } from 'frogbot';
+import { definePlugin, formatAdminURL, type OnInit } from 'frogbot';
 import type { AdminViewConfig } from 'payload';
 
 import { wrapCreateAccess, wrapLinkAccess } from './access.js';
@@ -185,7 +185,7 @@ export const formsPlugin = definePlugin<FormsPluginOptions>({
         createFormsCollection({
           runtime,
           access: options.access,
-          previewUrl: `${adminRoute === '/' ? '' : adminRoute}${PREVIEW_PATH}`,
+          previewUrl: formatAdminURL({ adminRoute, path: PREVIEW_PATH }),
           embed: createEmbedEndpoints({
             runtime,
             frameAncestors,

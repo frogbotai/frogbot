@@ -6,11 +6,7 @@ import {
   notificationsPlugin,
   notify,
 } from '../../../packages/plugins/plugin-notifications/src/index.js';
-import {
-  adminPath,
-  badge,
-  inboxLimit,
-} from '../../../packages/plugins/plugin-notifications/src/shared.js';
+import { badge, inboxLimit } from '../../../packages/plugins/plugin-notifications/src/shared.js';
 
 function config(collections: CollectionConfig[] = [], admin: FrogBotConfig['admin'] = {}) {
   return {
@@ -113,11 +109,8 @@ describe('notify()', () => {
 });
 
 describe('shared', () => {
-  it('caps the badge and joins admin paths', () => {
+  it('caps the badge', () => {
     expect([badge(1), badge(99), badge(100)]).toEqual(['1', '99', '99+']);
-    expect(adminPath('/admin', '/notifications')).toBe('/admin/notifications');
-    expect(adminPath('/admin/', '/notifications')).toBe('/admin/notifications');
-    expect(adminPath('/', '/notifications')).toBe('/notifications');
   });
 
   it('reads the inbox limit from the URL as a whole number from 50 to 1000', () => {

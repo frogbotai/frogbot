@@ -6,7 +6,13 @@ import type {
   OnInit,
   TaskConfig,
 } from 'frogbot';
-import { createFolderField, defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
+import {
+  createFolderField,
+  defaultNavItems,
+  definePlugin,
+  formatAdminURL,
+  FROGBOT_QUEUE,
+} from 'frogbot';
 
 import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
 import { withDrive } from './collections.js';
@@ -78,10 +84,6 @@ function onInitList(config: FrogBotConfig): OnInit[] {
   if (config.onInit === undefined) return [];
 
   return Array.isArray(config.onInit) ? config.onInit : [config.onInit];
-}
-
-function adminPath(adminRoute: string, path: string): string {
-  return `${adminRoute.replace(/\/$/, '')}${path}`;
 }
 
 function foldersCollection(slug: string): CollectionConfig {
@@ -224,7 +226,7 @@ export const drivePlugin = definePlugin<DrivePluginOptions | undefined>({
                 ...admin.components,
                 navItems: withDriveLink(
                   admin.components?.navItems,
-                  adminPath(adminRoute, DRIVE_PATH),
+                  formatAdminURL({ adminRoute, path: DRIVE_PATH }),
                   'Drive',
                 ),
                 providers: [
