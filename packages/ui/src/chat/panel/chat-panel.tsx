@@ -1,6 +1,6 @@
 'use client';
 
-import { type ComponentType, useEffect, useState } from 'react';
+import { type ComponentType, useEffect } from 'react';
 
 import { DropdownMenuSeparator } from '../../components/dropdown-menu.js';
 import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar.js';
@@ -85,8 +85,7 @@ export function ChatPanel() {
   const entry = panel?.entry;
   const nav = useChatPanelNav();
   const expand = useSidePanelExpand();
-  const { label: saveLabel, notice, save } = useSaveFile();
-  const [copied, setCopied] = useState<{ id: string; text: string }>();
+  const { label: saveLabel, notice, save, say } = useSaveFile(entry?.id);
   const adapter = provider?.adapter;
   const loaded = usePanelFile(
     adapter && entry?.kind === 'asset' ? entry.id : undefined,
@@ -122,7 +121,6 @@ export function ChatPanel() {
 
   const file = loaded?.file;
   const viewers = [...(provider?.fileViewers ?? []), ...coreFileViewers];
-  const status = copied?.id === entry.id ? copied.text : notice;
 
   const menu =
     nav.opened || file ? (
@@ -135,11 +133,9 @@ export function ChatPanel() {
         {file && canCopyImage(file.mediaType) ? (
           <SidePanelMenuItem
             onSelect={() => {
-              const id = entry.id;
-
               copyImage(file.blob).then(
-                () => setCopied({ id, text: 'Copied image.' }),
-                () => setCopied({ id, text: 'Failed to copy image.' }),
+                () => say('Copied image.'),
+                () => say('Failed to copy image.'),
               );
             }}
           >
@@ -148,10 +144,7 @@ export function ChatPanel() {
         ) : null}
         {file && save ? (
           <SidePanelMenuItem
-            onSelect={() => {
-              setCopied(undefined);
-              save(new File([file.blob], file.name, { type: file.mediaType }));
-            }}
+            onSelect={() => save(new File([file.blob], file.name, { type: file.mediaType }))}
           >
             {saveLabel}
           </SidePanelMenuItem>
@@ -170,9 +163,9 @@ export function ChatPanel() {
         onClose={panel.close}
         title={file?.name ?? entry.label}
       />
-      {file && status ? (
+      {file && notice ? (
         <p className="fb-chat-panel__saved" role="status">
-          {status}
+          {notice}
         </p>
       ) : null}
       <div className="fb-chat-panel__body">

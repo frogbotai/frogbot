@@ -40,7 +40,7 @@
     border-inline-start: 0;
   }
 
-  .field-type.error .fb-input-group > * {
+  .field-type.error > .field-type__wrap > .fb-input-group > * {
     border-color: var(--field-color-border-error);
   }
 }

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { DefaultCellComponentProps, NumberFieldClient, NumberFieldClientProps } from 'payload';
 import type { ReactNode } from 'react';
@@ -177,6 +180,30 @@ describe('MoneyField', () => {
     const { container } = renderField();
 
     expect(container.firstElementChild?.className).toBe('field-type number money-field');
+  });
+
+  it('turns red for its own error, not for one in the rich text field around it', () => {
+    const styles = readFileSync(
+      resolve(import.meta.dirname, '../../../../../packages/ui/src/admin/fields/inputGroup.css'),
+      'utf8',
+    );
+
+    const [, selector = ''] =
+      /([^{}]+)\{\s*border-color: var\(--field-color-border-error\)/.exec(styles) ?? [];
+
+    const { container } = render(
+      <div className="field-type rich-text-lexical error">
+        <div className="rich-text-lexical__wrap">
+          <MoneyField field={moneyField()} path="price" />
+        </div>
+      </div>,
+    );
+
+    expect(amountInput(container).matches(selector.trim())).toBe(false);
+
+    container.querySelector('.money-field')?.classList.add('error');
+
+    expect(amountInput(container).matches(selector.trim())).toBe(true);
   });
 
   it('saves a typed amount', () => {
