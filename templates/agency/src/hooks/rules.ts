@@ -6,7 +6,8 @@ import { relationId } from './tasks';
 /** Set on `req.context` while sample records load, so the rules below don't fire for them. */
 export const SAMPLE_RECORDS = 'sampleRecords';
 
-const loadingSamples = (req: FrogBotRequest) =>
+/** Whether this write is part of loading the sample records. */
+export const loadingSamples = (req: FrogBotRequest) =>
   Boolean(req.context?.[SAMPLE_RECORDS]);
 
 const nameOf = (req: FrogBotRequest) => {

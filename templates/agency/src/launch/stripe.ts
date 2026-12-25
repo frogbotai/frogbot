@@ -8,7 +8,7 @@ import type {
 import { APIError } from 'frogbot';
 
 import { dayOf, storedDay } from '../days';
-import { fromSamples } from './context';
+import { loadingSamples } from '../hooks/rules';
 
 /** On `context` only while the pay link hook writes the link, so nothing else can change it. */
 const PAY_LINK = 'payLink';
@@ -168,7 +168,7 @@ export function payLink({
   secretKey: string;
 }): CollectionAfterChangeHook {
   return async ({ context, doc, previousDoc, req }) => {
-    if (context?.[PAY_LINK] || fromSamples(req, context)) return doc;
+    if (context?.[PAY_LINK] || loadingSamples(req)) return doc;
 
     const linkId =
       typeof doc.stripePaymentLinkId === 'string'

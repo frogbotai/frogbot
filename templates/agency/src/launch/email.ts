@@ -6,8 +6,8 @@ import type {
 import { FROGBOT_QUEUE } from 'frogbot';
 import { formatMoney } from 'frogbot/fields';
 
+import { loadingSamples } from '../hooks/rules';
 import { relationId } from '../hooks/tasks';
-import { fromSamples } from './context';
 
 /** The task that sends one email. Hooks queue it, so a slow or failing send never holds a save. */
 export const EMAIL_TASK = 'send-email';
@@ -108,14 +108,10 @@ export const emailNotification =
   }: {
     serverURL: string | undefined;
   }): CollectionAfterChangeHook =>
-  async ({ context, doc, operation, req }) => {
+  async ({ doc, operation, req }) => {
     const userId = relationId(doc.user);
 
-    if (
-      operation !== 'create' ||
-      fromSamples(req, context) ||
-      userId === undefined
-    ) {
+    if (operation !== 'create' || loadingSamples(req) || userId === undefined) {
       return doc;
     }
 
@@ -212,14 +208,14 @@ export function emailSentInvoice({
 }: {
   sender: string;
 }): CollectionAfterChangeHook {
-  return async ({ context, doc, previousDoc, req }) => {
+  return async ({ doc, previousDoc, req }) => {
     const clientId = relationId(doc.client);
 
     if (
       doc.status !== 'sent' ||
       previousDoc?.status === 'sent' ||
       previousDoc?.status === 'overdue' ||
-      fromSamples(req, context) ||
+      loadingSamples(req) ||
       clientId === undefined
     ) {
       return doc;
