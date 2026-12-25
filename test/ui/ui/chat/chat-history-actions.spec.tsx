@@ -70,3 +70,12 @@ it('keeps a typed title when the chat gets a new title meanwhile', async () => {
 
   expect(input.value).toBe('Bridge plan');
 });
+
+it('follows a new title until something is typed', async () => {
+  const { rerender } = render(actions('Untitled'));
+  const { input } = await openRename();
+
+  rerender(actions('Generated title'));
+
+  expect(input.value).toBe('Generated title');
+});

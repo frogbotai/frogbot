@@ -9,8 +9,13 @@ import {
 } from '../../../../../packages/ui/src/admin/views/records/useLiveRefresh';
 
 const refresh = vi.fn();
+const replace = vi.fn();
+const known = vi.hoisted(() => ({ search: '' }));
 
-vi.mock('@payloadcms/ui', () => ({ useRouter: () => ({ refresh }) }));
+vi.mock('@payloadcms/ui', () => ({
+  useRouter: () => ({ refresh, replace }),
+  useSearchParams: () => new URLSearchParams(known.search),
+}));
 
 const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -43,6 +48,24 @@ describe('useLiveRefresh', () => {
     expect(refresh).toHaveBeenCalledTimes(2);
 
     unmount();
+  });
+
+  it('keeps query params Next.js has not heard of, by navigating to the URL on screen', () => {
+    window.history.replaceState(null, '', '/collections/tasks?search=a%20b&limit=50');
+    known.search = 'search=a+b';
+
+    const { result, unmount } = renderHook(() => usePageRefresh());
+
+    act(() => void result.current());
+
+    expect(refresh).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/collections/tasks?search=a%20b&limit=50', {
+      scroll: false,
+    });
+
+    unmount();
+    window.history.replaceState(null, '', '/');
+    known.search = '';
   });
 
   it('shares one schedule across every caller on the page, so two refreshes never overlap', async () => {

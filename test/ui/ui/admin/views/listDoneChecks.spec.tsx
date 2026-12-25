@@ -22,6 +22,7 @@ vi.mock('@payloadcms/ui', () => ({
     }),
   }),
   useRouter: () => ({ refresh }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 const { ListDoneChecks } =

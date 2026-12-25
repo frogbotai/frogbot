@@ -17,6 +17,7 @@ const routerRefresh = vi.fn();
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({ config: { routes: { api: '/api' } } }),
   useRouter: () => ({ refresh: routerRefresh }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 class FakeEventSource {

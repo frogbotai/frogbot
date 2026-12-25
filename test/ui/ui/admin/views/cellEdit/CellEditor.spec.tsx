@@ -307,12 +307,17 @@ describe('CellEditor pending save', () => {
       ),
     );
 
-    const { handleRef } = await renderEditor();
+    const { handleRef, input, settle } = await renderEditor();
 
     await waitFor(() => expect(handleRef.current?.pending()).toBe(true));
 
     await expect(handleRef.current!.commit()).resolves.toBe(false);
     expect(handleRef.current!.pending()).toBe(true);
+
+    settle(true);
+    settle(false);
+
+    expect(input.closest('td')?.hasAttribute('data-cell-error')).toBe(true);
     expect((await screen.findByRole('dialog')).textContent).toContain("couldn't reach the server");
   });
 });

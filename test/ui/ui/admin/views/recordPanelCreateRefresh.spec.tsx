@@ -24,7 +24,7 @@ vi.mock('@payloadcms/ui', () => ({
     getPreference: () => Promise.resolve(undefined),
     setPreference: vi.fn(),
   }),
-  useRouter: () => ({ push: vi.fn(), refresh: mocks.refresh }),
+  useRouter: () => ({ push: vi.fn(), refresh: mocks.refresh, replace: mocks.refresh }),
   useSearchParams: () => mocks.search,
   useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k }, t: (k: string) => k }),
 }));

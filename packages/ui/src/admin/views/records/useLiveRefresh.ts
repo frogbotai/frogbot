@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from '@payloadcms/ui';
+import { useRouter, useSearchParams } from '@payloadcms/ui';
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 
 import { whenChangesFree } from '../../../hooks/use-change-hold.js';
@@ -155,11 +155,19 @@ function refreshPage(refresh: Refresh, navigate?: () => void): Promise<void> {
 
 function useHost(): Refresh {
   const router = useRouter();
-  const routerRef = useRef(router);
+  const known = useSearchParams().toString();
+  const latest = useRef({ known, router });
   const [shown, setShown] = useState<Run>();
-  const refresh = useCallback(() => routerRef.current.refresh(), []);
 
-  routerRef.current = router;
+  const refresh = useCallback(() => {
+    const { known, router } = latest.current;
+    const { pathname, search } = window.location;
+
+    if (new URLSearchParams(search).toString() === known) router.refresh();
+    else void router.replace(`${pathname}${search}`, { scroll: false });
+  }, []);
+
+  latest.current = { known, router };
 
   useEffect(() => {
     if (shown) queueMicrotask(() => land(shown));
@@ -237,6 +245,10 @@ export function useLiveRefresh(): Refresh {
  * save, retry or reset. It shares the page's one refresh at a time: it starts at once, or as soon
  * as the running refresh has landed. `navigate` replaces the plain refresh, for a change of URL.
  * The promise resolves once a refresh that started after the call is on screen.
+ *
+ * Payload adds a list's saved page size, sort and columns to the URL before Next.js listens for it.
+ * A plain refresh would put the older URL back, and Payload would add them again as a new query,
+ * which clears the ticked rows. Such a page navigates to its own URL instead.
  */
 export function usePageRefresh(): (navigate?: () => void) => Promise<void> {
   const refresh = useHost();

@@ -46,9 +46,10 @@ function RenameChatForm({
   onRenamed,
   title,
 }: Omit<RenameChatDialogProps, 'onOpenChange' | 'open'> & { onClose: () => void }) {
-  const [value, setValue] = useState(title);
+  const [typed, setTyped] = useState<string>();
   const [suggestion, setSuggestion] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const value = typed ?? title;
 
   useEffect(() => {
     let current = true;
@@ -84,7 +85,7 @@ function RenameChatForm({
       <Input
         aria-label="Chat title"
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => setTyped(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter') void save();
         }}
@@ -92,7 +93,7 @@ function RenameChatForm({
       {suggestion && (
         <button
           className="fb-rename-chat-dialog__suggestion fb-slide-up-1"
-          onClick={() => setValue(suggestion)}
+          onClick={() => setTyped(suggestion)}
           type="button"
         >
           <MagicWandIcon />
