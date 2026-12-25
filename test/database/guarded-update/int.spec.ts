@@ -5,13 +5,13 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
-import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
-import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
-import { dealsSlug, type Pause, tasksSlug } from './guarded-update/shared.js';
+import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
+import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
+import { getCurrentDatabaseAdapter } from '../../__helpers/shared/db/dbAdapters.js';
+import { dealsSlug, type Pause, tasksSlug } from './shared.js';
 
-const dirname = path.join(path.dirname(fileURLToPath(import.meta.url)), 'guarded-update');
+const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const DEC_16 = '2026-12-16T00:00:00.000Z';
 const DEC_18 = '2026-12-18T00:00:00.000Z';
@@ -284,12 +284,12 @@ describe('update with ifUnchanged', () => {
     await seed(tasksSlug);
 
     await expect(
+      // @ts-expect-error -- `ifUnchanged` guards one document by `id`; the types refuse it on `where`.
       booted.frogbot.update({
         collection: tasksSlug,
         where: { title: { equals: 'Harbor renewal' } },
         data: { closeDate: DEC_16 },
         overrideAccess: true,
-        // @ts-expect-error -- `ifUnchanged` guards one document by `id`; the types refuse it on `where`.
         ifUnchanged: { closeDate: DEC_18 },
       }),
     ).rejects.toMatchObject({ code: 'request.invalid' });

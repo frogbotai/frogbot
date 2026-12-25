@@ -24,7 +24,7 @@ const hooks: CollectionConfig['hooks'] = {
 
       if (context.nestedSave && originalDoc) {
         await req.frogbot.update({
-          collection: collection.slug,
+          collection: collection.slug === dealsSlug ? dealsSlug : tasksSlug,
           id: originalDoc.id,
           data: { title: 'Saved by a hook' },
           draft: Boolean(collection.versions?.drafts),
