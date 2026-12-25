@@ -29,7 +29,7 @@ import type { DriveAdapter, DriveLocation } from './adapter.js';
 import { DriveHeader, VIEW_LABELS } from './DriveHeader.js';
 import { type DriveItemAction, DriveItems, DriveSelection } from './DriveItems.js';
 import { DriveLoading } from './DriveLoading.js';
-import { DrivePanel, type DrivePanelTab } from './DrivePanel.js';
+import { DrivePanel, type DrivePanelTab, type DrivePanelTabName } from './DrivePanel.js';
 import { FolderPicker } from './FolderPicker.js';
 import { itemKey, toItem } from './format.js';
 import { NameDialog } from './NameDialog.js';
@@ -137,6 +137,11 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
     }
   };
 
+  const show = (entry: DriveEntry, tab?: DrivePanelTabName) => {
+    setPanelTab(tab ? { key: itemKey(entry), tab } : undefined);
+    void panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
+  };
+
   const open = (entry: DriveEntry) => {
     if (entry.kind === 'folder' && !inTrash) {
       go({ folder: String(entry.id), sort: location.sort });
@@ -144,9 +149,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
       return;
     }
 
-    void panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
-
-    setPanelTab(undefined);
+    show(entry);
   };
 
   const trash = (entries: DriveEntry[]) => {
@@ -216,13 +219,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
 
     return [
       openItem,
-      {
-        label: 'Share',
-        onSelect: () => {
-          setPanelTab({ key: itemKey(entry), tab: 'sharing' });
-          void panel?.open({ kind: entry.kind, id: String(entry.id), label: entry.name });
-        },
-      },
+      { label: 'Share', onSelect: () => show(entry, 'sharing') },
       { label: 'Rename', onSelect: () => setRenaming(itemKey(entry)) },
       { label: 'Move to…', onSelect: () => setMoving([item]) },
       star,
@@ -246,8 +243,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
         folder: parent ?? null,
       });
 
-      setPanelTab({ key: itemKey(entry), tab: 'preview' });
-      void panel?.open({ kind: 'artifact', id: String(entry.id), label: entry.name });
+      show(entry, 'preview');
     });
   };
 
@@ -258,7 +254,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
         parent,
       );
 
-      void panel?.open({ kind: 'file', id: String(entry.id), label: entry.name });
+      show(entry);
     });
 
   const typeChips: { value: DriveTypeFilter; label: string }[] = [
