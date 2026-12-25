@@ -1,9 +1,10 @@
 'use client';
 
+import { formatBytes } from '../../../lib/format-bytes.js';
+import { fileExtension } from '../../attachment-kind.js';
 import { CodeBlock } from '../../code-block.js';
-import { fileExtension, type FileViewerProps } from '../file-viewers.js';
+import type { FileViewerProps } from '../file-viewers.js';
 import {
-  formatBytes,
   useFileText,
   ViewerDownload,
   ViewerLoading,

@@ -6,6 +6,7 @@ import { Button } from '../../../components/button.js';
 import { GlowSpinner } from '../../../components/glow-spinner.js';
 import DownloadIcon from '../../../icons/icons/DownloadIcon.js';
 import { downloadBlob } from '../../../lib/download-blob.js';
+import { formatBytes } from '../../../lib/format-bytes.js';
 import type { PanelFile } from '../file-viewers.js';
 
 /** One mebibyte, the unit the built-in viewers' byte caps are set in. */
@@ -15,16 +16,6 @@ const counts = new Intl.NumberFormat('en-US');
 
 export function formatCount(count: number): string {
   return counts.format(count);
-}
-
-/** A byte count as people read it: `512 bytes`, `96 KB`, `2 MB`, `41.6 MB`, in powers of 1,024. */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${formatCount(bytes)} bytes`;
-
-  const [size, unit] = bytes < MIB ? [bytes / 1024, 'KB'] : [bytes / MIB, 'MB'];
-  const rounded = size >= 10 || Number.isInteger(size) ? Math.round(size) : size.toFixed(1);
-
-  return `${rounded} ${unit}`;
 }
 
 /** The line under a viewer that says what it left out, or why it can't show the file. */

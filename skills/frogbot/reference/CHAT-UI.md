@@ -55,7 +55,7 @@ Use `chatId` with `onChatIdChange` when the application owns the active route. U
 
 ## Compose the shell
 
-Use `headerSlot`, `composerStartSlot`, `composerEndSlot`, and `panel` to add application UI without replacing the chat state or transport. `renderSidebar` receives the provider-backed chat list and selection actions.
+Use `chatTitle`, `afterAddMenu`, `beforeModelPicker`, `modelPicker`, and `panel` to add application UI without replacing the chat state or transport. `renderSidebar` receives the provider-backed chat list and selection actions.
 
 ```tsx
 import { Chat, ChatHistory } from '@frogbotai/ui/chat';

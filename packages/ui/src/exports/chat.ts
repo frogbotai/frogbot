@@ -169,8 +169,8 @@ export { ToolPart } from '../chat/tool-part.js';
 export type { ToolRenderer, ToolRendererProps } from '../chat/tool-registry.js';
 export type { ToolSelectorProps, ToolSelectorTool } from '../chat/tool-selector.js';
 export { ToolSelector } from '../chat/tool-selector.js';
-export type { UseChatOptions } from '../chat/use-chat.js';
-export { useChatMessages } from '../chat/use-chat.js';
+export type { UseChatMessagesOptions } from '../chat/use-chat-messages.js';
+export { useChatMessages } from '../chat/use-chat-messages.js';
 export type { UseChatDocumentOptions, UseChatsOptions } from '../chat/use-chats.js';
 export {
   CHAT_MUTATION_EVENT,

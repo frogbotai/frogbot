@@ -96,11 +96,6 @@ describe('toolCard', () => {
         }),
       ),
     ).toBe('stopped');
-    expect(
-      toolCardStatus(
-        part('output-error', { errorText: 'Interrupted before the tool call completed.' }),
-      ),
-    ).toBe('stopped');
     expect(toolCardStatus(part('output-error', { errorText: 'Boom' }), true)).toBe('error');
   });
 

@@ -4,15 +4,10 @@ import { observeElementRect, useVirtualizer, type Virtualizer } from '@tanstack/
 import { useEffect, useMemo, useState } from 'react';
 
 import { GlowSpinner } from '../../../components/glow-spinner.js';
+import { formatBytes } from '../../../lib/format-bytes.js';
 import type { FileViewerProps } from '../file-viewers.js';
 import { type CsvRows, parseCsv, sniffDelimiter } from './csv-parse.js';
-import {
-  formatBytes,
-  formatCount,
-  useFileText,
-  ViewerLoading,
-  ViewerReadFailed,
-} from './notice.js';
+import { formatCount, useFileText, ViewerLoading, ViewerReadFailed } from './notice.js';
 
 const FIRST_ROWS = 100;
 

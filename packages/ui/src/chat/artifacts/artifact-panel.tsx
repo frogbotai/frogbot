@@ -18,6 +18,7 @@ import {
 } from '../../components/side-panel-host.js';
 import { iconRegistry } from '../../icons/registry.js';
 import { copyText } from '../../lib/copy-text.js';
+import { prettyJson } from '../../lib/pretty-json.js';
 import { useChatPanelNav } from '../panel/panel-nav.js';
 import { ViewerLoading, ViewerNotice } from '../panel/viewers/notice.js';
 import { useToolActions } from '../tool-actions.js';
@@ -29,16 +30,6 @@ import type {
   ArtifactSaveStatus,
   ArtifactViewProps,
 } from './types.js';
-
-function serialize(value: unknown): string {
-  if (typeof value === 'string') return value;
-
-  try {
-    return JSON.stringify(value, null, 2) ?? '';
-  } catch {
-    return String(value);
-  }
-}
 
 const SAVE_LABELS: Partial<Record<ArtifactSaveStatus, string>> = {
   unsaved: 'Unsaved',
@@ -167,7 +158,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
               {copy
                 ? barButton(
                     { label: 'Copy', icon: 'copy' },
-                    () => void copyText(serialize(content)),
+                    () => void copyText(prettyJson(content)),
                   )
                 : null}
             </>
@@ -180,7 +171,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
           {state.notice}
           {state.lostEdit !== undefined ? (
             <Button
-              onClick={() => void copyText(serialize(state.lostEdit))}
+              onClick={() => void copyText(prettyJson(state.lostEdit))}
               size="sm"
               type="button"
               variant="ghost"
@@ -246,7 +237,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
               status={status}
             />
           ) : (
-            <pre className="fb-artifact-panel__raw">{serialize(content)}</pre>
+            <pre className="fb-artifact-panel__raw">{prettyJson(content)}</pre>
           )}
         </div>
       </div>

@@ -1,9 +1,9 @@
 'use client';
 
+import { formatBytes } from '../../../lib/format-bytes.js';
 import { Markdown } from '../../markdown.js';
 import type { FileViewerProps } from '../file-viewers.js';
 import {
-  formatBytes,
   useFileText,
   ViewerDownload,
   ViewerLoading,

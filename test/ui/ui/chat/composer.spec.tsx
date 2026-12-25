@@ -720,7 +720,7 @@ describe('Composer', () => {
 
     expect(text.className).toContain('fb-attachment-card--large');
     expect(description(text)).toBe(
-      'Large file (11.2 MB). In long chats, older files may be left out to keep requests small.',
+      'Large file (10.7 MB). In long chats, older files may be left out to keep requests small.',
     );
     expect(word.className).not.toContain('fb-attachment-card--large');
     expect(word.getAttribute('aria-describedby')).toBeNull();

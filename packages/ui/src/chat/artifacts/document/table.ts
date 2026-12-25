@@ -97,7 +97,8 @@ function $tableRow(line: string, header: boolean, transformers: readonly Transfo
  * links work inside cells. A table starts only where the second line is a divider row with as many
  * cells as the first, as in GFM; it runs until the first line that isn't a row. Pipes inside a
  * cell are written escaped, line breaks as `<br>`, and the first row is always the header, so the
- * divider row follows it.
+ * divider row follows it. `transformers` is a function because the table is itself in the list its
+ * cells use.
  */
 export function tableTransformer(
   transformers: () => readonly Transformer[],

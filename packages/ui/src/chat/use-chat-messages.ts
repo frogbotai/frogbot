@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react';
 
 import type { ChatMessages, ChatPlatformAdapter } from './adapter.js';
 
-export type UseChatOptions = {
+export type UseChatMessagesOptions = {
   adapter: ChatPlatformAdapter;
   chatId?: string | number;
 };
 
-export function useChatMessages({ adapter, chatId }: UseChatOptions) {
+export function useChatMessages({ adapter, chatId }: UseChatMessagesOptions) {
   const [history, setHistory] = useState<ChatMessages>({ messages: [], queued: [] });
   const [loadedChatId, setLoadedChatId] = useState<string | number>();
   const [error, setError] = useState<Error>();

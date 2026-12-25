@@ -288,6 +288,7 @@ export { useHotkey } from './hooks/use-hotkey.js';
 export { useIsMobile } from './hooks/use-mobile.js';
 export { copyText } from './lib/copy-text.js';
 export { downloadBlob } from './lib/download-blob.js';
+export { formatBytes } from './lib/format-bytes.js';
 export { composeRefs } from './lib/utils.js';
 export {
   AccountMenu,

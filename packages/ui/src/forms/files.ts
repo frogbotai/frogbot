@@ -1,22 +1,6 @@
+import { formatBytes } from '../lib/format-bytes.js';
+import { matchesMimeType } from './rules.js';
 import type { FormQuestion } from './types.js';
-
-const MiB = 1024 * 1024;
-
-export function formatBytes(bytes: number): string {
-  if (bytes < MiB) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-
-  return `${Number((bytes / MiB).toFixed(1))} MB`;
-}
-
-function matchesType(type: string, patterns: string[]): boolean {
-  const actual = type.toLowerCase();
-
-  return patterns.some((pattern) => {
-    const expected = pattern.toLowerCase();
-
-    return expected.endsWith('/*') ? actual.startsWith(expected.slice(0, -1)) : actual === expected;
-  });
-}
 
 /** What's wrong with the chosen files, checked as the server will, or nothing. */
 export function fileProblem(question: FormQuestion, files: File[]): string | undefined {
@@ -31,8 +15,10 @@ export function fileProblem(question: FormQuestion, files: File[]): string | und
       return `"${file.name}" is larger than ${formatBytes(question.maxFileSize)}.`;
     }
 
-    if (question.mimeTypes?.length && !matchesType(file.type, question.mimeTypes)) {
-      return `"${file.name}" isn't an accepted type (${question.mimeTypes.join(', ')}).`;
+    const { mimeTypes = [] } = question;
+
+    if (!matchesMimeType(file.type, mimeTypes)) {
+      return `"${file.name}" isn't an accepted type (${mimeTypes.join(', ')}).`;
     }
   }
 }

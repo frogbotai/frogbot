@@ -5,6 +5,7 @@ import {
   downloadBlob,
   Fact,
   FactList,
+  formatBytes,
   SidePanelBar,
   SidePanelMenuItem,
   Tabs,
@@ -27,7 +28,7 @@ import type { DriveItem } from '../types.js';
 import { type DriveAdapter, type DriveDetails, DriveRequestError } from './adapter.js';
 import { DriveLoading } from './DriveLoading.js';
 import { DriveSaveError } from './DriveSaveError.js';
-import { fileKind, formatDate, formatSize, itemKey, toItem } from './format.js';
+import { fileKind, formatDate, itemKey, toItem } from './format.js';
 import { SharingEditor } from './SharingEditor.js';
 import { useDriveDraft } from './use-drive-draft.js';
 
@@ -393,7 +394,9 @@ function DrivePanelInner({
               <FactList className="fb-drive-panel__facts">
                 <Fact label="Type">{fileKind(value)}</Fact>
                 {value.kind === 'file' ? (
-                  <Fact label="Size">{formatSize(value.filesize)}</Fact>
+                  <Fact label="Size">
+                    {typeof value.filesize === 'number' ? formatBytes(value.filesize) : ''}
+                  </Fact>
                 ) : null}
                 <Fact label="Owner">{owned ? 'You' : (value.ownerLabel ?? null)}</Fact>
                 <Fact label="Modified">{formatDate(value.updatedAt)}</Fact>

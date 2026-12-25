@@ -8,6 +8,7 @@ import FileIcon from '../icons/icons/FileIcon.js';
 import InfoCircleIcon from '../icons/icons/InfoCircleIcon.js';
 import RefreshIcon from '../icons/icons/RefreshIcon.js';
 import XIcon from '../icons/icons/XIcon.js';
+import { formatBytes } from '../lib/format-bytes.js';
 
 export type AttachmentCardState =
   'uploading' | 'loading' | 'ready' | 'text' | 'refused' | 'failed' | 'too-large' | 'unavailable';
@@ -29,7 +30,7 @@ export type AttachmentCardProps = {
   onRetry?: () => void;
 };
 
-const LARGE_FILE_BYTES = 10_000_000;
+const LARGE_FILE_BYTES = 10 * 1024 * 1024;
 
 const PREVIEW_CHARACTERS = 500;
 
@@ -53,12 +54,8 @@ const PROBLEMS: Partial<Record<AttachmentCardState, { heading: string; reason: s
   },
 };
 
-function formatFileSize(bytes: number): string {
-  return `${(bytes / 1_000_000).toFixed(1)} MB`;
-}
-
 function largeFileHint(bytes: number): string {
-  return `Large file (${formatFileSize(bytes)}). In long chats, older files may be left out to keep requests small.`;
+  return `Large file (${formatBytes(bytes)}). In long chats, older files may be left out to keep requests small.`;
 }
 
 function Spinner({ name }: { name: string }) {

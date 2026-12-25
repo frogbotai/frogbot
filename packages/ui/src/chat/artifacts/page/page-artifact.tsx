@@ -154,7 +154,7 @@ function usePageDocument(
 function Notice({ actions, children }: { actions: ReactNode; children: ReactNode }) {
   return (
     <div className="fb-page__errors" role="alert">
-      <p>{children}</p>
+      {children}
       <div className="fb-page__actions">{actions}</div>
     </div>
   );
@@ -282,31 +282,31 @@ export function PageArtifact({
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  const ask = (sent: Parameters<typeof fixRequest>[1]) =>
-    askAgent
-      ? () => {
-          askAgent(fixRequest(artifact.title, sent));
-          setErrors([]);
-          setProblem(undefined);
-        }
-      : undefined;
-
   const reload = (
     <Button onClick={() => setRun((count) => count + 1)} size="sm" type="button" variant="ghost">
       Reload
     </Button>
   );
 
-  const askButton = (onClick: (() => void) | undefined) =>
-    onClick ? (
-      <Button onClick={onClick} size="sm" type="button" variant="outline">
+  const askButton = (sent: Parameters<typeof fixRequest>[1]) =>
+    askAgent ? (
+      <Button
+        onClick={() => {
+          askAgent(fixRequest(artifact.title, sent));
+          setErrors([]);
+          setProblem(undefined);
+        }}
+        size="sm"
+        type="button"
+        variant="outline"
+      >
         Ask agent to fix
       </Button>
     ) : null;
 
   const bar =
     streaming || source ? null : errors.length > 0 ? (
-      <div className="fb-page__errors" role="alert">
+      <Notice actions={askButton({ errors })}>
         {errors.length === 1 ? (
           <p>
             This page hit an error: <code>{errors[0]}</code>
@@ -325,20 +325,21 @@ export function PageArtifact({
             </ul>
           </details>
         )}
-        <div className="fb-page__actions">{askButton(ask({ errors }))}</div>
-      </div>
+      </Notice>
     ) : problem ? (
       <Notice
         actions={
           <>
             {reload}
-            {askButton(ask(problem))}
+            {askButton(problem)}
           </>
         }
       >
-        {problem === 'blank'
-          ? "This page didn't show anything."
-          : "This page didn't finish loading."}
+        <p>
+          {problem === 'blank'
+            ? "This page didn't show anything."
+            : "This page didn't finish loading."}
+        </p>
       </Notice>
     ) : null;
 
