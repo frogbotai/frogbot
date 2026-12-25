@@ -46,6 +46,14 @@ export {
   assertSQLiteAdapter,
 } from '../database/guards.js';
 export { installSQLAdapter } from '../database/installSQLAdapter.js';
+export type {
+  Kept,
+  LiveForeignKey,
+  LiveIndex,
+  RawColumn,
+  RawTable,
+} from '../database/keptSchema.js';
+export { keepLiveSchema, keptSummary } from '../database/keptSchema.js';
 export { wrapFieldRequestFunctions } from '../fields/config/wrapRequestFunctions.js';
 export { convertRowIDs, installRowIDConversion } from '../migrations/rowIDs.js';
 export { pieceInstanceDefinition } from '../pieces/definePiece.js';

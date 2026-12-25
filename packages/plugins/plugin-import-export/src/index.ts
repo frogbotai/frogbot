@@ -7,7 +7,7 @@ import type {
 } from '@payloadcms/plugin-import-export/types';
 import type { FrogBotConfig } from 'frogbot';
 import { definePlugin } from 'frogbot';
-import { ConfigIssueError, mapComponentPaths, wrapPayloadPlugin } from 'frogbot/internal';
+import { ConfigIssueError, renamePluginComponents, wrapPayloadPlugin } from 'frogbot/internal';
 import type {
   CollectionAfterChangeHook,
   CollectionBeforeOperationHook,
@@ -81,7 +81,10 @@ export const importExportPlugin = definePlugin<ImportExportPluginOptions>({
 
     return wrapPayloadPlugin(async (payloadConfig) => {
       const appCollections = new Set(payloadConfig.collections?.map(({ slug }) => slug));
-      const built = mapComponentPaths(await payloadPlugin(payloadConfig), toFrogBotPath);
+      const built = renamePluginComponents(
+        await payloadPlugin(payloadConfig),
+        'plugin-import-export',
+      );
 
       return withColumnMapping(withoutDocumentLayout(built, appCollections));
     })(config);
@@ -194,14 +197,6 @@ async function asImportUser(
   withUser.user = { ...user, collection: userCollection } as PayloadRequest['user'];
 
   return withUser;
-}
-
-const payloadSpecifier = '@payloadcms/plugin-import-export/rsc';
-
-function toFrogBotPath(path: string): string {
-  return path === payloadSpecifier || path.startsWith(`${payloadSpecifier}#`)
-    ? `@frogbotai/plugin-import-export/rsc${path.slice(payloadSpecifier.length)}`
-    : path;
 }
 
 function withCollectionQueues(
