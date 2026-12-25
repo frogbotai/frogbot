@@ -2,7 +2,7 @@ export { appIconURL, appManifestURL } from '../admin/appIcon/urls.js';
 export { isFrogBotSettingsView } from '../admin/config/sanitize.js';
 export { iconNames as adminIconNames } from '../admin/icons.js';
 export { isNavLink } from '../admin/navItems.js';
-export { CELL_EDIT_FIELD_TYPES, getCellEditMode } from '../admin/views/cellEdit.js';
+export { getCellEditMode } from '../admin/views/cellEdit.js';
 export type { SummaryKind } from '../admin/views/summary.js';
 export { getSummaryKind, SUMMARY_OPERATIONS } from '../admin/views/summary.js';
 export { canUseAgent, listAgents } from '../agents/service.js';
@@ -16,7 +16,6 @@ export { executeAuthStrategy } from '../auth/executeAuthStrategy.js';
 export { localSignInPath } from '../auth/localSignIn.js';
 export type { SignInFailure } from '../auth/signIn/failure.js';
 export { SIGN_IN_FAILURES, signInFailureResponse } from '../auth/signIn/failure.js';
-export { checkLockfile, findAppRoot } from '../bin/deploy/appRoot.js';
 export { DeployError } from '../bin/deploy/error.js';
 export type { RunDeployOptions } from '../bin/deploy/run.js';
 export { runDeploy } from '../bin/deploy/run.js';
@@ -32,19 +31,12 @@ export { attachRegisteredFrogBot } from '../config/attachFrogBot.js';
 export { getPayloadConfig } from '../config/getPayloadConfig.js';
 export { ConfigIssueError } from '../config/issue.js';
 export { loadConfig } from '../config/load.js';
-export { findConfigFile } from '../config/resolveConfigPath.js';
 export {
   renamePluginComponents,
   rewritePayloadComponent,
 } from '../config/rewriteComponentPaths.js';
 export type { UpdateColumnsProps } from '../database/compareAndSet.js';
 export { updateColumns } from '../database/compareAndSet.js';
-export type { PostgresAdapter, SQLiteAdapter } from '../database/guards.js';
-export {
-  assertDrizzleAdapter,
-  assertPostgresAdapter,
-  assertSQLiteAdapter,
-} from '../database/guards.js';
 export { installSQLAdapter } from '../database/installSQLAdapter.js';
 export type {
   Kept,
@@ -61,11 +53,9 @@ export { isJobClaim, unleased, yieldHeldKeys } from '../jobs/run.js';
 export { convertRowIDs, installRowIDConversion } from '../migrations/rowIDs.js';
 export { pieceInstanceDefinition } from '../pieces/definePiece.js';
 export {
-  flattenTopLevelFields,
   fromPayloadConfig,
   fromPayloadField,
   fromPayloadFields,
-  toPayloadCollectionConfig,
   toPayloadConfig,
   toPayloadField,
   toPayloadFields,
@@ -78,7 +68,6 @@ export { NOT_APPROVABLE, resolveToolApproval, toApprovalStatus } from '../tools/
 export { sanitizeToolList } from '../tools/config/sanitize.js';
 export type { AnyTool } from '../tools/types.js';
 export { isClientTool } from '../tools/types.js';
-export { checkOfficeZip } from '../uploads/office/zipGuard.js';
 export { fileReadError, pointerCollection } from '../uploads/readPointer.js';
 export type { StorageAdapterOptions, StorageAdapterProps } from '../uploads/storage.js';
 export { storageAdapter } from '../uploads/storage.js';
