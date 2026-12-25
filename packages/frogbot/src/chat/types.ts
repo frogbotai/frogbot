@@ -15,7 +15,8 @@ export type SanitizedChatConfig =
 
 export type ManifestResponse = {
   ai: {
-    transcribe: { model: string } | false;
+    /** `stream`: the model transcribes live audio, so the mic shows words as they are spoken. */
+    transcribe: { model: string; stream: boolean; language?: string } | false;
     speak: { model: string; voice?: string } | false;
   };
   chat: SanitizedChatConfig;

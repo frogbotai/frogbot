@@ -70,6 +70,16 @@ export function machineName(vmId: string): string {
   return `frogbot-${safe}`.slice(0, 128);
 }
 
+function isMachine(answer: Partial<MachineInfo> | null | undefined): answer is MachineInfo {
+  return typeof answer?.name === 'string' && typeof answer.state === 'string';
+}
+
+function notSmolvm({ url }: SmolvmHttp) {
+  const cause = new Error(`${url} answered, but not as smolvm does.`);
+
+  return frogbotError('vm.unreachable', { cause });
+}
+
 function bindingOf(binding: VMBinding): SmolvmBinding {
   if (typeof binding.url !== 'string' || typeof binding.machine !== 'string') {
     throw new Error(`[vm-smolvm] not a smolvm binding: ${JSON.stringify(binding)}`);
@@ -154,12 +164,16 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
 
   async function info(http: SmolvmHttp, name: string, signal?: AbortSignal) {
     try {
-      return await http.json<MachineInfo>({
+      const machine = await http.json<Partial<MachineInfo> | null | undefined>({
         method: 'GET',
         path: path(name),
         quick: true,
         ...(signal ? { signal } : {}),
       });
+
+      if (!isMachine(machine)) throw notSmolvm(http);
+
+      return machine;
     } catch (error) {
       if (isSmolvmError(error, 404)) return null;
 
@@ -168,14 +182,16 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
   }
 
   async function lookup({ labels, signal }: { labels: VMLabels; signal?: AbortSignal }) {
-    const { machines } = await home.json<{ machines: MachineInfo[] }>({
+    const answer = await home.json<{ machines?: MachineInfo[] } | null | undefined>({
       method: 'GET',
       path: '/machines',
       quick: true,
       ...(signal ? { signal } : {}),
     });
 
-    const found = machines.find((candidate) => matches(candidate, labels));
+    if (!Array.isArray(answer?.machines)) throw notSmolvm(home);
+
+    const found = answer.machines.find((candidate) => matches(candidate, labels));
 
     return found ? { binding: { url: home.url, machine: found.name } } : null;
   }

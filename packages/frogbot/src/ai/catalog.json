@@ -710,6 +710,11 @@
     "mode": "chat"
   },
   {
+    "id": "bedrock/transcribe",
+    "provider": "bedrock",
+    "mode": "audio_transcription"
+  },
+  {
     "id": "bedrock/us-gov.openai.gpt-oss-120b-1:0",
     "provider": "bedrock",
     "mode": "chat"
@@ -2168,6 +2173,11 @@
     "id": "openai/gpt-6.3-astra-healthcare",
     "provider": "openai",
     "mode": "chat"
+  },
+  {
+    "id": "openai/gpt-realtime-whisper",
+    "provider": "openai",
+    "mode": "audio_transcription"
   },
   {
     "id": "openai/text-embedding-3-large",

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { auditLogPlugin } from '@frogbotai/plugin-audit-log';
 import { commentFeatures, commentsField, commentsPlugin } from '@frogbotai/plugin-comments';
-import { lexicalEditor, UploadFeature } from '@frogbotai/richtext-lexical';
+import { lexicalEditor, MentionFeature, UploadFeature } from '@frogbotai/richtext-lexical';
 import type { CollectionConfig } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
@@ -76,7 +76,16 @@ export default await buildTestConfig({
         }),
       }
     : {}),
-  editor: lexicalEditor(),
+  editor: lexicalEditor({
+    features: ({ defaultFeatures }) => [
+      ...defaultFeatures,
+      MentionFeature({
+        // @ts-expect-error -- this app configures no agents, so `AgentSlug` rejects the slug; the tests cover the save-time check
+        agents: ['assistant'],
+        relationTo: ['users', 'tasks'],
+      }),
+    ],
+  }),
   admin: { user: 'users' },
   collections: [Users, Customers, Media, Deals, Tasks, Notes],
   plugins: [

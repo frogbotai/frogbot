@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 
-import type { FrogBotRequest } from 'frogbot';
-import { parseCookies } from 'payload/shared';
+import { type FrogBotRequest, parseCookies } from 'frogbot';
 
-import { noStore, payloadRequest, routes } from './context.js';
+import { noStore, payloadAuth, routes } from './context.js';
 
 /** The `@frogbotai/ui` color roles the pages use, resolved per theme. A unit test keeps them equal to the design system's `figma.json`. */
 export const ROLES = {
@@ -93,11 +92,13 @@ export const escapeHTML = (value: string) =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 function look(req: FrogBotRequest, slug: string): Look {
-  const { config } = payloadRequest(req).payload;
+  const { config } = req.frogbot;
   if (slug !== config.admin.user) return 'auto';
-  if (config.admin.theme === 'light' || config.admin.theme === 'dark') return config.admin.theme;
 
-  const cookie = parseCookies(req.headers).get(`${config.cookiePrefix || 'payload'}-theme`);
+  const { theme } = payloadAuth(req, slug).admin;
+  if (theme === 'light' || theme === 'dark') return theme;
+
+  const cookie = parseCookies(req.headers).get(`${config.cookiePrefix}-theme`);
 
   return cookie === 'light' || cookie === 'dark' ? cookie : 'auto';
 }
@@ -193,9 +194,10 @@ export const recoveryLeftBody = ({
 /** The page for a missing, expired or used pending sign-in. */
 export function expiredPage(req: FrogBotRequest, slug: string, headers?: HeadersInit): Response {
   const { admin } = routes(req, slug);
-  const { config } = payloadRequest(req).payload;
   const signIn =
-    slug === config.admin.user ? `${admin.replace(/\/+$/, '')}${config.admin.routes.login}` : '/';
+    slug === req.frogbot.config.admin.user
+      ? `${admin.replace(/\/+$/, '')}${payloadAuth(req, slug).admin.routes.login}`
+      : '/';
 
   return renderPage({
     req,

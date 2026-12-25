@@ -44,9 +44,11 @@ describe('a smolvm server that stops answering', () => {
   it.each([
     [404, '404 page not found'],
     [404, '{"message":"no Route matched with those values"}'],
+    [404, '{"code":"route_not_found","error":"no such app"}'],
     [502, '<html>502 Bad Gateway</html>'],
     [503, ''],
     [504, 'upstream request timeout'],
+    [521, '<html>521 Web server is down</html>'],
   ])('is unreachable when a proxy answers %i for it: %s', async (status, body) => {
     const { adapter, ref } = await serve((_, response) => {
       response.writeHead(status).end(body);
@@ -65,6 +67,18 @@ describe('a smolvm server that stops answering', () => {
 
     for (const call of calls) await expect(call()).rejects.toMatchObject(unreachable);
   });
+
+  it.each([[''], ['<html>Sign in</html>'], ['null'], ['{"ok":true}']])(
+    'is unreachable, never without the machine, when a proxy answers 200 for it: %s',
+    async (body) => {
+      const { adapter, ref } = await serve((_, response) => void response.end(body));
+
+      await expect(adapter.inspect(ref)).rejects.toMatchObject(unreachable);
+      await expect(adapter.lookup!({ vmId: 'vm-1', labels: {} })).rejects.toMatchObject(
+        unreachable,
+      );
+    },
+  );
 
   it("keeps smolvm's own errors", async () => {
     const { adapter, ref } = await serve((_, response) => {
@@ -95,6 +109,35 @@ describe('a smolvm server that stops answering', () => {
       { status: 'rejected', reason: expect.objectContaining(unreachable) },
       { status: 'rejected', reason: expect.objectContaining(unreachable) },
     ]);
+  });
+
+  it('is unreachable when it stops partway through an answer', async () => {
+    let answering: (() => void) | undefined;
+    let cut = false;
+
+    const started = new Promise<void>((resolve) => (answering = resolve));
+
+    const { adapter, ref } = await serve((_, response) => {
+      response.writeHead(200, { 'content-length': 100 }).write('{"name":');
+
+      if (cut) response.destroy();
+      else answering?.();
+    });
+
+    vi.useFakeTimers({ toFake: ['clearTimeout', 'setTimeout'] });
+
+    const stalled = adapter.inspect(ref).catch((error: unknown) => error);
+
+    await started;
+    await vi.waitUntil(() => vi.getTimerCount() > 0, { interval: 0 });
+    vi.advanceTimersByTime(10_000);
+
+    expect(await stalled).toMatchObject(unreachable);
+
+    vi.useRealTimers();
+    cut = true;
+
+    await expect(adapter.inspect(ref)).rejects.toMatchObject(unreachable);
   });
 
   it('is unreachable when it never finishes connecting', async () => {

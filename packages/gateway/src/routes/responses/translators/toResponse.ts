@@ -82,10 +82,12 @@ export function echoFields(body: ResponsesEchoParams): Record<string, unknown> {
   };
 }
 
-export function toResponseStatus(finishReason: FinishReason): {
+export type ResponseOutcome = {
   status: 'completed' | 'incomplete' | 'failed';
   incompleteDetails: { reason: string } | null;
-} {
+};
+
+export function toResponseStatus(finishReason: FinishReason): ResponseOutcome {
   switch (finishReason) {
     case 'stop':
     case 'tool-calls':
@@ -95,6 +97,7 @@ export function toResponseStatus(finishReason: FinishReason): {
     case 'content-filter':
       return { status: 'incomplete', incompleteDetails: { reason: 'content_filter' } };
     case 'error':
+    case 'interrupted':
     case 'other':
       return { status: 'failed', incompleteDetails: null };
     default:

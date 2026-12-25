@@ -1,14 +1,11 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { aboutIssue } from '../config.js';
 import { defineAction } from '../define.js';
 import { listOutput, pageInput, tokenPage } from '../pagination.js';
 import { changeHistory } from '../records.js';
 
-const item = z
-  .object({ issueId: z.string(), changeHistories: z.array(changeHistory) })
-  .passthrough();
+const item = z.looseObject({ issueId: z.string(), changeHistories: z.array(changeHistory) });
 
 export const listChangelogs = defineAction({
   slug: 'listChangelogs',
@@ -16,11 +13,7 @@ export const listChangelogs = defineAction({
   summary: ({ calls }) =>
     calls.length === 1
       ? calls[0].input.issueKeys.length === 1
-        ? aboutIssue(
-            calls[0].input.issueKeys[0],
-            (key) => `listed changes to Jira issue ${key}`,
-            'listed changes to a Jira issue',
-          )
+        ? aboutIssue(calls[0].input.issueKeys[0], 'listed changes to')
         : `listed changes to ${calls[0].input.issueKeys.length} Jira issues`
       : `listed Jira changelogs ${calls.length} times`,
   description:
@@ -36,7 +29,7 @@ export const listChangelogs = defineAction({
   }),
   output: listOutput(item),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return tokenPage(client, item, {
       path: '/changelog/bulkfetch',
       key: 'issueChangeLogs',
@@ -46,7 +39,7 @@ export const listChangelogs = defineAction({
       },
       limit: input.limit,
       cursor: input.cursor,
-      signal: signal(req),
+      signal,
     });
   },
 });

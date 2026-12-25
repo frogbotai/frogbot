@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { toFrogBotRequest } from 'frogbot/internal';
 import { createPayloadRequest } from 'payload';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -570,10 +571,13 @@ describe('audit log plugin integration', () => {
           overrideAccess: true,
         }));
 
-      const req = await createPayloadRequest({
-        payload: booted.payload,
-        user: { ...account, collection: 'accounts' },
-      });
+      const req = toFrogBotRequest(
+        await createPayloadRequest({
+          payload: booted.payload,
+          user: { ...account, collection: 'accounts' },
+        }),
+        booted.frogbot,
+      );
 
       const node = await ActivityField({ collectionSlug: 'ledgers', id, req: req as never });
 

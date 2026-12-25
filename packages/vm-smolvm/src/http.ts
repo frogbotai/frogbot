@@ -98,13 +98,11 @@ export type SmolvmRequest = {
   json?: unknown;
   body?: Uint8Array;
   signal?: AbortSignal;
-  /** The server answers this at once, so one that says nothing for `ANSWER_MS` can't be reached. */
+  /** The server answers this at once, so one that hasn't after `ANSWER_MS` can't be reached. */
   quick?: boolean;
 };
 
 const ANSWER_MS = 10_000;
-
-const PROXY_STATUSES = new Set([404, 502, 503, 504]);
 
 /** Sends requests to one smolvm server's `/api/v1`. */
 export type SmolvmHttp = {
@@ -135,16 +133,23 @@ function answerOf(text: string): { code?: unknown; error?: unknown } {
   }
 }
 
-async function errorOf(response: IncomingMessage): Promise<Error> {
-  const text = (await bytesOf(response)).toString('utf8');
-  const status = response.statusCode ?? 0;
+function failure(cause: unknown, { signal }: SmolvmRequest): Error {
+  return signal?.aborted && cause instanceof Error
+    ? cause
+    : frogbotError('vm.unreachable', { cause });
+}
+
+function errorOf(status: number, text: string): Error {
   const { code, error } = answerOf(text);
   const known = typeof code === 'string' && typeof error === 'string';
-  const cause = known
-    ? new SmolvmError(status, code, error)
-    : new SmolvmError(status, 'UNKNOWN', text);
 
-  return !known && PROXY_STATUSES.has(status) ? frogbotError('vm.unreachable', { cause }) : cause;
+  if (known && (status !== 404 || code === 'NOT_FOUND')) {
+    return new SmolvmError(status, code, error);
+  }
+
+  const cause = new SmolvmError(status, 'UNKNOWN', text);
+
+  return status === 404 || status >= 500 ? frogbotError('vm.unreachable', { cause }) : cause;
 }
 
 export function smolvmHttp(connection: SmolvmConnection): SmolvmHttp {
@@ -179,8 +184,10 @@ export function smolvmHttp(connection: SmolvmConnection): SmolvmHttp {
         },
       });
 
+      let answer: IncomingMessage | undefined;
+
       const late = setTimeout(
-        () => outgoing.destroy(new Error(`No answer in ${ANSWER_MS / 1_000} seconds.`)),
+        () => (answer ?? outgoing).destroy(new Error(`No answer in ${ANSWER_MS / 1_000} seconds.`)),
         ANSWER_MS,
       );
 
@@ -196,33 +203,44 @@ export function smolvmHttp(connection: SmolvmConnection): SmolvmHttp {
       outgoing.once('close', inTime);
 
       outgoing.once('response', (response) => {
-        inTime();
+        answer = response;
         resolve(response);
       });
 
-      outgoing.once('error', (cause) =>
-        reject(request.signal?.aborted ? cause : frogbotError('vm.unreachable', { cause })),
-      );
+      outgoing.once('error', (cause) => reject(failure(cause, request)));
 
       outgoing.end(body);
     });
+  }
+
+  async function textOf(response: IncomingMessage, request: SmolvmRequest): Promise<string> {
+    try {
+      return (await bytesOf(response)).toString('utf8');
+    } catch (cause) {
+      throw failure(cause, request);
+    }
   }
 
   return {
     url,
     async json<T>(request: SmolvmRequest): Promise<T> {
       const response = await send(request);
+      const text = await textOf(response, request);
+      const status = response.statusCode ?? 0;
 
-      if ((response.statusCode ?? 0) >= 300) throw await errorOf(response);
+      if (status >= 300) throw errorOf(status, text);
 
-      const text = (await bytesOf(response)).toString('utf8');
-
-      return (text ? JSON.parse(text) : undefined) as T;
+      try {
+        return (text ? JSON.parse(text) : undefined) as T;
+      } catch (cause) {
+        throw failure(cause, request);
+      }
     },
     async stream(request) {
       const response = await send(request);
+      const status = response.statusCode ?? 0;
 
-      if ((response.statusCode ?? 0) >= 300) throw await errorOf(response);
+      if (status >= 300) throw errorOf(status, await textOf(response, request));
 
       return { type: String(response.headers['content-type'] ?? ''), body: response };
     },

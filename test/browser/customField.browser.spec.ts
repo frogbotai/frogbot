@@ -166,7 +166,7 @@ test('renders the documented New Chat nav item with its built-in icon', async ({
   await page.goto('/');
 
   await expect(
-    page.getByRole('link', { name: 'New Chat' }).locator('svg.lucide-pencil-edit'),
+    page.getByRole('link', { name: 'New Chat' }).locator('svg.lucide-pencil-edit-icon'),
   ).toBeVisible();
 });
 
@@ -335,7 +335,7 @@ test.describe('sidebar icon line weight', () => {
       await expandSidebar(page);
 
       await expectStroke(
-        page.getByRole('link', { name: 'New Chat' }).locator('svg.lucide-pencil-edit'),
+        page.getByRole('link', { name: 'New Chat' }).locator('svg.lucide-pencil-edit-icon'),
         sidebarIconStroke,
       );
 

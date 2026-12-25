@@ -97,6 +97,17 @@ export function applyAI(
 
   for (const name of AI_PROPERTIES) removeProperty(config.object, name);
 
+  for (const call of config.file.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+    const [options] = call.getArguments();
+
+    if (
+      call.getExpression().getText() === 'MentionFeature' &&
+      Node.isObjectLiteralExpression(options)
+    ) {
+      removeProperty(options, 'agents');
+    }
+  }
+
   config.removedModule = (moduleSpecifier) => isAIOnly(moduleSpecifier, aiPaths);
 
   const plugins = getProperty(config.object, 'plugins')

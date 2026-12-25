@@ -124,7 +124,8 @@ A provider's `models` list decides what the app can use, while an [agent's `mode
 | `defaultModel` | `ModelId` | — | Model or router slug for agents that set no `model` and no `model.default`. Must resolve to a configured provider. |
 | `smallModel` | `ModelId` | A recent low-cost model from the active model's provider | Model or router slug for internal utility calls such as naming chats. Must be a configured chat model. See [Choose a utility model](#choose-a-utility-model). |
 | `compaction` | `AICompactionConfig` | `{ auto: true, keep: 15_000 }` | How long chats are summarized to fit the model's context window. See [Compaction options](#compaction-options) and [Compaction](/chat/turns#compaction). |
-| `transcriptionModel` | `ModelId` | — | Model or router slug the chat composer's microphone uses for speech-to-text. Must be a configured transcription model. Unset: no microphone. See [Voice input](/chat/ui-chat#voice-input). |
+| `transcriptionModel` | `ModelId` | — | Model or router slug the chat composer's microphone uses for speech-to-text. Must be a configured transcription model. Unset: no microphone. A model that [streams](#live-dictation) shows words as they are spoken. See [Voice input](/chat/ui-chat#voice-input). |
+| `transcriptionLanguage` | `string` | — | Language the chat microphone sends with `transcriptionModel`, and the one [`streamTranscribe`](#live-dictation) uses when a call names none, as the vendor writes it, such as `en` or `es-US`. Unset: the vendor detects it. |
 | `speechModel` | `ModelId` | — | Model or router slug that reads AI replies aloud in chat, for example `groq/canopylabs/orpheus-v1-english`. Must be a configured speech model. Unset: no read aloud button. See [Read aloud](/chat/ui-chat#read-aloud). |
 | `speechVoice` | `string` | The provider's default voice | Voice name passed to `speechModel`, such as `nova` for OpenAI. |
 | `hooks` | `AIHooks` | No hooks | Lifecycle hooks for every operation. See [Observe calls](#observe-calls). |
@@ -170,6 +171,21 @@ Pass `true` to use bearer tokens or the AWS default credential chain, or an obje
 | `sessionToken` | `string` | — | Temporary session token for the explicit keys. |
 | `credentialProvider` | `() => Promise<{ accessKeyId: string; secretAccessKey: string; sessionToken?: string }>` | — | Returns AWS credentials for each request. Use it for edge runtimes or custom credential sources; can't be combined with explicit keys. |
 | `models` | `string[]` | Every Bedrock catalog model | Allowlist of Bedrock catalog model names, as for [built-in providers](#built-in-provider-options). |
+| `vocabularyName` | `string` | — | Amazon Transcribe [custom vocabulary](https://docs.aws.amazon.com/transcribe/latest/dg/custom-vocabulary.html) for `bedrock/transcribe`, already created in this account and region. Amazon applies it only when its language matches the dictation's. |
+
+#### Amazon Transcribe
+
+`bedrock/transcribe` is Amazon Transcribe's live transcription, set up by the Bedrock entry you already have: its region and credentials, with nothing else to install. It streams only, so it serves the chat microphone and `streamTranscribe`, and `transcribe` rejects a recorded clip.
+
+```ts
+ai: {
+  providers: { bedrock: { region: 'us-east-1', vocabularyName: 'acme-terms' } },
+  transcriptionModel: 'bedrock/transcribe',
+  transcriptionLanguage: 'es-US', // unset, Amazon gets 'en-US'
+},
+```
+
+Amazon takes one language per dictation: the call's `language`, else `transcriptionLanguage`, else `en-US`. The usage row counts the seconds of audio sent, silence included. It doesn't count Amazon's 15-second minimum per stream, so a short dictation costs more on the AWS bill than in usage. It signs with AWS keys, so an entry that has only a Bedrock API key (`AWS_BEARER_TOKEN_BEDROCK`) also needs `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` or a `credentialProvider`; otherwise the microphone shows "Transcription is unavailable". The keys need `transcribe:StartStreamTranscriptionWebSocket`.
 
 ### Vertex provider options
 
@@ -288,6 +304,7 @@ embedMany(opts: EmbedManyOpts)
 generateImage(opts: GenerateImageOpts)
 generateSpeech(opts: GenerateSpeechOpts)
 transcribe(opts: TranscribeOpts)
+streamTranscribe(opts: StreamTranscribeOpts)
 generateVideo(opts: GenerateVideoOpts)
 startVideo(opts: StartVideoOpts)
 getVideoStatus(opts: GetVideoStatusOpts)
@@ -384,6 +401,33 @@ Every options type includes these shared options.
 | --- | --- | --- | --- |
 | `audio` | `Blob \| ReadableStream<Uint8Array> \| ArrayBuffer \| Uint8Array \| string \| URL` | Required | Audio to transcribe. A `File`, `Buffer`, or base64 string works too, and a `URL` is downloaded first. FrogBot reads a `Blob` or stream fully before calling the provider. The media type is detected from the bytes and falls back to `audio/wav`. |
 | `language` | `string` | — | Language spoken in the audio, such as `'en'` or `'fr'`. Sent in the option the model's provider reads: `languageCode` for AssemblyAI and ElevenLabs, `languageCodes` for Google and Vertex, and `language` for the rest. A value set for that provider in `providerOptions` wins. |
+| `providerOptions` | `Record<string, unknown>` | — | Provider-specific options keyed by provider name. |
+| `abortSignal` | `AbortSignal` | — | Cancels the call. |
+
+### Live dictation
+
+`streamTranscribe` transcribes audio while it is still being recorded. It takes the same access rule, `language` and `providerOptions` as `transcribe`, and returns the AI SDK's [`streamTranscribe`](https://ai-sdk.dev/docs/reference/ai-sdk-core/stream-transcribe) result: read `fullStream` for `transcript-partial`, `transcript-delta` and `transcript-final` parts, or await `text`. One usage row is written when the stream ends, with `audioSeconds` and its cost. A stream that fails or is cancelled writes an error row, still billed for the audio already sent.
+
+```ts
+const result = await req.frogbot.streamTranscribe({
+  model: 'openai/gpt-realtime-whisper',
+  audio: pcmChunks, // ReadableStream of 16-bit mono PCM
+  inputAudioFormat: { type: 'audio/pcm', rate: 24000 },
+  req
+})
+
+for await (const part of result.fullStream) {
+  if (part.type === 'transcript-final') console.log(part.text)
+}
+```
+
+The model's provider decides what can stream: any transcription model you configure works if its provider streams it, such as `openai/gpt-realtime-whisper` and [`bedrock/transcribe`](#amazon-transcribe). A model that only takes a recorded clip rejects with the AI SDK's `UnsupportedFunctionalityError`, and the [live route](#call-over-http) answers `422` with code `model_cannot_stream`. A clip-only model behind a relay, such as `vercel/google/gemini-3.5-transcribe`, fails in the stream instead. The chat microphone uses this path on its own when the model catalog says `transcriptionModel` streams, and records a clip for `transcribe` otherwise.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `audio` | `ReadableStream<Uint8Array \| string>` | Required | Audio chunks as they are recorded: bytes, or base64 strings. Ending the stream asks for the last words. |
+| `inputAudioFormat` | `{ type: string; rate?: number }` | Required | The chunks' format, such as `{ type: 'audio/pcm', rate: 24000 }`. OpenAI's live models take 24 kHz PCM. |
+| `language` | `string` | `ai.transcriptionLanguage` | As on `transcribe`. |
 | `providerOptions` | `Record<string, unknown>` | — | Provider-specific options keyed by provider name. |
 | `abortSignal` | `AbortSignal` | — | Cancels the call. |
 
@@ -700,6 +744,18 @@ const audio = await sdk.ai.speech({
 })
 ```
 
+For live dictation, `streamTranscribe` takes 16-bit little-endian mono PCM as an async iterable and yields `{ text, final }`: each update is the current segment, `final` once it won't change. End the iterable to get the last words; abort `signal` to drop the dictation. A failure throws `AILiveTranscriptionError` with a `code`: `unavailable`, `not-allowed`, `no-speech` or `failed`.
+
+```ts
+for await (const { text, final } of sdk.ai.streamTranscribe({
+  model: 'openai/gpt-realtime-whisper',
+  audio: pcmChunks(stream, { sampleRate: 24000 }),
+  sampleRate: 24000
+})) {
+  show(text, final)
+}
+```
+
 `transcribe` returns parsed transcription JSON. `chat` returns the raw `Response` so the caller can consume either JSON or an SSE stream. `speech` returns the audio as a `Blob`; leave out `voice` to use the provider's default.
 
 Each accepted request gets one FrogBot lifecycle around the gateway handler. FrogBot runs the operation hooks, while the gateway handler runs the configured upstream hooks inline.
@@ -716,9 +772,12 @@ Each accepted request gets one FrogBot lifecycle around the gateway handler. Fro
 | `POST` | `/api/v1/images/generations` |
 | `POST` | `/api/v1/audio/speech` |
 | `POST` | `/api/v1/audio/transcriptions` |
+| `POST` | `/api/v1/audio/transcriptions/live` |
 | `POST` | `/api/v1/videos/generations` |
 | `POST` | `/api/v1/rerank` |
 | `POST` | `/api/v1/evaluate` |
+
+The live route is three calls. `POST /api/v1/audio/transcriptions/live` with `{ model, sampleRate, language? }` checks access and answers with Server-Sent Events: `session` with an `id`, then `text` events `{ text, final }`, then `done`, or `error` with a `code` (the vendor's message goes to the server log). `POST …/live/<id>` sends a chunk of raw PCM, and `POST …/live/<id>/end` ends the audio. Only the person who opened a dictation can send to it. Ten seconds with no audio sent and no words back ends it with `error` code `failed`; closing the event stream ends it too. A chunk can be at most 256 KB; the SDK splits a backlog to fit. Dictations live in the server's memory, so an app running several copies behind a load balancer needs sticky sessions; see [Deployment](/deployment/overview).
 
 Pass credentials accepted by your configured auth collection. HTTP bodies take a provider-prefixed model ID or a [router](#add-aliases) slug. A bare `claude-*` name with no router goes to `anthropic/<name>` when the `anthropic` provider is configured.
 

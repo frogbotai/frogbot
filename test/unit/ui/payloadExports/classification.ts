@@ -55,9 +55,7 @@ export const rsc = {
   },
 };
 
-export const collisions = names(
-  'Button Card Collapsible Select ShimmerEffect StaggeredShimmers Tooltip useHotkey',
-);
+export const collisions = names('Button Card Collapsible Select ShimmerEffect Tooltip useHotkey');
 
 export const adminOverrides = {
   client: names('DefaultListView'),

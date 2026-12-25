@@ -52,7 +52,7 @@ export async function AgentView(props: AgentViewProps) {
       permissions={initPageResult.permissions}
       req={frogbotReq}
       searchParams={searchParams}
-      user={req.user ?? undefined}
+      user={props.user}
       visibleEntities={initPageResult.visibleEntities}
     >
       <AgentChatView

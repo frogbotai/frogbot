@@ -2,18 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { getMeeting } from '../../../packages/pieces/piece-zoom/src/actions/meetings.js';
-import {
-  createZoom,
-  zoomActions,
-  zoomScopes,
-} from '../../../packages/pieces/piece-zoom/src/index.js';
+import { createZoom, zoomScopes } from '../../../packages/pieces/piece-zoom/src/index.js';
 
-const storedAuth = { accessToken: 'stored-access', refreshToken: 'stored-refresh' };
+const storedAuth = { accessToken: 'stored-access' };
 const credentialKey = {};
 const req = {
   signal: undefined,
@@ -48,13 +41,9 @@ const meeting = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('zoom', () => {
-  it('declares all native actions and maps stored OAuth tokens', () => {
-    const zoom = createZoom({ oauth: { clientId: 'client', clientSecret: 'secret' } });
+  it('declares the OAuth recipe and maps stored tokens', () => {
     const oauth = pieceFactoryDefinition(createZoom).oauth;
 
-    expect(pieceInstanceTools(zoom)?.map(({ slug }) => slug)).toEqual(
-      zoomActions.map((slug) => `zoom_${slug}`),
-    );
     expect(oauth).toMatchObject({
       authorizationUrl: 'https://zoom.us/oauth/authorize',
       tokenUrl: 'https://zoom.us/oauth/token',

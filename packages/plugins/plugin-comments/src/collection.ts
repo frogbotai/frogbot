@@ -1,4 +1,4 @@
-import { mentionedIds } from '@frogbotai/richtext-lexical';
+import { mentionsOf } from '@frogbotai/richtext-lexical';
 import {
   APIError,
   type CollectionAfterReadHook,
@@ -96,25 +96,34 @@ function placeBody(bodies: Record<string, string>): CollectionBeforeValidateHook
   };
 }
 
-const fillMentions: CollectionBeforeChangeHook = ({ data, operation, originalDoc }) => {
-  const bodyField = (data.bodyField ?? originalDoc?.bodyField) as string;
-  const body = data[bodyField];
+const fillMentions =
+  (userSlug: string): CollectionBeforeChangeHook =>
+  ({ data, operation, originalDoc }) => {
+    const bodyField = (data.bodyField ?? originalDoc?.bodyField) as string;
+    const body = data[bodyField];
 
-  if ((operation === 'create' || body !== undefined) && !hasContent(body)) {
-    throw new APIError('A comment needs some text.', 400, null, true);
-  }
+    if ((operation === 'create' || body !== undefined) && !hasContent(body)) {
+      throw new APIError('A comment needs some text.', 400, null, true);
+    }
 
-  if (body === undefined) return data;
+    if (body === undefined) return data;
 
-  const mentions = mentionedIds(body);
-  const { notified } = mentionChanges({
-    author: data.author ?? originalDoc?.author,
-    mentions,
-    notified: originalDoc?.notified,
-  });
+    const mentions = [
+      ...new Map(
+        mentionsOf(body)
+          .filter(({ kind, relationTo }) => kind === 'record' && relationTo === userSlug)
+          .map(({ value }) => [String(value), value]),
+      ).values(),
+    ];
 
-  return { ...data, mentions, notified };
-};
+    const { notified } = mentionChanges({
+      author: data.author ?? originalDoc?.author,
+      mentions,
+      notified: originalDoc?.notified,
+    });
+
+    return { ...data, mentions, notified };
+  };
 
 function hideBodies(names: string[]): CollectionAfterReadHook {
   return ({ doc }) => {
@@ -150,7 +159,7 @@ export function createCommentsCollection(options: CollectionOptions): Collection
     hooks: {
       ...overrides.hooks,
       beforeValidate: [placeBody(options.bodies), ...(overrides.hooks?.beforeValidate ?? [])],
-      beforeChange: [fillMentions, ...(overrides.hooks?.beforeChange ?? [])],
+      beforeChange: [fillMentions(options.userSlug), ...(overrides.hooks?.beforeChange ?? [])],
       afterRead: [hideBodies([...options.editors.keys()]), ...(overrides.hooks?.afterRead ?? [])],
       afterChange: [notifyMentions(options.userSlug), ...(overrides.hooks?.afterChange ?? [])],
     },

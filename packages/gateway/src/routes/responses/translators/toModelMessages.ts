@@ -1,6 +1,7 @@
 import type { AssistantModelMessage, ModelMessage, UserModelMessage } from 'ai';
 
 import { RequestValidationError, UnsupportedModalityError } from '../../../errors/gatewayError.js';
+import { AUDIO_FORMAT_MIME } from '../../../utils/audioFormats.js';
 import { parseDataUrl } from '../../../utils/parseDataUrl.js';
 import type { ResponsesInputItem, ResponsesInputMessage } from '../schema.js';
 
@@ -13,14 +14,6 @@ type ResponsesInputPart = {
   file_id?: string | null;
   filename?: string | null;
   input_audio?: { data: string; format: string };
-};
-
-const AUDIO_FORMAT_MIME: Record<string, string> = {
-  wav: 'audio/wav',
-  mp3: 'audio/mpeg',
-  flac: 'audio/flac',
-  opus: 'audio/opus',
-  pcm16: 'audio/l16',
 };
 
 export function toModelMessages(input: string | ResponsesInputItem[]): ModelMessage[] {
