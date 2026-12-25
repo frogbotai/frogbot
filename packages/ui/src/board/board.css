@@ -44,6 +44,7 @@
     gap: 4px;
     min-height: 44px;
     padding: 0 8px 0 12px;
+    position: relative;
   }
 
   .frog-board__column-title {
@@ -229,10 +230,6 @@
     }
   }
 
-  .frog-board__column-header {
-    position: relative;
-  }
-
   .frog-board__column-header--over::after {
     background: var(--color-border-selected-strong);
     border-radius: 1px;
@@ -404,6 +401,9 @@
   }
 
   .frog-board__card {
+    /* Images on board cards are shorter, so a card stays card-shaped. */
+    --fb-card-image-height: 120px;
+
     background: var(--card);
     border: 1px solid var(--special-border-translucent);
     border-radius: 8px;
@@ -413,6 +413,7 @@
     flex-direction: column;
     gap: 6px;
     padding: 10px 12px;
+    touch-action: manipulation;
     transition:
       border-color 120ms ease,
       box-shadow 120ms ease,
@@ -469,10 +470,6 @@
     box-shadow: 0 12px 28px color-mix(in srgb, var(--color-text) 22%, transparent);
     cursor: grabbing;
     opacity: 1;
-  }
-
-  .frog-board__card {
-    touch-action: manipulation;
   }
 
   .frog-board--dragging,
@@ -562,9 +559,7 @@
       display: none;
     }
   }
-}
 
-@layer frogbot {
   .frog-board__inline {
     cursor: text;
     gap: 6px;
@@ -674,10 +669,5 @@
         inset 3px 0 0 var(--frog-board-card-edge),
         0 2px 6px color-mix(in srgb, var(--color-text) 10%, transparent);
     }
-  }
-
-  /* Images on board cards are shorter, so a card stays card-shaped. */
-  .frog-board__card {
-    --fb-card-image-height: 120px;
   }
 }
