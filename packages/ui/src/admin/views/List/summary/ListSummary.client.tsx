@@ -33,7 +33,7 @@ import {
   type SummaryChoices,
   type SummaryColumn,
 } from './summary.js';
-import { useListSummary } from './useListSummary.js';
+import { useAggregateGroups } from './useAggregateGroups.js';
 
 const baseClass = 'fb-list-summary';
 
@@ -144,7 +144,13 @@ export function ListSummary({
     where,
   });
 
-  const values = useListSummary({ api: config.routes.api, body, collectionSlug, page, version });
+  const totals = useAggregateGroups({
+    api: config.routes.api,
+    body,
+    collectionSlug,
+    page,
+    version,
+  })?.[0]?.values;
 
   const choose = async (path: string, choice: SummaryChoice) => {
     const next = { ...choices };
@@ -208,14 +214,14 @@ export function ListSummary({
                     operation={operation}
                     path={accessor}
                     value={
-                      operation && values
+                      operation && totals
                         ? formatSummary({
                             dates,
                             field,
                             i18n,
                             kind: column.kind,
                             operation,
-                            value: values[accessor],
+                            value: totals[accessor],
                           })
                         : ''
                     }

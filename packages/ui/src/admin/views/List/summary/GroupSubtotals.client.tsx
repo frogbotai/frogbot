@@ -18,7 +18,7 @@ import {
   type SummaryColumn,
   type SummaryRequest,
 } from './summary.js';
-import { useAggregateGroups } from './useListSummary.js';
+import { useAggregateGroups } from './useAggregateGroups.js';
 
 type Section = {
   collapsed: boolean;
