@@ -1,9 +1,9 @@
 name: gate
 
-# The release gate's slow suites (`pnpm bump`'s build, dist, test, test-postgres and
-# test-mongodb steps), split across many machines so the whole gate takes minutes and a
-# failure reruns one shard. Runs on demand (Actions > gate > Run workflow), nightly on
-# main, and on PRs labeled `gate`.
+# What `pnpm bump` builds and tests before a release, split across many machines so it takes
+# minutes and a failure reruns one job. scripts/gate.mjs decides the jobs. Runs on demand
+# (Actions > gate > Run workflow), nightly on main, and on PRs labeled `gate`. No job has a
+# provider key, so tests that need one skip here and only `pnpm bump` runs them.
 on:
   schedule:
     - cron: '0 9 * * *'
@@ -11,231 +11,58 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
 
+# Another label gets a group of its own, so adding one doesn't cancel a running gate.
 concurrency:
-  group: gate-${{ github.ref }}
+  group: gate-${{ github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name != 'gate' && github.event.label.name || 'run' }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
-# Suites whose keys are missing here skip and say which key they miss; set the
-# GATE_REQUIRE_KEYS variable to 1 once every secret below exists, to fail them instead.
 env:
   RUN_E2E: '1'
-  E2E_REQUIRE_KEYS: ${{ vars.GATE_REQUIRE_KEYS }}
   RUN_COMPILER_CHECKS: '1'
-  OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-  GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
-  GOOGLE_VERTEX_PROJECT: ${{ secrets.GOOGLE_VERTEX_PROJECT }}
-  AZURE_API_KEY: ${{ secrets.AZURE_API_KEY }}
-  AZURE_RESOURCE_NAME: ${{ secrets.AZURE_RESOURCE_NAME }}
-  XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
-  OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-  AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
-  FIREWORKS_API_KEY: ${{ secrets.FIREWORKS_API_KEY }}
-  GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-  MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
-  DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-  COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
-  AWS_BEARER_TOKEN_BEDROCK: ${{ secrets.AWS_BEARER_TOKEN_BEDROCK }}
-  VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
-  REPLICATE_API_TOKEN: ${{ secrets.REPLICATE_API_TOKEN }}
-  FAL_API_KEY: ${{ secrets.FAL_API_KEY }}
-  ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-  DEEPGRAM_API_KEY: ${{ secrets.DEEPGRAM_API_KEY }}
-  OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-  EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
-  BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
-  RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-  STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
-  SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-  DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-  TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-  NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-  LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
-  AIRTABLE_TOKEN: ${{ secrets.AIRTABLE_TOKEN }}
-  GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
-  GITLAB_TEST_PROJECT: ${{ secrets.GITLAB_TEST_PROJECT }}
-  GITHUB_TEST_REPO: ${{ secrets.GITHUB_TEST_REPO }}
-  GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-  GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-  GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
-  NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
-  ATLAS_URI: ${{ secrets.ATLAS_URI }}
 
 jobs:
   build:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'gate')
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'gate') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'gate'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      jobs: ${{ steps.jobs.outputs.jobs }}
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/build-packages
+      - id: jobs
+        run: echo "jobs=$(node scripts/gate.mjs)" >> "$GITHUB_OUTPUT"
 
-  # The gate's checks on the built packages, and the templates and examples it builds.
-  dist:
+  suite:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: dist-imports
-            run: mkdir -p .idea/tmp && pnpm check dist-imports
-          - name: ui-package
-            run: node scripts/test-ui-package.mjs
-          - name: ui-next
-            run: node scripts/test-ui-next.mjs
-          - name: templates
-            run: >-
-              FROGBOT_SECRET=build-secret DATABASE_URL=file:/tmp/frogbot-template-build.db
-              RESEND_API_KEY= pnpm -r --workspace-concurrency=1 --filter './templates/*' build --webpack
-          - name: examples
-            run: pnpm -r --filter './examples/*' build
-    name: dist (${{ matrix.name }})
+        include: ${{ fromJSON(needs.build.outputs.jobs) }}
+    name: gate (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v5
+      # Image pulls from the registries sometimes drop mid-download; another try resumes them.
+      - id: services
+        if: matrix.services
+        background: true
+        run: for try in 1 2 3; do npm run docker:start && exit 0; done; exit 1
       - uses: ./.github/actions/setup
-      - run: ${{ matrix.run }}
-
-  # `int` runs its files one at a time on a machine, so it gets the most shards.
-  test:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        # The slowest e2e files (scaffold, createFrogBotApp, service: 10-23 min each) get
-        # jobs of their own, split by test name; the other e2e files share four shards (vitest's --exclude doesn't reach a project's include, so they're listed).
-        include:
-          - name: int 1/12
-            args: '--project int --shard=1/12'
-          - name: int 2/12
-            args: '--project int --shard=2/12'
-          - name: int 3/12
-            args: '--project int --shard=3/12'
-          - name: int 4/12
-            args: '--project int --shard=4/12'
-          - name: int 5/12
-            args: '--project int --shard=5/12'
-          - name: int 6/12
-            args: '--project int --shard=6/12'
-          - name: int 7/12
-            args: '--project int --shard=7/12'
-          - name: int 8/12
-            args: '--project int --shard=8/12'
-          - name: int 9/12
-            args: '--project int --shard=9/12'
-          - name: int 10/12
-            args: '--project int --shard=10/12'
-          - name: int 11/12
-            args: '--project int --shard=11/12'
-          - name: int 12/12
-            args: '--project int --shard=12/12'
-          - name: e2e 1/4
-            args: "--project e2e --shard=1/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold[.]e2e|service/|createFrogBotApp[.]e2e)' | sort)"
-          - name: e2e 2/4
-            args: "--project e2e --shard=2/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold[.]e2e|service/|createFrogBotApp[.]e2e)' | sort)"
-          - name: e2e 3/4
-            args: "--project e2e --shard=3/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold[.]e2e|service/|createFrogBotApp[.]e2e)' | sort)"
-          - name: e2e 4/4
-            args: "--project e2e --shard=4/4 $(find test/e2e -name '*.e2e.spec.ts' -not -path '*/fixtures/*' | grep -vE '/(scaffold[.]e2e|service/|createFrogBotApp[.]e2e)' | sort)"
-          - name: e2e service up
-            args: '--project e2e test/e2e/service/up.e2e.spec.ts'
-          - name: e2e service config
-            args: '--project e2e test/e2e/service/config.e2e.spec.ts'
-          - name: e2e service liveUpdate
-            args: '--project e2e test/e2e/service/liveUpdate.e2e.spec.ts'
-          - name: e2e service deletedRoute
-            args: '--project e2e test/e2e/service/deletedRoute.e2e.spec.ts'
-          - name: e2e service apiError
-            args: '--project e2e test/e2e/service/apiError.e2e.spec.ts'
-          - name: e2e service schema
-            args: '--project e2e test/e2e/service/schema.e2e.spec.ts'
-          - name: e2e service recovery
-            args: '--project e2e test/e2e/service/recovery.e2e.spec.ts'
-          - name: e2e service modes
-            args: '--project e2e test/e2e/service/modes.e2e.spec.ts'
-          - name: e2e scaffold agency
-            args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/agency via|branding gate'"
-          - name: e2e scaffold asana
-            args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/asana via'"
-          - name: e2e scaffold blank
-            args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/blank via'"
-          - name: e2e scaffold crm
-            args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/crm via'"
-          - name: e2e scaffold gateway
-            args: "--project e2e test/e2e/scaffold.e2e.spec.ts -t 'templates/gateway via'"
-          - name: e2e create-app uploads
-            args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t 'uploaded files'"
-          - name: e2e create-app build sqlite-none
-            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''sqlite-none''"'
-          - name: e2e create-app build sqlite-zen
-            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''sqlite-zen''"'
-          - name: e2e create-app build postgres-none
-            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''postgres-none''"'
-          - name: e2e create-app build mongodb-none
-            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''mongodb-none''"'
-          - name: e2e create-app build asana-sqlite-none
-            args: '--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t "(installs|loads config and generates types for|builds the complete) ''asana-sqlite-none''"'
-          - name: e2e create-app rest
-            args: "--project e2e test/e2e/create-frogbot-app/createFrogBotApp.e2e.spec.ts -t '^(?!.*(builds the complete|uploaded files))'"
-          - name: gateway-integration
-            args: '--project gateway-integration'
-          - name: gateway-golden
-            args: '--project gateway-golden'
-          - name: gateway-e2e
-            args: '--project gateway-e2e'
-          - name: gateway-zen
-            args: '--project gateway-zen'
-          - name: live
-            args: '--project live'
-    name: test (${{ matrix.name }})
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup
-      # The secret holds the service account JSON; Vertex wants a path.
-      - name: Write Vertex credentials
-        env:
-          VERTEX_CREDENTIALS: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
-        run: |
-          if [ -n "$VERTEX_CREDENTIALS" ]; then
-            printf '%s' "$VERTEX_CREDENTIALS" > "$RUNNER_TEMP/vertex.json"
-            echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/vertex.json" >> "$GITHUB_ENV"
-          fi
-      # Image pulls from the registries sometimes drop mid-download; a second try resumes them.
-      - run: for try in 1 2 3; do pnpm docker:start && exit 0; done; exit 1
-      - run: pnpm vitest run ${{ matrix.args }}
-
-  databases:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: postgres
-            run: pnpm test:int:pg test/database/int.spec.ts test/search/postgres
-          - name: mongodb
-            run: >-
-              pnpm test:int:mongo test/database/int.spec.ts test/search/mongodb
-              test/kv/mongo-native.int.spec.ts
-    name: databases (${{ matrix.name }})
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup
-      # Image pulls from the registries sometimes drop mid-download; a second try resumes them.
-      - run: for try in 1 2 3; do pnpm docker:start && exit 0; done; exit 1
+      - wait: services
       - run: ${{ matrix.run }}
 
   gate:
     if: always() && needs.build.result != 'skipped'
-    needs: [build, dist, test, databases]
+    needs: [build, suite]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: '[ "${{ !contains(needs.*.result, ''failure'') && !contains(needs.*.result, ''cancelled'') }}" = true ]'
+      - run: '[ "${{ needs.build.result }} ${{ needs.suite.result }}" = "success success" ]'

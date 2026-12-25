@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { type ChildProcess, execFile, execFileSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
@@ -34,6 +34,7 @@ export type Registration = {
 };
 
 let state: string;
+const running = new Set<ChildProcess>();
 
 /** The folder `frogbot up` keeps its registrations in for this file's apps. */
 export const stateDir = () => state;
@@ -50,17 +51,21 @@ function env(): NodeJS.ProcessEnv {
 
 export function frogbot(cwd: string, ...args: string[]): Promise<{ code: number; output: string }> {
   return new Promise((done) => {
-    execFile(
+    const child = execFile(
       process.execPath,
       [bin, ...args],
       { cwd, env: env(), timeout: 300_000 },
       (error, stdout, stderr) => {
+        running.delete(child);
+
         done({
           code: error ? Number((error as { code?: number }).code ?? 1) : 0,
           output: `${stdout}${stderr}`,
         });
       },
     );
+
+    running.add(child);
   });
 }
 
@@ -171,13 +176,15 @@ export function columns(db: string) {
   }
 }
 
+const START_TIMEOUT = 600_000;
+
 export const BUILD = { timeout: 240_000, interval: 250 };
 export const ipv6 = await canBindIpv6();
 
 /**
  * Copies the service fixture into `.apps/<label>-<name>` for each name, with a state folder of
- * its own, runs `frogbot up` in each unless `up` is false, and stops them and removes the copies
- * after the file.
+ * its own, runs `frogbot up` in each on a free port unless `up` is false, and stops them and
+ * removes the copies after the file.
  */
 export function useApps<const Name extends string>(
   label: string,
@@ -199,13 +206,15 @@ export function useApps<const Name extends string>(
     if (!up) return;
 
     for (const dir of Object.values<string>(dirs)) {
-      const started = await frogbot(dir, 'up');
+      const started = await frogbot(dir, 'up', '--port', String(await unusedPort()));
 
       expect(started.code, started.output).toBe(0);
     }
-  });
+  }, START_TIMEOUT);
 
   afterAll(() => {
+    for (const child of running) child.kill('SIGKILL');
+
     for (const found of registrations()) {
       for (const pid of [found.pid, found.serverPid]) {
         if (!pid) continue;
