@@ -142,9 +142,14 @@
   }
 
   .view-controls
-    :is(.list-controls__search-row, .fb-phone-tools):has(> .view-controls__selection:not(:empty))
+    :is(.list-controls__search-row, .fb-phone-tools):has(> .view-controls__selection:not(:empty)) {
+    --fb-toolbar-visibility: hidden;
+  }
+
+  .view-controls
+    :is(.list-controls__search-row, .fb-phone-tools)
     > :not(.view-controls__selection) {
-    visibility: hidden;
+    visibility: var(--fb-toolbar-visibility, inherit);
   }
 
   /* The collection menu stays, because its actions can apply to the selection. */
@@ -157,7 +162,9 @@
     visibility: visible;
   }
 
-  .view-controls .fb-phone-tools:has(> .view-controls__selection:not(:empty)) #view-options > span {
+  .view-controls
+    .fb-phone-tools:has(> .view-controls__selection:not(:empty))
+    .fb-phone-tools__label {
     display: none;
   }
 
@@ -516,7 +523,7 @@
     height: 2.25rem;
   }
 
-  .fb-phone-tools:has(.fb-phone-tools__search) > :not(.fb-phone-tools__search) {
+  .fb-phone-tools > .fb-phone-tools__search ~ :not(.fb-phone-tools__search) {
     display: none;
   }
 

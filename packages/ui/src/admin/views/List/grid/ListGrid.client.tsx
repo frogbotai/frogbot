@@ -272,6 +272,7 @@ function markPhoneCells(cells: HTMLTableCellElement[], titleClass?: string) {
 
   for (const cell of cells) {
     cell.toggleAttribute('data-title-cell', cell === title);
+    cell.toggleAttribute('data-plain-link', title !== undefined && cell !== title);
     cell.toggleAttribute('data-phone-title', cell === lead);
     cell.toggleAttribute('data-phone-action', actions.includes(cell));
 
