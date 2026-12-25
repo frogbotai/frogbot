@@ -251,17 +251,11 @@ async function lockRow({
   key: string;
   options: MongoOptions;
 }): Promise<MongoKVDocument | null> {
+  const throwAway = { $cond: [{ $eq: ['$expiresAt', new Date(0)] }, new Date(1), new Date(0)] };
+
   const row = await model.collection.findOneAndUpdate(
     { key },
-    [
-      {
-        $set: {
-          expiresAt: {
-            $cond: [{ $eq: ['$expiresAt', new Date(0)] }, new Date(1), new Date(0)],
-          },
-        },
-      },
-    ],
+    [{ $set: { expiresAt: throwAway } }],
     {
       ...options,
       includeResultMetadata: false,
@@ -276,17 +270,8 @@ async function lockRow({
     throw new RangeError('Mongo KV contains an expiration outside the supported date range');
   }
 
-  await model.collection.updateOne(
-    { _id: row._id },
-    [
-      {
-        $set: {
-          expiresAt: row.expiresAt === undefined ? '$$REMOVE' : { $literal: row.expiresAt },
-        },
-      },
-    ],
-    options,
-  );
+  const expiresAt = row.expiresAt === undefined ? '$$REMOVE' : { $literal: row.expiresAt };
+  await model.collection.updateOne({ _id: row._id }, [{ $set: { expiresAt } }], options);
 
   return row;
 }
