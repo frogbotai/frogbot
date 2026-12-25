@@ -1,4 +1,11 @@
-import type { CollectionConfig, FrogBotConfig, OnInit } from 'frogbot';
+import type {
+  CollectionConfig,
+  FrogBotConfig,
+  NavItem,
+  NavItemsFunction,
+  OnInit,
+  TaskConfig,
+} from 'frogbot';
 import { defaultNavItems, definePlugin, FROGBOT_QUEUE } from 'frogbot';
 
 import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
@@ -50,13 +57,11 @@ const DRIVE_VIEW = '@frogbotai/plugin-drive/rsc#DriveView';
 
 const CHAT_PROVIDER = '@frogbotai/plugin-drive/client#DriveChatProvider';
 
-type JobTask = NonNullable<NonNullable<FrogBotConfig['jobs']>['tasks']>[number];
-
-type AdminComponents = NonNullable<NonNullable<FrogBotConfig['admin']>['components']>;
-
-type NavItems = NonNullable<AdminComponents['navItems']>;
-
-function withDriveLink(navItems: NavItems | undefined, path: string, label: string): NavItems {
+function withDriveLink(
+  navItems: NavItem[] | NavItemsFunction | undefined,
+  path: string,
+  label: string,
+): NavItem[] | NavItemsFunction {
   const link = { label, path, icon: 'folder' };
 
   if (typeof navItems === 'function') {
@@ -155,7 +160,7 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
       marksCollection(runtime),
     ];
 
-    const tasks: JobTask[] = [
+    const tasks: TaskConfig[] = [
       {
         slug: TEXT_TASK,
         inputSchema: [{ name: 'id', type: 'json', required: true }],
