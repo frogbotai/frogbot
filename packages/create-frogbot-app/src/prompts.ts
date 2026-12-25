@@ -5,7 +5,7 @@ import * as p from '@clack/prompts';
 import { AI_PROVIDERS } from './lib/ai.js';
 import type { CliArgs } from './lib/args.js';
 import { CliError } from './lib/errors.js';
-import { getTemplate, TEMPLATES } from './templates.js';
+import { getTemplate, templateProviders, TEMPLATES } from './templates.js';
 import type { AgentTarget, AIProvider, Database, PackageManager, ScaffoldPlan } from './types.js';
 
 const AGENTS: Array<{ label: string; value: AgentTarget }> = [
@@ -17,7 +17,6 @@ const AGENTS: Array<{ label: string; value: AgentTarget }> = [
   { label: 'Gemini CLI', value: 'gemini' },
 ];
 
-const AI_VALUES: AIProvider[] = ['zen', 'openai', 'anthropic', 'google', 'bedrock', 'none'];
 const AGENT_VALUES = AGENTS.map(({ value }) => value);
 const PROJECT_NAME = /^[a-z0-9][a-z0-9._-]*$/;
 const PROJECT_NAME_RULE =
@@ -115,10 +114,7 @@ export async function resolvePlan({
     'database',
   );
 
-  const aiValues = template.ai
-    ? AI_VALUES.filter((value) => value !== 'none' && value in template.ai!.defaultModels)
-    : AI_VALUES;
-
+  const aiValues = templateProviders(template);
   let ai = args.ai;
 
   if (ai === 'none' && template.ai) {

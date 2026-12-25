@@ -165,7 +165,7 @@ describe('signing in', () => {
     expect(JSON.parse(result.stdout().join('\n'))).toEqual({
       ok: false,
       code: 'USAGE_ERROR',
-      error: 'Usage: frogbot dojo logout',
+      error: 'Usage: frogbot logout [--json] [--wait]',
     });
   });
 

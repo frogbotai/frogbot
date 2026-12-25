@@ -13,6 +13,8 @@ import {
 import { PlusSignIcon } from '@frogbotai/ui/icons';
 import type { WidgetServerProps } from 'frogbot';
 
+import { relationId } from '../hooks/tasks';
+
 const colors = ['blue', 'green', 'purple', 'pink', 'yellow', 'red'] as const;
 
 const SHOWN = 6;
@@ -24,27 +26,6 @@ function startOfToday(): number {
 
   return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 }
-
-type Project = { id: number | string; key: string; name: string };
-
-type Row = { id: number | string; key?: unknown; name?: unknown };
-
-const idOf = (value: unknown): number | string | undefined =>
-  typeof value === 'object' && value !== null && 'id' in value
-    ? idOf(value.id)
-    : typeof value === 'number' || typeof value === 'string'
-      ? value
-      : undefined;
-
-const toProject = ({ id, key, name }: Row): Project => ({
-  id,
-  key: String(key ?? ''),
-  name: String(name ?? ''),
-});
-
-const isOpen = {
-  or: [{ completed: { equals: false } }, { completed: { exists: false } }],
-};
 
 /**
  * Asana Home's projects: the projects with the most open work first, each with its open and
@@ -59,14 +40,16 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
     pagination: false,
     req,
     select: { dueDate: true, project: true },
-    where: { and: [{ project: { exists: true } }, isOpen] },
+    where: {
+      and: [{ project: { exists: true } }, { completed: { not_equals: true } }],
+    },
   });
 
   const today = startOfToday();
   const counts = new Map<number | string, Counts>();
 
   for (const task of tasks) {
-    const project = idOf(task.project);
+    const project = relationId(task.project);
 
     if (project === undefined) continue;
 
@@ -93,10 +76,9 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
       })
     : { docs: [] };
 
-  const openOf = (project: Project) => counts.get(project.id)?.open ?? 0;
+  const openOf = (id: number | string) => counts.get(id)?.open ?? 0;
   const top = busy
-    .map(toProject)
-    .sort((a, b) => openOf(b) - openOf(a) || a.name.localeCompare(b.name))
+    .sort((a, b) => openOf(b.id) - openOf(a.id) || a.name.localeCompare(b.name))
     .slice(0, SHOWN);
 
   const { docs: idle } =
@@ -115,7 +97,7 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
         })
       : { docs: [] };
 
-  const projects = [...top, ...idle.map(toProject)];
+  const projects = [...top, ...idle];
   const done = await Promise.all(
     projects.map(
       async ({ id }) =>

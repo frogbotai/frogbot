@@ -1,12 +1,12 @@
 import type { Noun } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
-import { dojoProgram, done } from '../io.js';
+import { DojoStop } from '../error.js';
+import { done } from '../io.js';
 import type { Workspace } from '../workspaces.js';
 import { findWorkspace, listWorkspaces } from '../workspaces.js';
 import { findMember, listMembers } from './members.js';
-import { namingPurge, purgeApps, purgeNotice, purgeTrashFlag, trashedApps } from './trash.js';
+import { deleteWithPurge, purgedLine, purgeTrashFlag } from './trash.js';
 
 type DocReply = { doc: Workspace };
 
@@ -24,7 +24,7 @@ async function mustOwn(dojo: DojoClient, workspace: Workspace): Promise<void> {
 
   if (member?.role === 'owner') return;
 
-  throw new ShareError(
+  throw new DojoStop(
     `Only ${workspace.slug}'s Owner can delete it, so nothing was deleted. ${member ? `You are ${member.role}.` : `You aren't a member of it.`}`,
     2,
   );
@@ -85,42 +85,33 @@ export const workspaces: Noun = {
       args: '<slug>',
       flags: { 'purge-trash': purgeTrashFlag('workspace') },
       confirm: true,
-      run: async ({ io, dojo, confirm, values, positionals: [slug = ''] }) => {
+      run: async (input) => {
+        const { io, dojo, values } = input;
+        const [slug = ''] = input.positionals;
         const workspace = await findWorkspace({ dojo: dojo(), io, slug });
-        const purging = values['purge-trash'] === true;
-        const program = dojoProgram(io.program);
 
-        if (purging) await mustOwn(dojo(), workspace);
+        if (values['purge-trash'] === true) await mustOwn(dojo(), workspace);
 
-        const trashed = purging
-          ? await trashedApps(dojo(), 'workspace', workspace.id, workspace.slug, program)
-          : [];
-
-        await confirm(
-          `Delete ${workspace.name} (${workspace.slug}) for good? Its projects, members, API keys and plan go with it.${purgeNotice(trashed)}`,
-        );
-
-        await purgeApps(dojo(), trashed);
-
-        await namingPurge(purging ? trashed.map(({ slug: app }) => app) : undefined, program, () =>
-          dojoJSON<{ deleted: boolean }>(
-            dojo(),
-            `/api/workspaces/${segment(workspace.id)}/delete`,
-            {
-              method: 'POST',
-              body: { name: workspace.name.trim() },
-              what: `Dojo couldn't delete ${workspace.slug}`,
-              needs: ownerNeeded,
-            },
-          ),
-        );
-
-        const purged = trashed.map(({ slug: app }) => app);
+        const purged = await deleteWithPurge(input, {
+          field: 'workspace',
+          id: workspace.id,
+          name: workspace.slug,
+          question: `Delete ${workspace.name} (${workspace.slug}) for good? Its projects, members, API keys and plan go with it.`,
+          send: () =>
+            dojoJSON<{ deleted: boolean }>(
+              dojo(),
+              `/api/workspaces/${segment(workspace.id)}/delete`,
+              {
+                method: 'POST',
+                body: { name: workspace.name.trim() },
+                what: `Dojo couldn't delete ${workspace.slug}`,
+                needs: ownerNeeded,
+              },
+            ),
+        });
 
         done(io, { deleted: shown(workspace), purged }, [
-          ...(purged.length
-            ? [`[frogbot] Deleted for good from Trash: ${purged.join(', ')}.`]
-            : []),
+          ...purgedLine(purged),
           `[frogbot] Deleted ${workspace.slug}.`,
         ]);
       },
