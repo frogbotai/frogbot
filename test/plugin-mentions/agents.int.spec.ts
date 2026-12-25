@@ -341,6 +341,39 @@ describe('mentions plugin: agents', () => {
     expect(plain(answer)).toBe("Assistant isn't available to you.");
   });
 
+  it("runs with the limits of the API key that saved, not its owner's full access", async () => {
+    model.respond({ text: 'Hello.' });
+
+    const ana = await booted.frogbot.findByID({
+      collection: 'users',
+      id: users.ana.id,
+      overrideAccess: true,
+    });
+
+    const saveWithKey = async (apiKey: { agents: boolean }) => {
+      const user = { ...ana, _strategy: 'api-key', apiKey, apiKeyId: 1, collection: 'users' };
+
+      await booted.frogbot.create({
+        collection: 'deals',
+        data: { _status: 'published', name: 'Lumen', notes: rich(paragraph('Hi ', assistant())) },
+        overrideAccess: false,
+        req: await booted.frogbot.createRequest({ user }),
+      });
+
+      expect(await wakeJobs()).toHaveLength(1);
+
+      await runJobs();
+    };
+
+    await saveWithKey({ agents: false });
+
+    expect(await chats()).toHaveLength(0);
+
+    await saveWithKey({ agents: true });
+
+    expect(await chats()).toHaveLength(1);
+  });
+
   it('wakes no agent for saves made inside a run it started', async () => {
     model.respond({
       toolCalls: [{ id: 'call_1', input: { name: 'Echo' }, name: 'note_deal' }],

@@ -25,7 +25,11 @@ export type WakeInput = {
   locale?: string;
   source: { relationTo: string; value: Id };
   user: { collection: string; id: Id };
+  /** How they signed in, such as an API key and its limits, so the run is narrowed as the save was. */
+  credential: Record<string, unknown>;
 };
+
+const CREDENTIAL_FIELDS = ['_strategy', 'apiKeyId', 'apiKey'];
 
 type Agent = { config: { mode?: string; profile?: { name?: string } } };
 
@@ -58,6 +62,10 @@ export async function queueWakes(args: {
   const user = req.user;
 
   if (args.context?.[MENTIONS_RUN] || req.context?.[MENTIONS_RUN] || !user?.collection) return;
+
+  const credential = Object.fromEntries(
+    Object.entries(user).filter(([field]) => CREDENTIAL_FIELDS.includes(field)),
+  );
 
   const woken = new Set<string>();
 
@@ -100,6 +108,7 @@ export async function queueWakes(args: {
       ...(locale ? { locale } : {}),
       source: origin.source,
       user: { collection: String(user.collection), id: user.id },
+      credential,
     };
 
     await req.frogbot.jobs.queue({
