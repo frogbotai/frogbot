@@ -254,12 +254,11 @@ export function wakeTask(config: MentionsConfig): Task {
     retries: 0,
     handler: async ({ input, req }) => {
       const wake = input as WakeInput;
-      const frogbotReq = req;
 
       try {
-        await wakeAgent({ config, input: wake, req: frogbotReq });
+        await wakeAgent({ config, input: wake, req });
       } catch (error) {
-        frogbotReq.frogbot.logger.error(
+        req.frogbot.logger.error(
           { agent: wake.agent, err: error },
           '[plugin-mentions] An agent mention did not run.',
         );
@@ -267,14 +266,14 @@ export function wakeTask(config: MentionsConfig): Task {
         if (wake.answer !== undefined) {
           await writeAnswer({
             agent: {
-              name: agentName(frogbotReq, wake.agent),
+              name: agentName(req, wake.agent),
               slug: wake.agent,
               status: 'failed',
             },
-            body: `${agentName(frogbotReq, wake.agent)} couldn't answer. Open the chat for details.`,
+            body: `${agentName(req, wake.agent)} couldn't answer. Open the chat for details.`,
             config,
             id: wake.answer,
-            req: frogbotReq,
+            req,
           });
         }
       }

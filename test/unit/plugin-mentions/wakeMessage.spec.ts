@@ -14,8 +14,8 @@ const chip = {
 
 const paragraph = (...children: object[]) => ({ children, type: 'paragraph', version: 1 });
 const rich = (...children: object[]) => ({ root: { children, type: 'root', version: 1 } });
-const block = (body: object) => ({
-  fields: { blockType: 'callout', body, id: 'block-1' },
+const block = (body: object, fields: object = {}) => ({
+  fields: { blockType: 'callout', body, id: 'block-1', ...fields },
   type: 'block',
   version: 2,
 });
@@ -40,7 +40,7 @@ describe('wakeMessage', () => {
     const [request, quoted] = message.split('\nMentioned:');
 
     expect(request.trim()).toBe('Summarize this @Assistant');
-    expect(quoted).toMatch(/```text\n[^]*Inside the block\.[^]*Outside the block\.[^]*\n```/);
+    expect(quoted).toMatch(/```text\nOutside the block\.\n\nInside the block\.\n```/);
   });
 
   it('sends the paragraph around a chip two blocks deep', () => {
@@ -52,7 +52,29 @@ describe('wakeMessage', () => {
     const [request, quoted] = message.split('\nMentioned:');
 
     expect(request.trim()).toBe('@Assistant close it');
-    expect(quoted).toMatch(/```text\n[^]*Middle\.[^]*Top\.[^]*\n```/);
+    expect(quoted).toMatch(/```text\nTop\.\n\nMiddle\.\n```/);
+  });
+
+  it('quotes the rich text of every block, in the order it reads', () => {
+    const side = rich(paragraph(text('Side text.')));
+    const other = { blockType: 'columns', columns: [{ body: rich(paragraph(text('Column.'))) }] };
+    const message = wake(
+      rich(
+        block(rich(paragraph(text('Check this '), chip)), { side }),
+        paragraph(text('Between.')),
+        { fields: other, type: 'block', version: 2 },
+      ),
+    )!;
+
+    expect(message.split('\n')[0]).toBe('Check this @Assistant');
+    expect(message).toMatch(/```text\nSide text\.\n\nBetween\.\n\nColumn\.\n```/);
+  });
+
+  it("leaves out the text of records a block's fields point at", () => {
+    const deal = { createdAt: '2026-01-01', notes: rich(paragraph(text('Another record.'))) };
+    const message = wake(rich(block(rich(paragraph(text('Hi '), chip)), { deal })))!;
+
+    expect(message).not.toContain('Another record.');
   });
 
   it('quotes nothing when the chip sits alone', () => {
