@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { databaseMemory } from 'frogbot/memory';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -17,7 +17,7 @@ describe('memory REST and SDK', () => {
       }),
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let ann: Record<string, string>;
   let ben: Record<string, string>;
   let staff: Record<string, string>;

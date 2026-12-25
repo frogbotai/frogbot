@@ -2,13 +2,14 @@ import { providerKeyEnvVar } from '@frogbotai/gateway';
 import { z } from 'zod';
 
 import { isProviderName } from '../ai/providerNames.js';
-import { resolveUserSlug } from '../chat/resolveUserSlug.js';
+import { resolveUserSlug } from '../auth/resolveUserSlug.js';
 import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import type { CollectionConfig } from '../collections/config/types.js';
 import type { FrogBotConfig } from '../config/types.js';
 import { isPieceInstance, pieceInstanceDefinition } from '../pieces/definePiece.js';
 import { isPieceSignIn } from '../pieces/oauth.js';
 import type { PieceInstance } from '../pieces/types.js';
+import { isURLSafeSlug } from '../utilities/isURLSafeSlug.js';
 import { defaultConnectionsCollection } from './collection.js';
 import { createCredentialEncryption } from './encryption.js';
 import { buildConnectionOAuthEndpoints } from './endpoints.js';
@@ -54,12 +55,6 @@ function isRenderableSchema(schema: ConnectionSchema | boolean): boolean {
 function resolveEntries(
   config: FrogBotConfig,
 ): Pick<SanitizedConnectionsConfig, 'apps' | 'entries'> {
-  if ('credentialSources' in config) {
-    throw new Error(
-      '[frogbot] `credentialSources` is no longer supported. Configure `connections` entries.',
-    );
-  }
-
   if (config.connections !== undefined && !Array.isArray(config.connections)) {
     throw new Error('[frogbot] `connections` must be an array of connection entries.');
   }
@@ -74,13 +69,8 @@ function resolveEntries(
 
     const slug = entry.piece.piece;
     const slot = entry.app;
-    if (
-      slot !== undefined &&
-      (typeof slot !== 'string' ||
-        !slot.trim() ||
-        slot !== slot.trim() ||
-        encodeURIComponent(slot) !== slot)
-    ) {
+
+    if (slot !== undefined && !isURLSafeSlug(slot)) {
       throw new Error(`[frogbot] Connection '${slug}' app '${String(slot)}' is not URL-safe.`);
     }
 
@@ -192,18 +182,6 @@ export function resolveConnectionsCollections(config: FrogBotConfig): {
   collections: CollectionConfig[];
   connections: SanitizedConnectionsConfig;
 } {
-  if (config.collections.some((collection) => collection.slug === DEFAULT_CONNECTIONS_SLUG)) {
-    throw new Error(
-      `[frogbot] Collection slug '${DEFAULT_CONNECTIONS_SLUG}' is reserved for the connections API.`,
-    );
-  }
-
-  if (config.collections.some((collection) => 'connections' in collection)) {
-    throw new Error(
-      '[frogbot] The collection `connections` marker is no longer supported. Configure root `connections` entries.',
-    );
-  }
-
   const { entries, apps } = resolveEntries(config);
   const enabled = Object.keys(entries).length > 0 || Object.keys(apps).length > 0;
   const encryption = createCredentialEncryption({ secret: config.secret });

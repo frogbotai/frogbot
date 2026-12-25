@@ -3,5 +3,5 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["migrations.test-d.ts"]
+  "include": ["generatedSchema.test-d.ts", "migrations.test-d.ts"]
 }

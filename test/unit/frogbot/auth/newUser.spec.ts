@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { firstUser } from '../../../../packages/frogbot/src/auth/firstUser.js';
+import { newUser } from '../../../../packages/frogbot/src/auth/newUser.js';
 
-describe('firstUser', () => {
+describe('newUser', () => {
   it('builds a create call with a fresh random password and no verification email', () => {
-    const one = firstUser({ collection: { slug: 'users', auth: true }, email: 'a@b.co' });
-    const two = firstUser({ collection: { slug: 'users', auth: true }, email: 'a@b.co' });
+    const one = newUser({ collection: { slug: 'users', auth: true }, email: 'a@b.co' });
+    const two = newUser({ collection: { slug: 'users', auth: true }, email: 'a@b.co' });
 
     expect(one.password).toMatch(/^[\w-]{43}$/);
     expect(two.password).not.toBe(one.password);
@@ -19,7 +19,7 @@ describe('firstUser', () => {
   });
 
   it('marks the user verified when the collection verifies email, and keeps extra data', () => {
-    const { create, password } = firstUser({
+    const { create, password } = newUser({
       collection: { slug: 'admins', auth: { verify: true } },
       email: 'a@b.co',
       data: { name: 'Ada', password: 'ignored', email: 'ignored' },

@@ -1,55 +1,12 @@
-import {
-  consumeOAuthState,
-  createOAuthState,
-  exchangeOAuthCode,
-  lookupOAuthAccount,
-} from '../../connections/oauth/index.js';
+import { oauthCallbackURL } from '../../connections/oauth/callbackUrl.js';
+import { consumeOAuthState, createOAuthState } from '../../connections/oauth/state.js';
+import { exchangeOAuthCode, lookupOAuthAccount } from '../../connections/oauth/tokens.js';
 import type { Endpoint } from '../../endpoints/types.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { SignInMethod } from '../../pieces/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { completeSignIn } from './complete.js';
 import { signInFailureResponse } from './failure.js';
-
-async function routeURLs({
-  req,
-  collectionSlug,
-  method,
-}: {
-  req: FrogBotRequest;
-  collectionSlug: string;
-  method: SignInMethod;
-}) {
-  const config = await req.frogbot.config._internal.payloadConfig;
-  const server = new URL(config.serverURL || new URL(req.url!).origin);
-  if (
-    !['http:', 'https:'].includes(server.protocol) ||
-    server.username ||
-    server.password ||
-    server.search ||
-    server.hash
-  ) {
-    throw frogbotError('oauth.configuration');
-  }
-
-  const prefix = config.routes.api.replace(/\/+$/, '');
-  if (
-    (prefix && !prefix.startsWith('/')) ||
-    prefix.startsWith('//') ||
-    /[\\\p{Cc}?#]/u.test(prefix)
-  ) {
-    throw frogbotError('oauth.configuration');
-  }
-
-  return {
-    callbackUrl: new URL(
-      `${prefix}/${encodeURIComponent(collectionSlug)}/sign-in/${encodeURIComponent(method.slug)}/callback`,
-      server.origin,
-    ).href,
-    returnTo: collectionSlug === config.admin.user ? config.routes.admin : '/',
-    cookiePrefix: config.cookiePrefix,
-  };
-}
 
 const unknownMethod = () => frogbotError('route.not-found', 'No sign-in method at this path.');
 
@@ -65,6 +22,8 @@ export function buildSignInEndpoints({
   if (!methods.length) return [];
   const methodFor = (req: FrogBotRequest) =>
     methods.find(({ slug }) => slug === req.routeParams?.piece);
+
+  const callbackPath = (method: SignInMethod) => [collectionSlug, 'sign-in', method.slug];
 
   const failure = (
     req: FrogBotRequest,
@@ -84,7 +43,9 @@ export function buildSignInEndpoints({
         const errorTo = params.getAll('errorTo').length === 1 ? params.get('errorTo')! : undefined;
         if (!method) return failure(req, unknownMethod(), headers, { errorTo });
         try {
-          const urls = await routeURLs({ req, collectionSlug, method });
+          const config = await req.frogbot.config._internal.payloadConfig;
+          const callbackUrl = oauthCallbackURL({ config, req, path: callbackPath(method) });
+
           if (params.getAll('returnTo').length > 1 || params.getAll('errorTo').length > 1) {
             throw frogbotError('oauth.state');
           }
@@ -95,9 +56,11 @@ export function buildSignInEndpoints({
             piece: method,
             flow: 'login',
             collection: collectionSlug,
-            callbackUrl: urls.callbackUrl,
-            cookiePrefix: urls.cookiePrefix,
-            returnTo: params.get('returnTo') ?? urls.returnTo,
+            callbackUrl,
+            cookiePrefix: config.cookiePrefix,
+            returnTo:
+              params.get('returnTo') ??
+              (collectionSlug === config.admin.user ? config.routes.admin : '/'),
             errorTo,
             req,
           });
@@ -122,7 +85,8 @@ export function buildSignInEndpoints({
         let errorTo: string | undefined;
 
         try {
-          const { callbackUrl, cookiePrefix } = await routeURLs({ req, collectionSlug, method });
+          const config = await req.frogbot.config._internal.payloadConfig;
+          const callbackUrl = oauthCallbackURL({ config, req, path: callbackPath(method) });
           const params = new URL(req.url!).searchParams;
           if (params.getAll('state').length !== 1) throw frogbotError('oauth.state');
 
@@ -134,7 +98,7 @@ export function buildSignInEndpoints({
             flow: 'login',
             collection: collectionSlug,
             callbackUrl,
-            cookiePrefix,
+            cookiePrefix: config.cookiePrefix,
             req,
           });
 

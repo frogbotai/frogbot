@@ -1,7 +1,5 @@
 import { mergeCollection } from './merge.js';
-import type { CollectionConfig } from './types.js';
-
-type CollectionMarker = 'chat' | 'message' | 'usageLog';
+import type { CollectionConfig, CollectionMarker } from './types.js';
 
 type ResolveMarkedCollectionProps = {
   collectionLabel: string;

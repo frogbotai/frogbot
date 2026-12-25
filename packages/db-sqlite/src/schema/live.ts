@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
+import type { LiveForeignKey, LiveIndex } from 'frogbot/internal';
+
 export type LiveColumn = {
   name: string;
   /** The declared type, lowercased: `integer`, `text`, `numeric`, `text(36)`… */
@@ -9,20 +11,6 @@ export type LiveColumn = {
   /** The default as SQLite stores it, an SQL expression such as `'lead'`. */
   default: string | null;
   primaryKey: boolean;
-};
-
-export type LiveForeignKey = {
-  columns: string[];
-  table: string;
-  foreignColumns: string[];
-  onDelete: string;
-  onUpdate: string;
-};
-
-export type LiveIndex = {
-  name: string;
-  columns: string[];
-  unique: boolean;
 };
 
 export type LiveTable = {
@@ -46,14 +34,6 @@ export const isUnmanagedTable = (name: string): boolean =>
   name === '__drizzle_migrations' ||
   /^(_cf_|_litestream_|libsql_|sqlite_|frogbot_search_)/.test(name);
 
-/** `file:/data/frogbot.db` → `/data/frogbot.db`; anything else (a remote libSQL URL, `:memory:`) has no file. */
-export function databasePath(url: string | undefined): string | undefined {
-  if (!url?.startsWith('file:')) return undefined;
-  const path = url.slice('file:'.length).split('?')[0];
-
-  return path && path !== ':memory:' ? decodeURIComponent(path) : undefined;
-}
-
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 type Row = Record<string, unknown>;
@@ -67,10 +47,10 @@ export type Query = (sql: string, args?: string[]) => Promise<Row[]>;
  * in this process would drop them, so once connected, read through `clientQuery`.
  */
 export async function withDatabase<T>(
-  path: string | undefined,
+  path: string,
   read: (query: Query | undefined) => Promise<T>,
 ): Promise<T> {
-  if (!path || !existsSync(path)) return read(undefined);
+  if (!existsSync(path)) return read(undefined);
 
   const db = new DatabaseSync(path, { readOnly: true });
 
@@ -121,11 +101,11 @@ export async function readLiveSchema(query: Query | undefined): Promise<LiveSche
     for (const fk of await query(`PRAGMA foreign_key_list(${quote(table)})`)) {
       const id = Number(fk.id);
       const entry = keys.get(id) ?? {
+        name: `${table}_frogbot_kept_${keys.size}_fk`,
         columns: [],
         table: String(fk.table),
         foreignColumns: [],
         onDelete: String(fk.on_delete).toLowerCase(),
-        onUpdate: String(fk.on_update).toLowerCase(),
       };
 
       entry.columns.push(String(fk.from));
@@ -175,13 +155,7 @@ export async function readLiveSchema(query: Query | undefined): Promise<LiveSche
 }
 
 /** How many rows of `table` hold a value in `column`. */
-export async function countValues(
-  query: Query | undefined,
-  table: string,
-  column: string,
-): Promise<number> {
-  if (!query) return 0;
-
+export async function countValues(query: Query, table: string, column: string): Promise<number> {
   const [row] = await query(`SELECT count(${quote(column)}) AS n FROM ${quote(table)}`);
 
   return Number(row.n);
@@ -191,12 +165,10 @@ const number = /^\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*$/i;
 
 /** How many rows of `table` hold text or a blob in `column` that SQLite wouldn't store as a number. */
 export async function countNonNumbers(
-  query: Query | undefined,
+  query: Query,
   table: string,
   column: string,
 ): Promise<number> {
-  if (!query) return 0;
-
   const rows = await query(
     `SELECT ${quote(column)} AS v FROM ${quote(table)} WHERE typeof(${quote(column)}) IN ('text', 'blob')`,
   );

@@ -6,6 +6,7 @@ import { ValidationError } from 'payload';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { buildSignInEndpoints } from '../../../../packages/frogbot/src/auth/signIn/endpoints.js';
 import { resolveSignInIdentity } from '../../../../packages/frogbot/src/auth/signIn/identity.js';
 import { generateImportMap } from '../../../../packages/frogbot/src/bin/generateImportMap/index.js';
 import { sanitize } from '../../../../packages/frogbot/src/config/sanitize.js';
@@ -272,6 +273,33 @@ describe('create-first-user view registration', () => {
     const output = await readFile(join(dir, 'importMap.js'), 'utf8');
 
     expect(output.split(`'${CREATE_FIRST_USER_VIEW}'`).length - 1).toBe(count);
+  });
+});
+
+describe('sign-in callback address', () => {
+  it("names a setup error for a serverURL that isn't an address", async () => {
+    const [start] = buildSignInEndpoints({ collectionSlug: 'users', methods: [method] });
+    const response = await start.handler({
+      url: 'https://app.test/api/users/sign-in/work',
+      routeParams: { piece: 'work' },
+      headers: new Headers(),
+      frogbot: {
+        logger: { error: vi.fn(), warn: vi.fn() },
+        config: {
+          _internal: {
+            payloadConfig: Promise.resolve({
+              serverURL: 'not a url',
+              routes: { api: '/api', admin: '/admin' },
+              admin: { user: 'users' },
+              cookiePrefix: 'payload',
+            }),
+          },
+        },
+      },
+    } as unknown as FrogBotRequest);
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({ code: 'oauth.configuration' });
   });
 });
 

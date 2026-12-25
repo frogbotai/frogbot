@@ -207,6 +207,8 @@ const result = await frogbot.db.drizzle
   )
 ```
 
+Table and column helpers, such as `pgTable` and `index`, come from `@frogbotai/db-postgres/drizzle/pg-core`. The file that `frogbot.db.generateSchema()` writes imports them from there.
+
 ## Tables, relations, and enums
 
 In addition to exposing Drizzle directly, all of the tables, Drizzle relations, and enum configs are exposed for you via the `frogbot.db` property as well.
@@ -247,15 +249,13 @@ For more information about migrations, [click here](/database/migrations#when-to
 
 ## Drizzle schema hooks
 
-Apps created with `create-frogbot-app` already depend on `drizzle-orm` at the adapter's version; in other apps, install the same version used by your database adapter.
-
 ### beforeSchemaInit
 
 Runs before the schema is built. You can use this hook to extend your database structure with tables that won't be managed by FrogBot.
 
 ```ts
 import { postgresAdapter } from '@frogbotai/db-postgres'
-import { pgTable, serial } from 'drizzle-orm/pg-core'
+import { pgTable, serial } from '@frogbotai/db-postgres/drizzle/pg-core'
 
 postgresAdapter({
   beforeSchemaInit: [
@@ -285,7 +285,7 @@ import {
   serial,
   varchar,
   text,
-} from 'drizzle-orm/pg-core'
+} from '@frogbotai/db-postgres/drizzle/pg-core'
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -341,7 +341,7 @@ The following example adds the `extra_integer_column` column and a composite ind
 
 ```ts
 import { postgresAdapter } from '@frogbotai/db-postgres'
-import { index, integer } from 'drizzle-orm/pg-core'
+import { index, integer } from '@frogbotai/db-postgres/drizzle/pg-core'
 import { buildConfig } from 'frogbot'
 
 export default buildConfig({

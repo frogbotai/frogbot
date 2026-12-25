@@ -1,16 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import semver from 'semver';
+
 /** The `next` range `@frogbotai/next` accepts as a peer, so an app can take any version in it without a FrogBot release. */
 export const NEXT_PEER_RANGE = '>=16.4.0 <17.0.0';
 
 const REGISTRY = 'https://registry.npmjs.org';
-
-type Identifier = number | string;
-
-type Version = { core: [major: number, minor: number, patch: number]; pre: Identifier[] };
-
-type Comparator = { op: '<' | '<=' | '=' | '>' | '>='; version: Version };
 
 /** One npm security advisory against a `next` version. */
 export type NextAdvisory = {
@@ -42,157 +38,17 @@ export type NextAdvisoriesCheckProps = {
 /** Options for {@link findNextFix}. */
 export type NextFixFindProps = {
   peerRange: string;
-  /** Versions npm has published; when given, only these are candidates, so the fix is one an app can install. */
-  published?: string[];
+  /** Versions npm has published; the fix is one of these, or `version` itself. */
+  published: string[];
   vulnerableRanges: string[];
   version: string;
 };
 
-const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(-[\w.-]+)?(\+[\w.-]+)?$/;
-
-const PARTIAL = /^v?(\d+)(?:\.(\d+))?(?:\.[x*])?$/i;
-
-function identifier(text: string): Identifier {
-  return /^\d+$/.test(text) ? Number(text) : text;
-}
-
-function parseVersion(text: string): undefined | Version {
-  const match = VERSION.exec(text.trim());
-
-  if (!match) return undefined;
-
-  return {
-    core: [Number(match[1]), Number(match[2]), Number(match[3])],
-    pre: match[4] ? match[4].slice(1).split('.').map(identifier) : [],
-  };
-}
-
-function formatVersion({ core, pre }: Version): string {
-  return pre.length ? `${core.join('.')}-${pre.join('.')}` : core.join('.');
-}
-
-function compareIdentifiers(a: Identifier, b: Identifier): number {
-  if (typeof a === 'number' && typeof b === 'number') return a - b;
-  if (typeof a === 'number') return -1;
-  if (typeof b === 'number') return 1;
-
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-function compare(a: Version, b: Version): number {
-  const core = a.core[0] - b.core[0] || a.core[1] - b.core[1] || a.core[2] - b.core[2];
-
-  if (core) return core;
-  if (!a.pre.length || !b.pre.length) return b.pre.length - a.pre.length;
-
-  for (let index = 0; index < Math.min(a.pre.length, b.pre.length); index++) {
-    const order = compareIdentifiers(a.pre[index], b.pre[index]);
-
-    if (order) return order;
-  }
-
-  return a.pre.length - b.pre.length;
-}
-
-function release(version: Version): Version {
-  return { core: version.core, pre: [] };
-}
-
-function successor(version: Version): Version {
-  const last = version.pre.at(-1);
-
-  if (typeof last === 'number') {
-    return { core: version.core, pre: [...version.pre.slice(0, -1), last + 1] };
-  }
-
-  if (version.pre.length) return { core: version.core, pre: [...version.pre, 0] };
-
-  return { core: [version.core[0], version.core[1], version.core[2] + 1], pre: [] };
-}
-
-function parseComparator(op: Comparator['op'], text: string): Comparator[] | undefined {
-  const version = parseVersion(text);
-
-  if (version) return [{ op, version }];
-
-  const partial = PARTIAL.exec(text.trim());
-
-  if (!partial) return undefined;
-
-  const major = Number(partial[1]);
-  const minor = partial[2] === undefined ? undefined : Number(partial[2]);
-  const low: Version = { core: [major, minor ?? 0, 0], pre: [0] };
-  const high: Version = {
-    core: minor === undefined ? [major + 1, 0, 0] : [major, minor + 1, 0],
-    pre: [0],
-  };
-
-  if (op === '<' || op === '>=') return [{ op, version: low }];
-  if (op === '<=') return [{ op: '<', version: high }];
-  if (op === '>') return [{ op: '>=', version: high }];
-
-  return [
-    { op: '>=', version: low },
-    { op: '<', version: high },
-  ];
-}
-
-function parseRange(range: string): Comparator[][] | undefined {
-  const sets: Comparator[][] = [];
-
-  for (const part of range.replaceAll(/([<>=]+)\s+/g, '$1').split('||')) {
-    const set: Comparator[] = [];
-
-    for (const token of part.trim().split(/\s+/).filter(Boolean)) {
-      if (token === '*') continue;
-
-      const match = /^(<=|>=|<|>|=)?(.+)$/.exec(token);
-      const comparators = match && parseComparator((match[1] ?? '=') as Comparator['op'], match[2]);
-
-      if (!comparators) return undefined;
-
-      set.push(...comparators);
-    }
-
-    sets.push(set);
-  }
-
-  return sets;
-}
-
-function holds(version: Version, { op, version: bound }: Comparator): boolean {
-  const order = compare(version, bound);
-
-  if (op === '<') return order < 0;
-  if (op === '<=') return order <= 0;
-  if (op === '>') return order > 0;
-  if (op === '>=') return order >= 0;
-
-  return order === 0;
-}
-
-function satisfies(version: Version, sets: Comparator[][]): boolean {
-  return sets.some((set) => set.every((comparator) => holds(version, comparator)));
-}
-
-function boundaries(sets: Comparator[][]): Version[] {
-  return sets.flat().flatMap(({ op, version }) => {
-    const edges =
-      op === '<' || op === '>='
-        ? [version]
-        : op === '='
-          ? [version, successor(version)]
-          : [successor(version)];
-
-    return version.pre.length ? [...edges, release(version)] : edges;
-  });
-}
+const withCanaries = { includePrerelease: true };
 
 /**
- * Finds the lowest version at or above `version`, inside `peerRange`, that no vulnerable range covers.
- * Candidates are the `published` versions, or else the range edges, so the answer is a version an advisory names as its fix.
- * A prerelease is a candidate only when `version` is one. Versions compare per semver, prerelease identifiers included, as npm audit does.
- * Reads `<`, `<=`, `>`, `>=` and `=` comparators on full, partial (`16.4`, `16.4.x`) and prerelease versions, joined by spaces and `||`; throws on anything else.
+ * The lowest version at or above `version`, inside `peerRange`, that no vulnerable range covers. It is a
+ * prerelease only when `version` is one. Throws on a range semver can't read.
  */
 export function findNextFix({
   peerRange,
@@ -200,41 +56,32 @@ export function findNextFix({
   version,
   vulnerableRanges,
 }: NextFixFindProps): string | undefined {
-  const current = parseVersion(version);
-  const peer = parseRange(peerRange);
-  const ranges: Comparator[][][] = [];
-
-  for (const range of vulnerableRanges) {
-    const sets = parseRange(range);
-
-    if (sets) ranges.push(sets);
-  }
-
-  if (!current || !peer || ranges.length < vulnerableRanges.length) {
+  if (
+    !semver.valid(version) ||
+    ![peerRange, ...vulnerableRanges].every((range) => semver.validRange(range))
+  ) {
     throw new Error(`can't read the ranges for next ${version}`);
   }
 
-  const edges = published
-    ? published.flatMap((text) => parseVersion(text) ?? [])
-    : [...boundaries(peer), ...ranges.flatMap(boundaries)];
+  const canary = semver.prerelease(version) !== null;
 
-  const inPeer = (candidate: Version) =>
-    satisfies(candidate, peer) && satisfies(release(candidate), peer);
+  const affected = (candidate: string) =>
+    vulnerableRanges.some((range) => semver.satisfies(candidate, range, withCanaries));
 
-  const candidates = [current, ...edges]
-    .filter(
-      (candidate) =>
-        compare(candidate, current) >= 0 &&
-        (candidate === current || !candidate.pre.length || current.pre.length > 0) &&
-        (candidate === current || inPeer(candidate)),
-    )
-    .sort(compare);
+  const inPeer = (candidate: string) =>
+    [candidate, semver.coerce(candidate) ?? candidate].every((entry) =>
+      semver.satisfies(entry, peerRange, withCanaries),
+    );
 
-  const fix = candidates.find((candidate) => !ranges.some((sets) => satisfies(candidate, sets)));
+  const later = published.filter(
+    (candidate) =>
+      semver.valid(candidate) &&
+      semver.gt(candidate, version) &&
+      (canary || !semver.prerelease(candidate)) &&
+      inPeer(candidate),
+  );
 
-  if (!fix) return undefined;
-
-  return fix === current ? version : formatVersion(fix);
+  return [version, ...semver.sort(later)].find((candidate) => !affected(candidate));
 }
 
 type BulkAdvisory = {

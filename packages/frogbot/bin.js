@@ -13,13 +13,6 @@ if (
   process.exit(1);
 }
 
-const { default: path } = await import('node:path');
-const { fileURLToPath, pathToFileURL } = await import('node:url');
-
-const filename = fileURLToPath(import.meta.url);
-const dirname = path.dirname(filename);
-const url = pathToFileURL(dirname).toString() + '/';
-
 const nodeModule = await import('node:module');
 if (typeof nodeModule.default.registerHooks === 'function') {
   nodeModule.default.registerHooks = undefined;
@@ -28,7 +21,7 @@ if (typeof nodeModule.default.registerHooks === 'function') {
 const { tsImport } = await import('tsx/esm/api');
 
 try {
-  const { bin } = await tsImport('./dist/bin/index.js', url);
+  const { bin } = await tsImport('./dist/bin/index.js', import.meta.url);
   await bin();
 } catch (err) {
   console.error('[frogbot] error:', err);

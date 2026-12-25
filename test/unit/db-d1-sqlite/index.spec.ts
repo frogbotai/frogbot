@@ -7,7 +7,7 @@ import { sqliteD1SearchAdapter } from '../../../packages/frogbot/src/exports/sea
 import { assertSearchCapability } from '../../../packages/frogbot/src/search/runtime.js';
 import type { SearchIndexDescriptor } from '../../../packages/frogbot/src/search/types.js';
 
-vi.mock('frogbot/jobs', () => import('../../../packages/frogbot/src/exports/jobs.js'));
+vi.mock('frogbot/internal', () => import('../../../packages/frogbot/src/exports/internal.js'));
 vi.mock('frogbot/aggregate', () => import('../../../packages/frogbot/src/exports/aggregate.js'));
 vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
 

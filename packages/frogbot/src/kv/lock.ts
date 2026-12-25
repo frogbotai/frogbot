@@ -1,4 +1,4 @@
-import { kvLeaseLost, kvLockHeld } from './errors.js';
+import { frogbotError } from '../errors/catalog.js';
 import type { KV, KVLock, KVLockCallback } from './types.js';
 import { validateKVTTL } from './validateTTL.js';
 
@@ -56,7 +56,7 @@ export async function runKVLock<T>({
 
   const checkDeadline = () => {
     if (!controller.signal.aborted && performance.now() >= deadline) {
-      failLease(kvLeaseLost());
+      failLease(frogbotError('kv.lease-lost'));
     }
 
     return !controller.signal.aborted;
@@ -76,7 +76,7 @@ export async function runKVLock<T>({
     release ??= (async () => {
       try {
         const released = await kv.releaseLock(acquired);
-        if (checkDeadline() && !released) failLease(kvLeaseLost());
+        if (checkDeadline() && !released) failLease(frogbotError('kv.lease-lost'));
       } catch (error) {
         recordError(error);
         checkDeadline();
@@ -104,7 +104,7 @@ export async function runKVLock<T>({
       const extended = await kv.extendLock(lock, ttl);
       if (!checkDeadline()) return;
       if (!extended) {
-        failLease(kvLeaseLost());
+        failLease(frogbotError('kv.lease-lost'));
 
         return;
       }
@@ -137,7 +137,7 @@ export async function runKVLock<T>({
           if (lock) return true;
 
           if (!(performance.now() < giveUp)) {
-            recordError(kvLockHeld());
+            recordError(frogbotError('kv.lock-held'));
 
             return false;
           }
