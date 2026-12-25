@@ -1,4 +1,4 @@
-import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
+import type { DocID, Endpoint, FrogBotRequest, Where } from 'frogbot';
 
 import { canAccess } from './access.js';
 import { PURGE_CONTEXT_KEY } from './collections.js';
@@ -9,6 +9,7 @@ import {
   activeKinds,
   ancestors,
   assertAllowed,
+  chunks,
   collectionOf,
   type DriveItemDoc,
   type DriveRuntime,
@@ -52,36 +53,47 @@ function byKind(items: readonly DriveItem[], kind: DriveItem['kind']): DocID[] {
   return items.filter((item) => item.kind === kind).map(({ id }) => id);
 }
 
-async function liveInside(
+async function matching(
   runtime: DriveRuntime,
   req: FrogBotRequest,
-  folders: readonly DocID[],
+  items: readonly DriveItem[],
+  where: Where,
 ): Promise<DriveItem[]> {
-  const inside: DriveItem[] = [];
-
-  for (const folder of folders) inside.push(...(await subtree(runtime, req, folder)).flat());
-
-  const live: DriveItem[] = [];
+  const found: DriveItem[] = [];
 
   for (const kind of activeKinds(runtime)) {
-    const ids = byKind(inside, kind);
+    for (const part of chunks(byKind(items, kind))) {
+      const { docs } = await req.frogbot.find({
+        collection: collectionOf(runtime, kind),
+        where: { and: [{ id: { in: part } }, where] },
+        select: { deletedAt: true },
+        depth: 0,
+        trash: true,
+        pagination: false,
+        overrideAccess: true,
+        req,
+      });
 
-    if (ids.length === 0) continue;
-
-    const { docs } = await req.frogbot.find({
-      collection: collectionOf(runtime, kind),
-      where: { id: { in: ids } },
-      select: { deletedAt: true },
-      depth: 0,
-      pagination: false,
-      overrideAccess: true,
-      req,
-    });
-
-    live.push(...docs.map((doc) => ({ kind, id: (doc as { id: DocID }).id })));
+      found.push(...docs.map((doc) => ({ kind, id: (doc as { id: DocID }).id })));
+    }
   }
 
-  return live;
+  return found;
+}
+
+async function setDeletedAt(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  items: readonly DriveItem[],
+  deletedAt: string | null,
+): Promise<void> {
+  for (const kind of activeKinds(runtime)) {
+    await assertAllowed(runtime, req, kind, 'update', byKind(items, kind));
+  }
+
+  for (const kind of activeKinds(runtime)) {
+    await writeEach(req, collectionOf(runtime, kind), byKind(items, kind), { deletedAt });
+  }
 }
 
 /**
@@ -99,17 +111,16 @@ export async function trashItems(
     if (!(await editable(runtime, req, item)).deletedAt) live.push(item);
   }
 
-  const deletedAt = new Date().toISOString();
-  const inside = await liveInside(runtime, req, byKind(live, 'folder'));
-  const all = unique([...live, ...inside]);
+  const inside: DriveItem[] = [];
 
-  for (const kind of activeKinds(runtime)) {
-    await assertAllowed(runtime, req, kind, 'update', byKind(all, kind));
+  for (const folder of byKind(live, 'folder')) {
+    inside.push(...(await subtree(runtime, req, folder)).flat());
   }
 
-  for (const kind of activeKinds(runtime)) {
-    await writeEach(req, collectionOf(runtime, kind), byKind(all, kind), { deletedAt });
-  }
+  const liveInside = await matching(runtime, req, inside, { deletedAt: { exists: false } });
+  const all = unique([...live, ...liveInside]);
+
+  await setDeletedAt(runtime, req, all, new Date().toISOString());
 
   return all.length;
 }
@@ -211,26 +222,11 @@ export async function restoreItems(
     restored.push(item);
 
     if (item.kind === 'folder') {
-      for (const level of await subtree(runtime, req, item.id)) {
-        for (const kind of activeKinds(runtime)) {
-          const ids = byKind(level, kind);
+      const inside = (await subtree(runtime, req, item.id)).flat();
 
-          if (ids.length === 0) continue;
-
-          const { docs } = await req.frogbot.find({
-            collection: collectionOf(runtime, kind),
-            where: { and: [{ id: { in: ids } }, { deletedAt: { equals: doc.deletedAt } }] },
-            select: { deletedAt: true },
-            depth: 0,
-            trash: true,
-            pagination: false,
-            overrideAccess: true,
-            req,
-          });
-
-          restored.push(...docs.map((child) => ({ kind, id: (child as { id: DocID }).id })));
-        }
-      }
+      restored.push(
+        ...(await matching(runtime, req, inside, { deletedAt: { equals: doc.deletedAt } })),
+      );
     }
 
     for (const folder of await ancestors(runtime, req, parentOf(runtime, doc))) {
@@ -240,13 +236,7 @@ export async function restoreItems(
 
   const all = unique(restored);
 
-  for (const kind of activeKinds(runtime)) {
-    await assertAllowed(runtime, req, kind, 'update', byKind(all, kind));
-  }
-
-  for (const kind of activeKinds(runtime)) {
-    await writeEach(req, collectionOf(runtime, kind), byKind(all, kind), { deletedAt: null });
-  }
+  await setDeletedAt(runtime, req, all, null);
 
   return all.length;
 }
