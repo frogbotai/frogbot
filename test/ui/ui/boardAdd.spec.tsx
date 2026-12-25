@@ -135,7 +135,7 @@ vi.mock('../../../packages/ui/src/admin/views/states/ViewStates.js', () => ({
 
 const panelCreate = vi.hoisted(() => vi.fn());
 
-vi.mock('../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ create: panelCreate }),
   useRecordPanelEvents: () => undefined,
 }));

@@ -17,7 +17,7 @@ import { copyLayer, playCopy, usePanelPhase, usePinnedTop } from './panelMotion.
 import { savedElsewhere } from './PanelRecordChanges.client.js';
 import { PanelSkeleton } from './PanelSkeleton.client.js';
 import { PanelTargets } from './PanelSlots.client.js';
-import { RecordPanelRecordScope, useRecordPanel } from './RecordPanelProvider.client.js';
+import { RecordPanelRecordScope, useRecordPanel } from './recordPanelContext.client.js';
 import { revealRecord, viewRecordTitle } from './recordSteps.js';
 import type { RenderRecordPanelArgs, RenderRecordPanelResult } from './renderRecordPanel.js';
 import { TitleFocusContext, useTitleFocusRequests } from './titleFocus.js';

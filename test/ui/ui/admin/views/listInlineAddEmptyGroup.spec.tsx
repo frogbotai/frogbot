@@ -70,7 +70,7 @@ vi.mock(
   }),
 );
 
-vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ create: vi.fn() }),
 }));
 

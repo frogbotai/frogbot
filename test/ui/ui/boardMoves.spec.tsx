@@ -125,7 +125,7 @@ vi.mock('../../../packages/ui/src/admin/views/states/ViewStates.js', () => ({
   ViewError: () => null,
 }));
 
-vi.mock('../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ create: () => undefined }),
   useRecordPanelEvents: (listener: (event: Record<string, unknown>) => void) => {
     state.onPanelEvent = listener;

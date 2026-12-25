@@ -63,7 +63,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/CollectionViewFrame.client.j
   CollectionViewFrame: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ openId: '7' }),
   useRecordPanelEvents: (handler: (event: unknown) => void) => {
     panelEvents.handlers.push(handler);

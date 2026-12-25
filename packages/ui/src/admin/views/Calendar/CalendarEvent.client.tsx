@@ -14,7 +14,8 @@ import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
 import { isEmptyValue } from '../../fields/kind.js';
 import { getPath } from '../cells.js';
-import { toggleRecord, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { toggleRecord } from '../panel/panelNavigation.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 import { timeLabelFor } from './timeLabel.js';
 

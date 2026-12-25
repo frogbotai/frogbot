@@ -100,6 +100,9 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanel.client.js'
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
   RecordPanelProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
+vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ enabled: true, openId: undefined, state: { mode: mocks.panelMode } }),
 }));
 

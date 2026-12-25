@@ -32,7 +32,7 @@ import { deleteModalSlug, DeleteRecord } from './DeleteRecord.client.js';
 import { usePanelLayout } from './PanelConfig.client.js';
 import { usePanelLivePreview } from './PanelLivePreview.client.js';
 import { PanelSaveStatus } from './PanelSaveStatus.client.js';
-import { useRecordPanel } from './RecordPanelProvider.client.js';
+import { useRecordPanel } from './recordPanelContext.client.js';
 import { panelSaveMode } from './status.js';
 import { useJoinParent } from './useJoinParent.js';
 import { useOnline } from './useOnline.js';

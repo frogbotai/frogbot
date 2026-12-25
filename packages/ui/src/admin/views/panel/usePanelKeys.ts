@@ -5,7 +5,7 @@ import { type RefObject, useEffect, useRef } from 'react';
 
 import { isInOpenMenu, useSidePanelEscape } from '../../../components/side-panel-bar.js';
 import { isInsideOpenModal, isPlainKey, isTyping } from './panelKeys.js';
-import type { RecordPanelContextValue } from './RecordPanelProvider.client.js';
+import type { RecordPanelContextValue } from './types.js';
 import { useRecordStepKeys } from './useRecordStepKeys.js';
 
 /**

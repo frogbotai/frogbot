@@ -7,7 +7,7 @@ import { isEmptyValue } from '../../fields/kind.js';
 import { appendQuery, getPath } from '../cells.js';
 import { getGroupValueKey } from '../groups/keys.js';
 import { sentence, useTranslate } from '../notify.js';
-import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import type { BoardRow } from './BoardDocumentCard.js';

@@ -63,12 +63,8 @@ export {
 } from '../views/CreateFirstUser/index.client.js';
 export { DefaultListView } from '../views/List/DefaultListView.client.js';
 export { useHotkey } from '../views/panel/HeaderCopy.client.js';
-export {
-  type RecordPanelContextValue,
-  type RecordPanelEvent,
-  useRecordPanel,
-  useRecordPanelEvents,
-} from '../views/panel/RecordPanelProvider.client.js';
+export { useRecordPanel, useRecordPanelEvents } from '../views/panel/recordPanelContext.client.js';
+export type { RecordPanelContextValue, RecordPanelEvent } from '../views/panel/types.js';
 export { useOnline } from '../views/panel/useOnline.js';
 export type { SavePatch } from '../views/records/saveQueue.js';
 export { type SavedDoc, type SaveRecordProps, useSaveRecord } from '../views/records/saveRecord.js';

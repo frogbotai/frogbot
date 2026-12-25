@@ -11,7 +11,7 @@ import { useRecordLabels } from '../records/recordLabels.js';
 import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
 import { SaveRecordError } from '../records/saveRecordError.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
-import { useRecordPanel } from './RecordPanelProvider.client.js';
+import { useRecordPanel } from './recordPanelContext.client.js';
 import { useSaveDraft } from './saveDraft.js';
 import { panelSaveMode } from './status.js';
 

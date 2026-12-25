@@ -36,8 +36,7 @@ vi.mock('../../../packages/ui/src/admin/fields/FieldCell/index.client.js', () =>
   ),
 }));
 
-vi.mock('../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
-  toggleRecord: vi.fn(),
+vi.mock('../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ state: { mode: 'closed' } }),
   useRecordPanelEvents: () => undefined,
 }));

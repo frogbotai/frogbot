@@ -4,7 +4,7 @@ import { useConfig, useLocale } from '@payloadcms/ui';
 import { createContext, type ReactNode, use, useRef } from 'react';
 
 import { setPath } from '../../cells.js';
-import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from '../../panel/recordPanelContext.client.js';
 import { useSaveRecord } from '../../records/saveRecord.js';
 import { useRefreshNow } from '../../records/useLiveRefresh.js';
 import { useCellUndo } from './useCellUndo.js';

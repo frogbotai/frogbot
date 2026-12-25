@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 
 import { resolveFieldAtPath } from '../fieldPath.js';
 import { usePanelLayout } from './PanelConfig.client.js';
-import { useRecordPanel } from './RecordPanelProvider.client.js';
+import { useRecordPanel } from './recordPanelContext.client.js';
 
 const SINGLE = 'relationship--single-value';
 const MULTI = 'relationship--multi-value-label';

@@ -24,7 +24,7 @@ import { RelationshipProvider } from '../../fields/RelationshipCell/provider.cli
 import { getPath, rangePatch } from '../cells.js';
 import { useNotify, useTranslate } from '../notify.js';
 import { keepSource, useOverlaidRows } from '../panel/panelOverlay.client.js';
-import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel, useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { usePanelSavedRows } from '../records/savedDoc.js';

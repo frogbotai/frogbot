@@ -5,7 +5,7 @@ import type { ComponentType, KeyboardEvent } from 'react';
 
 import { type CardRow, RecordCard } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
-import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 
 /**

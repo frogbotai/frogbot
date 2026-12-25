@@ -19,7 +19,7 @@ import { adjustGroupCount, getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { useNotify, useTranslate } from '../notify.js';
 import { useOverlaidRows } from '../panel/panelOverlay.client.js';
-import { useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { useSavedDoc } from '../records/savedDoc.js';

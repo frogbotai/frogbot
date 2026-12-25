@@ -5,11 +5,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { isEmptyValue } from '../../fields/kind.js';
 import { getPath, mergePaths, rangePatch } from '../cells.js';
-import {
-  toggleRecord,
-  useRecordPanel,
-  useRecordPanelEvents,
-} from '../panel/RecordPanelProvider.client.js';
+import { toggleRecord } from '../panel/panelNavigation.js';
+import { useRecordPanel, useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
 import type { SavedDoc } from '../records/saveRecord.js';
 import { useMoveRecord } from '../records/useMoveRecord.js';
 import { BarField } from '../Timeline/BarHoverCard.js';

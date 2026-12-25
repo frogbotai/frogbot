@@ -2,7 +2,7 @@
 
 import { type ReactNode, type RefObject, useCallback, useMemo, useRef } from 'react';
 
-import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 import { rowRecordId } from '../panel/recordSteps.js';
 import { DoneRecordsProvider } from '../records/DoneRecords.client.js';
 import { CellEditing } from './cellEdit/CellEditing.client.js';

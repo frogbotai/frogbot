@@ -23,7 +23,7 @@ import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
 import { deleteAccess } from '../deleteAccess.js';
 import type { FrameSlots } from '../frame.js';
 import { useNotify } from '../notify.js';
-import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel, useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
 import { getViewPreferenceKey } from '../preferences.js';
 import { useLiveRefresh } from '../records/useLiveRefresh.js';
 import { useRecordChanges } from '../records/useRecordChanges.js';

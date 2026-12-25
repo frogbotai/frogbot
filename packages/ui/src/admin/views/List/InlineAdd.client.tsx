@@ -25,7 +25,7 @@ import type { DeleteAccess } from '../deleteAccess.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
 import { type InlineAddPick, InlineAddPicker } from '../inlineAdd/InlineAddPicker.client.js';
 import { sentence, useTranslate } from '../notify.js';
-import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 import { useRecordLabels } from '../records/recordLabels.js';
 import { useRefreshNow } from '../records/useLiveRefresh.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';

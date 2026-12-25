@@ -19,7 +19,7 @@ import { DoneCheck } from '../records/DoneCheck.client.js';
 import { getUseAsDone } from '../records/state.js';
 import { useToggleDone } from '../records/useRecordState.js';
 import { usePanelLayout } from './PanelConfig.client.js';
-import { useRecordPanel } from './RecordPanelProvider.client.js';
+import { useRecordPanel } from './recordPanelContext.client.js';
 
 type Row = Record<string, unknown> & { id: number | string };
 

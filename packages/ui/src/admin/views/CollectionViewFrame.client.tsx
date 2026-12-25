@@ -23,7 +23,8 @@ import { ViewControls, type ViewControlsProps } from './controls/ViewControls.cl
 import type { FrameSlots } from './frame.js';
 import { ListSkeleton } from './List/ListSkeleton.js';
 import { RecordPanel } from './panel/RecordPanel.client.js';
-import { RecordPanelProvider, useRecordPanel } from './panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from './panel/recordPanelContext.client.js';
+import { RecordPanelProvider } from './panel/RecordPanelProvider.client.js';
 import { useRecordLinks } from './panel/useRecordLinks.js';
 import { SaveStatus } from './records/SaveStatus.client.js';
 import { PROGRESS_DELAY } from './states/useViewStates.js';

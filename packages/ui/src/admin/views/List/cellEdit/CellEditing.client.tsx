@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { Tooltip } from '../../../../components/tooltip.js';
 import { copyText } from '../../../../lib/copy-text.js';
 import { resolveFieldAtPath } from '../../fieldPath.js';
-import { useRecordPanel } from '../../panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from '../../panel/recordPanelContext.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
 import type { RecordPanelCellEdit } from '../../panel/types.js';
 import { useRefreshNow } from '../../records/useLiveRefresh.js';

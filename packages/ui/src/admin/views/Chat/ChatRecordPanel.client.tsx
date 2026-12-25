@@ -11,7 +11,8 @@ import { ViewerNotice } from '../../../chat/panel/viewers/notice.js';
 import { SidePanelBar } from '../../../components/side-panel-bar.js';
 import { useSidePanel, useSidePanelLayer } from '../../../components/side-panel-host.js';
 import { RecordPanel } from '../panel/RecordPanel.client.js';
-import { RecordPanelProvider, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
+import { RecordPanelProvider } from '../panel/RecordPanelProvider.client.js';
 
 function SidePanelBinding() {
   const sidePanel = useSidePanel();
