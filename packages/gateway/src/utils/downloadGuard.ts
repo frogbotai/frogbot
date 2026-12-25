@@ -1,11 +1,44 @@
 import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 
 import { GatewayError } from '../errors/gatewayError.js';
 
 const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 3;
+
+const PRIVATE_IPV4 = [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['224.0.0.0', 3],
+] as const;
+
+const PRIVATE_IPV6 = [
+  ['::', 96],
+  ['::ffff:0:0:0', 96],
+  ['2001:db8::', 32],
+  ['2002::', 16],
+  ['fc00::', 7],
+  ['fe80::', 10],
+  ['fec0::', 10],
+  ['ff00::', 8],
+] as const;
+
+const blocked = new BlockList();
+
+for (const [net, prefix] of PRIVATE_IPV4) {
+  blocked.addSubnet(net, prefix, 'ipv4');
+  blocked.addSubnet(`64:ff9b::${net}`, 96 + prefix, 'ipv6');
+}
+
+for (const [net, prefix] of PRIVATE_IPV6) blocked.addSubnet(net, prefix, 'ipv6');
 
 type GuardedDownload = (
   requestedDownloads: Array<{ url: URL; isUrlSupportedByModel: boolean }>,
@@ -68,43 +101,11 @@ export async function assertPublicHttpsUrl(url: URL): Promise<void> {
   }
 }
 
-/** True for loopback, RFC-1918, link-local, CGNAT, and reserved ranges (v4 + v6). */
+/** True for loopback, RFC 1918, link-local, CGNAT and reserved IPv4 and IPv6 ranges, and for anything but an IP. */
 export function isPrivateAddress(address: string): boolean {
   const version = isIP(address);
-  if (version === 4) return isPrivateIPv4(address);
-  if (version === 6) return isPrivateIPv6(address);
 
-  return true;
-}
-
-function isPrivateIPv4(address: string): boolean {
-  const octets = address.split('.').map(Number);
-  const [a, b] = octets as [number, number];
-  if (a === 0) return true;
-  if (a === 10) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
-  if (a === 127) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 0 && octets[2] === 0) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 198 && (b === 18 || b === 19)) return true;
-  if (a >= 224) return true;
-
-  return false;
-}
-
-function isPrivateIPv6(address: string): boolean {
-  const lower = address.toLowerCase();
-
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-  if (mapped?.[1]) return isPrivateIPv4(mapped[1]);
-
-  if (lower === '::' || lower === '::1') return true;
-  if (/^fe[89ab]/.test(lower)) return true;
-  if (/^f[cd]/.test(lower)) return true;
-
-  return false;
+  return version === 0 || blocked.check(address, version === 6 ? 'ipv6' : 'ipv4');
 }
 
 async function fetchPublicUrl(
