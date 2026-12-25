@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { formatCliError } from '../formatCliError.js';
+import { cliErrorMessage } from '../formatCliError.js';
 import { checkLockfile, findAppRoot } from './appRoot.js';
 import { dockerfile } from './dockerfile.js';
 import { readDeployEnv } from './env.js';
@@ -92,7 +92,7 @@ async function loadIssues(
     return {
       issue: {
         code: 'CONFIG_INVALID',
-        message: formatCliError(error).replace(/^\[frogbot\] /, ''),
+        message: cliErrorMessage(error),
         fix: 'Run `frogbot check` and fix what it reports.',
       },
     };
@@ -267,13 +267,11 @@ export async function runDeploy(
 
     if (!json) throw error;
 
-    const text = formatCliError(error);
+    const message = cliErrorMessage(error);
 
-    io.stderr.write(`${text}\n`);
+    io.stderr.write(`[frogbot] ${message}\n`);
 
-    return finish(1, {
-      failure: { code: 'UNEXPECTED_ERROR', error: text.replace(/^\[frogbot\] /, '') },
-    });
+    return finish(1, { failure: { code: 'UNEXPECTED_ERROR', error: message } });
   }
 }
 

@@ -1,7 +1,7 @@
 import nextEnvImport from '@next/env';
 
 import type { FrogBotSanitizedConfig } from '../../config/sanitized.js';
-import { formatCliError } from '../formatCliError.js';
+import { cliErrorMessage, formatCliError } from '../formatCliError.js';
 import { commandUsage, deployFlags } from '../help.js';
 import { processDeployIO } from './io.js';
 import type { coreDeployTargetNames } from './names.js';
@@ -96,7 +96,7 @@ export async function deploy(
     const issue = loadError
       ? {
           code: 'CONFIG_INVALID',
-          message: formatCliError(loadError).replace(/^\[frogbot\] /, ''),
+          message: cliErrorMessage(loadError),
           fix: "Fix frogbot.config.ts and rerun; `frogbot check` shows what's wrong. Targets that plugins add load only with a working config.",
         }
       : {
