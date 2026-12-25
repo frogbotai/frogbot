@@ -69,13 +69,18 @@ describe('sanitizeSlideHtml', () => {
       '<svg><use></use></svg>',
     ],
     [
+      'an SVG attribute that loads another file',
+      '<svg><path mask="url(https://example.com/a#b)" fill="url(#c)"></path></svg>',
+      '<svg><path fill="url(#c)"></path></svg>',
+    ],
+    [
       'animations that rewrite a handler or a link',
       '<svg><set attributeName="onload" to="a"></set><set attributeName="xlink:href" to="a"></set></svg>',
       '<svg><set to="a"></set><set to="a"></set></svg>',
     ],
     [
       'an inline style that loads another file',
-      '<p style="color:red;background:url(https://example.com/a)">A</p>',
+      '<p style="color: red; background: url(https://example.com/a)">A</p>',
       '<p style="color:red;background:none">A</p>',
     ],
     [
@@ -103,6 +108,7 @@ describe('sanitizeSlideHtml', () => {
     ['tags left open', '<p>Hello'],
     ['a whole page', '<html><head><title>A</title></head><body><p>Hi</body></html>'],
     ['a comment and an aside', '<!-- a --><aside class="nav">Menu</aside>'],
+    ['a blank first line', '\n\nHi'],
   ])('keeps an embed with %s apart from the slide', (_name, document) => {
     const inner = `<x-embed style="width:9px">${document}</x-embed><h2>After</h2>`;
 
@@ -110,8 +116,21 @@ describe('sanitizeSlideHtml', () => {
     expect(render(inner).querySelector('h2')?.textContent).toBe('After');
   });
 
-  it('does not take an embed out of a comment', () => {
-    expect(render('<!-- <x-embed> --><h2>After</h2>').textContent).toBe('After');
+  it('keeps the document of an embed that closes itself', () => {
+    const inner = '<x-embed data-embed-srcdoc="&lt;b&gt;A&lt;/b&gt;" /><h2>After</h2>';
+
+    expect(readEmbed(inner)).toBe('<b>A</b>');
+    expect(render(inner).querySelector('h2')?.textContent).toBe('After');
+  });
+
+  it.each([
+    '<!-- <x-embed> -->',
+    '<!--><p title="<!--"></p><x-embed><div>A</x-embed>',
+    '<p title="<x-embed>"></p>',
+    '<style>/* <x-embed> */</style>',
+    "<x-embed title=it's>A</x-embed>",
+  ])('keeps what follows %s', (inner) => {
+    expect(render(`${inner}<h2>it's after</h2>`).textContent).toBe("it's after");
   });
 
   it('gives the same slide when it cleans a clean slide', () => {
@@ -122,6 +141,7 @@ describe('sanitizeSlideHtml', () => {
     );
 
     expect(sanitizeSlideHtml(once, 's1').html).toBe(once);
+    expect(clean('<pre>\n\nA</pre>')).toBe('<section id="s1"><pre>\n\nA</pre></section>');
     expect(once).toContain('&lt;p title=&quot;it&#39;s&quot;&gt;1 &amp;lt; 2 &amp;amp; 3');
   });
 
@@ -130,6 +150,7 @@ describe('sanitizeSlideHtml', () => {
     ['tags the parser repeats', `${'<b a>'.repeat(9)}<div>${'<b a><p>x'.repeat(4_000)}`],
     ['nested tags it does not know', '<video>'.repeat(4_000)],
     ['open embeds', '<x-embed '.repeat(22_000)],
+    ['stray end tags', `<svg>${'<g>'.repeat(4_900)}${'</z>'.repeat(46_000)}`],
   ])('answers quickly for a slide of %s', (_name, html) => {
     const started = performance.now();
 

@@ -1,3 +1,4 @@
+import { sanitizeInlineStyle } from './css-scope.js';
 import { decodeEntities, escapeAttr } from './html-entities.js';
 import { slideIconSvgMarkup } from './icons.js';
 import { ALLOWED_SHAPE_KINDS, type SlideShapeKind } from './sanitizer.js';
@@ -160,7 +161,7 @@ export function hydrateSlideHtmlString(sanitizedHtml: string, scopeId = 'slide')
       const mergedStyle = `${strippedStyle ? `${strippedStyle}; ` : ''}display:block; --shape-fill:${fill}`;
       const attrsWithoutStyle = attrs.replace(/(?:^|\s)style\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
 
-      return `<x-shape${attrsWithoutStyle} style="${escapeAttr(mergedStyle)}">${renderShapeSvg(kind)}</x-shape>`;
+      return `<x-shape${attrsWithoutStyle} style="${escapeAttr(sanitizeInlineStyle(mergedStyle))}">${renderShapeSvg(kind)}</x-shape>`;
     },
   );
 

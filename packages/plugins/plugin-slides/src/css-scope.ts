@@ -1,168 +1,71 @@
-import {
-  type CSSToken,
-  isTokenFunction,
-  isTokenString,
-  isTokenURL,
-  isTokenWhitespace,
-  tokenize,
-  TokenType,
-} from '@csstools/css-tokenizer';
+import type { Atrule, CssNode, ListItem, ParseOptions, Raw, Rule, Selector } from 'css-tree';
+import generate from 'css-tree/generator';
+import parse from 'css-tree/parser';
+import walk from 'css-tree/walker';
 
 import { SLIDE_LIMITS } from './schema.js';
 
-type Part = { type: TokenType; text: string; depth: number };
-
-type Statement = { prelude: Part[]; block?: Part[] };
-
 const LOCAL_URL = /^(?:#|\/_blob\/|\/api\/|data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml))/i;
 
-const OTHER_URL_FUNCTIONS = new Set(['image', 'image-set', '-webkit-image-set', 'src']);
+const URL_FUNCTIONS = new Set(['-webkit-image-set', 'image', 'image-set', 'src', 'url']);
 
-const CLOSERS = new Map<TokenType, { type: TokenType; text: string }>([
-  [TokenType.Function, { type: TokenType.CloseParen, text: ')' }],
-  [TokenType.OpenParen, { type: TokenType.CloseParen, text: ')' }],
-  [TokenType.OpenSquare, { type: TokenType.CloseSquare, text: ']' }],
-  [TokenType.OpenCurly, { type: TokenType.CloseCurly, text: '}' }],
-]);
+const MAX_MISTAKES = 1_000;
 
-const DROPPED_TOKENS = new Set<TokenType>([
-  TokenType.BadString,
-  TokenType.BadURL,
-  TokenType.CloseCurly,
-  TokenType.CloseParen,
-  TokenType.CloseSquare,
-  TokenType.Comment,
-]);
+const MAX_NESTING = 10;
 
-const KEPT_AT_RULES = new Set(['@keyframes', '@-webkit-keyframes', '@property']);
+class OverLimit extends Error {}
 
-const NESTING_AT_RULES = new Set(['@media', '@starting-style']);
+function isExternal(node: CssNode): boolean {
+  if (node.type === 'Url') return !LOCAL_URL.test(node.value);
 
-const SEPARATOR = { type: TokenType.Comment, text: '/**/' };
-
-const MAX_RULE_NESTING = 10;
-
-function isExternal(tokens: CSSToken[], at: number): boolean {
-  const token = tokens[at];
-
-  if (isTokenURL(token)) return !LOCAL_URL.test(token[4].value);
-  if (!isTokenFunction(token)) return false;
-
-  const name = token[4].value.toLowerCase();
-
-  if (name !== 'url') return OTHER_URL_FUNCTIONS.has(name);
-
-  const url = tokens.slice(at + 1, at + 3).find((next) => !isTokenWhitespace(next));
-
-  return !isTokenString(url) || !LOCAL_URL.test(url[4].value);
+  return (
+    node.type === 'Function' &&
+    (node.name.includes('\\') || URL_FUNCTIONS.has(node.name.toLowerCase()))
+  );
 }
 
-function readCss(css: string): Part[] {
-  const tokens = tokenize({ css: `${css}\n\n` });
-  const open: { type: TokenType; text: string }[] = [];
-  const parts: Part[] = [];
-  let externalDepth = Infinity;
+function isUnreadable(node: CssNode): boolean {
+  return node.type === 'Raw';
+}
 
-  tokens.forEach((token, at) => {
-    const [type, text] = token;
-    const closes = open.at(-1)?.type === type;
+function parseCss(css: string, context: ParseOptions['context']): CssNode {
+  let mistakes = 0;
 
-    if (closes) open.pop();
+  return parse(css, {
+    context,
+    parseCustomProperty: true,
+    onParseError() {
+      mistakes += 1;
 
-    const depth = open.length;
-    const closer = CLOSERS.get(type);
+      if (mistakes > MAX_MISTAKES) throw new OverLimit();
+    },
+  });
+}
 
-    if (closer) open.push(closer);
+function readNodes(css: string, context: ParseOptions['context']): CssNode[] {
+  const tree = parseCss(css, context);
 
-    if (depth > externalDepth || type === TokenType.EOF) return;
-
-    if (depth === externalDepth && closes) {
-      externalDepth = Infinity;
-    } else if (isExternal(tokens, at)) {
-      parts.push({ type: TokenType.Ident, text: 'none', depth });
-
-      if (closer) externalDepth = depth;
-    } else if (closes || !(DROPPED_TOKENS.has(type) || text === '\\')) {
-      parts.push({ type, text, depth });
-    } else {
-      parts.push({ ...SEPARATOR, depth });
-    }
+  walk(tree, (node, item) => {
+    if (isExternal(node)) item.data = { type: 'Identifier', name: 'none' };
   });
 
-  open.splice(externalDepth);
-
-  while (open.length > 0) {
-    const closer = open.pop()!;
-
-    parts.push({ ...closer, depth: open.length });
-  }
-
-  return trim(parts);
+  return 'children' in tree && tree.children ? tree.children.toArray() : [];
 }
 
-function isBlank({ type }: Part): boolean {
-  return type === TokenType.Whitespace || type === TokenType.Comment;
+function readDeclarations(css: string): CssNode[] {
+  return readNodes(css, 'declarationList').filter(
+    (node) => node.type === 'Declaration' && !walk.find(node, isUnreadable),
+  );
 }
 
-function trim(parts: Part[]): Part[] {
-  const kept = parts.map((part) => !isBlank(part));
-
-  return parts.slice(kept.indexOf(true), kept.lastIndexOf(true) + 1);
+function readNestedRules({ value }: Raw): CssNode[] {
+  return readNodes(value, 'stylesheet').flatMap((node) =>
+    node.type === 'Raw' ? readDeclarations(node.value) : [node],
+  );
 }
 
-function write(parts: Part[]): string {
-  return parts.map(({ text }) => text).join('');
-}
-
-function isCustomProperty(prelude: Part[]): boolean {
-  const [name, colon] = prelude.filter((part) => !isBlank(part));
-
-  return Boolean(name?.text.startsWith('--')) && colon?.type === TokenType.Colon;
-}
-
-function splitStatements(parts: Part[]): Statement[] {
-  const statements: Statement[] = [];
-  const depth = parts[0]?.depth;
-  let prelude: Part[] = [];
-  let blockStart = -1;
-
-  parts.forEach((part, at) => {
-    const here = part.depth === depth;
-
-    if (here && part.type === TokenType.OpenCurly && !isCustomProperty(prelude)) {
-      blockStart = at + 1;
-    } else if (here && part.type === TokenType.CloseCurly && blockStart !== -1) {
-      statements.push({ prelude: trim(prelude), block: parts.slice(blockStart, at) });
-      prelude = [];
-      blockStart = -1;
-    } else if (here && part.type === TokenType.Semicolon) {
-      statements.push({ prelude: trim(prelude) });
-      prelude = [];
-    } else if (blockStart === -1) {
-      prelude.push(part);
-    }
-  });
-
-  return [...statements, { prelude: trim(prelude) }].filter(({ prelude }) => prelude.length > 0);
-}
-
-function splitSelectors(prelude: Part[]): Part[][] {
-  const selectors: Part[][] = [[]];
-
-  for (const part of prelude) {
-    if (part.type === TokenType.Comma && part.depth === prelude[0].depth) selectors.push([]);
-    else selectors.at(-1)!.push(part);
-  }
-
-  return selectors.map(trim).filter((selector) => selector.length > 0);
-}
-
-function isCombinator({ type, text }: Part): boolean {
-  return type === TokenType.Whitespace || (type === TokenType.Delim && '>+~'.includes(text));
-}
-
-function scopeSelector(selector: Part[], scope: string): string {
-  const text = write(selector);
+function scopeSelector(selector: Selector, scope: string): string {
+  const text = generate(selector);
 
   if (/^[+~]/.test(text)) return '';
   if (/^(?::root|html|body)$/i.test(text)) return scope;
@@ -170,59 +73,110 @@ function scopeSelector(selector: Part[], scope: string): string {
   return /^section\b/i.test(text) ? `${scope} > ${text}` : `${scope} ${text}`;
 }
 
-function scopeNestedSelector(selector: Part[], scope: string): string {
-  const { depth } = selector[0];
-  const start =
-    selector.map((part) => part.depth === depth && isCombinator(part)).lastIndexOf(true) + 1;
+function scopeNestedSelector({ children }: Selector, scope: string): string {
+  let subject = null as ListItem<CssNode> | null;
 
-  if (start === selector.length) return '';
+  children.forEach((node, item) => {
+    if (node.type === 'Combinator') subject = item.next;
+    else subject ??= item;
+  });
 
-  const first = selector[start];
-  const at = first.type === TokenType.Ident || '&*'.includes(first.text) ? start + 1 : start;
+  if (!subject) return '';
 
-  return `${write(selector.slice(0, at))}:where(${scope}, ${scope} *)${write(selector.slice(at))}`;
+  const startsWithName = ['NestingSelector', 'TypeSelector'].includes(subject.data.type);
+  const inScope: Raw = { type: 'Raw', value: `:where(${scope}, ${scope} *)` };
+
+  const next = startsWithName ? subject.next : subject;
+
+  if (next) children.insertData(inScope, next);
+  else children.appendData(inScope);
+
+  return generate({ type: 'Selector', children });
 }
 
-function scopeStatement({ prelude, block }: Statement, scope: string, nested: boolean): string {
-  const text = write(prelude);
+function writeRule({ prelude, block }: Rule, scope: string, nesting: number): string {
+  if (prelude.type === 'Raw' || walk.find(prelude, isUnreadable)) return '';
 
-  if (prelude[0].type === TokenType.AtKeyword) {
-    const name = prelude[0].text.toLowerCase();
-
-    if (!block || /prefers-reduced-motion\s*:\s*reduce/i.test(text)) return '';
-    if (KEPT_AT_RULES.has(name)) return `${text} { ${write(block)} }`;
-
-    return NESTING_AT_RULES.has(name) ? `${text} { ${scopeRules(block, scope, nested)} }` : '';
-  }
-
-  if (!block) return nested ? `${text};` : '';
-
-  const selectors = splitSelectors(prelude)
-    .map((selector) => (nested ? scopeNestedSelector : scopeSelector)(selector, scope))
+  const scopeOne = nesting > 0 ? scopeNestedSelector : scopeSelector;
+  const selectors = prelude.children
+    .toArray()
+    .map((node) => (node.type === 'Selector' ? scopeOne(node, scope) : ''))
     .filter(Boolean);
 
   return selectors.length > 0
-    ? `${selectors.join(', ')} { ${scopeRules(block, scope, true)} }`
+    ? `${selectors.join(', ')} { ${writeNodes(block.children.toArray(), scope, nesting + 1)} }`
     : '';
 }
 
-function scopeRules(parts: Part[], scope: string, nested = false): string {
-  if (parts[0]?.depth > MAX_RULE_NESTING) return '';
+function writeKeyframe(node: CssNode, scope: string): string {
+  return node.type === 'Rule' && !walk.find(node.prelude, isUnreadable)
+    ? `${generate(node.prelude)} { ${writeNodes(node.block.children.toArray(), scope, 1)} }`
+    : '';
+}
 
-  return splitStatements(parts)
-    .map((statement) => scopeStatement(statement, scope, nested))
+function writeAtRule({ name, prelude, block }: Atrule, scope: string, nesting: number): string {
+  if (!block || (prelude && walk.find(prelude, isUnreadable))) return '';
+
+  const condition = prelude ? generate(prelude) : '';
+  const nodes = block.children.toArray();
+
+  switch (name.toLowerCase()) {
+    case 'keyframes':
+    case '-webkit-keyframes':
+      return `@${name} ${condition} { ${nodes.map((node) => writeKeyframe(node, scope)).join(' ')} }`;
+    case 'media':
+    case 'starting-style':
+      return /prefers-reduced-motion:\s*reduce/i.test(condition)
+        ? ''
+        : `@${name} ${condition} { ${writeNodes(nodes, scope, nesting)} }`;
+    default:
+      return '';
+  }
+}
+
+function writeNode(node: CssNode, scope: string, nesting: number): string {
+  switch (node.type) {
+    case 'Atrule':
+      return writeAtRule(node, scope, nesting);
+    case 'Declaration':
+      return walk.find(node, isUnreadable) ? '' : `${generate(node)};`;
+    case 'Raw':
+      return nesting > 0 && nesting <= MAX_NESTING
+        ? writeNodes(readNestedRules(node), scope, nesting)
+        : '';
+    case 'Rule':
+      return writeRule(node, scope, nesting);
+    default:
+      return '';
+  }
+}
+
+function writeNodes(nodes: CssNode[], scope: string, nesting: number): string {
+  return nodes
+    .map((node) => writeNode(node, scope, nesting))
     .filter(Boolean)
-    .join('\n');
+    .join(nesting > 0 ? ' ' : '\n');
+}
+
+function scopeRules(css: string, scope: string): string {
+  try {
+    return writeNodes(readNodes(css, 'stylesheet'), scope, 0);
+  } catch (error) {
+    if (error instanceof OverLimit || error instanceof RangeError) return '';
+
+    throw error;
+  }
 }
 
 /**
  * Cleans deck CSS and scopes it to a slide container, so its rules reach nothing around the slide.
  *
- * - The CSS is read token by token and written again with matching brackets, so a rule can't close
- *   its block early. Dropped tokens leave an empty comment, which keeps their neighbors apart.
+ * - The CSS is parsed and written again from the rules and declarations the parser understood. CSS
+ *   that is nested or broken past a limit is left out.
  * - Nested selectors are limited to elements inside the scope. A prefix can't do that, because `&`
  *   may stand anywhere, as in `:is(&, body) .menu`.
- * - `</` comes out as `<\/`, which CSS reads the same way, so the result can't close its `<style>`.
+ * - `</style` comes out as `<\/style`, which CSS reads the same way, so the result can't close its
+ *   `<style>`.
  * - It starts with neutral typography and block containers, so app classes such as Payload's `.card`
  *   can't impose a layout on the deck.
  */
@@ -231,10 +185,32 @@ export function scopeDeckCss(rawCss: string | undefined, scope: string): string 
 
   return `${scope} { font: 16px/normal system-ui, sans-serif; letter-spacing: normal; white-space: normal; text-align: left; }
 ${scope} :where(div[class], header[class], footer[class], section[class]) { all: revert; box-sizing: border-box; display: block; }
-${scopeRules(readCss(css), scope)}`.replace(/<\//g, '<\\/');
+${scopeRules(css, scope)}`.replace(/<\/(?=style)/gi, '<\\/');
 }
 
-/** Removes whatever would load from outside the app from an inline `style` attribute value. */
+/**
+ * Removes whatever would load from outside the app from an inline `style` attribute value. A style
+ * with nothing to remove stays as it was written.
+ */
 export function sanitizeInlineStyle(style: string): string {
-  return write(readCss(style));
+  try {
+    const tree = parseCss(style, 'declarationList');
+
+    return walk.find(tree, (node) => isUnreadable(node) || isExternal(node))
+      ? readDeclarations(style)
+          .map((node) => generate(node))
+          .join(';')
+      : style.trim();
+  } catch (error) {
+    if (error instanceof OverLimit || error instanceof RangeError) return '';
+
+    throw error;
+  }
+}
+
+/** Whether an SVG attribute value could load a file. A reference such as `url(#shade)` can't. */
+export function loadsFile(value: string): boolean {
+  return /\\|(?:image|image-set|src|url)\s*\(/i.test(
+    value.replace(/url\(\s*(["']?)#[\w-]+\1\s*\)/gi, ''),
+  );
 }

@@ -1,4 +1,10 @@
-import { defaultTreeAdapter, type DefaultTreeAdapterTypes, parseFragment } from 'parse5';
+import {
+  type DefaultTreeAdapterMap,
+  type DefaultTreeAdapterTypes,
+  Parser,
+  type Token,
+  TokenizerMode,
+} from 'parse5';
 
 export type SlideElement = DefaultTreeAdapterTypes.Element;
 
@@ -12,24 +18,28 @@ const MAX_DEPTH = 100;
 
 export const PARSE_LIMIT_REASON = `Slide has over ${MAX_TAGS} tags, or nests them over ${MAX_DEPTH} levels deep.`;
 
-const COMMENT_OR_EMBED =
-  /<!--[\s\S]*?(?:-->|$)|(<x-embed\b(?:"[^"]*"|'[^']*'|[^>])*(?:>|$))([\s\S]*?)(?=<\/x-embed\s*>|$)/gi;
+class OverLimit extends Error {}
 
-class TooManyTags extends Error {}
+class SlideParser extends Parser<DefaultTreeAdapterMap> {
+  private tags = 0;
 
-function createTreeAdapter(): typeof defaultTreeAdapter {
-  let tags = 0;
+  override onItemPush(...item: Parameters<Parser<DefaultTreeAdapterMap>['onItemPush']>): void {
+    super.onItemPush(...item);
+    this.tags += 1;
 
-  return {
-    ...defaultTreeAdapter,
-    createElement(...args) {
-      tags += 1;
+    if (this.tags > MAX_TAGS || this.openElements.stackTop > MAX_DEPTH) throw new OverLimit();
+  }
 
-      if (tags > MAX_TAGS) throw new TooManyTags();
+  override onStartTag(token: Token.TagToken): void {
+    super.onStartTag(token);
 
-      return defaultTreeAdapter.createElement(...args);
-    },
-  };
+    const { current } = this.openElements;
+
+    if (!current || !('tagName' in current) || current.tagName !== 'x-embed') return;
+
+    if (token.selfClosing) this.openElements.pop();
+    else this.tokenizer.state = TokenizerMode.RAWTEXT;
+  }
 }
 
 function isTooDeep(slide: SlideParent): boolean {
@@ -46,22 +56,21 @@ function isTooDeep(slide: SlideParent): boolean {
 
 /**
  * Parses a slide, or returns `undefined` when it is past a parsing limit. What an `<x-embed>` holds
- * is a document of its own, so spaces take its place and source positions stay right.
+ * is a document of its own, so it is kept as text.
  */
 export function parseSlide(html: string): SlideParent | undefined {
-  const source = html.replace(COMMENT_OR_EMBED, (match, embed?: string, content = '') =>
-    embed ? embed + ' '.repeat(content.length) : match,
-  );
+  const parser = SlideParser.getFragmentParser<DefaultTreeAdapterMap>(null, {
+    sourceCodeLocationInfo: true,
+  });
 
   try {
-    const slide = parseFragment(source, {
-      sourceCodeLocationInfo: true,
-      treeAdapter: createTreeAdapter(),
-    });
+    parser.tokenizer.write(html, true);
+
+    const slide = parser.getFragment();
 
     return isTooDeep(slide) ? undefined : slide;
   } catch (error) {
-    if (error instanceof TooManyTags) return undefined;
+    if (error instanceof OverLimit) return undefined;
 
     throw error;
   }

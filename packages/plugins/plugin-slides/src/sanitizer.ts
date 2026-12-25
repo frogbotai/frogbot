@@ -1,9 +1,9 @@
 import { type DefaultTreeAdapterTypes, html as parse5Html } from 'parse5';
 
-import { sanitizeInlineStyle } from './css-scope.js';
+import { loadsFile, sanitizeInlineStyle } from './css-scope.js';
 import { escapeAttr, escapeText } from './html-entities.js';
 import { resolveSlideIconName } from './icons.js';
-import { PARSE_LIMIT_REASON, parseSlide } from './parse-slide.js';
+import { PARSE_LIMIT_REASON, parseSlide, readText } from './parse-slide.js';
 import { SLIDE_LIMITS } from './schema.js';
 
 export const ALLOWED_SHAPE_KINDS = [
@@ -219,7 +219,6 @@ export function isSafeImageSrc(src: string): boolean {
 type Element = DefaultTreeAdapterTypes.Element;
 
 type Walk = {
-  source: string;
   diagnostics: SlideDiagnostic[];
   elements: number;
   embeds: number;
@@ -297,6 +296,7 @@ function cleanAttribute(
     return style ? ` style="${escapeAttr(style)}"` : '';
   }
 
+  if (isSvg(element) && loadsFile(value)) return '';
   if (localName === 'attributeName' && /^\s*(?:on|(?:xlink:)?href)/i.test(value)) return '';
 
   return isAllowedAttribute(element, name) ? ` ${name}="${escapeAttr(value)}"` : '';
@@ -315,8 +315,7 @@ function cleanChildren(
 }
 
 function cleanEmbed(element: Element, walk: Walk): string {
-  const { startTag, endTag, endOffset } = element.sourceCodeLocation!;
-  const inner = walk.source.slice(startTag!.endOffset, endTag?.startOffset ?? endOffset);
+  const inner = readText(element);
   const document = inner.trim() ? inner : (getAttribute(element, 'data-embed-srcdoc') ?? '');
 
   if (walk.embeds >= SLIDE_LIMITS.maxEmbedsPerSlide) {
@@ -410,6 +409,8 @@ function cleanElement(element: Element, walk: Walk, outerDivs: number): string {
 
   const children = cleanChildren(element, walk, divs);
 
+  if (tag === 'pre' && children.startsWith('\n')) return `${open}\n${children}</${name}>`;
+
   return Object.hasOwn(TAG_ATTRIBUTES, tag)
     ? `${open}</${name}>${children}`
     : `${open}${children}</${name}>`;
@@ -462,7 +463,6 @@ export function sanitizeSlideHtml(rawHtml: string, slideId = 'slide'): Sanitized
   if (!slide) return holdSlide(PARSE_LIMIT_REASON);
 
   const walk: Walk = {
-    source: rawHtml,
     diagnostics: [],
     elements: 0,
     embeds: 0,
