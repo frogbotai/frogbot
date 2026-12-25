@@ -161,7 +161,7 @@ importers:
         specifier: ^3.1.0
         version: 3.1.0(ai@7.0.181(zod@4.4.3))(zod@4.4.3)
       '@playwright/test':
-        specifier: ^1.63.0
+        specifier: 1.63.0
         version: 1.63.0
       '@stylistic/eslint-plugin':
         specifier: 5.10.0
