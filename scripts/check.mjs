@@ -12,7 +12,8 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { generateEnv, readJSON, ROOT } from './lib/workspace.mjs';
+import { changedFiles } from './lib/git.mjs';
+import { generateEnv, PLAIN_ENV, readJSON, ROOT } from './lib/workspace.mjs';
 
 export const MAX_LINES = 40;
 
@@ -41,8 +42,6 @@ const FULL_ONLY = '// check: full-only';
 const HEAVY = '// check: heavy';
 
 const MARKER_LINES = 5;
-
-const ENV = { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' };
 
 const USAGE = 'usage: pnpm check [--full] | pnpm check <name> [args]';
 
@@ -273,7 +272,7 @@ function sh(log, command, args) {
   const result = spawnSync(command, args, {
     cwd: ROOT,
     encoding: 'utf8',
-    env: ENV,
+    env: PLAIN_ENV,
     maxBuffer: 64 * 1024 * 1024,
   });
 
@@ -284,7 +283,7 @@ function sh(log, command, args) {
   return { code: result.status, stdout: result.stdout ?? '' };
 }
 
-function run(log, command, args, { cwd = ROOT, env = ENV } = {}) {
+function run(log, command, args, { cwd = ROOT, env = PLAIN_ENV } = {}) {
   const started = performance.now();
 
   return new Promise((resolve) => {
@@ -341,14 +340,12 @@ function bin(tool) {
   return path.join(ROOT, 'node_modules', '.bin', tool);
 }
 
+function cacheArgs(file) {
+  return ['--cache', '--cache-strategy', 'content', '--cache-location', path.join(TMP, file)];
+}
+
 async function prettier(log) {
-  const result = await run(log, bin('prettier'), [
-    '--check',
-    '--cache',
-    '--cache-location',
-    path.join(TMP, '.prettiercache'),
-    '.',
-  ]);
+  const result = await run(log, bin('prettier'), ['--check', ...cacheArgs('.prettiercache'), '.']);
 
   const found = prettierLines(result.output);
 
@@ -365,9 +362,9 @@ async function eslint(log) {
     '--max-warnings=0',
     '--format',
     'json',
-    '--cache',
-    '--cache-location',
-    path.join(TMP, '.eslintcache'),
+    '--concurrency',
+    'auto',
+    ...cacheArgs('.eslintcache'),
   ]);
 
   return eslintResult(result);
@@ -390,15 +387,6 @@ export function eslintResult(result) {
   };
 }
 
-function changedFiles(log) {
-  const base = sh(log, 'git', ['merge-base', 'main', 'HEAD']);
-  const ref = base.code === 0 ? base.stdout.trim() : 'HEAD';
-  const diff = sh(log, 'git', ['diff', '--name-only', ref]);
-  const untracked = sh(log, 'git', ['ls-files', '--others', '--exclude-standard']);
-
-  return [...lines(diff.stdout), ...lines(untracked.stdout)];
-}
-
 export function workspacePackages(log) {
   const listed = sh(log, 'pnpm', ['ls', '-r', '--depth', '-1', '--json']);
 
@@ -410,8 +398,14 @@ export function workspacePackages(log) {
       dir: path.relative(ROOT, dir).split(path.sep).join('/'),
       typecheck: Boolean(scripts?.typecheck),
       buildable: Boolean(scripts?.build?.includes('scripts/build-package.mjs')),
+      sameAsBuild: scripts?.typecheck === 'tsc --noEmit',
     };
   });
+}
+
+/** The packages to type-check after a build, which already compiled every package's own sources. */
+export function leftToTypecheck(packages) {
+  return packages.filter(({ buildable, sameAsBuild }) => !(buildable && sameAsBuild));
 }
 
 function mtime(file) {
@@ -467,7 +461,10 @@ async function build(log, { packages, changed }) {
 export async function buildStale(log) {
   const packages = workspacePackages(log);
 
-  return build(log, { packages, changed: changedPackages({ files: changedFiles(log), packages }) });
+  return build(log, {
+    packages,
+    changed: changedPackages({ files: changedFiles(ROOT), packages }),
+  });
 }
 
 export async function importMaps(log) {
@@ -506,12 +503,13 @@ export async function importMaps(log) {
   return { ok: true, groups: [] };
 }
 
-async function typecheckChanged(log, packages) {
+async function typecheckChanged(log, changed) {
+  const packages = leftToTypecheck(changed);
   const names = packages.map(({ name }) => name);
 
   const summary =
     names.length === 0
-      ? 'typecheck none'
+      ? `typecheck ${changed.length === 0 ? 'none' : 'by the build'}`
       : names.length > LISTED_PACKAGES
         ? `typecheck ${names.length} packages`
         : `typecheck ${names.join(', ')}`;
@@ -571,35 +569,30 @@ export async function runChecks({ checks, heavy, run }) {
 
 async function runAll(log, { checks, full }) {
   const packages = workspacePackages(log);
-  const changed = changedPackages({ files: changedFiles(log), packages });
-  const [built, ...stages] = await Promise.all([
-    build(log, { packages, changed }),
-    prettier(log),
-    eslint(log),
-  ]);
+  const changed = changedPackages({ files: changedFiles(ROOT), packages });
+  const afterBuild = async () => {
+    const built = await build(log, { packages, changed });
 
-  const generated = built.ok ? await importMaps(log) : built;
+    if (!built.ok) return [built];
 
-  if (!generated.ok) {
-    return {
-      ok: false,
-      groups: [...stages, generated].flatMap(({ groups }) => groups),
-      summary: [],
-    };
-  }
+    const types = full ? await typecheckAll(log) : await typecheckChanged(log, changed);
 
-  stages.push(full ? await typecheckAll(log) : await typecheckChanged(log, changed));
+    const results = await runChecks({
+      checks,
+      heavy: heavyChecks(),
+      run: (name) => check(log, { name, args: [] }),
+    });
 
-  const results = await runChecks({
-    checks,
-    heavy: heavyChecks(),
-    run: (name) => check(log, { name, args: [] }),
-  });
+    return [types, ...results, { ok: true, groups: [], summary: `${checks.length} checks` }];
+  };
+
+  const [format, lint, results] = await Promise.all([prettier(log), eslint(log), afterBuild()]);
+  const stages = [format, lint, ...results];
 
   return {
-    ok: [...stages, ...results].every(({ ok }) => ok),
-    groups: [...stages, ...results].flatMap(({ groups }) => groups),
-    summary: [...stages.map(({ summary }) => summary), `${checks.length} checks`],
+    ok: stages.every(({ ok }) => ok),
+    groups: stages.flatMap(({ groups }) => groups),
+    summary: stages.map(({ summary }) => summary),
   };
 }
 

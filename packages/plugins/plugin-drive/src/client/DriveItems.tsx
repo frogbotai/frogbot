@@ -8,9 +8,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  formatBytes,
 } from '@frogbotai/ui';
 import { MoreHorizontalIcon, StarIcon } from '@frogbotai/ui/icons';
+import { formatBytes } from '@frogbotai/ui/shared';
 import {
   type DragEvent,
   Fragment,

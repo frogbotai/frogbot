@@ -113,7 +113,7 @@ describe('check ticket-docs', () => {
 
   it('checks only the named tickets', () => {
     const result = check(
-      { '_process/found.md': '- F-1 broken row\n' },
+      { '_process/decisions.md': `${fixture('_process/decisions.md')}- DR-3 broken row\n` },
       { argv: ['.idea/_process/tickets/ticket900_good/'], copy: ['ticket901_broken'] },
     );
 
@@ -646,22 +646,7 @@ describe('check ticket-docs', () => {
     });
   });
 
-  describe('issue.md and the PLAN table', () => {
-    it('rejects an issue.md whose title, section and depends differ from PLAN', () => {
-      const lines = problems({
-        [`${GOOD}/issue.md`]: fixture(`${GOOD}/issue.md`)
-          .replace('Good ticket', 'Great ticket')
-          .replace('PLAN.md P1', 'PLAN.md P3')
-          .replace('Depends on: none', 'Depends on: 899'),
-      });
-
-      expect(lines).toEqual([
-        `.idea/${GOOD}/issue.md:1 title "Great ticket" is "Good ticket" in audits/process/PLAN.md:7`,
-        `.idea/${GOOD}/issue.md:3 Plan: P3, but audits/process/PLAN.md:7 says P1`,
-        `.idea/${GOOD}/issue.md:3 Depends on: 899, but audits/process/PLAN.md:7 says none`,
-      ]);
-    });
-
+  describe('issue.md', () => {
     it('accepts a Repo: field naming a known repo and rejects any other', () => {
       const issue = (repo: string) => ({
         [`${GOOD}/issue.md`]: fixture(`${GOOD}/issue.md`).replace(
@@ -685,18 +670,6 @@ describe('check ticket-docs', () => {
       ]);
     });
 
-    it('rejects a folder for a cut ticket and a live ticket with no folder', () => {
-      const lines = problems({
-        '_process/tickets/ticket902_idea/issue.md': '# Ticket 902 — cut\n',
-        'audits/process/PLAN.md': `${fixture('audits/process/PLAN.md')}| 903 | Later | P2 | 900 | 2 |\n`,
-      });
-
-      expect(lines).toEqual([
-        '.idea/audits/process/PLAN.md:8 ticket 902 is cut or merged but has a folder: _process/tickets/ticket902_idea',
-        '.idea/audits/process/PLAN.md:9 ticket 903 has no folder in _process/tickets/',
-      ]);
-    });
-
     it('names both folders that share an issue key', () => {
       const lines = problems({
         '_process/tickets/frogbot-300_one/step1_research.md': 'Issue: x\n',
@@ -715,29 +688,17 @@ describe('check ticket-docs', () => {
 
       expect(result.lines.join('\n')).not.toContain('frogbot-301_new/issue.md');
     });
-
-    it('counts an archived folder as present and does not check it', () => {
-      const result = check({
-        '_process/archive/tickets/ticket903_later/issue.md': '# Ticket 903 — no header\n',
-        '_process/archive/tickets/ticket903_later/step3_plan.md': '# Plan\n',
-        'audits/process/PLAN.md': `${fixture('audits/process/PLAN.md')}| 903 | Later | P2 | 900 | 2 |\n`,
-      });
-
-      expect(result).toEqual({ code: 0, lines: ['ticket-docs: OK · 1 ticket'] });
-    });
   });
 
-  describe('decisions.md and found.md', () => {
+  describe('decisions.md', () => {
     it('rejects malformed and duplicate rows', () => {
       const lines = problems({
         '_process/decisions.md': `${fixture('_process/decisions.md')}- DR-003 keep it simple, Prefer the smallest change.\n${ROW_2}\n`,
-        '_process/found.md': `${fixture('_process/found.md')}- F-002 cleanup · repo · Untracked folders. [source](x.md)\n`,
       });
 
       expect(lines).toEqual([
         '.idea/_process/decisions.md:10 row is not `- DR-nnn "quote" → rule. [source](link)` (or `(summary)` for the quote)',
         '.idea/_process/decisions.md:11 DR-002 is also on line 9',
-        '.idea/_process/found.md:4 row is not `- F-nnn <bug|pre-existing failure|test gap|docs|idea> · area · description. [source](link)`',
       ]);
     });
 

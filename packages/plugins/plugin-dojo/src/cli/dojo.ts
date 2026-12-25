@@ -2,7 +2,7 @@ import { createParser } from 'eventsource-parser';
 import type { DeployEnv } from 'frogbot';
 
 import { deviceLogin, readToken, removeToken } from './auth.js';
-import { dojoStop, needsSignIn, reachDojo, ShareError } from './error.js';
+import { DojoStop, dojoStop, needsSignIn, reachDojo } from './error.js';
 import type { DojoIO } from './io.js';
 import { canWait, dojoProgram } from './io.js';
 
@@ -47,7 +47,7 @@ export function createDojo(io: DojoIO): DojoClient {
 
   const login = async () => {
     if (envToken) {
-      throw new ShareError(
+      throw new DojoStop(
         `Dojo didn't accept FROGBOT_DOJO_TOKEN at ${url}; it may be revoked. Set a working key, or unset it and run ${dojoProgram(io.program)} login.`,
         needsSignIn,
         { needs: 'sign-in' },
@@ -55,7 +55,7 @@ export function createDojo(io: DojoIO): DojoClient {
     }
 
     if (!canWait(io) && inCI(io.env)) {
-      throw new ShareError(
+      throw new DojoStop(
         `No Dojo sign-in here, and nobody in CI can open a sign-in link. Set FROGBOT_DOJO_TOKEN to a Dojo API key from "${dojoProgram(io.program)} keys create", stored as a CI secret.`,
         needsSignIn,
         { needs: 'sign-in' },
@@ -100,7 +100,7 @@ export function createDojo(io: DojoIO): DojoClient {
     const signedIn = await me();
 
     if (!signedIn) {
-      throw new ShareError("Dojo didn't accept the new sign-in. Run the command again.");
+      throw new DojoStop("Dojo didn't accept the new sign-in. Run the command again.");
     }
 
     return signedIn;
@@ -169,7 +169,7 @@ export function segment(value: string | number): string {
   const text = String(value);
 
   if (text === '' || text === '.' || text === '..') {
-    throw new ShareError(`"${text}" can't name anything on Dojo.`, 2);
+    throw new DojoStop(`"${text}" can't name anything on Dojo.`, 2);
   }
 
   return encodeURIComponent(text);
@@ -241,7 +241,7 @@ export async function followBuild({
     tries = lastId === resumedFrom ? tries + 1 : 0;
 
     if (tries >= reconnects) {
-      throw new ShareError(
+      throw new DojoStop(
         `Lost the build log. The build may still finish; follow it with ${dojoProgram(program)} deployments logs ${deploymentId} --follow.`,
         1,
         { code: 'BUILD_LOG_LOST', deploymentId },
