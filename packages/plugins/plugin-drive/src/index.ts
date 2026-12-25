@@ -91,7 +91,16 @@ function foldersCollection(slug: string): CollectionConfig {
   };
 }
 
-const drive = definePlugin<DrivePluginOptions | undefined>({
+/**
+ * Drive for the app's files: adopts the `file: true` collection (or adds `files`) and its folders,
+ * and adds owners, sharing with viewers, editors and everyone signed in that flows down from
+ * folders, file versions, a sha256 per upload and extracted text for search. Its rules are ANDed
+ * with the collections' own `access`. It adds a Drive page to the admin, Save to Drive and `@`
+ * Drive files to the admin chat, the `drive_search`, `drive_read` and `drive_save` tools, a daily
+ * job that empties the trash of items trashed over 30 days ago, and a job on its first start that
+ * gives items saved before Drive an owner and a name.
+ */
+export const drivePlugin = definePlugin<DrivePluginOptions | undefined>({
   slug: 'plugin-drive',
   order: 300,
   plugin: ({ config, options = {} }) => {
@@ -257,14 +266,3 @@ const drive = definePlugin<DrivePluginOptions | undefined>({
     return withDriveArtifacts(nextConfig, runtime);
   },
 });
-
-/**
- * Drive for the app's files: adopts the `file: true` collection (or adds `files`) and its folders,
- * and adds owners, sharing with viewers, editors and everyone signed in that flows down from
- * folders, file versions, a sha256 per upload and extracted text for search. Its rules are ANDed
- * with the collections' own `access`. It adds a Drive page to the admin, Save to Drive and `@`
- * Drive files to the admin chat, the `drive_search`, `drive_read` and `drive_save` tools, a daily
- * job that empties the trash of items trashed over 30 days ago, and a job on its first start that
- * gives items saved before Drive an owner and a name.
- */
-export const drivePlugin = drive;
