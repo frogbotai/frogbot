@@ -175,6 +175,10 @@ describe('providerOptionsNamespace', () => {
   it('maps anthropic-aws to the SDK anthropic namespace', () => {
     expect(providerOptionsNamespace('anthropic-aws')).toBe('anthropic');
   });
+
+  it('maps black-forest-labs to the SDK blackForestLabs namespace', () => {
+    expect(providerOptionsNamespace('black-forest-labs')).toBe('blackForestLabs');
+  });
 });
 
 describe('CACHE_FIELD_REJECTING_PROVIDERS', () => {

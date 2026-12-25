@@ -77,6 +77,7 @@ export function calculateReasoningBudgetFromEffort(
 
 const PROVIDER_OPTIONS_NAMESPACE: Record<string, string> = {
   'anthropic-aws': 'anthropic',
+  'black-forest-labs': 'blackForestLabs',
 };
 
 /** Resolve the SDK providerOptions namespace for a registry provider key. */
