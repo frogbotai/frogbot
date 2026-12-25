@@ -1,3 +1,5 @@
+import type { LanguageModelUsage } from 'ai';
+
 import type {
   AnthropicResponse,
   AnthropicResponseBlock,
@@ -5,25 +7,12 @@ import type {
   AnthropicUsage,
 } from './types.js';
 
-export type CacheCreationBreakdown = {
-  ephemeral5mInputTokens?: number;
-  ephemeral1hInputTokens?: number;
-};
-
 export type ToAnthropicResponseArgs = {
   text: string;
   finishReason: string;
   rawFinishReason?: string;
   stopSequence?: string | null;
-  usage: {
-    inputTokens: number;
-    outputTokens: number;
-    cacheCreationInputTokens?: number;
-    cacheReadInputTokens?: number;
-    serviceTier?: string;
-    thinkingTokens?: number;
-    cacheCreation?: CacheCreationBreakdown;
-  };
+  usage: AnthropicUsage;
   response: { id?: string; modelId?: string; timestamp?: Date };
   toolCalls?: Array<{ toolCallId: string; toolName: string; args: unknown }>;
   reasoning?: Array<{ text: string; signature?: string; redactedData?: string }>;
@@ -82,66 +71,56 @@ export function toAnthropicResponse(args: ToAnthropicResponseArgs): AnthropicRes
     model: response.modelId ?? model,
     stop_reason: mapStopReason(finishReason, rawFinishReason),
     stop_sequence: stopSequence ?? null,
-    usage: {
-      input_tokens: usage.inputTokens,
-      output_tokens: usage.outputTokens,
-      ...(usage.cacheCreationInputTokens !== undefined
-        ? { cache_creation_input_tokens: usage.cacheCreationInputTokens }
-        : {}),
-      ...(usage.cacheReadInputTokens !== undefined
-        ? { cache_read_input_tokens: usage.cacheReadInputTokens }
-        : {}),
-      ...(usage.serviceTier !== undefined ? { service_tier: usage.serviceTier } : {}),
-      ...usageDetailFields(usage),
-    },
+    usage,
   };
 }
 
-export function usageDetailFields(args: {
-  thinkingTokens?: number;
-  cacheCreation?: CacheCreationBreakdown;
-}): Pick<AnthropicUsage, 'output_tokens_details' | 'cache_creation'> {
+/**
+ * `raw` is Anthropic's own usage object, which holds the counts the AI SDK leaves out. Each caller
+ * passes its own, because the AI SDK drops it when it adds up several steps.
+ */
+export function toAnthropicUsage(
+  usage: LanguageModelUsage,
+  raw: Record<string, unknown> | undefined,
+): AnthropicUsage {
+  const cacheWriteTokens = usage.inputTokenDetails?.cacheWriteTokens;
+  const cacheReadTokens = usage.inputTokenDetails?.cacheReadTokens;
+  const thinkingTokens = rawThinkingTokens(raw) ?? usage.outputTokenDetails?.reasoningTokens;
+  const cacheCreation = rawCacheCreation(raw);
+
   return {
-    ...(args.thinkingTokens !== undefined
-      ? { output_tokens_details: { thinking_tokens: args.thinkingTokens } }
-      : {}),
-    ...(args.cacheCreation !== undefined
-      ? {
-          cache_creation: {
-            ephemeral_5m_input_tokens: args.cacheCreation.ephemeral5mInputTokens ?? 0,
-            ephemeral_1h_input_tokens: args.cacheCreation.ephemeral1hInputTokens ?? 0,
-          },
-        }
-      : {}),
+    input_tokens: usage.inputTokens ?? 0,
+    output_tokens: usage.outputTokens ?? 0,
+    ...(cacheWriteTokens !== undefined && { cache_creation_input_tokens: cacheWriteTokens }),
+    ...(cacheReadTokens !== undefined && { cache_read_input_tokens: cacheReadTokens }),
+    ...(typeof raw?.service_tier === 'string' && { service_tier: raw.service_tier }),
+    ...(thinkingTokens !== undefined && {
+      output_tokens_details: { thinking_tokens: thinkingTokens },
+    }),
+    ...(cacheCreation && { cache_creation: cacheCreation }),
   };
 }
 
-export function extractThinkingTokens(
-  rawUsage: Record<string, unknown> | undefined,
-): number | undefined {
-  const details = rawUsage?.output_tokens_details as Record<string, unknown> | undefined;
+function rawThinkingTokens(raw: Record<string, unknown> | undefined): number | undefined {
+  const details = raw?.output_tokens_details as Record<string, unknown> | undefined;
   const thinking = details?.thinking_tokens;
 
   return typeof thinking === 'number' ? thinking : undefined;
 }
 
-export function extractCacheCreation(
-  rawUsage: Record<string, unknown> | undefined,
-): CacheCreationBreakdown | undefined {
-  const breakdown = rawUsage?.cache_creation as Record<string, unknown> | undefined;
-  const ephemeral5m =
-    typeof breakdown?.ephemeral_5m_input_tokens === 'number'
-      ? breakdown.ephemeral_5m_input_tokens
-      : undefined;
+function rawCacheCreation(
+  raw: Record<string, unknown> | undefined,
+): AnthropicUsage['cache_creation'] {
+  const breakdown = raw?.cache_creation as Record<string, unknown> | undefined;
+  const fiveMinutes = breakdown?.ephemeral_5m_input_tokens;
+  const oneHour = breakdown?.ephemeral_1h_input_tokens;
 
-  const ephemeral1h =
-    typeof breakdown?.ephemeral_1h_input_tokens === 'number'
-      ? breakdown.ephemeral_1h_input_tokens
-      : undefined;
+  if (typeof fiveMinutes !== 'number' && typeof oneHour !== 'number') return undefined;
 
-  if (ephemeral5m === undefined && ephemeral1h === undefined) return undefined;
-
-  return { ephemeral5mInputTokens: ephemeral5m, ephemeral1hInputTokens: ephemeral1h };
+  return {
+    ephemeral_5m_input_tokens: typeof fiveMinutes === 'number' ? fiveMinutes : 0,
+    ephemeral_1h_input_tokens: typeof oneHour === 'number' ? oneHour : 0,
+  };
 }
 
 function safeParseJson(s: string): unknown {

@@ -14,11 +14,6 @@
       "count": 1
     }
   },
-  "packages/gateway/src/routes/messages/handler.ts": {
-    "max-lines": {
-      "count": 1
-    }
-  },
   "packages/pieces/piece-xero/src/actions.ts": {
     "max-lines": {
       "count": 1
