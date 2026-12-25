@@ -1,5 +1,7 @@
 'use client';
 
+import './ThemeTab.css';
+
 import { useMemo } from 'react';
 
 import type { SlidesDeck } from '../schema.js';

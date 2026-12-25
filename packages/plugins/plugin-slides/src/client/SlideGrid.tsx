@@ -1,5 +1,7 @@
 'use client';
 
+import './SlideGrid.css';
+
 import {
   DropdownMenu,
   DropdownMenuContent,

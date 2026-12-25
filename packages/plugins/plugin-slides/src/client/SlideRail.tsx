@@ -1,5 +1,7 @@
 'use client';
 
+import './SlideRail.css';
+
 import { CopyIcon, DeleteIcon } from '@frogbotai/ui/icons';
 import { type DragEvent, useEffect, useRef } from 'react';
 

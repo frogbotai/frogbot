@@ -1,5 +1,7 @@
 'use client';
 
+import './SlideCanvas.css';
+
 import {
   type MouseEvent as ReactMouseEvent,
   useCallback,

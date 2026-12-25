@@ -1,5 +1,7 @@
 'use client';
 
+import './InsertToolbar.css';
+
 import { Popover, PopoverContent, PopoverTrigger, Tooltip } from '@frogbotai/ui';
 import {
   ChevronDownIcon,

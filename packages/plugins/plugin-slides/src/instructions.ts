@@ -1,7 +1,7 @@
 import type { SkillConfig, SkillResource } from 'frogbot';
 
 import { SLIDE_ICON_NAMES } from './icons.js';
-import { SLIDE_LIMITS } from './schema.js';
+import { SLIDE_LIMITS } from './limits.js';
 
 /**
  * Concise always-on instructions attached to `slidesArtifact.instructions`.

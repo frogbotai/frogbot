@@ -1,5 +1,7 @@
 'use client';
 
+import './SelectionOverlay.css';
+
 import type { MouseEvent as ReactMouseEvent } from 'react';
 
 import type { CanvasRect, SnapGuide } from './canvas-geometry.js';

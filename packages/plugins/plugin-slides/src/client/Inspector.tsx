@@ -1,5 +1,7 @@
 'use client';
 
+import './Inspector.css';
+
 import { patchElementStyles } from '../html-patch.js';
 import { SLIDE_LAYOUTS, type SlideLayoutId } from '../layouts.js';
 import {

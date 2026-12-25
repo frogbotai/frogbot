@@ -1,6 +1,6 @@
 'use client';
 
-import './slides.css';
+import './SlidesArtifact.css';
 
 import { useSidePanel, useSidePanelLayer } from '@frogbotai/ui';
 import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';

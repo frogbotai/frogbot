@@ -1,5 +1,7 @@
 'use client';
 
+import './FindReplaceBar.css';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { sanitizeSlideHtml } from '../sanitizer.js';

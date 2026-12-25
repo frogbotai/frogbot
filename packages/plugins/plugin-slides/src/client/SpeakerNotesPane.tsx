@@ -1,5 +1,7 @@
 'use client';
 
+import './SpeakerNotesPane.css';
+
 import { SLIDE_LIMITS } from '../limits.js';
 
 export type SpeakerNotesPaneProps = {

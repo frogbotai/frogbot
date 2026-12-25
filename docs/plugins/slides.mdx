@@ -104,7 +104,7 @@ On a Mac, use ⌘ for Ctrl.
 
 A deck is HTML an agent wrote, so every slide is cleaned before it's drawn or exported. Scripts, event handlers and unknown tags are removed. An `<x-embed>` block runs in a sandboxed frame, apart from your app.
 
-A slide that breaks a limit, such as 200 elements or 200 KB, is shown read-only with the reason and **Ask agent to fix**.
+When an agent's change breaks a limit, such as 200 elements or 200 KB, the tool gives it the reason and the old slide stays. A slide saved over a limit some other way is shown read-only with the reason and **Ask agent to fix**.
 
 <Note>
   Decks load their fonts from Google Fonts. With a content security policy, allow

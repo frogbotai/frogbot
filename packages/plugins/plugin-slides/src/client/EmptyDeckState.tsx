@@ -1,5 +1,7 @@
 'use client';
 
+import './EmptyDeckState.css';
+
 import type { RefObject } from 'react';
 
 import { SLIDE_LAYOUTS, type SlideLayoutId } from '../layouts.js';

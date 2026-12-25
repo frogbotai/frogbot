@@ -19,6 +19,7 @@ import {
   createStarterDeck,
   SLIDE_LAYOUTS,
 } from '../../../packages/plugins/plugin-slides/src/layouts.js';
+import { SLIDE_LIMITS } from '../../../packages/plugins/plugin-slides/src/limits.js';
 import { sanitizeSlideHtml } from '../../../packages/plugins/plugin-slides/src/sanitizer.js';
 import {
   deckToModel,
@@ -27,7 +28,6 @@ import {
   extractSpeakerNotes,
   isSlideSkipped,
   normalizeDeck,
-  SLIDE_LIMITS,
   slideDimensions,
   withSpeakerNotes,
 } from '../../../packages/plugins/plugin-slides/src/schema.js';

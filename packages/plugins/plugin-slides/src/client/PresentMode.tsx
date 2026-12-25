@@ -1,5 +1,7 @@
 'use client';
 
+import './PresentMode.css';
+
 import { Dialog, DialogContent, DialogTitle } from '@frogbotai/ui';
 import {
   BookOpenIcon,
