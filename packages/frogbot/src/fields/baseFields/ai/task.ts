@@ -171,7 +171,7 @@ async function runAIField({ input, req }: { input: AIFieldRunInput; req: Payload
   ): Promise<boolean> => {
     const args = {
       collection: input.collection,
-      data: data,
+      data,
       depth: 0,
       ...(input.locale ? { locale: input.locale } : {}),
       overrideAccess: true,
@@ -211,22 +211,15 @@ async function runAIField({ input, req }: { input: AIFieldRunInput; req: Payload
     [paths.error]: message.slice(0, ERROR_LENGTH),
   });
 
-  const fail = (latest: RunDoc, message: string) => write(latest, failure(message));
-
-  if (input.user && !user) {
-    const stored = await read(true);
-
-    if (stored?.[paths.status] === 'pending') await fail(stored, userMissing);
-
-    return;
-  }
-
-  const doc = await read(!user);
+  const userGone = Boolean(input.user) && !user;
+  const doc = userGone ? null : await read(!user);
 
   if (!doc) {
-    const stored = user ? await read(true) : null;
+    const stored = input.user ? await read(true) : null;
 
-    if (stored?.[paths.status] === 'pending') await fail(stored, recordUnreadable);
+    if (stored?.[paths.status] === 'pending') {
+      await write(stored, failure(userGone ? userMissing : recordUnreadable));
+    }
 
     return;
   }
