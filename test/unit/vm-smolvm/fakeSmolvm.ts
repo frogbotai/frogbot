@@ -69,7 +69,7 @@ export async function startFakeSmolvm(
       ports: [],
       disk,
       files: fakeFiles(disk, CWD),
-      exec: fakeExec({ cwd: CWD, disk, isRunning: () => machine.state === 'running' }),
+      exec: fakeExec({ cwd: CWD, disk, requireRunning: () => undefined }),
       sessions: new Map(),
       spent: new Set(),
     };

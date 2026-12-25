@@ -323,6 +323,41 @@ describe('smolvmAdapter', () => {
     await expect(adapter.destroy({ vmId: 'gone', binding })).resolves.toBeUndefined();
   });
 
+  it("says a server that doesn't answer is unreachable, never that a machine is lost", async () => {
+    const server = await startFakeSmolvm();
+    const adapter = smolvmAdapter({ url: server.url });
+    const labels = { 'frogbot-vm': 'offline-1' };
+    const { binding } = await adapter.create({ vmId: 'offline-1', labels, machine });
+    const ref = { vmId: 'offline-1', binding };
+
+    await adapter.start({ ...ref, credentials: {} });
+
+    const driver = await adapter.connect(ref);
+
+    await server.close();
+
+    const calls = [
+      () => adapter.inspect(ref),
+      () => adapter.lookup!({ vmId: 'offline-1', labels }),
+      () => adapter.stop(ref),
+      () => adapter.destroy(ref),
+      () => driver.exec.start({ execId: 'offline-exec', command: 'true' }),
+      () => driver.files.stat({ path: '/workspace' }),
+    ];
+
+    for (const call of calls) {
+      await expect(call()).rejects.toMatchObject({ code: 'vm.unreachable', status: 503 });
+    }
+  });
+
+  it('keeps an aborted request an abort, not an unreachable server', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+
+    await expect(
+      adapter.lookup!({ vmId: 'x', labels: {}, signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
   it('refuses plain HTTP to another host at startup', () => {
     expect(() => smolvmAdapter({ url: 'http://10.0.0.5:8080' })).toThrow(
       'plain HTTP to another host',
