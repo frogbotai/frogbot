@@ -206,6 +206,14 @@ describe('saml() config validation', () => {
       'an unnamed tab',
       { type: 'tabs', tabs: [{ label: 'SSO', fields: [{ name: 'samlSubjects', type: 'json' }] }] },
     ],
+    [
+      'an unnamed group',
+      { type: 'group', label: 'SSO', fields: [{ name: 'samlSubjects', type: 'json' }] },
+    ],
+    [
+      'a tab named samlSubjects',
+      { type: 'tabs', tabs: [{ name: 'samlSubjects', fields: [{ name: 'id', type: 'text' }] }] },
+    ],
   ])('throws when the collection nests its own samlSubjects field in %s', async (_, field) => {
     await expect(
       run(options(), configWith({ collections: [{ slug: 'users', auth: true, fields: [field] }] })),

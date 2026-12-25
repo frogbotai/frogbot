@@ -48,7 +48,6 @@ export { wrapFieldRequestFunctions } from '../fields/config/wrapRequestFunctions
 export { convertRowIDs, installRowIDConversion } from '../migrations/rowIDs.js';
 export { pieceInstanceDefinition } from '../pieces/definePiece.js';
 export {
-  flattenTopLevelFields,
   fromPayloadConfig,
   fromPayloadField,
   fromPayloadFields,

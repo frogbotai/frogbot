@@ -559,6 +559,7 @@ export type {
   SignInMethod,
 } from './pieces/types.js';
 export type { Plugin, PluginsMap, RegisteredPlugins } from './plugin.js';
+export { flattenTopLevelFields } from './seams/config.js';
 export type {
   SearchCollection,
   SearchComponentRanking,

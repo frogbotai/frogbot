@@ -1,4 +1,4 @@
-import { type Access, type CollectionConfig, type Field, fieldAffectsData } from 'frogbot';
+import { type Access, type CollectionConfig, type Field, flattenTopLevelFields } from 'frogbot';
 
 import type { AuditCollectionOverrides } from './types.js';
 
@@ -37,19 +37,10 @@ function defaultFields(options: CollectionOptions): Field[] {
   ];
 }
 
-function topLevelNames(fields: readonly Field[]): string[] {
-  return fields.flatMap((field) => {
-    if (field.type === 'tabs') {
-      return field.tabs.flatMap((tab) =>
-        'name' in tab && tab.name ? [tab.name] : topLevelNames(tab.fields),
-      );
-    }
-
-    if (fieldAffectsData(field)) return [field.name];
-
-    return 'fields' in field ? topLevelNames(field.fields) : [];
-  });
-}
+const topLevelNames = (fields: readonly Field[]): string[] =>
+  flattenTopLevelFields(fields).flatMap((field) =>
+    'name' in field && field.name ? [field.name] : [],
+  );
 
 function assertBuiltIns(fields: readonly Field[], builtIns: readonly Field[]) {
   const names = topLevelNames(fields);

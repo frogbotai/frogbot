@@ -1,8 +1,14 @@
-import { type CollectionConfig, definePlugin, enableSignIn, type Plugin } from 'frogbot';
+import {
+  type CollectionConfig,
+  definePlugin,
+  enableSignIn,
+  flattenTopLevelFields,
+  type Plugin,
+} from 'frogbot';
 
 import { samlEndpoints } from './endpoints.js';
 import { isSecureURL, type SamlPluginOptions, validateOptions } from './options.js';
-import { findSubjectsField, isSubjectsField, SUBJECTS_FIELD, subjectsField } from './subject.js';
+import { isSubjectsField, SUBJECTS_FIELD, subjectsField } from './subject.js';
 
 export { samlError, type SamlErrorCode } from './errors.js';
 export type { SamlIdentityProvider, SamlPluginOptions, SamlSource } from './options.js';
@@ -58,7 +64,9 @@ const samlPlugin = definePlugin<SamlPluginOptions>({
       );
     }
 
-    const existing = findSubjectsField(target.fields);
+    const existing = flattenTopLevelFields(target.fields).find(
+      (field) => 'name' in field && field.name === SUBJECTS_FIELD,
+    );
 
     if (existing && !isSubjectsField(existing)) {
       throw new Error(
