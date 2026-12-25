@@ -17,7 +17,8 @@ const totals = (files: FileWork[], total: number) => {
   );
 
   return [...assignShards(files, total)].reduce(
-    (sums, [key, shard]) => sums.with(shard - 1, sums[shard - 1] + seconds.get(key)!),
+    (sums, [key, shard]) =>
+      sums.map((sum, index) => (index === shard - 1 ? sum + seconds.get(key)! : sum)),
     Array.from({ length: total }, () => 0),
   );
 };

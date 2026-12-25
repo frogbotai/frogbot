@@ -20,7 +20,12 @@ const PASSED = /✓\s+\d+ \[([^\]]+)\] › (\S+?):\d+:\d+ › .*\(([\d.]+)(ms|s|
 
 const UNITS = { ms: 0.001, s: 1, m: 60 };
 
+/**
+ * The seconds each spec file's passing tests took in a browser job's log, by project.
+ * @param {string} log
+ */
 export function fileSeconds(log) {
+  /** @type {Record<string, Record<string, number>>} */
   const seconds = {};
 
   for (const [, project, file, value, unit] of stripVTControlCharacters(log).matchAll(PASSED)) {
