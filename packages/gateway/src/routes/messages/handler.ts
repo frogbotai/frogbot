@@ -39,6 +39,7 @@ import { withStrictOutput } from '../../shared/strictOutput.js';
 import { toAnthropicReasoning } from '../../shared/toAnthropicReasoning.js';
 import { createSseResponse, toSseStream } from '../../shared/toSseStream.js';
 import { createUpstreamSignal, upstreamTimeoutError } from '../../shared/upstreamTimeout.js';
+import { withTextPartials } from '../../shared/withTextPartials.js';
 import { guardedDownload } from '../../utils/downloadGuard.js';
 import { prepareForwardHeaders } from '../../utils/headers.js';
 import {
@@ -200,7 +201,7 @@ export function messagesRoute(ctx: MessagesRouteContext) {
       const outputFormat = outputConfig?.format;
       const output =
         outputFormat?.type === 'json_schema'
-          ? Output.object({ schema: jsonSchema(outputFormat.schema) })
+          ? withTextPartials(Output.object({ schema: jsonSchema(outputFormat.schema) }))
           : undefined;
 
       const upstreamArgs = {
