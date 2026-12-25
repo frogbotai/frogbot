@@ -102,6 +102,7 @@ describe('linked accounts', () => {
                   },
                 },
               },
+              apps: {},
             },
           },
           connections: { list },
@@ -153,6 +154,7 @@ describe('linked accounts', () => {
                 icon: 'https://example.com/mail.svg',
               },
             },
+            apps: {},
           },
         },
         connections: { list: vi.fn().mockResolvedValue([row]) },
@@ -824,12 +826,38 @@ describe('app accounts', () => {
       payload: { config: { routes: { api: '/custom-api', admin: '/control' } } },
     } as never);
 
-    expect(view?.props.slots).toBeUndefined();
+    expect(view?.props.slots).toEqual([]);
     expect(req.frogbot.connections.slots).not.toHaveBeenCalled();
 
     render(view);
 
     expect(screen.queryByRole('heading', { name: 'App accounts' })).toBeNull();
+  });
+
+  it('fails when the app accounts can not be read', async () => {
+    const req = {
+      user: { id: 1 },
+      frogbot: {
+        config: {
+          connections: {
+            enabled: true,
+            entries: {},
+            apps: { teamMailbox: { mail: { piece: { piece: 'mail' }, oauth: true } } },
+          },
+        },
+        connections: {
+          list: vi.fn().mockResolvedValue([]),
+          slots: vi.fn().mockRejectedValue(new Error('database is locked')),
+        },
+      },
+    };
+
+    await expect(
+      ConnectionsView({
+        initPageResult: { req },
+        payload: { config: { routes: { api: '/custom-api', admin: '/control' } } },
+      } as never),
+    ).rejects.toThrow('database is locked');
   });
 
   it('lists slots under the user accounts with their status', () => {

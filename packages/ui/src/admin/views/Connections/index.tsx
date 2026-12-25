@@ -66,28 +66,20 @@ export async function ConnectionsView({ initPageResult, payload }: AdminViewServ
     initialError = 'Could not load your linked accounts. Please try again.';
   }
 
-  let slots: ConnectionSlot[] | undefined;
-  if (Object.keys(connections.apps ?? {}).length) {
-    try {
-      const rows = await frogbot.connections.slots({ req });
+  const apps = Object.entries(connections.apps);
+  const rows = apps.length ? await frogbot.connections.slots({ req }) : [];
 
-      slots = Object.entries(connections.apps).flatMap(([app, entries]) =>
-        Object.values(entries).map((entry) => {
-          const row = rows.find(
-            ({ app: name, piece }) => name === app && piece === entry.piece.piece,
-          );
+  const slots: ConnectionSlot[] = apps.flatMap(([app, entries]) =>
+    Object.values(entries).map((entry) => {
+      const row = rows.find(({ app: name, piece }) => name === app && piece === entry.piece.piece);
 
-          return {
-            app,
-            piece: projectPiece(entry),
-            ...(row ? { connection: projectRow(row) } : {}),
-          };
-        }),
-      );
-    } catch {
-      slots = undefined;
-    }
-  }
+      return {
+        app,
+        piece: projectPiece(entry),
+        ...(row ? { connection: projectRow(row) } : {}),
+      };
+    }),
+  );
 
   const view = (
     <ConnectionsViewClient
