@@ -4,8 +4,6 @@ import { aiErrors, memoryErrors, searchErrors } from './catalogFeatures.js';
 import { connectionErrors, runtimeErrors } from './catalogRuntime.js';
 import { defineErrors, type ErrorDefinition } from './FrogBotError.js';
 
-const SIGN_IN = 'Sign in, or send an API key in the Authorization header, then retry.';
-
 const requestErrors = {
   internal: {
     status: 500,
@@ -76,7 +74,7 @@ const authErrors = {
   'auth.unauthenticated': {
     status: 401,
     title: 'Sign-in required.',
-    hint: SIGN_IN,
+    hint: 'Sign in, or send an API key in the Authorization header, then retry.',
     exit: 3,
     docs: '/authentication/overview',
     causes: [
