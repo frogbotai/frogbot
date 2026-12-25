@@ -9,8 +9,9 @@ import {
 import { useChangeHold } from '../../../../../packages/ui/src/hooks/use-change-hold';
 
 const refresh = vi.fn();
+const replace = vi.fn();
 
-vi.mock('@payloadcms/ui', () => ({ useRouter: () => ({ refresh }) }));
+vi.mock('@payloadcms/ui', () => ({ useRouter: () => ({ refresh, replace }) }));
 
 const advance = (ms: number) =>
   act(() => {
@@ -96,7 +97,7 @@ describe('useLiveRefresh', () => {
   it('waits for a person’s own refresh, which runs at once, and then runs one time', async () => {
     let land = () => {};
 
-    refresh.mockReturnValueOnce(
+    replace.mockReturnValueOnce(
       new Promise<void>((resolve) => {
         land = resolve;
       }),
@@ -107,7 +108,7 @@ describe('useLiveRefresh', () => {
 
     act(() => own.result.current[1]());
 
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledTimes(1);
     expect(own.result.current[0]).toBe(true);
 
     act(() => live.result.current());
@@ -115,7 +116,7 @@ describe('useLiveRefresh', () => {
     act(() => live.result.current());
     advance(LIVE_REFRESH_INTERVAL);
 
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(refresh).not.toHaveBeenCalled();
 
     await act(async () => {
       land();
@@ -123,7 +124,7 @@ describe('useLiveRefresh', () => {
     });
 
     expect(own.result.current[0]).toBe(false);
-    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledTimes(1);
 
     own.unmount();
     live.unmount();

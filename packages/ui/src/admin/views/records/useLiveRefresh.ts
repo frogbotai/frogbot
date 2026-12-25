@@ -76,7 +76,9 @@ export function useRefreshHold(active: boolean): void {
 
 /**
  * Renders the server view again right away for a person's own change, such as a saved cell or a new
- * row, and says while it is on its way. The page's live refreshes wait until it lands.
+ * row, and says while it is on its way. The page's live refreshes wait until it lands. It replaces
+ * the address with itself, because `router.refresh()` clears the selected rows once the list has
+ * rewritten its own address.
  */
 export function useRefreshNow(): [refreshing: boolean, refresh: () => void] {
   const router = useRouter();
@@ -84,7 +86,13 @@ export function useRefreshNow(): [refreshing: boolean, refresh: () => void] {
 
   useRefreshHold(refreshing);
 
-  return [refreshing, useCallback(() => startTransition(() => router.refresh()), [router])];
+  const refresh = useCallback(() => {
+    const { pathname, search } = window.location;
+
+    startTransition(() => router.replace(`${pathname}${search}`, { scroll: false }));
+  }, [router]);
+
+  return [refreshing, refresh];
 }
 
 /**
