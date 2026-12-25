@@ -70,7 +70,7 @@ describe('notificationsPlugin', () => {
     await expect(apply(config([{ slug: 'notifications', fields: [] }]))).rejects.toThrow(
       /already exists/,
     );
-    expect(() => notificationsPlugin({ overrides: { slug: '' } })).toThrow(/cannot be empty/);
+    await expect(apply(config(), { overrides: { slug: '' } })).rejects.toThrow(/cannot be empty/);
   });
 
   it('leaves the bell out with bell: false, and keeps the inbox', async () => {

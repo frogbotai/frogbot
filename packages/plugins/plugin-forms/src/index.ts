@@ -1,4 +1,4 @@
-import { definePlugin, type OnInit, type Plugin } from 'frogbot';
+import { definePlugin, type OnInit } from 'frogbot';
 import type { AdminViewConfig } from 'payload';
 
 import { wrapCreateAccess, wrapLinkAccess } from './access.js';
@@ -74,7 +74,17 @@ declare module 'frogbot' {
   }
 }
 
-const forms = definePlugin<FormsPluginOptions>({
+/**
+ * Adds a `forms` collection whose forms create records in the listed collections, a public page
+ * at `/forms/<slug>`, a definition endpoint (`GET /api/forms/:slug/definition`) and a submit
+ * endpoint (`POST /api/forms/:slug/submit`) with a honeypot, optional Turnstile and a per-visitor
+ * rate limit. `<script src="/api/forms/<slug>/embed.js">` embeds a form on the `frameAncestors`
+ * origins, in an iframe that resizes to fit. File questions store visitors' files in listed upload
+ * collections. Forms in the `update` or `both` mode edit one record through edit links that
+ * `createFormLink` makes. With `analytics`, a `form-stats` collection counts views, starts and
+ * completions per form per day.
+ */
+export const formsPlugin = definePlugin<FormsPluginOptions>({
   slug: 'plugin-forms',
   order: 200,
   plugin: ({ config, options }) => {
@@ -202,17 +212,3 @@ const forms = definePlugin<FormsPluginOptions>({
     };
   },
 });
-
-/**
- * Adds a `forms` collection whose forms create records in the listed collections, a public page
- * at `/forms/<slug>`, a definition endpoint (`GET /api/forms/:slug/definition`) and a submit
- * endpoint (`POST /api/forms/:slug/submit`) with a honeypot, optional Turnstile and a per-visitor
- * rate limit. `<script src="/api/forms/<slug>/embed.js">` embeds a form on the `frameAncestors`
- * origins, in an iframe that resizes to fit. File questions store visitors' files in listed upload
- * collections. Forms in the `update` or `both` mode edit one record through edit links that
- * `createFormLink` makes. With `analytics`, a `form-stats` collection counts views, starts and
- * completions per form per day.
- */
-export function formsPlugin(options: FormsPluginOptions): Plugin {
-  return forms(options);
-}

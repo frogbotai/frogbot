@@ -1,4 +1,4 @@
-import { definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
+import { definePlugin, type FrogBotConfig } from 'frogbot';
 import { cascadeDelete } from 'frogbot/internal';
 
 import { createNotificationsCollection } from './collection.js';
@@ -36,10 +36,19 @@ function userSlug(config: FrogBotConfig): string {
   throw new Error('[plugin-notifications] Set admin.user when multiple auth collections exist.');
 }
 
-const notifications = definePlugin<NotificationsPluginOptions>({
+/**
+ * In-app notifications. Adds a `notifications` collection that each user reads only their own
+ * rows of, a bell in the admin header with the unread count, an inbox at `/admin/notifications`,
+ * and `notify()` for any hook or job. With plugin-comments, a new @mention notifies that user.
+ */
+export const notificationsPlugin = definePlugin<NotificationsPluginOptions | undefined>({
   slug: 'plugin-notifications',
   order: 90,
-  plugin: ({ config, options }) => {
+  plugin: ({ config, options = {} }) => {
+    if (options.overrides?.slug === '') {
+      throw new Error('[plugin-notifications] overrides.slug cannot be empty.');
+    }
+
     const slug = options.overrides?.slug ?? defaultNotificationsSlug;
 
     if (config.collections.some((collection) => collection.slug === slug)) {
@@ -82,16 +91,3 @@ const notifications = definePlugin<NotificationsPluginOptions>({
     };
   },
 });
-
-/**
- * In-app notifications. Adds a `notifications` collection that each user reads only their own
- * rows of, a bell in the admin header with the unread count, an inbox at `/admin/notifications`,
- * and `notify()` for any hook or job. With plugin-comments, a new @mention notifies that user.
- */
-export function notificationsPlugin(options: NotificationsPluginOptions = {}): Plugin {
-  if (options.overrides?.slug === '') {
-    throw new Error('[plugin-notifications] overrides.slug cannot be empty.');
-  }
-
-  return notifications(options);
-}

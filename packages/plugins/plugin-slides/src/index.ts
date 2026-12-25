@@ -1,10 +1,4 @@
-import {
-  type AgentConfig,
-  type ArtifactKind,
-  definePlugin,
-  type FrogBotConfig,
-  type Plugin,
-} from 'frogbot';
+import { type AgentConfig, type ArtifactKind, definePlugin, type FrogBotConfig } from 'frogbot';
 
 import { SLIDES_ARTIFACT_INSTRUCTIONS, slidesSkill } from './instructions.js';
 import { createStarterDeck } from './layouts.js';
@@ -187,7 +181,13 @@ function attachSlidesToAgent(agent: AgentConfig, includeSkill: boolean): AgentCo
   };
 }
 
-const plugin = definePlugin<SlidesPluginOptions | undefined>({
+/**
+ * Interactive slide decks for FrogBot agents: attaches the `slides` artifact kind, incremental
+ * editing tools (`slides_upsert`, `slides_edit`, `slides_reorder`), and the `slides` design-craft
+ * skill to your chat agents, and renders a full visual editor, Theme tab, Presenter mode, and
+ * PPTX/PDF/HTML/PNG exporter in the side panel.
+ */
+export const slidesPlugin = definePlugin<SlidesPluginOptions | undefined>({
   slug: 'plugin-slides',
   plugin: ({ config, options = {} }): FrogBotConfig => {
     const includeSkill = options.skill !== false;
@@ -201,13 +201,3 @@ const plugin = definePlugin<SlidesPluginOptions | undefined>({
     };
   },
 });
-
-/**
- * Interactive slide decks for FrogBot agents: attaches the `slides` artifact kind, incremental
- * editing tools (`slides_upsert`, `slides_edit`, `slides_reorder`), and the `slides` design-craft
- * skill to your chat agents, and renders a full visual editor, Theme tab, Presenter mode, and
- * PPTX/PDF/HTML/PNG exporter in the side panel.
- */
-export function slidesPlugin(options?: SlidesPluginOptions): Plugin {
-  return plugin(options);
-}

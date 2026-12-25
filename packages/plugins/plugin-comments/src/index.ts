@@ -5,7 +5,6 @@ import {
   definePlugin,
   type Field,
   type FrogBotConfig,
-  type Plugin,
 } from 'frogbot';
 
 import { createCommentsCollection, defaultCommentsSlug } from './collection.js';
@@ -135,10 +134,18 @@ function withCommentCleanup(collection: CollectionConfig, commentsSlug: string):
   };
 }
 
-const comments = definePlugin<CommentsPluginOptions>({
+/**
+ * Comments with @mentions on records. Adds a `comments` collection and a comments field to each
+ * listed collection; a collection can also place `commentsField()` itself, anywhere in `fields`.
+ */
+export const commentsPlugin = definePlugin<CommentsPluginOptions | undefined>({
   slug: 'plugin-comments',
   order: 95,
-  plugin: ({ config, options }) => {
+  plugin: ({ config, options = {} }) => {
+    if (options.overrides?.slug === '') {
+      throw new Error('[plugin-comments] overrides.slug cannot be empty.');
+    }
+
     const commentsSlug = options.overrides?.slug ?? defaultCommentsSlug;
 
     if (config.collections.some((collection) => collection.slug === commentsSlug)) {
@@ -166,15 +173,3 @@ const comments = definePlugin<CommentsPluginOptions>({
     };
   },
 });
-
-/**
- * Comments with @mentions on records. Adds a `comments` collection and a comments field to each
- * listed collection; a collection can also place `commentsField()` itself, anywhere in `fields`.
- */
-export function commentsPlugin(options: CommentsPluginOptions = {}): Plugin {
-  if (options.overrides?.slug === '') {
-    throw new Error('[plugin-comments] overrides.slug cannot be empty.');
-  }
-
-  return comments(options);
-}
