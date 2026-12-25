@@ -3,7 +3,7 @@ import path from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { saml } from '@frogbotai/plugin-saml';
+import { samlPlugin } from '@frogbotai/plugin-saml';
 import { buildConfig, type Endpoint } from 'frogbot';
 
 import {
@@ -123,7 +123,7 @@ export default buildConfig({
   typescript: { autoGenerate: false },
   admin: { avatar: 'default', importMap: { autoGenerate: false } },
   plugins: [
-    saml({
+    samlPlugin({
       collection: 'users',
       slug: idp.slug,
       label: idp.label,

@@ -5,12 +5,13 @@ import './Notifications.css';
 import { PayloadLink, useConfig } from '@frogbotai/ui/admin';
 import { type ReactNode, useEffect, useState } from 'react';
 
-import { adminPath, badge, BELL_POLL_MS, INBOX_PATH } from '../shared.js';
+import { badge, BELL_POLL_MS } from '../shared.js';
 
 /** Props for `BellLink`. */
 export type BellLinkProps = {
-  adminRoute: string;
   children: ReactNode;
+  /** Where the bell goes: the inbox. */
+  href: string;
   /** The notifications collection's slug, for checking the count. */
   slug: string;
   /** The unread count the server read. */
@@ -33,7 +34,7 @@ async function fetchUnread(url: string): Promise<number | undefined> {
  * The bell's link to the inbox, with the unread count as a badge. While the page stays open it
  * checks the count every 30 seconds, skipping checks while the tab is hidden.
  */
-export function BellLink({ adminRoute, children, slug, unread: fromServer }: BellLinkProps) {
+export function BellLink({ children, href, slug, unread: fromServer }: BellLinkProps) {
   const { config } = useConfig();
   const [checked, setChecked] = useState<{ count: number; fromServer: number }>();
   const unread = checked?.fromServer === fromServer ? checked.count : fromServer;
@@ -53,7 +54,7 @@ export function BellLink({ adminRoute, children, slug, unread: fromServer }: Bel
   }, [config.routes.api, fromServer, slug]);
 
   return (
-    <PayloadLink aria-label={label} className="fb-bell" href={adminPath(adminRoute, INBOX_PATH)}>
+    <PayloadLink aria-label={label} className="fb-bell" href={href}>
       {children}
       {unread ? <span className="fb-bell__badge">{badge(unread)}</span> : null}
     </PayloadLink>

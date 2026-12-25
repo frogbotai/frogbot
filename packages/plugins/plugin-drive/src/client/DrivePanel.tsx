@@ -24,33 +24,26 @@ import type {
 import { formatBytes } from '@frogbotai/ui/shared';
 import { type ComponentType, useCallback, useEffect, useState } from 'react';
 
+import { isDriveKind } from '../constants.js';
 import type { DriveItem } from '../types.js';
 import { type DriveAdapter, type DriveDetails, DriveRequestError } from './adapter.js';
 import { DriveLoading } from './DriveLoading.js';
 import { DriveSaveError } from './DriveSaveError.js';
-import { fileKind, formatDate, itemKey, toItem } from './format.js';
+import { fileKind, formatDate, itemKey, ownerName, toItem } from './format.js';
 import { SharingEditor } from './SharingEditor.js';
 import { useDriveDraft } from './use-drive-draft.js';
 
 /** The Drive item a panel entry names, from `file:12`, `folder:7` or `artifact:4` in `?panel=`. */
 export function panelItem(entry: { kind: string; id: string } | undefined): DriveItem | undefined {
-  if (
-    !entry ||
-    (entry.kind !== 'file' && entry.kind !== 'folder' && entry.kind !== 'artifact') ||
-    !entry.id
-  ) {
-    return undefined;
-  }
-
-  return { kind: entry.kind, id: entry.id };
+  return entry?.id && isDriveKind(entry.kind) ? { kind: entry.kind, id: entry.id } : undefined;
 }
 
 /** A tab to show when the panel opens an item: Share opens straight on `sharing`. */
 export type DrivePanelTab = { key: string; tab: DrivePanelTabName };
 
-export type DrivePanelTabName = 'preview' | 'details' | 'sharing';
+export const TAB_NAMES = ['preview', 'details', 'sharing'] as const;
 
-const TAB_NAMES: readonly DrivePanelTabName[] = ['preview', 'details', 'sharing'];
+export type DrivePanelTabName = (typeof TAB_NAMES)[number];
 
 const SAVE_LABELS: Partial<Record<ArtifactSaveStatus, string>> = {
   unsaved: 'Unsaved',
@@ -207,7 +200,6 @@ function DrivePanelInner({
   }
 
   const file = preview?.file;
-  const owned = value?.owner !== undefined && String(value.owner) === String(user);
   const hasPreview = item.kind === 'file' || item.kind === 'artifact';
   const shownTab = !hasPreview && tab === 'preview' ? 'details' : tab;
 
@@ -398,7 +390,7 @@ function DrivePanelInner({
                     {typeof value.filesize === 'number' ? formatBytes(value.filesize) : ''}
                   </Fact>
                 ) : null}
-                <Fact label="Owner">{owned ? 'You' : (value.ownerLabel ?? null)}</Fact>
+                <Fact label="Owner">{ownerName(value, user)}</Fact>
                 <Fact label="Modified">{formatDate(value.updatedAt)}</Fact>
                 <Fact label="Created">{formatDate(value.createdAt)}</Fact>
                 {value.deletedAt ? (
@@ -419,12 +411,8 @@ function DrivePanelInner({
             {value ? (
               <SharingEditor
                 adapter={adapter}
-                owner={owned ? 'You' : value.ownerLabel}
-                ownerId={value.owner}
-                editable={!value.deletedAt && value.canShare !== false}
-                sharing={value.sharing}
-                inherited={value.inherited}
-                item={item}
+                details={value}
+                user={user}
                 onSaved={(sharing) => {
                   setDetails({ value: { ...value, sharing } });
                   onChanged?.();

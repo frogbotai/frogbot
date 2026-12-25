@@ -1,4 +1,4 @@
-import { definePlugin, type Plugin, resolveUserSlug } from 'frogbot';
+import { createFolderField, definePlugin, resolveUserSlug } from 'frogbot';
 import { question } from 'frogbot/tools';
 
 import { researchTask } from './job.js';
@@ -6,7 +6,6 @@ import { runsCollection } from './runs.js';
 import { CARD } from './tools.js';
 import type { DeepResearchPluginOptions } from './types.js';
 
-export { type SearchResult, searchResults } from './search.js';
 export type { DeepResearchStarted } from './tools.js';
 export { deepResearch, readResearch } from './tools.js';
 export type { DeepResearchPluginOptions, DeepResearchSearch, DeepResearchStatus } from './types.js';
@@ -16,8 +15,6 @@ declare module 'frogbot' {
     'plugin-deep-research': DeepResearchPluginOptions;
   }
 }
-
-const FOLDER_FIELD = '_h_folders';
 
 const QUESTION_CARD = question.component as string;
 
@@ -42,7 +39,11 @@ function atLeastOne(name: string, value: number | undefined): number | undefined
   return value;
 }
 
-const plugin = definePlugin<DeepResearchPluginOptions>({
+/**
+ * Deep research for agents: the runs collection and the background job that researches a question on the web and writes
+ * a cited markdown report. An agent gets it by listing `deepResearch`, and optionally `readResearch`, in its `tools`.
+ */
+export const deepResearchPlugin = definePlugin<DeepResearchPluginOptions>({
   slug: 'plugin-deep-research',
   plugin: ({ config, options }) => {
     if (typeof options.search !== 'function') {
@@ -64,7 +65,7 @@ const plugin = definePlugin<DeepResearchPluginOptions>({
     const folders = config.collections.find((collection) => collection.folders)?.slug ?? 'folders';
     const folder = options.folder?.trim() || 'Research';
     const users = resolveUserSlug(config);
-    const store = { files, folders, folderField: FOLDER_FIELD };
+    const store = { files, folders, folderField: createFolderField({ relationTo: folders }).name };
     const maxActiveRuns = whole('maxActiveRuns', options.maxActiveRuns, 2, 100);
 
     return {
@@ -77,7 +78,16 @@ const plugin = definePlugin<DeepResearchPluginOptions>({
           [QUESTION_CARD]: { path: QUESTION_CARD, type: 'component' },
         },
       },
-      collections: [...config.collections, runsCollection({ folder, maxActiveRuns, store, users })],
+      collections: [
+        ...config.collections,
+        runsCollection({
+          folder,
+          maxActiveRuns,
+          overrides: options.overrides ?? {},
+          store,
+          users,
+        }),
+      ],
       jobs: {
         ...config.jobs,
         tasks: [
@@ -100,11 +110,3 @@ const plugin = definePlugin<DeepResearchPluginOptions>({
     };
   },
 });
-
-/**
- * Deep research for agents: the runs collection and the background job that researches a question on the web and writes
- * a cited markdown report. An agent gets it by listing `deepResearch`, and optionally `readResearch`, in its `tools`.
- */
-export function deepResearchPlugin(options: DeepResearchPluginOptions): Plugin {
-  return plugin(options);
-}

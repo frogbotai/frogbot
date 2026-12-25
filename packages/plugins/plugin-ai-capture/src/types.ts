@@ -1,10 +1,10 @@
-import type { Access } from 'frogbot';
+import type { CollectionOverrides } from 'frogbot';
+import type { Retention } from 'frogbot/jobs';
 
 export type CaptureStorage = {
   put(key: string, bytes: Uint8Array): Promise<void>;
   get(key: string): Promise<Uint8Array>;
   delete(key: string): Promise<void>;
-  list(prefix: string): AsyncIterable<string>;
 };
 
 export type CaptureRecord = {
@@ -31,9 +31,8 @@ export type AICapturePluginOptions = {
   enabled?: boolean;
   storage?: CaptureStorage;
   storageRoot?: string;
-  retention?: false | { days: number; cron?: string };
+  retention?: false | Retention;
   sampleRate?: number;
   maxBodyBytes?: number;
-  collectionSlug?: string;
-  access?: Access;
+  overrides?: CollectionOverrides;
 };

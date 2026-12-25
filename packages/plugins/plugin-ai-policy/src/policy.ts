@@ -71,8 +71,8 @@ export function policyKey(user: unknown): PolicyKey | undefined {
   return typeof id === 'string' || typeof id === 'number' ? (key as PolicyKey) : undefined;
 }
 
-function keyName(key: PolicyKey): string {
-  return typeof key.name === 'string' ? key.name : String(key.id);
+export function keyLabel(key: PolicyKey): string {
+  return `API key "${typeof key.name === 'string' ? key.name : String(key.id)}"`;
 }
 
 export function formatUSD(value: number): string {
@@ -83,7 +83,7 @@ export function assertKeyModelAllowed(key: PolicyKey, model: string): void {
   if (!model || isModelAllowed(readPolicy(key), model)) return;
 
   throw new GatewayError({
-    message: `Model "${model}" is not allowed for API key "${keyName(key)}".`,
+    message: `Model "${model}" is not allowed for ${keyLabel(key)}.`,
     status: 403,
     code: 'model_not_allowed',
     param: 'model',
@@ -96,7 +96,7 @@ export function assertKeyBudget(key: PolicyKey): void {
   if (cap === undefined || spend < cap) return;
 
   throw new GatewayError({
-    message: `API key "${keyName(key)}" has used its monthly cap of ${formatUSD(cap)}.`,
+    message: `${keyLabel(key)} has used its monthly cap of ${formatUSD(cap)}.`,
     status: 403,
     code: 'budget_exceeded',
   });

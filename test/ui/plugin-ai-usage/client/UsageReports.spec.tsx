@@ -53,7 +53,7 @@ describe('UsageReports', () => {
   it('opens on the group, range and sort the person last picked, and saves each new pick', async () => {
     preferences.getPreference.mockResolvedValue({
       ascending: true,
-      days: 7,
+      range: { days: 7 },
       groupBy: 'user',
       sortField: 'requestCount',
     });
@@ -86,8 +86,8 @@ describe('UsageReports', () => {
 
     expect(preferences.setPreference).toHaveBeenLastCalledWith('frogbot:usage-reports', {
       ascending: true,
-      days: 90,
       groupBy: 'user',
+      range: { days: 90 },
       sortField: 'requestCount',
     });
 
@@ -98,10 +98,55 @@ describe('UsageReports', () => {
 
     expect(preferences.setPreference).toHaveBeenLastCalledWith('frogbot:usage-reports', {
       ascending: true,
-      custom: { from: '2026-03-01', to: '2026-03-31' },
       groupBy: 'user',
+      range: { from: '2026-03-01', to: '2026-03-31' },
       sortField: 'requestCount',
     });
+  });
+
+  it('loads the report again for a range picked twice, but not for a sort', async () => {
+    const fetch = vi.fn(() =>
+      Promise.resolve(
+        Response.json({ groupBy: 'model', rows: modelRows, totals: { ...modelRows[1] } }),
+      ),
+    );
+
+    vi.stubGlobal('fetch', fetch);
+    render(<UsageReports />);
+
+    await waitFor(() => expect(screen.getByText('Large')).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Requests' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Requests ▼' })).toBeTruthy());
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Last 30 days' }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps a pick made before the saved ones arrive', async () => {
+    let arrive: (saved: unknown) => void = () => {};
+
+    preferences.getPreference.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+
+    const fetch = vi.fn(() =>
+      Promise.resolve(
+        Response.json({ groupBy: 'user', rows: modelRows, totals: { ...modelRows[1] } }),
+      ),
+    );
+
+    vi.stubGlobal('fetch', fetch);
+    render(<UsageReports />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Last 7 days' }));
+    arrive({ range: { days: 90 } });
+
+    await waitFor(() => expect(screen.getByText('Large')).toBeTruthy());
+
+    expect(screen.getByText('Last 7 days', { selector: 'p' })).toBeTruthy();
   });
 
   it('loads the Firmware models/users and date range slice', async () => {
