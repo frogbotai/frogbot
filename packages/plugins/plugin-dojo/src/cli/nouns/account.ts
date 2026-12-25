@@ -1,6 +1,6 @@
-import type { RawVerb, Verb } from '../command.js';
+import type { Verb } from '../command.js';
 import type { DojoClient, DojoUser } from '../dojo.js';
-import { needsSignIn, ShareError } from '../error.js';
+import { DojoStop, needsSignIn } from '../error.js';
 import type { DojoIO } from '../io.js';
 import { dojoProgram, done } from '../io.js';
 import { listWorkspaces } from '../workspaces.js';
@@ -15,7 +15,7 @@ async function showMe(io: DojoIO, dojo: DojoClient, user: DojoUser): Promise<voi
 }
 
 /** `login`, `logout` and `whoami`. */
-export const account: Record<string, Verb | RawVerb> = {
+export const account: Record<string, Verb> = {
   login: {
     summary:
       'Sign in with a code you confirm in the browser. The first sign-in makes your account.',
@@ -23,7 +23,7 @@ export const account: Record<string, Verb | RawVerb> = {
   },
   logout: {
     summary: 'Revoke and forget the stored sign-in.',
-    raw: async (args, io) => (await import('../logout.js')).runLogout(args, io),
+    run: async ({ io }) => (await import('../logout.js')).logout(io),
   },
   whoami: {
     summary: 'Show who is signed in, to which Dojo, and their workspaces.',
@@ -31,18 +31,14 @@ export const account: Record<string, Verb | RawVerb> = {
       const user = await dojo().currentUser();
 
       if (!user && io.env.FROGBOT_DOJO_TOKEN) {
-        throw new ShareError(
-          `Dojo didn't accept FROGBOT_DOJO_TOKEN at ${dojo().url}.`,
-          needsSignIn,
-          {
-            code: 'NOT_SIGNED_IN',
-            needs: 'sign-in',
-          },
-        );
+        throw new DojoStop(`Dojo didn't accept FROGBOT_DOJO_TOKEN at ${dojo().url}.`, needsSignIn, {
+          code: 'NOT_SIGNED_IN',
+          needs: 'sign-in',
+        });
       }
 
       if (!user) {
-        throw new ShareError(
+        throw new DojoStop(
           `Not signed in to ${dojo().url}. Run ${dojoProgram(io.program)} login.`,
           needsSignIn,
           { code: 'NOT_SIGNED_IN', needs: 'sign-in' },

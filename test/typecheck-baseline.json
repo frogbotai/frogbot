@@ -12,8 +12,7 @@
     "TS2740": 1
   },
   "packages/frogbot/src/search/runtime.ts": {
-    "TS2345": 1,
-    "TS2740": 2
+    "TS2740": 3
   },
   "test/__helpers/shared/bootFrogBot.ts": {
     "TS2352": 1

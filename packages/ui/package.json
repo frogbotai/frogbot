@@ -69,6 +69,11 @@
       "import": "./src/exports/forms-rules.ts",
       "default": "./src/exports/forms-rules.ts"
     },
+    "./shared": {
+      "types": "./src/exports/shared.ts",
+      "import": "./src/exports/shared.ts",
+      "default": "./src/exports/shared.ts"
+    },
     "./lexical": {
       "types": "./src/exports/lexical.ts",
       "import": "./src/exports/lexical.ts",
@@ -229,6 +234,11 @@
         "types": "./dist/exports/forms-rules.d.ts",
         "import": "./dist/exports/forms-rules.js",
         "default": "./dist/exports/forms-rules.js"
+      },
+      "./shared": {
+        "types": "./dist/exports/shared.d.ts",
+        "import": "./dist/exports/shared.js",
+        "default": "./dist/exports/shared.js"
       },
       "./lexical": {
         "types": "./dist/exports/lexical.d.ts",

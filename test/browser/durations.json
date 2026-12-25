@@ -1,0 +1,235 @@
+{
+  "agency": {
+    "agency.browser.spec.ts": 136,
+    "fieldDescription.browser.spec.ts": 21
+  },
+  "ai-media": {
+    "aiMedia.browser.spec.ts": 23,
+    "aiMediaGallery.browser.spec.ts": 21,
+    "aiMediaVideo.browser.spec.ts": 22
+  },
+  "asana": {
+    "asana.browser.spec.ts": 122,
+    "asanaPolish.browser.spec.ts": 29,
+    "driveLayout.browser.spec.ts": 2,
+    "driveShare.browser.spec.ts": 16,
+    "navSidebar.browser.spec.ts": 17,
+    "recordDates.browser.spec.ts": 11
+  },
+  "blank": {
+    "adminErrors.browser.spec.ts": 3,
+    "attachments.browser.spec.ts": 5,
+    "avatarInitials.browser.spec.ts": 3,
+    "boxSizing.browser.spec.ts": 1,
+    "chatRowHover.browser.spec.ts": 3,
+    "composerInsert.browser.spec.ts": 2,
+    "composerSize.browser.spec.ts": 9,
+    "dictation.browser.spec.ts": 17,
+    "displayColumns.browser.spec.ts": 3,
+    "generalPicker.browser.spec.ts": 4,
+    "iconGeometry.browser.spec.ts": 1,
+    "interactionPolish.browser.spec.ts": 17,
+    "listControls.browser.spec.ts": 1,
+    "messageMarkdown.browser.spec.ts": 2,
+    "messageSize.browser.spec.ts": 1,
+    "navShell.browser.spec.ts": 50,
+    "navStandalone.browser.spec.ts": 5,
+    "recordPanelUpload.browser.spec.ts": 9,
+    "requiredFieldsInfo.browser.spec.ts": 2,
+    "settingsShell.browser.spec.ts": 18,
+    "slideMotion.browser.spec.ts": 16,
+    "toolLineTitle.browser.spec.ts": 2,
+    "uiParity.browser.spec.ts": 15,
+    "uploadDropzone.browser.spec.ts": 1
+  },
+  "chat-assets": {
+    "chatAssets.browser.spec.ts": 27,
+    "chatPin.browser.spec.ts": 3,
+    "composer.browser.spec.ts": 5,
+    "composerEdges.browser.spec.ts": 16,
+    "pageResourceHints.browser.spec.ts": 3,
+    "pageSandbox.browser.spec.ts": 20,
+    "pcmChunks.browser.spec.ts": 2
+  },
+  "chat-assets-firefox": {
+    "composer.browser.spec.ts": 5,
+    "composerEdges.browser.spec.ts": 19
+  },
+  "chat-assets-webkit": {
+    "composer.browser.spec.ts": 14,
+    "composerEdges.browser.spec.ts": 37,
+    "pageResourceHints.browser.spec.ts": 3
+  },
+  "crm": {
+    "cellCopy.browser.spec.ts": 5,
+    "cellEdit.browser.spec.ts": 65,
+    "cellMenus.browser.spec.ts": 8,
+    "comments.browser.spec.ts": 12,
+    "crm.browser.spec.ts": 118,
+    "gallery.browser.spec.ts": 21,
+    "listBulkDelete.browser.spec.ts": 11,
+    "listFilters.browser.spec.ts": 28,
+    "listGrid.browser.spec.ts": 90,
+    "listGridFit.browser.spec.ts": 27,
+    "listGrouping.browser.spec.ts": 60,
+    "listInlineAdd.browser.spec.ts": 27,
+    "listPhoneRows.browser.spec.ts": 22,
+    "listStates.browser.spec.ts": 63,
+    "listSticky.browser.spec.ts": 19,
+    "listSummary.browser.spec.ts": 24,
+    "notifications.browser.spec.ts": 6,
+    "readOnlyFields.browser.spec.ts": 29,
+    "recordPanel.browser.spec.ts": 161,
+    "titleLink.browser.spec.ts": 6,
+    "views.browser.spec.ts": 58
+  },
+  "custom-field": {
+    "adminTheme.browser.spec.ts": 41,
+    "buttonPadding.browser.spec.ts": 6,
+    "cssLayers.browser.spec.ts": 17,
+    "customField.browser.spec.ts": 21,
+    "payloadDialog.browser.spec.ts": 4,
+    "recordPanelBody.browser.spec.ts": 35,
+    "recordPanelEdges.browser.spec.ts": 11,
+    "recordPanelMotion.browser.spec.ts": 12,
+    "recordPanelPickers.browser.spec.ts": 5,
+    "recordPanelSlots.browser.spec.ts": 41,
+    "sidePanelMatrix.browser.spec.ts": 32,
+    "themeOverrides.browser.spec.ts": 10
+  },
+  "custom-field-firefox": {
+    "cssLayers.browser.spec.ts": 30,
+    "slideMotion.browser.spec.ts": 17
+  },
+  "custom-field-webkit": {
+    "cssLayers.browser.spec.ts": 34,
+    "slideMotion.browser.spec.ts": 15
+  },
+  "deep-research": {
+    "deepResearch.browser.spec.ts": 21,
+    "documentToolbar.browser.spec.ts": 68
+  },
+  "dojo": {
+    "chatGutter.browser.spec.ts": 6,
+    "chatPageScroll.browser.spec.ts": 11,
+    "chatPin.browser.spec.ts": 4,
+    "chatScrubber.browser.spec.ts": 31,
+    "chatSend.browser.spec.ts": 18,
+    "chatWorkingTime.browser.spec.ts": 21,
+    "dojoBadge.browser.spec.ts": 41
+  },
+  "first-user-blank": {
+    "firstUser.browser.spec.ts": 6
+  },
+  "first-user-fields": {
+    "firstUser.browser.spec.ts": 5
+  },
+  "forms": {
+    "formBuilder.browser.spec.ts": 25,
+    "formEmbed.browser.spec.ts": 8,
+    "forms.browser.spec.ts": 31
+  },
+  "header-slots": {
+    "bulkDelete.browser.spec.ts": 41,
+    "headerSlots.browser.spec.ts": 53
+  },
+  "linked-accounts": {
+    "linkedAccounts.browser.spec.ts": 7
+  },
+  "live-preview": {
+    "accountMenu.browser.spec.ts": 6,
+    "agentOpensPreview.browser.spec.ts": 58,
+    "livePreview.browser.spec.ts": 25,
+    "recordPanelPreview.browser.spec.ts": 40
+  },
+  "multi-tenant": {
+    "multiTenant.browser.spec.ts": 66
+  },
+  "plugin-import-export": {
+    "importMapping.browser.spec.ts": 11
+  },
+  "plugin-seo": {
+    "seoFields.browser.spec.ts": 5
+  },
+  "question": {
+    "agentPages.browser.spec.ts": 15,
+    "aiField.browser.spec.ts": 39,
+    "apiKeys.browser.spec.ts": 23,
+    "board.browser.spec.ts": 82,
+    "boardFirst.browser.spec.ts": 10,
+    "breadcrumbs.browser.spec.ts": 56,
+    "bulkBar.browser.spec.ts": 4,
+    "calendarGestures.browser.spec.ts": 25,
+    "calendarTimeZone.browser.spec.ts": 39,
+    "calendarTray.browser.spec.ts": 8,
+    "cellEditKinds.browser.spec.ts": 23,
+    "channelChat.browser.spec.ts": 8,
+    "chatDetail.browser.spec.ts": 14,
+    "chatErrors.browser.spec.ts": 2,
+    "chatPin.browser.spec.ts": 3,
+    "chatTodos.browser.spec.ts": 7,
+    "colorField.browser.spec.ts": 3,
+    "commandPalette.browser.spec.ts": 14,
+    "fieldCell.browser.spec.ts": 7,
+    "galleryCard.browser.spec.ts": 1,
+    "listRangeSelect.browser.spec.ts": 9,
+    "messagesOverride.browser.spec.ts": 9,
+    "modelAllowlist.browser.spec.ts": 2,
+    "modelChips.browser.spec.ts": 7,
+    "modelSelector.browser.spec.ts": 92,
+    "money.browser.spec.ts": 11,
+    "navSections.browser.spec.ts": 5,
+    "optionColors.browser.spec.ts": 14,
+    "phoneTouch.browser.spec.ts": 5,
+    "question.browser.spec.ts": 10,
+    "reasoningSelector.browser.spec.ts": 50,
+    "recordSelection.browser.spec.ts": 13,
+    "simpleKinds.browser.spec.ts": 34,
+    "systemFields.browser.spec.ts": 6,
+    "themeTokens.browser.spec.ts": 14,
+    "timeline.browser.spec.ts": 104,
+    "topBarPhone.browser.spec.ts": 10,
+    "viewActions.browser.spec.ts": 34,
+    "viewStates.browser.spec.ts": 40,
+    "viewsMobile.browser.spec.ts": 27,
+    "virtualPaths.browser.spec.ts": 7,
+    "webSearchCard.browser.spec.ts": 3
+  },
+  "question-firefox": {
+    "breadcrumbs.browser.spec.ts": 59,
+    "modelSelector.browser.spec.ts": 88,
+    "reasoningSelector.browser.spec.ts": 59,
+    "topBarPhone.browser.spec.ts": 11
+  },
+  "question-webkit": {
+    "breadcrumbs.browser.spec.ts": 78,
+    "modelSelector.browser.spec.ts": 280,
+    "phoneTouch.browser.spec.ts": 9,
+    "reasoningSelector.browser.spec.ts": 161,
+    "topBarPhone.browser.spec.ts": 12
+  },
+  "rich-text": {
+    "richText.browser.spec.ts": 89
+  },
+  "roles-synced": {
+    "rolesSynced.browser.spec.ts": 5
+  },
+  "saml": {
+    "saml.browser.spec.ts": 10
+  },
+  "saml-firefox": {
+    "saml.browser.spec.ts": 12
+  },
+  "saml-webkit": {
+    "saml.browser.spec.ts": 12
+  },
+  "sign-in-only": {
+    "firstUser.browser.spec.ts": 7
+  },
+  "sign-in-passwords": {
+    "firstUser.browser.spec.ts": 7
+  },
+  "sign-in-two-factor": {
+    "twoFactor.browser.spec.ts": 24
+  }
+}

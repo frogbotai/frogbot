@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
-import { docsFences, docsFiles, docsPackages, typesPaths } from './check-docs-references.mjs';
+import { docsFiles, docsPackages, typesPaths } from './check-docs-references.mjs';
+import { docsFences, frontmatterTitle } from './lib/markdown.mjs';
 import { ROOT } from './lib/workspace.mjs';
 
 export const REGISTRY = path.join(ROOT, 'docs', 'option-tables.json');
@@ -25,14 +26,10 @@ function rowNames(cell) {
   return spans.length > 0 ? spans : [cell.replaceAll('*', '').trim()];
 }
 
-function title(content) {
-  return content.match(/^---\n[\s\S]*?^title:\s*(.+?)\s*$/m)?.[1].replace(/^(['"])(.*)\1$/, '$2');
-}
-
 export function optionTables({ page, content }) {
   const { outside } = docsFences(content);
   const tables = [];
-  let heading = title(content) ?? '';
+  let heading = frontmatterTitle(content) ?? '';
 
   for (let index = 0; index < outside.length; index++) {
     const { line, content: text } = outside[index];
