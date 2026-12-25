@@ -8,7 +8,7 @@ import {
   parseCalendarDate,
   shiftKey,
 } from '../calendar/core/index.js';
-import { moveCalendarEvent } from '../calendar/useCalendar.js';
+import { moveCalendarEvent } from '../calendar/moves.js';
 
 const DAY_MS = 86_400_000;
 
@@ -363,15 +363,16 @@ export function getDayAt(clientX: number, track: { left: number; width: number }
   return Math.min(days - 1, Math.max(0, index));
 }
 
-function shiftValue(value: string, days: number, dateOnly: boolean | undefined, timeZone: string) {
-  const zone = dateOnly ? 'UTC' : timeZone;
-  const from = dayKey(value, zone);
-
+function moveToDay(value: string, key: string, dateOnly: boolean | undefined, timeZone: string) {
   return moveCalendarEvent(
     { id: '', start: value },
-    { end: '', key: shiftKey(from, days), kind: 'day', start: '' },
-    { dateOnly, from, timeZone: zone },
+    { end: '', key, kind: 'day', start: '' },
+    { dateOnly, timeZone: dateOnly ? 'UTC' : timeZone },
   ).start;
+}
+
+function shiftValue(value: string, days: number, dateOnly: boolean | undefined, timeZone: string) {
+  return moveToDay(value, shiftKey(keyOf(value, dateOnly, timeZone), days), dateOnly, timeZone);
 }
 
 /** Moves a bar by whole days: every date it has moves, and a missing one stays missing. */
@@ -393,14 +394,6 @@ export function localNoon(key: string, timeZone: string): string {
   const [year, month, day] = key.split('-').map(Number);
 
   return new Date(new TZDate(year, month - 1, day, 12, timeZone).getTime()).toISOString();
-}
-
-function moveToDay(value: string, key: string, timeZone: string): string {
-  return moveCalendarEvent(
-    { id: '', start: value },
-    { end: '', key, kind: 'day', start: '' },
-    { from: dayKey(value, timeZone), timeZone },
-  ).start;
 }
 
 /**
@@ -431,7 +424,7 @@ export function resizeTimelineItem<T extends TimelineItem>(
     const noon = { ...unchanged, [edge]: localNoon(key, timeZone) };
     const source = item[other];
     if (!source || dateOnly[other]) return noon;
-    const kept = moveToDay(source, key, timeZone);
+    const kept = moveToDay(source, key, false, timeZone);
     const days = getItemDays({ ...item, [edge]: kept }, timeZone, dateOnly);
 
     return days?.[edge === 'start' ? 'first' : 'last'] === key

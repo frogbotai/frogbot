@@ -337,6 +337,14 @@ describe('timeline move and resize', () => {
     ).toMatchObject({ end: '2026-06-20T12:00:00.000Z', start: '2026-06-17T12:00:00.000Z' });
   });
 
+  it('puts a date-only value stored at midnight UTC back at noon when it moves', () => {
+    const item = { id: 'a', start: '2026-06-10T00:00:00.000Z' };
+
+    expect(moveTimelineItem(item, 1, LA, { start: true })).toMatchObject({
+      start: '2026-06-11T12:00:00.000Z',
+    });
+  });
+
   it('moves only the date a one-date record has', () => {
     expect(moveTimelineItem({ end: '2026-06-18T12:00:00.000Z', id: '1' }, 1, 'UTC')).toEqual({
       end: '2026-06-19T12:00:00.000Z',
