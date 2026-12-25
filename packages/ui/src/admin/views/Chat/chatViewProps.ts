@@ -55,22 +55,20 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
         })
       : undefined;
 
-  const toolRenderersByAgent = Object.fromEntries(
-    Object.entries(chatComponents?.toolComponents ?? {}).map(([agent, components]) => [
-      agent,
-      Object.entries(components).map(([kind, component]) => {
-        const panel = chatComponents?.toolPanels?.[agent]?.[kind];
-
-        return {
+  const toolRenderersByAgent =
+    chatComponents?.toolComponents &&
+    Object.fromEntries(
+      Object.entries(chatComponents.toolComponents).map(([agent, components]) => [
+        agent,
+        Object.entries(components).map(([kind, component]) => ({
           kind,
+          panel: chatComponents.toolPanels?.[agent]?.[kind],
           render: resolveChatComponent<ToolRendererProps>(component),
-          ...(panel ? { panel } : {}),
-        };
-      }) as ToolRenderer[],
-    ]),
-  );
+        })) as ToolRenderer[],
+      ]),
+    );
 
-  const fileViewers = (chatComponents?.fileViewers ?? []).flatMap(
+  const fileViewers = chatComponents?.fileViewers?.flatMap(
     ({ caps, Component, mime }): FileViewer[] => {
       const component = resolveChatComponent<FileViewerProps>(Component);
 
@@ -80,26 +78,19 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
         );
       }
 
-      return component ? [{ ...(caps ? { caps } : {}), component, mime }] : [];
+      return component ? [{ caps, component, mime }] : [];
     },
   );
 
-  const artifactKinds: ArtifactKinds = Object.fromEntries(
-    Object.entries(chatComponents?.artifactKinds ?? {}).flatMap(([slug, { Component }]) => {
-      const component = resolveChatComponent<ArtifactViewProps<never>>(Component);
+  const artifactKinds: ArtifactKinds | undefined =
+    chatComponents?.artifactKinds &&
+    Object.fromEntries(
+      Object.entries(chatComponents.artifactKinds).flatMap(([slug, { Component }]) => {
+        const component = resolveChatComponent<ArtifactViewProps<never>>(Component);
 
-      return component ? [[slug, component]] : [];
-    }),
-  );
-
-  const clientProps = (component: FrogBotComponent | undefined) =>
-    component && typeof component === 'object' ? component.clientProps : undefined;
-
-  const faviconUrl = (payload.config?.admin as RootAdminConfig | undefined)?.chat?.faviconUrl;
-
-  const graphicsIcon = adminComponents?.graphics?.Icon;
-  const graphicsLogo = adminComponents?.graphics?.Logo;
-  const chatUser = user as { firstName?: unknown; name?: unknown } | undefined;
+        return component ? [[slug, component]] : [];
+      }),
+    );
 
   const slot = <TProps extends object>(
     component: FrogBotComponent | undefined,
@@ -117,9 +108,10 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
       return undefined;
     }
 
-    const props = clientProps(component);
-
-    return props ? { Component, clientProps: props } : { Component };
+    return {
+      Component,
+      clientProps: typeof component === 'object' ? component.clientProps : undefined,
+    };
   };
 
   const slotList = (components: FrogBotComponent[] | undefined, name: string) =>
@@ -129,47 +121,44 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
       return resolved ? [resolved] : [];
     });
 
-  const slots: ChatViewSlots = Object.fromEntries(
-    Object.entries({
-      AddMenu: slot(chatComponents?.AddMenu, 'AddMenu'),
-      afterAddMenu: slotList(chatComponents?.afterAddMenu, 'afterAddMenu'),
-      AgentPicker: slot(chatComponents?.AgentPicker, 'AgentPicker'),
-      AssistantMessageActions: slot(
-        chatComponents?.AssistantMessageActions,
-        'AssistantMessageActions',
-      ),
-      beforeModelPicker: slotList(chatComponents?.beforeModelPicker, 'beforeModelPicker'),
-      Chat: slot(chatComponents?.Chat, 'Chat'),
-      ChatTitle: slot(chatComponents?.ChatTitle, 'ChatTitle'),
-      composerMenuItems: slotList(chatComponents?.composerMenuItems, 'composerMenuItems'),
-      Greeting: slot(chatComponents?.Greeting, 'Greeting'),
-      MicButton: slot(chatComponents?.MicButton, 'MicButton'),
-      ModelPicker: slot(chatComponents?.ModelPicker, 'ModelPicker'),
-      SendButton: slot(chatComponents?.SendButton, 'SendButton'),
-      UserMessageActions: slot(chatComponents?.UserMessageActions, 'UserMessageActions'),
-    }).filter(([, value]) => (Array.isArray(value) ? value.length > 0 : value !== undefined)),
-  );
-
-  const componentProps = {
-    ...(faviconUrl === false ? {} : { faviconTemplate: faviconUrl ?? DEFAULT_FAVICON_URL }),
-    ...(fileViewers.length > 0 ? { fileViewers } : {}),
-    ...(Object.keys(artifactKinds).length > 0 ? { artifactKinds } : {}),
-    ...(Object.keys(toolRenderersByAgent).length > 0 ? { toolRenderersByAgent } : {}),
-    ...(graphicsIcon
-      ? { icon: RenderServerComponent({ Component: graphicsIcon, importMap: payload.importMap }) }
-      : {}),
-    ...(graphicsLogo
-      ? { logo: RenderServerComponent({ Component: graphicsLogo, importMap: payload.importMap }) }
-      : {}),
-    ...(typeof chatUser?.name === 'string'
-      ? { userName: chatUser.name }
-      : typeof chatUser?.firstName === 'string'
-        ? { userName: chatUser.firstName }
-        : {}),
-    ...(Object.keys(slots).length > 0 ? { slots } : {}),
+  const slots: ChatViewSlots | undefined = chatComponents && {
+    AddMenu: slot(chatComponents.AddMenu, 'AddMenu'),
+    afterAddMenu: slotList(chatComponents.afterAddMenu, 'afterAddMenu'),
+    AgentPicker: slot(chatComponents.AgentPicker, 'AgentPicker'),
+    AssistantMessageActions: slot(
+      chatComponents.AssistantMessageActions,
+      'AssistantMessageActions',
+    ),
+    beforeModelPicker: slotList(chatComponents.beforeModelPicker, 'beforeModelPicker'),
+    Chat: slot(chatComponents.Chat, 'Chat'),
+    ChatTitle: slot(chatComponents.ChatTitle, 'ChatTitle'),
+    composerMenuItems: slotList(chatComponents.composerMenuItems, 'composerMenuItems'),
+    Greeting: slot(chatComponents.Greeting, 'Greeting'),
+    MicButton: slot(chatComponents.MicButton, 'MicButton'),
+    ModelPicker: slot(chatComponents.ModelPicker, 'ModelPicker'),
+    SendButton: slot(chatComponents.SendButton, 'SendButton'),
+    UserMessageActions: slot(chatComponents.UserMessageActions, 'UserMessageActions'),
   };
 
-  return componentProps satisfies Partial<ChatViewClientProps>;
+  const faviconUrl = (payload.config?.admin as RootAdminConfig | undefined)?.chat?.faviconUrl;
+  const graphicsIcon = adminComponents?.graphics?.Icon;
+  const graphicsLogo = adminComponents?.graphics?.Logo;
+  const chatUser = user as { firstName?: unknown; name?: unknown } | undefined;
+
+  return {
+    artifactKinds,
+    faviconTemplate: faviconUrl === false ? undefined : (faviconUrl ?? DEFAULT_FAVICON_URL),
+    fileViewers,
+    icon:
+      graphicsIcon &&
+      RenderServerComponent({ Component: graphicsIcon, importMap: payload.importMap }),
+    logo:
+      graphicsLogo &&
+      RenderServerComponent({ Component: graphicsLogo, importMap: payload.importMap }),
+    slots,
+    toolRenderersByAgent,
+    userName: [chatUser?.name, chatUser?.firstName].find((name) => typeof name === 'string'),
+  } satisfies Partial<ChatViewClientProps>;
 }
 
 /** An open chat's messages, and the model and effort its latest turn used. */
