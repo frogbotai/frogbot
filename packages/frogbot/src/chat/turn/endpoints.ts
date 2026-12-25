@@ -11,7 +11,7 @@ import type { FrogBotRequest } from '../../types/request.js';
 import { relationID } from '../../utilities/relationID.js';
 import { findChat } from '../findChat.js';
 import { validateChatMessages } from '../validateMessages.js';
-import { actorFromRequest } from './actor.js';
+import { actorFromRequest, isApiKeyRequest } from './actor.js';
 import { continueTurn } from './continueTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { findMessage } from './messages.js';
@@ -198,7 +198,7 @@ async function findQueuedMessage({
     throw frogbotError('turn.not-found', 'Message not found.');
   }
 
-  if (!isSameActor(message.author, actorFromRequest(req))) {
+  if (isApiKeyRequest(req) || !isSameActor(message.author, actorFromRequest(req))) {
     throw frogbotError('turn.forbidden', 'Only the author can change a queued message.');
   }
 

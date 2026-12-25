@@ -35,6 +35,8 @@ When the current turn ends, FrogBot promotes the oldest queued message and runs 
 
 A turn that continues after a question is answered uses the model and reasoning option of the chat's latest user message, not the ones sent with the answer. If a stored model or reasoning option is no longer offered when its turn runs, for example after a configuration change, the turn fails with `code: "turn.selection-unavailable"` before calling the model. FrogBot never substitutes another model or option.
 
+A message sent with an [API key](/plugins/api-keys) is never queued, because it would run later without the key's limits. While a turn is `running` or `awaiting`, it is refused with `409` and `code: "turn.in-progress"`. Send it again when the turn ends.
+
 In the chat UI, a queued message shows a queued indicator, and the chat reloads when the turn ends so the promoted turn appears once it is saved.
 
 ## Steer a running turn
@@ -89,7 +91,7 @@ curl http://localhost:3000/api/agents/support/chats/CHAT_ID/messages/MESSAGE_ID 
   --data '{ "parts": [{ "type": "text", "text": "Only look at yesterday" }], "delivery": "steer" }'
 ```
 
-Send `parts`, `delivery`, or both. A `DELETE` request to the same path removes the message and returns `204 No Content`. Both return `403` for anyone other than the author, and `409` with `code: "turn.not-queued"` once the message has been promoted.
+Send `parts`, `delivery`, or both. A `DELETE` request to the same path removes the message and returns `204 No Content`. Both return `403` for anyone other than the author and for requests made with an API key, and `409` with `code: "turn.not-queued"` once the message has been promoted.
 
 ## Compaction
 

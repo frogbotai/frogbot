@@ -11,7 +11,7 @@ import type { ChatKind } from './collections/chats.js';
 import type { ChatDocument } from './findChat.js';
 import { findWritableChat } from './findChat.js';
 import { placeholderChatTitle } from './title.js';
-import { actorFromRequest } from './turn/actor.js';
+import { actorFromRequest, isApiKeyRequest } from './turn/actor.js';
 import {
   findTurnMessage,
   getPendingCalls,
@@ -104,6 +104,13 @@ export async function resolveChatContext({
   if (!claim) {
     if (!queue) {
       throw frogbotError('turn.in-progress', 'This chat already has a turn in progress.');
+    }
+
+    if (isApiKeyRequest(req)) {
+      throw frogbotError('turn.in-progress', {
+        detail: "This chat already has a turn in progress, and an API key's message can't wait.",
+        hint: 'Wait for the turn to finish, then send the message again.',
+      });
     }
 
     await persistIncoming({
