@@ -1,4 +1,5 @@
 import type { DriveEntry, DriveItem } from '../types.js';
+import type { DriveDetails } from './adapter.js';
 
 /** A stable key for an item, as `file:12` or `folder:7`. */
 export function itemKey({ kind, id }: Pick<DriveItem, 'kind' | 'id'>): string {
@@ -7,6 +8,14 @@ export function itemKey({ kind, id }: Pick<DriveItem, 'kind' | 'id'>): string {
 
 export function toItem({ kind, id }: DriveEntry): DriveItem {
   return { kind, id };
+}
+
+/** Who owns an item, as `You` when it's `user`. */
+export function ownerName(
+  { owner, ownerLabel }: DriveDetails,
+  user: string | number | undefined,
+): string | undefined {
+  return owner != null && String(owner) === String(user) ? 'You' : ownerLabel;
 }
 
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];

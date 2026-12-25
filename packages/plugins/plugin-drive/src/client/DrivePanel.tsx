@@ -26,7 +26,7 @@ import type { DriveItem } from '../types.js';
 import { type DriveAdapter, type DriveDetails, DriveRequestError } from './adapter.js';
 import { DriveLoading } from './DriveLoading.js';
 import { DriveSaveError } from './DriveSaveError.js';
-import { fileKind, formatDate, formatSize, itemKey, toItem } from './format.js';
+import { fileKind, formatDate, formatSize, itemKey, ownerName, toItem } from './format.js';
 import { SharingEditor } from './SharingEditor.js';
 import { useDriveDraft } from './use-drive-draft.js';
 
@@ -237,7 +237,6 @@ function DrivePanelInner({
   }
 
   const file = preview?.file;
-  const owned = value?.owner !== undefined && String(value.owner) === String(user);
   const hasPreview = item.kind === 'file' || item.kind === 'artifact';
   const shownTab = !hasPreview && tab === 'preview' ? 'details' : tab;
 
@@ -435,7 +434,7 @@ function DrivePanelInner({
                 {value.kind === 'file' ? (
                   <Fact label="Size">{formatSize(value.filesize)}</Fact>
                 ) : null}
-                <Fact label="Owner">{owned ? 'You' : (value.ownerLabel ?? null)}</Fact>
+                <Fact label="Owner">{ownerName(value, user)}</Fact>
                 <Fact label="Modified">{formatDate(value.updatedAt)}</Fact>
                 <Fact label="Created">{formatDate(value.createdAt)}</Fact>
                 {value.deletedAt ? (
@@ -456,12 +455,8 @@ function DrivePanelInner({
             {value ? (
               <SharingEditor
                 adapter={adapter}
-                owner={owned ? 'You' : value.ownerLabel}
-                ownerId={value.owner}
-                editable={!value.deletedAt && value.canShare !== false}
-                sharing={value.sharing}
-                inherited={value.inherited}
-                item={item}
+                details={value}
+                user={user}
                 onSaved={(sharing) => {
                   setDetails({ value: { ...value, sharing } });
                   onChanged?.();
