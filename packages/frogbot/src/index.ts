@@ -645,6 +645,7 @@ export {
   headersWithCors,
 } from './utilities/request.js';
 export { commitTransaction, initTransaction, killTransaction } from './utilities/transactions.js';
+export { truncate } from './utilities/truncate.js';
 export type {
   CountVersionsArgs,
   FindVersionByIDArgs,

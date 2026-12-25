@@ -1,4 +1,5 @@
 import type { QuestionInput, QuestionOutput } from '../../../tools/question.js';
+import { truncate } from '../../../utilities/truncate.js';
 import type { ChannelQuestionCall } from '../types.js';
 import type { CommentHost } from './commentQuestions.js';
 
@@ -94,8 +95,8 @@ export function commentText({
 
       return [
         heading({ escapeInline, item: questions[q], q, total: questions.length }),
-        escapeBlock(clip(questions[q].question, PROMPT_TEXT)),
-        answer ? `✅ **${escapeInline(clip(values, ANSWER_TEXT))}**` : '🚫 **Dismissed**',
+        escapeBlock(truncate(questions[q].question, PROMPT_TEXT)),
+        answer ? `✅ **${escapeInline(truncate(values, ANSWER_TEXT))}**` : '🚫 **Dismissed**',
         `<sub>${answer ? 'Answered' : 'Dismissed'}${by ? ` by \`@${by}\`` : ''}</sub>`,
       ].join('\n\n');
     },
@@ -195,12 +196,4 @@ function chunks({ size, text }: { size: number; text: string }): string[] {
 
 function trailingBackslashes(value: string): number {
   return /\\*$/.exec(value)![0].length;
-}
-
-function clip(value: string, max: number): string {
-  if (value.length <= max) return value;
-
-  const part = value.slice(0, max - 1);
-
-  return `${/[\uD800-\uDBFF]$/.test(part) ? part.slice(0, -1) : part}…`;
 }

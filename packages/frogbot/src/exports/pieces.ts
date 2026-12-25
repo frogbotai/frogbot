@@ -48,3 +48,4 @@ export type { QuestionInput, QuestionOutput } from '../tools/question.js';
 export { bare, host, quoted, times } from '../tools/summary.js';
 export type { TriggerEvent } from '../triggers/types.js';
 export type { FrogBotRequest } from '../types/request.js';
+export { truncate } from '../utilities/truncate.js';
