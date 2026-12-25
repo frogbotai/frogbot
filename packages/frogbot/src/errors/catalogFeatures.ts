@@ -228,6 +228,12 @@ export const undoErrors = {
     hint: 'Undo only a change an agent made in this chat. A copied or edited change is refused.',
     docs: '/chat/undo#refused',
   },
+  'chat.undo-refused': {
+    status: 422,
+    title: "The save didn't keep the field's earlier value, so Undo left it as it is.",
+    hint: 'The user may not change this field, or a hook saved another value. The change stays undoable. Edit the record by hand to set the value you want.',
+    docs: '/chat/undo#refused',
+  },
   'chat.undo-conflict': {
     status: 409,
     title: 'The field changed since the agent edited it, so Undo left it as it is.',

@@ -177,7 +177,7 @@ const updated = await updateToolOutput({
 })
 ```
 
-Only the newest finished call (`output-available`) of `toolName` with that ID changes, and the agent reads the new result on the chat's next turn. Some providers reuse call IDs such as `call_0` from turn to turn, so `toolName` leaves other tools' calls alone, and the optional `matches` picks your call by its current output. It returns `false` when the call is gone, not saved yet, or never finished. A tool's work can end before the turn saves its call, so try again later when it returns `false`. [Deep research](/plugins/deep-research#the-done-note) uses it for its done note.
+Only the newest finished call (`output-available`) of `toolName` with that ID changes, and the agent reads the new result on the chat's next turn. Some providers reuse call IDs such as `call_0` from turn to turn, so `toolName` leaves other tools' calls alone, and the optional `matches` picks your call by its current output. It returns `false` when the call is gone, not saved yet, or never finished. A tool's work can end before the turn saves its call, so try again later when it returns `false`. To change part of the result, pass `output` as a function of the stored one, such as `(current) => ({ ...current, status: 'done' })`: it runs again when another request saved the call in between, so that request's change is kept. [Deep research](/plugins/deep-research#the-done-note) uses it for its done note.
 
 ### How attachments reach the agent
 

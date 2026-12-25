@@ -152,6 +152,7 @@ function readBefore(ctx: ToolCtx, collection: CollectionSlug, id: number | strin
       id,
       depth: 0,
       draft: hasDrafts(ctx, collection),
+      fallbackLocale: 'none',
       req: ctx.req,
       overrideAccess: ctx.overrideAccess,
     })

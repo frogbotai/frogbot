@@ -457,6 +457,16 @@ This change wasn't saved by the app, or was edited after it was saved.
 
 **Read more:** [Undo an agent's edit › Refused](/chat/undo#refused)
 
+### <code id="chat.undo-refused">chat.undo-refused</code>
+
+`422` · Not retryable
+
+The save didn't keep the field's earlier value, so Undo left it as it is.
+
+**What to do:** The user may not change this field, or a hook saved another value. The change stays undoable. Edit the record by hand to set the value you want.
+
+**Read more:** [Undo an agent's edit › Refused](/chat/undo#refused)
+
 ### <code id="chat.undo-unavailable">chat.undo-unavailable</code>
 
 `404` · Not retryable

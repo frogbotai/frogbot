@@ -18,11 +18,10 @@ import { findWritableChat } from './findChat.js';
 import {
   isToolPart,
   messagesConfig,
-  OUTPUT_UPDATED,
   type ToolPart,
   type TurnMessageDocument,
-  updateMessageIfVersion,
 } from './turn/messages.js';
+import { updateToolOutput } from './updateToolOutput.js';
 
 export type UndoChangeProps = {
   req: FrogBotRequest;
@@ -36,7 +35,7 @@ export type UndoChangeResult = { change: RecordChange };
 
 const TOOL = 'update_records';
 
-type Found = { message: TurnMessageDocument; part: ToolPart; change: RecordChange };
+type Found = { part: ToolPart; change: RecordChange };
 
 async function findStoredChange({
   req,
@@ -64,7 +63,7 @@ async function findStoredChange({
 
     const change = findChange(part.output, changeId);
 
-    if (change) return { message, part, change };
+    if (change) return { part, change };
   }
 
   throw unavailable();
@@ -81,12 +80,37 @@ function conflict(change: RecordChange, detail: string, data: Record<string, unk
   });
 }
 
-function asConflict(error: unknown, change: RecordChange): unknown {
+async function exists(req: FrogBotRequest, change: RecordChange): Promise<boolean> {
+  const doc = await req.frogbot
+    .findByID({
+      collection: change.collection,
+      id: change.recordId,
+      depth: 0,
+      disableErrors: true,
+      overrideAccess: true,
+    })
+    .catch(() => null);
+
+  return Boolean(doc);
+}
+
+async function asConflict(
+  req: FrogBotRequest,
+  error: unknown,
+  change: RecordChange,
+): Promise<unknown> {
+  const unreadable = () =>
+    conflict(change, `'${change.field}' can't be read or checked any more.`, {
+      reason: 'unreadable',
+    });
+
   if (
     error instanceof NotFound ||
     (error instanceof FrogBotError && error.code === 'doc.not-found')
   ) {
-    return conflict(change, 'The record no longer exists.', { reason: 'deleted' });
+    return (await exists(req, change))
+      ? unreadable()
+      : conflict(change, 'The record no longer exists.', { reason: 'deleted' });
   }
 
   if (!(error instanceof FrogBotError) || error.code !== 'doc.conflict') return error;
@@ -98,37 +122,39 @@ function asConflict(error: unknown, change: RecordChange): unknown {
         reason: 'changed',
         current: data.current,
       })
-    : conflict(change, `'${change.field}' can't be read or checked any more.`, {
-        reason: 'unreadable',
-      });
+    : unreadable();
 }
 
-const MARK_ATTEMPTS = 5;
+type Mark = 'marked' | 'already' | 'gone';
 
-async function markUndone(props: UndoChangeProps): Promise<RecordChange> {
-  for (let attempt = 0; attempt < MARK_ATTEMPTS; attempt++) {
-    const { message, part, change } = await findStoredChange(props);
-    const output = part.output as Record<string, unknown>;
-    const changes = (output.changes as RecordChange[]).map((candidate) =>
-      candidate.id === change.id ? { ...candidate, state: 'undone' as const } : candidate,
-    );
+async function mark(
+  { req, chatId, changeId }: UndoChangeProps,
+  part: ToolPart,
+  state: RecordChange['state'],
+): Promise<Mark> {
+  let result: Mark = 'gone';
 
-    const marked = {
-      ...part,
-      output: { ...output, changes },
-      toolMetadata: { ...part.toolMetadata, [OUTPUT_UPDATED]: true },
-    };
+  const written = await updateToolOutput({
+    req,
+    chatId,
+    toolCallId: part.toolCallId,
+    toolName: TOOL,
+    matches: (output) => findChange(output, changeId) !== undefined,
+    output: (current: unknown) => {
+      const output = current as Record<string, unknown>;
 
-    const written = await updateMessageIfVersion({
-      req: props.req,
-      message,
-      data: { parts: message.parts.map((candidate) => (candidate === part ? marked : candidate)) },
-    });
+      result = findChange(output, changeId)?.state === state ? 'already' : 'marked';
 
-    if (written) return { ...change, state: 'undone' };
-  }
+      return {
+        ...output,
+        changes: (output.changes as RecordChange[]).map((candidate) =>
+          candidate.id === changeId ? { ...candidate, state } : candidate,
+        ),
+      };
+    },
+  });
 
-  throw unavailable();
+  return written ? result : 'gone';
 }
 
 /**
@@ -158,15 +184,30 @@ export async function undoChange(props: UndoChangeProps): Promise<UndoChangeResu
     payloadReq.payload.collections[change.collection]?.config.versions?.drafts,
   );
 
+  const undone: RecordChange = { ...change, state: 'undone' };
   const ownsTransaction = await initTransaction(payloadReq);
 
+  let claimed = false;
+
   try {
+    const marked = await mark(props, part, 'undone');
+
+    if (marked === 'gone') throw unavailable();
+    if (marked === 'already') {
+      if (ownsTransaction) await commitTransaction(payloadReq);
+
+      return { change: undone };
+    }
+
+    claimed = true;
+
     const saved = await req.frogbot.update({
       collection: change.collection,
       id: change.recordId,
       data: { [change.field]: change.old },
       draft: drafts,
       ...(change.locale ? { locale: change.locale } : {}),
+      fallbackLocale: 'none',
       depth: 0,
       req,
       overrideAccess: false,
@@ -174,23 +215,22 @@ export async function undoChange(props: UndoChangeProps): Promise<UndoChangeResu
     });
 
     if (!sameValue(saved[change.field], change.old)) {
-      throw frogbotError('auth.forbidden', {
+      throw frogbotError('chat.undo-refused', {
         detail: `'${change.field}' didn't save its earlier value, so Undo left it as it is: this user may not change it, or a hook changed the value.`,
       });
     }
-
-    const undone = await markUndone(props);
 
     if (ownsTransaction) await commitTransaction(payloadReq);
 
     return { change: undone };
   } catch (error) {
     if (ownsTransaction) await killTransaction(payloadReq);
+    else if (claimed) await mark(props, part, 'undoable').catch(() => undefined);
 
     const again = await findStoredChange(props).catch(() => undefined);
 
     if (again?.change.state === 'undone') return { change: again.change };
 
-    throw asConflict(error, change);
+    throw await asConflict(req, error, change);
   }
 }

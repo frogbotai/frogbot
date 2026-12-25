@@ -36,7 +36,7 @@ When an agent changes a record with `update_records`, the chat can set back one 
 }
 ```
 
-The old value is read as the run's user just before the save. `signature` is an HMAC with the app's `secret` over the chat, the call, the record, the field, its locale and both values. A message's parts can be edited by the chat's own user, so the signature is what stops a client from making up a value to write.
+The old value is read as the run's user just before the save, in the locale the call writes and without falling back to another locale, so undoing a value that was empty in that locale empties it again. `signature` is an HMAC with the app's `secret` over the chat, the call, the record, the field, its locale and both values. A message's parts can be edited by the chat's own user, so the signature is what stops a client from making up a value to write.
 
 There is no expiry: a change can be undone while its message exists and the field still holds what the agent saved.
 
@@ -53,6 +53,8 @@ The body names the change and nothing else; the value written is the one stored 
 
 On success the change becomes `state: 'undone'` in the stored tool output, so the chat shows it after a reload and the model reads it on the next turn. The response is `{ "change": { …, "state": "undone" } }`. Asking again, or two requests at once, writes once; the later ones answer with the same undone change.
 
+Undo marks the change before it writes, so a second request sees the mark and writes nothing. With database transactions the mark and the write commit together, or neither does. Without them, a failed write sets the change back to `undoable`, and a second request that arrives during the write answers `undone` before the write ends.
+
 ### Conflicts
 
 Undo writes only when the field still holds the value the agent saved: the latest draft on a collection with drafts. Otherwise it writes nothing and answers `409` with [`chat.undo-conflict`](/errors#chat-undo-conflict). `data.reason` says why:
@@ -61,26 +63,17 @@ Undo writes only when the field still holds the value the agent saved: the lates
 | --- | --- | --- |
 | `changed` | Someone saved another value since | The value it holds now |
 | `deleted` | The record is gone | none |
-| `unreadable` | The user can no longer read the field | none |
+| `unreadable` | The user can no longer read the record or the field | none |
 
 The check and the write run in one transaction with the record locked, using [`ifUnchanged`](/local-api/overview#update-only-if-unchanged), so a teammate's save that lands at the same moment is a conflict, not a lost edit. Without database transactions (SQLite's default, MongoDB without a replica set) they are two steps, and a save in between can be overwritten. There is no "undo anyway": edit the record by hand to set any other value.
 
 ### Refused
 
 - [`chat.undo-forged`](/errors#chat-undo-forged): the stored change doesn't match its signature, because it was edited, copied from another chat or call, or the chat was [branched](/chat/ui-chat#message-actions) after the edit.
-- `auth.forbidden`: the user can't update the record or the field, or a hook saved another value than the old one. The change stays undoable.
+- `auth.forbidden`: the user can't update the record. The change stays undoable.
+- [`chat.undo-refused`](/errors#chat-undo-refused): the save didn't keep the old value, because the user may not update that field or a hook saved another value. Nothing changes and the change stays undoable.
 - A failed validation or a hook that throws answers with that error. The field and the change stay as they were.
 
 ### No longer available
 
 [`chat.undo-unavailable`](/errors#chat-undo-unavailable): the message, its `update_records` call, or the change in it no longer exists, for example after the message was deleted. Edit the record instead.
-
-## Change how it looks
-
-A tool's card is drawn by its `component`. To hide the Undo rows, or draw them another way, set your own `component` on `update_records`:
-
-```ts
-import { updateRecords } from 'frogbot/tools'
-
-const update = { ...updateRecords({ collections: ['deals'] }), component: './chat/DealEdits#DealEdits' }
-```
