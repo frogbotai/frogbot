@@ -259,8 +259,8 @@ export {
   type SidePanelOpenResult,
   SidePanelProvider,
   useSidePanel,
+  useSidePanelExpand,
   useSidePanelLayer,
-  useSidePanelSheet,
 } from './components/side-panel-host.js';
 export {
   clampSidePanelWidth,

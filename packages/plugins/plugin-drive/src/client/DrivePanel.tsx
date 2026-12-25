@@ -12,6 +12,7 @@ import {
   TabsList,
   TabsTrigger,
   useSidePanel,
+  useSidePanelExpand,
 } from '@frogbotai/ui';
 import { coreFileViewers, FileView, type FileViewer, usePanelFile } from '@frogbotai/ui/chat';
 import type {
@@ -111,6 +112,7 @@ function DrivePanelInner({
   user,
 }: DrivePanelProps & { item: DriveItem }) {
   const panel = useSidePanel();
+  const expand = useSidePanelExpand();
   const { id, kind } = item;
   const key = itemKey(item);
   const [loaded, setDetails] = useState<{
@@ -290,10 +292,9 @@ function DrivePanelInner({
   return (
     <div className="fb-drive-panel">
       <SidePanelBar
-        labels={{ expand: panel.expanded ? 'Collapse' : 'Expand' }}
+        {...expand}
         menu={menu}
         onClose={panel.close}
-        onExpand={() => panel.setExpanded(!panel.expanded)}
         status={barStatus}
         title={
           value?.name ??

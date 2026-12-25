@@ -14,7 +14,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import { useSidePanelEscape } from './side-panel-bar.js';
+import { type SidePanelBarProps, useSidePanelEscape } from './side-panel-bar.js';
 import { clampSidePanelWidth, SIDE_PANEL_WIDTH, useResizeHandle } from './side-panel-resize.js';
 
 /** Something the side panel shows: a file, a record, an artifact or a tool's live screen. */
@@ -339,13 +339,25 @@ function subscribeSheet(callback: () => void) {
   return () => media.removeEventListener('change', callback);
 }
 
-/** Whether the viewport is narrow enough for the panel to cover it as a sheet. */
-export function useSidePanelSheet(): boolean {
+function useSidePanelSheet(): boolean {
   return useSyncExternalStore(
     subscribeSheet,
     () => window.matchMedia(SIDE_PANEL_SHEET_QUERY).matches,
     () => false,
   );
+}
+
+/** The Expand or Collapse button for this panel's `SidePanelBar`; none on a sheet, which already covers the page. */
+export function useSidePanelExpand(): Pick<SidePanelBarProps, 'labels' | 'onExpand'> {
+  const panel = useSidePanel();
+  const sheet = useSidePanelSheet();
+
+  if (!panel || sheet) return {};
+
+  return {
+    labels: { expand: panel.expanded ? 'Collapse' : 'Expand' },
+    onExpand: () => panel.setExpanded(!panel.expanded),
+  };
 }
 
 function readWidth(key: string): number {

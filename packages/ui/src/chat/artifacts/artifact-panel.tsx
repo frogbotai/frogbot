@@ -11,7 +11,11 @@ import {
 
 import { Button } from '../../components/button.js';
 import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar.js';
-import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
+import {
+  type SidePanelEntry,
+  useSidePanel,
+  useSidePanelExpand,
+} from '../../components/side-panel-host.js';
 import { iconRegistry } from '../../icons/registry.js';
 import { copyText } from '../../lib/copy-text.js';
 import { useChatPanelNav } from '../panel/panel-nav.js';
@@ -53,6 +57,7 @@ const FOLLOW_SLACK = 48;
 export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
   const panel = useSidePanel();
   const nav = useChatPanelNav();
+  const expand = useSidePanelExpand();
   const artifacts = useArtifacts();
   const state = useArtifact(entry.id);
   const toolActions = useToolActions();
@@ -146,11 +151,10 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
   return (
     <div className="fb-chat-panel fb-artifact-panel" data-artifact-kind={record?.kind}>
       <SidePanelBar
+        {...expand}
         back={nav.back}
-        labels={{ expand: panel?.expanded ? 'Collapse' : 'Expand' }}
         menu={menu}
         onClose={() => panel?.close()}
-        onExpand={() => panel?.setExpanded(!panel.expanded)}
         status={
           saveLabel || primary.length || copy ? (
             <>

@@ -7,7 +7,7 @@ import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar
 import {
   type SidePanelEntry,
   useSidePanel,
-  useSidePanelSheet,
+  useSidePanelExpand,
 } from '../../components/side-panel-host.js';
 import { downloadBlob } from '../../lib/download-blob.js';
 import type { ChatPlatformAdapter } from '../adapter.js';
@@ -84,7 +84,7 @@ export function ChatPanel() {
   const provider = useChatProvider();
   const entry = panel?.entry;
   const nav = useChatPanelNav();
-  const sheet = useSidePanelSheet();
+  const expand = useSidePanelExpand();
   const { label: saveLabel, notice, save } = useSaveFile();
   const [copied, setCopied] = useState<{ id: string; text: string }>();
   const adapter = provider?.adapter;
@@ -164,11 +164,10 @@ export function ChatPanel() {
   return (
     <div className="fb-chat-panel">
       <SidePanelBar
+        {...expand}
         back={nav.back}
-        labels={{ expand: panel.expanded ? 'Collapse' : 'Expand' }}
         menu={menu}
         onClose={panel.close}
-        onExpand={sheet ? undefined : () => panel.setExpanded(!panel.expanded)}
         title={file?.name ?? entry.label}
       />
       {file && status ? (
