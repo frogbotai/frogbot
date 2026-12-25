@@ -16,7 +16,7 @@ import {
 import type { FileViewer } from '@frogbotai/ui/chat';
 import type { ArtifactKinds } from '@frogbotai/ui/chat/artifacts';
 import { FolderIcon } from '@frogbotai/ui/icons';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type {
   DriveArtifactKindInfo,
@@ -78,15 +78,8 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
   const [naming, setNaming] = useState(false);
 
   const activeView: DriveView = location.folder ? 'all' : (location.view ?? 'all');
-  const effectiveLocation = useMemo<DriveLocation>(
-    () => ({
-      ...location,
-      ...(location.folder ? {} : { view: activeView }),
-    }),
-    [activeView, location],
-  );
-
-  const list = useDriveList(adapter, effectiveLocation);
+  const listed: DriveLocation = location.folder ? location : { ...location, view: activeView };
+  const list = useDriveList(adapter, listed);
   const uploads = useUploads(adapter, {
     onUploaded: list.reload,
     onNotice: (text) => setNotice({ text, tone: 'default' }),
@@ -118,30 +111,31 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
     return () => window.removeEventListener('popstate', pop);
   }, []);
 
-  const go = useCallback((next: DriveLocation, options?: { replace?: boolean }) => {
+  const go = (next: DriveLocation, options?: { replace?: boolean }) => {
     writeLocation(next, options);
     setLocation(next);
     setSelected(new Set());
-  }, []);
+  };
 
-  const run = useCallback(
-    async (task: () => Promise<unknown>, done?: string, undo?: () => Promise<unknown>) => {
-      try {
-        await task();
+  const run = async (
+    task: () => Promise<unknown>,
+    done?: string,
+    undo?: () => Promise<unknown>,
+  ) => {
+    try {
+      await task();
 
-        if (done) setNotice({ text: done, tone: 'default', ...(undo ? { undo } : {}) });
-      } catch (failed) {
-        setNotice({
-          text: failed instanceof Error ? failed.message : 'Something went wrong.',
-          tone: 'destructive',
-        });
-      } finally {
-        setSelected(new Set());
-        list.reload();
-      }
-    },
-    [list],
-  );
+      if (done) setNotice({ text: done, tone: 'default', ...(undo ? { undo } : {}) });
+    } catch (failed) {
+      setNotice({
+        text: failed instanceof Error ? failed.message : 'Something went wrong.',
+        tone: 'destructive',
+      });
+    } finally {
+      setSelected(new Set());
+      list.reload();
+    }
+  };
 
   const open = (entry: DriveEntry) => {
     if (entry.kind === 'folder' && !inTrash) {
@@ -243,11 +237,6 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
 
   const chosen = list.items.filter((entry) => selected.has(itemKey(entry)));
 
-  const creatableKinds = useMemo(
-    () => configuredKinds.filter((kind) => kind.canCreate),
-    [configuredKinds],
-  );
-
   const newArtifact = (kind: DriveArtifactKindInfo) => {
     if (!adapter.createArtifact) return;
 
@@ -272,45 +261,37 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
       void panel?.open({ kind: 'file', id: String(entry.id), label: entry.name });
     });
 
-  const typeChips = useMemo<{ value: DriveTypeFilter; label: string }[]>(() => {
-    const chips: { value: DriveTypeFilter; label: string }[] = [{ value: 'all', label: 'All' }];
+  const typeChips: { value: DriveTypeFilter; label: string }[] = [
+    { value: 'all', label: 'All' },
+    ...configuredKinds.map((kind) => ({
+      value: `artifact:${kind.slug}` as const,
+      label: pluralLabel(kind.label),
+    })),
+    { value: 'image', label: 'Images' },
+    { value: 'pdf', label: 'PDFs' },
+    { value: 'file', label: 'Files' },
+  ];
 
-    for (const kind of configuredKinds) {
-      chips.push({ value: `artifact:${kind.slug}`, label: pluralLabel(kind.label) });
-    }
-
-    chips.push(
-      { value: 'image', label: 'Images' },
-      { value: 'pdf', label: 'PDFs' },
-      { value: 'file', label: 'Files' },
-    );
-
-    return chips;
-  }, [configuredKinds]);
-
-  const crumbs = useMemo(
-    () => [
-      {
-        key: 'root',
-        label: location.folder ? 'Drive' : viewTitle(activeView),
-        title: location.folder ? 'Drive' : viewTitle(activeView),
-        onSelect: () =>
-          go({
-            ...(activeView === 'all' ? {} : { view: activeView }),
-            ...(location.sort ? { sort: location.sort } : {}),
-          }),
-      },
-      ...(location.folder
-        ? list.breadcrumb.map((crumb) => ({
-            key: String(crumb.id),
-            label: crumb.name,
-            title: crumb.name,
-            onSelect: () => go({ folder: String(crumb.id), sort: location.sort }),
-          }))
-        : []),
-    ],
-    [activeView, go, list.breadcrumb, location.folder, location.sort],
-  );
+  const crumbs = [
+    {
+      key: 'root',
+      label: location.folder ? 'Drive' : viewTitle(activeView),
+      title: location.folder ? 'Drive' : viewTitle(activeView),
+      onSelect: () =>
+        go({
+          ...(activeView === 'all' ? {} : { view: activeView }),
+          ...(location.sort ? { sort: location.sort } : {}),
+        }),
+    },
+    ...(location.folder
+      ? list.breadcrumb.map((crumb) => ({
+          key: String(crumb.id),
+          label: crumb.name,
+          title: crumb.name,
+          onSelect: () => go({ folder: String(crumb.id), sort: location.sort }),
+        }))
+      : []),
+  ];
 
   const onSearch = (q: string) => {
     go({ ...location, q: q || undefined }, { replace: Boolean(location.q) && Boolean(q) });
@@ -324,7 +305,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
           activeView={activeView}
           canCreateArtifact={Boolean(adapter.createArtifact)}
           canWrite={canWrite}
-          creatableKinds={creatableKinds}
+          creatableKinds={configuredKinds.filter((kind) => kind.canCreate)}
           crumbs={crumbs}
           inTrash={inTrash}
           layout={layout}
@@ -412,7 +393,7 @@ function DriveBody({ adapter, artifactKinds, fileViewers, initialLocation }: Dri
             />
           ) : !list.loaded ? (
             <DriveLoading className="fb-drive__loading" />
-          ) : list.loaded && list.items.length === 0 ? (
+          ) : list.items.length === 0 ? (
             <EmptyState
               description={
                 inTrash
