@@ -30,6 +30,31 @@ describe('copyWithTextarea', () => {
     expect(() => copyWithTextarea('secret')).toThrow('SecurityError');
     expect(document.querySelector('textarea')).toBeNull();
   });
+
+  it.each(['dialog', 'menu'])(
+    'copies from inside an open %s, which takes focus back from anything outside it',
+    (role) => {
+      const layer = document.createElement('div');
+      const button = document.createElement('button');
+      let copiedInside = false;
+
+      layer.setAttribute('role', role);
+      layer.append(button);
+      document.body.append(layer);
+      button.focus();
+
+      Object.defineProperty(document, 'execCommand', {
+        configurable: true,
+        value: () => (copiedInside = layer.querySelector('textarea')?.value === 'secret'),
+      });
+
+      expect(copyWithTextarea('secret')).toBe(true);
+      expect(copiedInside).toBe(true);
+      expect(document.activeElement).toBe(button);
+
+      layer.remove();
+    },
+  );
 });
 
 describe('copyText', () => {

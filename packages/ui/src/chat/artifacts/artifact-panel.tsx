@@ -13,6 +13,7 @@ import { Button } from '../../components/button.js';
 import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar.js';
 import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
 import { iconRegistry } from '../../icons/registry.js';
+import { copyText } from '../../lib/copy-text.js';
 import { useChatPanelNav } from '../panel/panel-nav.js';
 import { ViewerLoading, ViewerNotice } from '../panel/viewers/notice.js';
 import { useToolActions } from '../tool-actions.js';
@@ -99,7 +100,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
   const context = { content, title: record?.title ?? null };
   const primary = actions.filter((action) => action.primary);
   const listed = actions.filter((action) => !action.primary);
-  const copy = Kind && primary.length === 0 && content !== undefined && navigator.clipboard;
+  const copy = Kind && primary.length === 0 && content !== undefined;
   const stopped = record?.revision === 0 && !streaming;
 
   const menu =
@@ -162,7 +163,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
               {copy
                 ? barButton(
                     { label: 'Copy', icon: 'copy' },
-                    () => void navigator.clipboard.writeText(serialize(content)),
+                    () => void copyText(serialize(content)),
                   )
                 : null}
             </>
@@ -173,9 +174,9 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
       {state.notice ? (
         <p className="fb-artifact-panel__notice" role="alert">
           {state.notice}
-          {state.lostEdit !== undefined && navigator.clipboard ? (
+          {state.lostEdit !== undefined ? (
             <Button
-              onClick={() => void navigator.clipboard.writeText(serialize(state.lostEdit))}
+              onClick={() => void copyText(serialize(state.lostEdit))}
               size="sm"
               type="button"
               variant="ghost"

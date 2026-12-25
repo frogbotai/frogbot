@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, downloadBlob } from '@frogbotai/ui';
+import { Button, copyText, downloadBlob } from '@frogbotai/ui';
 import { CopyIcon, DownloadIcon } from '@frogbotai/ui/icons';
 import { useState } from 'react';
 
@@ -10,8 +10,7 @@ export function RecoveryCodes({ codes }: { codes: string[] }) {
   const text = `${codes.join('\n')}\n`;
 
   async function copy() {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
+    if (await copyText(text)) setCopied(true);
   }
 
   return (

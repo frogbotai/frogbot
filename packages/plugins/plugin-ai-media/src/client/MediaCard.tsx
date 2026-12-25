@@ -2,7 +2,7 @@
 
 import './MediaCard.css';
 
-import { Button, downloadBlob, useSidePanel } from '@frogbotai/ui';
+import { Button, copyText, downloadBlob, useSidePanel } from '@frogbotai/ui';
 import { toast } from '@frogbotai/ui/admin';
 import { fileEntry, recordEntry, useChatProvider } from '@frogbotai/ui/chat';
 import {
@@ -391,15 +391,11 @@ export function Caption({
 
   if (!prompt && !file) return null;
 
-  const copy = () => {
+  const copy = async () => {
     if (!prompt) return;
 
-    Promise.resolve()
-      .then(() => navigator.clipboard.writeText(prompt))
-      .then(
-        () => setCopied(true),
-        () => toast.error('Failed to copy prompt'),
-      );
+    if (await copyText(prompt)) setCopied(true);
+    else toast.error('Failed to copy prompt');
   };
 
   const download = () => {

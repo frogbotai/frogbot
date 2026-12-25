@@ -306,6 +306,7 @@ export { useControlledState } from './hooks/use-controlled-state.js';
 export { useHotkey } from './hooks/use-hotkey.js';
 export { useIsMobile } from './hooks/use-mobile.js';
 export { useScrollToBottom } from './hooks/use-scroll-to-bottom.js';
+export { copyText } from './lib/copy-text.js';
 export { downloadBlob } from './lib/download-blob.js';
 export { composeRefs } from './lib/utils.js';
 export {

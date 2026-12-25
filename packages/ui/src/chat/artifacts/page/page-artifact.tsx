@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
+import { copyText } from '../../../lib/copy-text.js';
 import { downloadBlob } from '../../../lib/download-blob.js';
 import { CodeBlock } from '../../code-block.js';
 import { ViewerLoading } from '../../panel/viewers/notice.js';
@@ -230,7 +231,7 @@ export function PageArtifact({
         icon: 'copy',
         primary: true,
         onSelect: ({ content: page }) => {
-          if (typeof page === 'string') void navigator.clipboard?.writeText(page);
+          if (typeof page === 'string') void copyText(page);
         },
       },
       { label: source ? 'Preview' : 'View source', onSelect: () => setSource((shown) => !shown) },
