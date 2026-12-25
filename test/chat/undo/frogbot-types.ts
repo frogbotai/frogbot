@@ -171,10 +171,15 @@ export interface Config {
   db: {
     defaultIDType: number;
   };
-  fallbackLocale: null;
+  fallbackLocale:
+    | ('false' | 'none' | 'null')
+    | false
+    | null
+    | ('en' | 'es')
+    | ('en' | 'es')[];
   globals: {};
   globalsSelect: {};
-  locale: null;
+  locale: 'en' | 'es';
   widgets: {
     welcome: WelcomeWidget;
     collections: CollectionsWidget;
@@ -293,6 +298,8 @@ export interface UndoDeal {
   contact?: {
     name?: string | null;
   };
+  summary?: string | null;
+  owner?: string | null;
   createdBy?: {
     relationTo: 'undo-users';
     value: number | UndoUser;
@@ -320,6 +327,8 @@ export interface UndoAccount {
   contact?: {
     name?: string | null;
   };
+  summary?: string | null;
+  owner?: string | null;
   createdBy?: {
     relationTo: 'undo-users';
     value: number | UndoUser;
@@ -594,6 +603,8 @@ export interface UndoDealsSelect {
     | {
         name?: boolean;
       };
+  summary?: boolean;
+  owner?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -616,6 +627,8 @@ export interface UndoAccountsSelect {
     | {
         name?: boolean;
       };
+  summary?: boolean;
+  owner?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;

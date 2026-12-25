@@ -43,6 +43,8 @@ const fields: CollectionConfig['fields'] = [
   },
   { name: 'tags', type: 'select', hasMany: true, options: ['hot', 'cold'] },
   { name: 'contact', type: 'group', fields: [{ name: 'name', type: 'text' }] },
+  { name: 'summary', type: 'text', localized: true },
+  { name: 'owner', type: 'text' },
 ];
 
 const hooks: CollectionConfig['hooks'] = {
@@ -59,7 +61,12 @@ const Deals: CollectionConfig = {
   slug: dealsSlug,
   admin: { useAsTitle: 'title' },
   versions: { drafts: true },
-  access: { read: () => true, create: isEditor, update: isEditor, delete: isEditor },
+  access: {
+    read: () => (switches.readOwner ? { owner: { equals: switches.readOwner } } : true),
+    create: isEditor,
+    update: isEditor,
+    delete: isEditor,
+  },
   hooks,
   fields,
 };
@@ -80,6 +87,7 @@ const db =
 
 export default await buildTestConfig({
   collections: [Users, { slug: chatsSlug, chat: true, fields: [] }, Deals, Accounts],
+  localization: { locales: ['en', 'es'], defaultLocale: 'en', fallback: true },
   ...(db && { db }),
   ai: {
     providers: {

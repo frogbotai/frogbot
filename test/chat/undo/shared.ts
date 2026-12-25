@@ -9,10 +9,17 @@ export const dealsSlug = 'undo-deals';
 export const accountsSlug = 'undo-accounts';
 export const agentSlug = 'closer';
 
-/** Switches the tests flip to make the next save fail, or a field unreadable. */
-export const switches = {
+/** Switches the tests flip to make the next save fail, or a field or record unreadable. */
+export const switches: {
+  failHook: boolean;
+  failValidation: boolean;
+  hideAmount: boolean;
+  lockStage: boolean;
+  readOwner: string | undefined;
+} = {
   failHook: false,
   failValidation: false,
   hideAmount: false,
   lockStage: false,
+  readOwner: undefined,
 };

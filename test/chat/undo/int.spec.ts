@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { ToolCtx } from 'frogbot';
 import { undoChange } from 'frogbot/test';
 import type { RecordChange } from 'frogbot/tools';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot.js';
@@ -46,6 +46,24 @@ describe('undo an agent edit', () => {
     booted = await bootFrogBot(dirname, 'chat-undo');
   });
 
+  let restoreTransactions: (() => void) | undefined;
+
+  afterEach(() => {
+    restoreTransactions?.();
+    restoreTransactions = undefined;
+  });
+
+  function withoutTransactions() {
+    const db = booted.payload.db as { beginTransaction: unknown };
+    const beginTransaction = db.beginTransaction;
+
+    db.beginTransaction = () => Promise.resolve(null);
+
+    restoreTransactions = () => {
+      db.beginTransaction = beginTransaction;
+    };
+  }
+
   afterAll(async () => {
     await booted?.shutdown();
     await rm(databasePath, { force: true });
@@ -57,6 +75,7 @@ describe('undo an agent edit', () => {
       failValidation: false,
       hideAmount: false,
       lockStage: false,
+      readOwner: undefined,
     });
 
     await clearAndSeed(booted.frogbot, 'empty');
@@ -83,8 +102,11 @@ describe('undo an agent edit', () => {
     return chat.id;
   }
 
-  async function request(user: User | null) {
-    return booted.frogbot.createRequest(user ? { user: { ...user, collection: usersSlug } } : {});
+  async function request(user: User | null, locale?: string) {
+    return booted.frogbot.createRequest({
+      ...(user ? { user: { ...user, collection: usersSlug } } : {}),
+      ...(locale ? { locale } : {}),
+    });
   }
 
   function createDeal(collection: DealSlug = dealsSlug): Promise<Deal> {
@@ -110,6 +132,31 @@ describe('undo an agent edit', () => {
     });
   }
 
+  function readSummary(id: Deal['id'], locale: 'en' | 'es') {
+    return booted.frogbot
+      .findByID({
+        collection: dealsSlug,
+        id,
+        draft: true,
+        depth: 0,
+        locale,
+        fallbackLocale: 'none',
+        overrideAccess: true,
+      })
+      .then(({ summary }) => summary ?? null);
+  }
+
+  async function versionCount(id: Deal['id']): Promise<number> {
+    const found = await booted.frogbot.findVersions({
+      collection: dealsSlug,
+      where: { parent: { equals: id } },
+      limit: 0,
+      overrideAccess: true,
+    });
+
+    return found.totalDocs;
+  }
+
   function saveDeal(
     id: Deal['id'],
     data: Record<string, unknown>,
@@ -126,14 +173,14 @@ describe('undo an agent edit', () => {
 
   async function agentEdits(
     input: Record<string, unknown>,
-    options: { chat?: number; user?: User } = {},
+    options: { chat?: number; user?: User; locale?: string } = {},
   ): Promise<{ messageId: string; output: Output }> {
     calls += 1;
 
     const toolCallId = `call-${calls}`;
     const chat = options.chat ?? chatId;
     const ctx: ToolCtx = {
-      req: await request(options.user ?? editor),
+      req: await request(options.user ?? editor, options.locale),
       agent: { slug: agentSlug, runId: 'run-1', chatId: chat, toolCallId },
       overrideAccess: false,
     };
@@ -370,6 +417,26 @@ describe('undo an agent edit', () => {
       });
     });
 
+    it("is unreadable, not deleted, when the record exists but the user can't read it", async () => {
+      const deal = await createDeal();
+      const { messageId, output } = await agentEdits({
+        collection: dealsSlug,
+        id: deal.id,
+        data: { stage: 'won' },
+      });
+
+      switches.readOwner = 'maya';
+
+      await expect(undo(messageId, changeOf(output, 'stage'))).rejects.toMatchObject({
+        code: 'chat.undo-conflict',
+        data: { reason: 'unreadable' },
+      });
+
+      switches.readOwner = undefined;
+
+      expect((await readDeal(deal.id)).stage).toBe('won');
+    });
+
     it('is a conflict when the field can no longer be read', async () => {
       const deal = await createDeal();
       const { messageId, output } = await agentEdits({
@@ -403,6 +470,81 @@ describe('undo an agent edit', () => {
 
       expect(again.change.state).toBe('undone');
       expect((await readDeal(deal.id)).updatedAt).toBe(before.updatedAt);
+    });
+
+    it("restores an empty localized value as empty, not as the fallback locale's text", async () => {
+      const deal = await createDeal();
+
+      await saveDeal(deal.id, { summary: 'Renewal for Harbor' });
+
+      const { messageId, output } = await agentEdits(
+        { collection: dealsSlug, id: deal.id, data: { summary: 'Renovación de Harbor' } },
+        { locale: 'es' },
+      );
+
+      const change = changeOf(output, 'summary');
+
+      expect(change).toMatchObject({ locale: 'es', old: null, new: 'Renovación de Harbor' });
+
+      await undo(messageId, change);
+
+      expect(await readSummary(deal.id, 'es')).toBeNull();
+      expect(await readSummary(deal.id, 'en')).toBe('Renewal for Harbor');
+    });
+
+    it("returns a change when a localized edit equals the fallback locale's value", async () => {
+      const deal = await createDeal();
+
+      await saveDeal(deal.id, { summary: 'Renewal for Harbor' });
+
+      const { output } = await agentEdits(
+        { collection: dealsSlug, id: deal.id, data: { summary: 'Renewal for Harbor' } },
+        { locale: 'es' },
+      );
+
+      expect(await readSummary(deal.id, 'es')).toBe('Renewal for Harbor');
+      expect(changeOf(output, 'summary')).toMatchObject({ locale: 'es', old: null });
+    });
+
+    it('writes once when two requests arrive together and the database has no transactions', async () => {
+      withoutTransactions();
+
+      for (let round = 0; round < 10; round++) {
+        const deal = await createDeal();
+        const { messageId, output } = await agentEdits({
+          collection: dealsSlug,
+          id: deal.id,
+          data: { stage: 'won' },
+        });
+
+        const change = changeOf(output, 'stage');
+        const count = await versionCount(deal.id);
+
+        const results = await Promise.all([undo(messageId, change), undo(messageId, change)]);
+
+        expect(results.map(({ change: { state } }) => state)).toEqual(['undone', 'undone']);
+        expect((await readDeal(deal.id)).stage).toBe('qualified');
+        expect(await versionCount(deal.id), `round ${round}`).toBe(count + 1);
+      }
+    });
+
+    it('leaves the change undoable when the write fails and the database has no transactions', async () => {
+      const deal = await createDeal();
+      const { messageId, output } = await agentEdits({
+        collection: dealsSlug,
+        id: deal.id,
+        data: { amount: 45000 },
+      });
+
+      const change = changeOf(output, 'amount');
+
+      withoutTransactions();
+      switches.failHook = true;
+
+      await expect(undo(messageId, change)).rejects.toThrow('The deal hook refused this save.');
+
+      expect((await readDeal(deal.id)).amount).toBe(45000);
+      expect((await storedChange(messageId, change.id)).state).toBe('undoable');
     });
 
     it('reverses once when two requests arrive together', async () => {
@@ -452,7 +594,10 @@ describe('undo an agent edit', () => {
 
       switches.lockStage = true;
 
-      await expect(undo(messageId, change)).rejects.toMatchObject({ code: 'auth.forbidden' });
+      await expect(undo(messageId, change)).rejects.toMatchObject({
+        code: 'chat.undo-refused',
+        status: 422,
+      });
 
       switches.lockStage = false;
 
