@@ -11,7 +11,7 @@ const ALL_CONTEXT_KEY = 'driveAccessToAll';
 /** The folders a person can see, and those of them they can edit, trash included. */
 export type DriveVisible = { read: DocID[]; edit: DocID[] };
 
-type Cached<T> = { who: string; value: T };
+type Cached<T> = { who: string; value: Promise<T>; failed?: true };
 
 function who(req: FrogBotRequest): string | undefined {
   const user = req.user as { id?: DocID; collection?: string } | null | undefined;
@@ -19,27 +19,40 @@ function who(req: FrogBotRequest): string | undefined {
   return user && user.id !== undefined ? `${user.collection ?? ''}:${String(user.id)}` : undefined;
 }
 
-function cached<T>(req: FrogBotRequest, key: string, person: string): T | undefined {
-  const entry = req.context[key] as Cached<T> | undefined;
+function once<T>(
+  req: FrogBotRequest,
+  key: string,
+  person: string,
+  load: () => Promise<T>,
+): Promise<T> {
+  const known = req.context[key] as Cached<T> | undefined;
 
-  return entry?.who === person ? entry.value : undefined;
+  if (known?.who === person && !known.failed) return known.value;
+
+  const entry: Cached<T> = { who: person, value: load() };
+
+  entry.value.catch(() => {
+    entry.failed = true;
+  });
+
+  req.context[key] = entry;
+
+  return entry.value;
 }
 
 /** Whether the request's user skips Drive's rule, asked once per request. */
 export async function hasAccessToAll(runtime: DriveRuntime, req: FrogBotRequest): Promise<boolean> {
+  const { userHasAccessToAll } = runtime;
   const person = who(req);
 
-  if (!runtime.userHasAccessToAll || person === undefined) return false;
+  if (!userHasAccessToAll || person === undefined) return false;
 
-  const known = cached<boolean>(req, ALL_CONTEXT_KEY, person);
-
-  if (known !== undefined) return known;
-
-  const value = (await runtime.userHasAccessToAll({ req })) === true;
-
-  req.context[ALL_CONTEXT_KEY] = { who: person, value } satisfies Cached<boolean>;
-
-  return value;
+  return once(
+    req,
+    ALL_CONTEXT_KEY,
+    person,
+    async () => (await userHasAccessToAll({ req })) === true,
+  );
 }
 
 /** Forget the folders worked out for this request, after it created a folder or changed one's sharing. */
@@ -142,13 +155,5 @@ export async function visibleFolders(
 
   if (person === undefined) return { read: [], edit: [] };
 
-  const known = cached<DriveVisible>(req, VISIBLE_CONTEXT_KEY, person);
-
-  if (known) return known;
-
-  const value = await walk(runtime, req);
-
-  req.context[VISIBLE_CONTEXT_KEY] = { who: person, value } satisfies Cached<DriveVisible>;
-
-  return value;
+  return once(req, VISIBLE_CONTEXT_KEY, person, () => walk(runtime, req));
 }
