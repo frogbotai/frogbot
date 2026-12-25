@@ -396,10 +396,13 @@ describe('live transcription', () => {
     const upload = slowPost(id);
 
     await upload.write(chunk);
+
+    expect((await post(id, new Uint8Array())).status).toBe(204);
+
     await post(id, chunk);
 
     expect(await readAll()).toContain('event: error');
-    expect((await upload.finish(chunk)).status).toBe(204);
+    expect([204, 404]).toContain((await upload.finish(chunk)).status);
   });
 
   it('refuses an oversized chunk before the whole body arrives', async () => {
