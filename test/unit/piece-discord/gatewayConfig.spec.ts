@@ -1,6 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
+import { describe, expect, it } from 'vitest';
 
 import { sqliteAdapter } from '../../../packages/db-sqlite/src/index.js';
 import { buildConfig } from '../../../packages/frogbot/src/config/build.js';

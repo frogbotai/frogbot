@@ -32,8 +32,6 @@ import {
 
 const TEST_MODEL = 'test/gpt-4.1-mini' as AgentModelId;
 
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
-
 vi.mock(
   '../../../../packages/pieces/piece-telegram-bot/node_modules/@chat-adapter/telegram/dist/index.js',
   async (importOriginal) => {

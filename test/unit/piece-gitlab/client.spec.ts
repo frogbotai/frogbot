@@ -1,8 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import type { FrogBotRequest } from 'frogbot';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createGitlabClient,

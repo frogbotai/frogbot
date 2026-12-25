@@ -1,15 +1,11 @@
 import type { Payload } from 'payload';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { sqliteD1Adapter } from '../../../packages/db-d1-sqlite/src/index';
 import { sqliteAggregateAdapter } from '../../../packages/frogbot/src/exports/aggregate.js';
 import { sqliteD1SearchAdapter } from '../../../packages/frogbot/src/exports/search.js';
 import { assertSearchCapability } from '../../../packages/frogbot/src/search/runtime.js';
 import type { SearchIndexDescriptor } from '../../../packages/frogbot/src/search/types.js';
-
-vi.mock('frogbot/internal', () => import('../../../packages/frogbot/src/exports/internal.js'));
-vi.mock('frogbot/aggregate', () => import('../../../packages/frogbot/src/exports/aggregate.js'));
-vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
 
 const capabilities = (index: Partial<SearchIndexDescriptor>) =>
   sqliteD1SearchAdapter.capabilities({

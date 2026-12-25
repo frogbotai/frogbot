@@ -49,6 +49,13 @@
     visibility: hidden;
   }
 
+  /* The server can't tell a phone, so it draws the desktop sidebar; on one, it takes no room. */
+  @media (max-width: 767px) {
+    .fb-nav-shell:not([data-nav-hydrated]) {
+      display: none;
+    }
+  }
+
   .fb-nav-shell[data-nav-state="mobile-nav-closed"] {
     display: none;
   }
