@@ -807,7 +807,7 @@ describe('FrogBot class', () => {
         new Request('http://localhost/api/v1/audio/transcriptions', { method: 'POST', body }),
       );
 
-      expect(ai.transcribe).toEqual({ model: 'openai/gpt-4o-transcribe' });
+      expect(ai.transcribe).toEqual({ model: 'openai/gpt-4o-transcribe', stream: false });
       expect(response.status).toBe(200);
       expect(handler).toHaveBeenCalledOnce();
     });
