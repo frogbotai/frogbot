@@ -2,11 +2,6 @@ import type { DashboardConfig } from 'frogbot';
 
 import { homeSections } from './sections';
 
-type Layout = Extract<
-  NonNullable<DashboardConfig['defaultLayout']>,
-  (...args: never[]) => unknown
->;
-
 /** The widgets this template adds to the built-in ones. */
 export const homeWidgets: DashboardConfig['widgets'] = [
   {
@@ -24,4 +19,5 @@ export const homeWidgets: DashboardConfig['widgets'] = [
 ];
 
 /** Home until a person arranges their own. See `homeSections` for what each person gets. */
-export const homeLayout: Layout = ({ req }) => homeSections(req.user);
+export const homeLayout: DashboardConfig['defaultLayout'] = ({ req }) =>
+  homeSections(req.user);

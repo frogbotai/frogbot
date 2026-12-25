@@ -19,7 +19,7 @@ const templateDir = packedDir(getTemplate('blank'));
 const roots: string[] = [];
 
 function packedDir(template: TemplateRegistryEntry) {
-  return path.join(packageRoot, 'dist', 'templates', template.dir);
+  return path.join(packageRoot, 'dist', 'templates', template.name);
 }
 
 function createDest(template = getTemplate('blank'), projectName = 'test-app') {

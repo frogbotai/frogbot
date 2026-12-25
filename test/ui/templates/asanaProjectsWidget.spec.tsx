@@ -26,6 +26,7 @@ function matches(doc: Doc, where: Where | undefined): boolean {
 
     return Object.entries(condition as Where).every(([operator, operand]) => {
       if (operator === 'equals') return value === operand;
+      if (operator === 'not_equals') return value !== operand;
       if (operator === 'exists') return (value !== undefined && value !== null) === operand;
       if (operator === 'in') return (operand as unknown[]).includes(value);
       if (operator === 'not_in') return !(operand as unknown[]).includes(value);

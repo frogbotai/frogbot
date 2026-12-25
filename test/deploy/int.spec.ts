@@ -41,6 +41,7 @@ function fakeIO(config: Awaited<ReturnType<typeof deployTestConfig>>) {
       confirm: () => Promise.reject(new Error('no prompts')),
       select: () => Promise.reject(new Error('no prompts')),
       multiselect: () => Promise.reject(new Error('no prompts')),
+      text: () => Promise.reject(new Error('no prompts')),
     },
     openBrowser: () => undefined,
     wait: () => Promise.resolve(),

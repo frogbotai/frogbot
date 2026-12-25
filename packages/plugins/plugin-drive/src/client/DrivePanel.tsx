@@ -5,7 +5,6 @@ import {
   downloadBlob,
   Fact,
   FactList,
-  formatBytes,
   SidePanelBar,
   SidePanelMenuItem,
   Tabs,
@@ -22,6 +21,7 @@ import type {
   ArtifactSaveStatus,
   ArtifactViewProps,
 } from '@frogbotai/ui/chat/artifacts';
+import { formatBytes } from '@frogbotai/ui/shared';
 import { type ComponentType, useCallback, useEffect, useState } from 'react';
 
 import type { DriveItem } from '../types.js';

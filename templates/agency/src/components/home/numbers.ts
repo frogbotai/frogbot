@@ -1,18 +1,12 @@
 import type { FrogBotRequest, Where } from 'frogbot';
+import { formatMoney } from 'frogbot/fields';
 
-import { calendarDay, storedDay } from '../../days';
+import { calendarDay, dayStart, weekOf } from '../../days';
 
 const DAY = 86_400_000;
 
 /** How many days of hours the trend line on Home covers. */
 export const TREND_DAYS = 14;
-
-/** The Monday of the week `date` falls in, as a calendar day. */
-export const startOfWeek = (date: Date) => {
-  const day = calendarDay(date);
-
-  return new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY);
-};
 
 /** Seconds as `6h 30m`, or `6h` on the hour. */
 export const hoursLabel = (seconds: number) => {
@@ -24,15 +18,7 @@ export const hoursLabel = (seconds: number) => {
 };
 
 /** Whole dollars, for headline numbers: `$48,000`. */
-export const dollars = (value: number) =>
-  new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(value);
-
-const numberOr0 = (value: unknown) =>
-  typeof value === 'number' && Number.isFinite(value) ? value : 0;
+export const dollars = (value: number) => formatMoney({ value, precision: 0 });
 
 export type HomeNumbers = {
   openTasks: number;
@@ -64,7 +50,7 @@ export async function homeNumbers({
 }): Promise<HomeNumbers> {
   const user = req.user?.id;
   const midnight = calendarDay(today);
-  const week = startOfWeek(today);
+  const week = calendarDay(weekOf(today).start);
   const lastWeek = new Date(week.getTime() - 7 * DAY);
   const trendFrom = new Date(midnight.getTime() - (TREND_DAYS - 1) * DAY);
   const mine: Where[] = [
@@ -109,8 +95,8 @@ export async function homeNumbers({
   let lastWeekToDateSeconds = 0;
 
   for (const entry of time.docs) {
-    const at = storedDay(entry.date);
-    const seconds = numberOr0(entry.duration);
+    const at = dayStart(entry.date);
+    const seconds = entry.duration ?? 0;
     const index = Math.round((at - trendFrom.getTime()) / DAY);
 
     if (index >= 0 && index < TREND_DAYS) dailyHours[index] += seconds / 3600;
@@ -142,7 +128,7 @@ export async function homeNumbers({
     numbers.unpaid = {
       count: docs.length,
       overdue: docs.filter(({ status }) => status === 'overdue').length,
-      total: docs.reduce((sum, { total }) => sum + numberOr0(total), 0),
+      total: docs.reduce((sum, { total }) => sum + (total ?? 0), 0),
     };
   }
 
@@ -159,10 +145,10 @@ export async function homeNumbers({
 
     numbers.pipeline = {
       count: docs.length,
-      total: docs.reduce((sum, { amount }) => sum + numberOr0(amount), 0),
+      total: docs.reduce((sum, { amount }) => sum + (amount ?? 0), 0),
       weighted: docs.reduce(
         (sum, { amount, probability }) =>
-          sum + numberOr0(amount) * numberOr0(probability),
+          sum + (amount ?? 0) * (probability ?? 0),
         0,
       ),
     };

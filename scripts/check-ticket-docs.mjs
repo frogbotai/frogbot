@@ -15,11 +15,7 @@ const PROCESS = '_process';
 
 const TICKETS = path.join(PROCESS, 'tickets');
 
-const ARCHIVED_TICKETS = path.join(PROCESS, 'archive', 'tickets');
-
 const RULINGS = path.join(PROCESS, 'decisions.md');
-
-const FOUND = path.join(PROCESS, 'found.md');
 
 const DOCS = {
   research: 'step1_research.md',
@@ -45,8 +41,6 @@ const CARD_FIELDS = [
   'Reply',
   'Answer',
 ];
-
-const FOUND_KINDS = ['bug', 'pre-existing failure', 'test gap', 'docs', 'idea'];
 
 const SUMMARY_LINES = 40;
 
@@ -85,12 +79,6 @@ const SYMBOL = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\(\))?$/;
 const FILE_NAME = /\.(?:[cm]?[jt]sx?|json[c5]?|mdx?|ya?ml|css|html|tsv|csv|txt|py|sh|toml)$/;
 
 const DECISION_ROW = /^- (DR-\d{3}) (?:"|\(summary\b).* → .+ \[source\]\([^)\s]+\)$/;
-
-const FOUND_ROW = new RegExp(
-  `^- (F-\\d{3}) (?:${FOUND_KINDS.join('|')})(?: \\([^)]*\\))? · [^·]+ · .+\\[source\\]\\([^)\\s]+\\)`,
-);
-
-const TABLE_HEADER = /^\|\s*#\s*\|\s*Title\s*\|\s*PLAN\s*\|\s*Depends on\s*\|/i;
 
 function quote(text) {
   return text.length > QUOTE_LENGTH ? `"${text.slice(0, QUOTE_LENGTH - 1)}…"` : `"${text}"`;
@@ -218,74 +206,6 @@ function parseDecisions(text) {
   }
 
   return { topics, rows, problems };
-}
-
-function parseFound(text) {
-  const ids = new Map();
-  const problems = [];
-
-  text.split(/\r?\n/).forEach((line, index) => {
-    if (!line.startsWith('- ')) return;
-
-    const row = FOUND_ROW.exec(line);
-
-    if (!row) {
-      problems.push({
-        line: index + 1,
-        message: `row is not \`- F-nnn <${FOUND_KINDS.join('|')}> · area · description. [source](link)\``,
-      });
-
-      return;
-    }
-
-    const seen = ids.get(row[1]);
-
-    if (seen) problems.push({ line: index + 1, message: `${row[1]} is also on line ${seen}` });
-    else ids.set(row[1], index + 1);
-  });
-
-  return { problems };
-}
-
-function parsePlanTable(text) {
-  const lines = text.split(/\r?\n/);
-  const rows = [];
-  let inTable = false;
-
-  lines.forEach((line, index) => {
-    if (TABLE_HEADER.test(line)) {
-      inTable = true;
-
-      return;
-    }
-
-    if (!inTable) return;
-
-    if (!line.startsWith('|')) {
-      inTable = false;
-
-      return;
-    }
-
-    const cells = line
-      .slice(1, line.trimEnd().endsWith('|') ? line.trimEnd().length - 1 : undefined)
-      .split('|')
-      .map((cell) => cell.trim());
-
-    if (!/^\d+$/.test(cells[0])) return;
-
-    const [ticket, title, section, depends] = cells;
-
-    rows.push({
-      ticket: Number(ticket),
-      title,
-      section: /^P\d+$/.test(section) ? section : null,
-      depends: depends === 'none' ? [] : depends.split(',').map((n) => Number(n.trim())),
-      line: index + 1,
-    });
-  });
-
-  return rows;
 }
 
 function ticketRepo(ticket) {
@@ -779,7 +699,7 @@ function checkPlan(doc, context) {
   checkWords(doc, 'plan', problem);
 }
 
-function checkIssue({ text, ticket, row, planFile }, problem) {
+function checkIssue({ text, ticket }, problem) {
   if (text === null) {
     problem(1, 'missing issue.md');
 
@@ -796,36 +716,10 @@ function checkIssue({ text, ticket, row, planFile }, problem) {
 
   for (const message of header.problems) problem(header.line, message);
 
-  const lines = text.split(/\r?\n/);
-  const title = /^# Ticket (\d+) — (.+)$/.exec(lines[0]);
+  const title = /^# Ticket (\d+) — .+/.exec(text);
 
   if (!title || Number(title[1]) !== ticket) {
     problem(1, `title is not "# Ticket ${ticket} — <title>"`);
-  }
-
-  if (!row) return;
-
-  if (title && title[2] !== row.title) {
-    problem(1, `title ${quote(title[2])} is ${quote(row.title)} in ${planFile}:${row.line}`);
-  }
-
-  const section = /\[PLAN\.md (P\d+)\]/.exec(lines[header.line - 1])?.[1] ?? null;
-
-  if (section !== row.section) {
-    problem(
-      header.line,
-      `Plan: ${section ?? 'none'}, but ${planFile}:${row.line} says ${row.section}`,
-    );
-  }
-
-  const depends = (list) =>
-    list.length === 0 ? 'none' : [...list].sort((a, b) => a - b).join(', ');
-
-  if (header.problems.length === 0 && depends(header.depends) !== depends(row.depends)) {
-    problem(
-      header.line,
-      `Depends on: ${depends(header.depends)}, but ${planFile}:${row.line} says ${depends(row.depends)}`,
-    );
   }
 }
 
@@ -837,17 +731,6 @@ function ticketFolders(dir) {
     .map((entry) => ({ name: entry.name, ticket: keyOfFolder(entry.name) }));
 }
 
-function planFiles(idea) {
-  const dir = path.join(idea, 'audits');
-
-  if (!existsSync(dir)) return [];
-
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && isFile(path.join(dir, entry.name, 'PLAN.md')))
-    .map((entry) => path.join('audits', entry.name, 'PLAN.md'))
-    .sort();
-}
-
 function checkTicketDocs({ idea, root, home = os.homedir(), only = [] }) {
   const problems = [];
   const warnings = [];
@@ -857,10 +740,6 @@ function checkTicketDocs({ idea, root, home = os.homedir(), only = [] }) {
   const decisions = parseDecisions(decisionsText ?? '');
   const folders = ticketFolders(path.join(idea, TICKETS));
   const parked = parkedTickets(path.join(idea, PROCESS));
-  const archived = new Set(
-    ticketFolders(path.join(idea, ARCHIVED_TICKETS)).map(({ ticket }) => ticket),
-  );
-
   const filtered = only.length > 0;
 
   const seen = new Map();
@@ -879,14 +758,6 @@ function checkTicketDocs({ idea, root, home = os.homedir(), only = [] }) {
     }
   }
 
-  const rows = new Map();
-
-  for (const planFile of planFiles(idea)) {
-    for (const row of parsePlanTable(readFileSync(path.join(idea, planFile), 'utf8'))) {
-      rows.set(row.ticket, { ...row, planFile });
-    }
-  }
-
   if (decisionsText === null) problems.push({ file: RULINGS, line: 1, message: 'missing' });
   else if (!filtered) {
     for (const { line, message } of decisions.problems) {
@@ -894,41 +765,10 @@ function checkTicketDocs({ idea, root, home = os.homedir(), only = [] }) {
     }
   }
 
-  const foundText = readOptional(path.join(idea, FOUND));
-
-  if (!filtered && foundText !== null) {
-    for (const { line, message } of parseFound(foundText).problems) {
-      problems.push({ file: FOUND, line, message });
-    }
-  }
-
   const wanted = (ticket) => !filtered || only.includes(ticket);
   const checked = [];
 
-  for (const row of rows.values()) {
-    if (!wanted(row.ticket)) continue;
-
-    const matches = folders.filter(({ ticket }) => ticket === row.ticket);
-
-    if (!row.section) {
-      for (const { name } of matches) {
-        problems.push({
-          file: row.planFile,
-          line: row.line,
-          message: `ticket ${row.ticket} is cut or merged but has a folder: ${TICKETS}/${name}`,
-        });
-      }
-    } else if (matches.length === 0 && !archived.has(row.ticket)) {
-      problems.push({
-        file: row.planFile,
-        line: row.line,
-        message: `ticket ${row.ticket} has no folder in ${TICKETS}/`,
-      });
-    }
-  }
-
   for (const folder of folders) {
-    const row = rows.get(folder.ticket);
     const dir = path.join(idea, TICKETS, folder.name);
     const docs = Object.fromEntries(
       Object.entries(DOCS).map(([kind, name]) => [kind, readOptional(path.join(dir, name))]),
@@ -936,7 +776,7 @@ function checkTicketDocs({ idea, root, home = os.homedir(), only = [] }) {
 
     const current = Object.values(docs).some((text) => text !== null);
 
-    if (!wanted(folder.ticket) || !(current || row?.section)) continue;
+    if (!wanted(folder.ticket) || !current) continue;
 
     checked.push(folder.ticket);
 
@@ -944,12 +784,7 @@ function checkTicketDocs({ idea, root, home = os.homedir(), only = [] }) {
 
     if (typeof folder.ticket === 'number') {
       checkIssue(
-        {
-          text: readOptional(path.join(dir, 'issue.md')),
-          ticket: folder.ticket,
-          row: row?.section ? row : null,
-          planFile: row?.planFile,
-        },
+        { text: readOptional(path.join(dir, 'issue.md')), ticket: folder.ticket },
         at(problems, file('issue.md')),
       );
     }

@@ -2,21 +2,19 @@
 import { spawnSync } from 'node:child_process';
 import {
   appendFileSync,
-  closeSync,
   existsSync,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { createConnection } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs as parseFlags } from 'node:util';
 
 import { checkCommitMessage, TYPES } from './commit-msg.mjs';
 import {
@@ -38,9 +36,11 @@ import {
   findingRefusal,
   parseFinding,
 } from './lib/found.mjs';
+import { lines } from './lib/git.mjs';
 import { acquireSlot, LAND_LOCK } from './lib/slot.mjs';
 import { readSessions, statsRows, summarize } from './lib/stats.mjs';
-import { runGroups, verifyInputs, worktreePatchId } from './lib/verify.mjs';
+import { duration, runCommand, runGroups, verifyInputs, worktreePatchId } from './lib/verify.mjs';
+import { PLAIN_ENV } from './lib/workspace.mjs';
 
 export const FULL_TIER = [
   '**/migrations/**',
@@ -101,7 +101,15 @@ const FOUND_USAGE = `pnpm ticket found [--repo ${FINDING_REPOS.join('|')}] [--so
 const USAGE =
   'usage: pnpm ticket new <slug> [--repo <repo>] [--type <type>] | new <n> [--type <type>] | new --issue <repo>#<n> [--type <type>] | land <n> | status [--batch <n>] | stats [--batch <n>] | found [--repo <repo>] [--source <command>] [--noticed] (row on stdin) | decisions (owner replies on stdin) | verify [--list]';
 
-const ENV = { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' };
+const FLAGS = {
+  type: { type: 'string' },
+  batch: { type: 'string' },
+  source: { type: 'string' },
+  repo: { type: 'string' },
+  issue: { type: 'string' },
+  list: { type: 'boolean' },
+  noticed: { type: 'boolean' },
+};
 
 const HEADER = /(?:^|\s·\s)Batch:/;
 
@@ -148,43 +156,16 @@ function number(text) {
 
 export function parseArgs(argv) {
   const [command, ...rest] = argv[0] === '--' ? argv.slice(1) : argv;
-  const options = { command };
-  const positional = [];
+  let parsed;
 
-  for (let index = 0; index < rest.length; index++) {
-    const arg = rest[index];
-
-    if (arg === '--list') {
-      options.list = true;
-      continue;
-    }
-
-    if (arg === '--noticed') {
-      options.noticed = true;
-      continue;
-    }
-
-    const flag = {
-      '--type': 'type',
-      '--batch': 'batch',
-      '--source': 'source',
-      '--repo': 'repo',
-      '--issue': 'issue',
-    }[arg];
-
-    if (!flag) {
-      if (arg.startsWith('-')) return { error: `unknown argument "${arg}"` };
-
-      positional.push(arg);
-      continue;
-    }
-
-    const value = rest[++index];
-
-    if (value === undefined) return { error: `${arg} needs a value` };
-
-    options[flag] = value;
+  try {
+    parsed = parseFlags({ args: rest, options: FLAGS, allowPositionals: true });
+  } catch (error) {
+    return { error: error.message };
   }
+
+  const options = { command, ...parsed.values };
+  const positional = parsed.positionals;
 
   const allowed = {
     new: { ticket: false, flags: ['type', 'repo', 'issue'], optional: true },
@@ -815,7 +796,7 @@ function git(cwd, args, input) {
   const result = spawnSync('git', args, {
     cwd,
     encoding: 'utf8',
-    env: ENV,
+    env: PLAIN_ENV,
     input,
     maxBuffer: 256 * 1024 * 1024,
   });
@@ -833,10 +814,6 @@ function gitOut(cwd, args) {
   if (!result.ok) refuse(`git ${args.join(' ')} failed: ${result.err.split('\n')[0]}`);
 
   return result.out;
-}
-
-function lines(text) {
-  return text.split('\n').filter(Boolean);
 }
 
 function mainCheckout() {
@@ -956,10 +933,6 @@ function landedBranches(main) {
   });
 }
 
-function duration(ms) {
-  return ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms / 1000)}s`;
-}
-
 function openLog(main, name) {
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:]/g, '-');
   const file = path.join(main, '.idea', 'tmp', `ticket-${name}-${stamp}.log`);
@@ -974,22 +947,12 @@ function step(log, label, command, args, cwd) {
   const started = performance.now();
 
   process.stdout.write(`${label} … `);
-  appendFileSync(log, `\n$ ${[command, ...args].join(' ')}  (${cwd})\n`);
 
-  const start = statSync(log).size;
-  const fd = openSync(log, 'a');
-  const result = spawnSync(command, args, { cwd, env: ENV, stdio: ['ignore', fd, fd] });
+  const result = runCommand(log, [command, ...args], cwd);
 
-  closeSync(fd);
+  console.log(`${result.ok ? 'ok' : 'failed'} · ${duration(performance.now() - started)}`);
 
-  const output = readFileSync(log).subarray(start).toString('utf8');
-  const code = result.status ?? 1;
-  const took = duration(performance.now() - started);
-
-  appendFileSync(log, `→ exit ${code} · ${took}\n`);
-  console.log(`${code === 0 ? 'ok' : 'failed'} · ${took}`);
-
-  return { ok: code === 0, output };
+  return result;
 }
 
 function patchId(cwd) {
@@ -1182,7 +1145,7 @@ function setupSteps(repo, dir) {
 }
 
 function gh(args, input) {
-  const result = spawnSync('gh', args, { encoding: 'utf8', env: ENV, input });
+  const result = spawnSync('gh', args, { encoding: 'utf8', env: PLAIN_ENV, input });
 
   if (result.error || result.status !== 0) {
     refuse(

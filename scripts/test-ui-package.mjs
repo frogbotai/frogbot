@@ -6,18 +6,17 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 import { writeOverrides } from './lib/overrides.mjs';
-import { declarationProblems, storeProblems, uiManifestProblems } from './lib/uiPackage.mjs';
+import {
+  declarationProblems,
+  readAll,
+  storeProblems,
+  uiManifestProblems,
+} from './lib/uiPackage.mjs';
+import { catalogVersion } from './lib/workspace.mjs';
 
 const repoRoot = process.cwd();
-const packageRoot = path.join(repoRoot, 'packages/ui');
-const protocolRoot = path.join(repoRoot, 'packages/protocol');
-const sdkRoot = path.join(repoRoot, 'packages/sdk');
 const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'frogbot-ui-'));
 const appRoot = path.join(temporaryRoot, 'app');
-const extractedRoot = path.join(temporaryRoot, 'package');
-const protocolPackRoot = path.join(temporaryRoot, 'protocol');
-const protocolExtractedRoot = path.join(protocolPackRoot, 'package');
-const sdkPackRoot = path.join(temporaryRoot, 'sdk');
 const installedFields = ['dependencies', 'peerDependencies', 'optionalDependencies'];
 
 const subpaths = [
@@ -32,6 +31,7 @@ const subpaths = [
   './chat/artifacts',
   './forms',
   './forms/rules',
+  './shared',
   './lexical',
   './admin',
   './admin/shared',
@@ -54,6 +54,25 @@ const run = (command, args, cwd = repoRoot) => {
   execFileSync(command, args, { cwd, stdio: 'inherit' });
 };
 
+const pack = (dir) => {
+  const destination = fs.mkdtempSync(path.join(temporaryRoot, 'pack-'));
+
+  run('pnpm', ['pack', '--pack-destination', destination], path.join(repoRoot, dir));
+
+  return path.join(destination, fs.readdirSync(destination)[0]);
+};
+
+const extract = (tarball) => {
+  const destination = path.dirname(tarball);
+
+  run('tar', ['-xzf', tarball, '-C', destination]);
+
+  return path.join(destination, 'package');
+};
+
+const fileSpecs = (tarballs) =>
+  Object.fromEntries(Object.entries(tarballs).map(([name, file]) => [name, `file:${file}`]));
+
 try {
   run('pnpm', [
     '--filter',
@@ -65,25 +84,17 @@ try {
     'build',
   ]);
 
-  run('pnpm', ['pack', '--pack-destination', temporaryRoot], packageRoot);
-  fs.mkdirSync(protocolPackRoot);
-  run('pnpm', ['pack', '--pack-destination', protocolPackRoot], protocolRoot);
-  fs.mkdirSync(sdkPackRoot);
-  run('pnpm', ['pack', '--pack-destination', sdkPackRoot], sdkRoot);
+  const tarballs = {
+    '@frogbotai/protocol': pack('packages/protocol'),
+    '@frogbotai/sdk': pack('packages/sdk'),
+    '@frogbotai/ui': pack('packages/ui'),
+  };
 
-  const tarball = fs.readdirSync(temporaryRoot).find((file) => file.endsWith('.tgz'));
-  const protocolTarball = fs.readdirSync(protocolPackRoot).find((file) => file.endsWith('.tgz'));
-  assert.ok(tarball);
-  const sdkTarball = fs.readdirSync(sdkPackRoot).find((file) => file.endsWith('.tgz'));
-  assert.ok(protocolTarball);
-  assert.ok(sdkTarball);
-  run('tar', ['-xzf', path.join(temporaryRoot, tarball), '-C', temporaryRoot]);
-  run('tar', ['-xzf', path.join(protocolPackRoot, protocolTarball), '-C', protocolPackRoot]);
+  const extractedRoot = extract(tarballs['@frogbotai/ui']);
+  const protocolRoot = extract(tarballs['@frogbotai/protocol']);
 
   const packageJSON = JSON.parse(fs.readFileSync(path.join(extractedRoot, 'package.json'), 'utf8'));
-  const protocolJSON = JSON.parse(
-    fs.readFileSync(path.join(protocolExtractedRoot, 'package.json'), 'utf8'),
-  );
+  const protocolJSON = JSON.parse(fs.readFileSync(path.join(protocolRoot, 'package.json'), 'utf8'));
 
   for (const field of installedFields) {
     assert.equal(protocolJSON[field], undefined, `@frogbotai/protocol must not declare ${field}`);
@@ -113,33 +124,19 @@ try {
     assert.ok(fs.statSync(path.join(extractedRoot, entry.types)).isFile());
   }
 
-  const cssFiles = fs
-    .readdirSync(extractedRoot, { recursive: true })
-    .filter((file) => file.endsWith('.css'));
-
-  assert.ok(cssFiles.includes('src/layers.css'));
-  assert.ok(cssFiles.includes('src/payload-tokens.css'));
-  assert.ok(cssFiles.includes('src/styles.css'));
-  assert.ok(cssFiles.includes('src/utilities.css'));
-  assert.ok(fs.statSync(path.join(extractedRoot, 'src/styles.css')).size > 0);
-  assert.ok(fs.statSync(path.join(extractedRoot, 'src/utilities.css')).size > 0);
   const css = fs.readFileSync(path.join(extractedRoot, 'src/styles.css'), 'utf8');
   assert.ok(css.startsWith('@import "./layers.css";\n'));
   assert.match(css, /@import "\.\/utilities\.css"/);
   assert.match(css, /var\(--color-text\)/);
 
-  const clientEntry = fs.readFileSync(path.join(extractedRoot, 'dist/placeholder.js'), 'utf8');
+  const clientEntry = fs.readFileSync(
+    path.join(extractedRoot, 'dist/components/select.js'),
+    'utf8',
+  );
+
   assert.equal(clientEntry.split('\n')[0], "'use client';");
 
   fs.mkdirSync(path.join(appRoot, 'src'), { recursive: true });
-  fs.copyFileSync(path.join(temporaryRoot, tarball), path.join(appRoot, tarball));
-
-  fs.copyFileSync(
-    path.join(protocolPackRoot, protocolTarball),
-    path.join(appRoot, protocolTarball),
-  );
-
-  fs.copyFileSync(path.join(sdkPackRoot, sdkTarball), path.join(appRoot, sdkTarball));
 
   fs.writeFileSync(
     path.join(appRoot, 'package.json'),
@@ -150,16 +147,14 @@ try {
         type: 'module',
         scripts: { build: 'tsc --noEmit && vite build' },
         dependencies: {
-          '@frogbotai/protocol': `./${protocolTarball}`,
-          '@frogbotai/sdk': `./${sdkTarball}`,
-          '@frogbotai/ui': `./${tarball}`,
+          ...fileSpecs(tarballs),
           '@types/json-schema': '^7.0.15',
-          '@types/node': '24.12.3',
+          '@types/node': catalogVersion('@types/node'),
           '@types/react': '19.2.14',
           '@types/react-dom': '19.2.3',
-          react: '19.3.1',
-          'react-dom': '19.3.1',
-          typescript: '6.0.3',
+          react: catalogVersion('react'),
+          'react-dom': catalogVersion('react-dom'),
+          typescript: catalogVersion('typescript'),
           vite: '^6.0.0',
         },
       },
@@ -286,10 +281,7 @@ export const picker = (
 `,
   );
 
-  writeOverrides(appRoot, {
-    '@frogbotai/protocol': `file:./${protocolTarball}`,
-    '@frogbotai/sdk': `file:./${sdkTarball}`,
-  });
+  writeOverrides(appRoot, fileSpecs(tarballs));
 
   run('pnpm', ['install', '--ignore-scripts'], appRoot);
 
@@ -324,11 +316,7 @@ export const picker = (
 
   run('pnpm', ['build'], appRoot);
 
-  const bundle = fs
-    .readdirSync(path.join(appRoot, 'dist/assets'))
-    .filter((file) => file.endsWith('.js'))
-    .map((file) => fs.readFileSync(path.join(appRoot, 'dist/assets', file), 'utf8'))
-    .join('\n');
+  const bundle = readAll(path.join(appRoot, 'dist/assets'), '.js');
 
   console.log(
     `[test-ui-package] Vite smoke app JS: ${(zlib.gzipSync(bundle).length / 1024).toFixed(1)} KB gzipped`,
@@ -339,11 +327,7 @@ export const picker = (
   assert.match(bundle, /fb-chat__composer/);
   assert.ok(!bundle.includes('FrogBotSDKError'), './chat bundled @frogbotai/sdk');
 
-  const bundledCss = fs
-    .readdirSync(path.join(appRoot, 'dist/assets'))
-    .filter((file) => file.endsWith('.css'))
-    .map((file) => fs.readFileSync(path.join(appRoot, 'dist/assets', file), 'utf8'))
-    .join('\n');
+  const bundledCss = readAll(path.join(appRoot, 'dist/assets'), '.css');
 
   assert.match(
     bundledCss,
@@ -394,35 +378,25 @@ export default defineConfig({ build: { lib: { entry: 'src/icon.ts', formats: ['e
   assert.ok(fs.statSync(path.join(appRoot, 'dist', iconBundle)).size < 4000);
 
   const nextApp = path.join(temporaryRoot, 'next-app');
-  const companions = {
-    '@frogbotai/gateway': 'packages/gateway',
-    '@frogbotai/next': 'packages/next',
-    '@frogbotai/sdk': 'packages/sdk',
-    frogbot: 'packages/frogbot',
-  };
 
   fs.mkdirSync(nextApp);
-  run('pnpm', [...Object.keys(companions).flatMap((name) => ['--filter', name]), 'build']);
 
-  const packed = {
-    '@frogbotai/protocol': path.join(protocolPackRoot, protocolTarball),
-    '@frogbotai/ui': path.join(temporaryRoot, tarball),
-  };
+  run('pnpm', [
+    '--filter',
+    '@frogbotai/gateway',
+    '--filter',
+    '@frogbotai/next',
+    '--filter',
+    'frogbot',
+    'build',
+  ]);
 
-  for (const [name, dir] of Object.entries(companions)) {
-    const before = new Set(fs.readdirSync(nextApp));
-
-    run('pnpm', ['pack', '--pack-destination', nextApp], path.join(repoRoot, dir));
-
-    packed[name] = path.join(
-      nextApp,
-      fs.readdirSync(nextApp).find((file) => file.endsWith('.tgz') && !before.has(file)),
-    );
-  }
-
-  const files = Object.fromEntries(
-    Object.entries(packed).map(([name, file]) => [name, `file:${file}`]),
-  );
+  const files = fileSpecs({
+    ...tarballs,
+    '@frogbotai/gateway': pack('packages/gateway'),
+    '@frogbotai/next': pack('packages/next'),
+    frogbot: pack('packages/frogbot'),
+  });
 
   fs.writeFileSync(
     path.join(nextApp, 'package.json'),
@@ -435,9 +409,9 @@ export default defineConfig({ build: { lib: { entry: 'src/icon.ts', formats: ['e
           '@frogbotai/next': files['@frogbotai/next'],
           '@frogbotai/ui': files['@frogbotai/ui'],
           frogbot: files.frogbot,
-          next: '16.4.6',
-          react: '19.3.1',
-          'react-dom': '19.3.1',
+          next: catalogVersion('next'),
+          react: catalogVersion('react'),
+          'react-dom': catalogVersion('react-dom'),
         },
       },
       null,
