@@ -1020,44 +1020,6 @@
     max-width: none;
   }
 
-  /* Option pills: the value at rest, and every option in the picker with a check on the current one. */
-  .fb-panel-select__option {
-    align-items: center;
-    display: flex;
-    gap: var(--spacer-2);
-    min-width: 0;
-  }
-
-  .fb-panel-select__option .fb-option-pill {
-    min-height: 22px;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .fb-panel-select__check {
-    color: var(--color-icon-secondary);
-    flex: none;
-    margin-left: auto;
-  }
-
-  .fb-panel-select__menu .rs__option {
-    background: none;
-    color: var(--color-text);
-    min-height: 32px;
-    padding: var(--spacer-1) var(--spacer-2);
-  }
-
-  .fb-panel-select__menu .rs__option--is-focused,
-  .fb-panel-select__menu .rs__option--is-selected.rs__option--is-focused {
-    background: var(--color-bg-hover);
-  }
-
-  .fb-panel-select .rs__single-value {
-    max-width: none;
-  }
-
   /* Asana marks nothing as required in the panel; a missing value still shows its error. */
   .fb-record-panel-properties__row .field-label .required {
     display: none;
