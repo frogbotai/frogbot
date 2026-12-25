@@ -27,6 +27,7 @@ import { createPortal } from 'react-dom';
 import { GlowSpinner } from '../../../components/glow-spinner.js';
 import { useChangeHold } from '../../../hooks/use-change-hold.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
+import { serverMessage } from '../../utilities/serverMessage.js';
 import { getPath, mergePaths, setPath } from '../cells.js';
 import type { DeleteAccess } from '../deleteAccess.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
@@ -311,12 +312,10 @@ export function InlineAddRows({
 
         const body = (await response.json().catch(() => ({}))) as {
           doc?: { id: number | string };
-          errors?: { message?: string }[];
-          message?: string;
         };
 
         if (!response.ok || !body.doc) {
-          throw new Error(body.errors?.[0]?.message ?? body.message ?? response.statusText);
+          throw new Error(serverMessage(body) ?? response.statusText);
         }
 
         const { id } = body.doc;

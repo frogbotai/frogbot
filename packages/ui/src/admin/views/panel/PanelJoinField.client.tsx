@@ -10,6 +10,7 @@ import * as qs from 'qs-esm';
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 import { PanelSection } from '../../elements/PanelSection/index.client.js';
+import { serverMessage } from '../../utilities/serverMessage.js';
 import { getPath, setPath } from '../cells.js';
 import { resolveFieldAtPath } from '../fieldPath.js';
 import { useNotify } from '../notify.js';
@@ -179,14 +180,13 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
         },
       ).catch(() => undefined);
 
-      const result = (await response?.json().catch(() => undefined)) as
-        { doc?: Row; errors?: { message?: string }[] } | undefined;
+      const result = (await response?.json().catch(() => undefined)) as { doc?: Row } | undefined;
 
       if (!response?.ok || !result?.doc) {
         setDraft(undefined);
 
         report.error(
-          result?.errors?.[0]?.message ??
+          serverMessage(result) ??
             report.t('frogbot:toastCouldNotAdd', { object: singular.toLowerCase() }),
         );
 

@@ -5,6 +5,7 @@ import type { PopulateType } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 import { useCallback } from 'react';
 
+import { serverMessage } from '../../utilities/serverMessage.js';
 import { appendQuery } from '../cells.js';
 import { useNotify } from '../notify.js';
 import { useRecordLabels } from './recordLabels.js';
@@ -72,16 +73,9 @@ export type SaveRecordProps = {
 };
 
 async function readFailure(response: Response): Promise<SaveRecordError> {
-  const body = (await response.json().catch(() => ({}))) as {
-    errors?: { message?: string }[];
-    message?: string;
-  };
+  const body: unknown = await response.json().catch(() => ({}));
 
-  return new SaveRecordError(
-    body.errors?.[0]?.message ?? body.message ?? response.statusText,
-    response.status,
-    body,
-  );
+  return new SaveRecordError(serverMessage(body) ?? response.statusText, response.status, body);
 }
 
 /**
