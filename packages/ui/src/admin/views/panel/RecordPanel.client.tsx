@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState }
 
 import { SidePanelBar } from '../../../components/side-panel-bar.js';
 import { useResizeHandle } from '../../../components/side-panel-resize.js';
+import { useDelayedFlag } from '../../../hooks/use-delayed-flag.js';
 import { useIsMobile } from '../../../hooks/use-mobile.js';
 import { PANEL_WIDTH } from './config.js';
 import { PanelConfig } from './PanelConfig.client.js';
@@ -21,7 +22,6 @@ import { revealRecord, viewRecordTitle } from './recordSteps.js';
 import type { RenderRecordPanelArgs, RenderRecordPanelResult } from './renderRecordPanel.js';
 import { TitleFocusContext, useTitleFocusRequests } from './titleFocus.js';
 import type { RecordPanelNav } from './types.js';
-import { useDelayed } from './useDelayed.js';
 import { useOnline } from './useOnline.js';
 import { usePanelKeys } from './usePanelKeys.js';
 import { usePanelPlacement } from './usePanelPlacement.js';
@@ -281,7 +281,7 @@ export function RecordPanel({
     setError(undefined);
   }, [shown]);
 
-  const slow = useDelayed(loading, LOADING_DELAY);
+  const slow = useDelayedFlag(loading, LOADING_DELAY);
 
   useLayoutEffect(() => {
     const copy = pendingCopy.current;

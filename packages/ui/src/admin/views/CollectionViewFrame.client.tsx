@@ -15,6 +15,7 @@ import {
 import type { ViewTypes } from 'payload';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useDelayedFlag } from '../../hooks/use-delayed-flag.js';
 import { type ViewTab, ViewTabs } from '../elements/ViewTabs/index.client.js';
 import { CreateDefaultsProvider } from './controls/createDefaults.client.js';
 import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
@@ -25,7 +26,6 @@ import { RecordPanel } from './panel/RecordPanel.client.js';
 import { RecordPanelProvider, useRecordPanel } from './panel/RecordPanelProvider.client.js';
 import { useRecordLinks } from './panel/useRecordLinks.js';
 import { SaveStatus } from './records/SaveStatus.client.js';
-import { useDelayedFlag } from './records/useViewRecords.js';
 import { PROGRESS_DELAY } from './states/useViewStates.js';
 import { ViewLoadingContext } from './states/ViewLoading.js';
 import { ViewSlotsContext } from './states/ViewSlots.js';

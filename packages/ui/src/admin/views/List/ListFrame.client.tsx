@@ -16,6 +16,7 @@ import {
 import type { ListViewClientProps } from 'payload';
 import { type ReactNode, useEffect, useRef } from 'react';
 
+import { useDelayedFlag } from '../../../hooks/use-delayed-flag.js';
 import { useAIListMenuItems } from '../../fields/AI/ListMenuItem.client.js';
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
@@ -26,7 +27,6 @@ import { useRecordPanel, useRecordPanelEvents } from '../panel/RecordPanelProvid
 import { getViewPreferenceKey } from '../preferences.js';
 import { useLiveRefresh } from '../records/useLiveRefresh.js';
 import { useRecordChanges } from '../records/useRecordChanges.js';
-import { useDelayedFlag } from '../records/useViewRecords.js';
 import { ResetViewButton, useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
 import { ViewEmpty, ViewError, ViewProgress } from '../states/ViewStates.js';

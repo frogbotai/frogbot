@@ -16,11 +16,11 @@ import type { PaginatedDocs, ViewTypes, Where } from 'payload';
 import { type ReactNode, useRef, useState } from 'react';
 
 import { OptionPill } from '../../../components/option-pill.js';
+import { useDelayedFlag } from '../../../hooks/use-delayed-flag.js';
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
 import type { DeleteAccess } from '../deleteAccess.js';
 import { toggleCollapsed } from '../groups/layout.js';
 import { useRefreshNow } from '../records/useLiveRefresh.js';
-import { useDelayedFlag } from '../records/useViewRecords.js';
 import { PROGRESS_DELAY } from '../states/useViewStates.js';
 import { GroupLoadMore } from './GroupLoadMore.client.js';
 import { InlineAddRows } from './InlineAdd.client.js';

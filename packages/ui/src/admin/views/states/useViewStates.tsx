@@ -5,7 +5,8 @@ import { useListQuery, useTranslation } from '@payloadcms/ui';
 import type { ClientCollectionConfig } from 'payload';
 import { type ReactNode, useContext } from 'react';
 
-import { useDelayedFlag, type ViewRecordsStatus } from '../records/useViewRecords.js';
+import { useDelayedFlag } from '../../../hooks/use-delayed-flag.js';
+import type { ViewRecordsStatus } from '../records/useViewRecords.js';
 import { ViewSlotsContext } from './ViewSlots.js';
 import { getEmptyReason, ViewBusy, ViewEmpty, ViewError, ViewProgress } from './ViewStates.js';
 
