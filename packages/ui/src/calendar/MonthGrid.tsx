@@ -141,7 +141,6 @@ export type MonthGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   countLabel?: (count: number) => string;
   /** The last load failed: the compact day list shows no count for an empty day. */
   failed?: boolean;
-  isAllDay?: (event: T) => boolean;
   /** Draws skeleton bars in every day while the first events load. */
   loading?: boolean;
   /** Whether a panel or popover is open: a click on an empty cell then only closes it. */
@@ -219,10 +218,8 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
       : new Set<string>();
 
   const canEdit = props.canEdit ?? (() => true);
-  const isBar =
-    props.isAllDay ??
-    ((event: T) =>
-      isAllDayEvent(event, { dateOnly: props.dateOnly, timeZone: calendar.range.timeZone }));
+  const isBar = (event: T) =>
+    isAllDayEvent(event, { dateOnly: props.dateOnly, timeZone: calendar.range.timeZone });
 
   const cellsOn = (key: string): CalendarCellEvent<T>[] =>
     calendar.cells

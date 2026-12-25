@@ -49,7 +49,6 @@ export type TimeGridProps<T extends CalendarEvent> = UseCalendarProps<T> & {
   allDayExpanded?: boolean;
   /** The starting px of one hour (24–160, default 48); hours still grow to fill a tall grid. */
   hourHeight?: number;
-  isAllDay?: (event: T) => boolean;
   /** Draws skeleton chips in every day while the first events load. */
   loading?: boolean;
   onAllDayExpandedChange?: (expanded: boolean) => void;
@@ -121,10 +120,8 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const days = getRangeDays(calendar.range, dayCount);
   const locale = props.locale ?? 'en-US';
   const displayZone = props.timeZone ?? 'UTC';
-  const isAllDay =
-    props.isAllDay ??
-    ((event: T) =>
-      isAllDayEvent(event, { dateOnly: props.dateOnly, timeZone: calendar.range.timeZone }));
+  const isAllDay = (event: T) =>
+    isAllDayEvent(event, { dateOnly: props.dateOnly, timeZone: calendar.range.timeZone });
 
   const timed = calendar.cells.filter(({ event }) => !isAllDay(event));
   const pending = props.pending
