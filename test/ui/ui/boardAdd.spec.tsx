@@ -242,13 +242,12 @@ function renderBoard(
   return render(
     <BoardViewClient
       canCreate
-      canDelete
-      canTrash
       canToggleDone={false}
       canUpdate
       collectionSlug="tasks"
       columnState={{ collapsed: [], hidden: [] }}
       columns={statusColumns}
+      deleteMode="trash"
       groupBy="status"
       inlineAdd={{ groupRequired: false, inline: true, required: [] }}
       limit={20}
@@ -493,12 +492,12 @@ describe('BoardView: Undo of an add', () => {
   });
 
   it.each([
-    { canTrash: false, trash: false },
-    { canTrash: true, trash: true },
-  ])('removes the card to the trash only when the user may trash ($canTrash)', async (row) => {
+    { deleteMode: 'permanent' as const, trash: false },
+    { deleteMode: 'trash' as const, trash: true },
+  ])('removes the card the way the user may delete it ($deleteMode)', async (row) => {
     stubFetch();
 
-    const { container, getByRole } = renderBoard({ canTrash: row.canTrash, trash: true });
+    const { container, getByRole } = renderBoard({ deleteMode: row.deleteMode, trash: true });
 
     fireEvent.click(getByRole('button', { name: 'Add a card to To do' }));
 
@@ -515,11 +514,7 @@ describe('BoardView: Undo of an add', () => {
   it('offers no Undo when the user may neither trash nor delete the card', async () => {
     const calls = stubFetch();
 
-    const { container, getByRole } = renderBoard({
-      canDelete: false,
-      canTrash: false,
-      trash: true,
-    });
+    const { container, getByRole } = renderBoard({ deleteMode: undefined, trash: true });
 
     fireEvent.click(getByRole('button', { name: 'Add a card to To do' }));
 

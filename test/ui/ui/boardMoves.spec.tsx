@@ -201,13 +201,12 @@ function renderBoard() {
   return render(
     <BoardViewClient
       canCreate={false}
-      canDelete
-      canTrash={false}
       canToggleDone={false}
       canUpdate
       collectionSlug="tasks"
       columnState={{ collapsed: [], hidden: [] }}
       columns={statusColumns}
+      deleteMode="permanent"
       groupBy="status"
       inlineAdd={{ groupRequired: false, inline: false, required: [] }}
       limit={20}

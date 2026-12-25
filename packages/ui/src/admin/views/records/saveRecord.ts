@@ -78,6 +78,24 @@ async function readFailure(response: Response): Promise<SaveRecordError> {
   return new SaveRecordError(serverMessage(body) ?? response.statusText, response.status, body);
 }
 
+/** Deletes one record for good; a refusal throws a `SaveRecordError`. */
+export async function deleteRecord({
+  api,
+  collectionSlug,
+  id,
+}: {
+  api: string;
+  collectionSlug: string;
+  id: number | string;
+}): Promise<void> {
+  const response = await fetch(
+    formatAdminURL({ apiRoute: api, path: `/${collectionSlug}/${encodeURIComponent(String(id))}` }),
+    { credentials: 'include', method: 'DELETE' },
+  );
+
+  if (!response.ok) throw await readFailure(response);
+}
+
 /**
  * Saves one record from a view: a `PATCH` of only the changed paths, through the page's
  * per-record queue, so a record never has two saves in flight and the latest change wins. Resolves

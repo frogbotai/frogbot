@@ -15,6 +15,7 @@ import { CardProvider } from '../cards/blocks/CardContext.client.js';
 import { resolveCardDates } from '../cards/blocks/cardFields.js';
 import { type CardThumbnail, hasCardImage } from '../cards/thumbnail.js';
 import { appendQuery, getPath, setPath } from '../cells.js';
+import type { DeleteAccess } from '../deleteAccess.js';
 import { adjustGroupCount, getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { sentence, useNotify, useTranslate } from '../notify.js';
@@ -65,6 +66,11 @@ export type BoardViewClientProps = {
   color?: string;
   columnState: BoardColumnState;
   columns: ResolvedGroup[];
+  /**
+   * How Undo removes a new card: `trash` moves it to the trash, `permanent` deletes it. Absent when
+   * the user may do neither, so an add offers no Undo.
+   */
+  deleteMode: DeleteAccess['mode'];
   filter?: Record<string, unknown>;
   groupBy: string;
   limit: number;
@@ -76,10 +82,6 @@ export type BoardViewClientProps = {
   searchIndex?: string;
   thumbnail: CardThumbnail;
   canCreate: boolean;
-  /** The user may delete records permanently; with neither this nor `canTrash`, an add offers no Undo. */
-  canDelete: boolean;
-  /** The user may move records to the trash, so Undo of an add trashes the card instead of deleting it. */
-  canTrash: boolean;
   canToggleDone: boolean;
   canUpdate: boolean;
   inlineAdd: BoardInlineAdd;
@@ -357,7 +359,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
   });
 
   const offerRemove = (doc: Row) => {
-    if (!props.canTrash && !props.canDelete) return;
+    if (!props.deleteMode) return;
 
     undo.offer({
       changes: [
@@ -365,7 +367,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
           collectionSlug: props.collectionSlug,
           id: doc.id,
           onReverted: () => removeRow(doc.id),
-          trash: props.canTrash,
+          trash: props.deleteMode === 'trash',
         }),
       ],
       kind: 'added',

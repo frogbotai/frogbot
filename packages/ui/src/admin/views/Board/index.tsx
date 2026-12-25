@@ -11,6 +11,7 @@ import { getOptionColors } from '../../fields/optionColor.js';
 import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbnail.js';
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
+import { deleteAccess } from '../deleteAccess.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { getCollapsedKey } from '../groups/keys.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
@@ -151,7 +152,13 @@ export async function BoardView(input: AdminViewServerProps) {
   });
 
   const thumbnail = resolveCardThumbnail({ collectionConfig, view: board });
-  const trashable = await canTrash({ collectionSlug, req: initPageResult.req });
+
+  const { mode: deleteMode } = deleteAccess({
+    hasDeletePermission: permissions?.delete,
+    hasTrashPermission: await canTrash({ collectionSlug, req: initPageResult.req }),
+    trash: collectionConfig.trash,
+  });
+
   const colorField = board.color
     ? getFieldByPath({ fields: collectionConfig.flattenedFields, path: board.color })?.field
     : undefined;
@@ -188,6 +195,7 @@ export async function BoardView(input: AdminViewServerProps) {
             : [],
         )}
         columns={columns}
+        deleteMode={deleteMode}
         filter={board.filter}
         groupBy={groupBy}
         limit={board.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT}
@@ -202,8 +210,6 @@ export async function BoardView(input: AdminViewServerProps) {
         thumbnail={thumbnail}
         viewSlug={board.slug}
         canCreate={Boolean(permissions?.create)}
-        canDelete={Boolean(permissions?.delete)}
-        canTrash={trashable}
         canToggleDone={Boolean(
           permissions?.update && useAsDone && canUpdateField(permissions.fields, useAsDone),
         )}

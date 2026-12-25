@@ -13,12 +13,12 @@ import {
 } from '../notify.js';
 import type { SavePatch } from '../records/saveQueue.js';
 import {
+  deleteRecord,
   pendingSaves,
   type SavedDoc,
   type SaveRecordProps,
   useSaveRecord,
 } from '../records/saveRecord.js';
-import { SaveRecordError } from '../records/saveRecordError.js';
 import { UndoToastAction } from './UndoToastAction.js';
 import {
   createUndoToasts,
@@ -201,21 +201,7 @@ export function useUndoableChange() {
               key,
               patch: {},
               send: async () => {
-                const response = await fetch(
-                  formatAdminURL({
-                    apiRoute: api,
-                    path: `/${collectionSlug}/${encodeURIComponent(String(id))}`,
-                  }),
-                  { credentials: 'include', method: 'DELETE' },
-                );
-
-                if (!response.ok) {
-                  throw new SaveRecordError(
-                    response.statusText,
-                    response.status,
-                    await response.json().catch(() => undefined),
-                  );
-                }
+                await deleteRecord({ api, collectionSlug, id });
 
                 return { id };
               },
