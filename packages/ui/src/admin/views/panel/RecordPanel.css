@@ -208,8 +208,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .fb-record-panel__progress::after,
-    .fb-record-panel-header__marker--saving::before {
+    .fb-record-panel__progress::after {
       animation: none;
     }
   }

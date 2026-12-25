@@ -176,6 +176,12 @@
     }
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .fb-record-panel-header__marker--saving::before {
+      animation: none;
+    }
+  }
+
   .fb-record-panel-header__tag {
     background: var(--color-bg-secondary);
     border-radius: var(--radius-small);
