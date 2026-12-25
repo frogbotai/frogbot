@@ -7,7 +7,7 @@ import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/ada
 
 function actions(title: string) {
   return (
-    <ChatHistoryActions adapter={adapter} chat={{ id: 'chat-1', title }}>
+    <ChatHistoryActions adapter={adapter} chat={{ id: 'chat-1', title, agent: 'general' }}>
       <div>Conversation</div>
     </ChatHistoryActions>
   );
