@@ -142,6 +142,14 @@ export interface RootAdminComponents {
   views?: AdminViews;
 }
 
+/** `admin.components.chat` in the built config: the app's own parts, plus what its agents' tools and
+ *  artifact kinds add. */
+export type BuiltChatComponents = NonNullable<RootAdminComponents['chat']> & {
+  artifactKinds?: Record<string, { Component: FrogBotComponent }>;
+  toolComponents?: Record<string, Record<string, FrogBotComponent>>;
+  toolPanels?: Record<string, Record<string, true | 'auto'>>;
+};
+
 /** A viewer for files of some media types in the chat's side panel. */
 export type ChatFileViewerConfig = {
   /** The most it shows before it says what it left out; its component reads them from `caps`. */

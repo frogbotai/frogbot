@@ -1,6 +1,7 @@
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent';
-import { type ChatFileViewerConfig, messagesToUIMessages } from 'frogbot';
-import type { DocumentViewServerProps, PayloadComponent } from 'payload';
+import { type FrogBotComponent, messagesToUIMessages, type RootAdminConfig } from 'frogbot';
+import type { BuiltChatComponents } from 'frogbot/internal';
+import type { DocumentViewServerProps } from 'payload';
 import { getFromImportMap } from 'payload/shared';
 import type { ComponentType } from 'react';
 
@@ -42,32 +43,10 @@ type ChatViewPropsArgs = Pick<DocumentViewServerProps, 'payload' | 'user'>;
 export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
   const adminComponents = payload.config?.admin?.components;
   const chatComponents = (
-    adminComponents as typeof adminComponents & {
-      chat?: {
-        AddMenu?: PayloadComponent;
-        afterAddMenu?: PayloadComponent[];
-        AgentPicker?: PayloadComponent;
-        artifactKinds?: Record<string, { Component: PayloadComponent }>;
-        AssistantMessageActions?: PayloadComponent;
-        beforeModelPicker?: PayloadComponent[];
-        Chat?: PayloadComponent;
-        ChatTitle?: PayloadComponent;
-        composerMenuItems?: PayloadComponent[];
-        MicButton?: PayloadComponent;
-        ModelPicker?: PayloadComponent;
-        SendButton?: PayloadComponent;
-        fileViewers?: ChatFileViewerConfig[];
-        Greeting?: PayloadComponent;
-        toolComponents?: Record<string, Record<string, PayloadComponent>>;
-        toolPanels?: Record<string, Record<string, true | 'auto'>>;
-        UserMessageActions?: PayloadComponent;
-      };
-    }
+    adminComponents as typeof adminComponents & { chat?: BuiltChatComponents }
   )?.chat;
 
-  const resolveChatComponent = <TProps extends object>(
-    component: NonNullable<typeof chatComponents>['Chat'],
-  ) =>
+  const resolveChatComponent = <TProps extends object>(component: FrogBotComponent | undefined) =>
     component
       ? getFromImportMap<ComponentType<TProps>>({
           importMap: payload.importMap,
@@ -113,19 +92,17 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
     }),
   );
 
-  const clientProps = (component: NonNullable<typeof chatComponents>['Chat']) =>
+  const clientProps = (component: FrogBotComponent | undefined) =>
     component && typeof component === 'object' ? component.clientProps : undefined;
 
-  const faviconUrl = (
-    payload.config?.admin as { chat?: { faviconUrl?: string | false } } | undefined
-  )?.chat?.faviconUrl;
+  const faviconUrl = (payload.config?.admin as RootAdminConfig | undefined)?.chat?.faviconUrl;
 
   const graphicsIcon = adminComponents?.graphics?.Icon;
   const graphicsLogo = adminComponents?.graphics?.Logo;
   const chatUser = user as { firstName?: unknown; name?: unknown } | undefined;
 
   const slot = <TProps extends object>(
-    component: PayloadComponent | undefined,
+    component: FrogBotComponent | undefined,
     name: string,
   ): ChatViewSlot<TProps> | undefined => {
     if (!component) return undefined;
@@ -145,7 +122,7 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
     return props ? { Component, clientProps: props } : { Component };
   };
 
-  const slotList = (components: PayloadComponent[] | undefined, name: string) =>
+  const slotList = (components: FrogBotComponent[] | undefined, name: string) =>
     (components ?? []).flatMap((component) => {
       const resolved = slot(component, name);
 
