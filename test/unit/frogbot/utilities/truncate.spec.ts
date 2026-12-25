@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { truncate } from '../../../../packages/frogbot/src/utilities/truncate.js';
-import { truncate as truncateInUI } from '../../../../packages/ui/src/lib/truncate.js';
 
-describe.each([
-  ['frogbot', truncate],
-  ['@frogbotai/ui', truncateInUI],
-])('truncate in %s', (_, shorten) => {
+describe('truncate', () => {
   it.each([
     ['keeps text that fits', 'abcdef', 6, 'abcdef'],
     ['counts the ellipsis', 'abcdefg', 6, 'abcde…'],
@@ -15,6 +11,6 @@ describe.each([
     ['trims a space before the ellipsis', 'abcd efgh', 6, 'abcd…'],
     ['cuts nothing without a limit', 'abcdef', Infinity, 'abcdef'],
   ])('%s', (_name, text, maxLength, expected) => {
-    expect(shorten(text, maxLength)).toBe(expected);
+    expect(truncate(text, maxLength)).toBe(expected);
   });
 });

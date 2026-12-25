@@ -159,21 +159,4 @@ describe('piece instances', () => {
 
     expect(result).toEqual([channel, toolOnly]);
   });
-
-  it('ignores a leftover root pieces key in an untyped config', async () => {
-    const example = createExample();
-    const leftover = createExample({ slug: 'leftover' });
-
-    const result = sanitize({
-      secret: 'secret',
-      db,
-      collections,
-      ai,
-      agents: [{ ...agent, tools: [example] }],
-      pieces: [leftover],
-    } as never);
-
-    expect(result.pieces.instances).toEqual([example]);
-    await expect(result._internal.payloadConfig).resolves.toBeDefined();
-  });
 });

@@ -3,7 +3,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
-import { truncate } from '../../../lib/truncate.js';
 import { CodeBlock } from '../../code-block.js';
 import { saveFileLabel, useChatExtensions } from '../../extensions.js';
 import { ViewerLoading } from '../../panel/viewers/notice.js';
@@ -90,7 +89,9 @@ function useThrottled<T>(value: T, active: boolean): T {
 }
 
 function clip(text: string, length: number): string {
-  return truncate(text.replace(/\s+/g, ' ').trim().replace(/`/g, "'"), length);
+  const flat = text.replace(/\s+/g, ' ').trim().replace(/`/g, "'");
+
+  return flat.length > length ? `${flat.slice(0, length - 1)}…` : flat;
 }
 
 /**

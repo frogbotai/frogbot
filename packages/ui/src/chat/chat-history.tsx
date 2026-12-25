@@ -3,7 +3,6 @@
 import type { UIMessage } from 'ai';
 import type { ReactNode } from 'react';
 
-import { truncate } from '../lib/truncate.js';
 import type { ChatDocument, ChatPlatformAdapter } from './adapter.js';
 import { ChatHistoryActions } from './chat-history-actions.js';
 
@@ -19,7 +18,7 @@ export function deriveChatTitle(
 
   if (!text) return fallback;
 
-  return maxLength ? truncate(text, maxLength) : text;
+  return maxLength && text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
 }
 
 export type ChatHistoryProps = {

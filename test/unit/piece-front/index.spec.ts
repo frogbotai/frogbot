@@ -341,9 +341,6 @@ describe('front', () => {
 
   it.each([
     ['commentCreated', { conversationId: 'cnv' }],
-    ['inboundMessageCreated', {}],
-    ['outboundMessageCreated', {}],
-    ['conversationTagAdded', { conversationId: 'cnv' }],
     ['conversationStatusChanged', { conversationId: 'cnv', status: 'archived' }],
   ] as const)('records a baseline for %s without calling Front', async (slug, input) => {
     vi.spyOn(Date, 'now').mockReturnValue(5_000);

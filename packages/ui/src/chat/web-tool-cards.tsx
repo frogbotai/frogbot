@@ -1,6 +1,5 @@
 'use client';
 
-import { truncate } from '../lib/truncate.js';
 import type { LinkListItem } from './link-list.js';
 import { toolCard } from './tool-card.js';
 import type { ToolPartValue } from './tool-registry.js';
@@ -120,8 +119,9 @@ function describeSearch(part: ToolPartValue) {
 
 function snippet(content: string | undefined) {
   const flat = content?.replace(/\s+/g, ' ').trim();
+  if (!flat) return undefined;
 
-  return flat ? truncate(flat, SNIPPET_LENGTH) : undefined;
+  return flat.length > SNIPPET_LENGTH ? `${flat.slice(0, SNIPPET_LENGTH).trimEnd()}…` : flat;
 }
 
 function describeFetch(part: ToolPartValue) {

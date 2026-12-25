@@ -7,7 +7,6 @@ import { resolveModel } from '../ai/resolve.js';
 import type { ModelId } from '../ai/types.js';
 import type { DocID } from '../collections/config/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { truncate } from '../utilities/truncate.js';
 import { firstUserText, type TextMessage } from './firstUserText.js';
 import { messagesToUIMessages, type PersistedMessage } from './messagesToUIMessages.js';
 
@@ -145,7 +144,9 @@ function cleanTitle(text: string): string | undefined {
     ?.replace(/^(["'`]|#+\s*)|(["'`])$/g, '')
     .trim();
 
-  return title ? truncate(title, 100) : undefined;
+  if (!title) return undefined;
+
+  return title.length > 100 ? `${title.slice(0, 99).trimEnd()}…` : title;
 }
 
 export async function suggestChatTitle({
