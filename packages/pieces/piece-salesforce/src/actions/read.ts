@@ -1,10 +1,10 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { assertDataPath, signal } from '../client.js';
+import { assertDataPath } from '../client.js';
 import { dataRoot, objectName } from '../config.js';
 import { defineAction } from '../define.js';
-import { queryPage, queryPageOutput } from '../records.js';
+import { queryPage } from '../records.js';
 
 const firstPage = z.strictObject({
   soql: z.string().trim().min(1).meta({
@@ -46,18 +46,18 @@ export const query = defineAction({
   description:
     'Read one page of a SOQL query, or the next page with the previous nextRecordsUrl. Over 2,000 records, a Bulk query job is usually faster.',
   input: z.union([firstPage, nextPage]),
-  output: queryPageOutput,
+  output: queryPage,
   idempotent: true,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     if ('nextRecordsUrl' in input) {
-      return client.request(queryPage, { path: input.nextRecordsUrl, signal: signal(req) });
+      return client.request(queryPage, { path: input.nextRecordsUrl, signal });
     }
 
     return client.request(queryPage, {
       path: `${dataRoot}/${input.queryAll ? 'queryAll' : 'query'}`,
       query: { q: input.soql },
       headers: input.batchSize ? { 'sforce-query-options': `batchSize=${input.batchSize}` } : {},
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -75,18 +75,15 @@ const objectSummary = z.object({
 export const listObjects = defineAction({
   slug: 'listObjects',
   label: { en: 'List objects' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'listed Salesforce objects'
-      : `listed Salesforce objects ${calls.length} times`,
+  summary: times('listed Salesforce objects'),
   description: "List the org's objects, standard and custom, with whether each can be queried.",
   input: z.object({}),
   output: z.object({ objects: z.array(objectSummary) }),
   idempotent: true,
-  async run({ client, req }) {
+  async run({ client, signal }) {
     const result = await client.request(z.object({ sobjects: z.array(objectSummary) }), {
       path: `${dataRoot}/sobjects`,
-      signal: signal(req),
+      signal,
     });
 
     return { objects: result.sobjects };
@@ -145,13 +142,13 @@ export const describeObject = defineAction({
     description.extend({ notModified: z.literal(false) }),
   ]),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const response = await client.send({
       path: `${dataRoot}/sobjects/${input.object}/describe`,
       headers: input.ifModifiedSince
         ? { 'if-modified-since': new Date(input.ifModifiedSince).toUTCString() }
         : {},
-      signal: signal(req),
+      signal,
     });
 
     if (response.status === 304) return { notModified: true as const };

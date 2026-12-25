@@ -167,6 +167,18 @@ describe('SidePanelBar', () => {
     expect(container.querySelector('.fb-side-panel-bar__end')!.textContent).toBe('Saved');
   });
 
+  it('shows the title after the back link when the body has none', () => {
+    render(
+      <SidePanelBar
+        back={{ label: 'Budget feature', onBack: vi.fn() }}
+        title="Spec the cap rules"
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Back to Budget feature' })).toBeTruthy();
+    expect(screen.getByText('Spec the cap rules')).toBeTruthy();
+  });
+
   it('caps the back link only when the title follows it', () => {
     const back = { label: 'Design the pricing page', onBack: vi.fn() };
     const { rerender } = render(<SidePanelBar back={back} title="Write the FAQ" titleInBody />);

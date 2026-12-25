@@ -1,4 +1,9 @@
-import { BlocksFeature, FixedToolbarFeature, lexicalEditor } from '@frogbotai/richtext-lexical';
+import {
+  BlocksFeature,
+  FixedToolbarFeature,
+  lexicalEditor,
+  MentionFeature,
+} from '@frogbotai/richtext-lexical';
 import type { CollectionConfig } from 'frogbot';
 
 import {
@@ -58,6 +63,14 @@ export const SchemaMismatch: CollectionConfig = {
       },
     },
   ],
+};
+
+/** Nobody can read these, so a chip for one shows "No access". */
+export const Secrets: CollectionConfig = {
+  slug: 'secrets',
+  access: { create: () => true, read: () => false },
+  admin: { useAsTitle: 'title' },
+  fields: [{ name: 'title', type: 'text', required: true }],
 };
 
 export const Posts: CollectionConfig = {
@@ -209,6 +222,16 @@ export const Posts: CollectionConfig = {
           DividerFeature(),
           FixedToolbarFeature(),
           ...defaultFeatures,
+        ],
+      }),
+    },
+    {
+      name: 'notes',
+      type: 'richText',
+      editor: lexicalEditor({
+        features: ({ defaultFeatures }) => [
+          ...defaultFeatures,
+          MentionFeature({ agents: ['assistant'], relationTo: ['users', 'posts', 'secrets'] }),
         ],
       }),
     },

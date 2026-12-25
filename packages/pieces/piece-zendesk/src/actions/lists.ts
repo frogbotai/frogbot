@@ -1,6 +1,6 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { zendeskId } from '../config.js';
 import { defineAction } from '../define.js';
 import { listInput, listOutput, listPage } from '../pagination.js';
@@ -32,15 +32,12 @@ function listAction<
   return defineAction({
     slug,
     label: { en: `List ${noun}` },
-    summary: ({ calls }) =>
-      calls.length === 1
-        ? `listed Zendesk ${noun}`
-        : `listed Zendesk ${noun} ${calls.length} times`,
+    summary: times(`listed Zendesk ${noun}`),
     description,
     input: z.object({ ...input, ...listInput }),
     output: listOutput(item),
     idempotent: true,
-    run({ client, input: values, req }) {
+    run({ client, input: values, signal }) {
       const paging = values as { limit: number; cursor?: string };
 
       return listPage(client, {
@@ -50,7 +47,7 @@ function listAction<
         limit: paging.limit,
         cursor: paging.cursor,
         paginated,
-        signal: signal(req),
+        signal,
       });
     },
   });

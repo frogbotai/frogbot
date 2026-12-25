@@ -20,7 +20,7 @@ An enabled chat configuration returns the resolved collection slugs and the agen
 ```json
 {
   "ai": {
-    "transcribe": { "model": "openai/gpt-4o-mini-transcribe" },
+    "transcribe": { "model": "openai/gpt-4o-mini-transcribe", "stream": false },
     "speak": { "model": "groq/canopylabs/orpheus-v1-english" }
   },
   "chat": {
@@ -56,7 +56,7 @@ When chat persistence is disabled, `chat` contains only `enabled`. This app also
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `ai.transcribe` | `{ model: string } \| false` | The model set in `ai.transcriptionModel`, with an alias resolved to its model, when the caller may transcribe with it; otherwise `false`. The chat composer shows its microphone only when this is set. |
+| `ai.transcribe` | `{ model: string; stream: boolean; language?: string } \| false` | The model set in `ai.transcriptionModel`, with an alias resolved to its model, when the caller may transcribe with it; otherwise `false`. `stream` is `true` when the model can [transcribe live](/ai/overview#live-dictation), so the microphone shows words as they are spoken; `language` is `ai.transcriptionLanguage` when set. The chat composer shows its microphone only when this is set. |
 | `ai.speak` | `{ model: string; voice?: string } \| false` | The model set in `ai.speechModel`, with an alias resolved to its model, and `ai.speechVoice` when set, when the caller may generate with that model; otherwise `false`. AI replies show a read aloud button only when this is set. |
 | `chat.enabled` | `boolean` | Whether chat persistence is enabled. |
 | `chat.chatsSlug` | `string` | Slug of the chats collection. Present when `enabled` is `true`. |

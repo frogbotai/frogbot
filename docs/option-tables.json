@@ -206,6 +206,11 @@
   },
   {
     "page": "ai/overview",
+    "heading": "Live dictation",
+    "type": "Omit<import('frogbot').StreamTranscribeOpts, keyof import('frogbot').BaseAIOpts>"
+  },
+  {
+    "page": "ai/overview",
     "heading": "Video options",
     "type": "Omit<import('frogbot').GenerateVideoOpts, keyof import('frogbot').BaseAIOpts>"
   },
@@ -1270,6 +1275,11 @@
     "type": "import('frogbot/tools').MCPServerToolOptions"
   },
   {
+    "page": "pieces/channel-questions",
+    "heading": "Answer with a comment",
+    "type": "import('frogbot/pieces').CommentHost"
+  },
+  {
     "page": "pieces/discord",
     "heading": "Connect an agent",
     "type": "Parameters<typeof import('@frogbotai/piece-discord').createDiscord>[0]"
@@ -1418,6 +1428,11 @@
     "page": "plugins/notifications",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-notifications').NotificationsPluginOptions"
+  },
+  {
+    "page": "plugins/mentions",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-mentions').MentionsPluginOptions"
   },
   {
     "page": "plugins/comments",

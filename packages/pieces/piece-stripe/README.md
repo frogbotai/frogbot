@@ -31,7 +31,7 @@ export const stripe = createStripe({ auth: { apiKey: process.env.STRIPE_SECRET_K
 | `create_payment_link`     | `createPaymentLink`     | `createPaymentLink`     |                                                                                        |
 | `deactivate_payment_link` | `deactivatePaymentLink` | `deactivatePaymentLink` | Was omitted from wrapper defaults.                                                     |
 | `retrieve_payment_intent` | `retrievePaymentIntent` | `getPaymentIntent`      | Semantic get-by-ID name.                                                               |
-| `find_invoice`            | `findInvoice`           | `findInvoice`           | Explicit ID variant without dynamic choices.                                           |
+| `find_invoice`            | `findInvoice`           | `getInvoice`            | Dropped: the same request as `retrieve_invoice`.                                       |
 | `custom_api_call`         | `customApiCall`         | `customApiCall`         | Paths include the version, such as `/v1/balance`; JSON object bodies are form-encoded. |
 
 ## Triggers

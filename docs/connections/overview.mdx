@@ -66,7 +66,7 @@ export const Users: CollectionConfig = {
 
 Pass `connections` and `collections: [Users]` to your root config. Reuse these instances wherever you call their actions or assign them as agent tools. `google` supplies login identity; each product instance supplies its own actions and connection. Sharing `google.oauth` shares app credentials, not tokens or product access.
 
-Sheets, Drive, and Calendar are native packages: install their `@frogbotai/piece-*` packages without an Activepieces runtime or provider plugin. Each supports factory `auth: { accessToken, refreshToken? }` and optional user-entered tokens through `secret: true`. The example enables only OAuth for these products. Configure each entry's methods explicitly; there is no shared `google` connection group or source/secret policy.
+Sheets, Drive, and Calendar are native packages: install their `@frogbotai/piece-*` packages without an Activepieces runtime or provider plugin. Each supports factory `auth: { accessToken }` and optional user-entered tokens through `secret: true`. The example enables only OAuth for these products. Configure each entry's methods explicitly; there is no shared `google` connection group or source/secret policy.
 
 Every entry needs at least one enabled method. OAuth requires both a piece recipe and factory app credentials. Static linking requires a user-enterable schema. Enable both methods only when the piece supports both. Duplicate entries for the same piece and `app` are rejected, including instances with different custom slugs.
 
