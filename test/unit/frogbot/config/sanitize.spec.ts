@@ -878,15 +878,6 @@ describe('frogbot sanitize', () => {
     expect(() => sanitize(config)).not.toThrow();
   });
 
-  it('throws `[frogbot] `globals` is not a FrogBot concept` when `globals` is present', () => {
-    const config = makeConfig() as unknown as Record<string, unknown>;
-    config.globals = [{ slug: 'site', fields: [] }];
-
-    expect(() => sanitize(config as unknown as FrogBotConfig)).toThrowError(
-      '[frogbot] `globals` is not a FrogBot concept',
-    );
-  });
-
   it('throws when admin.livePreview.globals is set', () => {
     const config = makeConfig({
       admin: { livePreview: { globals: ['site'] } },

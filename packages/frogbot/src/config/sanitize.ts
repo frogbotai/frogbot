@@ -1,6 +1,11 @@
-import { buildConfig as payloadBuildConfig } from 'payload';
+import { buildConfig as payloadBuildConfig, type Payload } from 'payload';
 
-import { sanitizeSettings, validateAppIcon, validateFaviconUrl } from '../admin/config/sanitize.js';
+import {
+  sanitizeSettings,
+  validateAppIcon,
+  validateFaviconUrl,
+  validateWeekStartsOn,
+} from '../admin/config/sanitize.js';
 import { validateAdminIcon } from '../admin/icons.js';
 import { validateNavItems } from '../admin/navItems.js';
 import { sanitizeAgents } from '../agents/config/sanitize.js';
@@ -31,7 +36,7 @@ import { resolveAutonumberKeys } from '../fields/baseFields/autonumber/key.js';
 import { assertRichTextEditor } from '../fields/config/assertRichTextEditor.js';
 import { initFrogBotFromPayload } from '../frogbot.js';
 import { seedFrogBotCache } from '../getFrogBot.js';
-import { ensureFrogBotInstance, getFrogBotInstance } from '../instanceRegistry.js';
+import { ensureFrogBotInstance } from '../instanceRegistry.js';
 import { withJobsRuntime } from '../jobs/runtime.js';
 import { defaultWaitpointsCollection, WAITPOINTS_SLUG } from '../jobs/waitpoints/collection.js';
 import { databaseKVAdapter } from '../kv/adapters/DatabaseKVAdapter.js';
@@ -176,10 +181,6 @@ export function sanitize(
   assertRichTextEditor(config);
   assertUploadOptions(config);
 
-  if ('globals' in config && config.globals !== undefined) {
-    throw new Error('[frogbot] `globals` is not a FrogBot concept. Use collections instead.');
-  }
-
   if (config.admin?.livePreview && 'globals' in config.admin.livePreview) {
     throw new Error(
       '[frogbot] `admin.livePreview.globals` is not a FrogBot concept. Use `collections` instead.',
@@ -195,45 +196,32 @@ export function sanitize(
 
   validateAppIcon(config.admin?.meta?.appIcon);
   validateFaviconUrl(config.admin?.chat?.faviconUrl);
+  validateWeekStartsOn(config.admin?.weekStartsOn);
 
   validateInternalPathReservations(config);
   validateCLICommands(config.cli?.commands);
   validateDeployTargets(config.cli?.deployTargets);
   const settings = sanitizeSettings(config.settings);
-  const sanitizedConfigRef: { current?: FrogBotSanitizedConfig } = {};
 
-  const resolveFrogBot: ResolveFrogBot = async (payload) => {
-    const registered = getFrogBotInstance(payload);
+  const resolveFrogBot: ResolveFrogBot = (payload) =>
+    ensureFrogBotInstance(payload, () => initFrogBotFromPayload(payload, sanitizedConfig));
 
-    if (registered) return registered;
-
-    const sanitizedConfig = sanitizedConfigRef.current;
-
-    if (!sanitizedConfig) {
-      throw new Error('[frogbot] FrogBot started before its config finished building.');
-    }
-
-    return ensureFrogBotInstance(payload, () => initFrogBotFromPayload(payload, sanitizedConfig));
-  };
-
-  const attachFrogBot: AttachFrogBot = async (req) => {
-    req.payload = unwrapSessionPayload(req.payload);
-
-    const sanitizedConfig = sanitizedConfigRef.current;
-
-    if (!sanitizedConfig) {
-      throw new Error('[frogbot] FrogBot started before its config finished building.');
-    }
-
+  const startFrogBot = async (payload: Payload) => {
     const frogbot = await ensureFrogBotInstance(
-      req.payload,
-      () => initFrogBotFromPayload(req.payload, sanitizedConfig),
+      payload,
+      () => initFrogBotFromPayload(payload, sanitizedConfig),
       sanitizedConfig,
     );
 
     seedFrogBotCache(frogbot, sanitizedConfig);
 
-    return attachFrogBotInstance(req, frogbot);
+    return frogbot;
+  };
+
+  const attachFrogBot: AttachFrogBot = async (req) => {
+    req.payload = unwrapSessionPayload(req.payload);
+
+    return attachFrogBotInstance(req, await startFrogBot(req.payload));
   };
 
   const linkedProviders = resolveLinkedProviders(config);
@@ -324,7 +312,7 @@ export function sanitize(
     ],
   });
 
-  config = { ...config, collections: resolvedCollections, onInit: normalizeOnInit(config.onInit) };
+  config = { ...config, collections: resolvedCollections };
 
   const storage = resolveStorageAdapters({
     adapters: config.storage ?? [],
@@ -399,18 +387,7 @@ export function sanitize(
       settings,
     },
     onInit: async (payload) => {
-      const sanitizedConfig = sanitizedConfigRef.current;
-      if (!sanitizedConfig) {
-        throw new Error('[frogbot] FrogBot started before its config finished building.');
-      }
-
-      const frogbot = await ensureFrogBotInstance(
-        payload,
-        () => initFrogBotFromPayload(payload, sanitizedConfig),
-        sanitizedConfig,
-      );
-
-      seedFrogBotCache(frogbot, sanitizedConfig);
+      await startFrogBot(payload);
     },
     internalEndpoints: [
       ...(chat.enabled ? buildChatEndpoints() : []),
@@ -465,7 +442,6 @@ export function sanitize(
     },
     collections: collectionsMeta,
     secret: config.secret,
-    port: (config as any).port, // eslint-disable-line @typescript-eslint/no-explicit-any -- port is not on the Payload config type
     onInit: normalizeOnInit(config.onInit),
     ai: sanitizedAI && { ...sanitizedAI, usage: { slug: usageSlug } },
     agents,
@@ -476,10 +452,7 @@ export function sanitize(
     ...(config.memory ? { memory: config.memory } : {}),
     pieces,
     settings,
-    typescript: {
-      autoGenerate:
-        (config as { typescript?: { autoGenerate?: boolean } }).typescript?.autoGenerate !== false,
-    },
+    typescript: { autoGenerate: config.typescript?.autoGenerate !== false },
     custom: config.custom ?? {},
     ...configRootValues(config),
     _internal: {
@@ -490,8 +463,6 @@ export function sanitize(
       autonumberKeys,
     },
   };
-
-  sanitizedConfigRef.current = sanitizedConfig;
 
   return sanitizedConfig;
 }
