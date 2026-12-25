@@ -26,6 +26,7 @@ When an agent changes a record with `update_records`, the chat can set back one 
       "collection": "deals",
       "recordId": 7,
       "field": "closeDate",
+      "label": "Close date",
       "old": "2026-12-16T00:00:00.000Z",
       "new": "2026-12-18T00:00:00.000Z",
       "updatedAt": "2026-12-24T10:02:11.000Z",
@@ -35,6 +36,8 @@ When an agent changes a record with `update_records`, the chat can set back one 
   ]
 }
 ```
+
+`label` is the field's label, and a `select` or `radio` change also carries `oldLabel` and `newLabel`, its options' labels, for the chat's row. Labels aren't signed: they only name what the row shows, and Undo writes the signed values.
 
 The old value is read as the run's user just before the save, in the locale the call writes and without falling back to another locale, so undoing a value that was empty in that locale empties it again. `signature` is an HMAC with the app's `secret` over the chat, the call, the record, the field, its locale and both values. A message's parts can be edited by the chat's own user, so the signature is what stops a client from making up a value to write.
 
@@ -77,3 +80,24 @@ The check and the write run in one transaction with the record locked, using [`i
 ### No longer available
 
 [`chat.undo-unavailable`](/errors#chat-undo-unavailable): the message, its `update_records` call, or the change in it no longer exists, for example after the message was deleted. Edit the record instead.
+
+## In the chat
+
+The `update_records` card shows one row per changed field: its label, the old and new values, and **Undo** beside them. A field the call changed that can't be undone, such as a relationship, is listed in the output's `fixed` (`[{ field, label? }]`) and shows with "Can't undo". A field sent with the value it already had shows nothing. Clicking Undo calls `POST /frogbot/chat/undo`:
+
+- **✓ Undone** takes the button's place once the server confirms, never before. It stays after a reload, because the saved call holds it.
+- **Changed since**, with what the field holds now, when someone saved it after the agent. Nothing is written.
+- **Not available** when the change is gone or belongs to another chat, as in a copy made with Branch.
+- Any other refusal, such as a failed validation, keeps Undo and shows the error.
+
+Undo waits while the agent's turn runs, and `update_records` calls always have their own row instead of folding into a line, so Undo is never hidden.
+
+## Change how it looks
+
+A tool's card is drawn by its `component`. To hide the Undo rows, or draw them another way, set your own `component` on `update_records`:
+
+```ts
+import { updateRecords } from 'frogbot/tools'
+
+const update = { ...updateRecords({ collections: ['deals'] }), component: './chat/DealEdits#DealEdits' }
+```

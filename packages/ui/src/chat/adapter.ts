@@ -62,6 +62,20 @@ export type StoredAttachment = {
   filesize?: number;
 } & ({ text: string } | { blob: Blob });
 
+/** One saved change of an agent's `update_records` call, by the message that holds it. */
+export type UndoChangeTarget = { chatId: ChatId; messageId: string; changeId: string };
+
+/**
+ * What `undoChange` did: set the field back, left it because it no longer holds the agent's value
+ * (`changed`, with what it holds now and, for an option, its label; `deleted` or `unreadable`), or found no change to undo, as
+ * when its message is gone or the chat is a copy. A refusal, such as a failed validation, throws.
+ */
+export type UndoChangeOutcome =
+  | { status: 'undone' }
+  | { status: 'conflict'; reason: 'changed'; current: unknown; currentLabel?: string }
+  | { status: 'conflict'; reason: 'deleted' | 'unreadable' }
+  | { status: 'unavailable' };
+
 /**
  * The chat UI's only route to a backend. Optional members are capabilities: the UI hides the
  * feature behind each one the adapter leaves out.
@@ -77,6 +91,8 @@ export type ChatPlatformAdapter = {
   exportChat?: (chatId: ChatId) => Promise<void>;
   updateChatAgent?: (chatId: ChatId, agent: string) => Promise<ChatDocument>;
   branchChat?: (chatId: ChatId, messageId: string) => Promise<ChatId>;
+  /** Sets back one field an agent's `update_records` call changed. Without it, the rows show no Undo. */
+  undoChange?: (target: UndoChangeTarget) => Promise<UndoChangeOutcome>;
   /** Summarizes the chat's older messages now; the UI reloads the messages after. */
   compactChat?: (chatId: ChatId) => Promise<void>;
   suggestChatTitle?: (chatId: ChatId) => Promise<string | undefined>;

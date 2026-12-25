@@ -66,6 +66,7 @@ import { usePanelContextParts } from './panel/entries.js';
 import { useToolViews } from './panel/tool-views.js';
 import { hasOwnRow } from './part-runs.js';
 import { useChatProvider } from './provider.js';
+import { markChangeUndone, messageOfCall } from './record-changes.js';
 import { SourceList } from './source-list.js';
 import { speechText } from './speech-text.js';
 import { PinnedTodos, TodoViewContext, useTodoViews } from './todo-list.js';
@@ -1140,6 +1141,23 @@ function ChatInner({
     }
   };
 
+  const undoToolChange = async (toolCallId: string, changeId: string) => {
+    const chatId = request.current.chatId;
+    const messageId = messageOfCall(chat.messages, toolCallId);
+
+    if (chatId === undefined || messageId === undefined || !adapter.undoChange) {
+      return { status: 'unavailable' as const };
+    }
+
+    const outcome = await adapter.undoChange({ chatId, messageId, changeId });
+
+    if (outcome.status === 'undone') {
+      chat.setMessages((messages) => markChangeUndone(messages, toolCallId, changeId));
+    }
+
+    return outcome;
+  };
+
   const dockActions: ToolActions = {
     addToolOutput,
     dismissToolCall: adapter.dismissToolCall ? dismissPendingToolCall : undefined,
@@ -1155,6 +1173,8 @@ function ChatInner({
   const toolActions: ToolActions = {
     ...dockActions,
     aborted,
+    running: pending || running,
+    ...(adapter.undoChange && !isReadonly ? { undoChange: undoToolChange } : {}),
     ...(busy ? {} : { ask: (text: string) => void submit({ text, mentions: [] }, []) }),
     ...(isReadonly
       ? {}

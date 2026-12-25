@@ -33,7 +33,12 @@ type Deal = UndoDeal | UndoAccount;
 
 type DealSlug = typeof dealsSlug | typeof accountsSlug;
 
-type Output = { docs: Record<string, unknown>[]; errors: unknown[]; changes?: RecordChange[] };
+type Output = {
+  docs: Record<string, unknown>[];
+  errors: unknown[];
+  changes?: RecordChange[];
+  fixed?: { field: string; label?: string }[];
+};
 
 describe('undo an agent edit', () => {
   let booted: BootedFrogBot;
@@ -280,6 +285,35 @@ describe('undo an agent edit', () => {
       expect(changeOf(output, 'stage')).toMatchObject({ old: 'qualified', new: 'proposal' });
     });
 
+    it('names the field and the options it changed between, for the chat row', async () => {
+      const deal = await createDeal();
+      const { output } = await editDealDate(deal.id);
+
+      expect(changeOf(output, 'closeDate')).toMatchObject({ label: 'Expected close' });
+      expect(changeOf(output, 'closeDate')).not.toHaveProperty('oldLabel');
+      expect(changeOf(output, 'stage')).toMatchObject({
+        label: 'Stage',
+        oldLabel: 'Qualified',
+        newLabel: 'Proposal',
+      });
+    });
+
+    it('lists the other fields it changed as fixed, leaving out unchanged ones', async () => {
+      const deal = await createDeal();
+      const { output } = await agentEdits({
+        collection: dealsSlug,
+        id: deal.id,
+        data: {
+          stage: 'proposal',
+          closeDate: '2026-12-16T00:00:00.000Z',
+          contact: { name: 'Maya' },
+        },
+      });
+
+      expect(output.changes?.map(({ field }) => field)).toEqual(['stage']);
+      expect(output.fixed).toEqual([{ field: 'contact', label: 'Contact' }]);
+    });
+
     it('returns changes on a collection without drafts too', async () => {
       const account = await createDeal(accountsSlug);
       const { output } = await agentEdits({
@@ -403,6 +437,18 @@ describe('undo an agent edit', () => {
       });
       expect((await readDeal(deal.id)).closeDate).toBe('2026-12-21T00:00:00.000Z');
       expect((await storedChange(messageId, change.id)).state).toBe('undoable');
+    });
+
+    it('names the option a changed select holds now by its label', async () => {
+      const deal = await createDeal();
+      const { messageId, output } = await editDealDate(deal.id);
+
+      await saveDeal(deal.id, { stage: 'won' });
+
+      await expect(undo(messageId, changeOf(output, 'stage'))).rejects.toMatchObject({
+        code: 'chat.undo-conflict',
+        data: { field: 'stage', reason: 'changed', current: 'won', currentLabel: 'Won' },
+      });
     });
 
     it('is a conflict when the record was deleted', async () => {

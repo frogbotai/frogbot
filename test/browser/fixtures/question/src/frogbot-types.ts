@@ -160,6 +160,7 @@ export interface Config {
     'cell-drafts': CellDraft;
     'cell-access': CellAccess;
     timesheets: Timesheet;
+    deals: Deal;
     'api-keys': ApiKey;
     'usage-logs': UsageLog;
     'plugin-ai-policy-spend': PluginAiPolicySpend;
@@ -188,6 +189,7 @@ export interface Config {
     'cell-drafts': CellDraftsSelect;
     'cell-access': CellAccessSelect;
     timesheets: TimesheetsSelect;
+    deals: DealsSelect;
     'api-keys': ApiKeysSelect;
     'usage-logs': UsageLogsSelect;
     'plugin-ai-policy-spend': PluginAiPolicySpendSelect;
@@ -1874,6 +1876,28 @@ export interface Timesheet {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "deals".
+ */
+export interface Deal {
+  id: number;
+  title: string;
+  closeDate?: string | null;
+  stage?: ('qualified' | 'proposal' | 'won') | null;
+  notes?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "usage-logs".
  */
 export interface UsageLog {
@@ -2321,6 +2345,21 @@ export interface TimesheetsSelect {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "deals_select".
+ */
+export interface DealsSelect {
+  title?: boolean;
+  closeDate?: boolean;
+  stage?: boolean;
+  notes?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+  _status?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "api-keys_select".
  */
 export interface ApiKeysSelect {
@@ -2539,6 +2578,7 @@ export interface CollectionQueryWidget {
       | 'cell-drafts'
       | 'cell-access'
       | 'timesheets'
+      | 'deals'
       | 'api-keys'
       | 'usage-logs'
       | 'chats'
@@ -2583,6 +2623,7 @@ export interface ActivityWidget {
           | 'cell-drafts'
           | 'cell-access'
           | 'timesheets'
+          | 'deals'
           | 'api-keys'
           | 'usage-logs'
           | 'chats'
@@ -2646,6 +2687,7 @@ declare module 'frogbot' {
   export interface GeneratedTypes extends Config {
     agents: {
       questioner: unknown;
+      'deal-editor': unknown;
       'questioner-verbose': unknown;
       'questioner-focus': unknown;
       picker: unknown;

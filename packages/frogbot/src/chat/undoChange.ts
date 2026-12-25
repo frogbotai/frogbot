@@ -6,6 +6,7 @@ import { frogbotError } from '../errors/catalog.js';
 import { FrogBotError } from '../errors/FrogBotError.js';
 import { toPayloadRequest } from '../seams/request.js';
 import {
+  currentLabel,
   findChange,
   type RecordChange,
   sameValue,
@@ -116,11 +117,13 @@ async function asConflict(
   if (!(error instanceof FrogBotError) || error.code !== 'doc.conflict') return error;
 
   const data = error.data ?? {};
+  const label = 'current' in data ? currentLabel(req, change, data.current) : undefined;
 
   return 'current' in data
     ? conflict(change, `'${change.field}' changed since the agent's edit.`, {
         reason: 'changed',
         current: data.current,
+        ...(label ? { currentLabel: label } : {}),
       })
     : unreadable();
 }

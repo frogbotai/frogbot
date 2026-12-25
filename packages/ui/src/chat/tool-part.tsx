@@ -224,7 +224,8 @@ function ToolPartBody({
   return <GenericToolPart name={name} part={part} />;
 }
 
-function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) {
+/** A call drawn the default way: its input, then its output, error or denial, with approval. */
+export function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) {
   const actions = useToolActions();
   const summary = summarize(part.input);
   const footer = useToolApprovalFooter(part);
