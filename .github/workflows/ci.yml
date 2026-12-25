@@ -64,8 +64,6 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm test:ui --shard=${{ matrix.shard }}/3
 
-  # Type-checks the tests and fixtures against the packages' built output, which
-  # `pnpm check` leaves out because it takes about 10 minutes.
   typed-lint:
     needs: build
     runs-on: ubuntu-latest
@@ -76,48 +74,21 @@ jobs:
       - run: mkdir -p .idea/tmp
       - run: pnpm check typed-lint --all
 
-  # Each shard type-checks a fifth of the test programs; `test-types` compares their merged
-  # errors with the baseline, exactly as `pnpm check test-types` does on one machine.
-  test-types-shard:
+  # Type-checks every test program with TypeScript 7, the native compiler.
+  test-types:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5]
-    name: test-types (${{ matrix.shard }}/5)
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
       - run: mkdir -p .idea/tmp
-      - run: node scripts/check-test-types.mjs --shard ${{ matrix.shard }}/5 "$RUNNER_TEMP/test-types-${{ matrix.shard }}.json"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: test-types-${{ matrix.shard }}
-          path: ${{ runner.temp }}/test-types-${{ matrix.shard }}.json
-          retention-days: 1
-
-  test-types:
-    needs: test-types-shard
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup
-        with:
-          packages: 'false'
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: test-types-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/test-types
-      - run: node scripts/check-test-types.mjs --merge "$RUNNER_TEMP"/test-types/*.json
+      - run: pnpm check test-types
 
   # The one check the ruleset needs to require: it passes only when every job above did.
   tests:
     if: always()
-    needs: [build, ci, unit, ui, typed-lint, test-types-shard, test-types]
+    needs: [build, ci, unit, ui, typed-lint, test-types]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
