@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { GRAPHQL_POST } from '@frogbotai/next/routes';
 import {
   convertLexicalToPlaintext,
   MentionPlaintextConverter,
@@ -13,6 +14,7 @@ import { RecordComments } from '../../packages/plugins/plugin-comments/src/rsc/R
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import config from './config.js';
 import type { User } from './frogbot-types.js';
 
 vi.mock('@frogbotai/ui/admin/rsc', () => ({ RenderServerComponent: () => null }));
@@ -224,6 +226,90 @@ describe('comments plugin', () => {
     });
 
     expect(blocked.status).toBe(403);
+  });
+
+  it("never answers with a comment on a record the person can't read, however they ask", async () => {
+    const note = (owner: string) =>
+      booted.frogbot.create({
+        collection: 'notes',
+        data: { owner: users[owner].id, title: owner },
+        overrideAccess: true,
+      });
+
+    const post = async (documentId: number | string) => {
+      const doc = await booted.frogbot.create({
+        collection: 'comments',
+        data: { body: body(text('Hi')), collection: 'notes', documentId: String(documentId) },
+        overrideAccess: true,
+      });
+
+      return String(doc.id);
+    };
+
+    const [mine, theirs] = [await note('sam'), await note('ana')];
+    const [seen, secret] = [await post(mine.id), await post(theirs.id)];
+
+    for (const stray of ['abc', '05', '1.5', 'NaN', '999999999999', "' or 1=1 --"]) {
+      await post(stray);
+    }
+
+    const { headers } = users.sam;
+    const list = async (query: string) => {
+      const { body } = await booted.restClient.get<{ docs: Doc[] }>(
+        `/api/comments?depth=0&${query}`,
+        { headers },
+      );
+
+      return body.docs.map(({ id }) => String(id));
+    };
+
+    expect(await list('')).toEqual([seen]);
+    expect(await list(`where[documentId][equals]=${mine.id}`)).toEqual([seen]);
+    expect(await list(`where[documentId][equals]=${theirs.id}`)).toEqual([]);
+    expect(await list(`where[documentId][not_equals]=${mine.id}`)).toEqual([]);
+    expect(await list(`where[documentId][in]=${mine.id},${theirs.id}`)).toEqual([seen]);
+    expect(await list(`where[id][equals]=${secret}`)).toEqual([]);
+    expect(
+      await list(`where[or][0][id][equals]=${secret}&where[or][1][documentId][exists]=true`),
+    ).toEqual([seen]);
+    expect((await booted.restClient.get(`/api/comments/${seen}`, { headers })).status).toBe(200);
+    expect((await booted.restClient.get(`/api/comments/${secret}`, { headers })).status).toBe(404);
+    expect((await booted.restClient.get('/api/comments/count', { headers })).body).toEqual({
+      totalDocs: 1,
+    });
+
+    const graphQL = async (query: string) => {
+      const response = await GRAPHQL_POST(config)(
+        new Request('http://localhost/api/graphql', {
+          body: JSON.stringify({ query }),
+          headers: { ...headers, 'content-type': 'application/json' },
+          method: 'POST',
+        }),
+      );
+
+      return ((await response.json()) as { data: Record<string, unknown> }).data;
+    };
+
+    const id = (value: string) => (typeof mine.id === 'number' ? value : `"${value}"`);
+
+    expect(
+      await graphQL(`{
+        all: Comments { totalDocs docs { documentId } }
+        own: Comments(where: { documentId: { equals: "${mine.id}" } }) { docs { documentId } }
+        other: Comments(where: { documentId: { equals: "${theirs.id}" } }) { docs { documentId } }
+        either: Comments(where: { OR: [{ id: { equals: ${id(secret)} } }, { documentId: { equals: "${mine.id}" } }] }) { docs { documentId } }
+        countComments { totalDocs }
+      }`),
+    ).toEqual({
+      all: { docs: [{ documentId: String(mine.id) }], totalDocs: 1 },
+      own: { docs: [{ documentId: String(mine.id) }] },
+      other: { docs: [] },
+      either: { docs: [{ documentId: String(mine.id) }] },
+      countComments: { totalDocs: 1 },
+    });
+    expect(await graphQL(`{ Comment(id: ${id(secret)}) { documentId } }`)).toEqual({
+      Comment: null,
+    });
   });
 
   it('lets only the author edit or delete a comment, and re-fills mentions on edit', async () => {
