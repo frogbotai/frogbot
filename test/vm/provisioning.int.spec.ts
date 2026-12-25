@@ -299,4 +299,29 @@ describe('frogbot.vm provisioning', () => {
 
     await frogbot.vm.delete({ id: record.id });
   });
+
+  it('does not turn an interrupted branch into a blank machine', async () => {
+    const user = await createUser('owner@example.test');
+    const api = frogbot.vm;
+    const access = { user, overrideAccess: false };
+    const source = await api.create(access);
+    const call = { ...access, id: source.id };
+    await api.start({ ...call, branchable: true });
+    await api.files.write({ ...call, path: 'client.txt', body: encoder.encode('client') });
+    const copy = await api.branch(call);
+    const child = { ...call, id: copy.id };
+    await vm.destroy({ vmId: copy.id, binding: copy.binding });
+
+    await frogbot.db.updateOne({
+      collection: 'vms',
+      id: copy.id,
+      data: { state: 'provisioning', binding: null },
+    });
+
+    const before = vm.simulate.machines();
+
+    await expect(api.start(child)).rejects.toMatchObject({ code: 'vm.failed' });
+    expect(vm.simulate.machines()).toBe(before);
+    expect(await api.files.stat({ ...call, path: 'client.txt' })).not.toBeNull();
+  });
 });
