@@ -6,8 +6,8 @@ import {
 import { generateText, jsonSchema, Output, streamText } from 'ai';
 import { Hono } from 'hono';
 
-import { isClientAbort } from '../../errors/clientAbort.js';
-import { toAnthropicErrorResponse, toContentfulStatus } from '../../errors/envelope.js';
+import { toAnthropicErrorResponse } from '../../errors/envelope.js';
+import { anthropicErrorHandler } from '../../errors/errorHandler.js';
 import { maybeMaskMessage } from '../../errors/maskMessage.js';
 import { headersForError } from '../../errors/normalizeAiSdkError.js';
 import { statusForAnthropicErrorType } from '../../errors/statusMaps.js';
@@ -377,22 +377,7 @@ export function messagesRoute(ctx: MessagesRouteContext) {
     }
   });
 
-  app.onError((err, c) => {
-    if (isClientAbort(err, c.req.raw.signal)) {
-      return new Response(null, { status: 499 });
-    }
-
-    const requestId = ensureRequestId(c.req.raw);
-    c.header('x-request-id', requestId);
-    const { body, status } = toAnthropicErrorResponse(err, { requestId });
-    const headers = headersForError(err, status);
-
-    for (const [k, v] of Object.entries(headers)) {
-      c.header(k, v);
-    }
-
-    return c.json(body, toContentfulStatus(status));
-  });
+  app.onError(anthropicErrorHandler);
 
   return app;
 }

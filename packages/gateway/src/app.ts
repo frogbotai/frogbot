@@ -1,10 +1,8 @@
 import type { Tracer } from '@opentelemetry/api';
 import { Hono } from 'hono';
 
-import { isClientAbort } from './errors/clientAbort.js';
-import { toContentfulStatus, toOpenAIErrorResponse } from './errors/envelope.js';
+import { openAIErrorHandler } from './errors/errorHandler.js';
 import { NotFoundError } from './errors/gatewayError.js';
-import { headersForError } from './errors/normalizeAiSdkError.js';
 import type { Hooks } from './hooks.js';
 import { createAiSdkTelemetry } from './observability/aiSdkTelemetry.js';
 import { createGenAiHooks } from './observability/genAi.js';
@@ -186,38 +184,9 @@ export function createApp(ctx: AppContext) {
     app.get(`${basePath}/health`, (c) => c.json(healthResponse, 200));
   }
 
-  app.onError((err, c) => {
-    if (isClientAbort(err, c.req.raw.signal)) {
-      return new Response(null, { status: 499 });
-    }
+  app.onError(openAIErrorHandler);
 
-    const requestId = ensureRequestId(c.req.raw);
-    c.header('x-request-id', requestId);
-    const { body, status } = toOpenAIErrorResponse(err, { requestId });
-    const headers = headersForError(err, status);
-
-    for (const [k, v] of Object.entries(headers)) {
-      c.header(k, v);
-    }
-
-    return c.json(body, toContentfulStatus(status));
-  });
-
-  app.notFound((c) => {
-    const requestId = ensureRequestId(c.req.raw);
-    c.header('x-request-id', requestId);
-    const { body, status } = toOpenAIErrorResponse(new NotFoundError(), {
-      requestId,
-    });
-
-    const headers = headersForError(undefined, status);
-
-    for (const [k, v] of Object.entries(headers)) {
-      c.header(k, v);
-    }
-
-    return c.json(body, toContentfulStatus(status));
-  });
+  app.notFound((c) => openAIErrorHandler(new NotFoundError(), c));
 
   return app;
 }

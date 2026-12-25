@@ -7,8 +7,8 @@ import {
 import { generateText, type JSONValue, streamText } from 'ai';
 import { Hono } from 'hono';
 
-import { isClientAbort } from '../../errors/clientAbort.js';
-import { toContentfulStatus, toOpenAIErrorResponse } from '../../errors/envelope.js';
+import { toOpenAIErrorResponse } from '../../errors/envelope.js';
+import { openAIErrorHandler } from '../../errors/errorHandler.js';
 import { RequestValidationError } from '../../errors/gatewayError.js';
 import { maybeMaskMessage } from '../../errors/maskMessage.js';
 import { headersForError } from '../../errors/normalizeAiSdkError.js';
@@ -377,21 +377,7 @@ export function chatCompletionsRoute(ctx: ChatCompletionsRouteContext) {
     }
   });
 
-  app.onError((err, c) => {
-    if (isClientAbort(err, c.req.raw.signal)) {
-      return new Response(null, { status: 499 });
-    }
-
-    const requestId = ensureRequestId(c.req.raw);
-    c.header('x-request-id', requestId);
-    const { body, status } = toOpenAIErrorResponse(err, { requestId });
-
-    for (const [k, v] of Object.entries(headersForError(err, status))) {
-      c.header(k, v);
-    }
-
-    return c.json(body, toContentfulStatus(status));
-  });
+  app.onError(openAIErrorHandler);
 
   return app;
 }

@@ -2,8 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { isClientAbort } from '../../errors/clientAbort.js';
-import { toAnthropicErrorResponse, toContentfulStatus } from '../../errors/envelope.js';
-import { headersForError } from '../../errors/normalizeAiSdkError.js';
+import { anthropicErrorHandler } from '../../errors/errorHandler.js';
 import { type GatewayEnv, runHooks } from '../../hooks.js';
 import { resolveLogger, serializeError } from '../../observability/logger.js';
 import { CountTokensError } from '../../providers/countTokens.js';
@@ -108,21 +107,7 @@ export function countTokensRoute(ctx: MessagesRouteContext) {
     });
   });
 
-  app.onError((err, c) => {
-    if (isClientAbort(err, c.req.raw.signal)) {
-      return new Response(null, { status: 499 });
-    }
-
-    const requestId = ensureRequestId(c.req.raw);
-    c.header('x-request-id', requestId);
-    const { body, status } = toAnthropicErrorResponse(err, { requestId });
-
-    for (const [k, v] of Object.entries(headersForError(err, status))) {
-      c.header(k, v);
-    }
-
-    return c.json(body, toContentfulStatus(status));
-  });
+  app.onError(anthropicErrorHandler);
 
   return app;
 }

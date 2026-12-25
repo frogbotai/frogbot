@@ -2,9 +2,7 @@ import type { Attributes } from '@opentelemetry/api';
 import { embed, embedMany } from 'ai';
 import { Hono } from 'hono';
 
-import { isClientAbort } from '../../errors/clientAbort.js';
-import { toContentfulStatus, toOpenAIErrorResponse } from '../../errors/envelope.js';
-import { headersForError } from '../../errors/normalizeAiSdkError.js';
+import { openAIErrorHandler } from '../../errors/errorHandler.js';
 import {
   type GatewayEnv,
   type HookPhase,
@@ -174,21 +172,7 @@ export function embeddingsRoute(ctx: EmbeddingsRouteContext) {
     }
   });
 
-  app.onError((err, c) => {
-    if (isClientAbort(err, c.req.raw.signal)) {
-      return new Response(null, { status: 499 });
-    }
-
-    const requestId = ensureRequestId(c.req.raw);
-    c.header('x-request-id', requestId);
-    const { body, status } = toOpenAIErrorResponse(err, { requestId });
-
-    for (const [k, v] of Object.entries(headersForError(err, status))) {
-      c.header(k, v);
-    }
-
-    return c.json(body, toContentfulStatus(status));
-  });
+  app.onError(openAIErrorHandler);
 
   return app;
 }
