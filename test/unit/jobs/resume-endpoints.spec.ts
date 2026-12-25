@@ -151,6 +151,16 @@ describe('resume confirmation', () => {
       status: 410,
       title: 'Link expired',
     },
+    {
+      row: waitpoint({ expiresAt: 'invalid' }),
+      status: 500,
+      title: 'Unable to process response',
+    },
+    {
+      row: waitpoint({ expiresAt: undefined }),
+      status: 500,
+      title: 'Unable to process response',
+    },
   ])('returns $status with no confirmation for $title ($row)', async ({ row, status, title }) => {
     operations.findWaitpoint.mockResolvedValue(row);
 

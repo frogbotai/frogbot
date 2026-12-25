@@ -81,11 +81,13 @@ function unavailable(waitpoint: Waitpoint | undefined): FailureCode | undefined 
 
   if (waitpoint.status === 'resumed') return 'job.waitpoint-consumed';
 
-  if (waitpoint.status === 'expired' || Date.parse(waitpoint.expiresAt!) <= Date.now()) {
-    return 'job.waitpoint-expired';
-  }
+  if (waitpoint.status === 'expired') return 'job.waitpoint-expired';
 
-  return undefined;
+  const expiresAt = Date.parse(waitpoint.expiresAt ?? '');
+
+  if (Number.isNaN(expiresAt)) throw new Error(`Waitpoint ${waitpoint.id} has no readable expiry.`);
+
+  return expiresAt <= Date.now() ? 'job.waitpoint-expired' : undefined;
 }
 
 async function confirmation(req: FrogBotRequest): Promise<Response> {
