@@ -647,6 +647,7 @@ export type {
 } from './uploads/types.js';
 export type { SanitizedUploadConfig } from './uploads/types.js';
 export { chunkGenerator } from './utilities/chunkGenerator.js';
+export { didYouMean } from './utilities/didYouMean.js';
 export {
   addDataAndFileToRequest,
   addLocalesToRequestFromData,
