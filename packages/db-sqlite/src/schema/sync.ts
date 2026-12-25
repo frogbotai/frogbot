@@ -4,6 +4,7 @@ import type { FrogBotSanitizedConfig, SchemaSyncResult } from 'frogbot';
 import { convertRowIDs } from 'frogbot/internal';
 import { BasePayload } from 'payload';
 
+import { databasePath } from '../databasePath.js';
 import {
   changedTables,
   findLosses,
@@ -16,7 +17,6 @@ import {
   clientQuery,
   countNonNumbers,
   countValues,
-  databasePath,
   type LiveSchema,
   type Query,
   readLiveSchema,
@@ -38,7 +38,7 @@ export type SchemaAdapter = {
       args: string[];
     }) => Promise<{ rows: Record<string, unknown>[] }>;
   };
-  clientConfig?: { url?: string };
+  clientConfig: { url: string };
   prodMigrations?: unknown;
   push?: boolean;
   rawTables: Record<string, RawTable>;
@@ -142,7 +142,7 @@ export function keepLive(
         ? new Map()
         : adapter.client
           ? await readLiveSchema(clientQuery(adapter.client))
-          : await withDatabase(databasePath(adapter.clientConfig?.url), readLiveSchema);
+          : await withDatabase(databasePath(adapter.clientConfig.url), readLiveSchema);
 
     onKept(reconcile(built.rawTables, live));
 

@@ -46,14 +46,6 @@ export const isUnmanagedTable = (name: string): boolean =>
   name === '__drizzle_migrations' ||
   /^(_cf_|_litestream_|libsql_|sqlite_|frogbot_search_)/.test(name);
 
-/** `file:/data/frogbot.db` → `/data/frogbot.db`; anything else (a remote libSQL URL, `:memory:`) has no file. */
-export function databasePath(url: string | undefined): string | undefined {
-  if (!url?.startsWith('file:')) return undefined;
-  const path = url.slice('file:'.length).split('?')[0];
-
-  return path && path !== ':memory:' ? decodeURIComponent(path) : undefined;
-}
-
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 type Row = Record<string, unknown>;
@@ -67,10 +59,10 @@ export type Query = (sql: string, args?: string[]) => Promise<Row[]>;
  * in this process would drop them, so once connected, read through `clientQuery`.
  */
 export async function withDatabase<T>(
-  path: string | undefined,
+  path: string,
   read: (query: Query | undefined) => Promise<T>,
 ): Promise<T> {
-  if (!path || !existsSync(path)) return read(undefined);
+  if (!existsSync(path)) return read(undefined);
 
   const db = new DatabaseSync(path, { readOnly: true });
 
