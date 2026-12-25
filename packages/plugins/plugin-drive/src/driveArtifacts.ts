@@ -9,7 +9,7 @@ import type {
   FrogBotRequest,
 } from 'frogbot';
 import { createFolderField } from 'frogbot';
-import { ARTIFACT_DETACH_CHAT_CONTEXT_KEY, withChatArtifactsHook } from 'frogbot/internal';
+import { ARTIFACT_DETACH_CHAT_CONTEXT_KEY, extendChatArtifacts } from 'frogbot/internal';
 import type { Where } from 'payload';
 
 import { allowFolderUpdate, canFileInto, driveFilter, ownedBy } from './access.js';
@@ -205,8 +205,8 @@ function detachDriveArtifacts(runtime: DriveRuntime): CollectionBeforeDeleteHook
 
 /** Adds Drive ownership, folders and sharing only when the app has registered artifact kinds. */
 export function withDriveArtifacts(config: FrogBotConfig, runtime: DriveRuntime): FrogBotConfig {
-  return withChatArtifactsHook(config, {
-    transform: (collection, { kinds, chatsSlug }) =>
+  return extendChatArtifacts(config, {
+    collection: (collection, { kinds, chatsSlug }) =>
       artifactCollection(runtime, collection, kinds, chatsSlug),
     beforeChatDelete: detachDriveArtifacts(runtime),
   });

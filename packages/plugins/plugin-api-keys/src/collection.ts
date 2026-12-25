@@ -9,6 +9,7 @@ import {
   isFrogBotError,
   moneyField,
   type ProblemField,
+  readJSONObject,
   toFrogBotError,
 } from 'frogbot';
 import { overrideFields } from 'frogbot/internal';
@@ -81,21 +82,16 @@ function createEndpoints({
       handler: async (req) => {
         if (!req.user) throw signInRequired(req);
         if (!canMintKeys(req)) throw sessionRequired();
-        const body = ((await req.json?.().catch(() => null)) ?? null) as {
-          name?: unknown;
-          data?: unknown;
-          expiresAt?: unknown;
-        } | null;
-
-        const name = typeof body?.name === 'string' ? body.name.trim() : '';
+        const body = await readJSONObject(req);
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
         if (!name) throw invalidField('name', 'Name is required.');
 
-        const data = body?.data ?? {};
+        const data = body.data ?? {};
         if (typeof data !== 'object' || data === null || Array.isArray(data)) {
           throw invalidField('data', 'data must be an object.');
         }
 
-        const expiresAt = body?.expiresAt ?? null;
+        const expiresAt = body.expiresAt ?? null;
         if (expiresAt !== null && typeof expiresAt !== 'string') {
           throw invalidField('expiresAt', 'expiresAt must be a date string.');
         }

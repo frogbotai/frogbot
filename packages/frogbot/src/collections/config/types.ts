@@ -26,8 +26,9 @@ import type {
   TypeWithID,
 } from 'payload';
 
+import type { DocumentTabConfig } from '../../admin/componentProps.js';
 import type { AdminIcon, FrogBotComponent } from '../../admin/types.js';
-import type { CollectionView, DocumentTabConfig } from '../../admin/views/types.js';
+import type { CollectionView } from '../../admin/views/types.js';
 import type { AuthConfig, AuthEmail } from '../../auth/types.js';
 import type { GeneratePreviewURL, LivePreviewConfig } from '../../config/types.js';
 import type { Endpoint } from '../../endpoints/types.js';
@@ -311,18 +312,16 @@ export type SanitizedCollectionConfig = Omit<
 /**
  * Runtime view of a registered collection. Parallel to `CollectionConfig`
  * (authoring input) vs `Collection` (post-boot reality on the running
- * FrogBot instance). Surfaced via `FrogBotInstance.collections`.
+ * FrogBot instance). Surfaced via `frogbot.collections`.
  *
  * Mirrors Payload's `Collection`/`CollectionConfig` split: `config` is the
  * sanitized config, typed with FrogBot's request.
  */
 export type Collection = {
-  /** Collection slug. Also the key in `FrogBotInstance.collections`. */
+  /** Collection slug. Also the key in `frogbot.collections`. */
   slug: string;
   /** The collection's config after startup: fields, flattened fields, versions, upload, access, labels. */
   config: SanitizedCollectionConfig;
-  /** True if this collection was authored with auth enabled. */
-  auth: boolean;
   /** The field that names a record, from `admin.useAsTitle`; `id` when unset. */
   useAsTitle: string;
   search?: SearchIndexDescriptors;
@@ -488,7 +487,7 @@ export type CollectionHooks<T extends TypeWithID = PayloadDocument> = {
  *  string; SQL collections key by number; Payload accepts both. */
 export type DocID = string | number;
 
-type CommonArgs = {
+export type CommonArgs = {
   context?: Record<string, unknown>;
   depth?: number;
   disableErrors?: boolean;
@@ -640,19 +639,6 @@ export type BulkResult<T> = {
   docs: T[];
   errors: { id: DocID; message: string }[];
 };
-
-/** Result of a single-ID update/delete vs a bulk where-keyed one. */
-export type UpdateResult<TSlug extends CollectionSlug, TArgs> = TArgs extends {
-  id: DocID;
-}
-  ? TypedCollection<TSlug>
-  : BulkResult<TypedCollection<TSlug>>;
-
-export type DeleteResult<TSlug extends CollectionSlug, TArgs> = TArgs extends {
-  id: DocID;
-}
-  ? TypedCollection<TSlug>
-  : BulkResult<TypedCollection<TSlug>>;
 
 export type DuplicateArgs<TSlug extends CollectionSlug> = WriteArgs & {
   collection: TSlug;

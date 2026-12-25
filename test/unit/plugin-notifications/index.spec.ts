@@ -80,7 +80,7 @@ describe('notificationsPlugin', () => {
     const customers: CollectionConfig = { slug: 'customers', auth: true, fields: [] };
 
     expect((await apply(config([customers], { user: 'users' }))).custom.userSlug).toBe('users');
-    await expect(apply(config([customers]))).rejects.toThrow(/Set admin.user/);
+    await expect(apply(config([customers]))).rejects.toThrow('Set `admin.user`');
   });
 
   it('lets a user read, mark and delete only their own rows, and nobody create one', async () => {

@@ -1,4 +1,4 @@
-import { definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
+import { definePlugin, type Plugin, resolveUserSlug } from 'frogbot';
 import { retentionTask } from 'frogbot/jobs';
 
 import { createAuditLogCollection, defaultAuditSlug } from './collection.js';
@@ -25,17 +25,6 @@ declare module 'frogbot' {
   interface RegisteredPlugins {
     'plugin-audit-log': AuditLogResolvedOptions;
   }
-}
-
-function userSlug(config: FrogBotConfig): string {
-  const authSlugs = config.collections
-    .filter((collection) => collection.auth !== undefined && collection.auth !== false)
-    .map((collection) => collection.slug);
-
-  if (authSlugs.length === 0) return 'users';
-  if (authSlugs.length === 1) return authSlugs[0];
-  if (config.admin?.user && authSlugs.includes(config.admin.user)) return config.admin.user;
-  throw new Error('[plugin-audit-log] Set admin.user when multiple auth collections exist.');
 }
 
 function selected(slug: string, selection: AuditCollectionSelection | undefined): boolean {
@@ -92,7 +81,7 @@ const auditLog = definePlugin<AuditLogResolvedOptions>({
     });
 
     const auditCollection = createAuditLogCollection({
-      userSlug: userSlug(config),
+      userSlug: resolveUserSlug(config),
       overrides: options.overrides ?? {},
       ipAddress: options.ipAddress ?? false,
     });

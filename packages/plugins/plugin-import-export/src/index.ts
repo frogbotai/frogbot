@@ -20,7 +20,7 @@ import {
   attachRegisteredFrogBot,
   ConfigIssueError,
   fromPayloadConfig,
-  mapComponentPaths,
+  renamePluginComponents,
   toPayloadCollectionConfig,
   wrapPayloadPlugin,
 } from 'frogbot/internal';
@@ -142,8 +142,10 @@ export const importExportPlugin = definePlugin<ImportExportPluginOptions>({
 
     const built = await wrapPayloadPlugin(async (payloadConfig) => {
       const appCollections = new Set(payloadConfig.collections?.map(({ slug }) => slug));
-
-      const result = mapComponentPaths(await payloadPlugin(payloadConfig), toFrogBotPath);
+      const result = renamePluginComponents(
+        await payloadPlugin(payloadConfig),
+        'plugin-import-export',
+      );
 
       return withRowRewrites(withoutDocumentLayout(result, appCollections));
     })(config);
@@ -261,14 +263,6 @@ async function asImportUser(
   withUser.user = { ...user, collection: userCollection } as FrogBotRequest['user'];
 
   return withUser;
-}
-
-const payloadSpecifier = '@payloadcms/plugin-import-export/rsc';
-
-function toFrogBotPath(path: string): string {
-  return path === payloadSpecifier || path.startsWith(`${payloadSpecifier}#`)
-    ? `@frogbotai/plugin-import-export/rsc${path.slice(payloadSpecifier.length)}`
-    : path;
 }
 
 function withCollectionQueues(

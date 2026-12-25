@@ -1,14 +1,15 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { FROGBOT_QUEUE } from '../../../jobs/autoRun.js';
-import type { Field, FieldHook } from '../../config/types.js';
+import { flattenTopLevelFields } from '../../../seams/config.js';
+import type { Field, FieldHook, TabAsField } from '../../config/types.js';
 import { aiFieldPaths, type AIFieldStatus, type AIKind, isAIFieldInputSet } from './state.js';
 
 export const AI_FIELD_TASK_SLUG = 'frogbot-run-ai-field';
 
 export const AI_FIELD_RUN_CONTEXT = 'frogbotAIFieldRun';
 
-export function getAIKind(field: Field): AIKind | undefined {
+export function getAIKind(field: Field | TabAsField): AIKind | undefined {
   const admin = 'admin' in field ? (field.admin as { custom?: unknown } | undefined) : undefined;
   const custom = admin?.custom as { frogbot?: { kind?: { type?: unknown } } } | undefined;
   const kind = custom?.frogbot?.kind;
@@ -30,6 +31,14 @@ export type AIFieldRunInput = AIFieldRun & {
 type Doc = Record<string, unknown> | undefined;
 
 type AIFieldHookSpec = { kind: AIKind; name: string };
+
+export function getAIFields(fields: readonly Field[]): AIFieldHookSpec[] {
+  return flattenTopLevelFields(fields).flatMap((field) => {
+    const kind = getAIKind(field);
+
+    return kind && 'name' in field && field.name ? [{ kind, name: field.name }] : [];
+  });
+}
 
 export type NextAIFieldStatusArgs = AIFieldHookSpec & {
   data: Doc;

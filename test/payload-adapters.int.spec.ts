@@ -88,7 +88,11 @@ describe('Payload plugin adapters', () => {
         expect.objectContaining({ name: 'breadcrumbs' }),
       ]),
     );
-    expect(pages?.hooks?.beforeChange).toContain(appHook);
+
+    await pages?.hooks?.beforeChange?.[1]?.({} as never);
+
+    expect(pages?.hooks?.beforeChange).toHaveLength(2);
+    expect(appHook).toHaveBeenCalledOnce();
   });
 
   it('boots redirects and preserves collection overrides and app collections', async () => {
@@ -167,6 +171,10 @@ describe('Payload plugin adapters', () => {
         expect.objectContaining({ name: 'stripeID' }),
       ]),
     );
-    expect(products?.hooks?.beforeChange).toContain(appHook);
+
+    await products?.hooks?.beforeChange?.[0]?.({} as never);
+
+    expect(products?.hooks?.beforeChange).toHaveLength(2);
+    expect(appHook).toHaveBeenCalledOnce();
   });
 });

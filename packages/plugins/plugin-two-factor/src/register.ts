@@ -1,4 +1,4 @@
-import { addDataAndFileToRequest, type Endpoint } from 'frogbot';
+import { addDataAndFileToRequest, type Endpoint, safeReturnTo } from 'frogbot';
 import { registerFirstUserOperation } from 'payload';
 
 import {
@@ -6,7 +6,6 @@ import {
   payloadAuth,
   readUser,
   routes,
-  safeReturnTo,
   type TwoFactorContext,
   writeUser,
 } from './context.js';

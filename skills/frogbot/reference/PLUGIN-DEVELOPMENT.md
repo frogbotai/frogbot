@@ -721,6 +721,8 @@ export const keyNotesPlugin = definePlugin<KeyNotesPluginOptions | undefined>({
 
 Find another plugin through `plugins[slug]`, never by sniffing its collections or fields. When others need your defaults, fill them in first and pass the resolved object to the factory, as `apiKeysPlugin` does: its `options.collectionSlug` is always set. Validate option shapes in your own exported factory before calling the defined one, so mistakes throw where the plugin is created.
 
+Relate records to people with `relationTo: resolveUserSlug(config)` from `frogbot`, never a hard-coded `users`: the app may name its auth collection anything.
+
 This app example assumes the collection-adding factory lives at `src/plugins/notes/index.ts` and `FROGBOT_SECRET` is set. The package name `@frogbotai/plugin-notes` elsewhere in this guide denotes the package you are authoring, not an existing dependency to install.
 
 ## Publishing

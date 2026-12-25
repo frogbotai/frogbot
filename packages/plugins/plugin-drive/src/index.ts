@@ -12,6 +12,7 @@ import {
   definePlugin,
   formatAdminURL,
   FROGBOT_QUEUE,
+  resolveUserSlug,
 } from 'frogbot';
 
 import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
@@ -135,7 +136,7 @@ export const drivePlugin = definePlugin<DrivePluginOptions | undefined>({
       }
     }
 
-    const usersSlug = typeof config.admin?.user === 'string' ? config.admin.user : 'users';
+    const usersSlug = resolveUserSlug(config);
 
     const runtime: DriveRuntime = {
       filesSlug,

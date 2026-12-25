@@ -5,9 +5,13 @@ export type Loss =
   | { kind: 'table'; table: string }
   | { kind: 'rows'; table: string };
 
-const id = String.raw`"((?:[^"]|"")+)"`;
-const table = String.raw`(?:${id}\.)?${id}`;
-const unquote = (name: string) => name.replaceAll('""', '"');
+/** A quoted name, captured without its quotes. */
+export const id = String.raw`"((?:[^"]|"")+)"`;
+
+/** A quoted table or type name, with its schema's in the first group; read it with `tableOf`. */
+export const table = String.raw`(?:${id}\.)?${id}`;
+
+export const unquote = (name: string) => name.replaceAll('""', '"');
 
 const dropColumn = new RegExp(
   String.raw`^\s*ALTER\s+TABLE\s+(?:ONLY\s+)?${table}\s+DROP\s+COLUMN\s+(?:IF\s+EXISTS\s+)?${id}`,
@@ -26,7 +30,7 @@ const setType = new RegExp(
 const dropType = new RegExp(String.raw`^\s*DROP\s+TYPE\s+(?:IF\s+EXISTS\s+)?${table}`, 'i');
 const createType = new RegExp(String.raw`^\s*CREATE\s+TYPE\s+${table}`, 'i');
 
-const tableOf = (match: RegExpExecArray) => unquote(match[2]);
+export const tableOf = (match: RegExpExecArray) => unquote(match[2]);
 
 function rebuiltEnums(statements: string[]): Set<string> {
   const dropped = new Set(statements.flatMap((s) => dropType.exec(s)?.slice(2, 3) ?? []));

@@ -2,7 +2,6 @@ import { APIError, type FrogBotRequest } from 'frogbot';
 import { relationID } from 'frogbot/internal';
 
 import { createFormLinkContext, createFormSubmission } from '../access.js';
-import { withLock } from '../closing.js';
 import { definitionFor, findForm, type FormsRuntime, type FoundForm } from '../lookup.js';
 import { checkRateLimit, clientIp, takeRateLimit } from '../spam.js';
 import type { FormDefinition, FormDocument, FormLinkContext, FormLinkDocument } from '../types.js';
@@ -147,7 +146,7 @@ export async function spendUse<T>(
       req,
     }) as Promise<FormLinkDocument | null>;
 
-  const before = await withLock(req.frogbot, key, async () => {
+  const take = async () => {
     const current = await readLink();
 
     if (!current || !linkWorks(current, form)) return null;
@@ -158,14 +157,16 @@ export async function spendUse<T>(
     });
 
     return current;
-  });
+  };
+
+  const before = await req.frogbot.kv.lock(key, 30_000, take, { wait: 5_000 });
 
   if (!before) return null;
 
   try {
     return { result: await save() };
   } catch (error) {
-    await withLock(req.frogbot, key, async () => {
+    const giveBack = async () => {
       const current = await readLink();
 
       if (!current) return;
@@ -178,7 +179,9 @@ export async function spendUse<T>(
         submissions: Math.max(0, (current.submissions ?? 1) - 1),
         ...(ours ? { lastSubmittedAt: before.lastSubmittedAt ?? null } : {}),
       });
-    }).catch((cause: unknown) => {
+    };
+
+    await req.frogbot.kv.lock(key, 30_000, giveBack, { wait: 5_000 }).catch((cause: unknown) => {
       req.frogbot.logger.error(
         { err: cause, link: link.id },
         '[plugin-forms] Could not give back an edit link use after a failed save',

@@ -4,6 +4,7 @@ import {
   type Field,
   type FieldHook,
   frogbotError,
+  readJSONObject,
 } from 'frogbot';
 import { isId, overrideFields } from 'frogbot/internal';
 import { Forbidden } from 'payload';
@@ -173,10 +174,7 @@ export function createFormLinksCollection({
         handler: async (req) => {
           if (!req.user) throw frogbotError('auth.unauthenticated', 'Sign in to create links.');
 
-          const body = (await req.json?.().catch(() => null)) as Record<string, unknown> | null;
-
-          if (!body || typeof body !== 'object') throw frogbotError('request.invalid-json');
-
+          const body = await readJSONObject(req);
           const link = await createFormLink(req.frogbot, {
             form: body.form as number | string,
             record: body.record as number | string,

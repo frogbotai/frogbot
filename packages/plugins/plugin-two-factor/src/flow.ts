@@ -1,4 +1,4 @@
-import { type Endpoint, finishSignIn, type FrogBotRequest } from 'frogbot';
+import { type Endpoint, finishSignIn, type FrogBotRequest, safeReturnTo } from 'frogbot';
 import QRCode from 'qrcode';
 
 import {
@@ -20,7 +20,6 @@ import {
   readBody,
   readUser,
   routes,
-  safeReturnTo,
   type TwoFactorContext,
   writeUser,
 } from './context.js';

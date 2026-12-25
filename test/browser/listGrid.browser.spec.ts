@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { forgetViewSetup } from './__helpers/viewSetup';
 import { prepareView, shootView } from './__helpers/viewShots';
 import { timezoneId } from './fixtures/crm/shared';
 
@@ -31,10 +30,17 @@ const width = async (locator: Locator) =>
 const cleanups: (() => Promise<unknown>)[] = [];
 
 async function resetPreferences(page: Page) {
-  for (const key of [...preferenceKeys, 'collection-contacts-view-list']) {
+  for (const key of [
+    ...preferenceKeys,
+    'collection-contacts-view-list',
+    'collection-tasks',
+    'collection-tasks-view-list',
+  ]) {
     await page.request.delete(`/api/payload-preferences/${key}`);
   }
 }
+
+const stopLiveRefresh = (page: Page) => page.goto('about:blank');
 
 async function savePreference(page: Page, value: Record<string, unknown>) {
   await page.request.post(viewPreference, { data: { value } });
@@ -134,7 +140,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async ({ page }) => {
-  await page.goto('about:blank');
+  await stopLiveRefresh(page);
 
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 
@@ -709,8 +715,6 @@ test.describe('tasks columns', () => {
       .evaluateAll((headers) => headers.map((th) => Math.round(th.getBoundingClientRect().width)));
 
   test.beforeEach(async ({ page }) => {
-    await forgetViewSetup(page, 'tasks');
-
     const response = await page.request.post('/api/tasks', {
       data: { priority: 'high', title: long },
     });
@@ -718,10 +722,6 @@ test.describe('tasks columns', () => {
     const { doc } = (await response.json()) as { doc: { id: number } };
 
     cleanups.push(() => page.request.delete(`/api/tasks/${doc.id}`));
-  });
-
-  test.afterEach(async ({ page }) => {
-    await forgetViewSetup(page, 'tasks');
   });
 
   test('fits the default columns at 1600, fades the edge when they overflow', async ({ page }) => {

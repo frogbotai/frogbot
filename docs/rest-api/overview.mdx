@@ -172,7 +172,7 @@ export const Orders: CollectionConfig = {
 
 `req.data`
 
-Data is not automatically appended to the request. You can read the body data by calling `await req.json()`.
+Data is not automatically appended to the request. You can read a JSON object with `await readJSONObject(req)`, imported from `frogbot`. A broken body, or one that isn't an object, answers `400` with `request.invalid-json`.
 
 Or you could use our helper function that mutates the request and appends data and file if found.
 

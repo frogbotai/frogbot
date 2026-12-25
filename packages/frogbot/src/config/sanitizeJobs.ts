@@ -1,6 +1,6 @@
 import type { JobsConfig } from 'payload';
 
-import { assertCron } from '../agents/resolveScheduleTasks.js';
+import { assertCron } from '../jobs/assertCron.js';
 import { ConfigIssueError } from './issue.js';
 
 function assertSchedules(
