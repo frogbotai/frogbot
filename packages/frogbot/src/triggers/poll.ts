@@ -22,13 +22,13 @@ type PollJob = { agentSlug: string; instanceSlug: string; triggerSlug: string };
 
 type PollTask = { input: PollJob; output: Record<string, never> };
 
-export function resolvePollTasks({
+export function resolvePollTasks<T extends JobsConfig>({
   registry,
   jobs,
 }: {
   registry: IngressRegistry;
-  jobs?: JobsConfig;
-}): JobsConfig | undefined {
+  jobs: T;
+}): T {
   const polling = Object.values(registry).flatMap(({ subscribers }) =>
     subscribers.flatMap((subscriber) =>
       subscriber.cron === undefined ? [] : [{ subscriber, cron: subscriber.cron }],
@@ -36,6 +36,12 @@ export function resolvePollTasks({
   );
 
   if (!polling.length) return jobs;
+
+  if (jobs.tasks?.some(({ slug }) => slug === TRIGGER_POLL_TASK_SLUG)) {
+    throw new Error(
+      `[frogbot] Job task slug '${TRIGGER_POLL_TASK_SLUG}' is reserved for polling triggers.`,
+    );
+  }
 
   const task: TaskConfig<PollTask> = {
     slug: TRIGGER_POLL_TASK_SLUG,
@@ -67,7 +73,7 @@ export function resolvePollTasks({
     },
   };
 
-  return { ...jobs, tasks: [...(jobs?.tasks ?? []), task] };
+  return { ...jobs, tasks: [...(jobs.tasks ?? []), task] };
 }
 
 async function poll(frogbot: FrogBot, { agentSlug, instanceSlug, triggerSlug }: PollJob) {

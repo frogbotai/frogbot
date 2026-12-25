@@ -9,7 +9,13 @@ type AgentTriggerTask = {
   output: Record<string, never>;
 };
 
-export function resolveTriggerTasks(jobs?: JobsConfig): JobsConfig {
+export function resolveTriggerTasks<T extends JobsConfig>(jobs: T): T {
+  if (jobs.tasks?.some(({ slug }) => slug === AGENT_TRIGGER_TASK_SLUG)) {
+    throw new Error(
+      `[frogbot] Job task slug '${AGENT_TRIGGER_TASK_SLUG}' is reserved for agent triggers.`,
+    );
+  }
+
   const task: TaskConfig<AgentTriggerTask> = {
     slug: AGENT_TRIGGER_TASK_SLUG,
     interfaceName: 'TaskFrogBotRunAgentTrigger',
@@ -51,6 +57,6 @@ export function resolveTriggerTasks(jobs?: JobsConfig): JobsConfig {
 
   return {
     ...jobs,
-    tasks: [...(jobs?.tasks ?? []), task],
+    tasks: [...(jobs.tasks ?? []), task],
   };
 }

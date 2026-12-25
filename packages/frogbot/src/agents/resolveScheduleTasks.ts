@@ -76,13 +76,13 @@ export function resolveScheduleCron(schedule: unknown, label: string): string {
   }
 }
 
-export function resolveScheduleTasks({
+export function resolveScheduleTasks<T extends JobsConfig>({
   agents,
   jobs,
 }: {
   agents?: AgentConfig[];
-  jobs?: JobsConfig;
-}): JobsConfig | undefined {
+  jobs: T;
+}): T {
   const scheduled = (agents ?? []).flatMap((agent) =>
     (agent.triggers ?? [])
       .filter(
@@ -93,6 +93,12 @@ export function resolveScheduleTasks({
   );
 
   if (!scheduled.length) return jobs;
+
+  if (jobs.tasks?.some(({ slug }) => slug === AGENT_SCHEDULE_TASK_SLUG)) {
+    throw new Error(
+      `[frogbot] Job task slug '${AGENT_SCHEDULE_TASK_SLUG}' is reserved for agent schedule triggers.`,
+    );
+  }
 
   const task: TaskConfig<ScheduledAgentTask> = {
     slug: AGENT_SCHEDULE_TASK_SLUG,
@@ -152,6 +158,6 @@ export function resolveScheduleTasks({
 
   return {
     ...jobs,
-    tasks: [...(jobs?.tasks ?? []), task],
+    tasks: [...(jobs.tasks ?? []), task],
   };
 }

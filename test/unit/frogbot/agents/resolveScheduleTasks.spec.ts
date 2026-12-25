@@ -74,7 +74,7 @@ describe('agent schedule tasks', () => {
       jobs: { tasks: [userTask], workflows: [], autoRun: [userAutoRun] },
     });
 
-    const second = resolveScheduleTasks({ agents });
+    const second = resolveScheduleTasks<JobsConfig>({ agents, jobs: {} });
 
     expect(first?.tasks?.[0]).toBe(userTask);
     expect(first?.workflows).toEqual([]);
@@ -128,7 +128,7 @@ describe('agent schedule tasks', () => {
 
     const frogbot = { agents: { reporter: agent }, createRequest };
     registerFrogBotInstance(payload, frogbot as never);
-    const config = resolveScheduleTasks({ agents: [agent.config] });
+    const config = resolveScheduleTasks<JobsConfig>({ agents: [agent.config], jobs: {} });
     const run = taskHandler(config);
     const waitUntil = '2026-07-29T12:00:00.000Z';
     const job = makeJob({ id: 42, waitUntil });
@@ -187,6 +187,7 @@ describe('agent schedule tasks', () => {
           triggers: [{ type: 'schedule', slug: 'run', schedule: { every: '1h' }, prompt: 'Run' }],
         },
       ],
+      jobs: {},
     });
 
     const run = taskHandler(config);

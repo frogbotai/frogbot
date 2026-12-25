@@ -4,24 +4,18 @@ import { sanitizeSettings, validateAppIcon, validateFaviconUrl } from '../admin/
 import { validateAdminIcon } from '../admin/icons.js';
 import { validateNavItems } from '../admin/navItems.js';
 import { sanitizeAgents } from '../agents/config/sanitize.js';
-import { AGENT_SCHEDULE_TASK_SLUG, resolveScheduleTasks } from '../agents/resolveScheduleTasks.js';
 import { withAggregateRuntime } from '../aggregate/runtime.js';
 import { linkAIProviders, sanitizeAI } from '../ai/config/sanitize.js';
 import { resolveUsageCollection } from '../ai/usage/collection.js';
 import { unwrapSessionPayload } from '../auth/operation.js';
+import { resolveUserSlug } from '../auth/resolveUserSlug.js';
 import { validateSignIn } from '../auth/signIn/validate.js';
 import { coreDeployTargetNames } from '../bin/deploy/names.js';
 import type { DeployTarget } from '../bin/deploy/types.js';
 import { withChangesRuntime } from '../changes/runtime.js';
 import { buildChannelGatewayEndpoints } from '../channels/endpoints.js';
-import {
-  CHANNEL_QUESTION_UPDATE_TASK_SLUG,
-  CHANNEL_TASK_SLUG,
-} from '../channels/queueChannelTask.js';
-import { resolveChannelTask } from '../channels/task.js';
 import { buildChatEndpoints } from '../chat/endpoints.js';
 import { resolveChatCollections } from '../chat/resolveChatCollections.js';
-import { resolveUserSlug } from '../chat/resolveUserSlug.js';
 import {
   resolveConnectionsCollections,
   resolveLinkedProviders,
@@ -29,7 +23,6 @@ import {
 import { buildSecretEndpoints } from '../connections/secret.js';
 import type { Endpoint } from '../endpoints/types.js';
 import { sanitizeAIFields } from '../fields/baseFields/ai/sanitize.js';
-import { resolveAIFieldTask } from '../fields/baseFields/ai/task.js';
 import {
   AUTONUMBER_KEYS_SLUG,
   AUTONUMBERS_SLUG,
@@ -39,11 +32,9 @@ import { assertRichTextEditor } from '../fields/config/assertRichTextEditor.js';
 import { initFrogBotFromPayload } from '../frogbot.js';
 import { seedFrogBotCache } from '../getFrogBot.js';
 import { ensureFrogBotInstance, getFrogBotInstance } from '../instanceRegistry.js';
-import { resolveJobsConfig } from '../jobs/config.js';
 import { withJobsRuntime } from '../jobs/runtime.js';
 import { defaultWaitpointsCollection, WAITPOINTS_SLUG } from '../jobs/waitpoints/collection.js';
 import { databaseKVAdapter } from '../kv/adapters/DatabaseKVAdapter.js';
-import { resolveKVCleanupTask } from '../kv/resolveCleanupTask.js';
 import { sanitizeMCPServers } from '../mcp/server.js';
 import { buildMemoryEndpoints } from '../memory/endpoints.js';
 import { sanitizeMemory } from '../memory/sanitize.js';
@@ -59,9 +50,7 @@ import {
   TRIGGER_SUBSCRIPTIONS_SLUG,
 } from '../triggers/collection.js';
 import { buildTriggerEndpoints } from '../triggers/endpoints.js';
-import { resolvePollTasks, TRIGGER_POLL_TASK_SLUG } from '../triggers/poll.js';
 import { buildIngressRegistry, requiresAdapterVerification } from '../triggers/registry.js';
-import { AGENT_TRIGGER_TASK_SLUG, resolveTriggerTasks } from '../triggers/task.js';
 import { resolveFilesCollection } from '../uploads/resolveCollections.js';
 import { resolveStorageAdapters } from '../uploads/storage.js';
 import { assertUploadOptions } from './assertUploadOptions.js';
@@ -70,7 +59,7 @@ import { toBuildError } from './buildError.js';
 import { buildPayloadConfig } from './buildPayloadConfig.js';
 import { declareWidgetFields } from './declareWidgetFields.js';
 import { finishBuiltConfig } from './finishBuiltConfig.js';
-import { resolveFrogBotRunner } from './resolveFrogBotRunner.js';
+import { resolveJobs } from './resolveJobs.js';
 import { rewriteComponentPaths } from './rewriteComponentPaths.js';
 import { builtRootValues, configRootValues } from './rootValues.js';
 import type {
@@ -80,7 +69,6 @@ import type {
   FrogBotSanitizedConfig,
   SanitizedCollectionMeta,
 } from './sanitized.js';
-import { assertJobs } from './sanitizeJobs.js';
 import type { FrogBotConfig, OnInit } from './types.js';
 import { getValidationMode, type ValidationMode } from './validationContext.js';
 import type { AttachFrogBot, ResolveFrogBot } from './wrapRequest.js';
@@ -283,77 +271,8 @@ export function sanitize(
     (entry) => entry.channelAgentSlug || requiresAdapterVerification(entry),
   );
 
-  const hasScheduleTriggers = agents?.some((agent) =>
-    agent.triggers?.some((trigger) => 'type' in trigger && trigger.type === 'schedule'),
-  );
-
-  if (
-    hasScheduleTriggers &&
-    config.jobs?.tasks?.some((task) => task.slug === AGENT_SCHEDULE_TASK_SLUG)
-  ) {
-    throw new Error(
-      `[frogbot] Job task slug '${AGENT_SCHEDULE_TASK_SLUG}' is reserved for agent schedule triggers.`,
-    );
-  }
-
-  if (
-    Object.keys(triggers).length &&
-    config.jobs?.tasks?.some((task) => task.slug === AGENT_TRIGGER_TASK_SLUG)
-  ) {
-    throw new Error(
-      `[frogbot] Job task slug '${AGENT_TRIGGER_TASK_SLUG}' is reserved for agent triggers.`,
-    );
-  }
-
-  if (
-    Object.values(triggers).some(({ subscribers }) =>
-      subscribers.some(({ cron }) => cron !== undefined),
-    ) &&
-    config.jobs?.tasks?.some((task) => task.slug === TRIGGER_POLL_TASK_SLUG)
-  ) {
-    throw new Error(
-      `[frogbot] Job task slug '${TRIGGER_POLL_TASK_SLUG}' is reserved for polling triggers.`,
-    );
-  }
-
-  const reservedChannelTask = agents?.some((agent) => agent.channels?.length)
-    ? config.jobs?.tasks?.find(
-        (task) =>
-          task.slug === CHANNEL_TASK_SLUG || task.slug === CHANNEL_QUESTION_UPDATE_TASK_SLUG,
-      )
-    : undefined;
-
-  if (reservedChannelTask) {
-    throw new Error(
-      `[frogbot] Job task slug '${reservedChannelTask.slug}' is reserved for channels.`,
-    );
-  }
-
   const kv = config.kv ?? databaseKVAdapter();
-  const resolvedJobs = resolveJobsConfig(config.jobs);
-  const channelJobs = agents?.some((agent) => agent.channels?.length)
-    ? resolveChannelTask(resolvedJobs)
-    : resolvedJobs;
-
-  const resolved = resolveAIFieldTask({
-    collections: config.collections,
-    jobs: {
-      ...resolvedJobs,
-      ...resolveKVCleanupTask({
-        kv,
-        jobs: Object.keys(triggers).length
-          ? resolvePollTasks({
-              registry: triggers,
-              jobs: resolveTriggerTasks(resolveScheduleTasks({ agents, jobs: channelJobs })),
-            })
-          : resolveScheduleTasks({ agents, jobs: channelJobs }),
-      }),
-    },
-  });
-
-  assertJobs(resolved);
-
-  const jobs = resolveFrogBotRunner({ agents, jobs: resolved, triggers });
+  const jobs = resolveJobs({ config, agents, triggers, kv });
 
   if (config.collections.some(({ slug }) => slug === WAITPOINTS_SLUG)) {
     throw new Error(`FrogBot collection '${WAITPOINTS_SLUG}' is reserved for durable waits.`);

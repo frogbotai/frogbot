@@ -60,7 +60,7 @@ function makeJobs() {
 }
 
 function cleanupHandler(kv = databaseKVAdapter()) {
-  const task = resolveKVCleanupTask({ kv })?.tasks?.find(
+  const task = resolveKVCleanupTask<JobsConfig>({ kv, jobs: {} }).tasks?.find(
     ({ slug }) => slug === KV_CLEANUP_TASK_SLUG,
   );
 
@@ -212,7 +212,7 @@ describe('databaseKVAdapter', () => {
 
 describe('resolveKVCleanupTask', () => {
   it('adds the hourly cleanup task without introducing autoRun', () => {
-    const jobs = resolveKVCleanupTask({ kv: databaseKVAdapter() });
+    const jobs = resolveKVCleanupTask<JobsConfig>({ kv: databaseKVAdapter(), jobs: {} });
 
     expect(jobs?.tasks).toEqual([
       expect.objectContaining({
@@ -256,7 +256,6 @@ describe('resolveKVCleanupTask', () => {
     const kv = factory();
     const jobs = makeJobs();
 
-    expect(resolveKVCleanupTask({ kv })).toBeUndefined();
     expect(resolveKVCleanupTask({ kv, jobs })).toBe(jobs);
   });
 
