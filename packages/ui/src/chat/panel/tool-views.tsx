@@ -36,10 +36,10 @@ function sameView(current: ToolView, view: ToolView): boolean {
 function createToolViewStore() {
   const views = new Map<string, ToolView>();
   const latest = new Map<string, ToolView['props']>();
-  const opened = new Set<string>();
+  const autoOpened = new Set<string>();
   const streamed = new Set<string>();
   const holders = new Map<string, number>();
-  const failed = new Set<string>();
+  const failedRecords = new Set<string>();
   const listeners = new Set<Listener>();
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -97,25 +97,25 @@ function createToolViewStore() {
     },
     streamed: (id: string) => streamed.has(id),
     claimAutoOpen(id: string): boolean {
-      if (opened.has(id)) return false;
+      if (autoOpened.has(id)) return false;
 
-      opened.add(id);
+      autoOpened.add(id);
 
       return true;
     },
     releaseAutoOpen(id: string) {
-      opened.delete(id);
+      autoOpened.delete(id);
     },
     failRecord(entryId: string) {
-      if (failed.has(entryId)) return;
+      if (failedRecords.has(entryId)) return;
 
-      failed.add(entryId);
+      failedRecords.add(entryId);
       listeners.forEach((listener) => listener());
     },
     forgetFailedRecord(entryId: string) {
-      failed.delete(entryId);
+      failedRecords.delete(entryId);
     },
-    recordFailed: (entryId: string) => failed.has(entryId),
+    recordFailed: (entryId: string) => failedRecords.has(entryId),
     inOrder<T>(task: () => Promise<T>): Promise<T> {
       const next = queue.then(task);
 
@@ -131,9 +131,11 @@ type ToolViewStore = ReturnType<typeof createToolViewStore>;
 const ToolViewsContext = createContext<ToolViewStore | undefined>(undefined);
 
 /**
- * Holds the tool calls that can open in the side panel, each while its card or the panel shows
- * it, so a long session doesn't keep every call's output. `ChatProvider` mounts it; a provider
- * inside another shares the outer store, so the panel the outer chat draws still finds them.
+ * What this chat session remembers about its tool calls: the views the side panel can show (each
+ * kept while its card or the panel shows it, so a long session doesn't keep every call's output),
+ * which calls arrived live, which opened by themselves, and which records failed to load.
+ * `ChatProvider` mounts it; a provider inside another shares the outer store, so the panel the
+ * outer chat draws still finds them.
  */
 export function ToolViewsProvider({ children }: { children: ReactNode }) {
   const parent = use(ToolViewsContext);

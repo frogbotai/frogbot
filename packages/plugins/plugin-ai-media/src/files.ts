@@ -1,7 +1,6 @@
-import { parsePointer, readStoredBytes, type ToolCtx } from 'frogbot';
-import { pointerCollection, toPayloadRequest } from 'frogbot/internal';
+import { executeAccess, parsePointer, readStoredBytes, type ToolCtx } from 'frogbot';
+import { pointerCollection } from 'frogbot/internal';
 import { saveChatAsset } from 'frogbot/tools';
-import { executeAccess } from 'payload';
 
 import type { MediaDestination, MediaFile, MediaReference } from './types.js';
 
@@ -13,7 +12,7 @@ export type SaveTarget =
   | { kind: 'collection'; collection: string; data: Record<string, unknown> };
 
 function uploadCollection(ctx: ToolCtx, slug: string) {
-  const config = toPayloadRequest(ctx.req).payload.collections[slug]?.config;
+  const config = ctx.req.frogbot.collections[slug]?.config;
 
   return config?.upload ? config : undefined;
 }
@@ -78,7 +77,7 @@ export async function saveTarget<TInput>(
 
   if (!ctx.overrideAccess) {
     const allowed = await executeAccess(
-      { data: record, disableErrors: true, req: toPayloadRequest(ctx.req), slug: collection },
+      { data: record, disableErrors: true, req: ctx.req, slug: collection },
       config.access.create,
     );
 

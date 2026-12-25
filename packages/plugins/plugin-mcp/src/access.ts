@@ -74,7 +74,9 @@ export async function authorizeMcp({
   req.user = user as PayloadRequest['user'];
 
   const internal = new Set(
-    req.payload.config.collections.filter(isInternalCollection).map(({ slug }) => slug),
+    Object.values(frogbotReq.frogbot.collections)
+      .filter(({ config }) => isInternalCollection(config))
+      .map(({ slug }) => slug),
   );
 
   const items = await filterMCPItems({

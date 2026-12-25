@@ -525,6 +525,10 @@ export interface Media {
 export interface User {
   id: number;
   name?: string | null;
+  /**
+   * The user's profile photo: the ID of an image in the files collection
+   */
+  avatar?: (number | null) | File;
   jobTitle?: string | null;
   /**
    * Leave empty to allow all models.
@@ -559,6 +563,7 @@ export interface User {
         | 'openai/gpt-6.2-sol-healthcare'
         | 'openai/gpt-6.3-astra'
         | 'openai/gpt-6.3-astra-healthcare'
+        | 'openai/gpt-realtime-whisper'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -575,6 +580,7 @@ export interface User {
    */
   spendThisPeriodUSD?: number | null;
   roles?: ('admin' | 'manager' | 'member')[] | null;
+  avatarURL?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -609,6 +615,82 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "files".
+ */
+export interface File {
+  id: number;
+  name?: string | null;
+  sha256?: string | null;
+  text?: string | null;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
+  _h_folders?: (number | null) | Folder;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "folders".
+ */
+export interface Folder {
+  id: number;
+  _h_folders?: (number | null) | Folder;
+  name: string;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  _h_slugPath?: string | null;
+  _h_titlePath?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -817,82 +899,6 @@ export interface Task {
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "files".
- */
-export interface File {
-  id: number;
-  name?: string | null;
-  sha256?: string | null;
-  text?: string | null;
-  owner?: (number | null) | User;
-  viewers?: (number | User)[] | null;
-  editors?: (number | User)[] | null;
-  everyone?: ('view' | 'edit') | null;
-  driveStamped?: boolean | null;
-  _h_folders?: (number | null) | Folder;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  _stored?: boolean | null;
-  _transforms?: UploadTransforms;
-  original?: {
-    filename?: string | null;
-    url?: string | null;
-    mimeType?: string | null;
-    filesize?: number | null;
-    width?: number | null;
-    height?: number | null;
-    prefix?: string | null;
-    _objectKey?: string | null;
-    _stored?: boolean | null;
-  };
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "folders".
- */
-export interface Folder {
-  id: number;
-  _h_folders?: (number | null) | Folder;
-  name: string;
-  owner?: (number | null) | User;
-  viewers?: (number | User)[] | null;
-  editors?: (number | User)[] | null;
-  everyone?: ('view' | 'edit') | null;
-  driveStamped?: boolean | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
-  _h_slugPath?: string | null;
-  _h_titlePath?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1379,6 +1385,7 @@ export interface UsageLog {
   cacheWriteTokens?: number | null;
   reasoningTokens?: number | null;
   totalTokens: number;
+  audioSeconds?: number | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -1699,12 +1706,14 @@ export interface PlaybooksSelect {
  */
 export interface UsersSelect {
   name?: boolean;
+  avatar?: boolean;
   jobTitle?: boolean;
   models?: boolean;
   monthlyBudget?: boolean;
   spendCounter?: boolean;
   spendThisPeriodUSD?: boolean;
   roles?: boolean;
+  avatarURL?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -2148,6 +2157,7 @@ export interface UsageLogsSelect {
   cacheWriteTokens?: boolean;
   reasoningTokens?: boolean;
   totalTokens?: boolean;
+  audioSeconds?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
   clientUserId?: boolean;
@@ -2252,6 +2262,7 @@ export interface CollectionQueryWidget {
       | 'updates'
       | 'playbooks'
       | 'users'
+      | 'files'
       | 'media'
       | 'exports'
       | 'imports'
@@ -2295,6 +2306,7 @@ export interface ActivityWidget {
           | 'updates'
           | 'playbooks'
           | 'users'
+          | 'files'
           | 'media'
           | 'exports'
           | 'imports'
@@ -2314,7 +2326,7 @@ export interface ActivityWidget {
  */
 export interface UploadDropzoneWidget {
   data?: {
-    excludedCollections?: ('media' | 'exports' | 'imports')[] | null;
+    excludedCollections?: ('files' | 'media' | 'exports' | 'imports')[] | null;
   };
   width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
@@ -2677,6 +2689,7 @@ declare module 'frogbot' {
       | 'openai/gpt-6.2-sol-healthcare'
       | 'openai/gpt-6.3-astra'
       | 'openai/gpt-6.3-astra-healthcare'
+      | 'openai/gpt-realtime-whisper'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

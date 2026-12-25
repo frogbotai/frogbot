@@ -256,18 +256,9 @@ function serializeValue(value: unknown, seen: WeakSet<object>): unknown {
 }
 
 function truncateResponseBody(value: string): string {
-  if (textEncoder.encode(value).byteLength <= responseBodyLimit) return value;
-  let length = 0;
-  let truncated = '';
+  const { read } = textEncoder.encodeInto(value, new Uint8Array(responseBodyLimit));
 
-  for (const character of value) {
-    const characterLength = textEncoder.encode(character).byteLength;
-    if (length + characterLength > responseBodyLimit) break;
-    truncated += character;
-    length += characterLength;
-  }
-
-  return truncated;
+  return value.slice(0, read);
 }
 
 /**

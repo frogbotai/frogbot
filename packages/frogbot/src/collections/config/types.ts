@@ -341,7 +341,10 @@ export type CollectionAccess = {
 export type FieldAccessArgs<
   TData extends TypeWithID = PayloadDocument,
   TSiblingData = PayloadDocument,
-> = FrogBotArgs<PayloadFieldAccessArgs<TData, TSiblingData>>;
+> = Omit<FrogBotArgs<PayloadFieldAccessArgs<TData, TSiblingData>>, 'collection' | 'global'> & {
+  /** The collection the field is in. Unset when a plugin runs the rule itself, outside an operation. */
+  collection?: SanitizedCollectionConfig;
+};
 
 export type FieldAccess<
   TData extends TypeWithID = PayloadDocument,

@@ -1,7 +1,5 @@
 import { LinkNode, type SerializedLinkNode } from '@lexical/link';
-import type { EditorConfig } from 'lexical';
-
-import type { DocumentFeature } from './features.js';
+import type { EditorConfig, LexicalNodeReplacement } from 'lexical';
 
 const RECORD_PREFIX = 'record:';
 
@@ -54,21 +52,14 @@ export class RecordLinkNode extends LinkNode {
   }
 }
 
-/** Record links, `[label](record:<collection>/<id>)`, shown as chips. Needs the GFM feature's links. */
-export const recordLinksFeature: DocumentFeature = {
-  key: 'record-links',
-  nodes: [
-    RecordLinkNode,
-    {
-      replace: LinkNode,
-      with: (node: LinkNode) =>
-        new RecordLinkNode(node.getURL(), {
-          rel: node.getRel(),
-          target: node.getTarget(),
-          title: node.getTitle(),
-        }),
-      withKlass: RecordLinkNode,
-    },
-  ],
-  transformers: [],
+/** Makes every link a `RecordLinkNode`, so record links show as chips. */
+export const linkReplacement: LexicalNodeReplacement = {
+  replace: LinkNode,
+  with: (node: LinkNode) =>
+    new RecordLinkNode(node.getURL(), {
+      rel: node.getRel(),
+      target: node.getTarget(),
+      title: node.getTitle(),
+    }),
+  withKlass: RecordLinkNode,
 };

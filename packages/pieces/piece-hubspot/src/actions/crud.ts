@@ -1,7 +1,7 @@
 import { type PieceActionDefinition, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { type HubSpotClient, signal } from '../client.js';
+import type { HubSpotClient } from '../client.js';
 import { defineAction } from '../define.js';
 import { compact, type CrmObject, format, type Option, retrieve, type Values } from '../objects.js';
 import { crmRecord } from '../records.js';
@@ -28,12 +28,12 @@ function getRecord(
   object: CrmObject,
   input: Values,
   id: string,
-  abort?: AbortSignal,
+  signal?: AbortSignal,
 ) {
   return client.request(crmRecord, {
     path: `/crm/v3/objects/${object.objectType(input)}/${id}`,
     query: { properties: retrieve(object, input) },
-    signal: abort,
+    signal,
   });
 }
 
@@ -122,7 +122,7 @@ export function createAction<
       ...options,
       additionalPropertiesToRetrieve: object.properties,
     }),
-    async run({ client, input: parsed, req }) {
+    async run({ client, input: parsed, signal }) {
       const values: Values = parsed;
 
       const created = await client.request(z.object({ id: z.string() }), {
@@ -134,10 +134,10 @@ export function createAction<
             ...compact(named?.(values) ?? {}),
           },
         },
-        signal: signal(req),
+        signal,
       });
 
-      return getRecord(client, object, values, created.id, signal(req));
+      return getRecord(client, object, values, created.id, signal);
     },
   });
 }
@@ -193,7 +193,7 @@ export function updateAction<
       ...options,
       additionalPropertiesToRetrieve: object.properties,
     }),
-    async run({ client, input: parsed, req }) {
+    async run({ client, input: parsed, signal }) {
       const values: Values = parsed;
 
       const updated = await client.request(z.object({ id: z.string() }), {
@@ -205,10 +205,10 @@ export function updateAction<
             ...compact(named?.(values) ?? {}),
           },
         },
-        signal: signal(req),
+        signal,
       });
 
-      return getRecord(client, object, values, updated.id, signal(req));
+      return getRecord(client, object, values, updated.id, signal);
     },
   });
 }
@@ -252,10 +252,10 @@ export function getAction<
       ...object.options,
       additionalPropertiesToRetrieve: object.properties,
     }),
-    run({ client, input: parsed, req }) {
+    run({ client, input: parsed, signal }) {
       const values: Values = parsed;
 
-      return getRecord(client, object, values, String(values[idField]), signal(req));
+      return getRecord(client, object, values, String(values[idField]), signal);
     },
   });
 }
@@ -310,7 +310,7 @@ export function findAction<const TSlug extends string, TObject extends z.ZodRawS
       secondSearchPropertyName: object.properties,
       additionalPropertiesToRetrieve: object.properties,
     }),
-    run({ client, input: parsed, req }) {
+    run({ client, input: parsed, signal }) {
       const values: Values = parsed;
 
       const search = values as {
@@ -344,7 +344,7 @@ export function findAction<const TSlug extends string, TObject extends z.ZodRawS
           properties: retrieve(object, values),
           filterGroups: [{ filters }],
         },
-        signal: signal(req),
+        signal,
       });
     },
   });

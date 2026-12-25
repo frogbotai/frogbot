@@ -9,7 +9,7 @@ import {
   sendSms,
 } from './actions.js';
 import { createTwilioClient } from './client.js';
-import { twilioAuth, twilioOptions } from './config.js';
+import { twilioAuth } from './config.js';
 import {
   callCompleted,
   incomingSms,
@@ -17,23 +17,6 @@ import {
   recordingCompleted,
   transcriptionCompleted,
 } from './triggers.js';
-
-export const twilioActions = [
-  'sendSms',
-  'lookupPhoneNumber',
-  'makeCall',
-  'getMessage',
-  'downloadRecording',
-  'customApiCall',
-] as const;
-export const twilioTriggers = [
-  'incomingSms',
-  'phoneNumberAdded',
-  'recordingCompleted',
-  'transcriptionCompleted',
-  'callCompleted',
-] as const;
-export const twilioScopes = [] as const;
 
 export const createTwilio = definePiece({
   slug: 'twilio',
@@ -44,7 +27,6 @@ export const createTwilio = definePiece({
     group: 'Communication',
   },
   auth: twilioAuth,
-  options: twilioOptions,
   client: createTwilioClient,
   actions: [sendSms, lookupPhoneNumber, makeCall, getMessage, downloadRecording, customApiCall],
   triggers: [

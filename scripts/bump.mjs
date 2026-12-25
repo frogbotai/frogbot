@@ -201,11 +201,14 @@ for (const { path: file, json, name } of targets) {
 writeJSON(marketplacePath, marketplace);
 writeFileSync(skillPath, skill);
 
-const versionPath = path.join(ROOT, 'packages/frogbot/src/version.ts');
+const versionFiles = {
+  'packages/frogbot/src/version.ts': 'FROGBOT_VERSION',
+  'packages/gateway/src/version.ts': 'GATEWAY_PACKAGE_VERSION',
+};
 
-if (existsSync(versionPath)) {
-  writeFileSync(versionPath, `export const FROGBOT_VERSION = '${next}';\n`);
-  console.log(`  packages/frogbot/src/version.ts -> ${next}`);
+for (const [file, name] of Object.entries(versionFiles)) {
+  writeFileSync(path.join(ROOT, file), `export const ${name} = '${next}';\n`);
+  console.log(`  ${file} -> ${next}`);
 }
 
 console.log(`  .claude-plugin/marketplace.json (frogbot) ${marketplaceVersion} -> ${next}`);

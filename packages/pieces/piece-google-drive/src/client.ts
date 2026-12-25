@@ -1,10 +1,8 @@
-import type { FrogBotRequest } from 'frogbot';
 import { type drive_v3, google } from 'googleapis';
 import { z } from 'zod';
 
 export const googleDriveAuth = z.object({
   accessToken: z.string().min(1).meta({ secret: true }),
-  refreshToken: z.string().optional().meta({ secret: true }),
 });
 
 export type GoogleDriveAuth = z.output<typeof googleDriveAuth>;
@@ -28,11 +26,11 @@ export async function authorize(client: GoogleDriveClient, url: URL, headers: He
   (await auth.getRequestHeaders(url)).forEach((value, key) => headers.set(key, value));
 }
 
-export function requestOptions(req: FrogBotRequest) {
-  req.signal?.throwIfAborted();
+export function requestOptions(signal?: AbortSignal) {
+  signal?.throwIfAborted();
 
   return {
-    signal: req.signal ?? undefined,
+    signal,
     timeout: 30_000,
     retry: false,
     maxRedirects: 0,

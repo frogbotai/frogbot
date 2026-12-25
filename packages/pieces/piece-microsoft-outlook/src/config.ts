@@ -7,7 +7,6 @@ import { z } from 'zod';
  */
 export const microsoftOutlookAuth = z.object({
   accessToken: z.string().min(1).optional().meta({ label: 'Access token', secret: true }),
-  refreshToken: z.string().optional().meta({ label: 'Refresh token', secret: true }),
   clientId: z.string().trim().min(1).optional().meta({ label: 'App client ID' }),
   clientSecret: z.string().min(1).optional().meta({ label: 'App client secret', secret: true }),
   mailbox: z

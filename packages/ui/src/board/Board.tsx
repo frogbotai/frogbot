@@ -29,7 +29,13 @@ import { useMediaQuery } from '../hooks/use-mobile.js';
 import { BoardColumn, type BoardColumnInfo, type BoardColumnStatus } from './BoardColumn.js';
 import { BoardColumnChips } from './BoardColumnChips.js';
 import { BOARD_PHONE_QUERY, MousePointerSensor, settleDrop, useDragEdges } from './dragFeel.js';
-import { boardHeaderId, hideEmptyNoValue, useBoard, type UseBoardProps } from './useBoard.js';
+import {
+  boardColumnKey,
+  hideEmptyNoValue,
+  isBoardHeaderId,
+  useBoard,
+  type UseBoardProps,
+} from './useBoard.js';
 
 /** Which columns are collapsed to a strip and which are hidden, by column key. */
 export type BoardColumnState = { collapsed: string[]; hidden: string[] };
@@ -64,11 +70,9 @@ export type BoardProps<T> = UseBoardProps<T> & {
 
 const HINT_WIDTH = 280;
 
-const isHeader = (id: unknown) => String(id).endsWith(boardHeaderId(''));
-
 const collisionDetection: CollisionDetection = (args) => {
   const within = pointerWithin(args);
-  const header = within.find(({ id }) => isHeader(id));
+  const header = within.find(({ id }) => isBoardHeaderId(String(id)));
 
   if (header) return [header, ...within.filter((collision) => collision !== header)];
 
@@ -158,21 +162,15 @@ export function Board<T>(props: BoardProps<T>) {
 
   const cardName = (card: Active) => labelOf(card) ?? lifted.current ?? 'the card';
 
-  const overKey = (over: Over) => {
-    const id = String(over.id);
-
-    return isHeader(id) ? id.slice(0, -boardHeaderId('').length) : id;
-  };
-
   const columnName = (over: Over) =>
-    board.columns.find(({ key }) => key === overKey(over))?.label ?? 'a column';
+    board.columns.find(({ key }) => key === boardColumnKey(String(over.id)))?.label ?? 'a column';
 
   const announcements: Announcements = {
     onDragCancel: ({ active: card }) => `Put ${cardName(card)} back.`,
     onDragEnd: ({ active: card, over }) => {
       if (!over) return `Put ${cardName(card)} back.`;
 
-      const key = overKey(over);
+      const key = boardColumnKey(String(over.id));
       const refused = key === source ? undefined : props.blocked?.[key];
 
       return refused
@@ -235,8 +233,7 @@ export function Board<T>(props: BoardProps<T>) {
                   : undefined
               }
               collapsed={state.collapsed.includes(column.key)}
-              color={column.color}
-              columnKey={column.key}
+              column={info}
               count={props.totals?.[column.key]}
               emptyLabel={props.emptyLabel}
               estimateSize={props.estimateSize}
@@ -251,12 +248,10 @@ export function Board<T>(props: BoardProps<T>) {
               getId={props.getId}
               hasMore={props.hasMore?.[column.key]}
               hidden={hidden.map(({ key, label }) => ({ key, label }))}
-              info={{ kind: column.kind, user: column.user }}
               key={column.key}
               activeHeight={board.activeHeight}
               activeId={board.activeId}
               placement={board.placement?.key === column.key ? board.placement : undefined}
-              label={column.label}
               onAdd={props.onAdd ? () => props.onAdd?.(column.key) : undefined}
               onCollapseEmpty={onChange ? collapseEmpty : undefined}
               onShow={onChange ? (key) => setHidden([key], false) : undefined}

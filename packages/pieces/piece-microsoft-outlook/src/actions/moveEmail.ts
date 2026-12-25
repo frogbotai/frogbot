@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 import { message, messagePath } from '../mail.js';
@@ -19,11 +18,11 @@ export const moveEmail = defineAction({
   }),
   output: message,
   idempotent: false,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return client.request(`${messagePath(client.mailbox, input.messageId)}/move`, message, {
       method: 'POST',
       body: { destinationId: input.folderId },
-      signal: signal(req),
+      signal,
     });
   },
 });

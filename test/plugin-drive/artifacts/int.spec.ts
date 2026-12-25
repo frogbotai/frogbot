@@ -72,7 +72,7 @@ describe('Drive artifacts & unified views', () => {
     const payloadConfig = await getPayloadConfig(booted.frogbot.config);
     const filesConfig = payloadConfig.collections?.find(({ slug }) => slug === 'files');
 
-    expect(filesConfig?.admin?.hidden).toBe(true);
+    expect(filesConfig?.admin?.group).toBe(false);
 
     const cfg = await booted.restClient.get<DriveClientConfig>('/api/drive/config', {
       headers: ana.headers,

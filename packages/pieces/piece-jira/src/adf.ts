@@ -14,12 +14,11 @@ export type AdfNode = {
 export type AdfDoc = { type: 'doc'; version: 1; content: AdfNode[] };
 
 export const adfDoc = z
-  .object({
+  .looseObject({
     type: z.literal('doc'),
     version: z.literal(1),
     content: z.array(z.looseObject({ type: z.string() })),
   })
-  .passthrough()
   .meta({ description: 'An Atlassian Document Format (ADF) document.' });
 
 export const richText = z

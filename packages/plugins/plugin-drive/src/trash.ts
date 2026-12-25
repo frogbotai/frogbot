@@ -1,6 +1,11 @@
-import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
-import { commitTransaction, initTransaction, killTransaction } from 'payload';
+import {
+  commitTransaction,
+  type DocID,
+  type Endpoint,
+  type FrogBotRequest,
+  initTransaction,
+  killTransaction,
+} from 'frogbot';
 
 import { canAccess } from './access.js';
 import { PURGE_CONTEXT_KEY } from './collections.js';
@@ -291,7 +296,6 @@ function transactional(
     path,
     method: 'post',
     handler: async (req) => {
-      const payloadReq = toPayloadRequest(req);
       let started = false;
 
       try {
@@ -299,15 +303,15 @@ function transactional(
 
         const body = await readBody(req);
 
-        started = await initTransaction(payloadReq);
+        started = await initTransaction(req);
 
         const result = await run(req, body);
 
-        if (started) await commitTransaction(payloadReq);
+        if (started) await commitTransaction(req);
 
         return Response.json(result);
       } catch (error) {
-        if (started) await killTransaction(payloadReq);
+        if (started) await killTransaction(req);
 
         return failure(req, error);
       }

@@ -64,7 +64,6 @@ export class FrogBotChatTransport<
   chatId?: string;
 
   constructor({ agentSlug, sdk, onChatId, ...options }: FrogBotChatTransportOptions<UI_MESSAGE>) {
-    const capture = { chatId: (_chatId: string) => undefined };
     const configuredHeaders = options.headers;
 
     super({
@@ -84,7 +83,11 @@ export class FrogBotChatTransport<
       fetch: async (input, init) => {
         const response = await sdk.fetch(input, init);
         const chatId = response.headers.get('X-FrogBot-Chat-Id');
-        if (chatId) capture.chatId(chatId);
+
+        if (chatId) {
+          this.chatId = chatId;
+          onChatId?.(chatId);
+        }
 
         if (response.status === 499) {
           return new Response(new ReadableStream({ start: (controller) => controller.close() }), {
@@ -95,11 +98,6 @@ export class FrogBotChatTransport<
         return response;
       },
     });
-
-    capture.chatId = (chatId) => {
-      this.chatId = chatId;
-      onChatId?.(chatId);
-    };
   }
 
   override reconnectToStream(): Promise<null> {

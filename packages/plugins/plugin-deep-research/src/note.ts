@@ -1,4 +1,9 @@
-import type { CollectionAfterChangeHook, CollectionAfterReadHook, FrogBotRequest } from 'frogbot';
+import {
+  type CollectionAfterChangeHook,
+  type CollectionAfterReadHook,
+  type FrogBotRequest,
+  truncate,
+} from 'frogbot';
 import { updateToolOutput } from 'frogbot/tools';
 
 /** The most characters of the report's opening summary the done note keeps. */
@@ -23,16 +28,7 @@ export function reportSummary(markdown: string): string {
     .replace(/\[\\\[(\d+)\\\]\]\(<[^>]*>\)/g, '[$1]')
     .trim();
 
-  if (text.length <= MAX_SUMMARY) return text;
-
-  let cut = '';
-
-  for (const char of text) {
-    if (cut.length + char.length > MAX_SUMMARY - 1) break;
-    cut += char;
-  }
-
-  return `${cut.trimEnd()}…`;
+  return truncate(text, MAX_SUMMARY);
 }
 
 type Cited = { n: number; title: string; url: string };

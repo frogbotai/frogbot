@@ -2,6 +2,7 @@ export {
   type FormRule,
   type FormRuleMatch,
   type FormRuleOperator,
+  matchesMimeType,
   RULE_OPERATORS,
   rulePasses,
   type RuleQuestion,

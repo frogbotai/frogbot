@@ -104,15 +104,13 @@ export function createSlackClient({ auth }: { auth: unknown }) {
     let cursor: string | undefined;
 
     do {
-      const response = await request(path, { ...body, cursor, limit: limit ?? 200 }, tokenKind);
+      const response = await request(path, { limit: 200, ...body, cursor }, tokenKind);
       const page = response[item];
 
       if (Array.isArray(page)) {
-        for (const value of page) {
-          if (value && typeof value === 'object' && !Array.isArray(value)) {
-            values.push(Object.fromEntries(Object.entries(value)));
-          }
-        }
+        values.push(
+          ...page.filter((value) => value && typeof value === 'object' && !Array.isArray(value)),
+        );
       }
 
       const metadata = response.response_metadata;

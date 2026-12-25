@@ -32,16 +32,6 @@ export const fileOutput = z.looseObject({
   permissions: z.array(permissionOutput).optional(),
 });
 
-export const savedFileOutput = z.object({
-  id: z.union([z.string(), z.number()]),
-  name: z.string(),
-  mimeType: z.string(),
-  size: z.number(),
-  url: z.string().nullable().optional(),
-});
-
 export type DriveFile = z.output<typeof fileOutput>;
 
 export type DrivePermission = z.output<typeof permissionOutput>;
-
-export type SavedFile = z.output<typeof savedFileOutput>;
