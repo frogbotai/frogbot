@@ -652,6 +652,7 @@ export {
   addDataAndFileToRequest,
   addLocalesToRequestFromData,
   headersWithCors,
+  readJSONObject,
 } from './utilities/request.js';
 export { commitTransaction, initTransaction, killTransaction } from './utilities/transactions.js';
 export type {
