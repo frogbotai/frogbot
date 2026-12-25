@@ -16,16 +16,14 @@ const nameOf = (req: FrogBotRequest) => {
 };
 
 const nameById = async (req: FrogBotRequest, id: number | string) => {
-  const {
-    docs: [user],
-  } = await req.frogbot.find({
+  const user = await req.frogbot.findByID({
     collection: 'users',
+    id,
     depth: 0,
-    limit: 1,
+    disableErrors: true,
     overrideAccess: true,
     req,
     select: { name: true },
-    where: { id: { equals: id } },
   });
 
   return user?.name || 'Someone';
@@ -107,15 +105,13 @@ export const publishUpdate: CollectionAfterChangeHook = async ({
     return doc;
   }
 
-  const {
-    docs: [project],
-  } = await req.frogbot.find({
+  const project = await req.frogbot.findByID({
     collection: 'projects',
+    id: projectId,
     depth: 0,
-    limit: 1,
+    disableErrors: true,
     overrideAccess: true,
     req,
-    where: { id: { equals: projectId } },
   });
 
   if (!project) return doc;

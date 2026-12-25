@@ -119,16 +119,14 @@ export const emailNotification =
       return doc;
     }
 
-    const {
-      docs: [user],
-    } = await req.frogbot.find({
+    const user = await req.frogbot.findByID({
       collection: 'users',
+      id: userId,
       depth: 0,
-      limit: 1,
+      disableErrors: true,
       overrideAccess: true,
       req,
       select: { email: true },
-      where: { id: { equals: userId } },
     });
 
     if (!user?.email) return doc;
@@ -227,16 +225,14 @@ export function emailSentInvoice({
       return doc;
     }
 
-    const {
-      docs: [client],
-    } = await req.frogbot.find({
+    const client = await req.frogbot.findByID({
       collection: 'clients',
+      id: clientId,
       depth: 0,
-      limit: 1,
+      disableErrors: true,
       overrideAccess: true,
       req,
       select: { billingEmail: true },
-      where: { id: { equals: clientId } },
     });
 
     if (!client?.billingEmail) return doc;
