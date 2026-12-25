@@ -20,9 +20,6 @@ export const hoursLabel = (seconds: number) => {
 /** Whole dollars, for headline numbers: `$48,000`. */
 export const dollars = (value: number) => formatMoney({ value, precision: 0 });
 
-const numberOr0 = (value: unknown) =>
-  typeof value === 'number' && Number.isFinite(value) ? value : 0;
-
 export type HomeNumbers = {
   openTasks: number;
   overdueTasks: number;
@@ -99,7 +96,7 @@ export async function homeNumbers({
 
   for (const entry of time.docs) {
     const at = dayStart(entry.date);
-    const seconds = numberOr0(entry.duration);
+    const seconds = entry.duration ?? 0;
     const index = Math.round((at - trendFrom.getTime()) / DAY);
 
     if (index >= 0 && index < TREND_DAYS) dailyHours[index] += seconds / 3600;
@@ -131,7 +128,7 @@ export async function homeNumbers({
     numbers.unpaid = {
       count: docs.length,
       overdue: docs.filter(({ status }) => status === 'overdue').length,
-      total: docs.reduce((sum, { total }) => sum + numberOr0(total), 0),
+      total: docs.reduce((sum, { total }) => sum + (total ?? 0), 0),
     };
   }
 
@@ -148,10 +145,10 @@ export async function homeNumbers({
 
     numbers.pipeline = {
       count: docs.length,
-      total: docs.reduce((sum, { amount }) => sum + numberOr0(amount), 0),
+      total: docs.reduce((sum, { amount }) => sum + (amount ?? 0), 0),
       weighted: docs.reduce(
         (sum, { amount, probability }) =>
-          sum + numberOr0(amount) * numberOr0(probability),
+          sum + (amount ?? 0) * (probability ?? 0),
         0,
       ),
     };
