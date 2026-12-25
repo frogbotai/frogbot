@@ -5,6 +5,7 @@ import { dynamicTool, jsonSchema } from 'ai';
 import type { Logger } from '../frogbot.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
 import { isRecord } from '../utilities/isRecord.js';
+import { untilAborted } from '../utilities/untilAborted.js';
 import type { MCPConnections } from './connections.js';
 import { errorMessage } from './connections.js';
 import type { MCPServer } from './types.js';
@@ -150,19 +151,6 @@ async function listAll(
 
     throw error;
   }
-}
-
-function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
-  if (!signal) return promise;
-
-  signal.throwIfAborted();
-
-  return new Promise<T>((resolve, reject) => {
-    const abort = () => reject(signal.reason as Error);
-
-    signal.addEventListener('abort', abort, { once: true });
-    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
-  });
 }
 
 /**
