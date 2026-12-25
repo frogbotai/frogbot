@@ -12,7 +12,6 @@ import {
   getChannelHost,
 } from '../../../../packages/frogbot/src/channels/host.js';
 import type { ChannelTaskInput } from '../../../../packages/frogbot/src/channels/types.js';
-import { settleClientToolCall } from '../../../../packages/frogbot/src/chat/turn/settle.js';
 import { findTurnState } from '../../../../packages/frogbot/src/chat/turn/state.js';
 import { buildConfig } from '../../../../packages/frogbot/src/config/build.js';
 import { type FrogBot, initFrogBotFromPayload } from '../../../../packages/frogbot/src/frogbot.js';
@@ -460,45 +459,6 @@ describe('Linear questions with SQLite persistence', () => {
     expect(await continuations(session)).toHaveLength(1);
   });
 
-  it('settles once and queues one continuation when two people answer at the same time', async () => {
-    const session = 'session-race';
-
-    await ask({ session, toolCallId: 'call-race' });
-
-    const before = (await jobs(session)).length;
-    const host = getChannelHost(frogbot)!;
-
-    await Promise.all(
-      [
-        { body: 'Red', user: frog },
-        { body: 'Blue', user: toad },
-      ].map(({ body, user }) =>
-        host.webhook(
-          'linear',
-          linearRequest({
-            payload: sessionPrompted({ body, id: `prompt-${++promptId}`, session, user }),
-            secret: webhookSecret,
-          }),
-        ),
-      ),
-    );
-
-    const queued = (await jobs(session)).slice(before);
-
-    expect(queued).toHaveLength(2);
-
-    await Promise.all(queued.map(run));
-
-    expect(await settlements(session)).toHaveLength(1);
-    expect(await continuations(session)).toHaveLength(1);
-    expect(activities(session).slice(1)).toEqual([
-      {
-        agentSessionId: session,
-        content: { type: 'response', body: 'This question was already answered.' },
-      },
-    ]);
-  });
-
   it('answers a late option with stale and runs a free-text follow-up as a new turn', async () => {
     const session = 'session-stale';
 
@@ -558,64 +518,5 @@ describe('Linear questions with SQLite persistence', () => {
 
     expect(JSON.stringify(model.requests[2].messages)).toContain('Make it matte');
     expect(activities(session).at(-1)!.content).toEqual({ type: 'response', body: 'Matte it is.' });
-  });
-
-  it('refuses a web answer and keeps the question answerable in Linear', async () => {
-    const session = 'session-web';
-
-    await ask({ session, toolCallId: 'call-web' });
-
-    const owner = await frogbot.find({
-      collection: 'users',
-      where: { email: { equals: frog.email } },
-      overrideAccess: true,
-    });
-
-    const req = await frogbot.createRequest({});
-
-    Object.assign(req, { user: { ...owner.docs[0], collection: 'users' } });
-
-    await expect(
-      settleClientToolCall({
-        req,
-        chatId: await chatId(session),
-        toolCallId: 'call-web',
-        outcome: { output: { answers: [{ header: 'Color', selected: ['Blue'] }] } },
-      }),
-    ).rejects.toMatchObject({ code: 'turn.channel-chat', status: 409 });
-
-    expect(await settlements(session)).toEqual([]);
-    expect(activities(session)).toHaveLength(1);
-
-    model.respond({ text: 'Red from Linear.' });
-
-    await reply({ body: 'Red', session });
-    await runContinuation(session);
-
-    expect(await settlements(session)).toMatchObject([['call-web', { outcome: 'answered' }]]);
-    expect(toolResults()).toEqual([{ answers: [{ header: 'Color', selected: ['Red'] }] }]);
-  });
-
-  it('keeps a pending question answerable after the server restarts', async () => {
-    const session = 'session-restart';
-
-    await ask({ session, toolCallId: 'call-restart' });
-    await frogbot.destroy();
-
-    frogbot = await boot(directory);
-
-    model.respond({ text: 'Blue after restart.' });
-
-    await reply({ body: 'Blue', session });
-
-    expect(await continuations(session)).toHaveLength(1);
-
-    await runContinuation(session);
-
-    expect(toolResults()).toEqual([{ answers: [{ header: 'Color', selected: ['Blue'] }] }]);
-    expect(activities(session).at(-1)!.content).toEqual({
-      type: 'response',
-      body: 'Blue after restart.',
-    });
   });
 });

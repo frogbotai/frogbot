@@ -151,19 +151,6 @@ describe('claudeThinkingEffort', () => {
     }
   });
 
-  it('sends adaptive thinking with effort for Claude 5.5', async () => {
-    const args = makeArgs('anthropic/claude-haiku-5-5', {
-      providerOptions: { unknown: { reasoning_effort: 'high' } },
-    });
-
-    await claudeThinkingEffort(args);
-
-    expect(args.providerOptions['anthropic']).toEqual({
-      thinking: { type: 'adaptive', display: 'summarized' },
-      effort: 'high',
-    });
-  });
-
   it('passes xhigh and max through on adaptive models', async () => {
     for (const effort of ['xhigh', 'max']) {
       const args = makeArgs('anthropic/claude-opus-5-5', {

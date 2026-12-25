@@ -1,11 +1,7 @@
 import type { ColumnPreference, ServerFunctionClient } from 'payload';
 import { transformColumnsToPreferences } from 'payload/shared';
 
-export type ViewPreferenceValue = Record<string, unknown> & {
-  columns?: ColumnPreference[];
-};
-
-export type ViewColumnsSource = ColumnPreference[] | string | string[] | undefined;
+import { isRecord } from '../../lib/isRecord.js';
 
 /** The preference that remembers the view a user last chose for a collection. */
 export function getLastViewPreferenceKey(collectionSlug: string): string {
@@ -24,29 +20,36 @@ export function getGroupsPreferenceKey(collectionSlug: string, viewSlug: string)
   return `${getViewPreferenceKey(collectionSlug, viewSlug)}:groups`;
 }
 
-export function getViewPreferenceUpdate<T extends ViewPreferenceValue>(
-  collectionSlug: string,
-  viewSlug: string,
-  value: T,
-): [string, T, true] {
-  return [getViewPreferenceKey(collectionSlug, viewSlug), value, true];
+const PREFERENCES_RESET_EVENT = 'frogbot:preferences:reset';
+
+/** Tells what is on screen that the preferences under these keys are deleted. */
+export function emitPreferencesReset(keys: string[]): void {
+  window.dispatchEvent(new CustomEvent(PREFERENCES_RESET_EVENT, { detail: keys }));
 }
 
+/** Calls `run` when the preference is deleted by a reset. Returns the unsubscribe. */
+export function onPreferenceReset(key: string, run: () => void): () => void {
+  const listen = (event: Event) => {
+    if ((event as CustomEvent<string[]>).detail.includes(key)) run();
+  };
+
+  window.addEventListener(PREFERENCES_RESET_EVENT, listen);
+
+  return () => window.removeEventListener(PREFERENCES_RESET_EVENT, listen);
+}
+
+/** The columns a view shows: the query's, else the view's `defaultFields`, else the title. */
 export function resolveViewColumnPreferences({
   defaultFields,
-  preferenceColumns,
   queryColumns,
   useAsTitle,
 }: {
   defaultFields?: string[];
-  preferenceColumns?: ViewColumnsSource;
-  queryColumns?: ViewColumnsSource;
+  queryColumns?: ColumnPreference[] | string | string[];
   useAsTitle?: string;
 }): ColumnPreference[] {
   const fromQuery = transformColumnsToPreferences(queryColumns);
   if (fromQuery?.length) return fromQuery;
-  const fromPreference = transformColumnsToPreferences(preferenceColumns);
-  if (fromPreference?.length) return fromPreference;
   const seed = defaultFields?.length ? defaultFields : [useAsTitle ?? 'id'];
 
   return seed.map((accessor) => ({ accessor, active: true }));
@@ -71,10 +74,6 @@ export type PatchPreferenceArgs = {
   key: string;
   patch: PreferencePatch;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function patchRecord(stored: unknown, patch: PreferencePatch): Record<string, unknown> {
   const next: Record<string, unknown> = isRecord(stored) ? { ...stored } : {};

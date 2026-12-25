@@ -7,6 +7,7 @@ import type { FrogBot } from '../frogbot.js';
 import { pieceInstanceRuntime } from '../pieces/definePiece.js';
 import type { PieceInstance, PieceJSON } from '../pieces/types.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { isId } from '../utilities/isId.js';
 import { refreshOAuthConnection } from './oauth/refresh.js';
 import { revokeOAuthConnection } from './oauth/revoke.js';
 import { oauthScopes } from './oauth/scopes.js';
@@ -18,9 +19,14 @@ import {
   type ConnectionMetadata,
   type ConnectionOwner,
   ConnectionStore,
+  type ConnectionStoredValue,
   defaultRow,
 } from './store.js';
-import type { ConnectionHolder, SanitizedConnectionsConfig } from './types.js';
+import type {
+  ConnectionHolder,
+  SanitizedConnectionEntry,
+  SanitizedConnectionsConfig,
+} from './types.js';
 
 export type AuthorizationRequirement = {
   piece: string;
@@ -78,8 +84,72 @@ export function connectionsState(connections: Connections): ConnectionsState {
   return state;
 }
 
+const RECONNECT = 'Reconnect it in Settings → Linked accounts.';
+
 const rowKey = (holder: ConnectionHolder, id: ConnectionID) =>
   JSON.stringify([...connectionHolderKey(holder), String(id)]);
+
+function rowProblem(
+  row: ConnectionStoredValue,
+  entry: SanitizedConnectionEntry,
+): { code: FrogBotErrorCode; message: string; next: string } | undefined {
+  if (row.status === 'revoked') {
+    return { code: 'connection.revoked', message: 'is revoked', next: RECONNECT };
+  }
+
+  if (row.status !== 'active') {
+    return { code: 'connection.unreadable', message: 'is in an error state', next: RECONNECT };
+  }
+
+  if (row.expiresAt) {
+    const expiresAt = Date.parse(row.expiresAt);
+
+    if (!Number.isFinite(expiresAt)) {
+      return { code: 'connection.unreadable', message: 'has an invalid expiry', next: RECONNECT };
+    }
+
+    if (expiresAt <= Date.now()) {
+      return { code: 'connection.expired', message: 'is expired', next: RECONNECT };
+    }
+  }
+
+  const known = row.method === 'secret' || row.method === 'oauth';
+
+  if (!known || !entry[row.method]) {
+    return {
+      code: 'connection.unreadable',
+      message: 'uses an unavailable method',
+      next: known
+        ? `Enable \`${row.method}\` on its \`connections\` entry, or reconnect it in Settings → Linked accounts.`
+        : RECONNECT,
+    };
+  }
+
+  return undefined;
+}
+
+function credentialKey(
+  { credentialKeys, identitySecret }: ConnectionsState,
+  id: string,
+  row: ConnectionStoredValue,
+): object {
+  const fingerprint = createHmac('sha256', identitySecret)
+    .update(row.method)
+    .update(canonicalJSON(row.credential))
+    .digest('hex');
+
+  let identity = credentialKeys.get(id);
+  if (!identity || identity.fingerprint !== fingerprint) identity = { fingerprint, key: {} };
+
+  credentialKeys.delete(id);
+  credentialKeys.set(id, identity);
+
+  if (credentialKeys.size > 512) {
+    credentialKeys.delete(credentialKeys.keys().next().value!);
+  }
+
+  return identity.key;
+}
 
 async function requestOwner(
   frogbot: FrogBot,
@@ -88,15 +158,18 @@ async function requestOwner(
   const { admin } = await getPayloadConfig(frogbot.config);
   const user = req.user;
 
-  if (
-    user?.collection === admin.user &&
-    ((typeof user.id === 'string' && user.id.trim().length > 0) ||
-      (typeof user.id === 'number' && Number.isSafeInteger(user.id)))
-  ) {
+  if (user?.collection === admin.user && isId(user.id)) {
     return { id: user.id, collection: user.collection };
   }
 
   return undefined;
+}
+
+async function requireOwner(frogbot: FrogBot, req: FrogBotRequest): Promise<ConnectionOwner> {
+  const owner = await requestOwner(frogbot, req);
+  if (!owner) throw new Error('Connections require an owner from the admin user collection.');
+
+  return owner;
 }
 
 export class Connections {
@@ -129,7 +202,8 @@ export class Connections {
     connection,
     as,
   }: ConnectionResolveArgs): Promise<{ auth: unknown; key: object }> {
-    const { config, credentialKeys, frogbot, identitySecret } = connectionsState(this);
+    const state = connectionsState(this);
+    const { config, credentialKeys, frogbot } = state;
     const runtime = pieceInstanceRuntime(piece);
     const slug = piece.piece;
     if (
@@ -151,7 +225,6 @@ export class Connections {
     }
 
     let id: string | undefined;
-    const reconnect = 'Reconnect it in Settings → Linked accounts.';
     const fail = (
       code: FrogBotErrorCode,
       message: string,
@@ -242,40 +315,15 @@ export class Connections {
       } catch (error) {
         return fail('connection.unreadable', 'could not be refreshed', {
           cause: error,
-          next: reconnect,
+          next: RECONNECT,
         });
       }
 
       if (!row) return fail('connection.not-linked', notLinked);
     }
 
-    if (row.status === 'revoked') {
-      return fail('connection.revoked', 'is revoked', { next: reconnect });
-    }
-
-    if (row.status !== 'active') {
-      return fail('connection.unreadable', 'is in an error state', { next: reconnect });
-    }
-
-    if (row.expiresAt) {
-      const expiresAt = Date.parse(row.expiresAt);
-      if (!Number.isFinite(expiresAt)) {
-        return fail('connection.unreadable', 'has an invalid expiry', { next: reconnect });
-      }
-
-      if (expiresAt <= Date.now()) {
-        return fail('connection.expired', 'is expired', { next: reconnect });
-      }
-    }
-
-    if ((row.method !== 'secret' && row.method !== 'oauth') || !entry[row.method]) {
-      return fail('connection.unreadable', 'uses an unavailable method', {
-        next:
-          row.method === 'secret' || row.method === 'oauth'
-            ? `Enable \`${row.method}\` on its \`connections\` entry, or reconnect it in Settings → Linked accounts.`
-            : reconnect,
-      });
-    }
+    const problem = rowProblem(row, entry);
+    if (problem) return fail(problem.code, problem.message, { next: problem.next });
 
     const requiredScopes = scopes ?? (row.method === 'oauth' ? oauthScopes(entry.piece) : []);
 
@@ -297,30 +345,15 @@ export class Connections {
           ? oauthAuth({ piece, tokens: parseOAuthTokens(row.credential) })
           : runtime.definition.auth.parse(row.credential);
     } catch {
-      return fail('connection.unreadable', 'has invalid credentials', { next: reconnect });
+      return fail('connection.unreadable', 'has invalid credentials', { next: RECONNECT });
     }
 
-    const fingerprint = createHmac('sha256', identitySecret)
-      .update(row.method)
-      .update(canonicalJSON(row.credential))
-      .digest('hex');
-
-    let identity = credentialKeys.get(id!);
-    if (!identity || identity.fingerprint !== fingerprint) identity = { fingerprint, key: {} };
-
-    credentialKeys.delete(id!);
-    credentialKeys.set(id!, identity);
-    if (credentialKeys.size > 512) {
-      credentialKeys.delete(credentialKeys.keys().next().value!);
-    }
-
-    return { auth, key: identity.key };
+    return { auth, key: credentialKey(state, id!, row) };
   }
 
   async list({ req }: { req: FrogBotRequest }) {
     const { credentialKeys, frogbot } = connectionsState(this);
-    const owner = await requestOwner(frogbot, req);
-    if (!owner) throw new Error('Connections require an owner from the admin user collection.');
+    const owner = await requireOwner(frogbot, req);
     const rows = await (await this.store).list({ owner });
     const prefix = `${JSON.stringify(connectionHolderKey({ owner })).slice(0, -1)},`;
     const current = new Set(rows.map((row) => rowKey({ owner }, row.id)));
@@ -337,9 +370,7 @@ export class Connections {
    */
   async slots({ req }: { req: FrogBotRequest }): Promise<ConnectionMetadata[]> {
     const { frogbot } = connectionsState(this);
-    if (!(await requestOwner(frogbot, req))) {
-      throw new Error('Connections require an owner from the admin user collection.');
-    }
+    await requireOwner(frogbot, req);
 
     return (await this.store).slots();
   }
@@ -358,9 +389,7 @@ export class Connections {
     piece: string;
   }): Promise<boolean> {
     const { config, credentialKeys, frogbot } = connectionsState(this);
-    if (!(await requestOwner(frogbot, req))) {
-      throw new Error('Connections require an owner from the admin user collection.');
-    }
+    await requireOwner(frogbot, req);
 
     const entry = connectionEntry(config, { app, piece });
     if (!entry) return false;
@@ -380,16 +409,13 @@ export class Connections {
 
   async delete({ req, id }: { req: FrogBotRequest; id: ConnectionID }): Promise<boolean> {
     const { config, credentialKeys, frogbot } = connectionsState(this);
-    const owner = await requestOwner(frogbot, req);
-    if (!owner) throw new Error('Connections require an owner from the admin user collection.');
+    const owner = await requireOwner(frogbot, req);
     const store = await this.store;
     const row = (await this.list({ req })).find((row) => String(row.id) === String(id));
     if (!row) return false;
 
     if (row.method === 'oauth') {
-      const entry = Object.hasOwn(config.entries, row.piece)
-        ? config.entries[row.piece]
-        : undefined;
+      const entry = connectionEntry(config, { piece: row.piece });
 
       if (entry) {
         await revokeOAuthConnection({
@@ -410,12 +436,11 @@ export class Connections {
 
   /** Makes the caller's row `id` the default account of its piece; `undefined` if it isn't theirs. */
   async setDefault({ req, id }: { req: FrogBotRequest; id: ConnectionID }) {
-    const { frogbot } = connectionsState(this);
-    const owner = await requestOwner(frogbot, req);
-    if (!owner) throw new Error('Connections require an owner from the admin user collection.');
+    const { config, frogbot } = connectionsState(this);
+    const owner = await requireOwner(frogbot, req);
     const store = await this.store;
     const row = (await store.list({ owner })).find((row) => String(row.id) === String(id));
-    if (!row || !Object.hasOwn(connectionsState(this).config.entries, row.piece)) return;
+    if (!row || !connectionEntry(config, { piece: row.piece })) return;
 
     return store.setDefault({ owner, piece: row.piece, id: row.id });
   }
@@ -432,10 +457,7 @@ export class Connections {
     const { routes } = await getPayloadConfig(frogbot.config);
 
     for (const piece of new Set(pieces)) {
-      const entry = Object.hasOwn(config.entries, piece.piece)
-        ? config.entries[piece.piece]
-        : undefined;
-
+      const entry = connectionEntry(config, { piece: piece.piece });
       if (!entry) continue;
       try {
         await this.resolve({ piece, req });

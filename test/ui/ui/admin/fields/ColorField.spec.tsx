@@ -122,14 +122,6 @@ describe('ColorField', () => {
     expect(setValue).toHaveBeenCalledWith('#000000');
   });
 
-  it('saves the color picked', () => {
-    render(<ColorField {...colorProps()} />);
-
-    fireEvent.change(picker(), { target: { value: '#123456' } });
-
-    expect(setValue).toHaveBeenCalledWith('#123456');
-  });
-
   it('saves a clicked swatch and marks the current one pressed', () => {
     form.value = '#3B82F6';
 

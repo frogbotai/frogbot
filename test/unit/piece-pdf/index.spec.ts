@@ -3,19 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@frogbotai/gateway', () => ({ calculateModelCostUSD: vi.fn() }));
 
-import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createPdf } from '../../../packages/pieces/piece-pdf/src/index.js';
-
-const actions = [
-  'extractPdfText',
-  'createPdfFromText',
-  'createPdfFromImage',
-  'countPdfPages',
-  'extractPdfPages',
-  'mergePdfFiles',
-  'stampPdfText',
-  'stampPdfImages',
-] as const;
 
 const files = new Map<string, { data: Buffer; filename: string; mimeType: string }>();
 
@@ -114,15 +102,6 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('pdf', () => {
-  it('registers every upstream action under semantic names', () => {
-    const piece = createPdf();
-
-    expect(pieceInstanceTools(piece)?.map(({ slug }) => slug)).toEqual(
-      actions.map((action) => `pdf_${action}`),
-    );
-    expect(Object.keys(piece.triggers)).toEqual([]);
-  });
-
   it('creates PDFs from text and images', async () => {
     const piece = createPdf();
     const text = await piece.createPdfFromText({

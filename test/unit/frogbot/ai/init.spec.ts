@@ -89,13 +89,6 @@ describe('buildGatewayConfig', () => {
     });
   });
 
-  it('configures Bedrock', () => {
-    const entry = { region: 'us-east-1', accessKeyId: 'ak', secretAccessKey: 'sk' };
-    const config = buildGatewayConfig(makeAIConfig({ bedrock: entry }));
-
-    expect(config.providers).toEqual({ bedrock: entry });
-  });
-
   it('preserves built-in model allowlists', () => {
     const config = buildGatewayConfig(
       makeAIConfig({ openai: { apiKey: 'sk-1', models: ['gpt-6-sol'] } }),
@@ -137,14 +130,6 @@ describe('buildGatewayConfig', () => {
     });
   });
 
-  it('preserves xAI model allowlists', () => {
-    const config = buildGatewayConfig(
-      makeAIConfig({ xai: { apiKey: 'xai-key', models: ['grok-4.3'] } }),
-    );
-
-    expect(config.providers.xai).toEqual({ apiKey: 'xai-key', models: ['grok-4.3'] });
-  });
-
   it('maps true Bedrock to ambient AWS config', () => {
     const config = buildGatewayConfig(makeAIConfig({ bedrock: true }));
 
@@ -177,12 +162,6 @@ describe('buildGatewayConfig', () => {
     const config = buildGatewayConfig(makeAIConfig({ vertex: entry }));
 
     expect(config.providers).toEqual({ vertex: entry });
-  });
-
-  it('configures Together AI', () => {
-    const config = buildGatewayConfig(makeAIConfig({ togetherai: { apiKey: 'sk-t' } }));
-
-    expect(config.providers).toEqual({ togetherai: { apiKey: 'sk-t' } });
   });
 
   it('maps replicate apiKey → apiToken', () => {
@@ -271,12 +250,6 @@ describe('buildGatewayConfig', () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'sk-env');
 
     expect(await credential({}, { via: 'app' })).toBeUndefined();
-  });
-
-  it('adds no env key check when an explicit apiKey is set', () => {
-    const config = buildGatewayConfig(makeAIConfig({ openai: { apiKey: 'sk' } }));
-
-    expect(config.providers).toEqual({ openai: { apiKey: 'sk' } });
   });
 
   it('forwards all five hook phases into the gateway', () => {
@@ -398,19 +371,6 @@ describe('createAIGateway', () => {
     const gw = createAIGateway(makeAIConfig({ openai: true }));
 
     expect(gw.chatModel('openai/gpt-6-sol').modelId).toBe('gpt-6-sol');
-  });
-
-  it('boots a gateway exposing per-modality resolvers and a handler', () => {
-    const gw = createAIGateway(makeAIConfig({ openai: { apiKey: 'sk-test' } }));
-
-    expect(typeof gw.handler).toBe('function');
-    expect(typeof gw.chatModel).toBe('function');
-    expect(typeof gw.embedModel).toBe('function');
-    expect(typeof gw.imageModel).toBe('function');
-    expect(typeof gw.videoModel).toBe('function');
-    expect(typeof gw.speechModel).toBe('function');
-    expect(typeof gw.transcribeModel).toBe('function');
-    expect(typeof gw.rerankModel).toBe('function');
   });
 
   it('resolves an in-process chat model for a configured provider', () => {

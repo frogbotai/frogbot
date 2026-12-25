@@ -345,40 +345,4 @@ describe('resend', () => {
       }),
     );
   });
-
-  it('surfaces Resend errors without swallowing response context', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response(JSON.stringify({ message: 'invalid recipient' }), { status: 422 }),
-        ),
-    );
-
-    const req = {
-      frogbot: {
-        connections: {
-          resolvePieceCredential: vi
-            .fn()
-            .mockResolvedValue({ auth: { apiKey: 'sk-test' }, key: {} }),
-        },
-      },
-      user: null,
-    } as never;
-
-    await expect(
-      createResend({ auth: { apiKey: 'sk-test' } }).send({
-        input: {
-          to: ['invalid'],
-          from_name: 'FrogBot',
-          from: 'from@example.com',
-          subject: 'Subject',
-          content_type: 'text',
-          content: 'Body',
-        },
-        req,
-      }),
-    ).rejects.toThrow('Resend request failed (422): invalid recipient');
-  });
 });

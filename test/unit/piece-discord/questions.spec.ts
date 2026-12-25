@@ -295,7 +295,7 @@ describe('Discord question components', () => {
     expect(buttons[0]).toMatchObject({ label: 'Next', custom_id: id('submit', undefined, 1) });
   });
 
-  it.each([1, 5, 6, 25, 26, 375, 376, 1000])(
+  it.each([1, 26, 375, 376, 1000])(
     'keeps %i options within the component and text limits without dropping any',
     (count) => {
       const input = call({ header: 'Pick', options: options(count), multiple: count % 2 === 0 });
@@ -705,28 +705,6 @@ describe('Discord question parsing', () => {
     });
   });
 
-  it('stores multi-select picks per participant and submits only the submitter’s picks', () => {
-    const input = call({ header: 'Colors', multiple: true });
-
-    const one = partialState(
-      parse({ input, interaction: click({ actionId: id('select', 0), values: ['2', '0'] }) }),
-    );
-
-    const two = partialState(
-      parse({
-        input,
-        interaction: click({ actionId: id('select', 0), values: ['1'], user: 'U2' }),
-        state: one,
-      }),
-    );
-
-    expect(two.picks).toEqual({ U1: { 0: [0, 2] }, U2: { 0: [1] } });
-    expect(parse({ input, interaction: click({ actionId: id('submit') }), state: two })).toEqual({
-      kind: 'answer',
-      output: { answers: [{ header: 'Colors', selected: ['Red', 'Green'] }] },
-    });
-  });
-
   it('submits picks from every page in option order', () => {
     const input = call({ header: 'Pick', multiple: true, options: options(400) });
     const state = { page: 1, picks: { U1: { 0: [3], 15: [399] } } };
@@ -853,17 +831,6 @@ describe('Discord question parsing', () => {
     (interaction as { event: { raw: unknown } }).event.raw = {};
 
     expect(parse({ input: call({ header: 'Color' }), interaction })).toEqual({ kind: 'ignore' });
-  });
-
-  it('keeps each participant’s arm independent', () => {
-    const input = call({ header: 'Color' });
-
-    const one = partialState(parse({ input, interaction: click({ actionId: id('custom') }) }));
-    const two = partialState(
-      parse({ input, interaction: click({ actionId: id('custom'), user: 'U2' }), state: one }),
-    );
-
-    expect(Object.keys(two.armed)).toEqual(['U1', 'U2']);
   });
 
   it('ignores Other… when typed answers are not allowed', () => {

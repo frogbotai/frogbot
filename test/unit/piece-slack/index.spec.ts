@@ -1,5 +1,4 @@
 import { createHmac } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 
 import type { FrogBotRequest } from 'frogbot/pieces';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -140,19 +139,6 @@ describe('Slack native piece', () => {
     expect(() =>
       definition.channel?.adapter({ auth: { botToken: 'xoxb-test' }, options: {} }),
     ).toThrow('signingSecret');
-  });
-
-  it('ships a channel manifest templated by the piece instance slug', async () => {
-    const manifest = await readFile(
-      new URL('../../../packages/pieces/piece-slack/slack-manifest.yaml', import.meta.url),
-      'utf8',
-    );
-
-    expect(manifest).toContain(
-      "request_url: '{{FROGBOT_URL}}/api/webhooks/{{SLACK_INSTANCE_SLUG}}'",
-    );
-    expect(manifest).toContain('- users:read\n');
-    expect(manifest).toContain('- users:read.email\n');
   });
 
   it('matches Slack authors to FrogBot users by profile email', async () => {

@@ -1,8 +1,9 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import { transform } from '@payloadcms/db-mongodb/internal';
-import { isJobClaim, unleased, yieldHeldKeys } from 'frogbot/jobs';
+import { isJobClaim, unleased, yieldHeldKeys } from 'frogbot/internal';
 
-import { getJobModel, getJobSession, transformJobUpdate } from './jobModel.js';
+import { getJobModel, transformJobUpdate } from './jobModel.js';
+import { getSession } from './session.js';
 
 type MongoJob = NonNullable<Awaited<ReturnType<MongooseAdapter['updateJobs']>>>[number];
 
@@ -25,7 +26,7 @@ export function createUpdateJobs(adapter: MongooseAdapter): MongooseAdapter['upd
 
     const query = await Model.buildQuery({ payload: adapter.payload, where });
 
-    const session = await getJobSession({ adapter, req });
+    const session = await getSession({ adapter, req });
 
     const candidates =
       id !== undefined

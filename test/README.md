@@ -81,7 +81,7 @@ test/
 ## Principles
 
 1. **Tests speak FrogBot, not Payload.** Use `booted.frogbot.create(...)`,
-   never `payload.create(...)`. The test surface is `FrogBotInstance`.
+   never `payload.create(...)`. The test surface is the `FrogBot` instance.
 2. **Feature-focused suites.** One directory per concern (auth, config,
    database, plugins, storage, kv, email). Not monolithic.
 3. **`buildTestConfig` for all suite configs.** Every `config.ts` uses the
@@ -175,9 +175,9 @@ Storage adapters are wrapped in `@frogbotai/storage-*` packages and go in the ro
 
 Test configs use `storage: [s3Storage(...)]`, same as a real app would.
 
-### FrogBotInstance Facade
+### KV and email
 
-KV and email are exposed through `FrogBotInstance.kv` and `FrogBotInstance.email`:
+KV and email are exposed through `frogbot.kv` and `frogbot.email`:
 
 - `kv` is wired directly from the Payload instance
 - `email.sendEmail` sends through the email-capable piece configured in `email`
@@ -321,7 +321,7 @@ This creates `frogbot-types.ts` in your suite directory. Commit it.
 
 ### 6. Key rules
 
-- **`FrogBotInstance` methods**: `find`, `findByID`, `create`, `update`, `delete`, `count`.
+- **`FrogBot` methods**: `find`, `findByID`, `create`, `update`, `delete`, `count`.
   - `update` and `delete` are overloaded: pass `id` for single-doc, `where` for bulk.
   - There is no `updateByID` or `deleteByID` — use `update({ id, ... })`.
 - **Auth in tests**: For suites testing auth flows, manually POST to
@@ -339,7 +339,7 @@ This creates `frogbot-types.ts` in your suite directory. Commit it.
 1. Reads `FROGBOT_DATABASE` to pick the suite's database
 2. Dynamic-imports `<dirname>/config.ts` (must default-export a `buildTestConfig(...)` call)
 3. Calls `bootPayload({ config })` via `frogbot/test` (thin wrapper around Payload's `getPayload`)
-4. Wraps Payload in a `FrogBotInstance` (same surface as `req.frogbot`)
+4. Wraps Payload in a `FrogBot` instance (same surface as `req.frogbot`)
 5. Creates a Hono server via `createServer(payload)`
 6. Listens on an ephemeral port
 7. Returns `{ frogbot, payload, restClient, baseUrl, shutdown }`
@@ -361,7 +361,7 @@ To add a scenario:
 1. Add an atomic seeder under `seeders/` if needed
    (e.g. `seeders/projects.ts`). Use `frogbot.create(...)`.
 2. Add `scenarios/myScenario.ts` exporting
-   `async function myScenario(frogbot: FrogBotInstance)`.
+   `async function myScenario(frogbot: FrogBot)`.
 3. Wire into `clearAndSeed/index.ts`: extend the `Scenario` union + map.
 
 ## Per-suite generated types
@@ -546,7 +546,7 @@ Assertions check meaning (the receipt total, the code on page 2 of the PDF), not
 
 This test infrastructure is modeled after Payload's (v3.85.1). Key differences:
 
-- Payload tests against their own API directly; we test through the `FrogBotInstance` facade
+- Payload tests against their own API directly; we test through the `FrogBot` instance
 - Payload uses a monorepo with per-package test configs; we use a centralized `test/` directory
 - Payload has MongoDB replica set + Atlas search tests; we skip those (not needed for v0)
 - Our storage adapters are wrapped so FrogBot's upload collections join the first one

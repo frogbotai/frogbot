@@ -193,19 +193,6 @@ describe('SidePanelHost', () => {
     );
   });
 
-  it('closes on Esc, but leaves it to an open menu inside first', () => {
-    renderHost({ menu: true });
-    act(() => void panel.open(file));
-
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Item' }), { key: 'Escape' });
-
-    expect(panel.entry).toBe(file);
-
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-
-    expect(panel.entry).toBeUndefined();
-  });
-
   it("doesn't let an agent suggestion take an open panel", async () => {
     renderHost();
 

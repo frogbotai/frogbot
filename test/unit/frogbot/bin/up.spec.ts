@@ -71,6 +71,7 @@ describe('frogbot up', () => {
       frogbot: '0.38.0',
       startedAt: new Date().toISOString(),
       state: 'running',
+      mode: 'production',
       log: join(dir, '.frogbot', 'service.log'),
       autostart: false,
     });
@@ -99,6 +100,7 @@ describe('frogbot up', () => {
       frogbot: '0.38.0',
       startedAt: new Date().toISOString(),
       state: 'build failed',
+      mode: 'production',
       lastError: 'Type error: nope',
       log: join(dir, '.frogbot', 'service.log'),
       autostart: false,
@@ -151,6 +153,7 @@ describe('frogbot up', () => {
       frogbot: '0.38.0',
       startedAt: new Date().toISOString(),
       state: 'starting' as const,
+      mode: 'production' as const,
       log: join(dir, '.frogbot', 'service.log'),
       autostart: false,
     });
@@ -208,6 +211,42 @@ describe('frogbot up', () => {
         ),
       });
     });
+
+    it('says the app is hot reloading once it serves in dev mode', async () => {
+      const answering = createServer((_request, response) => response.end('ok'));
+
+      server = answering;
+      await new Promise<void>((done) => answering.listen(0, '127.0.0.1', done));
+
+      const url = `http://127.0.0.1:${(answering.address() as AddressInfo).port}`;
+      const file = registrationFile(serviceId(dir));
+
+      writeRegistration(file, { ...starting(url), mode: 'dev' });
+
+      setTimeout(
+        () => writeRegistration(file, { ...starting(url), mode: 'dev', state: 'running' }),
+        300,
+      );
+
+      await up(['--dev'], { log, spawnSupervisor: vi.fn() });
+
+      expect(lines).toContainEqual(expect.stringContaining('in dev mode, hot reloading'));
+    });
+
+    it('waits for the build, then exits 1 with FAILED when the supervisor dies', async () => {
+      const file = registrationFile(serviceId(dir));
+      const registration = starting('http://127.0.0.1:3007');
+
+      writeRegistration(file, registration);
+
+      setTimeout(() => writeRegistration(file, { ...registration, pid: 2 ** 22 + 12_345 }), 300);
+
+      await expect(up([], { log, spawnSupervisor: vi.fn() })).rejects.toMatchObject({
+        exitCode: 1,
+        code: 'FAILED',
+        message: expect.stringContaining('the supervisor stopped'),
+      });
+    });
   });
 
   it('succeeds for an app whose last update failed while the earlier build still serves', async () => {
@@ -221,6 +260,7 @@ describe('frogbot up', () => {
       frogbot: '0.38.0',
       startedAt: new Date().toISOString(),
       state: 'update failed',
+      mode: 'production',
       lastError: 'Type error: nope',
       log: join(dir, '.frogbot', 'service.log'),
       autostart: false,
@@ -248,6 +288,7 @@ describe('frogbot up', () => {
       frogbot: '0.39.0',
       startedAt: new Date().toISOString(),
       state: 'running',
+      mode: 'production',
       log: join(dir, '.frogbot', 'service.log'),
       autostart: false,
     });
@@ -295,6 +336,7 @@ describe('frogbot up', () => {
           frogbot: '0.42.0',
           startedAt: new Date().toISOString(),
           state: 'build failed',
+          mode: 'production',
           lastError: 'build failed (exit 1)',
           log: join(dir, '.frogbot', 'service.log'),
           autostart: false,
@@ -306,9 +348,10 @@ describe('frogbot up', () => {
       return child as unknown as ChildProcess;
     };
 
-    await expect(up([], { log, spawnSupervisor })).rejects.toThrow(
-      `[frogbot] up failed:\nbuild failed (exit 1)\nType error: nope\n\n[frogbot] still watching ${dir} at http://127.0.0.1:9698; it rebuilds on your next change (\`frogbot down\` to stop)`,
-    );
+    await expect(up([], { log, spawnSupervisor })).rejects.toMatchObject({
+      code: 'BUILD_FAILED',
+      message: `[frogbot] up failed:\nbuild failed (exit 1)\nType error: nope\n\n[frogbot] still watching ${dir} at http://127.0.0.1:9698; it rebuilds on your next change (\`frogbot down\` to stop)`,
+    });
     expect(unref).toHaveBeenCalled();
   });
 
@@ -329,6 +372,7 @@ describe('frogbot up', () => {
         frogbot: '0.42.0',
         startedAt: new Date().toISOString(),
         state: 'build failed',
+        mode: 'production',
         log: join(dir, '.frogbot', 'service.log'),
         autostart: true,
       });
@@ -418,6 +462,7 @@ describe('the already-up line', () => {
     frogbot: '0.41.0',
     startedAt: '2026-11-12T10:00:00.000Z',
     state: 'running' as const,
+    mode: 'production' as const,
     log: '/apps/crm/.frogbot/service.log',
     autostart: false,
   };
@@ -444,15 +489,6 @@ describe('the already-up line', () => {
       ),
     ).toEqual([
       '[frogbot] /apps/crm is already up at http://127.0.0.1:9696, watching for changes (last build 45 s ago)',
-      '[frogbot] last error: build failed (exit 1)',
-    ]);
-  });
-
-  it('says a supervisor whose first build failed rebuilds on the next change', () => {
-    expect(
-      alreadyUp({ ...found, state: 'build failed', lastError: 'build failed (exit 1)' }, now),
-    ).toEqual([
-      '[frogbot] /apps/crm is already up at http://127.0.0.1:9696, but its build failed; it rebuilds on your next change',
       '[frogbot] last error: build failed (exit 1)',
     ]);
   });

@@ -230,24 +230,6 @@ describe('Discord question hooks', () => {
     expect(JSON.stringify(requests[0].body)).not.toContain('<@');
   });
 
-  it('tells a denied participant in the thread, mentioning only them', async () => {
-    const { client, requests } = fixture();
-
-    await discordQuestions.denied!({ ...hookArgs(client), interaction: click('dismiss') });
-
-    expect(requests).toEqual([
-      {
-        method: 'POST',
-        path: '/channels/T1/messages',
-        body: {
-          content: "<@U7> You don't have access to answer this question.",
-          allowed_mentions: { users: ['U7'] },
-          message_reference: { message_id: '900', fail_if_not_exists: false },
-        },
-      },
-    ]);
-  });
-
   it('explains a rejected typed reply as a reply to that message', async () => {
     const { client, requests } = fixture();
     const interaction = {
@@ -274,11 +256,6 @@ describe('Discord question hooks', () => {
     await expect(
       discordQuestions.denied!({ ...hookArgs(client), interaction: click('dismiss') }),
     ).rejects.toThrow('Missing Access');
-  });
-
-  it('offers questions everywhere and leaves stale clicks alone', () => {
-    expect(discordQuestions.supports).toBeUndefined();
-    expect(discordQuestions.stale).toBeUndefined();
   });
 
   it('wires questions into the Discord channel', () => {

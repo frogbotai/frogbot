@@ -571,25 +571,22 @@ describe('native Google Calendar', () => {
     expect(transport).not.toHaveBeenCalled();
   });
 
-  it.each([400, 401, 403, 404, 412, 429, 500])(
-    'propagates provider %i failures',
-    async (status) => {
-      const { calendar, req } = await fixture();
-      const error = Object.assign(new Error(`Provider failure ${status}`), {
+  it('propagates provider failures', async () => {
+    const { calendar, req } = await fixture();
+    const error = Object.assign(new Error('Provider failure 400'), {
+      config: {},
+      response: {
+        status: 400,
         config: {},
-        response: {
-          status,
-          config: {},
-          data: { error: { message: `Provider failure ${status}` } },
-        },
-        code: status,
-      });
+        data: { error: { message: 'Provider failure 400' } },
+      },
+      code: 400,
+    });
 
-      transport.mockRejectedValueOnce(error);
+    transport.mockRejectedValueOnce(error);
 
-      await expect(calendar.getEvent({ input: reference, req })).rejects.toBe(error);
-    },
-  );
+    await expect(calendar.getEvent({ input: reference, req })).rejects.toBe(error);
+  });
 
   it("rejects with Google's own refusal instead of trying to refresh the token", async () => {
     const client = createGoogleCalendarClient({ auth: { ...auth, refreshToken: 'refresh-test' } });

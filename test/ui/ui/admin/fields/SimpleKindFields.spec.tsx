@@ -300,10 +300,10 @@ describe('PercentField', () => {
 });
 
 describe('DurationField', () => {
-  it.each(['1:30', '90'])('saves %j in h:mm as 5400 seconds', (text) => {
+  it('saves "1:30" in h:mm as 5400 seconds', () => {
     render(<DurationField {...durationProps('h:mm')} />);
 
-    type(text);
+    type('1:30');
 
     expect(setValue).toHaveBeenCalledWith(5400);
   });

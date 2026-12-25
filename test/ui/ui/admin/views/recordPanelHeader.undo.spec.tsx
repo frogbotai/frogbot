@@ -96,7 +96,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/PanelConfig.client.js'
   usePanelLayout: () => ({ titlePath: 'title' }),
 }));
 
-vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({
     back: vi.fn(),
     close: vi.fn(),

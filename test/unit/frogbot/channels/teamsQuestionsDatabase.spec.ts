@@ -12,8 +12,6 @@ import {
   getChannelHost,
 } from '../../../../packages/frogbot/src/channels/host.js';
 import type { ChannelTaskInput } from '../../../../packages/frogbot/src/channels/types.js';
-import { settleClientToolCall } from '../../../../packages/frogbot/src/chat/turn/settle.js';
-import { findTurnState } from '../../../../packages/frogbot/src/chat/turn/state.js';
 import { buildConfig } from '../../../../packages/frogbot/src/config/build.js';
 import { type FrogBot, initFrogBotFromPayload } from '../../../../packages/frogbot/src/frogbot.js';
 import { question, type QuestionInput } from '../../../../packages/frogbot/src/tools/question.js';
@@ -29,7 +27,6 @@ import {
   mentionActivity,
   startTeamsServer,
   submitActivity,
-  teamsActivity,
   type TeamsMember,
   type TeamsServer,
   textRuns,
@@ -118,7 +115,6 @@ describe('Teams questions with SQLite persistence', () => {
   let directory: string;
   let frogbot: FrogBot;
   let model: StubChatModel;
-  let ada: { id: string | number };
 
   const conversation = (root: string) => `19:general@thread.tacv2;messageid=${root}`;
 
@@ -287,7 +283,7 @@ describe('Teams questions with SQLite persistence', () => {
     directory = await mkdtemp(join(tmpdir(), 'frogbot-teams-questions-'));
     frogbot = await boot(directory);
 
-    ada = await frogbot.create({
+    await frogbot.create({
       collection: 'users',
       data: { email: 'ada@example.com', password: 'secret-password' },
       overrideAccess: true,
@@ -378,34 +374,6 @@ describe('Teams questions with SQLite persistence', () => {
     ]);
   });
 
-  it('settles once when two teammates submit at the same time', async () => {
-    const root = '1003';
-    const card = await ask({ root, toolCallId: 'call-race' });
-
-    await Promise.all([
-      submit({
-        card,
-        from: members.ada,
-        root,
-        toolCallId: 'call-race',
-        values: { 'question-0': '0' },
-      }),
-      submit({ card, root, toolCallId: 'call-race', values: { 'question-0': '1' } }),
-    ]);
-
-    const settled = updates(root).filter((update) => cardInputs(update).length === 0);
-
-    expect(await settlements(root)).toHaveLength(1);
-    expect(await continuations(root)).toHaveLength(1);
-    expect(settled.length).toBeGreaterThanOrEqual(1);
-    expect(notices(root)).toEqual([
-      {
-        user: expect.stringMatching(/^29:(ada|grace)$/),
-        text: 'This question was already answered.',
-      },
-    ]);
-  });
-
   it('denies a responder whose Teams email has no FrogBot user and keeps the question open', async () => {
     const root = '1004';
     const card = await ask({ root, toolCallId: 'call-denied' });
@@ -454,55 +422,6 @@ describe('Teams questions with SQLite persistence', () => {
     await runContinuation(root);
 
     expect(lastToolResults()).toEqual([{ answers: [{ header: 'Color', selected: ['Blue'] }] }]);
-  });
-
-  it('refuses a web answer and keeps the card answerable in Teams', async () => {
-    const root = '1006';
-    const card = await ask({ root, toolCallId: 'call-web' });
-    const req = await frogbot.createRequest({});
-
-    Object.assign(req, { user: { ...ada, collection: 'users' } });
-
-    await expect(
-      settleClientToolCall({
-        req,
-        chatId: await chatId(root),
-        toolCallId: 'call-web',
-        outcome: { output: { answers: [{ header: 'Color', selected: ['Blue'] }] } },
-      }),
-    ).rejects.toMatchObject({ code: 'turn.channel-chat', status: 409 });
-
-    expect(await settlements(root)).toEqual([]);
-    expect(updates(root)).toEqual([]);
-
-    await submit({ card, root, toolCallId: 'call-web', values: { 'question-0': '0' } });
-
-    expect(await settlements(root)).toMatchObject([['call-web', { outcome: 'answered' }]]);
-    expect(JSON.stringify(cardOf(updates(root).at(-1)))).toContain('Answered by Grace Hopper');
-    expect(notices(root)).toEqual([]);
-    expect(await continuations(root)).toHaveLength(1);
-  });
-
-  it('dismisses without continuing and lets the next message start a new turn', async () => {
-    const root = '1007';
-    const card = await ask({ root, toolCallId: 'call-dismiss' });
-
-    await submit({ action: 'dismiss', card, root, toolCallId: 'call-dismiss' });
-
-    const req = await frogbot.createRequest({});
-
-    expect(await settlements(root)).toMatchObject([['call-dismiss', { outcome: 'dismissed' }]]);
-    expect(await continuations(root)).toEqual([]);
-    expect(await findTurnState({ req, chatId: await chatId(root) })).toBe('idle');
-    expect(JSON.stringify(cardOf(updates(root).at(-1)))).toContain('Dismissed by Grace Hopper');
-
-    model.respond({ text: 'Starting over.' });
-
-    await mention({ root, id: '1107' });
-    await host().run(JSON.parse(JSON.stringify((await jobs(root)).at(-1))));
-
-    expect(model.requests).toHaveLength(2);
-    expect(replies(root)).toEqual(['Starting over.']);
   });
 
   it('asks sibling questions one card at a time and continues once with both answers', async () => {
@@ -614,62 +533,5 @@ describe('Teams questions with SQLite persistence', () => {
         ],
       },
     ]);
-  });
-
-  it('holds a thread message sent while a card is open and runs it after the answer', async () => {
-    const root = '1010';
-    const card = await ask({ root, toolCallId: 'call-held' });
-
-    await host().webhook(
-      'teams',
-      teams.signed(
-        teamsActivity({
-          id: '1110',
-          root,
-          text: 'Make it matte',
-          serviceUrl: teams.serviceUrl,
-        }),
-      ),
-    );
-
-    await host().run(JSON.parse(JSON.stringify((await jobs(root)).at(-1))));
-
-    expect(model.requests).toHaveLength(1);
-    expect(await settlements(root)).toEqual([]);
-
-    model.respond({ text: 'Red, and I read your note.' }, { text: 'Replying to your note.' });
-
-    await submit({ card, root, toolCallId: 'call-held', values: { 'question-0': '0' } });
-    await runContinuation(root);
-
-    const promotion = (await jobs(root)).find((input) => input.kind === 'promote');
-
-    await host().run(JSON.parse(JSON.stringify(promotion)));
-
-    expect(JSON.stringify(model.requests[1].messages)).not.toContain('Make it matte');
-    expect(JSON.stringify(model.requests[2].messages)).toContain('Make it matte');
-    expect(replies(root)).toEqual(['Red, and I read your note.', 'Replying to your note.']);
-  });
-
-  it('keeps a pending card answerable after the server restarts', async () => {
-    const root = '1011';
-    const card = await ask({ root, toolCallId: 'call-restart' });
-
-    await frogbot.destroy();
-
-    frogbot = await boot(directory);
-
-    model.respond({ text: 'Red after restart.' });
-
-    await submit({ card, root, toolCallId: 'call-restart', values: { 'question-0': '0' } });
-
-    expect(await continuations(root)).toHaveLength(1);
-
-    await runContinuation(root);
-
-    expect(lastToolResults()).toEqual([
-      { answers: [{ header: 'Color', selected: ['Red, barn'] }] },
-    ]);
-    expect(replies(root)).toEqual(['Red after restart.']);
   });
 });

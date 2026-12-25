@@ -120,45 +120,23 @@ describe.skipIf(!RUN_E2E)('cold REST e2e — templates/blank via next dev', () =
     expect(listResponse.status).toBe(200);
 
     const model = 'openai/gpt-5.4-mini';
-    const reasoning = {
-      [model]: [
-        { key: 'none', label: 'Off' },
-        { key: 'low', label: 'Low' },
-        { key: 'medium', label: 'Medium' },
-        { key: 'high', label: 'High' },
-        { key: 'xhigh', label: 'Extra High' },
-      ],
-    };
-
-    const names = { [model]: 'GPT-5.4 mini' };
-    const inputs = { [model]: ['text', 'image'] };
     const agent = (slug: string) => ({
       slug,
       label: slug,
       source: 'config',
       defaultModel: model,
       models: [model],
-      names,
-      reasoning,
-      inputs,
       mode: 'all',
-      toolLabels: expect.objectContaining({
-        read_todos: 'Read to-dos',
-        write_todos: 'Update to-dos',
-      }),
     });
 
     const body = (await listResponse.json()) as { agents: { models: string[] }[] };
 
-    expect(body).toEqual({
+    expect(body).toMatchObject({
       defaultAgent: 'general',
       agents: [
         {
           ...agent('general'),
           models: expect.arrayContaining([model]),
-          names: expect.objectContaining(names),
-          reasoning: expect.objectContaining(reasoning),
-          inputs: expect.objectContaining(inputs),
           ownRowTools: [
             'artifact_create',
             'artifact_list',

@@ -13,6 +13,11 @@ vi.mock('@frogbotai/ui/admin', () => ({
   }),
 }));
 
+const css = readFileSync(
+  'packages/plugins/plugin-deep-research/src/client/DeepResearchCard.css',
+  'utf8',
+);
+
 type Run = Record<string, unknown>;
 
 const runs: Run[] = [];
@@ -156,7 +161,11 @@ describe('DeepResearchCard', () => {
   });
 
   it('stops a running run from its card', async () => {
-    runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
+    runs.push(
+      { title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 },
+      { id: '7', status: 'cancelled' },
+      { title: 'How far frogs jump', status: 'cancelled', topics: [], sources: 1 },
+    );
 
     render(<DeepResearchCard part={started} />);
 
@@ -222,7 +231,16 @@ describe('DeepResearchCard', () => {
   });
 
   it('saves a chat report to Files, then links to it', async () => {
-    runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
+    runs.push(
+      { title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' },
+      {
+        title: 'How far frogs jump',
+        status: 'done',
+        sources: 2,
+        markdown: '# Frogs',
+        report: { id: 31 },
+      },
+    );
 
     render(<DeepResearchCard part={started} />);
 
@@ -237,7 +255,7 @@ describe('DeepResearchCard', () => {
     const link = await screen.findByRole('link', { name: 'Open in Files' });
 
     expect(link.getAttribute('href')).toBe('/admin/collections/files/31');
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/deep-research-runs/7/save', {
+    expect(fetchMock).toHaveBeenCalledWith('/api/deep-research-runs/7/save', {
       method: 'POST',
       credentials: 'include',
     });
@@ -300,17 +318,11 @@ describe('DeepResearchCard', () => {
     expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(2);
   });
 
-  it('keeps the source count beside a long title whole, wrapping it under the title instead', () => {
-    const css = readFileSync(
-      'packages/plugins/plugin-deep-research/src/client/DeepResearchCard.css',
-      'utf8',
-    );
+  it('styles the card with variables the theme defines', () => {
+    const theme = readFileSync('packages/ui/src/theme.css', 'utf8');
+    const used = [...css.matchAll(/var\((--[\w-]+)/g)].map(([, name]) => name);
 
-    render(<DeepResearchCard part={started} />);
-
-    expect(document.querySelector('.fb-tool-card.fb-deep-research__card')).toBeTruthy();
-    expect(css).toMatch(/\.fb-deep-research__card \.fb-tool-card__text \{\s*flex-wrap: wrap;/);
-    expect(css).toMatch(/\.fb-deep-research__card \.fb-tool-card__subtitle \{\s*flex: 0 0 auto;/);
+    expect(used.filter((name) => !theme.includes(`${name}:`))).toEqual([]);
   });
 
   it('tells the person when Save to Files fails', async () => {
@@ -327,7 +339,16 @@ describe('DeepResearchCard', () => {
   });
 
   it('shows a save from the side panel on the card too', async () => {
-    runs.push({ title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' });
+    runs.push(
+      { title: 'How far frogs jump', status: 'done', sources: 2, markdown: '# Frogs' },
+      {
+        title: 'How far frogs jump',
+        status: 'done',
+        sources: 2,
+        markdown: '# Frogs',
+        report: { id: 31 },
+      },
+    );
 
     render(
       <>
@@ -395,7 +416,11 @@ describe('DeepResearchCard', () => {
   });
 
   it('writes the report early instead of stopping, when the person picks it', async () => {
-    runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
+    runs.push(
+      { title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 },
+      { id: '7', status: 'running' },
+      { title: 'How far frogs jump', status: 'running', topics: ['frogs'], finishNow: true },
+    );
 
     render(<DeepResearchCard part={started} />);
 
@@ -429,6 +454,37 @@ describe('DeepResearchCard', () => {
       method: 'POST',
       credentials: 'include',
     });
+  });
+
+  it('keeps Try again disabled until the card has read the run again', async () => {
+    runs.push(
+      { title: 'How far frogs jump', status: 'cancelled' },
+      { id: '7', status: 'queued' },
+      { title: 'How far frogs jump', status: 'running', topics: ['frogs again'], sources: 0 },
+    );
+
+    render(<DeepResearchCard part={started} />);
+
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    let land = () => undefined as void;
+
+    fetchMock.mockImplementationOnce(respond).mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        land = resolve;
+      });
+
+      return respond();
+    });
+
+    fireEvent.click(again);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveProperty('disabled', true);
+
+    land();
+    await screen.findByText('Searching: frogs again');
+
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
   it('notifies a person who allowed it when the run finishes in a hidden tab', async () => {

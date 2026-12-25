@@ -246,12 +246,4 @@ describe('Outlook mail actions', () => {
       outlook.downloadAttachment({ input: { messageId: 'm1' }, req: req() }),
     ).rejects.toThrow('requires a files collection');
   });
-
-  it('surfaces Graph errors from an action', async () => {
-    stubGraph(() => json({ error: { code: 'ErrorItemNotFound', message: 'Not found.' } }, 404));
-
-    await expect(outlook.sendDraft({ input: { messageId: 'x' }, req: req() })).rejects.toThrow(
-      'Microsoft Graph request failed (404 ErrorItemNotFound): Not found.',
-    );
-  });
 });

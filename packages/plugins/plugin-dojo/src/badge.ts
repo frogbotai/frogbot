@@ -4,27 +4,23 @@ const BADGE = '@frogbotai/plugin-dojo/client#DojoBadge';
 
 const SIGN_IN_BUTTONS = '@frogbotai/ui/admin/rsc#SignInButtons';
 
-type Admin = NonNullable<FrogBotConfig['admin']> & {
-  dependencies?: Record<string, { path: string; type: 'component' }>;
-};
-
 /**
  * Puts the badge and the sign-in buttons in the import map, with or without `DOJO=1`. Dojo generates
  * the import map at build time, when `DOJO=1` isn't set, and a component missing from the import map
  * renders nothing (a provider, its children too), so both must be there before `DOJO=1` adds them.
  */
 export function withDojoImports(config: FrogBotConfig): FrogBotConfig {
-  const admin: Admin = { ...config.admin };
-  const missing = [BADGE, SIGN_IN_BUTTONS].filter((path) => !admin.dependencies?.[path]);
-
-  if (missing.length === 0) return config;
-
-  admin.dependencies = {
-    ...admin.dependencies,
-    ...Object.fromEntries(missing.map((path) => [path, { path, type: 'component' as const }])),
+  return {
+    ...config,
+    admin: {
+      ...config.admin,
+      dependencies: {
+        ...config.admin?.dependencies,
+        [BADGE]: { path: BADGE, type: 'component' },
+        [SIGN_IN_BUTTONS]: { path: SIGN_IN_BUTTONS, type: 'component' },
+      },
+    },
   };
-
-  return { ...config, admin };
 }
 
 /**

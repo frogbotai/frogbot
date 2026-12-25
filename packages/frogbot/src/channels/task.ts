@@ -15,7 +15,15 @@ const QUESTION_UPDATE_RETRIES = {
   backoff: { type: 'exponential' as const, delay: 5_000 },
 };
 
-export function resolveChannelTask(jobs?: JobsConfig): JobsConfig {
+export function resolveChannelTask<T extends JobsConfig>(jobs: T): T {
+  const reserved = jobs.tasks?.find(
+    ({ slug }) => slug === CHANNEL_TASK_SLUG || slug === CHANNEL_QUESTION_UPDATE_TASK_SLUG,
+  );
+
+  if (reserved) {
+    throw new Error(`[frogbot] Job task slug '${reserved.slug}' is reserved for channels.`);
+  }
+
   const handler: TaskConfig<ChannelTaskIO>['handler'] = async ({ input, req }) => {
     const frogbot = getFrogBotInstance(req.payload);
 
@@ -40,5 +48,5 @@ export function resolveChannelTask(jobs?: JobsConfig): JobsConfig {
     },
   ];
 
-  return { ...jobs, tasks: [...(jobs?.tasks ?? []), ...tasks] };
+  return { ...jobs, tasks: [...(jobs.tasks ?? []), ...tasks] };
 }

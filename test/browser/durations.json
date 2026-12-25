@@ -39,8 +39,7 @@
     "settingsShell.browser.spec.ts": 18,
     "slideMotion.browser.spec.ts": 16,
     "toolLineTitle.browser.spec.ts": 2,
-    "uiParity.browser.spec.ts": 15,
-    "uploadDropzone.browser.spec.ts": 1
+    "uiParity.browser.spec.ts": 15
   },
   "chat-assets": {
     "chatAssets.browser.spec.ts": 27,

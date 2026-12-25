@@ -247,27 +247,6 @@ describe('Telegram native questions through the installed adapter and channel ho
     await fixture.host.shutdown();
   });
 
-  it('redraws every toggle and ends on the settled card', async () => {
-    const fixture = await asked({
-      input: { questions: [{ ...colorQuestion.questions[0], multiple: true }] },
-    });
-
-    await fixture.tap('Red');
-    await fixture.tap('Blue');
-    await fixture.tap('Green');
-    await fixture.tap('Done');
-
-    expect(fixture.edits()).toHaveLength(4);
-    expect(fixture.card()).toMatchObject({ reply_markup: { inline_keyboard: [] } });
-    expect(settleClientToolCall.mock.calls[0][0].outcome.output.answers[0].selected).toEqual([
-      'Red',
-      'Blue',
-      'Green',
-    ]);
-
-    await fixture.host.shutdown();
-  });
-
   it('steps through several questions in one message and continues after the last', async () => {
     const fixture = await asked({
       input: {

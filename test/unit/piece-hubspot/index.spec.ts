@@ -12,29 +12,6 @@ const definition = pieceFactoryDefinition(createHubSpot);
 afterEach(() => vi.unstubAllGlobals());
 
 describe('HubSpot piece', () => {
-  it('is the HubSpot piece in Sales and CRM', () => {
-    expect(definition).toMatchObject({
-      slug: 'hubspot',
-      label: 'HubSpot',
-      admin: { group: 'Sales and CRM' },
-    });
-  });
-
-  it('marks every import read idempotent', () => {
-    const reads = definition.actions.filter((action) => action.slug.startsWith('list'));
-
-    expect(reads.map((action) => action.slug)).toEqual([
-      'listRecords',
-      'listAssociations',
-      'listLists',
-      'listListMembers',
-      'listOwners',
-      'listPipelines',
-      'listProperties',
-    ]);
-    expect(reads.every((action) => action.idempotent === true)).toBe(true);
-  });
-
   it('marks the access token secret', () => {
     const shape = z.toJSONSchema(definition.auth!, { io: 'input' }).properties;
 

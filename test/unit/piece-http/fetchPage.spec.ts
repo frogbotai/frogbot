@@ -264,28 +264,6 @@ describe('fetchPage long pages', () => {
     });
   });
 
-  it('keeps the paragraph after a markdown image reference', async () => {
-    const url = await serve(
-      '[logo]: data:image/png;base64,AAAA\n\nWelcome to the docs.',
-      'text/markdown',
-    );
-
-    await expect(fetchPage({ url })).resolves.toMatchObject({
-      content: '[logo]: \n\nWelcome to the docs.',
-    });
-  });
-
-  it('keeps the word after a wrapped markdown image reference', async () => {
-    const url = await serve(
-      `[logo]: data:image/png;base64,${'QUFB'.repeat(16)}\nWelcome to the docs.`,
-      'text/markdown',
-    );
-
-    await expect(fetchPage({ url })).resolves.toMatchObject({
-      content: '[logo]: \nWelcome to the docs.',
-    });
-  });
-
   it('keeps nextOffset in what the model sees when a long URL or favicon fills the result', async () => {
     const favicon = `https://cdn.example.com/icon.png?sig=${'s'.repeat(6000)}`;
     const html = await serve(

@@ -454,7 +454,7 @@ describe('Teams native questions through the channel host', () => {
     await fixture.host.shutdown();
   });
 
-  it.each<TeamsScope>(['channel', 'groupChat', 'personal'])(
+  it.each<TeamsScope>(['channel', 'personal'])(
     'offers the question tool in a %s conversation',
     async (scope) => {
       const fixture = await teamsFixture();

@@ -53,6 +53,17 @@ describe('sqliteAdapter snapshot', () => {
     await copy!.close();
   });
 
+  it('finds a file whose URL has %-escapes', async () => {
+    app = new DatabaseSync(join(dir, 'my app.db'));
+
+    const { snapshot } = sqliteAdapter({ client: { url: 'file:./my%20app.db' } });
+    const copy = await snapshot!({ cwd: dir, to: join(dir, 'copy.db') });
+
+    expect(copy?.source).toBe(join(dir, 'my app.db'));
+
+    await copy!.close();
+  });
+
   it('copies without waiting for an open write and leaves the uncommitted row out', async () => {
     app = new DatabaseSync(join(dir, 'frogbot.db'));
 

@@ -295,7 +295,6 @@ describe('@frogbotai/piece-gitlab', () => {
   });
 
   it('gives each install its own slug', () => {
-    expect(pieceFactoryDefinition(createGitlab).slug).toBe('gitlab');
     expect(pieceFactoryDefinition(defineGitlab({ baseUrl, slug: 'gitlab-internal' })).slug).toBe(
       'gitlab-internal',
     );

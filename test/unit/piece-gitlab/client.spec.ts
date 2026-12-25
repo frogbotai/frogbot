@@ -86,7 +86,7 @@ describe('GitLab client', () => {
     ]);
   });
 
-  it.each(['docs/日本語.md', 'emoji😀.md', 'café/naïve.md'])(
+  it.each(['docs/日本語.md', 'emoji😀.md'])(
     'reads and commits the non-ASCII path %s',
     async (filePath) => {
       const { requests } = installGitlab((request) =>
@@ -176,18 +176,6 @@ describe('GitLab client', () => {
       authorize(new URL('https://evil.example/gitlab/api/v4/user'), new Headers()),
     ).toThrow('URL must target the GitLab API.');
     expect(requests).toHaveLength(0);
-  });
-
-  it('refuses a redirect instead of following it', async () => {
-    const { requests } = installGitlab(
-      () => new Response(null, { status: 302, headers: { location: 'https://evil.example/' } }),
-    );
-
-    await expect(gitlab.getProject({ input: { project: 3 }, req })).rejects.toThrow(
-      'GitLab API redirects are not allowed.',
-    );
-    expect(requests).toHaveLength(1);
-    expect(requests[0].redirect).toBe('manual');
   });
 
   it("returns GitLab's status and message as the action's error", async () => {

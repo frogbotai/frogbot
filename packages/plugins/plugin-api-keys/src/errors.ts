@@ -1,4 +1,4 @@
-import { defineErrors } from 'frogbot';
+import { defineErrors, frogbotError } from 'frogbot';
 
 /** The API key plugin's error codes. */
 export const apiKeyError = defineErrors({
@@ -38,3 +38,8 @@ export const apiKeyError = defineErrors({
     docs: '/plugins/api-keys#expiring-keys',
   },
 });
+
+/** The 400 for one field of a request, with the same words in `detail` and on the field. */
+export function invalidField(path: string, message: string) {
+  return frogbotError('request.invalid', { detail: message, fields: [{ path, message }] });
+}

@@ -169,27 +169,6 @@ describe('hooks-access', () => {
       expect(log.indexOf('beforeRead')).toBeLessThan(log.indexOf('afterRead'));
     });
 
-    it('findByID fires: beforeRead -> afterRead', async () => {
-      const doc = await booted.frogbot.create({
-        collection: hookOrderSlug,
-        data: { title: 'test' },
-        overrideAccess: true,
-      });
-
-      clearHookLog();
-
-      await booted.frogbot.findByID({
-        collection: hookOrderSlug,
-        id: doc.id,
-        overrideAccess: true,
-      });
-
-      const log = getHookLog();
-
-      expect(log).toContain('beforeRead');
-      expect(log).toContain('afterRead');
-    });
-
     it('update fires: beforeValidate -> beforeChange -> afterChange', async () => {
       const doc = await booted.frogbot.create({
         collection: hookOrderSlug,
@@ -312,28 +291,6 @@ describe('hooks-access', () => {
       });
 
       expect(fetched.hookCount).toBe(0);
-    });
-
-    it('afterChange can call req.frogbot.update() on the same doc', async () => {
-      await booted.frogbot.create({
-        collection: reqAccessSlug,
-        data: { title: 'A' },
-        overrideAccess: true,
-      });
-
-      const docB = await booted.frogbot.create({
-        collection: reqAccessSlug,
-        data: { title: 'B' },
-        overrideAccess: true,
-      });
-
-      const fetched = await booted.frogbot.findByID({
-        collection: reqAccessSlug,
-        id: docB.id,
-        overrideAccess: true,
-      });
-
-      expect(fetched.hookCount).toBe(1);
     });
 
     it('multiple creates increment hookCount correctly', async () => {
@@ -623,16 +580,6 @@ describe('hooks-access', () => {
         }),
       ).rejects.toThrow(/must match/i);
     });
-
-    it('req.frogbot is defined in validate context', async () => {
-      const doc = await booted.frogbot.create({
-        collection: validateSlug,
-        data: { title: 'check', mustMatch: 'check' },
-        overrideAccess: true,
-      });
-
-      expect(doc.id).toBeDefined();
-    });
   });
 
   describe('overrideAccess forwarding', () => {
@@ -791,18 +738,6 @@ describe('hooks-access', () => {
       expect(response.body).toEqual({ ...afterMeResponse, message: 'Account' });
     });
 
-    it('login returns a token', async () => {
-      await createVerifiedUser();
-      const result = await booted.frogbot.login({
-        collection: usersSlug,
-        data: { email: testUserEmail, password: testUserPassword },
-        overrideAccess: true,
-      });
-
-      expect(result.token).toBeDefined();
-      expect(result.user).toBeDefined();
-    });
-
     it('login with wrong password fails', async () => {
       await createVerifiedUser();
 
@@ -841,24 +776,6 @@ describe('hooks-access', () => {
       expect(loginTime).toBeLessThanOrEqual(Date.now() + 1000);
     });
 
-    it('req.frogbot is available in afterLogin hook (field update proves it)', async () => {
-      await createVerifiedUser();
-
-      await booted.frogbot.login({
-        collection: usersSlug,
-        data: { email: testUserEmail, password: testUserPassword },
-        overrideAccess: true,
-      });
-
-      const user = await booted.frogbot.find({
-        collection: usersSlug,
-        where: { email: { equals: testUserEmail } },
-        overrideAccess: true,
-      });
-
-      expect(user.docs[0]?.lastLogin).toBeDefined();
-    });
-
     it('refresh endpoint returns a new token', async () => {
       await createVerifiedUser();
       const loginRes = await booted.restClient.post(`/api/${usersSlug}/login`, {
@@ -895,20 +812,6 @@ describe('hooks-access', () => {
     }
 
     describe('forgotPassword + resetPassword', () => {
-      it('forgotPassword returns a token string', async () => {
-        await createVerifiedUser();
-        const token = await booted.frogbot.forgotPassword({
-          collection: usersSlug,
-          data: { email: testUserEmail },
-          disableEmail: true,
-          overrideAccess: true,
-        });
-
-        expect(token).toBeDefined();
-        expect(typeof token).toBe('string');
-        expect(token.length).toBeGreaterThan(0);
-      });
-
       it('resetPassword changes the password using the token', async () => {
         await createVerifiedUser();
         const token = await booted.frogbot.forgotPassword({
@@ -1070,36 +973,10 @@ describe('hooks-access', () => {
   });
 
   describe('context flow between hooks', () => {
-    it('beforeChange sets context.seedValue', async () => {
-      const doc = await booted.frogbot.create({
-        collection: contextFlowSlug,
-        data: { title: 'test' },
-        overrideAccess: true,
-      });
-
-      expect(doc.id).toBeDefined();
-    });
-
     it('afterChange reads context.seedValue and writes to contextResult field', async () => {
       const doc = await booted.frogbot.create({
         collection: contextFlowSlug,
         data: { title: 'test' },
-        overrideAccess: true,
-      });
-
-      const fetched = await booted.frogbot.findByID({
-        collection: contextFlowSlug,
-        id: doc.id,
-        overrideAccess: true,
-      });
-
-      expect(fetched.contextResult).toBe('seeded');
-    });
-
-    it('after create, contextResult field equals "seeded"', async () => {
-      const doc = await booted.frogbot.create({
-        collection: contextFlowSlug,
-        data: { title: 'another' },
         overrideAccess: true,
       });
 

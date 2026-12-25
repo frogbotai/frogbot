@@ -78,13 +78,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['test/unit/**/*.spec.ts'],
-          exclude: [
-            '**/node_modules/**',
-            '**/dist/**',
-            '**/.next/**',
-            '**/*.legacy/**',
-            ...replacesModules,
-          ],
+          exclude: ['**/node_modules/**', '**/dist/**', '**/.next/**', ...replacesModules],
           environment: 'node',
           isolate: false,
           setupFiles: ['./test/unit/setup.ts'],
@@ -106,7 +100,7 @@ export default defineConfig({
         test: {
           name: 'ui',
           include: ['test/ui/**/*.spec.tsx'],
-          exclude: ['**/node_modules/**', '**/dist/**', '**/*.legacy/**'],
+          exclude: ['**/node_modules/**', '**/dist/**'],
           environment: 'jsdom',
           server: { deps: { inline: [/@payloadcms\/ui/] } },
           setupFiles: ['./packages/ui/src/vitest.setup.ts'],
@@ -116,7 +110,7 @@ export default defineConfig({
         test: {
           name: 'int',
           include: ['test/**/*int.spec.ts'],
-          exclude: ['**/node_modules/**', '**/dist/**', '**/*.legacy/**', 'test/gateway/**'],
+          exclude: ['**/node_modules/**', '**/dist/**', 'test/gateway/**'],
           environment: 'node',
           fileParallelism: false,
           hookTimeout: 90000,
@@ -130,7 +124,7 @@ export default defineConfig({
         test: {
           name: 'e2e',
           include: ['test/e2e/**/*.e2e.spec.ts'],
-          exclude: ['**/node_modules/**', '**/dist/**', '**/*.legacy/**'],
+          exclude: ['**/node_modules/**', '**/dist/**'],
           environment: 'node',
           setupFiles: ['./test/live/env.ts'],
           globalSetup: ['./test/heavySlot.ts', './test/e2e/sweep.ts'],
@@ -143,7 +137,7 @@ export default defineConfig({
         test: {
           name: 'gateway-integration',
           include: ['test/gateway/**/*int.spec.ts'],
-          exclude: ['**/node_modules/**', '**/dist/**', '**/*.legacy/**'],
+          exclude: ['**/node_modules/**', '**/dist/**'],
           environment: 'node',
           fileParallelism: false,
           hookTimeout: 90000,

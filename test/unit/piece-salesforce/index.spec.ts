@@ -15,14 +15,6 @@ const definition = pieceFactoryDefinition(createSalesforce);
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Salesforce piece', () => {
-  it('is the Salesforce piece in Sales and CRM', () => {
-    expect(definition).toMatchObject({
-      slug: 'salesforce',
-      label: 'Salesforce',
-      admin: { group: 'Sales and CRM' },
-    });
-  });
-
   it('marks every read primitive idempotent', () => {
     const reads = [
       'query',

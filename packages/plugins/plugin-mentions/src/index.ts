@@ -17,7 +17,7 @@ import { hasRichText } from './indexing/scan.js';
 import type { MentionsConfig, MentionsPluginOptions } from './types.js';
 
 export { mentionedInField, type MentionedInFieldOptions } from './fields/mentionedIn.js';
-export type { MentionsCollectionOverrides, MentionsPluginOptions } from './types.js';
+export type { MentionsPluginOptions } from './types.js';
 
 declare module 'frogbot' {
   interface RegisteredPlugins {

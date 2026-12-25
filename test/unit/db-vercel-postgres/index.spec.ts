@@ -5,10 +5,6 @@ import { postgresAggregateAdapter } from '../../../packages/frogbot/src/exports/
 import { postgresSearchAdapter } from '../../../packages/frogbot/src/exports/search.js';
 
 describe('@frogbotai/db-vercel-postgres exports', () => {
-  it('exports vercelPostgresAdapter as a function', () => {
-    expect(typeof vercelPostgresAdapter).toBe('function');
-  });
-
   it('declares the Postgres search adapter', () => {
     expect(vercelPostgresAdapter({ pool: {} }).search).toBe(postgresSearchAdapter);
   });

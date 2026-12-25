@@ -381,24 +381,6 @@ describe('Slack native questions', () => {
     await fixture.host.shutdown();
   });
 
-  it('points the typed-answer modal at the current card', async () => {
-    const fixture = await askedFixture();
-
-    await fixture.host.webhook(
-      'slack',
-      blockAction({ actionId: 'frogbot:question:custom:call-1:0' }),
-    );
-
-    const open = lastCall('views.open') as { view: { private_metadata: string } };
-
-    expect(JSON.parse(JSON.parse(open.view.private_metadata).m)).toMatchObject({
-      threadId: 'slack:C1:1.000001',
-      messageId: cardTs,
-    });
-
-    await fixture.host.shutdown();
-  });
-
   it('logs a failed modal open and keeps the card answerable', async () => {
     const fixture = await askedFixture();
 

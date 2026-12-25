@@ -9,7 +9,10 @@ import {
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
     config: { routes: { api: '/api' } },
-    getEntityConfig: () => ({ admin: { useAsTitle: 'title' }, slug: 'tasks' }),
+    getEntityConfig: () => ({
+      admin: { custom: { frogbot: { live: true } }, useAsTitle: 'title' },
+      slug: 'tasks',
+    }),
   }),
   useListQuery: () => ({ hasActiveFilters: false, query: {} }),
 }));
@@ -62,12 +65,12 @@ describe('calendar range and live changes', () => {
         const value = (suffix: string) => params.find(([key]) => key.endsWith(suffix))?.[1];
         const ids = value('[id][in]')?.split(',');
         const from = value('[dueAt][greater_than_equal]');
-        const to = value('[dueAt][less_than]');
+        const to = value('[dueAt][less_than_equal]');
         const docs = server.filter(
           (doc) =>
             (!ids || ids.includes(String(doc.id))) &&
             (!from || doc.dueAt >= from) &&
-            (!to || doc.dueAt < to),
+            (!to || doc.dueAt <= to),
         );
 
         const reply = () =>
@@ -110,9 +113,6 @@ describe('calendar range and live changes', () => {
           limit: 100,
           normalize: (doc) => ({ ...doc, id: String(doc.id), start: doc.dueAt as string }),
           range,
-          rangeWhere: (target) => ({
-            dueAt: { greater_than_equal: target.start, less_than: target.end },
-          }),
           start: 'dueAt',
         }),
       { initialProps: { range: weekA } },
@@ -177,9 +177,6 @@ describe('reviewer findings on range views', () => {
           limit: 100,
           normalize: (raw) => ({ ...raw, id: String(raw.id), start: raw.dueAt as string }),
           range,
-          rangeWhere: (target) => ({
-            dueAt: { greater_than_equal: target.start, less_than: target.end },
-          }),
           start: 'dueAt',
         }),
       { initialProps: { range: weekA } },
@@ -208,13 +205,13 @@ describe('reviewer findings on range views', () => {
         const value = (suffix: string) => params.find(([key]) => key.endsWith(suffix))?.[1];
         const ids = value('[id][in]')?.split(',');
         const from = value('[dueAt][greater_than_equal]');
-        const to = value('[dueAt][less_than]');
+        const to = value('[dueAt][less_than_equal]');
         const docs = server
           .filter(
             (row) =>
               (!ids || ids.includes(String(row.id))) &&
               (!from || row.dueAt >= from) &&
-              (!to || row.dueAt < to),
+              (!to || row.dueAt <= to),
           )
           .map((row) => ({ ...row }));
 

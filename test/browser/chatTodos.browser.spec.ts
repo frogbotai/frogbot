@@ -1,5 +1,3 @@
-import path from 'node:path';
-
 import { expect, type Page } from '@playwright/test';
 
 import { startStubChatModel, type StubChatModel } from '../__helpers/shared/StubChatModel';
@@ -174,62 +172,4 @@ test('a saved chat shows no pinned card, one Task List card for its turn, and a 
 
   await expect(failed).toContainText('The chat could not be saved.');
   await expect(failed.locator('.fb-todo-tool__items')).toHaveCount(0);
-});
-
-type Release = () => void;
-
-const prepare: Record<
-  'closed' | 'open' | 'unfolded' | 'done',
-  (page: Page, release: Release) => Promise<void>
-> = {
-  closed: async () => {},
-  open: async (page) => {
-    await header(page).click();
-  },
-  unfolded: async (page) => {
-    await header(page).click();
-    await pinned(page).locator('.fb-todo-tool__fold').click();
-  },
-  done: async (page, release) => {
-    release();
-    await expect(pinned(page)).toHaveCount(0);
-  },
-};
-
-test('screenshots every state the mockup shows', async ({ page }) => {
-  test.skip(!shots, 'Set CHAT_TODO_SCREENSHOTS to a folder to save the PR screenshots.');
-
-  const states: Array<[string, number, string[], keyof typeof prepare]> = [
-    ['collapsed', 2, five, 'closed'],
-    ['expanded', 2, five, 'open'],
-    ['long', 5, nine, 'open'],
-    ['longopen', 5, nine, 'unfolded'],
-    ['done', 2, five, 'done'],
-  ];
-
-  const views: Array<[number, number, 'light' | 'dark']> = [
-    [1280, 800, 'light'],
-    [1280, 800, 'dark'],
-    [375, 812, 'light'],
-  ];
-
-  for (const [name, active, names, view] of states) {
-    for (const [width, height, theme] of views) {
-      await page.setViewportSize({ width, height });
-
-      const release = await startPlan(page, steps(names, active));
-
-      await page.evaluate(
-        (value) => document.documentElement.setAttribute('data-theme', value),
-        theme,
-      );
-
-      await prepare[view](page, release);
-      await expect(page.locator('.fb-chat__composer')).toBeVisible();
-      await page.mouse.move(0, 0);
-      await page.screenshot({ path: path.join(shots!, `${name}-${width}-${theme}.png`) });
-
-      release();
-    }
-  }
 });

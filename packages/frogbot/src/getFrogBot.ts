@@ -39,32 +39,26 @@ export function getFrogBot(options: InitOptions): Promise<FrogBot> {
     return cached.promise.then(() => getFrogBot(options));
   }
 
-  if (!cached.promise) {
-    const promise = new FrogBot().init(options).then((instance) => {
-      cached.frogbot = instance;
-      cached.config = config;
+  const promise = new FrogBot().init(options).then((instance) => {
+    cached.frogbot = instance;
+    cached.config = config;
 
-      return instance;
-    });
+    return instance;
+  });
 
-    cached.promise = promise;
-    cached.promiseConfig = config;
+  cached.promise = promise;
+  cached.promiseConfig = config;
 
-    void promise.then(
-      () => {
-        if (cached.promise === promise) {
-          cached.promise = null;
-          cached.promiseConfig = null;
-        }
-      },
-      () => {
-        if (cached.promise === promise) cached.promise = null;
-        if (cached.promiseConfig === config) cached.promiseConfig = null;
-      },
-    );
-  }
+  const clear = () => {
+    if (cached.promise !== promise) return;
 
-  return cached.promise;
+    cached.promise = null;
+    cached.promiseConfig = null;
+  };
+
+  void promise.then(clear, clear);
+
+  return promise;
 }
 
 /**

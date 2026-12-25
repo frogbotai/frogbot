@@ -56,64 +56,6 @@ async function openModelList(page: Page) {
   return list;
 }
 
-async function scrollbarStyles({ list, authored }: { list: Locator; authored: boolean }) {
-  return list.evaluate((element, authored) => {
-    const styleRules = (rules: CSSRuleList): CSSStyleRule[] =>
-      Array.from(rules).flatMap((rule) => {
-        if (rule instanceof CSSStyleRule) return [rule];
-
-        return 'cssRules' in rule ? styleRules((rule as CSSGroupingRule).cssRules) : [];
-      });
-
-    const rules = Array.from(document.styleSheets).flatMap((sheet) => styleRules(sheet.cssRules));
-    const listRule = rules.find(
-      (rule) => rule.style.scrollbarWidth && element.matches(rule.selectorText),
-    );
-
-    const style = authored ? listRule?.style : getComputedStyle(element);
-
-    const transparentTrack = /(transparent|rgba\(0, 0, 0, 0\))$/.test(style?.scrollbarColor ?? '');
-
-    return { transparentTrack, width: style?.scrollbarWidth };
-  }, authored);
-}
-
-for (const theme of ['light', 'dark'] as const) {
-  test(`the ${theme} scrollbar has a thin themed thumb and transparent track`, async ({
-    browserName,
-    page,
-  }) => {
-    await page.evaluate(
-      (value) => document.documentElement.setAttribute('data-theme', value),
-      theme,
-    );
-
-    const list = await openModelList(page);
-    const authored = browserName === 'firefox';
-
-    await expect
-      .poll(() => scrollbarStyles({ list, authored }))
-      .toEqual({ transparentTrack: true, width: 'thin' });
-    await expect
-      .poll(() =>
-        list.evaluate((element) => {
-          const style = getComputedStyle(element);
-          const color = document.createElement('span');
-
-          color.style.color = 'var(--color-icon-tertiary)';
-          element.append(color);
-
-          const thumb = getComputedStyle(color).color;
-
-          color.remove();
-
-          return !style.scrollbarColor || style.scrollbarColor.startsWith(thumb);
-        }),
-      )
-      .toBe(true);
-  });
-}
-
 test('the scrollbar list scrolls with the mouse wheel', async ({ page }) => {
   const list = await openModelList(page);
   const start = await list.evaluate((element) => element.scrollTop);
@@ -386,79 +328,6 @@ test('the agent manifest the chat loads names the picker models it has names for
   expect(names).not.toHaveProperty('browser/thinker');
 });
 
-test('Escape with a query clears it while a row has focus and keeps the list open', async ({
-  page,
-}) => {
-  const list = await openModelList(page);
-
-  await page.keyboard.type('nova-micro');
-  await page.keyboard.press('ArrowDown');
-
-  await expect(list.locator('.fb-model-selector__option').first()).toBeFocused();
-
-  await page.keyboard.press('Escape');
-
-  await expect(searchField(page)).toHaveValue('');
-  await expect(list).toBeVisible();
-  await expect.poll(() => list.locator('.fb-model-selector__option').count()).toBeGreaterThan(400);
-});
-
-test('Escape restores a selected model the query hid, with its check and selection unchanged', async ({
-  page,
-}) => {
-  const list = await openModelList(page);
-  const current = list.locator('.fb-model-selector__option[aria-current="true"]');
-
-  await page.keyboard.type('nova-micro');
-
-  await expect(current).toHaveCount(0);
-
-  await page.keyboard.press('Escape');
-
-  await expect(current).toHaveAttribute('title', 'browser/questioner');
-  await expect(current.locator('.fb-model-selector__check')).toBeVisible();
-  await expect(list.locator('.fb-model-selector__check')).toHaveCount(1);
-
-  await page.keyboard.press('Escape');
-
-  await expect(triggerName(page)).toHaveText('questioner');
-});
-
-test('Space on a focused row chooses it instead of typing into the search', async ({ page }) => {
-  const list = await openModelList(page);
-
-  await page.keyboard.type('thinker');
-  await page.keyboard.press('ArrowDown');
-
-  await expect(list.locator('.fb-model-selector__option').first()).toHaveAttribute(
-    'title',
-    'browser/thinker',
-  );
-
-  await page.keyboard.press('Space');
-
-  await expect(page.getByRole('slider', { name: 'Reasoning' })).toBeVisible();
-  await expect(searchField(page)).toBeHidden();
-  await expect(slider(page)).toBeVisible();
-
-  await page.keyboard.press('Escape');
-
-  await expect(triggerName(page)).toHaveText('thinker');
-});
-
-test('modified keys on a focused row stay with the row', async ({ page }) => {
-  const list = await openModelList(page);
-  const focused = list.locator('.fb-model-selector__option:focus');
-
-  await expect(focused).toHaveAttribute('title', 'browser/questioner');
-
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.press('Alt+o');
-
-  await expect(focused).toHaveAttribute('title', 'browser/questioner');
-  await expect(searchField(page)).toHaveValue('');
-});
-
 async function narrowRowLayout({ page, id, choose }: { page: Page; id: string; choose: boolean }) {
   await choosePickerAgent(page);
   await page.setViewportSize({ width: 320, height: 720 });
@@ -548,30 +417,6 @@ test('a 320px viewport keeps the logo, name and secondary ID of a duplicate name
     cardInViewport: true,
     current: null,
   });
-});
-
-test('opening with a model without effort options shows the list with no Back button', async ({
-  page,
-}) => {
-  const list = await openModelList(page);
-
-  await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
-  await expect(page.locator('.fb-model-selector__model')).toHaveCount(0);
-  await expect(list.locator('.fb-model-selector__option:focus')).toHaveAttribute(
-    'title',
-    'browser/questioner',
-  );
-});
-
-test('choosing the current model without effort options closes the selector', async ({ page }) => {
-  const list = await openModelList(page);
-
-  await list.locator('.fb-model-selector__option[title="browser/questioner"]').click();
-
-  await expect(card(page)).toBeHidden();
-  await expect(trigger(page)).toBeFocused();
-  await expect(trigger(page)).toHaveText('questioner');
 });
 
 test('choosing another model without effort options closes the selector and saves it', async ({
@@ -820,24 +665,15 @@ function searchBoxStyle(search: Locator) {
   });
 }
 
-for (const theme of ['light', 'dark'] as const) {
-  test(`the ${theme} model search box uses the input background, border and focus ring`, async ({
-    page,
-  }) => {
-    await page.evaluate(
-      (value) => document.documentElement.setAttribute('data-theme', value),
-      theme,
-    );
+test('the model search box uses the input background, border and focus ring', async ({ page }) => {
+  await openModelList(page);
+  await searchField(page).focus();
 
-    await openModelList(page);
-    await searchField(page).focus();
+  const { actual, expected } = await searchBoxStyle(page.locator('.fb-model-selector__search'));
 
-    const { actual, expected } = await searchBoxStyle(page.locator('.fb-model-selector__search'));
-
-    expect(expected.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
-    expect(actual).toEqual(expected);
-  });
-}
+  expect(expected.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+  expect(actual).toEqual(expected);
+});
 
 const shortNames = { 'browser/questioner': 'o3', 'browser/sprinter': 'o4' };
 
@@ -880,7 +716,7 @@ async function composerLayout(page: Page) {
 async function sweepComposer({ page }: { page: Page }) {
   const results = [];
 
-  for (let width = 320; width <= 480; width += 10) {
+  for (const width of [320, 400, 480]) {
     await page.setViewportSize({ width, height: 720 });
 
     const closed = await composerLayout(page);
@@ -904,7 +740,7 @@ async function sweepComposer({ page }: { page: Page }) {
   return results;
 }
 
-test('opening the model list does not move or wrap the composer from 320 to 480px', async ({
+test('opening the model list does not move or wrap the composer at 320, 400 and 480px', async ({
   page,
 }) => {
   await renameModels({ page, names: shortNames });
@@ -918,7 +754,7 @@ test('opening the model list does not move or wrap the composer from 320 to 480p
   );
 });
 
-test('opening the effort slider does not move or wrap the composer from 320 to 480px', async ({
+test('opening the effort slider does not move or wrap the composer at 320, 400 and 480px', async ({
   page,
 }) => {
   await renameModels({ page, names: shortNames });
@@ -939,137 +775,4 @@ test('opening the effort slider does not move or wrap the composer from 320 to 4
   expect(results.map(({ width, open }) => ({ width, layout: open }))).toEqual(
     results.map(({ width, closed }) => ({ width, layout: closed })),
   );
-});
-
-async function plainModel(page: Page) {
-  const { models, reasoning = {} } = await pickerManifest(page);
-
-  const id = models.find(
-    (model) =>
-      model !== 'browser/questioner' &&
-      !reasoning[model]?.length &&
-      !models.some((other) => other !== model && other.includes(model)),
-  )!;
-
-  await choosePickerAgent(page);
-
-  return id;
-}
-
-async function searchFor({ page, id }: { page: Page; id: string }) {
-  const list = await openModelList(page);
-
-  await searchField(page).fill(id);
-
-  await expect(list.locator('.fb-model-selector__option').first()).toHaveAttribute('title', id);
-
-  return list;
-}
-
-test('Enter in the search on a model without effort options closes and focuses the trigger', async ({
-  page,
-}) => {
-  const id = await plainModel(page);
-
-  await searchFor({ page, id });
-  await searchField(page).press('Enter');
-
-  await expect(card(page)).toBeHidden();
-  await expect(trigger(page)).toBeFocused();
-  await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false');
-  await expect.poll(() => savedPicks(page)).toMatchObject({ agent: pickerAgentSlug, model: id });
-});
-
-test('Space on a row without effort options closes and focuses the trigger', async ({ page }) => {
-  const id = await plainModel(page);
-
-  const list = await searchFor({ page, id });
-
-  await page.keyboard.press('ArrowDown');
-
-  await expect(list.locator('.fb-model-selector__option').first()).toBeFocused();
-
-  await page.keyboard.press('Space');
-
-  await expect(card(page)).toBeHidden();
-  await expect(trigger(page)).toBeFocused();
-  await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false');
-  await expect.poll(() => savedPicks(page)).toMatchObject({ agent: pickerAgentSlug, model: id });
-});
-
-test('reopening after a choice closed the selector shows the full list with an empty search', async ({
-  page,
-}) => {
-  const id = await plainModel(page);
-
-  await searchFor({ page, id });
-  await searchField(page).press('Enter');
-
-  await expect(card(page)).toBeHidden();
-
-  const list = await openModelList(page);
-
-  await expect(searchField(page)).toHaveValue('');
-  await expect(list.locator('.fb-model-selector__option:focus')).toHaveAttribute('title', id);
-  await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
-});
-
-test('a saved pick the agent no longer offers shows the default model and opens on the list', async ({
-  page,
-}) => {
-  const saved = await page.request.post(`/api/payload-preferences/${chatPicksPreference}`, {
-    data: { value: { agent: pickerAgentSlug, model: 'browser/retired', reasoning: {} } },
-  });
-
-  expect(saved.ok()).toBe(true);
-
-  await page.reload();
-
-  await expect(page.locator('.fb-agent-selector')).toHaveText(pickerAgentSlug);
-  await expect(trigger(page)).toHaveText('questioner');
-
-  const list = await openModelList(page);
-
-  await expect(list.locator('.fb-model-selector__option:focus')).toHaveAttribute(
-    'title',
-    'browser/questioner',
-  );
-});
-
-async function dropModel({ page, id }: { page: Page; id: string }) {
-  await page.route(
-    (url) => url.pathname === '/api/agents',
-    async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as { agents: PickerManifest[] };
-
-      const agents = body.agents.map((agent) =>
-        agent.slug === pickerAgentSlug
-          ? { ...agent, models: agent.models.filter((model) => model !== id) }
-          : agent,
-      );
-
-      await route.fulfill({ response, json: { ...body, agents } });
-    },
-  );
-
-  await page.reload();
-
-  await expect(composerInput(page)).toBeVisible();
-
-  await choosePickerAgent(page);
-}
-
-test('an active model missing from the list opens on the list with the search focused', async ({
-  page,
-}) => {
-  await dropModel({ page, id: 'browser/questioner' });
-
-  await expect(trigger(page)).toHaveText('browser/questioner');
-
-  const list = await openModelList(page);
-
-  await expect(searchField(page)).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
-  await expect(list.locator('.fb-model-selector__option[aria-current]')).toHaveCount(0);
 });

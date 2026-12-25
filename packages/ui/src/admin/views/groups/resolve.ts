@@ -27,6 +27,27 @@ export type ResolvedGroup = {
   value: unknown;
 };
 
+/**
+ * What a view groups by: the query's `groupBy` whenever it has that key, so an empty one ungroups,
+ * else the configured one. A leading `-` sorts the groups in descending order.
+ */
+export function resolveGroupBy({
+  configuredGroupBy,
+  query,
+}: {
+  configuredGroupBy?: string;
+  query: Record<string, unknown>;
+}): string {
+  if (!Object.hasOwn(query, 'groupBy')) return configuredGroupBy ?? '';
+
+  return typeof query.groupBy === 'string' ? query.groupBy : '';
+}
+
+/** The field path in a `groupBy` value, without its direction; `undefined` when it names none. */
+export function groupByPath(groupBy: string): string | undefined {
+  return groupBy.replace(/^-/, '') || undefined;
+}
+
 function isGroupable(field: Field): boolean {
   if ('access' in field && field.access?.read) return false;
   if ('hidden' in field && field.hidden === true) return false;

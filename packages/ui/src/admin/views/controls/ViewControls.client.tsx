@@ -2,7 +2,6 @@
 
 import './ViewControls.css';
 
-import { getTranslation } from '@payloadcms/translations';
 import {
   AnimateHeight,
   ListControls,
@@ -10,7 +9,7 @@ import {
   useTranslation,
   useWindowInfo,
 } from '@payloadcms/ui';
-import type { ClientField } from 'payload';
+import { transformColumnsToPreferences } from 'payload/shared';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -18,7 +17,9 @@ import { filterIcon } from '../../../icons/icons/FilterIcon.js';
 import { layersIcon } from '../../../icons/icons/LayersIcon.js';
 import { transferIcon } from '../../../icons/icons/TransferIcon.js';
 import XIcon from '../../../icons/icons/XIcon.js';
-import { type Translate } from '../notify.js';
+import { fieldLabel } from '../../fields/fieldLabel.js';
+import { resolveSortField } from '../fieldPath.js';
+import { useTranslate } from '../notify.js';
 import { DisplayControl } from './DisplayControl.client.js';
 import { FilterBuilder, useFilterFields } from './FilterBuilder.client.js';
 import { countFilters } from './filterRows.js';
@@ -47,33 +48,6 @@ export type ViewControlsProps = React.ComponentProps<typeof ListControls> & {
   /** The view's own sort and grouping, which the clear buttons return to. */
   viewDefaults?: ViewDefaults;
 };
-
-function visibleColumns(columns: unknown): string[] {
-  let list: unknown = columns;
-
-  if (typeof columns === 'string') {
-    try {
-      list = JSON.parse(columns);
-    } catch {
-      list = columns.split(',');
-    }
-  }
-
-  return Array.isArray(list)
-    ? list.filter((item): item is string => typeof item === 'string' && !item.startsWith('-'))
-    : [];
-}
-
-function fieldAt(fields: ClientField[], path: string): ClientField | undefined {
-  const [head, ...rest] = path.split('.');
-  const field = fields.find((item) => 'name' in item && item.name === head);
-
-  if (!field || !rest.length) return field;
-
-  return 'fields' in field && Array.isArray(field.fields)
-    ? fieldAt(field.fields, rest.join('.'))
-    : field;
-}
 
 function usePhoneToolbar(ref: React.RefObject<HTMLDivElement | null>): boolean {
   const {
@@ -151,7 +125,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
   const [row, setRow] = useState<HTMLElement | null>(null);
   const { query, refineListData } = useListQuery();
   const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const phone = usePhoneToolbar(wrapperRef);
   const filterFields = useFilterFields(collectionConfig.slug, collectionConfig.fields);
   const filterCount = useMemo(() => {
@@ -168,13 +142,9 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
     sort: enableSort ? query?.sort : undefined,
   });
 
-  const sortField = state.sort ? fieldAt(collectionConfig.fields, state.sort) : undefined;
-  const translated =
-    sortField && 'label' in sortField && sortField.label
-      ? getTranslation(sortField.label as Parameters<typeof getTranslation>[0], i18n)
-      : undefined;
-
-  const sortLabel = typeof translated === 'string' ? translated : state.sort;
+  const sortLabel =
+    state.sort &&
+    fieldLabel(resolveSortField(collectionConfig.fields, state.sort), state.sort, i18n);
 
   const clear = {
     filters: () => void refineListData({ page: 1, where: {} }),
@@ -195,18 +165,23 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
     if (!wrapper || phone) return;
 
     const decorate = () => {
-      const tools: Array<[string, string, boolean, string | undefined]> = [
-        [
-          '#toggle-list-filters',
-          icons.filters,
-          state.filters > 0,
-          state.filters ? String(state.filters) : undefined,
-        ],
-        ['#toggle-group-by', icons.group, Boolean(state.group), undefined],
-        ['#toggle-list-sort', icons.sort, Boolean(state.sort), sortLabel],
+      const tools = [
+        {
+          active: state.filters > 0,
+          icon: icons.filters,
+          selector: '#toggle-list-filters',
+          value: state.filters ? String(state.filters) : undefined,
+        },
+        { active: Boolean(state.group), icon: icons.group, selector: '#toggle-group-by' },
+        {
+          active: Boolean(state.sort),
+          icon: icons.sort,
+          selector: '#toggle-list-sort',
+          value: sortLabel,
+        },
       ];
 
-      for (const [selector, icon, active, value] of tools) {
+      for (const { active, icon, selector, value } of tools) {
         const button = wrapper.querySelector<HTMLElement>(selector);
         const label = button?.querySelector<HTMLElement>('.btn__label');
         if (!button || !label) continue;
@@ -216,10 +191,9 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
         button.title = label.textContent?.trim() ?? '';
         if (active) button.dataset.active = '';
         else delete button.dataset.active;
-        const key = selector === '#toggle-list-filters' ? 'count' : 'value';
 
-        if (value) label.dataset[key] = value;
-        else delete label.dataset[key];
+        if (value) label.dataset.value = value;
+        else delete label.dataset.value;
       }
     };
 
@@ -247,6 +221,10 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
   const phoneExtras =
     (props.hasDeletePermission && collectionConfig.trash && props.viewType === 'trash') ||
     (collectionConfig.enableQueryPresets && !props.disableQueryPresets);
+
+  const visibleColumns = transformColumnsToPreferences(query?.columns)
+    ?.filter(({ active }) => active)
+    .map(({ accessor }) => accessor);
 
   return (
     <div className={baseClass} data-phone={phone ? '' : undefined} ref={wrapperRef}>
@@ -337,7 +315,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
         <div className={`${baseClass}__where`} id="list-controls-where">
           <FilterBuilder
             collectionSlug={collectionConfig.slug}
-            columns={visibleColumns(query?.columns)}
+            columns={visibleColumns}
             fields={collectionConfig.fields}
           />
         </div>

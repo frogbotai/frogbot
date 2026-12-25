@@ -1,6 +1,6 @@
 import type { SanitizedDocumentPermissions } from 'payload';
 
-/** Uses the same field-level update permission in Drive and in the document's Share field. */
+/** Whether the person may update `field`, from the document's and the field's access. */
 export function mayUpdate(
   permissions: SanitizedDocumentPermissions | undefined,
   field: 'content' | 'viewers',

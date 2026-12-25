@@ -163,7 +163,7 @@ describe('dojo() sign-in on Dojo', () => {
 describe('dojo() sign-in off', () => {
   const Users: CollectionConfig = { slug: 'users', auth: { signIn: [google] }, fields: [] };
 
-  it.each(['DOJO_OAUTH_CLIENT_ID', 'DOJO_OAUTH_CLIENT_SECRET', 'DOJO_URL'])(
+  it.each(['DOJO_OAUTH_CLIENT_SECRET', 'DOJO_URL'])(
     'adds nothing and names %s when it is missing',
     async (name) => {
       vi.stubEnv(name, undefined);

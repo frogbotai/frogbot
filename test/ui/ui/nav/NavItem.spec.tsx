@@ -18,12 +18,6 @@ describe('NavItem', () => {
     expect(screen.getByTestId('icon')).not.toBeNull();
   });
 
-  it('marks an active item', () => {
-    render(<NavItem active icon={Icon} label="Agents" path="/admin/collections/agents" />);
-
-    expect(screen.getByRole('link', { name: 'Agents' }).getAttribute('aria-current')).toBe('page');
-  });
-
   it('marks itself active on its page and pages under it, unless told otherwise', () => {
     const { rerender } = render(
       <NavAdapterProvider pathname="/admin/collections/agents">

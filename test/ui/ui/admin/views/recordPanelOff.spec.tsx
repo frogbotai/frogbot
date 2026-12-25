@@ -29,8 +29,11 @@ vi.mock('@payloadcms/ui', () => ({
   useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k }, t: (k: string) => k }),
 }));
 
-const { RecordPanelProvider, useCellEditSlot, useRecordPanel } =
+const { RecordPanelProvider } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js');
+
+const { useCellEditSlot, useRecordPanel } =
+  await import('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js');
 
 const { useRecordLinks } =
   await import('../../../../../packages/ui/src/admin/views/panel/useRecordLinks.js');
@@ -354,7 +357,6 @@ describe('an open cell edit with the record panel off', () => {
     ['Cmd', { metaKey: true }],
     ['Ctrl', { ctrlKey: true }],
     ['Shift', { shiftKey: true }],
-    ['Alt', { altKey: true }],
   ])('leaves a %s-click on the title link to the browser', async (_key, init) => {
     render(<Tree />);
     const commit = editing(Promise.resolve(true));

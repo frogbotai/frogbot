@@ -19,6 +19,7 @@ const listQuery = vi.hoisted((): { query: Record<string, unknown> } => ({ query:
 
 vi.mock('@payloadcms/ui', () => ({
   useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(),
   PopupList: {
     Button: ({ children, onClick }: { children: ReactNode; onClick: () => void }) => (
       <button onClick={onClick} type="button">
@@ -243,18 +244,6 @@ describe('AIBulkDialog choices', () => {
         )
         .map((label: HTMLElement | null) => label?.textContent),
     ).toEqual(['All in view', 'Only values written by AI', 'Only failed', 'Only never generated']);
-  });
-
-  it('describes the first choice as replacing hand-edited values', () => {
-    renderItem();
-
-    openDialog();
-
-    const all = screen.getByRole('radio', { name: 'All in view' });
-
-    expect(document.getElementById(String(all.getAttribute('aria-describedby')))?.textContent).toBe(
-      'Also replaces values edited by hand.',
-    );
   });
 
   it('resets to "Only never generated" when reopened', () => {

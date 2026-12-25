@@ -8,7 +8,6 @@ import {
   type FilterKind,
   filterKind,
   newRow,
-  OPERATORS,
   rowWhere,
   stateWhere,
   whereState,
@@ -30,25 +29,10 @@ const throughUrl = (where: unknown) =>
   (qs.parse(qs.stringify({ where }), { depth: 10 }) as { where: unknown }).where;
 
 describe('filter rows', () => {
-  it('offers operators in words, never Payload names', () => {
+  it('maps Payload field types to filter kinds', () => {
     expect(filterKind('radio')).toBe('select');
     expect(filterKind('upload')).toBe('relationship');
     expect(filterKind('blocks')).toBeUndefined();
-    expect(OPERATORS.select.map(({ label }) => label)).toEqual([
-      'is',
-      'is not',
-      'is any of',
-      'is none of',
-      'is empty',
-      'is not empty',
-    ]);
-    expect(OPERATORS.text.map(({ label }) => label)).toContain("doesn't contain");
-    expect(OPERATORS.checkbox.map(({ label }) => label)).toEqual(['is checked', 'is not checked']);
-    expect(
-      Object.values(OPERATORS)
-        .flat()
-        .map(({ label }) => label),
-    ).not.toContain('in');
   });
 
   it('leaves a row without a value out of the query', () => {

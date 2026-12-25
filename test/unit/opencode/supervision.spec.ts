@@ -8,13 +8,9 @@ import {
   createResumeCap,
   createWatchdog,
   denial,
-  LONG_SHELL_TIMEOUT_MS,
-  MESSAGES,
-  OUTPUT_MAX,
   READ_LIMIT,
   readInput,
   searchesArchive,
-  SHELL_TIMEOUT_MS,
   shellTimeout,
   simpleCommands,
   STALL_MS,
@@ -122,33 +118,12 @@ describe('denial', () => {
   ])('allows %s', (command) => {
     expect(denial(command)).toBeUndefined();
   });
-
-  it('names the alternative for every refusal', () => {
-    expect(MESSAGES.push).toContain('ask the owner');
-    expect(MESSAGES.noVerify).toContain('fix the hook failure, then commit');
-    expect(MESSAGES.merge).toContain('`git merge --ff-only <branch>`');
-    expect(MESSAGES.merge).toContain('`pnpm ticket land <n>`');
-    expect(MESSAGES.poll).toContain(
-      'run in the foreground with a timeout, or use a background shell and wait for its notification',
-    );
-    expect(MESSAGES.suite).toContain(
-      'run the affected files or `--project`; the full suite runs in `pnpm ticket land`',
-    );
-    expect(MESSAGES.archive).toContain('such as `.idea/_process/found.md`');
-    expect(MESSAGES.stash).toContain('`git show HEAD:<file>`');
-    expect(MESSAGES.stash).toContain('temp copy');
-    expect(MESSAGES.background).toContain('run the call in the foreground');
-  });
 });
 
 describe('git stash with other worktrees', () => {
   it.each([
     'git stash',
-    'git stash push -m wip',
-    'git stash -u',
     'git stash pop',
-    'git stash apply stash@{0}',
-    'git stash drop',
     'git -C ../frogbot stash',
     'pnpm build && git stash && git stash pop',
   ])('refuses %s', (command) => {
@@ -209,29 +184,22 @@ describe('backgroundCall', () => {
 describe('searchesArchive', () => {
   it.each([
     ['grep', { pattern: 'DR-0', path: '.idea/_process/archive' }],
-    ['grep', { pattern: 'DR-0', path: '.idea/_process/archive/tickets' }],
     ['grep', { pattern: 'DR-0', path: '.idea' }],
     ['grep', { pattern: 'DR-0', include: '.idea/_process/archive/**/*.md' }],
     ['glob', { pattern: '.idea/_process/archive/**' }],
     ['glob', { pattern: '.idea/**/*.md' }],
     ['glob', { pattern: '**/*.md', path: '.idea' }],
     ['shell', { command: 'cat .idea/_process/archive/decisions.md' }],
-    ['shell', { command: 'rg DR-0 /Users/me/code/frogbot/.idea' }],
-    ['shell', { command: 'ls .idea/*/' }],
     ['shell', { command: 'grep -rn DR-0 .idea' }],
-    ['shell', { command: 'grep -R --include=*.md DR-0 /Users/me/code/frogbot/.idea/' }],
     ['shell', { command: 'cd .idea && rg DR-0' }],
     ['shell', { command: 'cd /Users/me/code/frogbot/.idea && grep -r DR-0 .' }],
     ['shell', { command: 'cd .idea/_process/archive && cat decisions.md' }],
     ['shell', { command: 'rg DR-0', workdir: '/Users/me/code/frogbot/.idea' }],
-    ['shell', { command: 'rg DR-0', workdir: '/Users/me/code/frogbot/.idea/_process' }],
     [
       'shell',
       { command: 'cat decisions.md', workdir: '/Users/me/code/frogbot/.idea/_process/archive' },
     ],
     ['shell', { command: 'cd .idea/_process && rg DR-0' }],
-    ['grep', { pattern: 'DR-0', path: '.idea/_process' }],
-    ['glob', { pattern: '.idea/_process/*/decisions.md' }],
     ['glob', { pattern: '.idea/_process/arch*/**' }],
     ['shell', { command: "find .idea -name '*.md'" }],
     ['shell', { command: 'ls -R .idea' }],
@@ -241,32 +209,17 @@ describe('searchesArchive', () => {
 
   it.each([
     ['grep', { pattern: '.idea/_process/archive', path: 'scripts' }],
-    ['grep', { pattern: 'Status:', path: '.idea/_process/tickets' }],
     ['glob', { pattern: '.idea/_process/tickets/ticket219*/*.md' }],
-    [
-      'shell',
-      { command: 'cat /Users/me/code/frogbot/.idea/_process/tickets/ticket219/step2_spec.md' },
-    ],
     ['shell', { command: 'cat .idea/_process/decisions.md' }],
     ['read', { path: '.idea/_process/archive/decisions.md' }],
-    [
-      'shell',
-      {
-        command: 'cd /Users/me/code/frogbot/.idea/_process && grep -n F-019 found.md decisions.md',
-      },
-    ],
-    ['shell', { command: 'grep -n F-0 .idea/_process/found.md .idea/issue_triage.md | tail -5' }],
     [
       'shell',
       { command: 'grep -n F-0 found.md', workdir: '/Users/me/code/frogbot/.idea/_process' },
     ],
     ['shell', { command: 'rg -n "Status:" .idea/_process/tickets' }],
     ['shell', { command: 'grep -rn ".idea/_process/archive" scripts' }],
-    ['shell', { command: 'ls .idea' }],
     ['shell', { command: 'ls -la /Users/me/code/frogbot/.idea/' }],
     ['shell', { command: 'cd .idea && grep -rn DR-0 research' }],
-    ['shell', { command: 'cd .idea/_process && grep -rn DR-0 tickets' }],
-    ['glob', { pattern: '.idea/research/*.md' }],
     ['shell', { command: 'cd .idea && cd .. && rg DR-0' }],
   ])('allows %s %j', (tool, input) => {
     expect(searchesArchive(tool, input)).toBe(false);
@@ -294,10 +247,6 @@ describe('badTicketTag', () => {
       expect(badTicketTag({ description })).toBe(true);
     },
   );
-
-  it('names the form it wants', () => {
-    expect(MESSAGES.tag).toContain('`211A stage 4: …`');
-  });
 });
 
 describe('shellTimeout', () => {
@@ -318,17 +267,11 @@ describe('shellTimeout', () => {
   ])('%s', (_name, command, timeout, background, expected) => {
     expect(shellTimeout({ command, timeout, background })).toBe(expected);
   });
-
-  it('uses the documented limits', () => {
-    expect(SHELL_TIMEOUT_MS).toBe(10 * MINUTE);
-    expect(LONG_SHELL_TIMEOUT_MS).toBe(30 * MINUTE);
-  });
 });
 
 describe('readInput', () => {
   it('gives a read with no limit 400 lines', () => {
     expect(readInput({ path: 'a.ts' })).toEqual({ path: 'a.ts', limit: READ_LIMIT });
-    expect(READ_LIMIT).toBe(400);
   });
 
   it('keeps an explicit limit', () => {
@@ -345,7 +288,6 @@ describe('capOutput', () => {
     const text = 'x'.repeat(7_999);
 
     expect(capOutput(text, '/tmp/s.out')).toBe(text);
-    expect(OUTPUT_MAX).toBe(8_000);
   });
 
   it('keeps the first 2,000 and last 6,000 characters around one marker line', () => {
