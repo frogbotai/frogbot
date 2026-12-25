@@ -1,48 +1,33 @@
 import { listAgents } from '../agents/service.js';
 import { enforceAIAccess } from '../ai/access.js';
 import { resolveModel } from '../ai/resolve.js';
+import type { AIMethod, ModelId } from '../ai/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { savedChatDetail } from './detail.js';
 import type { ManifestResponse } from './types.js';
 
-async function transcriptionCapability({
+async function allowedModel({
   req,
+  method,
+  model,
 }: {
   req: FrogBotRequest;
-}): Promise<ManifestResponse['ai']['transcribe']> {
-  const ai = req.frogbot.config.ai;
+  method: AIMethod;
+  model?: ModelId;
+}): Promise<string | undefined> {
+  const { ai } = req.frogbot.config;
 
-  if (!ai?.transcriptionModel || !req.user) return false;
+  if (!ai || !model || !req.user) return undefined;
 
-  const model = resolveModel(ai.transcriptionModel, ai);
-
-  try {
-    await enforceAIAccess({ req, method: 'transcribe', model, config: ai });
-  } catch {
-    return false;
-  }
-
-  return { model };
-}
-
-async function speechCapability({
-  req,
-}: {
-  req: FrogBotRequest;
-}): Promise<ManifestResponse['ai']['speak']> {
-  const ai = req.frogbot.config.ai;
-
-  if (!ai?.speechModel || !req.user) return false;
-
-  const model = resolveModel(ai.speechModel, ai);
+  const resolved = resolveModel(model, ai);
 
   try {
-    await enforceAIAccess({ req, method: 'generateSpeech', model, config: ai });
+    await enforceAIAccess({ req, method, model: resolved, config: ai });
   } catch {
-    return false;
+    return undefined;
   }
 
-  return { model, ...(ai.speechVoice && { voice: ai.speechVoice }) };
+  return resolved;
 }
 
 export function buildManifestEndpoint() {
@@ -50,15 +35,22 @@ export function buildManifestEndpoint() {
     path: '/frogbot',
     method: 'get' as const,
     handler: async (req: FrogBotRequest) => {
-      const [agents, transcribe, speak, detail] = await Promise.all([
+      const { ai } = req.frogbot.config;
+
+      const [agents, dictation, speech, detail] = await Promise.all([
         listAgents({ req }),
-        transcriptionCapability({ req }),
-        speechCapability({ req }),
+        allowedModel({ req, method: 'transcribe', model: ai?.transcriptionModel }),
+        allowedModel({ req, method: 'generateSpeech', model: ai?.speechModel }),
         savedChatDetail({ req }),
       ]);
 
       const body: ManifestResponse = {
-        ai: { transcribe, speak },
+        ai: {
+          transcribe: dictation ? { model: dictation } : false,
+          speak: speech
+            ? { model: speech, ...(ai?.speechVoice && { voice: ai.speechVoice }) }
+            : false,
+        },
         chat: req.frogbot.config.chat,
         files: req.frogbot.config.files,
         agents,

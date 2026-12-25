@@ -3,6 +3,7 @@ import type { Where } from 'payload';
 import { hasAgentAccess } from '../../agents/service.js';
 import type { ToolCtx } from '../../tools/types.js';
 import type { CollectionSlug } from '../../types/generated.js';
+import { PERSON_CHATS } from '../collections/chats.js';
 
 export type ID = number | string;
 
@@ -36,12 +37,6 @@ export function slugs(ctx: ToolCtx): { chats: CollectionSlug; messages: Collecti
 /** Which chats the tools read: all of the person's chats, or only those with the agent running. */
 export type ChatSearchScope = 'all' | 'agent';
 
-function personChats(ctx: ToolCtx): Where[] {
-  const fields = ctx.req.frogbot.collections[slugs(ctx).chats]?.config.flattenedFields;
-
-  return fields?.some(({ name }) => name === 'kind') ? [{ kind: { not_equals: 'consult' } }] : [];
-}
-
 /**
  * The person's chats the tools may read, leaving out consult chats: with `'agent'` only the running
  * agent's, otherwise every chat with no agent or with an agent the person can still use.
@@ -49,7 +44,7 @@ function personChats(ctx: ToolCtx): Where[] {
 export async function ownChats(ctx: ToolCtx, user: ID, chats: ChatSearchScope): Promise<Where[]> {
   const mine: Where = { user: { equals: user } };
 
-  if (chats === 'agent') return [mine, { agent: { equals: ctx.agent.slug } }, ...personChats(ctx)];
+  if (chats === 'agent') return [mine, { agent: { equals: ctx.agent.slug } }, PERSON_CHATS];
 
   const usable: string[] = [];
 
@@ -60,7 +55,7 @@ export async function ownChats(ctx: ToolCtx, user: ID, chats: ChatSearchScope): 
   return [
     mine,
     { or: [{ agent: { exists: false } }, ...(usable.length ? [{ agent: { in: usable } }] : [])] },
-    ...personChats(ctx),
+    PERSON_CHATS,
   ];
 }
 

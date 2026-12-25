@@ -20,6 +20,7 @@ import {
 import { type OfficeKind, officeKind, officeText } from '../../uploads/office/officeText.js';
 import { OfficeFileError } from '../../uploads/office/zipGuard.js';
 import { formatPointer } from '../../uploads/pointer.js';
+import { fileReadError } from '../../uploads/readPointer.js';
 import {
   type StoredCollection,
   storedCollection,
@@ -291,13 +292,7 @@ async function findAsset({
       showHiddenFields: true,
     });
   } catch (error) {
-    const denied = getStatus(error) === 403;
-
-    return {
-      error: denied
-        ? frogbotError('chat.file-forbidden', `Access denied for file '${part.id}'.`)
-        : frogbotError('chat.file-not-found', `File '${part.id}' not found.`),
-    };
+    return { error: fileReadError(error, String(part.id)) };
   }
 
   const { filename, mimeType } = doc;
@@ -460,13 +455,4 @@ function isFileReference(part: unknown): part is FileReferencePart {
     'id' in part &&
     (typeof part.id === 'string' || typeof part.id === 'number')
   );
-}
-
-function getStatus(error: unknown): number {
-  if (!error || typeof error !== 'object') return 404;
-
-  const status =
-    'status' in error ? error.status : 'statusCode' in error ? error.statusCode : undefined;
-
-  return status === 403 ? 403 : 404;
 }

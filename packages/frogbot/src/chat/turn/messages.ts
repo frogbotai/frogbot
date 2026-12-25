@@ -174,11 +174,11 @@ export async function loadChatHistory({
 }: {
   req: FrogBotRequest;
   chatId: DocID;
-  tools: unknown;
+  tools: ToolSet;
 }): Promise<UIMessage[]> {
   const history = await findSentMessages({ req, chatId, overrideAccess: true });
 
-  return validateChatMessages(messagesToUIMessages(history.map(withUsage)), toolSet(tools));
+  return validateChatMessages(messagesToUIMessages(history.map(withUsage)), tools);
 }
 
 function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage {
@@ -190,17 +190,6 @@ function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage
       : {};
 
   return { ...message, metadata: { ...metadata, usage: { model: usage.model } } };
-}
-
-function isToolSet(tools: object): tools is ToolSet {
-  return Object.values(tools).every((tool) => typeof tool === 'object' && tool !== null);
-}
-
-function toolSet(tools: unknown): ToolSet | undefined {
-  if (tools === undefined || tools === null) return undefined;
-  if (typeof tools === 'object' && isToolSet(tools)) return tools;
-
-  throw new TypeError('[frogbot] Chat tools must be an object of AI SDK tools.');
 }
 
 export async function persistTurnMessage({

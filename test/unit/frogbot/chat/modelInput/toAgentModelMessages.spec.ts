@@ -684,7 +684,7 @@ describe('toAgentModelMessages', () => {
 
     const messages = await load(req, [user(reference('a'))]);
 
-    expect(fetch).toHaveBeenCalledWith('https://bucket.example/cloud.pdf');
+    expect(fetch.mock.calls[0]?.[0]).toBe('https://bucket.example/cloud.pdf');
     expect(contentOf(messages)).toMatchObject([{ type: 'file', filename: 'cloud.pdf' }]);
   });
 
