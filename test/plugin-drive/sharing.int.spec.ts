@@ -317,6 +317,21 @@ describe('Drive sharing', () => {
     expect(String((await stored())._h_folders)).toBe(String(team.id));
   });
 
+  it('answers a move of a folder into itself the same whether or not the folder exists', async () => {
+    const hidden = await folder(booted, sam, 'Hidden');
+
+    for (const id of [hidden.id, 99999]) {
+      const moved = await booted.restClient.post<{ code?: string }>(
+        '/api/drive/move',
+        { items: [{ kind: 'folder', id }], to: id },
+        { headers: ana.headers },
+      );
+
+      expect(moved.status).toBe(400);
+      expect(moved.body.code).toBe('drive.cycle');
+    }
+  });
+
   it('refuses moving a folder into itself or a folder inside it', async () => {
     const top = await folder(booted, ana, 'Top');
     const child = await folder(booted, ana, 'Child', top.id);

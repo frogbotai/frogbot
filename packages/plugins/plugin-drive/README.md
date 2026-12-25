@@ -13,13 +13,19 @@ import { buildConfig } from 'frogbot';
 export default buildConfig({
   collections: [
     { slug: 'users', auth: true, fields: [] },
-    { slug: 'files', file: true, upload: true, fields: [] },
+    {
+      slug: 'files',
+      file: true,
+      upload: true,
+      fields: [],
+      search: { content: { lexical: { fields: ['text'] } } },
+    },
   ],
   plugins: [drivePlugin()],
   tools: [...driveTools],
 });
 ```
 
-Drive uses the collections marked `file: true` and `folders: true`, and adds them when the app has none.
+Drive uses the collections marked `file: true` and `folders: true`, and adds them when the app has none. The `search` line is what finds words inside files; without it, Drive searches names. List `driveTools` in one agent's `tools` instead to give them to that agent only.
 
 See the [Drive documentation](https://docs.frogbot.ai/plugins/drive).

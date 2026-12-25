@@ -82,7 +82,7 @@ export function moveEndpoint(runtime: DriveRuntime): Endpoint {
       const to = folderTarget(body.to, 'to');
 
       const above = to === null ? [] : await ancestors(runtime, req, to);
-      const into = new Set(above.map(({ id }) => String(id)));
+      const into = new Set([String(to), ...above.map(({ id }) => String(id))]);
 
       if (moving.some(({ kind, id }) => kind === 'folder' && into.has(String(id)))) {
         throw driveError('drive.cycle');
