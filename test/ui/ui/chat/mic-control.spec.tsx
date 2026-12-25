@@ -463,7 +463,7 @@ describe('MicControl', () => {
 
       render(
         <ChatProvider adapter={{ ...value.adapter, dictate }}>
-          <Composer onSubmit={vi.fn()} submitContent="Send" stopContent="Stop" />
+          <Composer onSubmit={vi.fn()} />
         </ChatProvider>,
       );
 
