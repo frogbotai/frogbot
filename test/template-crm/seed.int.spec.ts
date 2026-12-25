@@ -212,13 +212,14 @@ describe('crm template seed', () => {
     expect((await counts()).companies).toBe(0);
   });
 
-  it('answers 404 in production and changes nothing', async () => {
+  it('loads in production too, and refuses a second load there', async () => {
     const { headers } = await signUp();
 
     vi.stubEnv('NODE_ENV', 'production');
 
-    expect((await post(headers)).status).toBe(404);
-    expect((await counts()).companies).toBe(0);
+    expect((await post(headers)).body).toEqual({ success: true });
+    expect((await counts()).companies).toBe(8);
+    expect((await post(headers)).status).toBe(409);
   });
 
   function failOn(collection: string) {
