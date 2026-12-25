@@ -137,15 +137,18 @@ export async function spendUse<T>(
   const key = `plugin-forms:link:${link.id}`;
   const stamp = new Date().toISOString();
 
-  const before = await withLock(req.frogbot, key, async () => {
-    const current = (await req.frogbot.findByID({
+  const readLink = () =>
+    req.frogbot.findByID({
       collection: FORM_LINKS_SLUG,
       id: link.id,
       depth: 0,
       disableErrors: true,
       overrideAccess: true,
       req,
-    })) as FormLinkDocument | null;
+    }) as Promise<FormLinkDocument | null>;
+
+  const before = await withLock(req.frogbot, key, async () => {
+    const current = await readLink();
 
     if (!current || !linkWorks(current, form)) return null;
 
@@ -163,14 +166,7 @@ export async function spendUse<T>(
     return { result: await save() };
   } catch (error) {
     await withLock(req.frogbot, key, async () => {
-      const current = (await req.frogbot.findByID({
-        collection: FORM_LINKS_SLUG,
-        id: link.id,
-        depth: 0,
-        disableErrors: true,
-        overrideAccess: true,
-        req,
-      })) as FormLinkDocument | null;
+      const current = await readLink();
 
       if (!current) return;
 
