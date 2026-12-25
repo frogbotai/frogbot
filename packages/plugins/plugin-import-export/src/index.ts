@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { importExportPlugin as payloadImportExportPlugin } from '@payloadcms/plugin-import-export';
 import type {
   ExportAfterHook,
@@ -378,7 +376,7 @@ function queueWithRequest({
         message: [
           `[plugin-import-export] Expected ${count} afterChange hooks on the ${kind} collection '${collection.slug}', found ${afterChange.length}.`,
           `Your ${option} runs after this check, so it isn't the cause: add your own hooks to the collection it returns.`,
-          `The engine this plugin wraps, @payloadcms/plugin-import-export, is installed at a different version than it supports (${supportedPayloadVersion()}): remove any override of it and reinstall @frogbotai/plugin-import-export.`,
+          `The engine this plugin wraps, @payloadcms/plugin-import-export, is installed at a different version than it supports: remove any override of it and reinstall @frogbotai/plugin-import-export.`,
         ].join(' '),
       });
     }
@@ -460,25 +458,4 @@ function replace<T extends object, K extends keyof T>(target: T, key: K, value: 
       return typeof found === 'function' ? found.bind(object) : found;
     },
   });
-}
-
-function supportedPayloadVersion(): string {
-  const payloadPlugin = '@payloadcms/plugin-import-export';
-
-  try {
-    const own = readPackage(new URL('../package.json', import.meta.url));
-    const pinned = own.dependencies?.[payloadPlugin];
-
-    if (pinned && /^\d/.test(pinned)) return pinned;
-
-    return (
-      readPackage(new URL('../package.json', import.meta.resolve(payloadPlugin))).version ?? ''
-    );
-  } catch {
-    return 'see its package.json';
-  }
-}
-
-function readPackage(url: URL): { version?: string; dependencies?: Record<string, string> } {
-  return JSON.parse(readFileSync(url, 'utf8')) as ReturnType<typeof readPackage>;
 }
