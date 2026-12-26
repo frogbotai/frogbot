@@ -1,5 +1,4 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { setTimeout } from 'node:timers/promises';
 
 import {
   type CollectionAfterOperationHook,
@@ -11,12 +10,10 @@ import {
   type User,
 } from 'payload';
 
-import { frogbotError } from '../errors/catalog.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
-import { runKVLock } from '../kv/lock.js';
-import type { KV, KVLockCallback } from '../kv/types.js';
+import type { KV } from '../kv/types.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { holdSessionLocks, type SessionLease, userLockKey } from './sessionLock.js';
 
 type SessionCleanup = (signal: AbortSignal) => Promise<void>;
 
@@ -25,6 +22,7 @@ type SessionOperation = {
   marker: symbol;
   collectionSlug: string;
   kv: KV;
+  lease: SessionLease;
   signal: AbortSignal;
   cleanups: Set<SessionCleanup>;
   parent?: SessionOperation;
@@ -152,87 +150,6 @@ export function hasSessionTransaction({
   );
 }
 
-async function withSessionLock<T>({
-  kv,
-  key,
-  fn,
-}: {
-  kv: KV;
-  key: string;
-  fn: KVLockCallback<T>;
-}): Promise<T> {
-  const deadline = Date.now() + 30_000;
-
-  for (;;) {
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) throw frogbotError('kv.lock-held');
-    const wait = new AbortController();
-    let occupied: unknown;
-    try {
-      occupied = await Promise.race([
-        kv.get(key),
-        setTimeout(remaining, undefined, { signal: wait.signal, ref: false }).then(() => {
-          throw frogbotError('kv.lock-held');
-        }),
-      ]);
-    } finally {
-      wait.abort();
-    }
-
-    if (occupied) {
-      await setTimeout(50);
-      continue;
-    }
-
-    let pending: Promise<T> | undefined;
-    let releasing: Promise<boolean> | undefined;
-    try {
-      return await runKVLock({
-        key,
-        ttl: 30_000,
-        kv: {
-          acquireLock: (key, ttl) => kv.acquireLock(key, ttl),
-          extendLock: (lock, ttl) => kv.extendLock(lock, ttl),
-          releaseLock: (lock) => {
-            releasing = (async () => {
-              await pending?.catch(() => undefined);
-
-              return kv.releaseLock(lock);
-            })();
-
-            return releasing;
-          },
-        },
-        fn: (args) => {
-          pending = Promise.resolve().then(() => fn(args));
-
-          return pending;
-        },
-      });
-    } catch (error) {
-      const errors = new Set([error]);
-
-      await pending?.catch((failure: unknown) => {
-        errors.add(failure);
-      });
-
-      await releasing?.catch((failure: unknown) => {
-        errors.add(failure);
-      });
-
-      if (errors.size > 1) {
-        throw new AggregateError(errors, 'Session operation failed.');
-      }
-
-      if (pending || !isFrogBotError(error, 'kv.lock-held') || Date.now() >= deadline) {
-        throw error;
-      }
-
-      await setTimeout(50);
-    }
-  }
-}
-
 async function rollbackSessionTransaction(req: PayloadRequest): Promise<void> {
   const transactionID = await req.transactionID;
   if (transactionID) await req.payload.db.rollbackTransaction(transactionID);
@@ -333,10 +250,12 @@ export async function revokeIssuedSession({
 export async function withSessionOperation<T>({
   req,
   collectionSlug,
+  keys,
   fn,
 }: {
   req: FrogBotRequest;
   collectionSlug: string;
+  keys: string[];
   fn: (operation: Pick<SessionOperation, 'signal' | 'cleanups'>) => Promise<T>;
 }): Promise<T> {
   const kv = req.frogbot.kv;
@@ -352,7 +271,7 @@ export async function withSessionOperation<T>({
   }
 
   const cleanups = new Set<SessionCleanup>();
-  const lock = { kv, key: `auth:session:${JSON.stringify([collectionSlug])}` };
+  let held: Iterable<string> = keys;
   const previousUser = req.user;
   const cleanup = async (signal: AbortSignal) => {
     for (const task of cleanups) {
@@ -361,12 +280,16 @@ export async function withSessionOperation<T>({
     }
   };
 
-  const run = async ({ signal }: { signal: AbortSignal }) => {
+  const run = async (lease: SessionLease) => {
+    const { signal } = lease;
+    if (!inherited) held = lease.keys;
+
     const operation = {
       active: true,
       marker: Symbol(),
       collectionSlug,
       kv,
+      lease,
       signal,
       cleanups,
       parent,
@@ -403,13 +326,19 @@ export async function withSessionOperation<T>({
   };
 
   try {
-    return await (inherited ? run(inherited) : withSessionLock({ ...lock, fn: run }));
+    if (!inherited) return await holdSessionLocks({ kv, keys, fn: run });
+
+    if (!(await toPayloadRequest(req).transactionID)) {
+      for (const key of keys) await inherited.lease.acquire(key);
+    }
+
+    return await run(inherited.lease);
   } catch (error) {
     req.user = previousUser;
 
     if (!inherited && cleanups.size) {
       try {
-        await withSessionLock({ ...lock, fn: ({ signal }) => cleanup(signal) });
+        await holdSessionLocks({ kv, keys: held, fn: ({ signal }) => cleanup(signal) });
       } catch (cleanupError) {
         throw new AggregateError([error, cleanupError], 'Session operation cleanup failed.');
       }
@@ -421,6 +350,19 @@ export async function withSessionOperation<T>({
       for (const task of cleanups) inherited.cleanups.add(task);
     }
   }
+}
+
+export function currentSessionLease(
+  req: PayloadRequest,
+  collectionSlug: string,
+): SessionLease | undefined {
+  const operation = operations.getStore();
+
+  return operation?.active &&
+    operation.collectionSlug === collectionSlug &&
+    req.context[contextKey] === operation.marker
+    ? operation.lease
+    : undefined;
 }
 
 export const checkSessionLease: CollectionAfterOperationHook = ({ req, result }) => {
@@ -436,16 +378,23 @@ export async function withAuthOperation<T>({
   req,
   collectionSlug,
   operation: kind,
+  userId,
   fn,
 }: {
   req: FrogBotRequest;
   collectionSlug: string;
   operation: 'login' | 'logout' | 'refresh' | 'resetPassword';
+  /** The user whose sessions change. A login finds its own, with `lockLoginUser`. */
+  userId?: string | number;
   fn: () => Promise<T>;
 }): Promise<T> {
   return withSessionOperation({
     req,
     collectionSlug,
+    keys:
+      userId === undefined
+        ? []
+        : [userLockKey({ req: toPayloadRequest(req), collectionSlug, userId })],
     fn: async ({ signal }) => {
       const payloadReq = toPayloadRequest(req);
       const operation = operations.getStore()!;

@@ -265,6 +265,7 @@ async function create(
 ) {
   const { slug } = collection;
   const { withSessionOperation } = await import('../auth/operation.js');
+  const { collectionLockKey } = await import('../auth/sessionLock.js');
 
   return withApp(config, async (instance) => {
     const req = await instance.createRequest();
@@ -272,6 +273,7 @@ async function create(
     return withSessionOperation({
       req,
       collectionSlug: slug,
+      keys: [collectionLockKey(slug)],
       fn: async () => {
         const { docs } = await instance.db.find({
           collection: slug,

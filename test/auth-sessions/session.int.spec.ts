@@ -70,8 +70,13 @@ describe(`session issuance [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () =>
 
     const find = payload.db.findOne.bind(payload.db);
 
-    vi.spyOn(payload.db, 'findOne').mockImplementationOnce(async (args) => {
+    let paused = false;
+
+    vi.spyOn(payload.db, 'findOne').mockImplementation(async (args) => {
       const user = await find(args);
+      const findsWhomToLock = Object.keys(args.select ?? {}).join() === 'id';
+      if (paused || findsWhomToLock) return user;
+      paused = true;
       notify();
       await resumed;
 

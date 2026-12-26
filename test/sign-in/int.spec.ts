@@ -858,7 +858,6 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
 
     let blocked = false;
     let contending = false;
-    let overlappingReads = 0;
     const create = frogbot.create.bind(frogbot);
     const createSpy = vi.spyOn(frogbot, 'create').mockImplementation(async (args) => {
       if (args.collection === 'users' && args.data.email === email) {
@@ -870,17 +869,7 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
       return create(args);
     });
 
-    const find = frogbot.db.find.bind(frogbot.db);
     const get = frogbot.kv.get.bind(frogbot.kv);
-    const findSpy = vi.spyOn(frogbot.db, 'find').mockImplementation((args) => {
-      if (blocked && args.collection === 'users') {
-        overlappingReads++;
-        contending = true;
-      }
-
-      return find(args);
-    });
-
     const getSpy = vi.spyOn(frogbot.kv, 'get').mockImplementation((key) => {
       if (blocked && key === `auth:session:${JSON.stringify(['users'])}`) contending = true;
 
@@ -893,7 +882,6 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
       releaseCreate();
       await Promise.allSettled(pending);
       createSpy.mockRestore();
-      findSpy.mockRestore();
       getSpy.mockRestore();
     });
 
@@ -901,12 +889,9 @@ describe(`collection OAuth sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]
     pending.push(callback(flows[1]));
     await vi.waitFor(() => expect(contending).toBe(true), { timeout: 5000 });
 
-    expect(overlappingReads).toBe(0);
-
     releaseCreate();
     const responses = await Promise.all(pending);
     createSpy.mockRestore();
-    findSpy.mockRestore();
     getSpy.mockRestore();
 
     expect(responses.map(({ status }) => status)).toEqual([200, 200]);

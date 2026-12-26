@@ -18,6 +18,7 @@ import {
   revokeIssuedSession,
   withSessionOperation,
 } from './operation.js';
+import { userLockKey } from './sessionLock.js';
 import { signInStrategyName } from './signIn/strategy.js';
 
 type SessionIssueArgs = {
@@ -78,6 +79,7 @@ export async function issueSession({
   return withSessionOperation({
     req,
     collectionSlug,
+    keys: [userLockKey({ req: payloadReq, collectionSlug, userId })],
     fn: async ({ signal, cleanups }) => {
       cleanups.add(revoke);
       signal.throwIfAborted();
