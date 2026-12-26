@@ -77,18 +77,38 @@ describe.skipIf(process.env.FROGBOT_DATABASE !== 'mongodb')('MongoDB manual orde
     await Promise.all(started.splice(0).map((payload) => payload.destroy()));
   });
 
-  it.each([{}, { timestamps: false, versions: false as const }, { trash: true }])(
-    'reads one page for a list and one record for a new one (%o)',
+  it('reads one page for a list with a trash and one record for a new one', async () => {
+    const app = await start({}, { trash: true });
+
+    await seed(app);
+
+    expect(
+      await recordsRead(app, () =>
+        app.payload.find({ collection: 'tasks', limit: 10, overrideAccess: true }),
+      ),
+    ).toBe(10);
+
+    expect(
+      await recordsRead(app, () =>
+        app.payload.create({ collection: 'tasks', data: {}, overrideAccess: true }),
+      ),
+    ).toBe(1);
+  });
+
+  it.each([{}, { timestamps: false, versions: false as const }])(
+    'keeps a filtered list without a trash on its old plan and reads one record for a new one (%o)',
     async (collection) => {
       const app = await start({}, collection);
 
       await seed(app);
 
-      expect(
-        await recordsRead(app, () =>
-          app.payload.find({ collection: 'tasks', limit: 10, overrideAccess: true }),
-        ),
-      ).toBe(10);
+      const plan = await app.records
+        .find({ title: { $in: ['299'] } })
+        .sort({ _order: 1, [collection.timestamps === false ? '_id' : 'createdAt']: -1 })
+        .limit(10)
+        .explain('queryPlanner');
+
+      expect(JSON.stringify(plan.queryPlanner.winningPlan)).toContain('COLLSCAN');
 
       expect(
         await recordsRead(app, () =>
@@ -99,11 +119,11 @@ describe.skipIf(process.env.FROGBOT_DATABASE !== 'mongodb')('MongoDB manual orde
   );
 
   it('starts when the same index exists under another name', async () => {
-    const { records } = await start({ connectOptions: { autoIndex: false } });
+    const { records } = await start({ connectOptions: { autoIndex: false } }, { trash: true });
 
     await records.createIndex({ _order: 1, createdAt: -1 }, { name: 'by_hand' });
 
-    await start();
+    await start({}, { trash: true });
 
     const names = (await records.indexes()).map(({ name }) => name);
 

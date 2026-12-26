@@ -15,7 +15,7 @@ async function connect({
 }: {
   adapter?: Partial<MongooseAdapter>;
   autoIndex?: boolean;
-  collection?: { orderable?: boolean; timestamps?: boolean };
+  collection?: { orderable?: boolean; timestamps?: boolean; trash?: boolean };
   createIndex?: ReturnType<typeof vi.fn>;
   schemaAutoIndex?: boolean;
 } = {}) {
@@ -25,7 +25,7 @@ async function connect({
     connect: async () => {},
     connection: { get: () => autoIndex },
     payload: {
-      config: { collections: [{ slug: 'tasks', orderable: true, ...collection }] },
+      config: { collections: [{ slug: 'tasks', orderable: true, trash: true, ...collection }] },
       logger: { warn },
     },
     collections: { tasks: { collection: { createIndex }, schema: { get: () => schemaAutoIndex } } },
@@ -40,7 +40,11 @@ async function connect({
 
 describe('manual order indexes on MongoDB', () => {
   it('cover the list sort and the search for the last position', async () => {
-    expect((await connect()).keys).toEqual([LIST, LAST]);
+    expect((await connect()).keys).toEqual([LAST, LIST]);
+  });
+
+  it('leave lists alone in a collection without a trash, where a rare filter would get slower', async () => {
+    expect((await connect({ collection: { trash: false } })).keys).toEqual([LAST]);
   });
 
   it('are left out of a collection without a manual order', async () => {
@@ -49,8 +53,8 @@ describe('manual order indexes on MongoDB', () => {
 
   it('break ties by id when the collection has no timestamps', async () => {
     expect((await connect({ collection: { timestamps: false } })).keys).toEqual([
-      { _order: 1, _id: -1 },
       { _order: 1, _id: 1 },
+      { _order: 1, _id: -1 },
     ]);
   });
 
@@ -59,8 +63,8 @@ describe('manual order indexes on MongoDB', () => {
     expect((await connect({ schemaAutoIndex: false })).keys).toEqual([]);
 
     expect((await connect({ autoIndex: false, adapter: { ensureIndexes: true } })).keys).toEqual([
-      LIST,
       LAST,
+      LIST,
     ]);
   });
 
