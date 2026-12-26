@@ -28,7 +28,9 @@
     .fb-list-grid[data-phone-rows] .table tbody > tr {
       position: relative;
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, max-content)) minmax(0, 1fr);
+      grid-template-columns:
+        var(--fb-phone-select-column,) repeat(3, minmax(0, max-content))
+        minmax(0, 1fr);
       align-content: center;
       align-items: center;
       gap: 2px var(--spacer-1-5);
@@ -46,7 +48,6 @@
       height: auto;
       padding: 0;
       border: 0;
-      background: transparent;
       color: var(--color-text-secondary);
       font-size: var(--text-body-small-font-size);
     }
@@ -75,7 +76,7 @@
     }
 
     .fb-list-grid[data-phone-rows] .table tbody > tr > td[data-phone-title] a::after {
-      content: "";
+      content: var(--fb-phone-title-hit, "");
       position: absolute;
       inset: 0;
     }
@@ -137,8 +138,9 @@
     }
 
     /* While selecting, the checkbox takes a leading column on the title's line, centered on it. */
-    .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked) .table tbody > tr {
-      grid-template-columns: var(--spacer-4) repeat(3, minmax(0, max-content)) minmax(0, 1fr);
+    .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked) {
+      --fb-phone-select-column: var(--spacer-4);
+      --fb-phone-title-hit: none;
     }
 
     .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked)
@@ -173,10 +175,6 @@
       > tr
       > td[data-phone-meta="1"] {
       grid-column-start: 2;
-    }
-
-    .fb-list-grid[data-phone-rows]:has(.cell-_select input:checked) td[data-phone-title] a::after {
-      content: none;
     }
 
     .fb-list-grid[data-phone-rows] .table tfoot > tr {
