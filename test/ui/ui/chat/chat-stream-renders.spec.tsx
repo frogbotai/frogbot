@@ -9,7 +9,10 @@ const oracle = vi.hoisted(() => ({ everyRow: false }));
 vi.mock('react', async (importOriginal) => {
   const react = await importOriginal<typeof React>();
 
-  const memo: typeof react.memo = (component, areEqual) =>
+  const memo = <P extends object>(
+    component: React.FunctionComponent<P>,
+    areEqual?: (before: Readonly<P>, after: Readonly<P>) => boolean,
+  ) =>
     react.memo(
       component,
       areEqual && ((before, after) => !oracle.everyRow && areEqual(before, after)),
