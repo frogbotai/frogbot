@@ -1,5 +1,7 @@
 import type { SQLiteAdapter } from '@payloadcms/db-sqlite';
 
+import { createLine, createTurns } from './turns.js';
+
 type Client = SQLiteAdapter['client'];
 
 type Transaction = Awaited<ReturnType<Client['transaction']>>;
@@ -42,14 +44,20 @@ export function connectionPragmas({
   ];
 }
 
+/**
+ * Queues the client's writes and transactions, and lets other requests run during a long one. That
+ * takes WAL: without it an open transaction can lock readers out, so its statements never pause.
+ */
 export function installWriteLock({
   client,
   pragmas,
   timeout,
+  wal,
 }: {
   client: Client;
   pragmas: string[];
   timeout: number;
+  wal: boolean;
 }): void {
   if (client.protocol !== 'file' || locked.has(client)) return;
 
@@ -58,6 +66,7 @@ export function installWriteLock({
   const execute = client.execute.bind(client);
   const transaction = client.transaction.bind(client);
   const lock = createLock(timeout);
+  const turns = wal ? createTurns() : undefined;
 
   const replaceConnection = (mode?: Mode) => {
     const begun = transaction(mode);
@@ -87,8 +96,18 @@ export function installWriteLock({
   client.executeMultiple = (...args) => lock.run(() => run(() => executeMultiple(...args)));
   client.migrate = (...args) => lock.run(() => run(() => migrate(...args)));
 
-  client.execute = (...args) =>
-    isRead(args[0]) ? run(() => execute(...args)) : lock.run(() => run(() => execute(...args)));
+  client.execute = (...args) => {
+    const call = () => run(() => execute(...args));
+
+    if (!turns) return isRead(args[0]) ? call() : lock.run(call);
+    if (isRead(args[0])) return turns.run(call);
+
+    return lock.run(() => {
+      if (!isUpdate(args[0])) turns.wrote();
+
+      return call();
+    });
+  };
 
   client.transaction = async (mode?: Mode) => {
     const release = await lock.acquire();
@@ -102,32 +121,49 @@ export function installWriteLock({
       return recover(error);
     }
 
-    const { rollback, close } = begun;
+    const { batch, close, execute, executeMultiple, rollback } = begun;
+    const line = createLine();
 
-    begun.commit = async () => {
-      try {
-        await begun.executeMultiple('COMMIT');
-      } catch (error) {
-        commitErrors.set(
-          begun,
-          error instanceof Error ? error : new Error(String(error), { cause: error }),
-        );
+    const inOrder = <T>(statement: () => Promise<T>, last?: boolean) => {
+      const call = () => {
+        lock.progress();
 
-        if (!begun.closed) await begun.executeMultiple('ROLLBACK').catch(() => undefined);
+        return statement();
+      };
 
-        throw error;
-      } finally {
-        if (begun.closed) release();
-      }
+      return turns ? turns.run(call, line, last) : call();
     };
 
-    begun.rollback = async () => {
-      try {
-        if (!begun.closed) await rollback.call(begun);
-      } finally {
-        release();
-      }
-    };
+    begun.execute = (...args) => inOrder(() => execute.apply(begun, args));
+    begun.batch = (...args) => inOrder(() => batch.apply(begun, args));
+    begun.executeMultiple = (...args) => inOrder(() => executeMultiple.apply(begun, args));
+
+    begun.commit = () =>
+      inOrder(async () => {
+        try {
+          await executeMultiple.call(begun, 'COMMIT');
+        } catch (error) {
+          commitErrors.set(
+            begun,
+            error instanceof Error ? error : new Error(String(error), { cause: error }),
+          );
+
+          if (!begun.closed) await executeMultiple.call(begun, 'ROLLBACK').catch(() => undefined);
+
+          throw error;
+        } finally {
+          if (begun.closed) release();
+        }
+      }, true);
+
+    begun.rollback = () =>
+      inOrder(async () => {
+        try {
+          if (!begun.closed) await rollback.call(begun);
+        } finally {
+          release();
+        }
+      }, true);
 
     begun.close = () => {
       try {
@@ -144,6 +180,11 @@ export function installWriteLock({
 function createLock(timeout: number) {
   const waiting: Array<() => void> = [];
   let held = false;
+  let progressed = 0;
+
+  const progress = () => {
+    progressed = performance.now();
+  };
 
   const release = () => {
     const next = waiting.shift();
@@ -154,13 +195,16 @@ function createLock(timeout: number) {
 
   const acquire = () =>
     new Promise<() => void>((resolve, reject) => {
-      const started = Date.now();
+      const started = performance.now();
+      let granted = false;
       let released = false;
       let timer: NodeJS.Timeout | undefined;
 
       const grant = () => {
         clearTimeout(timer);
+        granted = true;
         held = true;
+        progress();
 
         resolve(() => {
           if (released) return;
@@ -172,22 +216,34 @@ function createLock(timeout: number) {
 
       if (!held) return grant();
 
-      timer = setTimeout(() => {
+      const check = () => {
+        if (granted) return;
+
+        const now = performance.now();
+        const left = Math.max(started, progressed) + timeout - now;
+
+        if (left > 0) return watch(left);
+
         waiting.splice(waiting.indexOf(grant), 1);
-        const waited = Math.max(Date.now() - started, timeout);
 
         reject(
           new Error(
-            `SQLite write waited ${waited} ms for the write lock and gave up (\`writeLockTimeout\` is ${timeout} ms). Either a write ran without \`req\` while a transaction was open, so it waited on the transaction it belongs to (pass \`req\` so it joins the transaction), or a long transaction held the lock (shorten it, or raise \`writeLockTimeout\`).`,
+            `SQLite write waited ${Math.round(now - started)} ms for the write lock and gave up (\`writeLockTimeout\` is ${timeout} ms without a statement from the writes ahead of it). Either a write ran without \`req\` while a transaction was open, so it waited on the transaction it belongs to (pass \`req\` so it joins the transaction), or a long transaction held the lock while it waited on something else (move that out of the transaction, or raise \`writeLockTimeout\`).`,
           ),
         );
-      }, timeout);
+      };
 
+      const watch = (delay: number) => {
+        timer = setTimeout(() => setImmediate(check), delay);
+      };
+
+      watch(timeout);
       waiting.push(grant);
     });
 
   return {
     acquire,
+    progress,
     async run<T>(fn: () => Promise<T>): Promise<T> {
       const done = await acquire();
 
@@ -215,13 +271,19 @@ const readPragmasWithArgument = new Set([
 
 const writePragmas = new Set(['incremental_vacuum', 'optimize', 'wal_checkpoint']);
 
-function isRead(statement: unknown): boolean {
+function maskedSQL(statement: unknown): string | undefined {
   const text =
     typeof statement === 'string' ? statement : (statement as { sql?: unknown } | undefined)?.sql;
 
-  if (typeof text !== 'string') return false;
+  return typeof text === 'string' ? mask(text) : undefined;
+}
 
-  const sql = mask(text);
+function isUpdate(statement: unknown): boolean {
+  return maskedSQL(statement)?.startsWith('update') ?? false;
+}
+
+function isRead(statement: unknown): boolean {
+  const sql = maskedSQL(statement);
 
   if (sql === undefined) return false;
 
