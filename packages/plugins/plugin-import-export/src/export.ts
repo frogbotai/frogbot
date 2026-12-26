@@ -9,6 +9,7 @@ import {
   frogbotError,
   type FrogBotRequest,
   type Handler,
+  isolateObjectProperty,
   type TaskConfig,
 } from 'frogbot';
 
@@ -79,6 +80,7 @@ export function withExportTaskFixes(task: TaskConfig): TaskConfig {
     withExportFile(async (filePath) => {
       const result = await handler({
         ...args,
+        req: isolateObjectProperty(args.req, 'file'),
         input: withoutStatusFilter(args.req, args.input as ExportBody),
       });
 

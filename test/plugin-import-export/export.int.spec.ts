@@ -220,4 +220,49 @@ describe('exports of versioned collections without drafts', () => {
     expect(status).toBe(400);
     expect(JSON.stringify(body)).not.toContain('ana@export.test');
   });
+
+  it('keeps queued exports that run together apart', async () => {
+    const pad = 'x'.repeat(400);
+
+    for (let index = 0; index < 1000; index += 1) {
+      const name = `${index}${pad}`;
+
+      await booted.frogbot.create({
+        collection: companiesSlug,
+        data: { name: `company ${name}` },
+        overrideAccess: true,
+      });
+
+      await booted.frogbot.create({
+        collection: 'tags',
+        data: { name: `tag ${name}` },
+        overrideAccess: true,
+      });
+    }
+
+    const queue = (collectionSlug: string, limit: number) =>
+      booted.frogbot.create({
+        collection: 'exports',
+        data: { collectionSlug, fields: ['name'], format: 'csv', limit, name: collectionSlug },
+        user: ana.user,
+        overrideAccess: false,
+      } as never);
+
+    const queued = [await queue(companiesSlug, 1000), await queue('tags', 800)];
+
+    await booted.frogbot.jobs.run({ overrideAccess: true });
+
+    const saved = await Promise.all(
+      queued.map(({ id }) =>
+        booted.frogbot.findByID({ collection: 'exports', id, overrideAccess: true } as never),
+      ),
+    );
+
+    expect(saved).toMatchObject([
+      { filename: 'companies-companies.csv' },
+      { filename: 'tags-tags.csv' },
+    ]);
+    expect(await savedFile(saved[0])).toContain('company 999');
+    expect(await savedFile(saved[1])).toContain('tag 999');
+  }, 60_000);
 });
