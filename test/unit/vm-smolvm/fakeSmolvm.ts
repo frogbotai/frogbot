@@ -263,6 +263,8 @@ export async function startFakeSmolvm(
       case 'PUT network': {
         const policy = await json();
 
+        refusePaused(machine, 'must be stopped or running before its egress changes');
+
         if (policy.mode !== 'allowCidrs' && machine.state === 'running') {
           throw new HttpError(409, 'CONFLICT', 'the change needs the machine stopped');
         }
