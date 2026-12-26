@@ -170,6 +170,13 @@ export const vmErrors = {
     hint: 'Delete it and create a new one. Its `stateReason` says what failed.',
     docs: '/vm/overview#errors',
   },
+  'vm.busy': {
+    status: 409,
+    title: 'The VM is still stopping or starting.',
+    hint: "Try again in a few seconds. Its files are still on it, so don't delete it.",
+    retryable: true,
+    docs: '/vm/overview#errors',
+  },
   'vm.malformed': {
     status: 500,
     title: 'A VM record or adapter answer is malformed.',

@@ -92,6 +92,7 @@ Adapters and `frogbot.vm` throw a `FrogBotError` with one of these codes.
 | `vm.running` | `409` | The change needs the VM stopped, such as a new `network`. |
 | `vm.unsupported` | `400` | The adapter can't do what the call needs. |
 | `vm.provisioning` | `409` | A read reached a VM whose machine isn't made yet. A write makes it. |
+| `vm.busy` | `409` | The machine is still stopping or starting. Its files are fine, so try again in a few seconds. |
 | `vm.failed` | `409` | The VM's machine couldn't be made or branched. Delete it and create a new one. |
 | `vm.unconfigured` | `500` | `vm` isn't set in your config. |
 | `vm.malformed` | `500` | A stored VM, or an adapter's answer, is missing what FrogBot needs. |
