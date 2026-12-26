@@ -1,9 +1,9 @@
 'use client';
 
-import { getToolName } from 'ai';
-import { createContext, use } from 'react';
+import { getToolName, type UIMessage } from 'ai';
+import { createContext, use, useMemo, useRef } from 'react';
 
-import { partTodos, type Todo } from './chat-todos.js';
+import { partTodos, type Todo, todoCards } from './chat-todos.js';
 import { TodoItems } from './todo-list.js';
 import { useToolActions } from './tool-actions.js';
 import { ToolCard, ToolCardLineContext, toolCardStatus } from './tool-card.js';
@@ -11,6 +11,33 @@ import type { ToolRendererProps } from './tool-registry.js';
 
 /** Each message's Task List card, by tool call id, with the list it ends on (see `todoCards`). */
 export const TodoCardsContext = createContext<ReadonlyMap<string, Todo[]> | undefined>(undefined);
+
+function sameCards(a: ReadonlyMap<string, Todo[]>, b: ReadonlyMap<string, Todo[]>) {
+  return (
+    a.size === b.size &&
+    [...a].every(([id, todos]) => {
+      const other = b.get(id);
+
+      return (
+        other?.length === todos.length &&
+        todos.every(
+          ({ content, status }, index) =>
+            content === other[index].content && status === other[index].status,
+        )
+      );
+    })
+  );
+}
+
+/** `todoCards` of the chat's messages, the same map until a card or its list changes. */
+export function useTodoCards(messages: readonly UIMessage[]): ReadonlyMap<string, Todo[]> {
+  const next = useMemo(() => todoCards(messages), [messages]);
+  const cards = useRef(next);
+
+  if (cards.current !== next && !sameCards(cards.current, next)) cards.current = next;
+
+  return cards.current;
+}
 
 /**
  * A to-do call as the Task List card, closed, opening to its list. A message's card shows the list

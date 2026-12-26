@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, use, useEffect, useRef, useState } from 'react';
+import { createContext, use, useEffect, useMemo, useRef, useState } from 'react';
 
 import { GlowSpinner } from '../components/glow-spinner.js';
 import CheckIcon from '../icons/icons/CheckIcon.js';
@@ -30,26 +30,29 @@ export function useTodoViews(chatKey: string): TodoView {
   const [views, setViews] = useState<Record<string, { open?: boolean; unfolded?: boolean }>>({});
   const view = views[chatKey];
 
-  return {
-    open: view?.open ?? false,
-    unfolded: view?.unfolded ?? false,
-    set: (change) =>
-      setViews((current) => ({ ...current, [chatKey]: { ...current[chatKey], ...change } })),
-    forget: (key) =>
-      setViews((current) => {
-        if (!(key in current)) return current;
-        const { [key]: _forgotten, ...rest } = current;
+  return useMemo<TodoView>(
+    () => ({
+      open: view?.open ?? false,
+      unfolded: view?.unfolded ?? false,
+      set: (change) =>
+        setViews((current) => ({ ...current, [chatKey]: { ...current[chatKey], ...change } })),
+      forget: (key) =>
+        setViews((current) => {
+          if (!(key in current)) return current;
+          const { [key]: _forgotten, ...rest } = current;
 
-        return rest;
-      }),
-    move: (from, to) =>
-      setViews((current) => {
-        if (!(from in current)) return current;
-        const { [from]: moved, ...rest } = current;
+          return rest;
+        }),
+      move: (from, to) =>
+        setViews((current) => {
+          if (!(from in current)) return current;
+          const { [from]: moved, ...rest } = current;
 
-        return { ...rest, [to]: moved };
-      }),
-  };
+          return { ...rest, [to]: moved };
+        }),
+    }),
+    [chatKey, view],
+  );
 }
 
 const STATUS_TEXT: Record<Todo['status'], string> = {

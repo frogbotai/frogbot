@@ -1,7 +1,7 @@
 'use client';
 
 import type { ChatDetail } from '@frogbotai/protocol';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { resolveChatDetail } from './part-runs.js';
 
@@ -35,7 +35,7 @@ export function useChatDetail({
   const [streamed, setStreamed] = useState<Record<string, string>>({});
 
   const level = resolveChatDetail({ saved, detail, providerDetail, agentDefault });
-  const summaries = { ...loaded, ...streamed };
+  const summaries = useMemo(() => ({ ...loaded, ...streamed }), [loaded, streamed]);
 
   const receive = (part: { type: string; data?: unknown }) => {
     if (part.type !== 'data-summary' || !isSummary(part.data)) return;
