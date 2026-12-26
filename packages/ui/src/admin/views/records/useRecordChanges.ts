@@ -152,10 +152,11 @@ function onVisibility(api: string, stream: Stream): () => void {
 }
 
 function subscribe(api: string, subscriber: Subscriber): () => void {
+  const hidden = document.visibilityState === 'hidden';
   const stream: Stream = streams.get(api) ?? {
-    away: false,
+    away: hidden,
     delay: RECONNECT_FIRST,
-    parked: false,
+    parked: hidden,
     sources: new Set(),
     subscribers: new Set(),
   };
@@ -165,7 +166,6 @@ function subscribe(api: string, subscriber: Subscriber): () => void {
   if (!stream.visibility) {
     stream.visibility = onVisibility(api, stream);
     document.addEventListener('visibilitychange', stream.visibility);
-    if (document.visibilityState === 'hidden') stream.visibility();
   }
 
   stream.subscribers.add(subscriber);
@@ -200,8 +200,9 @@ function isLive(collectionConfig: ClientCollectionConfig | undefined): boolean {
  * gets only its own collections, and a collection that publishes nothing, such as usage logs, is
  * skipped. A dropped stream reconnects with backoff (1 s doubling to 2 min) and then calls
  * `onChange` with `resync: true`, as does a tab that comes back after 60 s hidden, because changes
- * sent while it was away are gone. A change names the record, not its values: fetch the ids to see
- * them, with your own access. It reads the API route from the admin's config.
+ * sent while it was away are gone. A tab opened in the background connects, then resyncs, when it is
+ * first shown. A change names the record, not its values: fetch the ids to see them, with your own
+ * access. It reads the API route from the admin's config.
  */
 export function useRecordChanges({ collections, onChange }: UseRecordChangesProps): void {
   const { config, getEntityConfig } = useConfig();
