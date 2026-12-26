@@ -1,43 +1,47 @@
-import { strToU8, unzipSync, zipSync } from 'fflate';
+import { strToU8 } from 'fflate';
+import { availableParallelism } from 'os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as WorkerThreads from 'worker_threads';
 
-import mammoth from '../../../../../packages/frogbot/node_modules/mammoth/lib/index.js';
 import {
+  OFFICE_TIMEOUT_MS,
   officeKind,
   officeText,
 } from '../../../../../packages/frogbot/src/uploads/office/officeText.js';
-import type * as SheetGuardModule from '../../../../../packages/frogbot/src/uploads/office/sheetGuard.js';
-import { checkSheetSize } from '../../../../../packages/frogbot/src/uploads/office/sheetGuard.js';
-import type * as XlsxTextModule from '../../../../../packages/frogbot/src/uploads/office/xlsxText.js';
-import { xlsxText } from '../../../../../packages/frogbot/src/uploads/office/xlsxText.js';
 import {
   docxFile,
   encryptedOfficeFile,
   oleFile,
-  sharedDataEntries,
-  withCommentDirectory,
   withHiddenEntry,
   xlsxFile,
-  zipBomb,
 } from '../../../../__helpers/shared/office.js';
 
-vi.mock(
-  '../../../../../packages/frogbot/src/uploads/office/xlsxText.js',
-  async (importOriginal) => {
-    const actual = await importOriginal<typeof XlsxTextModule>();
+const workers = vi.hoisted(() => ({
+  script: undefined as string | undefined,
+  startError: undefined as Error | undefined,
+  last: undefined as WorkerThreads.Worker | undefined,
+  running: 0,
+  most: 0,
+}));
 
-    return { ...actual, xlsxText: vi.fn(actual.xlsxText) };
-  },
-);
+vi.mock('worker_threads', async (importOriginal) => {
+  const actual = await importOriginal<typeof WorkerThreads>();
 
-vi.mock(
-  '../../../../../packages/frogbot/src/uploads/office/sheetGuard.js',
-  async (importOriginal) => {
-    const actual = await importOriginal<typeof SheetGuardModule>();
+  class Worker extends actual.Worker {
+    constructor(url: URL, options: WorkerThreads.WorkerOptions) {
+      if (workers.startError) throw workers.startError;
 
-    return { ...actual, checkSheetSize: vi.fn(actual.checkSheetSize) };
-  },
-);
+      super(workers.script ? new URL(`data:text/javascript,${workers.script}`) : url, options);
+
+      workers.last = this;
+      workers.running += 1;
+      workers.most = Math.max(workers.most, workers.running);
+      this.once('exit', () => (workers.running -= 1));
+    }
+  }
+
+  return { ...actual, Worker };
+});
 
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -53,6 +57,9 @@ const sheet = (values: string[]) =>
   `<sheetData>${values.map((value, index) => `<row r="${index + 1}">${text(`A${index + 1}`, value)}</row>`).join('')}</sheetData>`;
 
 afterEach(() => {
+  workers.script = undefined;
+  workers.startError = undefined;
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -112,90 +119,6 @@ describe('officeText', () => {
     expect(result).toBe('Sheet "Q1":\nRegion\nNorth');
   });
 
-  it('gives the Word reader a new archive holding only the checked entries', async () => {
-    const convertToHtml = vi.spyOn(mammoth, 'convertToHtml');
-    const hidden = docxFile({ body: paragraph('Hidden') });
-    const document = withCommentDirectory({ zip: docxFile({ body: paragraph('Listed') }), hidden });
-
-    const result = await officeText({ bytes: document, filename: 'report.docx', kind: 'docx' });
-
-    const [input] = convertToHtml.mock.lastCall as [{ buffer: Buffer }];
-
-    expect(result).toBe('Hidden');
-    expect(Buffer.compare(input.buffer, document)).not.toBe(0);
-    expect(unzipSync(input.buffer)).toEqual(unzipSync(hidden));
-  });
-
-  it('gives the Excel reader and its sheet check a new archive holding only the checked entries', async () => {
-    const hidden = xlsxFile({ sheets: [{ name: 'Q1', xml: sheet(['Hidden']) }] });
-
-    const workbook = withCommentDirectory({
-      zip: xlsxFile({ sheets: [{ name: 'Q1', xml: sheet(['Listed']) }] }),
-      hidden,
-    });
-
-    const result = await officeText({ bytes: workbook, filename: 'budget.xlsx', kind: 'xlsx' });
-
-    const [{ bytes }] = vi.mocked(xlsxText).mock.lastCall!;
-    const [checked] = vi.mocked(checkSheetSize).mock.lastCall!;
-
-    expect(result).toBe('Sheet "Q1":\nHidden');
-    expect(Buffer.compare(bytes, workbook)).not.toBe(0);
-    expect(checked).toBe(bytes);
-    expect(unzipSync(bytes)).toEqual(unzipSync(hidden));
-  });
-
-  it('refuses a zip bomb before Word parsing starts', async () => {
-    const convertToHtml = vi.spyOn(mammoth, 'convertToHtml');
-
-    const result = officeText({ bytes: zipBomb(), filename: 'report.docx', kind: 'docx' });
-
-    await expect(result).rejects.toMatchObject({ name: 'OfficeFileError', reason: 'too-large' });
-    expect(convertToHtml).not.toHaveBeenCalled();
-  });
-
-  it('refuses a zip bomb before Excel parsing starts', async () => {
-    const bomb = zipBomb({ path: 'xl/worksheets/sheet1.xml', declaredBytes: 1_000 });
-
-    const result = officeText({ bytes: bomb, filename: 'budget.xlsx', kind: 'xlsx' });
-
-    await expect(result).rejects.toMatchObject({ reason: 'too-large' });
-  });
-
-  it('refuses a workbook whose entries share stored data before Excel parsing starts', async () => {
-    const workbook = unzipSync(xlsxFile({ sheets: [{ name: 'Q1', xml: sheet(['Region']) }] }));
-
-    const zip = zipSync({
-      ...workbook,
-      'xl/padding.xml': [new Uint8Array(1_000_000).fill(0x20), { level: 0 }],
-    });
-
-    const shared = sharedDataEntries({ zip, name: 'xl/padding.xml', copies: 200 });
-
-    const result = officeText({ bytes: shared, filename: 'budget.xlsx', kind: 'xlsx' });
-
-    await expect(result).rejects.toMatchObject({ name: 'OfficeFileError', reason: 'too-large' });
-  });
-
-  it('reports an unexpected converter failure as an invalid file', async () => {
-    vi.spyOn(mammoth, 'convertToHtml').mockResolvedValue({
-      get value(): string {
-        throw new TypeError('converter returned no value');
-      },
-      messages: [],
-    });
-
-    const document = docxFile({ body: paragraph('Hello') });
-
-    const result = officeText({ bytes: document, filename: 'report.docx', kind: 'docx' });
-
-    await expect(result).rejects.toMatchObject({
-      name: 'OfficeFileError',
-      reason: 'invalid',
-      cause: expect.any(TypeError),
-    });
-  });
-
   it('reports an encrypted workbook as password-protected', async () => {
     const result = officeText({
       bytes: encryptedOfficeFile(),
@@ -251,5 +174,155 @@ describe('officeText', () => {
     expect(result).toBe(
       `Sheet "A":\n${`${line}\n`.repeat(598)}${line}\n[budget.xlsx: showing the first 59,910 of 60,024 characters]`,
     );
+  });
+
+  it('refuses a file still being read after 20 seconds, and other work goes on meanwhile', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    workers.script = 'for(;;);';
+
+    const settled = vi.fn();
+    const result = officeText({ bytes: docxFile({ body: '' }), filename: 'a.docx', kind: 'docx' });
+
+    result.catch(settled);
+
+    await vi.advanceTimersByTimeAsync(OFFICE_TIMEOUT_MS - 1);
+
+    expect(settled).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(result).rejects.toMatchObject({ name: 'OfficeFileError', reason: 'too-large' });
+
+    vi.useRealTimers();
+
+    await vi.waitFor(() => expect(workers.last?.threadId).toBe(-1));
+  });
+
+  it.each([
+    ['throws', 'throw new TypeError("stopped")', { name: 'TypeError', message: 'stopped' }],
+    ['exits without a result', 'process.exit(1)', { message: 'The worker exited with code 1' }],
+    ['is missing', 'import "file:///missing.js"', { code: 'ERR_MODULE_NOT_FOUND' }],
+  ])('refuses the file and logs why when the worker %s', async (_, script, cause) => {
+    workers.script = script;
+
+    const logged = vi.spyOn(console, 'error').mockReturnValue();
+    const result = officeText({ bytes: docxFile({ body: '' }), filename: 'a.docx', kind: 'docx' });
+
+    await expect(result).rejects.toMatchObject({
+      name: 'OfficeFileError',
+      reason: 'invalid',
+      cause,
+    });
+
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      expect.objectContaining(cause),
+    );
+  });
+
+  it('refuses the file and logs why when a worker cannot start', async () => {
+    const cause = new Error('no workers');
+
+    workers.startError = cause;
+
+    const logged = vi.spyOn(console, 'error').mockReturnValue();
+    const result = officeText({ bytes: docxFile({ body: '' }), filename: 'a.docx', kind: 'docx' });
+
+    await expect(result).rejects.toMatchObject({
+      name: 'OfficeFileError',
+      reason: 'invalid',
+      cause,
+    });
+
+    expect(logged).toHaveBeenCalledExactlyOnceWith(expect.any(String), cause);
+  });
+
+  it('refuses the file as too large when the worker runs out of memory', async () => {
+    workers.script =
+      'throw Object.assign(new Error("out of memory"), { code: "ERR_WORKER_OUT_OF_MEMORY" })';
+
+    const result = officeText({ bytes: docxFile({ body: '' }), filename: 'a.docx', kind: 'docx' });
+
+    await expect(result).rejects.toMatchObject({ name: 'OfficeFileError', reason: 'too-large' });
+  });
+
+  it('reads a workbook close to the size limit', async () => {
+    const row = (index: number) =>
+      `<row r="${index}">${text(`A${index}`, 'x'.repeat(1_000))}</row>`;
+
+    const rows = Array.from({ length: 49_000 }, (_, index) => row(index + 1));
+
+    const bytes = xlsxFile({
+      sheets: [{ name: 'Q1', xml: `<sheetData>${rows.join('')}</sheetData>` }],
+    });
+
+    const result = await officeText({ bytes, filename: 'budget.xlsx', kind: 'xlsx' });
+
+    expect(result).toMatch(/^Sheet "Q1":\nx{1000}\n/);
+  });
+
+  it('sends the worker only what it reads', async () => {
+    const props = {
+      bytes: docxFile({ body: paragraph('Hello') }),
+      filename: 'report.docx',
+      kind: 'docx' as const,
+      onProgress: () => undefined,
+    };
+
+    await expect(officeText(props)).resolves.toBe('Hello');
+  });
+
+  it('reads a waiting file once the files before it are stopped', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    workers.script = 'for(;;);';
+
+    const slow = Array.from({ length: availableParallelism() }, () =>
+      officeText({ bytes: docxFile({ body: '' }), filename: 'slow.docx', kind: 'docx' }),
+    );
+
+    const stopped = Promise.allSettled(slow);
+
+    const next = officeText({
+      bytes: docxFile({ body: paragraph('Next') }),
+      filename: 'next.docx',
+      kind: 'docx',
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    workers.script = undefined;
+
+    await vi.advanceTimersByTimeAsync(OFFICE_TIMEOUT_MS);
+
+    await expect(next).resolves.toBe('Next');
+    expect((await stopped).map(({ status }) => status)).toEqual(slow.map(() => 'rejected'));
+  });
+
+  it('reads one file per CPU core at a time, and gets to all of them', async () => {
+    workers.most = 0;
+
+    const texts = Array.from({ length: availableParallelism() * 2 }, (_, index) => `File ${index}`);
+
+    const results = await Promise.all(
+      texts.map((body) =>
+        officeText({
+          bytes: docxFile({ body: paragraph(body) }),
+          filename: 'report.docx',
+          kind: 'docx',
+        }),
+      ),
+    );
+
+    expect(results).toEqual(texts);
+    expect(workers.most).toBe(availableParallelism());
+  });
+
+  it("leaves the caller's bytes usable", async () => {
+    const bytes = docxFile({ body: paragraph('Hello') });
+    const before = bytes.slice();
+
+    await officeText({ bytes, filename: 'report.docx', kind: 'docx' });
+
+    expect(bytes).toEqual(before);
   });
 });

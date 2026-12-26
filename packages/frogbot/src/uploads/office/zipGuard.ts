@@ -29,7 +29,7 @@ export class OfficeFileError extends Error {
 
 const MAX_ENTRIES = 10_000;
 
-const MAX_EXPANSION_BYTES = 50 * 1024 * 1024;
+export const MAX_EXPANSION_BYTES = 50 * 1024 * 1024;
 
 const ENCRYPTION_INFO = 'EncryptionInfo';
 
