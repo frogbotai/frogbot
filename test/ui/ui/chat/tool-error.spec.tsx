@@ -95,6 +95,21 @@ describe('a failed tool call', () => {
     expect(technical).toBe(textOf(busy));
   });
 
+  it('reads an error whose own text holds JSON', () => {
+    const output = {
+      ...missing,
+      detail: 'The setup step exited with code 1:\n{\n  "error": "no lockfile"\n}',
+    };
+
+    const { container } = render(<ToolPart part={failed('read', {}, textOf(output))} />);
+    const { technical, text } = shown(container);
+
+    expect(text).toMatch(/^The VM or the path in it was not found\./);
+    expect(text).toContain('"error": "no lockfile"');
+    expect(text).not.toContain('"code"');
+    expect(technical).toBe(textOf(output));
+  });
+
   it('keeps an error with no code as it is, with nothing more to open', () => {
     const { container } = render(
       <ToolPart part={failed('read', {}, 'internal: The disk is full.')} renderers={[]} />,

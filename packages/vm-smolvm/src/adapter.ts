@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 
-import { frogbotError } from 'frogbot';
+import { frogbotError, isFrogBotError } from 'frogbot';
 import {
   requireCredentialPorts,
   requireEnforceable,
@@ -11,6 +11,7 @@ import {
   type VMLabels,
   type VMMachineSpec,
   type VMNetwork,
+  type VMRef,
   type VMState,
 } from 'frogbot/vm';
 
@@ -237,11 +238,28 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
     }
   }
 
-  const lifecycle = (binding: VMBinding, action: string, json: unknown = {}) =>
-    onMachine(binding, { method: 'POST', action, json });
+  type Target = Pick<VMRef, 'binding' | 'signal'>;
 
-  const sendCredentials = (binding: VMBinding, values: Record<string, string>) =>
-    onMachine(binding, { method: 'PUT', action: 'credential-values', json: { values } });
+  const lifecycle = ({ binding, signal }: Target, action: string, json: unknown = {}) =>
+    onMachine(binding, { method: 'POST', action, json, ...(signal ? { signal } : {}) });
+
+  const sendCredentials = ({ binding, signal }: Target, values: Record<string, string>) =>
+    onMachine(binding, {
+      method: 'PUT',
+      action: 'credential-values',
+      json: { values },
+      ...(signal ? { signal } : {}),
+    });
+
+  async function resumePaused(target: Target, cause: unknown): Promise<void> {
+    if (!isFrogBotError(cause, 'vm.not-running')) throw cause;
+
+    const { machine, url } = bindingOf(target.binding);
+
+    if ((await info(server(url), machine, target.signal))?.state !== 'paused') throw cause;
+
+    await lifecycle(target, 'resume');
+  }
 
   const publishing = new Map<string, Promise<unknown>>();
 
@@ -323,17 +341,31 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
 
       return { state, ...(reason ? { reason } : {}) };
     },
-    async start({ binding, branchable, credentials, network }) {
+    async start({ binding, branchable, credentials, network, signal }) {
+      const target = { binding, ...(signal ? { signal } : {}) };
+
       if (network !== undefined) {
         requireEnforceable(adapter, network);
 
-        await onMachine(binding, { method: 'PUT', action: 'network', json: networkOf(network) });
+        await onMachine(binding, {
+          method: 'PUT',
+          action: 'network',
+          json: networkOf(network),
+          ...(signal ? { signal } : {}),
+        });
       }
 
-      await sendCredentials(binding, credentials);
-      await lifecycle(binding, 'start', { branchable: branchable ?? false });
+      await sendCredentials(target, credentials);
+
+      await lifecycle(target, 'start', { branchable: branchable ?? false }).catch(
+        (cause: unknown) => resumePaused(target, cause),
+      );
     },
-    stop: ({ binding }) => lifecycle(binding, 'stop'),
+    stop: (ref) =>
+      lifecycle(ref, 'stop').catch(async (cause: unknown) => {
+        await resumePaused(ref, cause);
+        await lifecycle(ref, 'stop');
+      }),
     async destroy({ binding, signal }) {
       if (!binding) return;
 
@@ -345,10 +377,10 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
         if (!isSmolvmError(error, 404)) throw error;
       }
     },
-    pause: ({ binding }) => lifecycle(binding, 'pause'),
-    async resume({ binding, credentials }) {
-      await sendCredentials(binding, credentials);
-      await lifecycle(binding, 'resume');
+    pause: (ref) => lifecycle(ref, 'pause'),
+    async resume({ credentials, ...ref }) {
+      await sendCredentials(ref, credentials);
+      await lifecycle(ref, 'resume');
     },
     async branch({ labels, signal, source, vmId }) {
       const name = machineName(vmId);
