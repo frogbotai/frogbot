@@ -27,6 +27,18 @@ const Files: CollectionConfig = {
   search: { content: { lexical: { fields: ['text'] } } },
 };
 
+const Reports: CollectionConfig = {
+  slug: 'reports',
+  access: openAccess,
+  versions: true,
+  fields: [
+    { name: 'files', type: 'upload', relationTo: 'files', hasMany: true },
+    { name: 'mixed', type: 'relationship', relationTo: ['files', 'users'], hasMany: true },
+    { name: 'parent', type: 'relationship', relationTo: 'reports' },
+    { name: 'fileTexts', type: 'text', hasMany: true, virtual: 'files.text' },
+  ],
+};
+
 export default await buildTestConfig({
   ...(getCurrentDatabaseAdapter() === 'sqlite'
     ? {
@@ -49,7 +61,7 @@ export default await buildTestConfig({
       access: () => true,
     },
   ],
-  collections: [Users, Files],
+  collections: [Users, Files, Reports],
   plugins: [
     drivePlugin({
       canShare: ({ req }) => !emailOf(req.user).startsWith('noshare'),

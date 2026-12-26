@@ -258,6 +258,12 @@ export function numericParent<T extends Record<string, unknown> | undefined>(
   return Number.isSafeInteger(id) ? { ...data, [runtime.folderField]: id } : data;
 }
 
+function withoutPopulatedText<T extends object>(args: T): T {
+  const { currentDepth = 1, select } = args as { currentDepth?: number; select?: unknown };
+
+  return currentDepth > 1 && !select ? { ...args, select: { text: false } } : args;
+}
+
 /** Adds Drive's fields, access and hooks to the files or folders collection. */
 export function withDrive(
   runtime: DriveRuntime,
@@ -307,6 +313,7 @@ export function withDrive(
 
                 return args;
               },
+              ({ args, operation }) => (operation === 'read' ? withoutPopulatedText(args) : args),
             ],
           }),
       beforeValidate: [

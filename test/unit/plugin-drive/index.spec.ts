@@ -25,4 +25,30 @@ describe('drivePlugin', () => {
 
     expect(people).toEqual(Array(6).fill('members'));
   });
+
+  it('leaves the stored text out of files populated in other records, unless asked for', async () => {
+    const { collections } = await drivePlugin()({
+      secret: 'test',
+      db: {} as FrogBotConfig['db'],
+      collections: [{ slug: 'users', auth: true, fields: [] }],
+    });
+
+    const hooks = collections.find(({ slug }) => slug === 'files')?.hooks?.beforeOperation ?? [];
+
+    const selectOf = async (incoming: object, operation = 'read') => {
+      let args = incoming;
+
+      for (const hook of hooks) {
+        args = await hook({ args, operation, req: { context: {} } } as never);
+      }
+
+      return (args as { select?: unknown }).select;
+    };
+
+    expect(await selectOf({ currentDepth: 2 })).toEqual({ text: false });
+    expect(await selectOf({ currentDepth: 2, select: { text: true } })).toEqual({ text: true });
+    expect(await selectOf({})).toBeUndefined();
+    expect(await selectOf({ currentDepth: 0 })).toBeUndefined();
+    expect(await selectOf({ currentDepth: 2 }, 'update')).toBeUndefined();
+  });
 });
