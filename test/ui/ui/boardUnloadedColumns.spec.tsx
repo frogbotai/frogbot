@@ -12,6 +12,7 @@ type BoardProps = {
 const state = vi.hoisted(() => ({
   board: undefined as BoardProps | undefined,
   empty: undefined as boolean | undefined,
+  errors: [] as unknown[],
 }));
 
 const personField = { name: 'person', type: 'text' };
@@ -62,7 +63,7 @@ vi.mock('../../../packages/ui/src/admin/views/records/saveRecord.js', () => ({
 
 vi.mock('../../../packages/ui/src/admin/views/notify.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useNotify: () => ({ error: () => undefined }),
+  useNotify: () => ({ error: (error: unknown) => void state.errors.push(error) }),
 }));
 
 vi.mock('../../../packages/ui/src/admin/views/records/recordLabels.js', () => ({
@@ -113,6 +114,8 @@ const people = Array.from({ length: 40 }, (_, index) => `p${index}`);
 let server: Row[] = [];
 let totals: Record<string, number>;
 let reorders: Record<string, unknown>[];
+let failFirstCard: boolean;
+let holdTotals: boolean;
 
 const card = (person: string, name: string): Row => ({
   _order: `a${name}`,
@@ -121,29 +124,34 @@ const card = (person: string, name: string): Row => ({
   title: `${person} ${name}`,
 });
 
-const renderBoard = () =>
-  render(
-    <BoardViewClient
-      canCreate
-      canToggleDone={false}
-      canUpdate
-      collectionSlug="tasks"
-      columnState={{ collapsed: [], hidden: [] }}
-      deleteMode="permanent"
-      columns={people.map((value) => ({ key: `string:${value}`, label: value, value }))}
-      groupBy="person"
-      inlineAdd={{ groupRequired: false, inline: true, required: [] }}
-      limit={20}
-      orderField="_order"
-      thumbnail={false}
-      viewSlug="board"
-    />,
-  );
+const boardView = (filter?: Record<string, unknown>) => (
+  <BoardViewClient
+    canCreate
+    canToggleDone={false}
+    canUpdate
+    collectionSlug="tasks"
+    columnState={{ collapsed: [], hidden: [] }}
+    deleteMode="permanent"
+    filter={filter}
+    columns={people.map((value) => ({ key: `string:${value}`, label: value, value }))}
+    groupBy="person"
+    inlineAdd={{ groupRequired: false, inline: true, required: [] }}
+    limit={20}
+    orderField="_order"
+    thumbnail={false}
+    viewSlug="board"
+  />
+);
+
+const renderBoard = () => render(boardView());
 
 beforeEach(() => {
   server = people.flatMap((person) => [card(person, '1'), card(person, '2')]);
   totals = Object.fromEntries(people.map((person) => [person, 2]));
   reorders = [];
+  failFirstCard = false;
+  holdTotals = false;
+  state.errors = [];
 
   vi.stubGlobal(
     'fetch',
@@ -151,6 +159,8 @@ beforeEach(() => {
       const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
 
       if (url.endsWith('/aggregate')) {
+        if (holdTotals) return new Promise<Response>(() => undefined);
+
         return json({
           groups: Object.entries(totals).map(([person, count]) => ({
             group: { person },
@@ -167,9 +177,14 @@ beforeEach(() => {
 
       const params = [...new URLSearchParams(String(init.body))];
       const person = params.find(([key]) => key.endsWith('[person][equals]'))?.[1];
+      const limit = Number(params.find(([key]) => key === 'limit')?.[1]);
       const docs = server.filter((row) => row.person === person);
 
-      return json({ docs: docs.slice(0, Number(params.find(([key]) => key === 'limit')?.[1])) });
+      if (failFirstCard && limit === 2) {
+        return Promise.resolve(new Response('{"errors":[{"message":"down"}]}', { status: 500 }));
+      }
+
+      return json({ docs: docs.slice(0, limit) });
     }),
   );
 });
@@ -205,6 +220,42 @@ describe('BoardView: columns that have not loaded', () => {
         .sort(),
     ).toEqual(['p0-1', 'p30-1', 'p30-2']);
     expect(state.board?.columnStatus['string:p30']).toBeUndefined();
+  });
+
+  it("reports it when the column's first card can't be found, as a failed move does", async () => {
+    failFirstCard = true;
+    renderBoard();
+    await waitFor(() => expect(state.board?.rows).toHaveLength(4));
+
+    const row = state.board!.rows.find(({ id }) => id === 'p0-1')!;
+
+    await act(() =>
+      expect(state.board!.onMove({ from: 'string:p0', row, to: 'string:p30' })).rejects.toThrow(
+        'down',
+      ),
+    );
+
+    expect(state.errors).toHaveLength(1);
+    expect(reorders).toEqual([]);
+  });
+
+  it("doesn't call a new query empty by the totals of the one before it", async () => {
+    totals = {};
+    server = [];
+
+    const { rerender } = renderBoard();
+
+    await waitFor(() => expect(state.empty).toBe(true));
+
+    holdTotals = true;
+    server = [card('p30', '1')];
+    vi.mocked(fetch).mockClear();
+    rerender(boardView({ title: { exists: true } }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+    await act(() => Promise.resolve());
+
+    expect(state.empty).toBe(false);
   });
 
   it('says there are no cards only when the totals agree', async () => {

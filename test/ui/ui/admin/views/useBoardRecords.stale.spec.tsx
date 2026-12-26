@@ -49,7 +49,13 @@ describe('board column refetches answered out of order', () => {
     );
 
     const { result } = renderHook(() =>
-      useBoardRecords({ collectionSlug: 'tasks', columns, groupBy: 'status', limit: 10 }),
+      useBoardRecords({
+        collectionSlug: 'tasks',
+        columns,
+        groupBy: 'status',
+        limit: 10,
+        near: () => columns.map(({ key }) => key),
+      }),
     );
 
     await waitFor(() => expect(result.current.status).toBe('ready'));

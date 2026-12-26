@@ -1,5 +1,6 @@
 import { DndContext } from '@dnd-kit/core';
-import { act, fireEvent, render, renderHook } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -392,6 +393,53 @@ describe('Board column load states', () => {
     expect(getByText('Done failed')).toBeTruthy();
     expect(done.querySelector('.frog-board__empty')).toBeNull();
     expect(backlog.querySelector('.frog-board__empty')).not.toBeNull();
+  });
+
+  it("shows a failed column's error under the card dropped on it", () => {
+    const { container } = renderStates({
+      columnStatus: { done: 'error' },
+      rows: [{ id: 'a', status: 'done' }],
+    });
+
+    const [done] = Array.from(container.querySelectorAll('.frog-board__column'));
+
+    expect(
+      done.querySelector('.frog-board__column-items + .frog-board__column-error'),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    [3, 2],
+    [1, 0],
+  ])('of %i cards with one shown, draws %i placeholders', (total, placeholders) => {
+    const { container } = renderStates({
+      columnStatus: { done: 'loading' },
+      rows: [{ id: 'a', status: 'done' }],
+      totals: { done: total },
+    });
+
+    const [done] = Array.from(container.querySelectorAll('.frog-board__column'));
+
+    expect(done.querySelectorAll('.frog-board__skeleton')).toHaveLength(placeholders);
+  });
+
+  it('collapses empty columns but not ones still to load, when there are no totals', async () => {
+    const onColumnStateChange = vi.fn();
+    const user = userEvent.setup();
+
+    renderStates({
+      columnState: { collapsed: [], hidden: [] },
+      columnStatus: { backlog: 'pending' },
+      onColumnStateChange,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Done column options' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Collapse empty columns' }));
+
+    const [[{ collapsed }]] = onColumnStateChange.mock.calls as [[{ collapsed: string[] }]];
+
+    expect(collapsed).toContain('done');
+    expect(collapsed).not.toContain('backlog');
   });
 
   it('adds one skeleton card under the cards while the next page loads', () => {

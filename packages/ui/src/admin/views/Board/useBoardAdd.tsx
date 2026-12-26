@@ -22,6 +22,8 @@ import { type BoardDraft, useInlineAdd } from './useInlineAdd.js';
 
 export type UseBoardAddProps = ReturnType<typeof useBoardRequest> & {
   board: BoardViewClientProps;
+  /** A column's first card other than `exceptId`. A failure is already reported. */
+  findFirst: BoardRecordsResult['findFirst'];
   /** The board is in its manual order, so a new card gets a place in it. */
   isManual: boolean;
   records: BoardRecordsResult;
@@ -38,6 +40,7 @@ export type UseBoardAddProps = ReturnType<typeof useBoardRequest> & {
  */
 export function useBoardAdd({
   board,
+  findFirst,
   isManual,
   records,
   refreshTotals,
@@ -137,7 +140,9 @@ export function useBoardAdd({
       totals.adjust(draft.columnKey, 1, doc);
       offerRemove(doc);
 
-      if (top && isManual) target ??= await records.findFirst(draft.columnKey, doc.id);
+      if (top && isManual) {
+        target ??= await findFirst(draft.columnKey, doc.id).catch(() => undefined);
+      }
 
       if (top && isManual && target) await reorder(doc, target, !!previous).catch(() => undefined);
 

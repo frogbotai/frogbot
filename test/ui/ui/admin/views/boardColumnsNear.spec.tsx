@@ -280,18 +280,108 @@ describe('board columns load as they come near', () => {
     expect(result.current.columnStatus(false)[person(1)]).toBeUndefined();
   });
 
-  it('loads the first few columns when no board is drawn yet', async () => {
+  it('loads the columns last near the screen while no board is drawn', async () => {
+    const { rerender, result } = renderBoard();
+
+    await waitFor(() => expect(result.current.rows).toHaveLength(SCREEN * 2));
+    requests = [];
+    near = undefined;
+    rerender({ filter: { title: { exists: true } } });
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    expect(columnsAsked()).toEqual(['p0', 'p1', 'p2', 'p3', 'p4', '']);
+  });
+
+  it('opens no column before a board is drawn, and never calls that empty', async () => {
     near = undefined;
 
     const { result } = renderBoard();
 
     await waitFor(() => expect(result.current.status).toBe('ready'));
 
-    expect(columnsAsked()).toEqual(['p0', 'p1', 'p2', 'p3', 'p4', 'p5', '']);
+    expect(columnsAsked()).toEqual(['']);
+    expect(result.current.isEmpty).toBe(false);
+
+    near = [person(0)];
+    act(() => result.current.openColumns());
+
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+  });
+
+  it('keeps a column that never loaded pending while the query changes', async () => {
+    const { rerender, result } = renderBoard();
+
+    await waitFor(() => expect(result.current.rows).toHaveLength(SCREEN * 2));
+    held = true;
+    rerender({ filter: { title: { exists: true } } });
+
+    await waitFor(() => expect(result.current.status).toBe('refreshing'));
+
+    expect(result.current.columnStatus(false)).toMatchObject({
+      [person(4)]: 'refreshing',
+      [person(6)]: 'pending',
+    });
   });
 });
 
 describe('cards placed on a column that has not loaded', () => {
+  it('keeps a dropped card past page 1 when the column comes near before its refetch lands', async () => {
+    server = [
+      ...server,
+      ...Array.from({ length: 10 }, (_, index) => ({
+        id: `p7-${index}`,
+        person: 'p7',
+        title: `p7 ${index}`,
+      })),
+    ];
+
+    const { result } = renderBoard();
+
+    await waitFor(() => expect(result.current.rows).toHaveLength(SCREEN * 2));
+    requests = [];
+    held = true;
+
+    const dropped = { id: 'p0-a', person: 'p7', title: 'p0 a' };
+
+    server = [...server.filter(({ id }) => id !== dropped.id), dropped];
+    act(() => result.current.upsertRow(dropped));
+
+    let moved: Promise<void> | undefined;
+
+    act(() => {
+      moved = result.current.refetchColumns([person(0), person(7)], dropped.id);
+    });
+
+    near = [person(7)];
+    act(() => result.current.openColumns());
+
+    await act(async () => {
+      requests.forEach(({ reply }) => reply());
+      await moved;
+    });
+
+    act(() => result.current.openColumns());
+
+    expect(columnsAsked().sort()).toEqual(['p0', 'p7']);
+    expect(result.current.columnStatus(false)[person(7)]).toBeUndefined();
+    expect(result.current.rows.map(({ id }) => id)).toContain(dropped.id);
+  });
+
+  it('reports a failed request for the first card', async () => {
+    const { result } = renderBoard();
+
+    await waitFor(() => expect(result.current.rows).toHaveLength(SCREEN * 2));
+    requests = [];
+    held = true;
+
+    const first = result.current.findFirst(person(80), 'p0-a');
+
+    requests[0].reply(failure());
+
+    await expect(first).rejects.toThrow('down');
+  });
+
   it('finds the card to put a dropped one before', async () => {
     const { result } = renderBoard();
 
@@ -407,15 +497,15 @@ describe('finding the columns near the screen', () => {
     return view;
   };
 
-  it('takes the columns on screen and a margin on both sides', () => {
+  it('takes the columns on screen and one on each side', () => {
     let left = 0;
     const view = drawBoard(() => left);
 
-    expect(findNearColumns(view)).toEqual(['0', '1', '2', '3', '4', '5']);
+    expect(findNearColumns(view)).toEqual(['0', '1', '2', '3', '4']);
 
     left = WIDTH * 20;
 
-    expect(findNearColumns(view)).toEqual(['18', '19', '20', '21', '22', '23', '24', '25']);
+    expect(findNearColumns(view)).toEqual(['19', '20', '21', '22', '23', '24']);
     expect(findNearColumns(document.createElement('div'))).toBeUndefined();
   });
 

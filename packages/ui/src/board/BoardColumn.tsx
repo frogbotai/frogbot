@@ -59,7 +59,7 @@ export type BoardColumnProps<T> = {
   flashId?: string | null;
   /** A card's usual height in pixels, before it is measured. */
   estimateSize?: number;
-  /** Shown in the body when `status` is `error`, such as a message and Retry. */
+  /** Shown under any cards when `status` is `error`, such as a message and Retry. */
   error?: ReactNode;
   footer?: ReactNode;
   getId: (row: T) => string;
@@ -215,7 +215,7 @@ function OpenColumn<T>({
   const isEmpty = rows.length === 0;
   const loading = status === 'loading' && count !== 0;
   const waiting = status === 'pending' || status === 'refreshing';
-  const failed = status === 'error' && isEmpty;
+  const failed = status === 'error';
 
   useReachEnd({
     atEnd: Boolean(hasMore) && (items.at(-1)?.index ?? -1) >= rows.length - 1,
@@ -339,7 +339,6 @@ function OpenColumn<T>({
       ) : null}
       <div className="frog-board__column-scroll" ref={parent}>
         {start}
-        {failed ? <div className="frog-board__column-error">{error}</div> : null}
         {isEmpty && !slot && !loading && !failed && !waiting && !blocked ? (
           <div className="frog-board__empty">{emptyLabel}</div>
         ) : null}
@@ -371,10 +370,12 @@ function OpenColumn<T>({
             />
           ) : null}
         </div>
+        {failed ? <div className="frog-board__column-error">{error}</div> : null}
         {loading
-          ? Array.from({ length: Math.min(count ?? 3, SKELETON_CARDS) }, (_, index) => (
-              <SkeletonCard key={index} />
-            ))
+          ? Array.from(
+              { length: Math.max(0, Math.min((count ?? 3) - rows.length, SKELETON_CARDS)) },
+              (_, index) => <SkeletonCard key={index} />,
+            )
           : null}
         {status === 'loading-more' ? <SkeletonCard /> : null}
         {end}

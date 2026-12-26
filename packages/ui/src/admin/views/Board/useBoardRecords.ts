@@ -29,8 +29,6 @@ import {
 } from './columnPages.js';
 import { mergeColumnPages } from './data.js';
 
-const FIRST_SCREEN = 6;
-
 /** What the board has loaded: its cards, each loaded column's paging, and the query used. */
 export type BoardRecords = {
   /** A column that hasn't loaded yet has no entry. */
@@ -49,10 +47,10 @@ export type UseBoardRecordsProps = {
   /** Cards per column page. */
   limit: number;
   /**
-   * The columns on screen or close to it, the only ones that load. With no board drawn it gives
-   * `undefined`, and the first few load.
+   * The columns on screen or beside it, the only ones that load. With no board drawn it gives
+   * `undefined`, and the last ones it gave load.
    */
-  near?: () => string[] | undefined;
+  near: () => string[] | undefined;
   /** Runs after changes made elsewhere are applied, such as to refresh the totals. */
   onLiveChange?: () => void;
   /** Runs as each load starts, with the query its columns use, such as to refresh the totals. */
@@ -70,8 +68,8 @@ export type BoardRecordsResult = ViewRecords<BoardRecords> & {
   /** Loads one column's page: page 1 replaces its cards, later pages append them. */
   fetchColumn: (key: string, page: number) => Promise<void>;
   /**
-   * The first card of a column other than `exceptId`, asked for when the column hasn't loaded.
-   * `undefined` when there is none, or the request failed.
+   * The first card of a column other than `exceptId`, or `undefined` when there is none. Asked for
+   * when the column hasn't loaded, and rejects when that request fails.
    */
   findFirst: (key: string, exceptId: number | string) => Promise<BoardRow | undefined>;
   /** Loads the columns near the screen that haven't loaded, or failed and have come back near. */
@@ -118,13 +116,15 @@ export function useBoardRecords({
   const [loadingMore, setLoadingMore] = useState<Record<string, boolean>>({});
   const loads = useRef(0);
   const [opened, setOpened] = useState<ReadonlySet<string>>();
-  const opening = useRef<{ requests: Map<string, Promise<ColumnResult>>; signal?: AbortSignal }>({
-    requests: new Map(),
-  });
+  const opening = useRef<{
+    refetching: Map<string, number>;
+    requests: Map<string, Promise<ColumnResult>>;
+    signal?: AbortSignal;
+  }>({ refetching: new Map(), requests: new Map() });
 
   const lastNear = useRef<string[]>([]);
   const latest = useRef<BoardRecords | undefined>(undefined);
-  const refetches = useRef({ columns: new Map<string, number>(), count: 0 });
+  const refetches = useRef(0);
   const keys = [...columns.map(({ key }) => key), ''];
   const groupKey = (row: BoardRow) => getGroupValueKey(getPath(row, groupBy));
 
@@ -150,7 +150,7 @@ export function useBoardRecords({
     });
 
   const nearKeys = () => {
-    const found = near?.() ?? keys.slice(0, FIRST_SCREEN);
+    const found = near() ?? lastNear.current;
 
     return keys.filter((key) => key === '' || found.includes(key));
   };
@@ -182,7 +182,7 @@ export function useBoardRecords({
 
     onLoad?.(where);
 
-    opening.current = { requests: new Map(), signal };
+    opening.current = { refetching: new Map(), requests: new Map(), signal };
     lastNear.current = nearKeys();
 
     const requests = open(where, lastNear.current);
@@ -281,9 +281,10 @@ export function useBoardRecords({
     }
 
     const unique = [...new Set(keys)];
-    const token = ++refetches.current.count;
+    const { refetching } = opening.current;
+    const token = ++refetches.current;
 
-    unique.forEach((key) => refetches.current.columns.set(key, token));
+    unique.forEach((key) => refetching.set(key, token));
 
     const loaded = (key: string) =>
       current.columns[key]?.error ? 1 : (current.columns[key]?.page ?? 1);
@@ -297,9 +298,10 @@ export function useBoardRecords({
           ),
     );
 
-    const results = fetched.filter(
-      (item) => refetches.current.columns.get(item.key) === token && !isAborted(item),
-    );
+    const newest = fetched.filter(({ key }) => refetching.get(key) === token);
+    const results = newest.filter((item) => !isAborted(item));
+
+    newest.forEach(({ key }) => refetching.delete(key));
 
     if (!results.length) return;
 
@@ -359,8 +361,10 @@ export function useBoardRecords({
     if (!current || current.loadId !== loads.current) return;
 
     const near = nearKeys();
-    const wanted = near.filter((key) =>
-      current.columns[key]?.error ? !lastNear.current.includes(key) : !isOpen(key),
+    const wanted = near.filter(
+      (key) =>
+        !opening.current.refetching.has(key) &&
+        (current.columns[key]?.error ? !lastNear.current.includes(key) : !isOpen(key)),
     );
 
     lastNear.current = near;
@@ -390,11 +394,9 @@ export function useBoardRecords({
       return latest.current?.rows.find((row) => groupKey(row) === key && isOther(row));
     }
 
-    const page = await fetchPage(latest.current?.where, key, 1, undefined, 2).catch(
-      () => undefined,
-    );
+    const page = await fetchPage(latest.current?.where, key, 1, undefined, 2);
 
-    return page?.docs.find(isOther);
+    return page.docs.find(isOther);
   };
 
   const isOpen = (key: string) =>
@@ -500,13 +502,13 @@ export function useBoardRecords({
       keys.flatMap((key): [string, BoardColumnStatus][] => {
         const column = data?.columns[key];
 
-        if (!column && records.status !== 'refreshing') {
+        if (!column) {
           const shows = records.status === 'ready' || (records.status === 'loading' && skeleton);
 
           return [[key, shows && opened?.has(key) !== false ? 'loading' : 'pending']];
         }
 
-        if (column?.error) return [[key, 'error']];
+        if (column.error) return [[key, 'error']];
         if (loadingMore[key]) return [[key, 'loading-more']];
 
         return records.status === 'refreshing' ? [[key, 'refreshing']] : [];

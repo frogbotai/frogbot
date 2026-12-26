@@ -127,7 +127,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
     onLoad: (where) => void totals.refresh({ where }).catch(() => undefined),
     populate: props.populate,
     searchIndex: props.searchIndex,
-    totals: totals.totals,
+    totals: totals.stale ? undefined : totals.totals,
   });
 
   const { fetchColumn } = records;
@@ -162,10 +162,13 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   const groupKey = (row: BoardRow) => getGroupValueKey(getPath(row, props.groupBy));
 
+  const reportError = (error: unknown) =>
+    notify.error(error, { object: labels(props.collectionSlug).singular });
+
   const { reorder, request } = useBoardRequest({
     api: config.routes.api,
     collectionSlug: props.collectionSlug,
-    onError: (error) => notify.error(error, { object: labels(props.collectionSlug).singular }),
+    onError: reportError,
     orderField: props.orderField,
   });
 
@@ -185,6 +188,12 @@ export function BoardViewClient(props: BoardViewClientProps) {
     void refreshTotals().catch(() => undefined);
     throw error;
   };
+
+  const findFirst = (key: string, exceptId: number | string) =>
+    records.findFirst(key, exceptId).catch((error: unknown) => {
+      reportError(error);
+      throw error;
+    });
 
   const move = async (change: {
     after?: BoardRow;
@@ -222,7 +231,11 @@ export function BoardViewClient(props: BoardViewClientProps) {
     }
 
     let target = before ?? after;
-    if (isManual && from !== to) target ??= await records.findFirst(to ?? '', row.id);
+
+    if (isManual && from !== to) {
+      target ??= await findFirst(to ?? '', row.id).catch(refreshAndThrow);
+    }
+
     if (isManual && target) await reorder(row, target, Boolean(before)).catch(refreshAndThrow);
 
     await Promise.all([
@@ -273,6 +286,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   const adding = useBoardAdd({
     board: props,
+    findFirst,
     isManual,
     records,
     refreshTotals,
