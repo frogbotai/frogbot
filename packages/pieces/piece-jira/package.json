@@ -29,12 +29,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "markdown-it": "^14.1.0",
     "zod": "^4.3.6"
   },
   "peerDependencies": {
     "frogbot": "workspace:*"
   },
   "devDependencies": {
+    "@types/markdown-it": "^14.1.2",
     "frogbot": "workspace:*",
     "typescript": "catalog:"
   },
