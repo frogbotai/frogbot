@@ -1,21 +1,24 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-import { isWorkerdRuntime, type Payload, type Where } from 'payload';
+import { _internal_jobSystemGlobals, isWorkerdRuntime, type Payload, type Where } from 'payload';
 
 import { isFrogBotQueue, isFrogBotRunner } from './autoRun.js';
-import { isJobClaim } from './run.js';
+import { onTransactionEnd } from './transactions.js';
 import type { JobsRuntime } from './types.js';
 
 type QueueRunner = {
   active: number;
   filling: boolean;
+  limit: number;
   tickedAt?: string;
   waiting: boolean;
 };
 
 type JobsRunResult = ReturnType<JobsRuntime['run']> extends Promise<infer Result> ? Result : never;
 
-const SLOTS = 10;
+type RunArgs = NonNullable<Parameters<JobsRuntime['run']>[0]>;
+
+const DEFAULT_LIMIT = 10;
 
 function isServerless(): boolean {
   const { AWS_LAMBDA_FUNCTION_NAME, K_SERVICE, VERCEL } = process.env;
@@ -48,27 +51,35 @@ function startsAtOnce({ payload }: { payload: Payload }): Where {
 
 /**
  * Turns FrogBot's per-minute runner into a pool per queue, in a process that runs its crons: up to
- * 10 jobs at once, and a finished one makes room for the next until none is left. A queued job
+ * the entry's `limit` jobs at once (10 without one), and a finished one makes room for the next until none is left. A queued job
  * starts when its transaction commits. Retries, and jobs a newer one replaces, start only after a
  * tick, so retries stay spaced out and a burst of saves ends in one AI field run. Serverless hosts
  * keep the plain tick: they stop a process between requests, which would strand its jobs until
  * their leases end.
  */
-export function installJobsWake({ payload }: { payload: Payload }): void {
+export function installJobsWake({
+  payload,
+  run,
+}: {
+  payload: Payload;
+  run: (args: RunArgs & { onClaim: (claimed: boolean) => void }) => Promise<JobsRunResult>;
+}): void {
   if (isServerless()) return;
 
   const jobs = payload.jobs as JobsRuntime;
-  const { queue, run } = jobs;
-  const { commitTransaction, rollbackTransaction, updateJobs } = payload.db;
+  const { queue, run: runAll } = jobs;
 
   const detached = AsyncLocalStorage.snapshot();
-  const claims = new AsyncLocalStorage<(claimed: boolean) => void>();
   const runners = new Map<string, QueueRunner>();
-  const uncommitted = new Map<number | string, Set<string>>();
-  let covered: Promise<Set<string | undefined>> | undefined;
+  let covered: Promise<Map<string | undefined, number>> | undefined;
 
   const getRunner = (name: string): QueueRunner => {
-    const runner = runners.get(name) ?? { active: 0, filling: false, waiting: false };
+    const runner = runners.get(name) ?? {
+      active: 0,
+      filling: false,
+      limit: DEFAULT_LIMIT,
+      waiting: false,
+    };
 
     runners.set(name, runner);
 
@@ -80,21 +91,20 @@ export function installJobsWake({ payload }: { payload: Payload }): void {
 
   const runNext = async (name: string, onClaim: (claimed: boolean) => void): Promise<void> => {
     const runner = getRunner(name);
-    const ticked = runner.tickedAt ? [{ updatedAt: { less_than_equal: runner.tickedAt } }] : [];
+    const ticked = runner.tickedAt ? [{ updatedAt: { less_than: runner.tickedAt } }] : [];
     let ran = false;
 
     runner.active++;
 
     try {
-      const { noJobsRemaining } = await claims.run(onClaim, () =>
-        run({
-          limit: 1,
-          overrideAccess: true,
-          queue: name,
-          silent: { info: true },
-          where: { or: [...ticked, startsAtOnce({ payload })] },
-        }),
-      );
+      const { noJobsRemaining } = await run({
+        limit: 1,
+        onClaim,
+        overrideAccess: true,
+        queue: name,
+        silent: { info: true },
+        where: { or: [...ticked, startsAtOnce({ payload })] },
+      });
 
       ran = !noJobsRemaining;
     } catch (error) {
@@ -119,8 +129,9 @@ export function installJobsWake({ payload }: { payload: Payload }): void {
     try {
       while (
         runner.waiting &&
-        runner.active < SLOTS &&
+        runner.active < runner.limit &&
         payload.crons.length &&
+        _internal_jobSystemGlobals.shouldAutoRun &&
         ((await payload.config.jobs.shouldAutoRun?.(payload)) ?? true)
       ) {
         runner.waiting = false;
@@ -128,6 +139,7 @@ export function installJobsWake({ payload }: { payload: Payload }): void {
         const claimed = await new Promise<boolean>((resolve) => void runNext(name, resolve));
 
         runner.waiting ||= claimed;
+        if (!runner.waiting) runner.tickedAt = undefined;
       }
     } catch (error) {
       fail(error);
@@ -140,43 +152,30 @@ export function installJobsWake({ payload }: { payload: Payload }): void {
     const { autoRun = [] } = payload.config.jobs;
     const entries = typeof autoRun === 'function' ? await autoRun(payload) : autoRun;
 
-    return new Set(entries.filter(isFrogBotRunner).map((entry) => entry.queue));
+    return new Map(
+      entries
+        .filter(isFrogBotRunner)
+        .map(({ limit = DEFAULT_LIMIT, queue }) => [queue, limit] as const),
+    );
   };
 
   const wake = async (name: string): Promise<void> => {
-    covered ??= getCovered();
+    covered ??= getCovered().catch((error: unknown) => {
+      covered = undefined;
 
-    if ((await covered).has(name)) await fill(name);
+      throw error;
+    });
+
+    const limit = (await covered).get(name);
+
+    if (limit === undefined) return;
+
+    getRunner(name).limit = limit;
+
+    await fill(name);
   };
 
   const wakeDetached = (name: string) => detached(() => void wake(name).catch(fail));
-
-  payload.db.commitTransaction = async (id) => {
-    const transactionID = await id;
-    const names = uncommitted.get(transactionID) ?? [];
-
-    uncommitted.delete(transactionID);
-
-    await commitTransaction(transactionID);
-
-    for (const name of names) wakeDetached(name);
-  };
-
-  payload.db.rollbackTransaction = async (id) => {
-    const transactionID = await id;
-
-    uncommitted.delete(transactionID);
-
-    await rollbackTransaction(transactionID);
-  };
-
-  payload.db.updateJobs = async (args) => {
-    const updated = await updateJobs(args);
-
-    if (isJobClaim(args.data)) claims.getStore()?.(Boolean(updated?.length));
-
-    return updated;
-  };
 
   jobs.queue = async (args) => {
     const job = await queue(args);
@@ -196,10 +195,13 @@ export function installJobsWake({ payload }: { payload: Payload }): void {
     const transactionID = await args.req?.transactionID;
 
     if (transactionID && payload.db.sessions?.[transactionID]) {
-      uncommitted.set(
+      const name = job.queue;
+
+      onTransactionEnd({
+        payload,
+        run: (committed) => committed && wakeDetached(name),
         transactionID,
-        (uncommitted.get(transactionID) ?? new Set<string>()).add(job.queue),
-      );
+      });
     } else {
       wakeDetached(job.queue);
     }
@@ -208,9 +210,12 @@ export function installJobsWake({ payload }: { payload: Payload }): void {
   };
 
   jobs.run = (args) => {
-    if (!args?.queue || !isFrogBotRunner(args)) return run(args);
+    if (!args?.queue || !isFrogBotRunner(args)) return runAll(args);
 
-    getRunner(args.queue).tickedAt = new Date().toISOString();
+    const runner = getRunner(args.queue);
+
+    runner.limit = args.limit ?? DEFAULT_LIMIT;
+    runner.tickedAt = new Date().toISOString();
 
     return fill(args.queue).then<JobsRunResult>(() =>
       Promise.resolve({ remainingJobsFromQueried: 0 }),

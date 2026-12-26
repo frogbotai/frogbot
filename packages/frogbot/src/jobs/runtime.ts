@@ -7,6 +7,7 @@ import { toPayloadRequest } from '../seams/request.js';
 import { trackClaims } from './claims.js';
 import { type JobInsertDatabase, jobInsertOperations } from './insert.js';
 import { withJobRun } from './run.js';
+import { trackTransactions } from './transactions.js';
 import type { Jobs, JobsRuntime } from './types.js';
 import { resumeWaitpoint } from './waitpoints/operations.js';
 import { rearmPausedJobs } from './waitpoints/rearm.js';
@@ -36,6 +37,7 @@ export function installJobsRuntime({ payload }: { payload: Payload }): Jobs {
 
   if (installed) return installed;
 
+  trackTransactions({ payload });
   trackClaims({ payload });
   rearmPausedJobs({ payload });
 
@@ -136,7 +138,10 @@ export function installJobsRuntime({ payload }: { payload: Payload }): Jobs {
 
   jobs.runByID = (args) => withJobRun({ payload, run: () => nativeRunByID(args) });
 
-  installJobsWake({ payload });
+  installJobsWake({
+    payload,
+    run: ({ onClaim, ...args }) => withJobRun({ onClaim, payload, run: () => nativeRun(args) }),
+  });
 
   const publicJobs = jobs as Jobs;
 

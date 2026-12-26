@@ -1,5 +1,6 @@
 import { setImmediate } from 'node:timers/promises';
 
+import { _internal_jobSystemGlobals } from 'payload';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FROGBOT_QUEUE, frogbotAutoRun } from '../../../../packages/frogbot/src/jobs/autoRun.js';
@@ -18,6 +19,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  _internal_jobSystemGlobals.shouldAutoRun = true;
 
   await runtime?.payload.destroy();
 
@@ -283,5 +285,101 @@ describe("FrogBot's runner", () => {
 
     await tick();
     await vi.waitFor(() => expect(ran.filter((name) => name === 'record')).toHaveLength(2));
+  });
+});
+
+describe('limits on the runner', () => {
+  it('never runs more jobs at once than the runner entry limit', async () => {
+    const { gates, mostAtOnce, payload, queue, ran, settled } = await server({
+      jobs: { autoRun: [{ ...frogbotAutoRun(FROGBOT_QUEUE), limit: 2 }] },
+    });
+
+    for (let i = 0; i < 6; i++) {
+      gates.set(`limited-${i}`, deferred());
+      await queue(`limited-${i}`);
+    }
+
+    await payload.crons[0].trigger();
+    await settled();
+
+    expect(ran.length).toBeGreaterThan(0);
+    expect(mostAtOnce()).toBeLessThanOrEqual(2);
+
+    for (const gate of gates.values()) gate.resolve();
+  });
+
+  it('does not retry a job that fails within the tick that started it before the next tick', async () => {
+    const { gates, payload, queue, ran, settled } = await server({ crons: false });
+    await queue('fail-fast', { task: 'retried' });
+
+    for (let i = 0; i < 10; i++) {
+      gates.set(`slow-${i}`, deferred());
+      await queue(`slow-${i}`);
+    }
+
+    await payload._initializeCrons();
+    vi.setSystemTime(Date.now() + 60_000);
+    await payload.crons[0].trigger();
+    await settled();
+
+    expect(ran.filter((name) => name === 'fail-fast')).toHaveLength(1);
+
+    vi.setSystemTime(Date.now() + 5_000);
+    gates.get('slow-0')!.resolve();
+    await settled();
+
+    expect(ran.filter((name) => name === 'fail-fast')).toHaveLength(1);
+
+    for (const gate of gates.values()) gate.resolve();
+  });
+
+  it("starts nothing while Payload's global autorun switch is off", async () => {
+    const { queue, ran, settled } = await server();
+    _internal_jobSystemGlobals.shouldAutoRun = false;
+    await queue('global-off');
+    await settled();
+
+    expect(ran).toEqual([]);
+  });
+
+  it('leaves a retry that comes due between checks for the next check', async () => {
+    const { queue, ran, settled, tick } = await server();
+
+    await queue('fail-later', { task: 'retried' });
+    await vi.waitFor(() => expect(ran).toEqual(['fail-later']));
+    await settled();
+    await tick();
+    await settled();
+
+    const before = ran.length;
+
+    vi.setSystemTime(Date.now() + 30_000);
+    await queue('other');
+    await vi.waitFor(() => expect(ran).toContain('other'));
+    await settled();
+
+    expect(ran).toHaveLength(before + 1);
+  });
+
+  it('starts jobs again after the autoRun function failed once', async () => {
+    let calls = 0;
+
+    const { queue, ran, settled } = await server({
+      jobs: {
+        autoRun: () => {
+          if (++calls === 2) throw new Error('Not ready.');
+
+          return [frogbotAutoRun(FROGBOT_QUEUE)];
+        },
+      },
+    });
+
+    await queue('first');
+    await settled();
+
+    expect(ran).toEqual([]);
+
+    await queue('second');
+    await vi.waitFor(() => expect(ran).toContain('second'));
   });
 });

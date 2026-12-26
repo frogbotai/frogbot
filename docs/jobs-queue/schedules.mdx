@@ -91,6 +91,8 @@ A server that runs FrogBot's runner starts a job on one of these queues as soon 
 - jobs whose `concurrency` sets `supersedes`, such as AI fields, so a burst of saves ends in one run
 - jobs another process queued
 
+The minute check picks retries by comparing its own clock with the time stored on the job, so keep the clocks of servers that share a database in sync.
+
 On Vercel, AWS Lambda, Google Cloud Run and Cloudflare Workers, which can stop a process between requests, only the minute check starts jobs.
 
 Handle schedules often, every minute or faster. The cron decides when a job runs; the handling interval only needs to be shorter than the gap between occurrences.
