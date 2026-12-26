@@ -4,8 +4,17 @@ const ENTITY = /&#?\w+;/g;
 
 const VISIBLE_ENTITY = /&(?:amp|apos|gt|lt|quot);/;
 
+/** Matches one white space character that XML allows between attributes. */
+export const SPACE = '[ \\t\\r\\n]';
+
+/** Matches what comes before the root tag of an XML file: at most a declaration. */
+export const PROLOG = `^\\uFEFF?(?:<\\?xml[^<>?]*\\?>)?${SPACE}*`;
+
+/** Matches every `r` attribute that the cell limit counts, also in text. */
+export const REFERENCE = /\s(?!xmlns:)(?:[\w.-]*:)?r=["']/;
+
 /** Matches any attribute except `r`, with a value that needs no decoding. */
-export const ATTRIBUTE = '(?:\\s(?:[\\w.-]+:[\\w.-]{2,}|[\\w.-]{2,}|[st])="[^"<>&=]*")';
+export const ATTRIBUTE = '(?: (?:[\\w.-]+:[\\w.-]{2,}|[\\w.-]{2,}|[st])="[^"<>&=]*")';
 
 /**
  * Decodes an XML file piece by piece. `read` gets the text not used so far and returns how much of

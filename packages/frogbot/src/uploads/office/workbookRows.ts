@@ -1,6 +1,6 @@
 import { readSharedStrings, type SharedStrings } from './sharedStrings.js';
 import { shortSheet } from './sheetRows.js';
-import { scanXml } from './xmlScan.js';
+import { PROLOG, scanXml, SPACE } from './xmlScan.js';
 
 type WorkbookParts = {
   sheets: Set<string>;
@@ -14,28 +14,33 @@ type WorkbookProps = {
 
 const RELATIONSHIPS = 'xl/_rels/workbook.xml.rels';
 
-const RELATIONSHIP = /<(?:\w+:)?Relationship\s[^<>]*>/g;
+const RELATIONSHIP = `<Relationship((?:${SPACE}+(?:Id|Type|Target|TargetMode)="[^"<>&'=]*")+)${SPACE}*/>`;
+
+const RELATIONSHIPS_XML = new RegExp(
+  `${PROLOG}<Relationships(?: xmlns="http://schemas\\.openxmlformats\\.org/package/2006/relationships")?>(?:${SPACE}*${RELATIONSHIP})*${SPACE}*</Relationships>${SPACE}*$`,
+);
 
 const TYPE =
-  /\sType="http:\/\/(?:schemas\.openxmlformats\.org\/officeDocument\/2006|purl\.oclc\.org\/ooxml\/officeDocument)\/relationships\/(worksheet|sharedStrings)"/;
-
-const TARGET = /\sTarget="([^"]*)"/;
-
-const ODD_RELATIONSHIPS = /[&']|<!|:(?:Type|Target)=/;
+  /^http:\/\/(?:schemas\.openxmlformats\.org\/officeDocument\/2006|purl\.oclc\.org\/ooxml\/officeDocument)\/relationships\/(worksheet|sharedStrings)$/;
 
 const NO_STRINGS: SharedStrings = { xml: '', count: 0, blank: new Set() };
 
 function workbookParts(relationships: string): WorkbookParts | undefined {
-  if (ODD_RELATIONSHIPS.test(relationships)) return undefined;
+  if (!RELATIONSHIPS_XML.test(relationships)) return undefined;
 
   const sheets = new Set<string>();
 
   let strings = 'xl/sharedStrings.xml';
 
-  for (const [relationship] of relationships.matchAll(RELATIONSHIP)) {
-    const type = TYPE.exec(relationship)?.[1];
-    const target = TARGET.exec(relationship)?.[1] ?? '';
-    const path = target.startsWith('/') ? target.slice(1) : `xl/${target}`;
+  for (const [, xml] of relationships.matchAll(new RegExp(RELATIONSHIP, 'g'))) {
+    const pairs = Array.from(xml.matchAll(/(\w+)="([^"]*)"/g), ([, name, value]) => [name, value]);
+    const { Type, Target } = Object.fromEntries(pairs) as Record<string, string | undefined>;
+    const names = new Set(pairs.map(([name]) => name));
+
+    if (names.size < pairs.length || !Type || !Target) return undefined;
+
+    const type = TYPE.exec(Type)?.[1];
+    const path = Target.startsWith('/') ? Target.slice(1) : `xl/${Target}`;
 
     if (type === 'worksheet') sheets.add(path);
 

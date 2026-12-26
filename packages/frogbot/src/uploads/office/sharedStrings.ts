@@ -1,4 +1,4 @@
-import { ATTRIBUTE, isBlank, scanXml } from './xmlScan.js';
+import { ATTRIBUTE, isBlank, PROLOG, REFERENCE, scanXml, SPACE } from './xmlScan.js';
 
 export type SharedStrings = {
   xml: string;
@@ -8,16 +8,19 @@ export type SharedStrings = {
 
 const MAX_BLANK_STRINGS = 10_000;
 
-const OPENING = /<((?:\w+:)?)sst(?:\s[^<>]*)?>/;
+const OPENING = new RegExp(`${PROLOG}<((?:\\w+:)?)sst(?:${SPACE}+[\\w.:-]+="[^"<>]*")*${SPACE}*>`);
+
+const FONT_TAG =
+  '(?:b|charset|color|condense|extend|family|i|outline|rFont|scheme|shadow|strike|sz|u|vertAlign)';
 
 function stringPattern(prefix: string): RegExp {
   const open = `<${prefix}`;
   const close = `</${prefix}`;
 
   const text = `(?:${open}t/>|${open}t(?: xml:space="preserve")?>[^<]*${close}t>)`;
-  const style = `(?:${open}rPr>(?:${open}\\w+${ATTRIBUTE}*\\s?/>)*${close}rPr>)?`;
+  const style = `(?:${open}rPr>(?:${open}${FONT_TAG}${ATTRIBUTE}* ?/>)*${close}rPr>)?`;
   const run = `${open}r>${style}${text}${close}r>`;
-  const phonetic = `${open}rPh${ATTRIBUTE}*>${text}${close}rPh>|${open}phoneticPr${ATTRIBUTE}*\\s?/>`;
+  const phonetic = `${open}rPh${ATTRIBUTE}*>${text}${close}rPh>|${open}phoneticPr${ATTRIBUTE}* ?/>`;
   const body = `((?:${text}|(?:${run})+)(?:${phonetic})*)`;
 
   return new RegExp(`\\s*<${prefix}si(?:/>|>${body}${close}si>)`, 'y');
@@ -60,11 +63,7 @@ export async function readSharedStrings({
 
         start = opening.index + opening[0].length;
 
-        const head = text.slice(0, start);
-
-        if (head.includes('<!')) return undefined;
-
-        kept.push(head);
+        kept.push(text.slice(0, start));
         prefix = opening[1];
         pattern = stringPattern(prefix);
       }
@@ -76,6 +75,9 @@ export async function readSharedStrings({
 
       for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
         const [, body = ''] = match;
+
+        if (REFERENCE.test(body)) return undefined;
+
         const empty = isBlankString({ body, prefix });
 
         if (empty === undefined || blank.size > MAX_BLANK_STRINGS) return undefined;

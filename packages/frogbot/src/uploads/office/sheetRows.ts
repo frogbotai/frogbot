@@ -1,7 +1,7 @@
 import type { SharedStrings } from './sharedStrings.js';
-import { ATTRIBUTE, isBlank, scanXml } from './xmlScan.js';
+import { ATTRIBUTE, isBlank, REFERENCE, scanXml } from './xmlScan.js';
 
-export type ShortSheet = {
+type ShortSheet = {
   xml: string;
   strings: number;
 };
@@ -37,24 +37,24 @@ const NUMBER = /^-?\d+(?:\.\d+)?(?:[Ee][-+]?\d+)?$/;
 
 const INDEX = /^\d+$/;
 
-const REFERENCE = /[\s:]r=["']/;
-
 const ROWS = /[<:](?:row|c)[\s/>]|sheetData|<!/;
-
-const OUTSIDE_REFERENCE = /(?:\s|(?<!xmlns):)r=["']/;
 
 function sheetPattern(prefix: string): RegExp {
   const open = `<${prefix}`;
   const close = `</${prefix}`;
 
-  const row = `${open}row r="([1-9]\\d{0,6})"${ATTRIBUTE}*\\s?(/?)>`;
+  const row = `${open}row r="([1-9]\\d{0,6})"${ATTRIBUTE}* ?(/?)>`;
   const attributes = `r="([A-Z]{1,3})([1-9]\\d{0,6})"(?: s="(\\d{1,6})")?(?: t="(\\w+)")?`;
   const formula = `(?:${open}f${ATTRIBUTE}*(?:/>|>([^<]*)${close}f>))?`;
   const value = `${open}v>([^<]*)${close}v>|${open}v/>`;
   const inline = `${open}is>${open}t(?: xml:space="preserve")?>([^<]*)${close}t>${close}is>`;
-  const cell = `${open}c ${attributes}\\s?(?:/>|>${formula}(?:${value}|${inline})?${close}c>)`;
+  const cell = `${open}c ${attributes} ?(?:/>|>${formula}(?:${value}|${inline})?${close}c>)`;
 
   return new RegExp(`\\s*(?:${cell}|${row}|(${close}row>)|${close}sheetData>)`, 'y');
+}
+
+function isPlain(text: string): boolean {
+  return !ROWS.test(text) && !REFERENCE.test(text);
 }
 
 function isPast(column: string, other: string): boolean {
@@ -171,7 +171,10 @@ function restOfRows(scan: RowScan): string {
 
   const row = dataRow || scan.shownRow + 1;
   const format = style < 0 ? '' : ` s="${style}"`;
-  const extent = `${scan.widest || 'A'}${scan.row + rows - MAX_SHEET_ROWS - 1}`;
+  const extent = `${scan.widest}${scan.row + rows - MAX_SHEET_ROWS - 1}`;
+
+  if (!scan.widest) return `<${prefix}row r="${row}"><${prefix}f r="${extent}"/></${prefix}row>`;
+
   const value = dataRow ? `<${prefix}v>0</${prefix}v>` : '';
   const cell = `<${prefix}c r="${scan.dataColumn}${row}"${format}><${prefix}f r="${extent}"/>${value}</${prefix}c>`;
 
@@ -228,7 +231,7 @@ export async function shortSheet({
 
         end = opening.index + opening[0].length;
 
-        if (ROWS.test(text.slice(0, opening.index))) return undefined;
+        if (!isPlain(text.slice(0, opening.index))) return undefined;
 
         kept.push(text.slice(0, end));
         scan.prefix = opening[1];
@@ -272,7 +275,7 @@ export async function shortSheet({
 
   const outside = after.trimStart().slice(`</${scan.prefix}sheetData>`.length);
 
-  if (ROWS.test(outside) || OUTSIDE_REFERENCE.test(outside)) return undefined;
+  if (!isPlain(outside)) return undefined;
 
   return { xml: [...kept, restOfRows(scan), after].join(''), strings: scan.strings };
 }
