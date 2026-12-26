@@ -642,6 +642,7 @@ test.describe('bands', () => {
     await page.reload();
 
     await expect(page.getByRole('button', { name: 'Expand Backlog' })).toBeVisible();
+    await expect(track(page, 0).locator('.frog-timeline__density')).toHaveCount(1);
     await expect(bar(page, tasks.plan.title)).toHaveCount(0);
 
     await track(page, 0).click();
