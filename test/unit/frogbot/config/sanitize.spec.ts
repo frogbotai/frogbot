@@ -5457,6 +5457,22 @@ describe('frogbot sanitize', () => {
       expect(empty.agents?.[0].skillLines).toBeUndefined();
     });
 
+    it('gives an agent with coding tools the skill tools for its repo, unless repoContext is false', async () => {
+      const { codingTools } =
+        await import('../../../../packages/frogbot/src/tools/coding/index.js');
+
+      const slugs = (extra: object) =>
+        sanitize(makeConfig({ ai, agents: [{ ...agent, tools: [...codingTools()], ...extra }] }))
+          .agents?.[0].tools?.map(({ slug }) => slug)
+          .filter((slug) => slug.includes('skill'));
+
+      expect(slugs({})).toEqual(['list_skills', 'load_skill', 'load_skill_resource']);
+      expect(slugs({ repoContext: false })).toEqual([]);
+      expect(() => slugs({ repoContext: 'yes' })).toThrow(
+        "[frogbot] Agent 'support' repoContext must be a boolean.",
+      );
+    });
+
     it('reserves the schedule task slug and merges user jobs', async () => {
       const scheduled = {
         ...agent,

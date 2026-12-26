@@ -555,6 +555,9 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+      yaml:
+        specifier: 2.4.5
+        version: 2.4.5
       yauzl:
         specifier: 3.4.0
         version: 3.4.0

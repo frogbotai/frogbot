@@ -21,7 +21,7 @@ const skills = [
 
 async function tools(list: readonly unknown[] = skills) {
   const { buildSkillTools } = await import('../../../../packages/frogbot/src/skills/tools.js');
-  const built = buildSkillTools(list as never);
+  const built = buildSkillTools(() => list as never);
 
   const execute = (slug: string) => {
     const run = built.find((tool) => tool.slug === slug)?.execute;
