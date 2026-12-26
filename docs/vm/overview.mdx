@@ -88,9 +88,11 @@ Adapters and `frogbot.vm` throw a `FrogBotError` with one of these codes.
 | `vm.not-a-directory` | `400` | A directory call reached a file. |
 | `vm.is-a-directory` | `400` | A file call reached a directory. |
 | `vm.conflict` | `409` | A write's `ifHash` doesn't match the file. |
+| `vm.not-running` | `409` | A command or file call reached a stopped or paused VM. |
 | `vm.credential-undeclared` | `400` | A `start` or `resume` sent a credential the machine doesn't declare. |
 | `vm.running` | `409` | The change needs the VM stopped, such as a new `network`. |
 | `vm.unsupported` | `400` | The adapter can't do what the call needs. |
+| `vm.unreachable` | `503` | The VM server didn't answer. The VM and its files may be fine, so try again. |
 | `vm.provisioning` | `409` | A read reached a VM whose machine isn't made yet. A write makes it. |
 | `vm.busy` | `409` | The machine is still stopping or starting. Its files are fine, so try again in a few seconds. |
 | `vm.failed` | `409` | The VM's machine couldn't be made or branched. Delete it and create a new one. |

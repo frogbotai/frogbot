@@ -113,6 +113,7 @@
     "@frogbotai/storage-vercel-blob": "workspace:*",
     "@frogbotai/transformer-sharp": "workspace:*",
     "@frogbotai/ui": "workspace:*",
+    "@frogbotai/vm-smolvm": "workspace:*",
     "@googleapis/calendar": "^20.2.0",
     "@googleapis/drive": "^28.0.0",
     "@hono/node-server": "^1.13.7",

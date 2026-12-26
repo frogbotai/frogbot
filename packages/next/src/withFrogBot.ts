@@ -31,6 +31,7 @@ const FROGBOT_SERVER_PACKAGES = [
   '@frogbotai/db-sqlite',
   '@frogbotai/db-vercel-postgres',
   '@frogbotai/kv-redis',
+  '@frogbotai/vm-smolvm',
 ];
 
 const ALWAYS_SERVER_PACKAGES = ['@frogbotai/gateway'];

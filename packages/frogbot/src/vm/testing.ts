@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { FrogBot } from '../frogbot.js';
 import type { TestVMSimulate } from './fake/index.js';
 import { VM_LABEL } from './run.js';
-import { check, fail } from './testing-assert.js';
+import { check, expectCode, fail } from './testing-assert.js';
 import { checkFiles, checkWatch } from './testing-files.js';
 import type { VMAdapter, VMBinding, VMDriver, VMExecExit, VMMachineSpec, VMRef } from './types.js';
 
@@ -215,17 +215,37 @@ async function checkExec(
 
   check(name, fromShell.stdout === 'workspace', 'commands and files must use the same directory');
 
-  await driver.exec.start({ execId: shell.execId, command: 'echo hello' });
+  const retried = randomUUID();
 
-  const reread = await drain('exec retry and re-read', driver, shell.execId, timeoutMs);
+  await driver.exec.start({ execId: retried, command: 'echo hello' });
+
+  let first = await driver.exec.read({ execId: retried, after: 0, waitMs: 500 });
+
+  for (let tries = 0; !first.chunks.length && !first.exit && tries < timeoutMs / 500; tries += 1) {
+    first = await driver.exec.read({ execId: retried, after: 0, waitMs: 500 });
+  }
+
+  const again = await driver.exec.read({ execId: retried, after: 0 });
+  const textOf = (page: typeof first) =>
+    page.chunks.map(({ data }) => decoder.decode(data)).join('');
+
+  check(
+    'exec retry and re-read',
+    textOf(first) !== '' && textOf(again).startsWith(textOf(first)),
+    'a read repeated with the same `after` must return the same bytes',
+  );
+
+  await driver.exec.start({ execId: retried, command: 'echo hello' });
+
+  const reread = await drain('exec retry and re-read', driver, retried, timeoutMs);
 
   check(
     'exec retry and re-read',
     reread.stdout === 'hello\n',
-    'a re-read must return the same bytes',
+    'a repeated `start` must join the session, not run it again',
   );
 
-  const tail = await drain('exec retry and re-read', driver, shell.execId, timeoutMs, reread.next);
+  const tail = await drain('exec retry and re-read', driver, retried, timeoutMs, reread.next);
 
   check(
     'exec retry and re-read',
@@ -255,7 +275,7 @@ async function checkExec(
 
   check(
     name,
-    listed.some(({ execId }) => execId === shell.execId),
+    listed.some(({ execId }) => execId === retried),
     '`list` must include a session',
   );
 
@@ -353,6 +373,26 @@ async function checkPause(
   await expectState('starting a paused machine', adapter, ref, 'running');
 }
 
+async function checkDestroy(adapter: VMAdapter, ref: VMRef) {
+  await adapter.start({ ...ref, credentials: {} });
+
+  const driver = await adapter.connect(ref);
+
+  try {
+    await adapter.destroy(ref);
+    await expectState('destroy', adapter, ref, 'lost');
+
+    const ran = await driver.exec.start({ execId: randomUUID(), command: 'true' }).then(
+      () => true,
+      () => false,
+    );
+
+    check('destroy', !ran, 'a connected driver must fail once its machine is gone');
+  } finally {
+    await driver.close();
+  }
+}
+
 async function checkBranch(
   adapter: VMAdapter,
   driver: VMDriver,
@@ -438,6 +478,20 @@ export async function testVMAdapter(
     if (simulate.restartHost) {
       simulate.restartHost();
 
+      const stale = await adapter.connect(ref);
+
+      try {
+        await expectCode('host restart', 'vm.not-running', () =>
+          stale.exec.start({ execId: randomUUID(), command: 'true' }),
+        );
+
+        await expectCode('host restart', 'vm.not-running', () =>
+          stale.files.stat({ path: stale.cwd }),
+        );
+      } finally {
+        await stale.close();
+      }
+
       const again = { KIT_TOKEN: randomUUID() };
 
       await adapter.start({ ...ref, credentials: again });
@@ -446,12 +500,19 @@ export async function testVMAdapter(
 
     await adapter.stop(ref);
     await expectState('stop', adapter, ref, 'stopped');
+
+    if (adapter.capabilities.pause) {
+      await expectCode('stop', 'vm.not-running', () => adapter.pause!(ref));
+    }
+
+    await checkDestroy(adapter, ref);
   } finally {
     await adapter.destroy(ref);
   }
 
   await adapter.destroy(ref);
   await adapter.destroy({ vmId: ref.vmId, binding: null });
+  await expectCode('destroy', 'vm.not-found', () => adapter.start({ ...ref, credentials: {} }));
 
   if (adapter.lookup) {
     check(

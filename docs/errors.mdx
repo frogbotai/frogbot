@@ -1275,6 +1275,16 @@ The VM or the path in it was not found.
 
 **Read more:** [VMs › Errors](/vm/overview#errors)
 
+### <code id="vm.not-running">vm.not-running</code>
+
+`409` · Not retryable
+
+The VM isn't running.
+
+**What to do:** Start it with `frogbot.vm.start` or `resume`, which also sends its credentials, then call again.
+
+**Read more:** [VMs › Errors](/vm/overview#errors)
+
 ### <code id="vm.provisioning">vm.provisioning</code>
 
 `409` · Not retryable
@@ -1302,6 +1312,16 @@ The VM must be stopped for that.
 VMs are not configured.
 
 **What to do:** Set `vm` to a VM adapter in your FrogBot config.
+
+**Read more:** [VMs › Errors](/vm/overview#errors)
+
+### <code id="vm.unreachable">vm.unreachable</code>
+
+`503` · Retryable
+
+The VM server can't be reached.
+
+**What to do:** Try again once it is back. If it stays away, check that it is running and that this app can connect to it: the server log has the connection error.
 
 **Read more:** [VMs › Errors](/vm/overview#errors)
 

@@ -283,9 +283,8 @@ describe('frogbot.vm provisioning', () => {
     release.open();
     await creating;
 
-    expect(await reading).toMatchObject({ type: 'directory' });
-
-    await writing;
+    await expect(reading).rejects.toMatchObject({ code: 'vm.not-running' });
+    await expect(writing).rejects.toMatchObject({ code: 'vm.not-running' });
 
     expect(vm.simulate.machines()).toBe(before + 1);
 

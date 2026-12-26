@@ -2786,6 +2786,15 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/vm-smolvm:
+    devDependencies:
+      frogbot:
+        specifier: workspace:*
+        version: link:../frogbot
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   templates/agency:
     dependencies:
       '@frogbotai/db-sqlite':
@@ -3543,6 +3552,9 @@ importers:
       '@frogbotai/ui':
         specifier: workspace:*
         version: link:../packages/ui
+      '@frogbotai/vm-smolvm':
+        specifier: workspace:*
+        version: link:../packages/vm-smolvm
       '@googleapis/calendar':
         specifier: ^20.2.0
         version: 20.2.0

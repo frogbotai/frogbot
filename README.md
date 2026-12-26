@@ -195,7 +195,7 @@ See [`packages/pieces`](./packages/pieces) for all 40+ native integrations, incl
 | [`@frogbotai/db-vercel-postgres`](./packages/db-vercel-postgres) | Vercel Postgres |
 | [`@frogbotai/db-d1-sqlite`](./packages/db-d1-sqlite)             | Cloudflare D1   |
 
-**Storage, KV, Image & Live Preview adapters**
+**Storage, KV, VM, Image & Live Preview adapters**
 
 | Package                                                            | Description                                                                        |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
@@ -205,6 +205,7 @@ See [`packages/pieces`](./packages/pieces) for all 40+ native integrations, incl
 | [`@frogbotai/storage-azure`](./packages/storage-azure)             | Azure Blob Storage                                                                 |
 | [`@frogbotai/storage-vercel-blob`](./packages/storage-vercel-blob) | Vercel Blob                                                                        |
 | [`@frogbotai/kv-redis`](./packages/kv-redis)                       | Redis KV store                                                                     |
+| [`@frogbotai/vm-smolvm`](./packages/vm-smolvm)                     | smolvm VMs for agents                                                              |
 | [`@frogbotai/transformer-sharp`](./packages/transformer-sharp)     | Image resizing and optimization (Sharp)                                            |
 | [`@frogbotai/live-preview`](./packages/live-preview)               | Live preview core (`@frogbotai/live-preview-react`, `@frogbotai/live-preview-vue`) |
 

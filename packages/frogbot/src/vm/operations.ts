@@ -42,9 +42,10 @@ export function createVMDriverAPI(
     if (capability) requireCapability(requireAdapter(frogbot), capability);
 
     const loaded = await loadVM({ args: call, frogbot, kind });
-    const { ref } = await bound({ ...loaded, kind });
+    const { ref, vm } = await bound({ ...loaded, kind });
+    const { workdir } = vm.machine;
 
-    return connectVM({ adapter: loaded.adapter, frogbot, ref });
+    return connectVM({ adapter: loaded.adapter, frogbot, ref, ...(workdir ? { workdir } : {}) });
   }
 
   function on<A extends VMTargetArgs, R>(

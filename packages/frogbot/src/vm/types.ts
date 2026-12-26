@@ -160,7 +160,8 @@ export type VMDirEntry = VMFileStat & { name: string };
 
 /**
  * Files in the VM. Paths are absolute, or relative to `cwd`. Errors are `vm.not-found`, `vm.not-a-directory`,
- * `vm.is-a-directory` and, for a write whose `ifHash` doesn't match, `vm.conflict`.
+ * `vm.is-a-directory`, `vm.not-running` for a machine that is stopped or paused, and, for a write whose `ifHash`
+ * doesn't match, `vm.conflict`.
  */
 export type VMFiles = {
   /** `null` when nothing is at the path. */
@@ -183,6 +184,10 @@ export type VMFiles = {
   }) => Promise<{ hash: string }>;
   /** Removes a file, or a directory and everything in it. */
   remove: (args: { path: string }) => Promise<void>;
+  /**
+   * Moves to exactly `to`, replacing a file or symlink there. A directory at `to` throws `vm.is-a-directory`, a
+   * directory moved onto a file throws `vm.not-a-directory`, and one moved into itself throws `vm.invalid`.
+   */
   move: (args: { from: string; to: string }) => Promise<void>;
   /** Makes a directory and any missing parents. */
   mkdir: (args: { path: string }) => Promise<void>;
@@ -229,6 +234,10 @@ export type VMAdapter = {
     labels: VMLabels;
     signal?: AbortSignal;
   }) => Promise<{ binding: VMBinding } | null>;
+  /**
+   * The machine's state now. Answer `lost` only when the host says the machine doesn't exist, because FrogBot then
+   * replaces it. Throw `vm.unreachable` when the host doesn't answer.
+   */
   inspect: (args: VMRef) => Promise<{ state: VMState; reason?: string }>;
   /**
    * Boots the machine, or resumes a paused one. `branchable` keeps it ready for `branch`. `network` replaces what the machine may reach; an
@@ -259,7 +268,8 @@ export type VMAdapter = {
     labels: VMLabels;
     signal?: AbortSignal;
   }) => Promise<{ binding: VMBinding }>;
-  connect: (args: VMRef) => Promise<VMDriver>;
+  /** `workdir` is the machine's, when it was made with one. The driver's `cwd` must match it. */
+  connect: (args: VMRef & { workdir?: string }) => Promise<VMDriver>;
 };
 
 /** Who a `frogbot.vm` call runs as. */

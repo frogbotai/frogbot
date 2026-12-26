@@ -10,7 +10,7 @@ import type {
   VMState,
 } from '../types.js';
 import { fakeExec, type FakeVMHandler, loseOutput } from './exec.js';
-import { copyDisk, createDisk, type FakeDisk, fakeFiles } from './files.js';
+import { copyDisk, createDisk, type FakeDisk, fakeFiles, whenRunning } from './files.js';
 import { settle } from './settle.js';
 
 const CWD = '/workspace';
@@ -66,7 +66,19 @@ export function fakeVMAdapter(
   function machineOf(binding: VMBinding): Machine {
     const machine = machines.get(String(binding.machine));
 
-    if (!machine) throw new Error(`[fakeVM] no machine '${String(binding.machine)}'`);
+    if (!machine) {
+      throw frogbotError('vm.not-found', `The fake machine '${String(binding.machine)}' is gone.`);
+    }
+
+    return machine;
+  }
+
+  function runningOf(binding: VMBinding): Machine {
+    const machine = machineOf(binding);
+
+    if (machine.state !== 'running') {
+      throw frogbotError('vm.not-running', 'The fake machine is not running.');
+    }
 
     return machine;
   }
@@ -81,10 +93,10 @@ export function fakeVMAdapter(
       credentials: null,
       disk,
       exec: fakeExec({
-        cwd: CWD,
+        cwd: spec.workdir ?? CWD,
         disk,
         ...(options.handler ? { handler: options.handler } : {}),
-        isRunning: () => machine.state === 'running',
+        requireRunning: () => void runningOf({ machine: name }),
       }),
     };
 
@@ -111,7 +123,7 @@ export function fakeVMAdapter(
       return settle(() => {
         const name = `fake-${vmId}`;
 
-        if (!machines.has(name)) make(name, labels, machine, createDisk(CWD));
+        if (!machines.has(name)) make(name, labels, machine, createDisk(machine.workdir ?? CWD));
 
         if (dropNext) {
           dropNext = false;
@@ -173,12 +185,16 @@ export function fakeVMAdapter(
     },
     pause({ binding }) {
       return settle(() => {
-        machineOf(binding).state = 'paused';
+        runningOf(binding).state = 'paused';
       });
     },
     resume({ binding, credentials }) {
       return settle(() => {
         const machine = machineOf(binding);
+
+        if (machine.state === 'stopped') {
+          throw frogbotError('vm.not-running', 'The fake machine is stopped, not paused.');
+        }
 
         machine.credentials = { ...credentials };
         machine.state = 'running';
@@ -186,7 +202,7 @@ export function fakeVMAdapter(
     },
     branch({ labels, source, vmId }) {
       return settle(() => {
-        const parent = machineOf(source.binding);
+        const parent = runningOf(source.binding);
 
         if (!parent.branchable) {
           throw new Error('[fakeVM] start the machine with `branchable: true`');
@@ -201,11 +217,12 @@ export function fakeVMAdapter(
       return settle(() => {
         const machine = machineOf(binding);
         const { sessions: _sessions, ...exec } = machine.exec;
+        const cwd = machine.spec.workdir ?? CWD;
 
         return {
-          cwd: CWD,
+          cwd,
           exec,
-          files: fakeFiles(machine.disk, CWD),
+          files: whenRunning(fakeFiles(machine.disk, cwd), () => void runningOf(binding)),
           endpoint: ({ port, protocol }) =>
             Promise.resolve({ url: `${protocol}://${machine.name}.fake.invalid:${port}` }),
           close: () => Promise.resolve(),
