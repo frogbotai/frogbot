@@ -29,4 +29,4 @@ The adapter preserves FrogBot's custom parent and breadcrumb field slugs plus la
 | `generateLabel` | `(docs, currentDoc, collection, req) => string` | The document's `useAsTitle` value | Returns the label for each breadcrumb. `docs` is the chain from the root ancestor to that breadcrumb's document, and `currentDoc` is the last item in it. |
 | `generateURL` | `(docs, currentDoc, collection, req) => string` | — | Returns the URL for each breadcrumb, with the same arguments. Without it, breadcrumbs have no URL. |
 
-Each breadcrumb is stored as `{ doc, label, url }`. Saving a document also re-saves its descendants so their breadcrumbs stay current.
+Each breadcrumb is stored as `{ doc, label, url }`. Saving a document also re-saves its descendants, but only when that changes the breadcrumbs of at least one of them.

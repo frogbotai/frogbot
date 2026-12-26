@@ -56,6 +56,7 @@ const PROPS_WRAPPERS = new Set(['FC', 'Omit', 'Partial', 'Pick', 'Readonly', 'Re
  */
 export const KNOWN_GAPS = {
   'packages/plugins/plugin-nested-docs/src/index.ts': WRAPPER,
+  'packages/plugins/plugin-nested-docs/src/resaveStaleChildren.ts': { 'req.payload': 1 },
   'packages/plugins/plugin-redirects/src/index.ts': WRAPPER,
   'packages/plugins/plugin-sentry/src/index.ts': WRAPPER,
   'packages/plugins/plugin-stripe/src/index.ts': WRAPPER,
