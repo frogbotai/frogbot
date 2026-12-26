@@ -39,6 +39,7 @@ import type {
   TranscribeOpts,
 } from './ai/types.js';
 import { withAuthOperation } from './auth/operation.js';
+import { resetTokenUser } from './auth/sessionUser.js';
 import { isSignInCollection } from './auth/signIn/isSignInCollection.js';
 import type {
   AuthArgs,
@@ -361,6 +362,11 @@ export class FrogBot {
       req,
       collectionSlug: args.collection,
       operation: 'resetPassword',
+      userId: await resetTokenUser({
+        req: toPayloadRequest(req),
+        collection: state(this).payload.collections[args.collection].config,
+        token: args.data.token,
+      }),
       fn: async () => {
         const payloadReq = toPayloadRequest(req);
         const collection = state(this).payload.collections[args.collection];

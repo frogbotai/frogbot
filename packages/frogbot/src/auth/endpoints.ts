@@ -1,4 +1,5 @@
 import {
+  addDataAndFileToRequest,
   APIError,
   getDataLoader,
   type PayloadRequest,
@@ -7,6 +8,7 @@ import {
 
 import type { FrogBotRequest } from '../types/request.js';
 import { checkSessionLease, withAuthOperation } from './operation.js';
+import { lockLoginUser, refreshTokenUser, resetTokenUser } from './sessionUser.js';
 import { isSignInCollection } from './signIn/isSignInCollection.js';
 
 type AuthOperation = Parameters<typeof withAuthOperation>[0]['operation'];
@@ -66,6 +68,22 @@ async function bufferAuthRequest(req: PayloadRequest): Promise<PayloadRequest> {
   return buffered;
 }
 
+async function sessionUser(
+  req: PayloadRequest,
+  collection: SanitizedCollectionConfig,
+  operation: AuthOperation,
+): Promise<string | number | undefined> {
+  if (operation === 'login') return undefined;
+  if (operation === 'logout' || !req.body) return req.user?.id;
+
+  const parsed = Object.assign(req.clone!(), Object.fromEntries(Object.entries(req)));
+  await addDataAndFileToRequest(parsed as PayloadRequest);
+
+  return operation === 'refresh'
+    ? refreshTokenUser(req, parsed.data?.refreshToken)
+    : resetTokenUser({ req, collection, token: parsed.data?.token });
+}
+
 export function coordinateAuthEndpoints({
   collection,
   attachFrogBot,
@@ -74,6 +92,7 @@ export function coordinateAuthEndpoints({
   attachFrogBot: (req: PayloadRequest) => Promise<FrogBotRequest>;
 }): void {
   if (!isSignInCollection(collection)) return;
+  collection.hooks.beforeOperation = [...collection.hooks.beforeOperation, lockLoginUser];
   collection.hooks.afterOperation = [...collection.hooks.afterOperation, checkSessionLease];
   if (!collection.endpoints) return;
 
@@ -91,6 +110,7 @@ export function coordinateAuthEndpoints({
           req: await attachFrogBot(req),
           collectionSlug: collection.slug,
           operation,
+          userId: await sessionUser(req, collection, operation),
           fn: async () => endpoint.handler(req),
         });
       },
