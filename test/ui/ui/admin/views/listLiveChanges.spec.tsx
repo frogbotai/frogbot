@@ -362,6 +362,19 @@ describe('a list that hears a change made elsewhere', () => {
     expect(refresh).toHaveBeenCalledTimes(2);
 
     cleanup();
+    refresh.mockClear();
+    open({ ownContent: true });
+    await hear({ id: 50 });
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    open({ Toolbar: [<p key="open">Open tasks</p>] });
+    await hear({ id: 50 });
+
+    expect(refresh).toHaveBeenCalledTimes(2);
+
+    cleanup();
     state.isGroupingBy = true;
     open();
     await hear({ id: 50 });
@@ -427,8 +440,7 @@ describe('a list that hears a change made elsewhere', () => {
     expect(asked).toHaveLength(1);
   });
 
-  it('gathers a burst after its first change, and spreads the tabs that hear it over a second', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  it('asks at most once a second in a burst', async () => {
     open();
 
     for (let id = 50; id < 70; id += 1) {
@@ -438,11 +450,11 @@ describe('a list that hears a change made elsewhere', () => {
 
     expect(asked).toHaveLength(1);
 
-    await wait(559);
+    await wait(750);
 
     expect(asked).toHaveLength(1);
 
-    await wait(1);
+    await wait(100);
 
     expect(asked).toHaveLength(2);
 
@@ -450,6 +462,23 @@ describe('a list that hears a change made elsewhere', () => {
 
     expect(asked).toHaveLength(2);
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('shows every change of a burst within a second, as often as the list may render', async () => {
+    open();
+
+    for (let step = 1; step <= 12; step += 1) {
+      server.totalDocs += 1;
+
+      const { totalDocs } = server;
+
+      emit({ id: 100 + step, operation: 'create' });
+      await wait(step % 3 ? 150 : 1_050);
+
+      if (step % 3 === 0) expect(shown.totalDocs).toBe(totalDocs);
+    }
+
+    expect(refresh.mock.calls.length).toBeLessThanOrEqual(9);
   });
 
   it("asks about someone else's change heard in one batch with this tab's own panel save", async () => {

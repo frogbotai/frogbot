@@ -79,6 +79,8 @@ export type ListFrameClientProps = FrameSlots & {
   listProps: ListViewClientProps;
   /** Set when the list's query failed: what the error block says under its title. */
   loadError?: string;
+  /** Whether the server found an app's own cell or description, which may count other records. */
+  ownContent?: boolean;
   /** False when a grouped list shows every group on one page, hiding the group page controls. */
   pagedGroups?: boolean;
   /** Each row's option color by record id, from the view's `color`. */
@@ -200,6 +202,7 @@ function ListFrameInner({
   inlineAdd,
   listProps,
   loadError,
+  ownContent = false,
   pagedGroups,
   rowColors,
   summary,
@@ -226,13 +229,21 @@ function ListFrameInner({
     viewSlug: viewSlug ?? 'list',
   });
 
-  const ownContent =
-    frame.AfterList ?? frame.AfterListTable ?? frame.BeforeList ?? frame.BeforeListTable;
+  const showsOwnContent =
+    ownContent ||
+    [
+      frame.AfterList,
+      frame.AfterListTable,
+      frame.BeforeList,
+      frame.BeforeListTable,
+      frame.CreateButton,
+      frame.Toolbar,
+    ].some(Boolean);
 
   const heard = useLiveList({
     collectionSlug,
     columns: columnState,
-    where: summary && !isGroupingBy && !ownContent ? summary.where : false,
+    where: summary && !isGroupingBy && !showsOwnContent ? summary.where : false,
   });
 
   const ownEmpty =

@@ -11,10 +11,12 @@ import { findRecords } from '../records/findRecords.js';
 import { pendingSaves } from '../records/saveRecord.js';
 import { isNewer } from '../records/state.js';
 import { LIVE_BATCH_DELAY, useChangeBatches } from '../records/useLiveRecords.js';
-import { refreshSettled, useLiveRefresh } from '../records/useLiveRefresh.js';
+import {
+  LIVE_REFRESH_INTERVAL,
+  refreshSettled,
+  useLiveRefresh,
+} from '../records/useLiveRefresh.js';
 
-const SPREAD = 1000;
-const QUIET = 1000;
 const ANSWER_LIMIT = 10_000;
 
 type Page = { docs: Record<string, unknown>[]; totalDocs: number };
@@ -36,10 +38,10 @@ function samePage(page: Page, shown: Page): boolean {
  * refresh is waiting or running. A save the page already shows is skipped, and a delete or newer
  * save of a record on the page renders the list again. Anything else asks for the page's own rows
  * and count, and renders only when a shown value, the order or the count differs, or no answer
- * came. The first change after a quiet second is followed at once; the ones that come in a burst, or
- * while this tab saves, are gathered. A page that lands after such a question may have been read before the change, so it is asked
- * about too. Returns how many times it heard of a record off the page, so the totals, which cover
- * every page, can count again.
+ * came. It asks at most once a second, as the list renders, so a change waits no longer to be
+ * asked about than it would to be rendered. A page that lands after a question may have been read
+ * before the change, so it is asked about too. Returns how many times it heard of a record off the
+ * page, so the totals, which cover every page, can count again.
  */
 export function useLiveList({
   collectionSlug,
@@ -63,7 +65,7 @@ export function useLiveList({
   const asking = useRef(false);
   const again = useRef(false);
   const uncovered = useRef(false);
-  const lastHeard = useRef(0);
+  const lastAsked = useRef(0);
 
   const findRow = (id: number | string) =>
     latest.current.data?.docs.find((doc) => String(doc.id) === String(id));
@@ -116,6 +118,7 @@ export function useLiveList({
     const { data } = latest.current;
 
     question.current = controller;
+    lastAsked.current = Date.now();
 
     const page = await ask(controller.signal);
 
@@ -199,18 +202,11 @@ export function useLiveList({
       else if (news.length) hearOffPage();
     },
     delay: (change) => {
-      const renders =
-        where === false || !data?.docs.length || Boolean(change && mustRender(change));
+      const gather = change && pendingSaves.pending() ? LIVE_BATCH_DELAY : 0;
 
-      const spread = renders ? 0 : Math.random() * SPREAD;
+      if (where === false || !data?.docs.length || (change && mustRender(change))) return gather;
 
-      if (!change) return spread;
-
-      const quiet = Date.now() - lastHeard.current >= QUIET && !pendingSaves.pending();
-
-      lastHeard.current = Date.now();
-
-      return quiet ? 0 : LIVE_BATCH_DELAY + spread;
+      return Math.max(gather, lastAsked.current + LIVE_REFRESH_INTERVAL - Date.now());
     },
   });
 
