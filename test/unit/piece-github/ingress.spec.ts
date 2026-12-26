@@ -2,8 +2,6 @@ import { createHmac } from 'node:crypto';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const host = vi.hoisted(() => ({ webhook: vi.fn() }));
 
 vi.mock('../../../packages/frogbot/src/channels/host.js', () => ({

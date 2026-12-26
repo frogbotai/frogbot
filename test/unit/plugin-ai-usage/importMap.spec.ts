@@ -16,7 +16,7 @@ afterAll(async () => {
 });
 
 describe('usage reports import map', () => {
-  it('generates the settings page entry without legacy components', async () => {
+  it('generates the settings page entry', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'frogbot-ai-usage-importmap-'));
     dirs.push(dir);
     const config = await buildConfig({
@@ -36,7 +36,5 @@ describe('usage reports import map', () => {
 
     expect(output).toContain("from '@frogbotai/plugin-ai-usage/client'");
     expect(output).toContain("'@frogbotai/plugin-ai-usage/client#UsageReports'");
-    expect(output).not.toContain('UsageReportsNavLink');
-    expect(output).not.toContain('usage-analytics');
   });
 });

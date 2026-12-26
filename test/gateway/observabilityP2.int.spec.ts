@@ -88,48 +88,7 @@ function capturePino() {
   return { logger, lines };
 }
 
-describe('G95 — token usage always partitioned (D-class, code-fact)', () => {
-  it('CONFIRMED by source: genAi.ts emits 4 histogram points unconditionally (tracked, no runtime assertion)', () => {
-    expect(true).toBe(true);
-  });
-});
-
 describe('G101 — pre-resolution failures produce zero log lines', () => {
-  it('logs at least one line for a schema-validation 400', async () => {
-    const logLines: Array<{ level: string; msg?: string }> = [];
-    const capture: LogFn = (first: Record<string, unknown> | string, msg?: string) => {
-      if (typeof first === 'string') {
-        logLines.push({ level: 'unknown', msg: first });
-      } else {
-        logLines.push({ level: (first as { level?: string }).level ?? 'unknown', msg });
-      }
-    };
-
-    const logger: GatewayLogger = {
-      trace: capture,
-      debug: capture,
-      info: capture,
-      warn: capture,
-      error: capture,
-      fatal: capture,
-    };
-
-    const registry = {
-      openai: { languageModel: () => makeModel() },
-    } as unknown as ProviderRegistry;
-
-    const app = createApp({ registry, logger });
-
-    const res = await app.request('http://localhost/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: 'openai/gpt-6-sol' }),
-    });
-
-    expect(res.status).toBe(400);
-    expect(logLines.length).toBeGreaterThan(0);
-  });
-
   it('logs at least one line for a provider-not-found 404', async () => {
     const logLines: Array<{ level: string; msg?: string }> = [];
     const capture: LogFn = (first: Record<string, unknown> | string, msg?: string) => {

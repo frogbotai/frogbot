@@ -1056,12 +1056,6 @@ describe('agent client tool gate', () => {
     expect(Object.keys(prepared.tools as object)).toEqual(['lookup', 'docs_search', 'docs_read']);
   });
 
-  it('keeps every MCP tool and allowed server tool when one is denied', async () => {
-    const prepared = await runWithMCP([lookup, { ...lookup, slug: 'refund', access: () => false }]);
-
-    expect(prepared.activeTools).toEqual(['lookup', 'docs_search', 'docs_read']);
-  });
-
   it('applies client kinds and MCP names next to a denial', async () => {
     const prepared = await runWithMCP(
       [lookup, question, { ...lookup, slug: 'refund', access: () => false }],

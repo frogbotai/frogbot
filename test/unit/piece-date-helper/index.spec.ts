@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createDateHelper } from '../../../packages/pieces/piece-date-helper/src/index.js';
 
 const dateHelper = createDateHelper();

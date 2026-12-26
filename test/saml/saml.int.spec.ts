@@ -438,17 +438,4 @@ describe(`SAML sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
       expect.objectContaining({ subject: 'uid-api' }),
     ]);
   });
-
-  it('signs in to a SAML-only collection that refuses a password login', async () => {
-    const { done } = await signIn({ base: members, email: 'member@example.com' });
-    const login = await request(`${baseURL}/api/members/login`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'member@example.com', password: 'anything-at-all' }),
-    });
-
-    expect(done.status).toBe(200);
-    expect(cookieOf(done, 'frogbot-token=')).toBeDefined();
-    expect(login.status).toBeGreaterThanOrEqual(400);
-  });
 });

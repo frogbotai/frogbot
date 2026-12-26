@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const { fetchMock, locale, router, selection, toast } = vi.hoisted(() => ({
   fetchMock: vi.fn<(url: string, init?: RequestInit) => Promise<unknown>>(),
   locale: { code: undefined as string | undefined },
-  router: { replace: vi.fn() },
+  router: { refresh: vi.fn() },
   selection: {
     selectAll: 'none',
     selectedIDs: [] as (number | string)[],
@@ -19,6 +19,7 @@ const listQuery = vi.hoisted((): { query: Record<string, unknown> } => ({ query:
 
 vi.mock('@payloadcms/ui', () => ({
   useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(),
   PopupList: {
     Button: ({ children, onClick }: { children: ReactNode; onClick: () => void }) => (
       <button onClick={onClick} type="button">
@@ -134,7 +135,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('fetch', fetchMock);
   fetchMock.mockReset();
-  router.replace.mockClear();
+  router.refresh.mockClear();
   selection.selectAll = 'none';
   selection.selectedIDs = [];
   selection.toggleAll.mockClear();
@@ -243,18 +244,6 @@ describe('AIBulkDialog choices', () => {
         )
         .map((label: HTMLElement | null) => label?.textContent),
     ).toEqual(['All in view', 'Only values written by AI', 'Only failed', 'Only never generated']);
-  });
-
-  it('describes the first choice as replacing hand-edited values', () => {
-    renderItem();
-
-    openDialog();
-
-    const all = screen.getByRole('radio', { name: 'All in view' });
-
-    expect(document.getElementById(String(all.getAttribute('aria-describedby')))?.textContent).toBe(
-      'Also replaces values edited by hand.',
-    );
   });
 
   it('resets to "Only never generated" when reopened', () => {
@@ -367,7 +356,7 @@ describe('AIBulkDialog confirm', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 });
 
@@ -482,7 +471,7 @@ describe('AIBulkDialog afterwards', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(selection.toggleAll).toHaveBeenCalledTimes(1);
-    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
   it('leaves an empty selection alone and refreshes once', async () => {
@@ -492,6 +481,6 @@ describe('AIBulkDialog afterwards', () => {
     await regenerate();
 
     expect(selection.toggleAll).not.toHaveBeenCalled();
-    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });

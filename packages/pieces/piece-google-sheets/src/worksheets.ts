@@ -1,5 +1,5 @@
+import type { sheets_v4 } from '@googleapis/sheets';
 import { quoted, times } from 'frogbot/pieces';
-import type { sheets_v4 } from 'googleapis';
 import { z } from 'zod';
 
 import { batch, requestOptions, type SheetsArgs, worksheet } from './client.js';

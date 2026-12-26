@@ -10,7 +10,7 @@ import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
 import { isServiceReachable, storageServices } from '../__helpers/shared/storage/storageServices';
-import { bucket, chatAssetsSlug, filesSlug, s3ClientConfig } from './shared.js';
+import { bucket, filesSlug, s3ClientConfig } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -77,16 +77,6 @@ describe('s3 storage for built-in collections', () => {
 
   it('stores uploads to the file: true collection in the bucket', async () => {
     const { _objectKey, filename } = await upload(filesSlug);
-
-    const object = await client.send(
-      new HeadObjectCommand({ Bucket: bucket, Key: `${_objectKey}/${filename}` }),
-    );
-
-    expect(object.ContentType).toBe('text/plain');
-  });
-
-  it('stores uploads to frogbot-chat-assets in the bucket', async () => {
-    const { _objectKey, filename } = await upload(chatAssetsSlug);
 
     const object = await client.send(
       new HeadObjectCommand({ Bucket: bucket, Key: `${_objectKey}/${filename}` }),

@@ -15,7 +15,6 @@ import {
   MAX_PANEL_PARENTS,
   opensInPanel,
   readLinkedRecord,
-  replaceRecordParam,
   scopeToCollection,
   stackOnto,
   wantsTitle,
@@ -38,6 +37,7 @@ import type {
 } from './types.js';
 import { useLeaveGuard } from './useLeaveGuard.js';
 import { useLinkedRecord } from './useLinkedRecord.js';
+import { useRecordParam } from './useRecordParam.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
 
 export {
@@ -122,6 +122,7 @@ export function RecordPanelProvider({
   const listenersRef = useRef(new Set<(event: RecordPanelEvent) => void>());
   const createKeyRef = useRef(0);
   const navigationRef = useRef(0);
+  const writeRecordParam = useRecordParam();
   const stateRef = useRef(state);
 
   useEffect(() => {
@@ -163,7 +164,7 @@ export function RecordPanelProvider({
     ) => {
       show(next, parents, nav, (was) => {
         if (!embedded) {
-          replaceRecordParam(
+          writeRecordParam(
             next.mode === 'edit'
               ? formatRecordParam(collectionSlug, next.collection, next.id)
               : undefined,
@@ -176,7 +177,7 @@ export function RecordPanelProvider({
         else if (next.mode === 'edit') follow(next.id, label, next.collection);
       });
     },
-    [collectionSlug, embedded, follow, show],
+    [collectionSlug, embedded, follow, show, writeRecordParam],
   );
 
   const rerender = useCallback((id: string, collection: string) => {
@@ -209,6 +210,7 @@ export function RecordPanelProvider({
     recordParam,
     show,
     stateRef,
+    writeRecordParam,
   });
 
   const guard = useCallback<RecordPanelContextValue['guard']>(
@@ -390,9 +392,9 @@ export function RecordPanelProvider({
       setLastNav('switch');
       setState({ collection, id, mode: 'edit' });
       if (embedded) follow(id, undefined, collection);
-      else replaceRecordParam(formatRecordParam(collectionSlug, collection, id));
+      else writeRecordParam(formatRecordParam(collectionSlug, collection, id));
     },
-    [collectionSlug, embedded, follow],
+    [collectionSlug, embedded, follow, writeRecordParam],
   );
 
   const expand = useCallback(() => {

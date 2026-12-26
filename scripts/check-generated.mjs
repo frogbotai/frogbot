@@ -6,6 +6,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { mapLimit } from './lib/mapLimit.mjs';
 import { generateEnv, ROOT } from './lib/workspace.mjs';
 
 const FROGBOT_BIN = path.join(ROOT, 'packages', 'frogbot', 'bin.js');
@@ -189,23 +190,6 @@ async function checkPieceTypes({ file, cwd }, { write }) {
 }
 
 const CHECKS = { types: checkTypes, importMap: checkImportMap, pieceTypes: checkPieceTypes };
-
-async function mapLimit(items, limit, work) {
-  const results = [];
-  let next = 0;
-
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next++;
-
-      results[index] = await work(items[index], index);
-    }
-  };
-
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-
-  return results;
-}
 
 function trackedFiles() {
   const listed = spawnSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' });

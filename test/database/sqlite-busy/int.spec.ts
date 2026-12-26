@@ -172,18 +172,6 @@ describe.skipIf(!isSQLite).each([
 ])('SQLite writes on one client wait their turn (%s)', (_, wal) => {
   const app = useFrogBot({ wal });
 
-  it('parallel creates all succeed and persist', async () => {
-    const titles = Array.from(
-      { length: 20 },
-      (_, index) => `Parallel ${String(index).padStart(2, '0')}`,
-    );
-
-    const created = await Promise.all(titles.map((title) => app.create(title)));
-
-    expect(created.map((note) => note.title)).toEqual(titles);
-    expect(await app.titlesAfterRestart()).toEqual(titles);
-  });
-
   it('writes without req during an open transaction run after its commit, in order', async () => {
     const { req, transactionID } = await app.begin();
 

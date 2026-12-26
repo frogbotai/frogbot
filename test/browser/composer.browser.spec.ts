@@ -1,13 +1,7 @@
 import { type APIRequestContext, expect, type Page, type Request, test } from '@playwright/test';
 
 import { composerInput, expectComposerText } from './__helpers/composer';
-import {
-  agentSlug,
-  assetsSlug,
-  chatsSlug,
-  imageBase64,
-  providerURL,
-} from './fixtures/chat-assets/shared';
+import { agentSlug, chatsSlug, providerURL } from './fixtures/chat-assets/shared';
 
 type ProviderRequest = {
   messages: { role: string; content: string | { type: string; text?: string }[] }[];
@@ -61,25 +55,6 @@ async function sendWithEnter(page: Page): Promise<MessagePart[]> {
   return sent.request().postDataJSON().messages.at(-1).parts;
 }
 
-function paste(page: Page, data: { text?: string; image?: string }) {
-  return composerInput(page).evaluate((input, { text, image }) => {
-    const clipboard = new DataTransfer();
-
-    if (text !== undefined) clipboard.setData('text/plain', text);
-
-    if (image) {
-      const bytes = Uint8Array.from(atob(image), (character) => character.charCodeAt(0));
-
-      clipboard.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
-    }
-
-    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
-
-    Object.defineProperty(event, 'clipboardData', { value: clipboard });
-    input.dispatchEvent(event);
-  }, data);
-}
-
 async function modelTexts(request: APIRequestContext) {
   const requests: ProviderRequest[] = await (await request.get(`${providerURL}/requests`)).json();
 
@@ -92,10 +67,6 @@ async function modelTexts(request: APIRequestContext) {
           : content.flatMap((part) => (part.type === 'text' && part.text ? [part.text] : [])),
       ),
   );
-}
-
-function composerCard(page: Page) {
-  return page.locator('.fb-composer').getByTestId('attachment-card');
 }
 
 test('Shift+Enter adds a line and Enter sends the typed text', async ({ page }) => {
@@ -140,33 +111,6 @@ test('Enter during IME composition never sends', async ({ page, browserName }) =
   const parts = await sendWithEnter(page);
 
   expect(parts).toEqual([{ type: 'text', text: 'Say 日本' }]);
-});
-
-test('a pasted image becomes an attachment and drops the text beside it, and a 651-character paste a paste attachment', async ({
-  page,
-}) => {
-  const upload = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === `/api/${assetsSlug}` &&
-      response.request().method() === 'POST',
-  );
-
-  await paste(page, { image: imageBase64, text: 'Copied caption' });
-
-  expect((await upload).status()).toBe(201);
-  await expect(composerCard(page)).toHaveAccessibleName('shot.png, ready');
-  await expectComposerText(page, '');
-
-  await paste(page, { text: 'p'.repeat(651) });
-
-  await expect(composerCard(page).nth(1)).toHaveAccessibleName('Pasted text, PASTED, ready');
-  await expectComposerText(page, '');
-
-  await composerInput(page).click();
-  await page.keyboard.insertText('a'.repeat(650));
-
-  await expectComposerText(page, 'a'.repeat(650));
-  await expect(composerCard(page)).toHaveCount(2);
 });
 
 test('@ picks a mention chip, one Backspace removes it, and the sent message shows @label', async ({

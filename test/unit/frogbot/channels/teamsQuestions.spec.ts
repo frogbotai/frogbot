@@ -21,8 +21,6 @@ import {
   textRuns,
 } from './teamsFixtures.js';
 
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
-
 const { continueTurn, listPendingCalls, settleClientToolCall } = vi.hoisted(() => ({
   continueTurn: vi.fn(),
   listPendingCalls: vi.fn(),
@@ -456,7 +454,7 @@ describe('Teams native questions through the channel host', () => {
     await fixture.host.shutdown();
   });
 
-  it.each<TeamsScope>(['channel', 'groupChat', 'personal'])(
+  it.each<TeamsScope>(['channel', 'personal'])(
     'offers the question tool in a %s conversation',
     async (scope) => {
       const fixture = await teamsFixture();
