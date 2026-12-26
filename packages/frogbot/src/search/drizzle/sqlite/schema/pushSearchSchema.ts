@@ -23,7 +23,7 @@ function isCurrent(rows: SearchObjectRow[], schema: SearchSchema): boolean {
     rows.every(
       ({ name, type }) =>
         expected.has(name) ||
-        (type === 'table' && tables.some((prefix) => name.startsWith(prefix))),
+        (type !== 'trigger' && tables.some((prefix) => name.startsWith(prefix))),
     )
   );
 }

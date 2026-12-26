@@ -38,6 +38,7 @@ export type SearchColumn = {
 export type SearchTarget = {
   collection: string;
   keys?: string;
+  latest?: string;
   lexical?: {
     columns: SearchColumn[];
     key: SearchRowKey;
