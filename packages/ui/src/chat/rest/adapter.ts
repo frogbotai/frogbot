@@ -18,6 +18,7 @@ import {
   type ToolCallSettlement,
 } from '../adapter.js';
 import type { ArtifactSaveResult, StoredArtifact } from '../artifacts/types.js';
+import { kindFrom } from '../attachment-kind.js';
 import { type MessageDocument, messageDocumentToUIMessage, messageSummaries } from '../messages.js';
 import { dictateLive } from './dictate.js';
 import { FrogBotChatTransport, prepareChatRequest } from './transport.js';
@@ -135,6 +136,20 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
       method: 'PATCH',
       json: data,
     });
+
+  const fileExists = async (path: string, signal: AbortSignal) => {
+    try {
+      const response = await sdk.request(path, { headers: { Range: 'bytes=0-0' }, signal });
+
+      await response.body?.cancel();
+
+      return true;
+    } catch {
+      signal.throwIfAborted();
+
+      return false;
+    }
+  };
 
   const settle = async (agent: string, chatId: ChatId, body: Record<string, unknown>) => {
     const path = `/agents/${encodeURIComponent(agent)}/chats/${segment(chatId)}/settle`;
@@ -307,16 +322,20 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
 
       if (typeof asset.text === 'string' && as !== 'blob') return { ...stored, text: asset.text };
 
-      const response = await sdk.request(
-        `${collectionPath}/file/${encodeURIComponent(asset.filename)}`,
-        { signal },
-      );
-
-      return {
+      const details = {
         ...stored,
         ...(asset.filesize == null ? {} : { filesize: asset.filesize }),
-        blob: await response.blob(),
       };
+
+      const path = `${collectionPath}/file/${encodeURIComponent(asset.filename)}`;
+
+      if (as !== 'blob' && kindFrom(stored) === 'pdf' && (await fileExists(path, signal))) {
+        return details;
+      }
+
+      const response = await sdk.request(path, { signal });
+
+      return { ...details, blob: await response.blob() };
     },
     saveFile: async (file) => {
       const { files } = await loadServerManifest();
