@@ -6,12 +6,14 @@ import {
   toOpenAIErrorResponse,
   toStatusErrorResponse,
 } from '@frogbotai/gateway/errors';
+import { executeAuthStrategies } from 'payload';
 
 import { canUseAIModel, enforceAIAccess } from '../ai/access.js';
 import { methodForModel } from '../ai/catalog.js';
 import { routerAliases } from '../ai/resolve.js';
 import type { AIMethod } from '../ai/types.js';
 import type { FrogBot } from '../frogbot.js';
+import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { matchLivePath, openLiveTranscription, sendLiveAudio } from './live-transcription.js';
 
@@ -162,8 +164,16 @@ export async function handleGatewayRequest({
   }
 
   const req = await frogbot.createRequest({ headers: request.headers });
-  const auth = await frogbot.auth({ headers: request.headers, req });
-  req.user = auth.user;
+  const payloadReq = toPayloadRequest(req);
+  const { responseHeaders, user } = await executeAuthStrategies({
+    canSetHeaders: false,
+    headers: request.headers,
+    payload: payloadReq.payload,
+    req: payloadReq,
+  });
+
+  payloadReq.responseHeaders = responseHeaders;
+  payloadReq.user = user;
   if (!req.user) return errorResponse(format, { status: 401, message: 'Unauthorized' });
 
   const live = request.method === 'POST' ? matchLivePath(pathname) : undefined;
