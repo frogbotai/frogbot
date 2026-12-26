@@ -1,7 +1,8 @@
 import { continueLook, continuePage } from '../auth/signIn/continuePage.js';
 import type { Endpoint } from '../endpoints/types.js';
 import { frogbotError, type FrogBotErrorCode } from '../errors/catalog.js';
-import { isFrogBotError, withHeaders } from '../errors/FrogBotError.js';
+import { withHeaders } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import { pieceInstanceDefinition } from '../pieces/definePiece.js';
 import { isPieceSignIn } from '../pieces/oauth.js';
 import type { PieceInstance } from '../pieces/types.js';

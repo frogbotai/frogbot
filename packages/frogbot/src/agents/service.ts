@@ -13,7 +13,7 @@ import type { SanitizedAIConfig } from '../ai/types.js';
 import { keepsOwnRow } from '../chat/turn/summaries.js';
 import type { ManifestResponse } from '../chat/types.js';
 import { frogbotError } from '../errors/catalog.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import { mcpConnectionsOf } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
 import { pieceInstanceDefinition, pieceToolInstance } from '../pieces/definePiece.js';

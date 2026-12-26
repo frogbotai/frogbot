@@ -12,7 +12,7 @@ import {
 } from 'payload';
 
 import { frogbotError } from '../errors/catalog.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import { runKVLock } from '../kv/lock.js';
 import type { KV, KVLockCallback } from '../kv/types.js';
 import { toPayloadRequest } from '../seams/request.js';

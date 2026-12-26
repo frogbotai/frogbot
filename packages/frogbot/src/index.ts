@@ -387,8 +387,8 @@ export {
   type ErrorDetails,
   type ErrorFactory,
   FrogBotError,
-  isFrogBotError,
 } from './errors/FrogBotError.js';
+export { isFrogBotError } from './errors/isFrogBotError.js';
 export { toFrogBotError, toProblem, type ToProblemOptions } from './errors/toProblem.js';
 export type { AIFieldArgs, AISelectFieldArgs } from './fields/baseFields/ai/index.js';
 export { aiField } from './fields/baseFields/ai/index.js';

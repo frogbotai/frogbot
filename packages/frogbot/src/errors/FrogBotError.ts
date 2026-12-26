@@ -3,8 +3,6 @@ import { APIError } from 'payload';
 
 import { DOCS_URL } from './docsUrl.js';
 
-export { isFrogBotError } from './isFrogBotError.js';
-
 /** One code in a catalog passed to `defineErrors`. */
 export type ErrorDefinition = {
   /** The HTTP status sent for this code. */

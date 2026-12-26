@@ -2,7 +2,7 @@ import { Cron } from 'croner';
 import type { Payload } from 'payload';
 
 import { loadConfig } from '../config/load.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import type { FrogBot } from '../frogbot.js';
 import { toPayloadRequest } from '../seams/request.js';
 import { formatCliError } from './formatCliError.js';

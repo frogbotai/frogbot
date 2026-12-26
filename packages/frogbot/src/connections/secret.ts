@@ -1,7 +1,7 @@
 import { listLinkedModels, seedLinkedModels } from '../ai/providerModels.js';
 import type { Endpoint } from '../endpoints/types.js';
 import { frogbotError } from '../errors/catalog.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import { pieceInstanceDefinition } from '../pieces/definePiece.js';
 import type { PieceJSON } from '../pieces/types.js';
 import type { FrogBotRequest } from '../types/request.js';

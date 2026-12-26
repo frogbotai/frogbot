@@ -9,7 +9,7 @@ import { getObjectDotNotation } from 'payload/shared';
 
 import type { DocID } from '../../../collections/config/types.js';
 import type { AutonumberEntry, AutonumberKeyEntry } from '../../../config/sanitized.js';
-import { isFrogBotError } from '../../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../../errors/isFrogBotError.js';
 import type { FrogBot } from '../../../frogbot.js';
 import type { KV } from '../../../kv/types.js';
 import { toPayloadDatabase } from '../../../seams/request.js';

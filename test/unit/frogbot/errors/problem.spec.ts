@@ -7,11 +7,9 @@ import { buildConnectionOAuthEndpoints } from '../../../../packages/frogbot/src/
 import type { SanitizedConnectionsConfig } from '../../../../packages/frogbot/src/connections/types.js';
 import { problemAfterError } from '../../../../packages/frogbot/src/errors/afterError.js';
 import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
-import {
-  defineErrors,
-  isFrogBotError,
-} from '../../../../packages/frogbot/src/errors/FrogBotError.js';
+import { defineErrors } from '../../../../packages/frogbot/src/errors/FrogBotError.js';
 import { gatewayFrogBotError } from '../../../../packages/frogbot/src/errors/gateway.js';
+import { isFrogBotError } from '../../../../packages/frogbot/src/errors/isFrogBotError.js';
 import { toProblem } from '../../../../packages/frogbot/src/errors/toProblem.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
 import { routed } from '../../../__helpers/shared/routed.js';

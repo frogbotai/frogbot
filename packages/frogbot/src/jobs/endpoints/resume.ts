@@ -1,7 +1,8 @@
 import { htmlPage, LOAD_NOTHING_POLICY } from '../../endpoints/htmlPage.js';
 import type { Endpoint } from '../../endpoints/types.js';
 import { frogbotError, type FrogBotErrorCode } from '../../errors/catalog.js';
-import { isFrogBotError, withHeaders } from '../../errors/FrogBotError.js';
+import { withHeaders } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { toPayloadRequest } from '../../seams/request.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { findWaitpoint, resumeWaitpoint } from '../waitpoints/operations.js';
