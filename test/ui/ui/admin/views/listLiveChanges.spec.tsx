@@ -44,6 +44,7 @@ vi.mock('@payloadcms/ui', () => {
     useRouter: () => ({ refresh }),
     useSearchParams: () => new URLSearchParams(window.location.search),
     useRouteTransition: () => ({ isTransitioning: false }),
+    useServerFunctions: () => ({ serverFunction: () => Promise.resolve({}) }),
     useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   };
 });
