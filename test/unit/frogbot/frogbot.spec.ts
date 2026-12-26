@@ -1,3 +1,4 @@
+import { executeAuthStrategies } from 'payload';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { buildManifestEndpoint } from '../../../packages/frogbot/src/chat/manifest.js';
@@ -34,6 +35,7 @@ vi.mock('payload', () => {
     },
     getPayload: vi.fn(() => mockPayload),
     createPayloadRequest: vi.fn(({ req }) => ({ ...req, payload: mockPayload })),
+    executeAuthStrategies: vi.fn(() => Promise.resolve({ user: { id: 'user-1' } })),
     handleEndpoints: vi.fn(() => new Response('ok')),
     __getMockPayload: () => mockPayload,
     __resetMockPayload: () => {
@@ -594,12 +596,6 @@ describe('FrogBot class', () => {
       Object.assign(config.ai!.access, access);
       const frogbot = new FrogBot();
       await frogbot.init({ config, disableOnInit: true });
-      const payloadMod = await import('payload');
-      const payload = (
-        payloadMod as unknown as { __getMockPayload: () => ReturnType<typeof createMockPayload> }
-      ).__getMockPayload();
-
-      payload.auth.mockResolvedValue({ user: { id: 'user-1' }, permissions: {} });
       const handler = vi.fn((request: Request) =>
         Response.json({ path: new URL(request.url).pathname }),
       );
@@ -613,16 +609,6 @@ describe('FrogBot class', () => {
       const config = withAI(makeConfig());
       const frogbot = new FrogBot();
       await frogbot.init({ config, disableOnInit: true });
-      const payloadMod = await import('payload');
-      const payload = (
-        payloadMod as unknown as { __getMockPayload: () => ReturnType<typeof createMockPayload> }
-      ).__getMockPayload();
-
-      payload.auth.mockResolvedValue({
-        user: { id: 'user-1' },
-        permissions: {},
-      });
-
       const handler = vi.fn((request: Request, _opts?: { context?: Record<string, unknown> }) =>
         Response.json({ path: new URL(request.url).pathname }),
       );
@@ -653,12 +639,11 @@ describe('FrogBot class', () => {
       const config = withAI(makeConfig());
       const frogbot = new FrogBot();
       await frogbot.init({ config, disableOnInit: true });
-      const payloadMod = await import('payload');
-      const payload = (
-        payloadMod as unknown as { __getMockPayload: () => ReturnType<typeof createMockPayload> }
-      ).__getMockPayload();
 
-      payload.auth.mockResolvedValue({ user: null, permissions: {} });
+      vi.mocked(executeAuthStrategies)
+        .mockResolvedValueOnce({ user: null })
+        .mockResolvedValueOnce({ user: null });
+
       const handler = vi.fn();
       frogbot.gateway!.handler = handler;
 

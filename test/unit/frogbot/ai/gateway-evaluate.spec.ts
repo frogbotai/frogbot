@@ -24,37 +24,40 @@ function makeFrogBot({
   user?: object | null;
   evaluate?: (args: { req: unknown; model: string }) => boolean;
 } = {}) {
-  const req = { user: null as object | null };
+  const authenticate = vi.fn(() => Promise.resolve({ user }));
+  const req = {
+    user: null as object | null,
+    payload: { authStrategies: [{ name: 'test', authenticate }] },
+  };
+
   const handler = vi.fn(() =>
     Promise.resolve(Response.json({ answers: { refunded: { probability: 0.9 } } })),
   );
 
-  const auth = vi.fn(() => Promise.resolve({ user }));
   const createRequest = vi.fn(() => Promise.resolve(req));
   const frogbot = {
     gateway: { handler },
     config: { ai: { access: { evaluate } } },
     createRequest,
-    auth,
   } as unknown as FrogBot;
 
-  return { frogbot, req, handler, auth, createRequest };
+  return { frogbot, req, handler, authenticate, createRequest };
 }
 
 describe('FrogBot gateway evaluation', () => {
   it('authenticates and forwards /api/v1/evaluate with the request context', async () => {
-    const { frogbot, req, handler, auth, createRequest } = makeFrogBot();
+    const { frogbot, req, handler, authenticate, createRequest } = makeFrogBot();
 
     const response = await createGatewayHandler(frogbot)(makeRequest());
 
     expect(response.status).toBe(200);
-    expect(auth).toHaveBeenCalledOnce();
+    expect(authenticate).toHaveBeenCalledOnce();
     expect(createRequest).toHaveBeenCalledOnce();
     expect(handler).toHaveBeenCalledWith(
       expect.objectContaining({ url: 'http://localhost/v1/evaluate' }),
       { context: { req } },
     );
-    expect(req.user).toEqual({ id: 'user-1' });
+    expect(req.user).toEqual({ id: 'user-1', _strategy: 'test' });
   });
 
   it('rejects unauthenticated requests without forwarding them', async () => {

@@ -11,11 +11,12 @@ function makeFrogBot({
   routers?: Record<string, { model: string }>;
 } = {}) {
   const handler = vi.fn(() => Promise.resolve(Response.json({ input_tokens: 3 })));
+  const authenticate = () => Promise.resolve({ user: { id: 'user-1' } });
+  const payload = { authStrategies: [{ name: 'test', authenticate }] };
   const frogbot = {
     gateway: { handler, registry: { anthropic: { languageModel: () => ({}) } } },
     config: { ai: { routers, access: { generate } } },
-    createRequest: vi.fn(() => Promise.resolve({ user: null })),
-    auth: vi.fn(() => Promise.resolve({ user: { id: 'user-1' } })),
+    createRequest: vi.fn(() => Promise.resolve({ user: null, payload })),
   } as unknown as FrogBot;
 
   return { frogbot, handler };
