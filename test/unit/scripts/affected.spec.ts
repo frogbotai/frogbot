@@ -335,6 +335,13 @@ describe('CHECK_INPUTS', () => {
     expect(map([file]).checks).toContain('generated');
   });
 
+  it.each(['packages/plugins/seo/src/admin/styles.css', 'scripts/lib/wideHasRules.mjs'])(
+    'checks the UI architecture when %s changes',
+    (file) => {
+      expect(map([file]).checks).toContain('ui-architecture');
+    },
+  );
+
   it('covers the core-boundaries baseline, but not the source it scans', () => {
     expect(map(['scripts/core-boundaries-baseline.json'])).toMatchObject({
       checks: ['core-boundaries'],

@@ -50,63 +50,70 @@
     border-block: 0;
   }
 
-  .template-default:has(.fb-nav-shell) {
+  .template-default:has(> .fb-nav-shell) {
     --frogbot-nav-width: var(--frogbot-nav-open-width, 17rem);
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .template-default:has(.fb-nav-shell[data-nav-state="desktop-nav-closed"]) {
+  .template-default:has(> .fb-nav-shell[data-nav-state="desktop-nav-closed"]) {
     --frogbot-nav-width: 60px;
   }
 
-  .template-default:has(.fb-nav-shell[data-nav-state="mobile-nav-open"]),
-  .template-default:has(.fb-nav-shell[data-nav-state="mobile-nav-closed"]) {
+  .template-default:has(> .fb-nav-shell[data-nav-state="mobile-nav-open"]),
+  .template-default:has(> .fb-nav-shell[data-nav-state="mobile-nav-closed"]) {
     grid-template-columns: minmax(0, 1fr);
   }
 
   @media (max-width: 767px) {
-    .template-default:has(.fb-nav-shell:not([data-nav-hydrated])) {
+    .template-default:has(> .fb-nav-shell:not([data-nav-hydrated])) {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  .template-default:has(.fb-nav-shell) > .template-default__wrap {
+  .fb-nav-shell ~ .template-default__wrap {
     min-width: 0;
   }
 
-  body:has(.fb-nav-shell) .app-header__account,
-  body:has(.fb-nav-shell) .app-header__sidebar-toggle .icon--sidebar,
-  body:has(.fb-nav-shell:not([data-nav-state^="mobile"])) .app-header__sidebar-toggle {
+  .fb-nav-shell ~ .template-default__wrap .app-header__account,
+  .fb-nav-shell ~ .template-default__wrap .app-header__sidebar-toggle .icon--sidebar,
+  .fb-nav-shell:not([data-nav-state^="mobile"])
+    ~ .template-default__wrap
+    .app-header__sidebar-toggle {
     display: none;
   }
 
-  body:has(.fb-nav-shell) .app-header__controls-wrapper {
+  .fb-nav-shell ~ .template-default__wrap .app-header__controls-wrapper {
     justify-content: flex-end;
   }
 
-  body:has(.fb-nav-shell[data-nav-state="mobile-nav-closed"]) .app-header__step-nav-wrapper,
-  body:has(.fb-nav-shell[data-nav-state="mobile-nav-closed"]) .step-nav {
+  .fb-nav-shell[data-nav-state="mobile-nav-closed"]
+    ~ .template-default__wrap
+    .app-header__step-nav-wrapper,
+  .fb-nav-shell[data-nav-state="mobile-nav-closed"] ~ .template-default__wrap .step-nav {
     min-width: 0;
     overflow: hidden;
   }
 
-  body:has(.fb-nav-shell[data-nav-state="mobile-nav-closed"])
-    .step-nav:has(.step-nav__last)
+  .fb-nav-shell[data-nav-state="mobile-nav-closed"]
+    ~ .template-default__wrap
+    .step-nav
     > :not(.step-nav__last) {
     display: none;
   }
 
-  body:has(.fb-nav-shell[data-nav-state="mobile-nav-closed"]) .step-nav__last {
+  .fb-nav-shell[data-nav-state="mobile-nav-closed"] ~ .template-default__wrap .step-nav__last {
     max-width: none;
     min-width: 0;
   }
 
-  body:has(.fb-nav-shell[data-nav-state="mobile-nav-closed"])
+  .fb-nav-shell[data-nav-state="mobile-nav-closed"]
+    ~ .template-default__wrap
     .app-header__step-nav-wrapper:has(
       .dashboard-breadcrumb-select,
       .dashboard-breadcrumb-dropdown__editing
     ),
-  body:has(.fb-nav-shell[data-nav-state="mobile-nav-closed"])
+  .fb-nav-shell[data-nav-state="mobile-nav-closed"]
+    ~ .template-default__wrap
     .step-nav:has(.dashboard-breadcrumb-select, .dashboard-breadcrumb-dropdown__editing) {
     overflow: visible;
   }

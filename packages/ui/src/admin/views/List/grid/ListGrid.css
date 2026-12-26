@@ -41,11 +41,7 @@
     mask-image: linear-gradient(to left, transparent, #000 var(--spacer-3));
   }
 
-  .fb-list-grid
-    .table
-    tr:has(> [data-title-cell])
-    > td.cell--linked:not([data-cell-edit-click="false"], [data-title-cell])
-    > a {
+  .fb-list-grid .table td.cell--linked[data-plain-link]:not([data-cell-edit-click="false"]) > a {
     color: inherit;
     font-weight: inherit;
     text-decoration: none;
@@ -210,8 +206,9 @@
   .fb-list-grid[data-row-wrap]
     .table
     tbody
-    td:has(> .fb-list-done:not(:empty))
-    > :is(span, a, button):not(.fb-cell-pencil, .fb-list-done) {
+    td
+    > .fb-list-done:not(:empty)
+    ~ :is(span, a, button):not(.fb-cell-pencil, .fb-list-done) {
     display: -webkit-inline-box;
     max-width: calc(100% - 26px);
     vertical-align: top;
@@ -270,8 +267,8 @@
 
   .fb-list-grid:not([data-row-wrap])
     .table
-    td.cell--linked:not(:has(> .fb-list-done:not(:empty)))
-    > :is(a, button):not(.fb-cell-pencil) {
+    td.cell--linked
+    > :is(a, button):not(.fb-cell-pencil):not(.fb-list-done:not(:empty) ~ *) {
     display: block;
     align-content: center;
     max-width: 32rem;
@@ -285,8 +282,9 @@
 
   .fb-list-grid:not([data-row-wrap])
     .table
-    td:has(> .fb-list-done:not(:empty))
-    > :not(.fb-list-done, .fb-cell-pencil) {
+    td
+    > .fb-list-done:not(:empty)
+    ~ :not(.fb-list-done, .fb-cell-pencil) {
     display: inline-block;
     max-width: min(32rem, calc(100% - 26px));
     overflow: hidden;

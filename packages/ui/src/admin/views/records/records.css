@@ -31,9 +31,13 @@
     vertical-align: -3px;
   }
 
-  .collection-view--list tr[data-selected]:not(:has(.select-row input:checked)) td {
-    background:
+  .collection-view--list tr[data-selected]:not(:has(.select-row input:checked)) {
+    --fb-open-row-bg:
       linear-gradient(var(--fb-selected-row-bg), var(--fb-selected-row-bg)), var(--color-bg);
+  }
+
+  .collection-view--list tr[data-selected] td {
+    background: var(--fb-open-row-bg);
   }
 
   .collection-view--list tr[data-selected] td:first-child {
@@ -100,7 +104,7 @@
     display: none;
   }
 
-  td:has(> .fb-list-done:not(:empty)) > :not(.fb-list-done, .fb-cell-pencil) {
+  td > .fb-list-done:not(:empty) ~ :not(.fb-list-done, .fb-cell-pencil) {
     display: inline-block;
     max-width: calc(100% - 26px);
     vertical-align: middle;
