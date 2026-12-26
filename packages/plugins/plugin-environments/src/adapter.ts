@@ -178,10 +178,7 @@ export function environmentsAdapter({
 
       if (retryable) return await masked(mask, () => Promise.reject(error));
 
-      throw frogbotError(
-        'vm.start-failed',
-        `VM '${args.vmId}' couldn't start its environment: ${reason}`,
-      );
+      throw frogbotError('vm.start-failed', { detail: reason, data: { vmId: args.vmId } });
     } finally {
       await driver?.close();
     }
