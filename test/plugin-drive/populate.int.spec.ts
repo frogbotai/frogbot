@@ -14,6 +14,7 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 type Report = Doc & {
   files: Doc[];
+  digest?: string;
   fileTexts: string[];
   mixed: { relationTo: string; value: Doc }[];
   parent: Report;
@@ -121,6 +122,43 @@ describe('Files populated in other records', () => {
     const { data } = (await response.json()) as { data: { Report: { files: { text: string }[] } } };
 
     expect(data.Report.files[0]).toEqual({ text: 'pineapple forecast' });
+  });
+
+  it('keeps the text for server code, also while it answers a REST request', async () => {
+    const local = (await booted.frogbot.findByID({
+      collection: 'reports',
+      id: report.id,
+      depth: 1,
+      overrideAccess: true,
+    })) as unknown as Report;
+
+    expect(local.files).toMatchObject([{ id: kept.id, text: 'pineapple forecast' }]);
+
+    const { digest, files } = await read(`depth=1&digest=${report.id}`);
+
+    expect(digest).toBe('pineapple forecast');
+    expect(files).toHaveLength(1);
+    expect(files[0]).not.toHaveProperty('text');
+  });
+
+  it('leaves the text out of the answer to a save and of versions', async () => {
+    const { body: saved } = await booted.restClient.patch<{ doc: Report }>(
+      `/api/reports/${report.id}?depth=1`,
+      { files: [kept.id] },
+      { headers: ana.headers },
+    );
+
+    expect(saved.doc.files).toMatchObject([{ id: kept.id, filename: 'kept.txt' }]);
+
+    const { body: versions } = await booted.restClient.get<{ docs: { version: Report }[] }>(
+      `/api/reports/versions?depth=1&where[parent][equals]=${report.id}`,
+      { headers: ana.headers },
+    );
+
+    expect(versions.docs[0].version.files).toMatchObject([{ id: kept.id }]);
+    expect(JSON.stringify([saved.doc.files, versions.docs[0].version.files])).not.toContain(
+      'pineapple',
+    );
   });
 
   it('gives only the id of a file the person may not read', async () => {

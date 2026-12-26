@@ -37,6 +37,27 @@ const Reports: CollectionConfig = {
     { name: 'parent', type: 'relationship', relationTo: 'reports' },
     { name: 'fileTexts', type: 'text', hasMany: true, virtual: 'files.text' },
   ],
+  hooks: {
+    afterRead: [
+      async ({ doc, req }) => {
+        const asked = req.searchParams.get('digest') === String(doc.id);
+
+        if (!asked || req.context.digesting) return doc;
+
+        const report = await req.frogbot.findByID({
+          collection: 'reports',
+          id: doc.id,
+          depth: 1,
+          context: { digesting: true },
+          req,
+        });
+
+        const [first] = report.files as { text?: string }[];
+
+        return { ...doc, digest: first?.text };
+      },
+    ],
+  },
 };
 
 export default await buildTestConfig({

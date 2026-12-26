@@ -258,10 +258,30 @@ export function numericParent<T extends Record<string, unknown> | undefined>(
   return Number.isSafeInteger(id) ? { ...data, [runtime.folderField]: id } : data;
 }
 
-function withoutPopulatedText<T extends object>(args: T): T {
-  const { currentDepth = 1, select } = args as { currentDepth?: number; select?: unknown };
+/**
+ * Leaves each file's stored text out of the records a REST response sends. The REST handlers call an
+ * operation without `overrideAccess`, which the Local API always sets, so server code keeps the text.
+ */
+export function withoutTextInResponses(
+  filesSlug: string,
+  collection: CollectionConfig,
+): CollectionConfig {
+  return {
+    ...collection,
+    hooks: {
+      ...collection.hooks,
+      beforeOperation: [
+        ...(collection.hooks?.beforeOperation ?? []),
+        ({ args, overrideAccess, req }) => {
+          if (req.payloadAPI !== 'REST' || overrideAccess !== undefined) return args;
 
-  return currentDepth > 1 && !select ? { ...args, select: { text: false } } : args;
+          const { populate } = args as { populate?: Record<string, unknown> };
+
+          return { ...args, populate: { [filesSlug]: { text: false }, ...populate } };
+        },
+      ],
+    },
+  };
 }
 
 /** Adds Drive's fields, access and hooks to the files or folders collection. */
@@ -313,8 +333,12 @@ export function withDrive(
 
                 return args;
               },
-              ({ args, collection: files, operation }) =>
-                operation === 'read' && !files.select ? withoutPopulatedText(args) : args,
+              ({ args }) => {
+                const { deletedAt, ...rest } =
+                  (args as { select?: Record<string, unknown> }).select ?? {};
+
+                return rest.text === false && deletedAt === true ? { ...args, select: rest } : args;
+              },
             ],
           }),
       beforeValidate: [

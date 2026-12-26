@@ -16,7 +16,7 @@ import {
 } from 'frogbot';
 
 import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
-import { withDrive } from './collections.js';
+import { withDrive, withoutTextInResponses } from './collections.js';
 import { withDriveArtifacts } from './driveArtifacts.js';
 import { createArtifactEndpoint } from './endpoints/artifacts.js';
 import { browseEndpoint } from './endpoints/browse.js';
@@ -172,7 +172,11 @@ export const drivePlugin = definePlugin<DrivePluginOptions | undefined>({
       ...(existingFolders ? [] : [withDrive(runtime, folders, 'folder')]),
       ...(existingFiles ? [] : [withDrive(runtime, files, 'file')]),
       marksCollection(runtime, options.markOverrides ?? {}),
-    ];
+    ].map((collection) =>
+      files.select || files.defaultPopulate
+        ? collection
+        : withoutTextInResponses(filesSlug, collection),
+    );
 
     const tasks: TaskConfig[] = [
       {
