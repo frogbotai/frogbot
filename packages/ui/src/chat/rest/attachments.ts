@@ -97,7 +97,7 @@ export function createReadAttachment({
         }
 
         signal.throwIfAborted();
-      } else if (kindFrom(stored) === 'pdf' && (opens || url)) {
+      } else if (kindFrom(stored) === 'pdf' && opens) {
         return { ...sized, url: url ?? '' };
       }
 

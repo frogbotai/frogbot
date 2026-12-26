@@ -171,32 +171,16 @@ describe('attachment tiles', () => {
     expect(await screen.findByText("This file couldn't be loaded.")).toBeTruthy();
   });
 
-  it('links a PDF to its file when no panel can open it', async () => {
+  it('downloads a PDF for its link when no panel can open it', async () => {
     const { adapter, reads } = setup({ asset: pdf });
 
     show({ adapter, asset: pdf, panel: false });
 
     const link = await screen.findByRole('link', { name: 'report.pdf' });
 
-    expect(link.getAttribute('href')).toBe(
-      `/api/assets/file/report.pdf?${encodeURIComponent(updatedAt)}`,
-    );
-    expect(link.getAttribute('download')).toBe('report.pdf');
-    expect(reads).toEqual(['/assets/a?depth=0']);
-  });
-
-  it('downloads a PDF for its link when the link could not carry the sign-in', async () => {
-    const { adapter } = setup({
-      apiBase: crossOrigin,
-      asset: pdf,
-      headers: { Authorization: 'Bearer session' },
-    });
-
-    show({ adapter, asset: pdf, panel: false });
-
-    const link = await screen.findByRole('link', { name: 'report.pdf' });
-
     expect(link.getAttribute('href')).toBe('blob:chat-asset');
+    expect(link.getAttribute('download')).toBe('report.pdf');
+    expect(reads).toEqual(['/assets/a?depth=0', '/assets/file/report.pdf']);
   });
 
   it('shows an image by its URL once it has loaded', async () => {
