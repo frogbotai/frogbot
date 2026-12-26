@@ -268,12 +268,14 @@ export function PanelRecordChanges() {
   useRecordChanges({
     collections: collectionSlug && record ? [collectionSlug] : [],
     onChange: ({ changes, resync }) => {
-      const saved = changes.find(
-        (change) =>
-          change.operation === 'update' &&
-          String(change.id) === record &&
-          isNewer(change.updatedAt, held.current.updatedAt),
-      );
+      const saved = changes
+        .filter(
+          (change) =>
+            change.operation === 'update' &&
+            String(change.id) === record &&
+            isNewer(change.updatedAt, held.current.updatedAt),
+        )
+        .at(-1);
 
       if (!resync && !saved) return;
 

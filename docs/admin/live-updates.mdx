@@ -22,7 +22,7 @@ changes.addEventListener('changes', (event) => {
 | --- | --- | --- | --- |
 | `collections` | comma-separated slugs | every app collection | Only send changes to these collections. An empty list, an unknown slug, or one of FrogBot's own collections answers `400`. |
 
-Each `changes` event carries an array of `RecordChange` (exported as a type from `frogbot`):
+Each `changes` event carries an array of `RecordChange` (exported as a type from `frogbot`), in the order they were committed. One event can hold several changes to one record:
 
 ```ts
 type RecordChange = {
@@ -74,8 +74,8 @@ The admin's board, calendar, timeline and gallery views use it already: a record
 
 ## What a subscriber receives
 
-- **Only records it may read.** Before each batch, the stream signs in again with the credentials it was opened with, then checks each change against the collection's `read` access as that user, the way the same request would. A stream opened with an API key is checked as the key, not as the key owner's session. When the sign-in no longer works (the user was deleted, the session logged out or expired, the API key revoked or expired), the stream closes; an `EventSource` reconnects with the browser's current cookie. A collection whose `read` returns `false` sends nothing. When `read` returns a query, only records that match it are sent. A delete is sent to every subscriber whose `read` isn't `false`; it reveals only that an id was deleted.
-- **Committed changes only.** Changes are sent after the operation's transaction commits, and never for one that rolls back. Changes made in one transaction arrive together as one event. With transactions off (SQLite's default, or MongoDB without a replica set), each record is sent as soon as it is saved, so a bulk update sends one event per record.
+- **Only records it may read.** Before each batch, the stream signs in again with the credentials it was opened with, then checks each change against the collection's `read` access as that user, the way the same request would. A stream opened with an API key is checked as the key, not as the key owner's session. When the sign-in no longer works (the user was deleted, the session logged out or expired, the API key revoked or expired), or the access check fails, the stream closes; an `EventSource` reconnects with the browser's current cookie. A collection whose `read` returns `false` sends nothing. When `read` returns a query, only records that match it are sent. A delete is sent to every subscriber whose `read` isn't `false`; it reveals only that an id was deleted.
+- **Committed changes only.** Changes are sent after the operation's transaction commits, and never for one that rolls back. Changes made in one transaction arrive together as one event. With transactions off (SQLite's default, or MongoDB without a replica set), each record is sent as soon as it is saved. Records saved while an event is still going out arrive together in the next one, so a bulk update sends a few events, not one per record.
 - **App collections only.** FrogBot's own collections (chats, messages, jobs, key-value entries, preferences, usage logs) publish nothing.
 
 A write straight to the database adapter (`frogbot.db.updateOne` and the like) skips collection hooks, so it publishes nothing.
