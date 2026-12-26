@@ -197,16 +197,34 @@ describe('hasAccessToAll', () => {
     return { userHasAccessToAll, app: { ...runtime, userHasAccessToAll } };
   };
 
-  it('asks the app once for all the access rules a request checks at the same time', async () => {
+  it('asks the app once and remembers the answer', async () => {
     const { userHasAccessToAll, app } = asking(() => Promise.resolve(true));
     const req = drive([]).request(1);
 
-    const answers = await Promise.all(
-      Array.from({ length: RULES }, () => hasAccessToAll(app, req)),
+    expect(await hasAccessToAll(app, req)).toBe(true);
+    expect(await hasAccessToAll(app, req)).toBe(true);
+    expect(userHasAccessToAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('never makes one check wait for the answer of another that is still running', async () => {
+    let answerFirst = (_: boolean) => {};
+
+    const { userHasAccessToAll, app } = asking(() => Promise.resolve(true));
+
+    userHasAccessToAll.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answerFirst = resolve;
+      }),
     );
 
-    expect(answers).toEqual(Array.from({ length: RULES }, () => true));
-    expect(userHasAccessToAll).toHaveBeenCalledTimes(1);
+    const req = drive([]).request(1);
+    const first = hasAccessToAll(app, req);
+
+    expect(await hasAccessToAll(app, req)).toBe(true);
+
+    answerFirst(true);
+
+    expect(await first).toBe(true);
   });
 
   it('answers an app check that itself reads Drive with access checks on', async () => {

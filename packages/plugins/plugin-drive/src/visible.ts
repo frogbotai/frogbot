@@ -13,9 +13,9 @@ const ALL_CONTEXT_KEY = 'driveAccessToAll';
 /** The folders a person can see, and those of them they can edit, trash included. */
 export type DriveVisible = { read: DocID[]; edit: DocID[] };
 
-type Cached<T> = { who: string; value: Promise<T>; settled?: true; stale?: true };
+type Remembered = { who: string; value: Promise<DriveVisible>; settled?: true; stale?: true };
 
-const insideLoad = new AsyncLocalStorage<true>();
+const insideWalk = new AsyncLocalStorage<true>();
 
 function who(req: FrogBotRequest): string | undefined {
   const user = req.user as { id?: DocID; collection?: string } | null | undefined;
@@ -23,52 +23,26 @@ function who(req: FrogBotRequest): string | undefined {
   return user && user.id !== undefined ? `${user.collection ?? ''}:${String(user.id)}` : undefined;
 }
 
-function once<T>(
-  req: FrogBotRequest,
-  key: string,
-  person: string,
-  load: () => Promise<T>,
-): Promise<T> {
-  const known = req.context[key] as Cached<T> | undefined;
-
-  if (known?.who === person && !known.stale) {
-    return known.settled || !insideLoad.getStore() ? known.value : load();
-  }
-
-  const entry: Cached<T> = { who: person, value: insideLoad.run(true, load) };
-
-  entry.value.then(
-    () => {
-      entry.settled = true;
-    },
-    () => {
-      entry.stale = true;
-    },
-  );
-
-  req.context[key] = entry;
-
-  return entry.value;
-}
-
 /** Whether the request's user skips Drive's rule, asked once per request. */
 export async function hasAccessToAll(runtime: DriveRuntime, req: FrogBotRequest): Promise<boolean> {
-  const { userHasAccessToAll } = runtime;
   const person = who(req);
 
-  if (!userHasAccessToAll || person === undefined) return false;
+  if (!runtime.userHasAccessToAll || person === undefined) return false;
 
-  return once(
-    req,
-    ALL_CONTEXT_KEY,
-    person,
-    async () => (await userHasAccessToAll({ req })) === true,
-  );
+  const known = req.context[ALL_CONTEXT_KEY] as { who: string; value: boolean } | undefined;
+
+  if (known?.who === person) return known.value;
+
+  const value = (await runtime.userHasAccessToAll({ req })) === true;
+
+  req.context[ALL_CONTEXT_KEY] = { who: person, value };
+
+  return value;
 }
 
 /** Forget the folders worked out for this request, after it created a folder or changed one's sharing. */
 export function forgetVisible(req: FrogBotRequest): void {
-  const known = req.context[VISIBLE_CONTEXT_KEY] as Cached<DriveVisible> | undefined;
+  const known = req.context[VISIBLE_CONTEXT_KEY] as Remembered | undefined;
 
   if (known) known.stale = true;
 }
@@ -168,5 +142,27 @@ export async function visibleFolders(
 
   if (person === undefined) return { read: [], edit: [] };
 
-  return once(req, VISIBLE_CONTEXT_KEY, person, () => walk(runtime, req));
+  const known = req.context[VISIBLE_CONTEXT_KEY] as Remembered | undefined;
+
+  if (known?.who === person && !known.stale) {
+    return known.settled || !insideWalk.getStore() ? known.value : walk(runtime, req);
+  }
+
+  const entry: Remembered = {
+    who: person,
+    value: insideWalk.run(true, () => walk(runtime, req)),
+  };
+
+  entry.value.then(
+    () => {
+      entry.settled = true;
+    },
+    () => {
+      entry.stale = true;
+    },
+  );
+
+  req.context[VISIBLE_CONTEXT_KEY] = entry;
+
+  return entry.value;
 }
