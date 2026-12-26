@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { postgresAdapter } from '@frogbotai/db-postgres';
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import {
   buildConfig,
@@ -192,9 +193,12 @@ describe(`each user's session lock [${database}]`, () => {
     const config = await buildConfig({
       secret: 'user-lock-test-secret',
       serverURL: baseURL,
-      db: await getTestDatabaseAdapter({
-        sqlite: sqliteAdapter({ client: { url: `file:${join(databaseDir, 'locks.db')}` } }),
-      }),
+      db:
+        database === 'postgres'
+          ? postgresAdapter({ pool: { connectionString: process.env.POSTGRES_URL, max: 20 } })
+          : await getTestDatabaseAdapter({
+              sqlite: sqliteAdapter({ client: { url: `file:${join(databaseDir, 'locks.db')}` } }),
+            }),
       admin: { user: 'people', importMap: { autoGenerate: false } },
       typescript: { autoGenerate: false },
       collections: [people('people', true), people('staff', false)],
@@ -216,7 +220,7 @@ describe(`each user's session lock [${database}]`, () => {
     await rm(databaseDir, { recursive: true, force: true });
   });
 
-  describe.skipIf(database === 'sqlite')('while another sign-in is held in a hook', () => {
+  describe.runIf(database === 'postgres')('while another sign-in is held in a hook', () => {
     it('signs one person in, refreshes and signs out', async () => {
       const finished = vi.fn();
       const held = await holdLogin(ann);
@@ -312,28 +316,49 @@ describe(`each user's session lock [${database}]`, () => {
     expect((await login(ann, { password: 'new-password' })).status).toBe(200);
   });
 
-  it('asks a login to try again when its email moved to someone else while it waited', async () => {
-    const held = await holdLogin(ann);
-    const waiting = login(ann);
-    await waitsForSessionLock(waiting);
+  it.runIf(database === 'postgres')(
+    'signs in more people at once than the pool has connections when a hook queries outside the transaction',
+    async () => {
+      const crowd = Array.from({ length: 25 }, (_, index) => `crowd-${index}@example.com`);
 
-    const moved = `moved-${ann}`;
-    held.release();
-    await held.pending;
+      for (const email of crowd) await createUser(email);
 
-    const change = frogbot.db.updateOne({
-      collection: 'people',
-      id: ids[ann],
-      data: { email: moved },
-    });
+      afterLogin = async () => {
+        await frogbot.db.count({ collection: 'people' });
+      };
 
-    const result = await waiting;
-    await change;
+      const logins = await Promise.all(crowd.map((email) => login(email)));
 
-    expect([200, 401, 409]).toContain(result.status);
-    expect((await login(ann)).status).toBe(401);
-    expect((await login(moved)).status).toBe(200);
-  });
+      expect(logins.map(({ status }) => status)).toEqual(Array(25).fill(200));
+    },
+  );
+
+  it.runIf(database === 'postgres')(
+    'signs in, under their own lock, the person an email moved to while the login waited',
+    async () => {
+      const rename = (from: string, to: string) =>
+        frogbot.db.updateOne({ collection: 'people', id: ids[from], data: { email: to } });
+
+      const hold = async (email: string) =>
+        (await frogbot.kv.acquireLock(
+          `auth:session:${JSON.stringify(['people', String(ids[email])])}`,
+          30_000,
+        ))!;
+
+      const locks = [await hold(ann), await hold(bob)];
+      const waiting = login(ann);
+      await waitsForSessionLock(waiting);
+      await rename(ann, `moved-${ann}`);
+      await rename(bob, ann);
+      await frogbot.kv.releaseLock(locks[0]);
+      await waitsForSessionLock(waiting);
+      await frogbot.kv.releaseLock(locks[1]);
+      const { status, token } = await waiting;
+
+      expect(status).toBe(200);
+      expect(await me(token)).toBe(ann);
+    },
+  );
 
   it('undoes the session of a login whose hook throws, without touching anyone else', async () => {
     const { token } = await login(ann);

@@ -6,9 +6,8 @@ import {
   type Where,
 } from 'payload';
 
-import { frogbotError } from '../errors/catalog.js';
 import { currentSessionLease } from './operation.js';
-import { userLockKey } from './sessionLock.js';
+import { hasUserLocks, userLockKey } from './sessionLock.js';
 
 type UserId = string | number;
 
@@ -35,7 +34,7 @@ const loginName = (value: unknown) =>
   typeof value === 'string' ? value.toLowerCase().trim() : undefined;
 
 /**
- * Takes the lock of the user a login is for. It runs after the collection's own `beforeOperation`
+ * Takes the lock of the user a login is for, again if the name moved to someone else meanwhile. It runs after the collection's own `beforeOperation`
  * hooks, because they can change who signs in, and before Payload reads the user.
  */
 export const lockLoginUser: CollectionBeforeOperationHook = async ({
@@ -44,7 +43,8 @@ export const lockLoginUser: CollectionBeforeOperationHook = async ({
   operation,
   req,
 }) => {
-  if (operation !== 'login' || !('data' in args) || (await req.transactionID)) return args;
+  if (operation !== 'login' || !('data' in args) || !hasUserLocks(req)) return args;
+  if (await req.transactionID) return args;
   const lease = currentSessionLease(req, collection.slug);
   if (!lease) return args;
 
@@ -71,19 +71,21 @@ export const lockLoginUser: CollectionBeforeOperationHook = async ({
       },
     });
 
-  const userId = await find();
+  let userId = await find();
 
-  await lease.acquire(
-    userLockKey({
-      req,
-      collectionSlug: collection.slug,
-      ...(userId === undefined ? { loginName: name } : { userId }),
-    }),
-  );
+  for (;;) {
+    await lease.acquire(
+      userLockKey({
+        req,
+        collectionSlug: collection.slug,
+        ...(userId === undefined ? { loginName: name } : { userId }),
+      }),
+    );
 
-  if ((await find()) !== userId) throw frogbotError('kv.lock-held');
-
-  return args;
+    const current = await find();
+    if (current === userId) return args;
+    userId = current;
+  }
 };
 
 export function resetTokenUser({

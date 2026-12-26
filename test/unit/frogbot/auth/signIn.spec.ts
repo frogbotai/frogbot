@@ -309,7 +309,7 @@ describe('sign-in identity matching', () => {
     const create = vi.fn();
     const req = {
       t: () => 'Value must be unique',
-      payload: { db: { name: 'postgres' } },
+      payload: { db: { name: 'postgres' }, collections: {} },
       frogbot: {
         kv: memoryKV().kv,
         db: { find },

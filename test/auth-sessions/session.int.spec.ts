@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { postgresAdapter } from '@frogbotai/db-postgres';
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { redisKVAdapter } from '@frogbotai/kv-redis';
 import { getPayload, jwtSign, type Payload, type User } from 'payload';
@@ -317,11 +318,14 @@ describe(`session issuance [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () =>
         redisURL: process.env.REDIS_URL || 'redis://localhost:6379',
         keyPrefix: `frogbot-session:${databaseDir}:`,
       }),
-      db: await getTestDatabaseAdapter({
-        sqlite: sqliteAdapter({
-          client: { url: `file:${join(databaseDir, 'sessions.db')}` },
-        }),
-      }),
+      db:
+        process.env.FROGBOT_DATABASE === 'postgres'
+          ? postgresAdapter({ pool: { connectionString: process.env.POSTGRES_URL, max: 30 } })
+          : await getTestDatabaseAdapter({
+              sqlite: sqliteAdapter({
+                client: { url: `file:${join(databaseDir, 'sessions.db')}` },
+              }),
+            }),
       admin: { user: 'members', importMap: { autoGenerate: false } },
       typescript: { autoGenerate: false },
       collections: [
