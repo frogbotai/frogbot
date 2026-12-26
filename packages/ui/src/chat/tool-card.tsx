@@ -10,6 +10,7 @@ import { isInterruptedCall } from './interrupted.js';
 import { LinkList, type LinkListItem } from './link-list.js';
 import { useToolActions } from './tool-actions.js';
 import { ToolApproval } from './tool-approval.js';
+import { lostFilesNotice } from './tool-error.js';
 import type { ToolPartValue, ToolRenderer, ToolRendererProps } from './tool-registry.js';
 
 /** Where a tool call is: running, waiting for approval, finished, failed, refused, or stopped. */
@@ -156,7 +157,7 @@ export function toolCard(
 ): ToolRenderer {
   function ToolCardRenderer({ part }: ToolRendererProps) {
     const { body, icon, links, subtitle, title } = describe(part);
-    const footer = useToolApprovalFooter(part);
+    const footer = useToolApprovalFooter(part) ?? lostFilesNotice(part);
     const actions = useToolActions();
 
     return (

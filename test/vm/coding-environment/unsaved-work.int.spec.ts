@@ -88,6 +88,7 @@ describe("the unsaved work in a chat's VM", () => {
   beforeEach(async () => {
     broken.offline = false;
     broken.silent = false;
+    broken.start = false;
     workspace.stdout = '0 0\n';
 
     await clearAndSeed(frogbot, 'empty');
@@ -138,6 +139,32 @@ describe("the unsaved work in a chat's VM", () => {
     await frogbot.vm.stop({ id });
 
     expect(await work()).toEqual([null]);
+  });
+
+  it('counts the work in a paused VM as its chat is trashed', async () => {
+    const chat = await createChat(ada, 'Fix the build');
+    const { id } = await createVM(chat);
+
+    await frogbot.vm.pause({ id });
+    workspace.stdout = '1 1\n';
+
+    expect((await trash(chat)).status).toBe(200);
+    expect((await frogbot.vm.get({ id })).state).toBe('stopped');
+    expect((await check(ada, only(chat))).body).toMatchObject({
+      vms: [{ work: { files: 1, commits: 1 } }],
+    });
+  });
+
+  it("still trashes a chat whose paused VM won't wake up to be checked", async () => {
+    const chat = await createChat(ada, 'Fix the build');
+    const { id } = await createVM(chat);
+
+    await frogbot.vm.pause({ id });
+    broken.start = true;
+
+    expect((await trash(chat)).status).toBe(200);
+    expect((await frogbot.vm.get({ id })).state).toBe('stopped');
+    expect((await check(ada, only(chat))).body).toMatchObject({ vms: [{ work: null }] });
   });
 
   it("says a VM couldn't be checked when it was off, unreadable or offline", async () => {

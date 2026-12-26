@@ -205,11 +205,10 @@ async function createFor(
 }
 
 function filesLost() {
-  return frogbotError('request.rejected', {
-    detail:
-      "This chat's VM no longer exists, and everything in it that wasn't pushed is gone. A new VM took its place, and this call didn't run.",
-    hint: 'Tell the person their unpushed work is gone. Then look at what the new VM has before you run anything again.',
-  });
+  return frogbotError(
+    'vm.replaced',
+    "The old VM no longer exists, and what wasn't pushed is gone with it. This call didn't run in the new one.",
+  );
 }
 
 async function isOnlyChats(req: FrogBotRequest, id: string): Promise<boolean> {

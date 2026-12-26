@@ -12,7 +12,7 @@ import {
   toolCardStatus,
   useToolApprovalFooter,
 } from './tool-card.js';
-import { ToolError } from './tool-error.js';
+import { lostFilesNotice, ToolError } from './tool-error.js';
 import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
 import { resolveToolRenderer } from './tool-registry.js';
 import { useWaitingDecisions } from './waiting-decisions.js';
@@ -217,7 +217,7 @@ function ToolPartBody({
 function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) {
   const actions = useToolActions();
   const summary = summarize(part.input);
-  const footer = useToolApprovalFooter(part);
+  const footer = useToolApprovalFooter(part) ?? lostFilesNotice(part);
 
   return (
     <ToolCard

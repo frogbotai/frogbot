@@ -216,7 +216,7 @@ describe("a chat's VM", () => {
 
     await adapter().destroy({ vmId: made.id, binding: made.binding! });
 
-    const lost = { code: 'request.rejected', message: expect.stringContaining("wasn't pushed") };
+    const lost = { code: 'vm.replaced', message: expect.stringContaining("wasn't pushed") };
     const calls = await Promise.allSettled([run('coder', chat), run('coder', chat)]);
 
     expect(calls).toEqual([
