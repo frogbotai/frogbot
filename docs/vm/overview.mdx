@@ -2,23 +2,82 @@
 title: VMs
 sidebarTitle: Overview
 description: Give agents a computer of their own, a VM with a shell and files, through an adapter like the database's.
-keywords: [vm, vms, sandbox, exec, shell, files, adapters]
+keywords: [vm, vms, sandbox, smolvm, exec, shell, files, adapters]
 ---
 
 A VM gives agent code a computer of its own: a shell, files and dev servers, apart from your app. Turn it on once in your config with a VM adapter, then create and use VMs with `frogbot.vm`.
 
 ```ts
 import { buildConfig } from 'frogbot'
+import { smolvmAdapter } from '@frogbotai/vm-smolvm'
 
 export default buildConfig({
   // ...
-  vm: myVMAdapter,
+  vm: smolvmAdapter({ url: process.env.SMOLVM_URL ?? 'http://127.0.0.1:8080' }),
 })
 ```
 
-`vm` is unset by default. Without it, FrogBot adds no `vms` collection and `frogbot.vm` calls fail with a message that names the fix.
+The adapter only says how to reach the VM service, like `postgresAdapter` and its connection string. What a VM is made of, such as its image, size, network and credentials, is set on [each VM](#machines), so one app can run small and large ones side by side.
 
-## Local API
+`vm` is unset by default. Without it, FrogBot adds no `vms` collection and `frogbot.vm` calls fail with `vm.unconfigured`.
+
+FrogBot ships one adapter, `@frogbotai/vm-smolvm`, for [smolvm](https://github.com/smol-machines/smolvm): real VMs with their own kernel, booted from any OCI image. Every other backend is an adapter you [write](#write-an-adapter) on the same contract.
+
+## Run smolvm on your machine
+
+smolvm runs on Apple silicon macOS and on Linux with KVM (`/dev/kvm`). Install it and start its server on loopback:
+
+```bash
+brew install smol-machines/tap/smolvm                 # macOS
+curl -sSL https://smolmachines.com/install.sh | bash  # macOS or Linux
+
+smolvm serve start --listen 127.0.0.1:8080
+```
+
+Then set `SMOLVM_URL=http://127.0.0.1:8080`. The same setup works in development and production on one host. FrogBot never runs commands on your own machine: tests use the [fake adapter](#test-an-adapter) instead.
+
+## Connect to another host
+
+A smolvm server on the network has no authentication without mutual TLS, so plain `http://` works only for one on the same host. For another host, start smolvm with its TLS variables set (`SMOLVM_SERVE_TLS_CERT`, `SMOLVM_SERVE_TLS_KEY`, and `SMOLVM_SERVE_TLS_CLIENT_CA`, the CA that signs your app's certificate), and give the adapter an `https://` URL with your app's certificate:
+
+```ts
+import { readFileSync } from 'node:fs'
+
+smolvmAdapter({
+  url: 'https://vm-1.internal:8443',
+  tls: {
+    ca: readFileSync('smolvm-ca.pem'),
+    cert: readFileSync('app.pem'),
+    key: readFileSync('app.key'),
+  },
+})
+```
+
+Start smolvm with `--mtls-client-cn <your app certificate's CN>` too, so only your app's certificate is let in.
+
+A proxy in front of smolvm can check a user name and password instead. Put them in the URL, as in a database URL, and leave out `tls`: `https://app:password@vm.internal`. FrogBot sends them as Basic auth and never stores or prints them.
+
+Calls fail with [`vm.unreachable`](#errors) when smolvm takes more than 10 seconds to accept a connection or say what state a machine is in, or when the proxy answers for it.
+
+A non-loopback `http://` URL, or an `https://` one with neither `tls` nor a password, fails at startup.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `url` | `string` | — | The smolvm server. `http://` for loopback only; another host needs `https://`, with `tls` or a password in the URL. |
+| `tls` | `{ ca, cert, key }` | — | Mutual TLS: the CA that signed the server's certificate, and your app's certificate and key. |
+| `access` | `VMAccess` | — | Who besides a VM's owner may use it. See [Access](#access). |
+
+The adapter stores `{ url, machine }` for each VM, so it always knows which server a VM is on. Its capabilities:
+
+| Capability | On smolvm |
+| --- | --- |
+| `pause` | `'memory'`: running processes survive a pause. |
+| `branch`, `pty` | Yes. |
+| `credentials` | `'host'`: secret values stay outside the VM. |
+| `ports` | Only with a server on the same host, because smolvm publishes ports on its own loopback. |
+| `watch` | No. |
+
+## Use VMs from server code
 
 ```ts
 const vm = await frogbot.vm.create({
@@ -36,11 +95,48 @@ await frogbot.vm.start({ id: vm.id, credentials: { NPM_TOKEN: token } })
 
 for await (const event of frogbot.vm.exec.run({ id: vm.id, command: 'npm test' })) {
   if (event.type === 'output') process.stdout.write(event.data)
+  if (event.type === 'exit') console.log('exit code', event.code)
 }
 
 await frogbot.vm.files.write({ id: vm.id, path: 'notes.txt', body: new TextEncoder().encode('hi') })
 await frogbot.vm.delete({ id: vm.id })
 ```
+
+| Method | Does |
+| --- | --- |
+| `create({ machine?, contextRefs? })` | Makes a VM and its [machine](#machines). The caller becomes its owner. `contextRefs` names the documents it belongs to, such as a chat. |
+| `get({ id })` | Returns one VM. |
+| `find({ contextRef?, limit?, page? })` | Returns `{ docs, hasNextPage }`, the VMs the caller may read, newest first. `limit` is 1 to 100 and defaults to 10. |
+| `inspect({ id })` | Asks the adapter for the machine's state, saves it and returns the VM. |
+| `start({ id, credentials?, network?, branchable? })` | Boots the machine. `network` replaces what it may [reach](#machines). `branchable` keeps it ready for `branch`. |
+| `stop({ id })` | Stops it. Its files stay. |
+| `pause({ id })`, `resume({ id, credentials? })` | Freezes and thaws it. Needs the `pause` capability. If the server lost the paused memory, `resume` throws `vm.not-running` and the VM is stopped with its files, so call `start`. `start` handles both by itself. |
+| `branch({ id, contextRefs? })` | A copy-on-write copy as a new VM. The caller becomes its owner. A copy that was cut short becomes `failed`, never an empty machine. Needs the `branch` capability. |
+| `delete({ id })` | Destroys the machine and deletes the record. |
+| `exec.*` | Runs commands. See [Run commands](#run-commands). |
+| `files.*` | Reads and writes files. See [Files](#files). |
+| `endpoint({ id, port, protocol })` | A URL your server can reach a port in the VM on. See [Reach a dev server](#reach-a-dev-server). |
+
+Every method also takes these, to say who the call runs as:
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `req` | `Partial<FrogBotRequest>` | — | The request to run in, for its user and transaction. |
+| `user` | `TypedUser` | — | The user the call runs as. Replaces the request's user. |
+| `overrideAccess` | `boolean` | `true` | Skips `access`, like every server-side operation. |
+
+A VM is `{ id, owner, contextRefs, environment, machine, binding, state, stateReason, createdAt, updatedAt }`. It holds no adapter name, because an app has one adapter. `state` is one of:
+
+| State | Means |
+| --- | --- |
+| `provisioning` | Saved, and the adapter is making its machine. |
+| `running` | Booted. Commands and files work. |
+| `paused` | Frozen by `pause`. |
+| `stopped` | Made or stopped, not running. Commands and files throw `vm.not-running`. |
+| `failed` | Its machine couldn't be made or branched, or the host reports it failed. Start it again: a machine that was made keeps its files. Only one whose `binding` is `null` has no machine, so delete it and create a new one. |
+| `lost` | The adapter can't find its machine anymore. |
+
+VMs live in a hidden `vms` collection with no REST or GraphQL access. Use `frogbot.vm`, which checks access.
 
 ## Machines
 
@@ -52,22 +148,270 @@ The adapter says how to reach the VM service. `machine` says what one VM is made
 | `size` | `{ cpus?, memoryMb?, diskGb? }` | The adapter's | Whole numbers. |
 | `env` | `Record<string, string>` | — | Plain env vars. They are stored with the VM, so put a secret in `credentials`. |
 | `network` | `'open' \| 'none' \| string[]` | `'none'` | What the machine may reach, besides its credentials' hosts. `start({ network })` replaces it. |
-| `workdir` | `string` | The adapter's | Where commands start. |
+| `workdir` | `string` | The adapter's | Where commands start, and what relative file paths begin from. |
 | `credentials` | `Record<string, { hosts, inVm? }>` | — | Secret env vars by name. See [Credentials](#credentials). |
+
+On smolvm, a host in `network` lets its subdomains through too. `env` and the credentials' names and hosts are saved with the VM, so an admin can see what it was made with.
+
+### Close the network after setup
+
+A setup script often needs more of the internet than the agent does. Start open, run the setup, then start again with the shorter list:
+
+```ts
+const vm = await frogbot.vm.create({ machine: { image: 'node:22', network: 'open' } })
+await frogbot.vm.start({ id: vm.id })
+
+for await (const event of frogbot.vm.exec.run({ id: vm.id, command: 'npm ci' })) {
+  if (event.type === 'exit' && event.code !== 0) throw new Error('Setup failed')
+}
+
+await frogbot.vm.stop({ id: vm.id })
+await frogbot.vm.start({ id: vm.id, network: ['registry.npmjs.org'] })
+```
+
+On smolvm, one list of hosts can replace another while the VM runs. Going to or from `'open'` or `'none'` needs it stopped, or `start` throws `vm.running`.
 
 ## Credentials
 
-Declare each secret's name and the only `hosts` that may receive it when you create the VM. Pass its value on every `start` and `resume`, because a host can lose values when it restarts. FrogBot never stores a value, and refuses one the machine doesn't declare.
+A credential is a secret a VM needs, such as a token to install private packages. Name it and the hosts that may receive it when you create the VM, then pass its value on every start:
 
-An adapter whose `credentials` capability is `'host'` keeps the value outside the VM. With `'env'` the value would be a plain env var the agent can read, so `create` throws `vm.unsupported` unless that credential has `inVm: true`.
+```ts
+const vm = await frogbot.vm.create({
+  machine: { credentials: { NPM_TOKEN: { hosts: ['registry.npmjs.org'] } } },
+})
+
+await frogbot.vm.start({ id: vm.id, credentials: { NPM_TOKEN: process.env.NPM_TOKEN! } })
+```
+
+| Step | What happens |
+| --- | --- |
+| `create` | Saves the name and hosts, never a value. The machine may reach those hosts without listing them in `network`. |
+| `start`, `resume` | Hands the values to the adapter and stores them nowhere: not in the VM's record, its binding or the logs. Send them every time, because a host can lose them when it restarts. |
+| A name the machine doesn't declare | Throws `vm.credential-undeclared`. |
+
+**On smolvm the agent never sees the value.** The env var inside the VM holds a placeholder, and smolvm swaps in the real value on the host, only in requests to the hosts you listed. List `*.example.com` too when its subdomains need the value. The placeholder works in a header, such as `Authorization: Bearer`. It isn't found inside a base64 value, such as the Basic auth `git clone` sends over HTTPS. See smolvm's [credential substitution](https://github.com/smol-machines/smolvm/blob/main/docs/credential-substitution.md).
+
+**An adapter that can't do that is refused.** When its `credentials` capability is `'env'`, the value would be a plain env var the agent can read, so `create` throws `vm.unsupported`. Set `inVm: true` on a credential to allow it:
+
+```ts
+credentials: { NPM_TOKEN: { hosts: ['registry.npmjs.org'], inVm: true } }
+```
+
+## Run commands
+
+`exec.run` starts a command and yields its output until it exits. A command is a shell string, or an argv array that runs without a shell, so arguments need no quoting:
+
+```ts
+const controller = new AbortController()
+
+for await (const event of frogbot.vm.exec.run({
+  id: vm.id,
+  command: ['grep', '-rn', userInput, 'src'],
+  cwd: '/workspace',
+  timeoutMs: 60_000,
+  signal: controller.signal,
+})) {
+  // ...
+}
+```
+
+It yields `{ type: 'output', stream, data }`, `{ type: 'lost', from, to }` when the host dropped output nobody read, and one `{ type: 'exit', code, reason? }` at the end, where `reason` is `timeout`, `killed` or `error`. Aborting `signal` kills the command.
+
+Under it are exec sessions, which keep running when your connection drops. Use them directly to resume output after a restart, or to drive a terminal:
+
+```ts
+const execId = `build-${job.id}`
+
+await frogbot.vm.exec.start({ id: vm.id, execId, command: 'npm run build' })
+
+let after = 0
+for (;;) {
+  const read = await frogbot.vm.exec.read({ id: vm.id, execId, after, waitMs: 5000 })
+
+  for (const chunk of read.chunks) process.stdout.write(chunk.data)
+  after = read.next
+  if (read.exit) break
+}
+```
+
+- **`execId` makes a start safe to retry.** You choose it. A second `start` with the same id joins the running session instead of running the command again.
+- **Output is kept by offset.** Save `next` and pass it back as `after`; the same `after` returns the same bytes, so a crash between reading and saving loses nothing. A host may drop output nobody reads for a while, and `lost` then says which offsets.
+- **Input and terminals.** Start with `stdin: true` and send input with `write({ execId, seq, data, eof? })`, where `seq` counts from 0 and a repeated one is ignored. Start with `tty: { cols, rows }` for a terminal and change its size with `resize`; both need the `pty` capability. `kill({ execId })` ends a command, and `list()` returns the sessions on the VM.
+
+## Files
+
+```ts
+const stat = await frogbot.vm.files.stat({ id: vm.id, path: 'package.json' })
+
+const { body } = await frogbot.vm.files.read({ id: vm.id, path: 'package.json' })
+const text = await new Response(body).text()
+
+const { hash } = await frogbot.vm.files.write({ id: vm.id, path: 'package.json', body: next })
+await frogbot.vm.files.write({ id: vm.id, path: 'package.json', body: again, ifHash: hash })
+```
+
+| Method | Does |
+| --- | --- |
+| `stat({ path })` | `{ type, size, mtimeMs, target? }`, or `null` when nothing is there. |
+| `list({ path })` | A directory's entries, each a `stat` with its `name`. |
+| `read({ path, range? })` | `{ stat, body }`, where `body` is a stream. `range: { offset, length }` reads part of a file. |
+| `write({ path, body, ifHash?, mode? })` | Writes the whole file and returns its SHA-256 as `hash`. With `ifHash`, writes only if the file still has that hash, or throws `vm.conflict`. |
+| `remove({ path })` | Removes a file, or a directory and everything in it. |
+| `move({ from, to })` | Moves to exactly `to`, replacing a file there. |
+| `mkdir({ path })` | Makes a directory and any missing parents. |
+| `watch({ path, signal })` | Yields `{ path, type }` for each change until `signal` aborts. Needs the `watch` capability. |
+
+Paths are absolute, or relative to the VM's working directory (`/workspace` on smolvm). `ifHash` lets an agent edit a file without overwriting a change someone made since it read it.
+
+## Reach a dev server
+
+`endpoint({ id, port, protocol })` returns `{ url, headers? }` for a port in the VM, with `protocol` `http` or `ws`. The URL is for your server only: send requests to it from server code, and never hand it to a browser, because the VM host can't tell your users apart. On smolvm, FrogBot publishes the port on the server the first time you ask. That works only with a smolvm server on the same host; with one on another host, `endpoint` throws `vm.unsupported`.
 
 ## Access
 
-Calls skip access unless you pass `overrideAccess: false`. Then the VM's owner, the person who created it, may do anything. Anyone else needs the adapter's `access.read` (get, find, inspect, file reads and exec output) or `access.write` (everything else). Without that function, they're refused before the adapter runs.
+Calls skip access unless you pass `overrideAccess: false`. Then the VM's owner, the person who created it, may do anything. Anyone else needs the adapter's `access`:
 
-## Testing adapters
+- `read` for `get`, `find`, `inspect`, file reads (`stat`, `list`, `read`, `watch`) and exec output (`read`, `list`).
+- `write` for everything else, including starting commands, `endpoint` and `branch`.
 
-`testVMAdapter` from `frogbot/vm/testing` runs the same cases against any adapter, and `fakeVMAdapter()` keeps machines and files in memory, running a few built-in commands and never anything on your host.
+Without the function, or with nobody signed in, the call fails with `Forbidden` before the adapter runs, and `find` returns only the caller's own VMs, or none when nobody is signed in.
+
+```ts
+smolvmAdapter({
+  url,
+  access: {
+    // Anyone who can read the chat may look at its VM.
+    read: async ({ req, vm }) => {
+      const chat = vm.contextRefs.find((ref) => ref.collection === 'chats')
+      if (!chat) return false
+
+      const found = await req.frogbot.find({ collection: 'chats', where: { id: { equals: chat.id } }, req, overrideAccess: false })
+      return found.totalDocs > 0
+    },
+    // Only admins may run commands on a VM they don't own.
+    write: ({ req }) => req.user?.role === 'admin',
+  },
+})
+```
+
+Each function gets `{ req, vm }`. `find` asks `read` for each VM it checks, so a rule that loads documents runs once per VM.
+
+## Write an adapter
+
+An adapter is an object of type `VMAdapter` from `frogbot/vm`. Core saves the VM, checks access, and only then calls the adapter, passing the binding it returned from `create`.
+
+| Method | Does |
+| --- | --- |
+| `create({ vmId, labels, machine })` | Makes a machine from [`machine`](#machines) and returns `{ binding }`, any JSON your adapter needs to find it again. `machine.network` is always set and includes the credentials' hosts. Put `labels` on the machine. |
+| `lookup({ vmId, labels })` | Optional. Finds the machine an earlier `create` made, by its labels, or returns `null`. |
+| `inspect(ref)` | Returns `{ state, reason? }`, which core saves. Answer `lost` only when the host says the machine doesn't exist. |
+| `start({ ...ref, branchable?, credentials, network? })` | Boots the machine, or resumes a paused one, with these credential values. `network` replaces what it may reach. Throw `vm.running` if the machine must be stopped for that, or `vm.unsupported` if it can't change. |
+| `stop(ref)` | Stops it, also when it is paused. |
+| `destroy({ vmId, binding })` | Deletes it. Succeeds when `binding` is `null` or the machine is already gone. |
+| `pause(ref)`, `resume({ ...ref, credentials })` | Optional, with the `pause` capability. If the paused memory is lost, `resume` leaves the machine stopped with its files and throws `vm.not-running`. |
+| `branch({ source, vmId, labels })` | Optional, with the `branch` capability. Returns the copy's `{ binding }`. |
+| `connect({ ...ref, workdir? })` | Returns a `VMDriver` for a machine: `cwd`, `exec`, `files`, optional `endpoint`, and `close`. Core keeps one per VM and closes it on delete and shutdown. |
+
+A `ref` is `{ vmId, binding, signal? }`. Add `name`, `capabilities`, and optionally `access` and `init({ frogbot })`, which runs once at startup.
+
+**Make `create` safe to retry.** If `create` throws after the machine was made, say because the answer was lost, core calls `lookup` and adopts what it finds. Without `lookup`, core calls `create` again with the same `vmId`, so it must not make a second machine.
+
+Declare what the backend can do. A call that needs a missing capability throws `vm.unsupported` before the adapter runs.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `pause` | `false \| 'memory' \| 'disk'` | — | `memory` keeps running processes across a pause; `disk` keeps only the files. |
+| `branch` | `boolean` | — | `branch` makes a copy-on-write copy. |
+| `pty` | `boolean` | — | Exec sessions can run in a terminal, with `resize`. |
+| `ports` | `boolean` | — | The driver has `endpoint`. |
+| `watch` | `boolean` | — | `files.watch` works. |
+| `credentials` | `'env' \| 'host'` | — | `host` keeps credential values outside the VM; `env` puts them in it as plain env vars. |
+
+**Tell a lost machine from an unreachable server.** FrogBot replaces a machine that `inspect` calls `lost`, and its files are gone with it. When the server doesn't answer, throw `vm.unreachable` instead: nothing is replaced, and the person is told to try again. A bare `404` or `502` can come from a proxy in front of the server, so check for the server's own error code before you answer `lost`.
+
+**Map the backend's own names here.** `machine` holds FrogBot's fields only, so your adapter turns `size.memoryMb` or `network` into whatever its backend calls them. Throw `vm.unsupported` for one it can't give, never ignore it.
+
+The driver's errors are `FrogBotError`s from `frogbotError`: `vm.unreachable`, `vm.not-found`, `vm.not-a-directory`, `vm.is-a-directory`, `vm.conflict` and `vm.not-running`, as in [Errors](#errors).
+
+### An adapter for a placement service
+
+A team that runs many smolvm servers behind its own placement service writes a small adapter in its app. When the service passes smolvm's exec and file routes through, `@frogbotai/vm-smolvm` exports the client and driver, so only the lifecycle calls are yours:
+
+```ts
+import { frogbotError } from 'frogbot'
+import { createSmolvmMachineClient, smolvmDriver } from '@frogbotai/vm-smolvm'
+import type { VMAdapter, VMBinding } from 'frogbot/vm'
+
+const url = process.env.PLACEMENT_URL!
+const headers = { authorization: `Bearer ${process.env.PLACEMENT_TOKEN}` }
+
+async function call(method: string, path: string, body?: unknown) {
+  const response = await fetch(`${url}/api/v1/machines${path}`, {
+    method,
+    headers: { ...headers, 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  }).catch((cause: unknown) => {
+    throw frogbotError('vm.unreachable', { cause })
+  })
+  const answer = await response.json().catch(() => ({}))
+  if (answer.code === 'NOT_FOUND') return null
+  if (!response.ok) throw new Error(`placement ${response.status}`)
+  return answer
+}
+
+const path = (binding: VMBinding) => `/${String(binding.machine)}`
+
+export const placementAdapter: VMAdapter = {
+  name: 'placement',
+  capabilities: {
+    pause: false,
+    branch: false,
+    pty: true,
+    ports: false,
+    watch: false,
+    credentials: 'host',
+  },
+  async create({ vmId, labels, machine }) {
+    // The service picks a server and turns `machine` into smolvm's create body.
+    await call('POST', '', { name: `team-${vmId}`, labels, machine })
+    return { binding: { machine: `team-${vmId}` } }
+  },
+  async lookup({ labels }) {
+    const { machines } = await call('GET', '')
+    const found = machines.find((entry: { labels: Record<string, string> }) =>
+      Object.entries(labels).every(([key, value]) => entry.labels[key] === value),
+    )
+    return found ? { binding: { machine: found.name } } : null
+  },
+  async inspect({ binding }) {
+    const found = await call('GET', path(binding))
+    return { state: found ? (found.state === 'running' ? 'running' : 'stopped') : 'lost' }
+  },
+  async start({ binding, credentials, network }) {
+    if (network) throw frogbotError('vm.unsupported', "The placement service can't change a network.")
+
+    await call('PUT', `${path(binding)}/credential-values`, { values: credentials })
+    await call('POST', `${path(binding)}/start`, {})
+  },
+  async stop({ binding }) {
+    await call('POST', `${path(binding)}/stop`, {})
+  },
+  async destroy({ binding }) {
+    if (binding) await call('DELETE', path(binding))
+  },
+  connect: async ({ binding, workdir }) =>
+    smolvmDriver(
+      createSmolvmMachineClient({ url, headers, machine: String(binding.machine) }),
+      workdir ? { cwd: workdir } : {},
+    ),
+}
+```
+
+`createSmolvmMachineClient({ url, tls?, headers?, machine })` talks to one machine's exec sessions and files, and `smolvmDriver(client, { cwd?, endpoint? })` turns it into a `VMDriver`. Test the adapter with the kit below.
+
+## Test an adapter
+
+`testVMAdapter` from `frogbot/vm/testing` runs the same cases against any adapter: a lost `create` answer, a host restart, retried and re-read exec sessions, lost output, timeouts, files, and each capability the adapter declares. It throws on the first break.
 
 ```ts
 import { fakeVMAdapter, testVMAdapter } from 'frogbot/vm/testing'
@@ -76,6 +420,18 @@ const adapter = fakeVMAdapter()
 
 await testVMAdapter(adapter, { simulate: adapter.simulate })
 ```
+
+`simulate` holds hooks that cause, or look at, what a real host does on its own: `dropCreateAnswer`, `restartHost`, `credentials`, `loseOutput` and `machines`. A case whose hook you leave out is skipped, so a test against a real server can pass none.
+
+`fakeVMAdapter()` keeps machines and files in memory and runs a few built-in commands (`echo`, `cat`, `pwd`, `printenv`, `sleep`, `exit`, `true`, `false`), never anything on your host. Use it in your app's tests, with `handler` to answer other commands:
+
+```ts
+const adapter = fakeVMAdapter({
+  handler: ({ argv }) => (argv[0] === 'git' ? { stdout: 'main\n' } : undefined),
+})
+```
+
+A handler that returns `undefined` falls through to the built-ins. `capabilities` turns capabilities off, and `lookup: false` leaves out `lookup`, to test those paths.
 
 ## Errors
 

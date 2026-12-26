@@ -446,6 +446,21 @@
   },
   {
     "page": "vm/overview",
+    "heading": "Connect to another host",
+    "type": "import('@frogbotai/vm-smolvm').SmolvmAdapterOptions"
+  },
+  {
+    "page": "vm/overview",
+    "heading": "Use VMs from server code",
+    "type": "import('frogbot/vm').VMCallArgs"
+  },
+  {
+    "page": "vm/overview",
+    "heading": "Write an adapter",
+    "type": "import('frogbot/vm').VMCapabilities"
+  },
+  {
+    "page": "vm/overview",
     "heading": "Machines",
     "type": "import('frogbot/vm').VMMachine"
   },
