@@ -2,6 +2,7 @@ import type { ChatManifest, TurnState } from '@frogbotai/protocol';
 import {
   type AgentManifest,
   createFrogBotSDK,
+  type FrogBotRequestInit,
   type FrogBotSDK,
   FrogBotSDKError,
 } from '@frogbotai/sdk';
@@ -19,7 +20,6 @@ import {
 import type { ArtifactSaveResult, StoredArtifact } from '../artifacts/types.js';
 import { type MessageDocument, messageDocumentToUIMessage, messageSummaries } from '../messages.js';
 import { dictateLive } from './dictate.js';
-import { chatRequest, type PayloadPage } from './request.js';
 import { FrogBotChatTransport, prepareChatRequest } from './transport.js';
 
 export type RestChatAdapterOptions = {
@@ -41,8 +41,6 @@ type StoredAsset = {
   text?: string | null;
 };
 
-const JSON_HEADERS = { 'Content-Type': 'application/json' };
-
 function toStoredArtifact(doc: StoredArtifact): StoredArtifact {
   const { id, kind, title, content, revision, updatedBy } = doc;
 
@@ -60,6 +58,16 @@ function isFileRefusal(error: FrogBotSDKError): boolean {
   const data = detail?.data as { errors?: { path?: unknown }[] } | undefined;
 
   return Boolean(data?.errors?.some((entry) => entry.path === 'file'));
+}
+
+async function chatRequest<T>(
+  sdk: FrogBotSDK,
+  path: string,
+  init?: FrogBotRequestInit,
+): Promise<T> {
+  const response = await sdk.request(path, init);
+
+  return response.status === 204 ? (undefined as T) : (response.json() as Promise<T>);
 }
 
 function createSDK({ apiBase = '/api', fetch, headers }: RestChatAdapterOptions): FrogBotSDK {
@@ -125,8 +133,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
   const patchChat = async (chatId: ChatId, data: Partial<ChatDocument>) =>
     chatRequest<ChatDocument>(sdk, await chatPath(chatId), {
       method: 'PATCH',
-      body: JSON.stringify(data),
-      headers: JSON_HEADERS,
+      json: data,
     });
 
   const settle = async (agent: string, chatId: ChatId, body: Record<string, unknown>) => {
@@ -134,8 +141,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
 
     const result = await chatRequest<{ settlement: ToolCallSettlement }>(sdk, path, {
       method: 'POST',
-      body: JSON.stringify(body),
-      headers: JSON_HEADERS,
+      json: body,
     }).catch((error: unknown) => {
       if (!(error instanceof FrogBotSDKError) || error.status !== 409) throw error;
 
@@ -180,11 +186,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         agentSlug: agent,
         sdk,
         onChatId,
-        prepareSendMessagesRequest: prepareChatRequest({
-          chatId: () => request().chatId,
-          model: () => request().model,
-          reasoning: () => request().reasoning,
-        }),
+        prepareSendMessagesRequest: prepareChatRequest(request),
       }),
     listChats: async ({ agent, page, limit }) => {
       const params = new URLSearchParams({
@@ -211,7 +213,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         'where[chat][equals]': String(chatId),
       });
 
-      const page = await chatRequest<PayloadPage<MessageDocument>>(
+      const page = await chatRequest<{ docs: MessageDocument[] }>(
         sdk,
         `/${encodeURIComponent(await slug('messagesSlug'))}?${params}`,
       );
@@ -234,8 +236,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
     branchChat: async (chatId, messageId) => {
       const result = await chatRequest<{ chatId: ChatId }>(sdk, '/frogbot/chat/branch', {
         method: 'POST',
-        body: JSON.stringify({ chatId, messageId }),
-        headers: JSON_HEADERS,
+        json: { chatId, messageId },
       });
 
       return result.chatId;
@@ -243,15 +244,14 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
     compactChat: async (chatId) => {
       await chatRequest(sdk, '/frogbot/chat/compact', {
         method: 'POST',
-        body: JSON.stringify({ chatId }),
-        headers: JSON_HEADERS,
+        json: { chatId },
       });
     },
     suggestChatTitle: async (chatId) => {
       const result = await chatRequest<{ suggestion: string | null }>(
         sdk,
         '/frogbot/chat/suggest-title',
-        { method: 'POST', body: JSON.stringify({ chatId }), headers: JSON_HEADERS },
+        { method: 'POST', json: { chatId } },
       );
 
       return result.suggestion ?? undefined;
@@ -336,8 +336,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
       try {
         const { doc } = await chatRequest<{ doc: StoredArtifact }>(sdk, path, {
           method: 'PATCH',
-          body: JSON.stringify({ content, revision }),
-          headers: JSON_HEADERS,
+          json: { content, revision },
         });
 
         return { saved: toStoredArtifact(doc) };

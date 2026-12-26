@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import overlays from '../../../../scripts/fixtures/model-catalog-overlays.json' with { type: 'json' };
-import source from '../../../../scripts/fixtures/models-dev.json' with { type: 'json' };
+import overlays from './fixtures/syncCatalog/model-catalog-overlays.json' with { type: 'json' };
+import source from './fixtures/syncCatalog/models-dev.json' with { type: 'json' };
 
 vi.mock('node:fs/promises', async (importOriginal) => ({
   ...(await importOriginal<typeof FsPromises>()),
@@ -16,7 +16,7 @@ vi.mock('node:fs/promises', async (importOriginal) => ({
 }));
 
 async function loadSync() {
-  return import('../../../../scripts/sync-catalog.mjs');
+  return import('../../../scripts/sync-catalog.mjs');
 }
 
 describe('model catalog sync', () => {
