@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import type { FrogBot } from '../frogbot.js';
 import type { KVLockCallback } from '../kv/types.js';
 import { pieceInstanceRuntime } from '../pieces/definePiece.js';

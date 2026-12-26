@@ -2,7 +2,8 @@ import { createHmac, randomBytes } from 'node:crypto';
 
 import { getPayloadConfig } from '../config/getPayloadConfig.js';
 import { frogbotError, type FrogBotErrorCode } from '../errors/catalog.js';
-import { type FrogBotError, isFrogBotError } from '../errors/FrogBotError.js';
+import type { FrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import type { FrogBot } from '../frogbot.js';
 import { pieceInstanceRuntime } from '../pieces/definePiece.js';
 import type { PieceInstance, PieceJSON } from '../pieces/types.js';

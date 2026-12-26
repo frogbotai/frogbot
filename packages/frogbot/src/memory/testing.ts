@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { MemoryErrorCode } from '../errors/catalog.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { Memory, MemoryAdapter, MemoryTarget } from './types.js';
 

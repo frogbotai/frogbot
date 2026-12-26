@@ -1,6 +1,6 @@
 import { Forbidden } from 'payload';
 
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { mayAccessMemory, type MemoryOperationKind } from './access.js';
 import { requireAdapter } from './run.js';
