@@ -1,4 +1,4 @@
-import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
+import { buildTestConfig, openAccess } from '../../__helpers/shared/buildTestConfig.js';
 
 export default buildTestConfig({
   collections: [

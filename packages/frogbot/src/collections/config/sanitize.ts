@@ -30,8 +30,8 @@ import {
   type ScopedAutonumber,
   scopedAutonumberIndexes,
 } from '../../fields/baseFields/autonumber/scope.js';
-import type { OnAutonumber, OnAutonumberKey } from '../../fields/config/sanitizeSystemKinds.js';
-import { sanitizeVectorFields } from '../../fields/config/sanitizeVector.js';
+import type { OnAutonumber, OnAutonumberKey } from '../../fields/config/checkAutonumber.js';
+import { sanitizeFields } from '../../fields/config/sanitize.js';
 import {
   wrapFieldRequestFunctions,
   wrapRequestFunction,
@@ -316,7 +316,7 @@ export function sanitizeCollection(
     ...base,
     fields: toPayloadFields(
       wrapFieldRequestFunctions(
-        sanitizeVectorFields({
+        sanitizeFields({
           collection: c.slug,
           fields: c.fields,
           mapVectorField,

@@ -50,6 +50,31 @@ describe('apiKeysPlugin', () => {
     });
   });
 
+  it.each([
+    ['the only auth collection', undefined, [{ slug: 'accounts', auth: true, fields: [] }]],
+    [
+      '`admin.user` when there are several',
+      'accounts',
+      [
+        { slug: 'customers', auth: true, fields: [] },
+        { slug: 'accounts', auth: true, fields: [] },
+      ],
+    ],
+  ])('gives the keys to %s', async (_name, user, collections) => {
+    const result = await apiKeysPlugin()({
+      secret: 'test',
+      db,
+      ...(user ? { admin: { user } } : {}),
+      collections,
+    });
+
+    const keys = result.collections.find(({ slug }) => slug === 'api-keys');
+
+    expect(keys?.fields).toContainEqual(
+      expect.objectContaining({ name: 'owner', relationTo: 'accounts' }),
+    );
+  });
+
   it('appends to existing authentication strategies', async () => {
     const existing = { name: 'existing', authenticate: () => ({ user: null }) };
     const config = {

@@ -2,6 +2,7 @@ import {
   type CollectionConfig,
   type CollectionOverrides,
   definePlugin,
+  flattenTopLevelFields,
   getConfiguredModelIds,
   resolveUserSlug,
 } from 'frogbot';
@@ -48,6 +49,14 @@ function resolvePeriod(timeZone: unknown): Period {
   }
 }
 
+function ownerCollection(keys: CollectionConfig) {
+  const owner = flattenTopLevelFields(keys.fields).find(
+    (field) => 'name' in field && field.name === 'owner',
+  );
+
+  return owner && 'relationTo' in owner ? owner.relationTo : undefined;
+}
+
 /**
  * Adds per-user model allowlists, monthly budgets and spend counters to the auth collection,
  * enforced through `ai.access` and AI hooks. With `apiKeysPlugin()` on the same auth collection,
@@ -63,13 +72,11 @@ export const aiPolicyPlugin = definePlugin<AIPolicyPluginOptions | undefined>({
     const period = resolvePeriod(options.timeZone);
     const models = getConfiguredModelIds(config.ai);
     const fields = createPolicyFields(models);
-    const apiKeys = plugins['plugin-api-keys']?.options as
-      { authCollection?: unknown; collectionSlug?: unknown } | undefined;
+    const keys = config.collections.find(
+      ({ slug }) => slug === plugins['plugin-api-keys']?.options?.collectionSlug,
+    );
 
-    const keysCollection =
-      apiKeys?.authCollection === authCollection && typeof apiKeys.collectionSlug === 'string'
-        ? apiKeys.collectionSlug
-        : undefined;
+    const keysCollection = keys && ownerCollection(keys) === authCollection ? keys.slug : undefined;
 
     const hooks = createPolicyHooks({ authCollection, keysCollection, period });
     const auth = config.collections.find(({ slug }) => slug === authCollection);

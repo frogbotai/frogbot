@@ -1,160 +1,26 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import type { GenerateVideoResult, VideoJob } from '@frogbotai/plugin-ai-media';
-import type { GetVideoStatusResult } from 'frogbot';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
-import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
-import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import type { User } from './frogbot-types.js';
 import { mediaSlug } from './shared.js';
-
-const dirname = path.dirname(fileURLToPath(import.meta.url));
-
-const VIDEO = Buffer.from('not really an mp4');
-
-type Agent = 'director' | 'editor';
-
-type Status = GetVideoStatusResult | Error;
-
-const done: GetVideoStatusResult = {
-  status: 'completed',
-  videos: [{ uint8Array: new Uint8Array(VIDEO), mediaType: 'video/mp4' }],
-  warnings: [],
-};
+import {
+  answerWith,
+  booted,
+  call,
+  createChat,
+  done,
+  idle,
+  row,
+  settled,
+  setupVideoApp,
+  starts,
+  status,
+  tool,
+  users,
+  VIDEO,
+} from './videoFixture.js';
 
 describe('ai media plugin: video', () => {
-  let booted: BootedFrogBot;
-  const users: Record<string, User> = {};
-  const starts: Parameters<BootedFrogBot['frogbot']['startVideo']>[0][] = [];
-  let statuses: Status[] = [];
-
-  beforeAll(async () => {
-    booted = await bootFrogBot(dirname);
-
-    booted.frogbot.startVideo = (opts) => {
-      starts.push(opts);
-
-      return Promise.resolve({ operation: { id: `op-${starts.length}` }, warnings: [] });
-    };
-
-    booted.frogbot.getVideoStatus = () => {
-      const next = statuses.length > 1 ? statuses.shift()! : statuses[0];
-
-      return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
-    };
-  });
-
-  afterAll(async () => {
-    await booted.shutdown();
-
-    for (const slug of ['frogbot-chat-assets', mediaSlug]) {
-      await fs.rm(path.resolve('files', slug), { recursive: true, force: true });
-    }
-  });
-
-  beforeEach(async () => {
-    starts.length = 0;
-    statuses = [done];
-    await clearAndSeed(booted.frogbot, 'empty');
-
-    for (const name of ['ana', 'sam']) {
-      users[name] = await booted.frogbot.create({
-        collection: 'users',
-        data: { email: `${name}@frogbot.local`, password: `${name}-password`, name },
-        overrideAccess: true,
-      });
-    }
-  });
-
-  function tool(agent: Agent, slug: string) {
-    const found = booted.frogbot.config.agents
-      ?.find((entry) => entry.slug === agent)
-      ?.tools?.find((entry) => 'slug' in entry && entry.slug === slug);
-
-    if (!found || !('execute' in found) || !found.execute) throw new Error(`${slug} is missing.`);
-
-    return found;
-  }
-
-  async function call<T>(
-    agent: Agent,
-    slug: string,
-    as: string,
-    input: Record<string, unknown>,
-    chatId?: number | string,
-  ): Promise<T> {
-    const req = await booted.frogbot.createRequest({
-      user: { ...users[as], collection: 'users' },
-    });
-
-    const found = tool(agent, slug);
-
-    return (await found.execute(found.inputSchema.parse(input), {
-      req,
-      agent: { slug: agent, runId: 'run-1', ...(chatId === undefined ? {} : { chatId }) },
-      overrideAccess: false,
-    })) as T;
-  }
-
-  async function createChat(as: string): Promise<number | string> {
-    const chat = await booted.frogbot.create({
-      collection: 'chats',
-      data: { user: users[as].id, agent: 'director' },
-      overrideAccess: true,
-    });
-
-    return chat.id;
-  }
-
-  const status = (jobId: string, as = 'ana') =>
-    call<VideoJob>('director', 'video_status', as, { jobId });
-
-  async function settled(jobId: string, until: VideoJob['status'][]): Promise<VideoJob> {
-    let job: VideoJob | undefined;
-
-    await vi.waitFor(
-      async () => {
-        job = await status(jobId);
-
-        expect(until).toContain(job.status);
-      },
-      { timeout: 20_000, interval: 100 },
-    );
-
-    return job!;
-  }
-
-  async function row(jobId: string): Promise<number | string> {
-    const kept = (await booted.frogbot.kv.get(`ai-media:video:${jobId}`)) as { row: number };
-
-    return kept.row;
-  }
-
-  async function idle(jobId: string): Promise<void> {
-    const id = await row(jobId);
-
-    await vi.waitFor(
-      async () => {
-        const found = await booted.payload.find({
-          collection: 'payload-jobs',
-          where: { id: { equals: id } },
-          depth: 0,
-          overrideAccess: true,
-        });
-
-        const job = found.docs[0];
-        const tried =
-          job?.log?.some((entry: { state?: unknown }) => entry.state === 'failed') || job?.hasError;
-
-        expect(job === undefined || (tried && !job.processingUntil)).toBe(true);
-      },
-      { timeout: 20_000, interval: 100 },
-    );
-  }
+  setupVideoApp();
 
   async function runnerQueues(): Promise<string[]> {
     const autoRun = booted.payload.config.jobs.autoRun;
@@ -205,7 +71,7 @@ describe('ai media plugin: video', () => {
 
   it('starts one generation, returns its job at once, and saves the clip as a file of the chat', async () => {
     const chatId = await createChat('ana');
-    statuses = [{ status: 'pending' }, done];
+    answerWith({ status: 'pending' }, done);
 
     const started = await call<GenerateVideoResult>(
       'director',
@@ -267,7 +133,7 @@ describe('ai media plugin: video', () => {
 
   it('survives a restart while waiting: one start and one saved file', async () => {
     const chatId = await createChat('ana');
-    statuses = [new Error('socket hang up'), done];
+    answerWith(new Error('socket hang up'), done);
 
     const started = await call<GenerateVideoResult>(
       'director',
@@ -296,7 +162,7 @@ describe('ai media plugin: video', () => {
 
   it("queues the job on a queue FrogBot's runner covers", async () => {
     const chatId = await createChat('ana');
-    statuses = [new Error('socket hang up')];
+    answerWith(new Error('socket hang up'));
 
     const started = await call<GenerateVideoResult>(
       'director',
@@ -352,7 +218,7 @@ describe('ai media plugin: video', () => {
 
   it('retries a failed save without starting a second generation', async () => {
     const chatId = await createChat('ana');
-    statuses = [{ status: 'completed', videos: [], warnings: [] }, done];
+    answerWith({ status: 'completed', videos: [], warnings: [] }, done);
 
     const started = await call<GenerateVideoResult>(
       'director',
@@ -376,7 +242,7 @@ describe('ai media plugin: video', () => {
 
   it('cancels a running job, which then saves nothing', async () => {
     const chatId = await createChat('ana');
-    statuses = [{ status: 'pending' }];
+    answerWith({ status: 'pending' });
 
     const started = await call<GenerateVideoResult>(
       'director',
@@ -394,7 +260,7 @@ describe('ai media plugin: video', () => {
 
     expect(cancelled.status).toBe('cancelled');
 
-    statuses = [done];
+    answerWith(done);
     await idle(started.jobId);
 
     const assets = await booted.frogbot.count({
@@ -409,7 +275,7 @@ describe('ai media plugin: video', () => {
 
   it("shows the provider's message when the video fails", async () => {
     const chatId = await createChat('ana');
-    statuses = [{ status: 'error', error: 'The prompt was refused.' }];
+    answerWith({ status: 'error', error: 'The prompt was refused.' });
 
     const started = await call<GenerateVideoResult>(
       'director',
@@ -427,7 +293,7 @@ describe('ai media plugin: video', () => {
 
   it('keeps a job from anyone but the person who started it', async () => {
     const chatId = await createChat('ana');
-    statuses = [{ status: 'pending' }];
+    answerWith({ status: 'pending' });
 
     const started = await call<GenerateVideoResult>(
       'director',

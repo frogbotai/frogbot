@@ -47,15 +47,6 @@ function questionPart(
   } as Extract<ToolPartValue, { type: 'dynamic-tool' }>;
 }
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 describe('QuestionToolRender', () => {
   it('submits a single choice on the first click and ignores a double click', () => {
     const addToolOutput = vi.fn(() => new Promise<void>(() => undefined));
@@ -184,7 +175,7 @@ describe('QuestionToolRender', () => {
   });
 
   it('disables the card while a dismissal is in flight', async () => {
-    const request = deferred();
+    const request = Promise.withResolvers<void>();
     const dismiss = vi.fn(() => request.promise);
 
     render(

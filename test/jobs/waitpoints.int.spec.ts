@@ -14,7 +14,7 @@ import {
   sweepWaitpoints,
 } from '../../packages/frogbot/dist/jobs/waitpoints/operations.js';
 import type { Waitpoint } from '../../packages/frogbot/dist/jobs/waitpoints/types.js';
-import { adapterName, bootJobsFixture, deferred, type FrogBotJob, timestamp } from './fixture.js';
+import { adapterName, bootJobsFixture, type FrogBotJob, timestamp } from './fixture.js';
 
 let fixture: Awaited<ReturnType<typeof bootJobsFixture>>;
 let req: PayloadRequest;
@@ -326,8 +326,8 @@ describe(`durable waitpoints: ${adapterName}`, () => {
   });
 
   it('a crash before the re-arm write recovers the same live holder and existing waitpoint', async () => {
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const notify = vi.fn();
     const finished = vi.fn();
     let token = '';
@@ -469,8 +469,8 @@ describe(`durable waitpoints: ${adapterName}`, () => {
   });
 
   it('a response accepted while the pausing run is writing is woken by the sweep', async () => {
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const finished = vi.fn();
     let token = '';
 
@@ -1159,8 +1159,8 @@ describe(`durable waitpoints: ${adapterName}`, () => {
 
   it('overlapping dispatches and a sweep wake the holder without waiting for each other', async () => {
     const waiting = await point({ status: 'resumed', data: 'accepted' });
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
 
     releases.push(release.resolve);
 

@@ -1,6 +1,5 @@
 /**
- * The exact 31 `<x-icon name="...">` glyphs supported by Claude Desktop 19.39161.1 Slides
- * (`reference/format.md:49`). Each entry is a 24x24 viewBox SVG inner markup using `currentColor`
+ * The glyphs a slide can use as `<x-icon name="...">`. Each entry is a 24x24 viewBox SVG inner markup using `currentColor`
  * so icons inherit CSS `color`, `width`, and `height` across the editor, HTML export, and PPTX export.
  */
 export const SLIDE_ICON_NAMES = [

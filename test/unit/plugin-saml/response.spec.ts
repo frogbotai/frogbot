@@ -17,7 +17,7 @@ import {
   sign,
   signedResponse,
   type TestKey,
-} from '../../saml/idp.js';
+} from '../../plugin-saml/idp.js';
 
 const origin = 'https://app.test';
 const base = '/api/users/saml/okta';

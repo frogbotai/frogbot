@@ -4,17 +4,6 @@ import { Connections } from '../../../../../packages/frogbot/src/connections/api
 import type { OAuthTokens } from '../../../../../packages/frogbot/src/pieces/types.js';
 import { connectionSetup, definition } from './fixtures.js';
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-
-  return { promise, resolve, reject };
-}
-
 type Fixture = Awaited<ReturnType<typeof connectionSetup>>;
 
 async function storeTokens(fixture: Fixture, tokens: OAuthTokens | undefined) {
@@ -22,7 +11,7 @@ async function storeTokens(fixture: Fixture, tokens: OAuthTokens | undefined) {
   fixture.row()!.credential = await fixture.encryption.encrypt(JSON.stringify(tokens));
 }
 
-function settleRefresh(gate: ReturnType<typeof deferred<OAuthTokens>>, scenario: string) {
+function settleRefresh(gate: PromiseWithResolvers<OAuthTokens>, scenario: string) {
   if (scenario.endsWith('failure')) gate.reject(new Error('provider failed'));
   else gate.resolve({ access_token: 'late', expires_in: 3600 });
 }
@@ -39,8 +28,8 @@ describe('lazy connection refresh', () => {
   });
 
   it('refreshes once across concurrent resolvers and runtimes under the shared store lock', async () => {
-    const gate = deferred<OAuthTokens>();
-    const entered = deferred<void>();
+    const gate = Promise.withResolvers<OAuthTokens>();
+    const entered = Promise.withResolvers<void>();
     const refresh = vi.fn(() => {
       entered.resolve();
 
@@ -228,8 +217,8 @@ describe('lazy connection refresh', () => {
   it.each(['relink-success', 'relink-failure', 'delete-success', 'delete-failure'])(
     'never overwrites a concurrent %s',
     async (scenario) => {
-      const gate = deferred<OAuthTokens>();
-      const entered = deferred<void>();
+      const gate = Promise.withResolvers<OAuthTokens>();
+      const entered = Promise.withResolvers<void>();
       const fixture = await connectionSetup({
         ...definition,
         oauth: {
@@ -269,8 +258,8 @@ describe('lazy connection refresh', () => {
 
   it('aborts refresh on lost renewable lease and blocks late success writes', async () => {
     vi.useFakeTimers();
-    const gate = deferred<OAuthTokens>();
-    const entered = deferred<void>();
+    const gate = Promise.withResolvers<OAuthTokens>();
+    const entered = Promise.withResolvers<void>();
     const fixture = await connectionSetup({
       ...definition,
       oauth: {
@@ -301,8 +290,8 @@ describe('lazy connection refresh', () => {
 
   it('times out a recipe refresh, marks error under the lease, and ignores late completion', async () => {
     vi.useFakeTimers();
-    const gate = deferred<OAuthTokens>();
-    const entered = deferred<void>();
+    const gate = Promise.withResolvers<OAuthTokens>();
+    const entered = Promise.withResolvers<void>();
     const fixture = await connectionSetup({
       ...definition,
       oauth: {

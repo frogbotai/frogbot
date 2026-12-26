@@ -1,6 +1,4 @@
-import { once } from 'node:events';
 import fs from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,15 +15,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import {
+  startStubImageProvider,
+  STUB_PNG,
+  type StubImageProvider,
+} from '../__helpers/shared/StubImageProvider.js';
 import type { User } from './frogbot-types.js';
 import { imagePort, mediaSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
-
-const PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGNgaGAAIgADhwEBNuNewQAAAABJRU5ErkJggg==',
-  'base64',
-);
 
 const done: GetVideoStatusResult = {
   status: 'completed',
@@ -38,33 +36,11 @@ type Agent = 'designer' | 'studio';
 describe('ai media plugin: gallery and choice', () => {
   let booted: BootedFrogBot;
   const users: Record<string, User> = {};
-  const images: number[] = [];
-  let provider: Server;
+  let provider: StubImageProvider;
   const starts: Parameters<BootedFrogBot['frogbot']['startVideo']>[0][] = [];
 
   beforeAll(async () => {
-    provider = createServer((req, res) => {
-      const chunks: Buffer[] = [];
-
-      req.on('data', (chunk: Buffer) => chunks.push(chunk));
-
-      req.on('end', () => {
-        const { n = 1 } = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { n?: number };
-
-        images.push(n);
-        res.writeHead(200, { 'content-type': 'application/json' });
-
-        res.end(
-          JSON.stringify({
-            created: 1,
-            data: Array.from({ length: n }, () => ({ b64_json: PNG.toString('base64') })),
-          }),
-        );
-      });
-    });
-
-    provider.listen(imagePort, '127.0.0.1');
-    await once(provider, 'listening');
+    provider = await startStubImageProvider(imagePort);
     booted = await bootFrogBot(dirname);
 
     booted.frogbot.startVideo = (opts) => {
@@ -78,7 +54,7 @@ describe('ai media plugin: gallery and choice', () => {
 
   afterAll(async () => {
     await booted.shutdown();
-    await new Promise<void>((resolve) => provider.close(() => resolve()));
+    await provider.close();
 
     for (const slug of ['frogbot-chat-assets', mediaSlug]) {
       await fs.rm(path.resolve('files', slug), { recursive: true, force: true });
@@ -86,7 +62,7 @@ describe('ai media plugin: gallery and choice', () => {
   });
 
   beforeEach(async () => {
-    images.length = 0;
+    provider.reset();
     starts.length = 0;
     await clearAndSeed(booted.frogbot, 'empty');
 
@@ -166,7 +142,7 @@ describe('ai media plugin: gallery and choice', () => {
     );
 
     expect(made.files).toHaveLength(2);
-    expect(images).toHaveLength(1);
+    expect(provider.calls).toHaveLength(1);
 
     const created = await call<{ id: number | string }>(
       'studio',
@@ -185,7 +161,7 @@ describe('ai media plugin: gallery and choice', () => {
     );
 
     expect(reread.content.items).toEqual(items(made.files));
-    expect(JSON.stringify(reread)).not.toContain(PNG.toString('base64').slice(0, 24));
+    expect(JSON.stringify(reread)).not.toContain(STUB_PNG.slice(0, 24));
 
     const second = made.files[1];
     const offered = { items: items(made.files) };
@@ -235,14 +211,16 @@ describe('ai media plugin: gallery and choice', () => {
       { timeout: 20_000, interval: 100 },
     );
 
-    expect(images).toHaveLength(1);
+    expect(provider.calls).toHaveLength(1);
     expect(starts).toHaveLength(1);
 
     const [reference] = starts[0].inputReferences ?? [];
 
     expect(starts[0].inputReferences).toHaveLength(1);
     expect(reference).toMatchObject({ mediaType: 'image/png' });
-    expect(Buffer.from((reference as { data: Uint8Array }).data).equals(PNG)).toBe(true);
+    expect(
+      Buffer.from((reference as { data: Uint8Array }).data).equals(Buffer.from(STUB_PNG, 'base64')),
+    ).toBe(true);
     expect(job?.file).toMatchObject({ collection: mediaSlug, alt: 'A frog jumping' });
   });
 
@@ -257,7 +235,7 @@ describe('ai media plugin: gallery and choice', () => {
       anaChat,
     );
 
-    images.length = 0;
+    provider.reset();
     const req = await booted.frogbot.createRequest({ user: { ...users.sam, collection: 'users' } });
 
     for (const file of made.files) {
@@ -294,7 +272,7 @@ describe('ai media plugin: gallery and choice', () => {
       ).rejects.toThrow();
     }
 
-    expect(images).toHaveLength(0);
+    expect(provider.calls).toHaveLength(0);
     expect(starts).toHaveLength(0);
   });
 

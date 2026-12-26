@@ -5,6 +5,11 @@ import {
   type RecordRange,
   useRangeRecords,
 } from '../../../../../packages/ui/src/admin/views/records/useRangeRecords';
+import {
+  FakeEventSource,
+  openSources,
+  stubEventSource,
+} from '../../../../__helpers/shared/fakeEventSource.js';
 
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
@@ -16,28 +21,6 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useListQuery: () => ({ hasActiveFilters: false, query: {} }),
 }));
-
-class FakeEventSource {
-  static all: FakeEventSource[] = [];
-  closed = false;
-  listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
-
-  constructor(public url: string) {
-    FakeEventSource.all.push(this);
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  close() {
-    this.closed = true;
-  }
-
-  emit(type: string, data = '') {
-    this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
-  }
-}
 
 type Doc = { dueAt: string; id: number; title: string; updatedAt: string };
 
@@ -53,10 +36,9 @@ describe('calendar range and live changes', () => {
   const held: (() => void)[] = [];
 
   beforeEach(() => {
-    FakeEventSource.all = [];
     holdIds = false;
     held.length = 0;
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
 
     vi.stubGlobal(
       'fetch',
@@ -193,10 +175,9 @@ describe('reviewer findings on range views', () => {
     );
 
   beforeEach(() => {
-    FakeEventSource.all = [];
     requests = [];
     hold = () => false;
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
 
     vi.stubGlobal(
       'fetch',
@@ -251,7 +232,7 @@ describe('reviewer findings on range views', () => {
     await waitFor(() => expect(requests.filter(({ ids }) => !ids).length).toBeGreaterThan(1));
 
     expect(result.current.data).toBeUndefined();
-    expect(FakeEventSource.all.filter(({ closed }) => !closed)).toHaveLength(1);
+    expect(openSources()).toHaveLength(1);
 
     server[1] = doc(2, '2026-08-31T12:00:00.000Z', 'B, renamed in the gap', 2);
     pushChange(2, server[1].updatedAt);

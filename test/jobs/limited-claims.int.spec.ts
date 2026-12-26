@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { adapterName, bootJobsFixture, deferred } from './fixture.js';
+import { adapterName, bootJobsFixture } from './fixture.js';
 
 describe.runIf(adapterName === 'mongodb')('limited claims on MongoDB', () => {
   let fixture: Awaited<ReturnType<typeof bootJobsFixture>>;
@@ -20,7 +20,7 @@ describe.runIf(adapterName === 'mongodb')('limited claims on MongoDB', () => {
   it('two workers claiming with a limit never run the same job twice', async () => {
     const adapter = fixture.payload.db;
     const find = adapter.find.bind(adapter);
-    const barrier = deferred();
+    const barrier = Promise.withResolvers<void>();
     let snapshots = 0;
 
     await Promise.all(

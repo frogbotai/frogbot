@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import { adapterName, bootJobsFixture, deferred, type FrogBotJob, timestamp } from './fixture.js';
+import { adapterName, bootJobsFixture, type FrogBotJob, timestamp } from './fixture.js';
 
 let fixture: Awaited<ReturnType<typeof bootJobsFixture>>;
 
@@ -226,7 +226,7 @@ describe(`built FrogBot jobs acceptance: ${adapterName}`, () => {
   it('allows only one concurrent native runByID handler', async () => {
     const queue = randomUUID();
     const job = await queueJob(queue);
-    const gate = { entered: deferred(), release: deferred() };
+    const gate = { entered: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() };
 
     fixture.gates.set(queue, gate);
 
@@ -417,7 +417,7 @@ describe(`built FrogBot jobs acceptance: ${adapterName}`, () => {
   it('renews a long job beyond its original lease and excludes competing workers', async () => {
     const queue = randomUUID();
     const job = await queueJob(queue);
-    const gate = { entered: deferred(), release: deferred() };
+    const gate = { entered: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() };
 
     fixture.gates.set(queue, gate);
 

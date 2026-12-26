@@ -9,15 +9,6 @@ import { isJobClaim } from '../../../../packages/frogbot/src/jobs/run.js';
 import type { JobsConfig } from '../../../../packages/frogbot/src/jobs/types.js';
 import { matches, setup } from './helpers.js';
 
-export function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 export function jobRow(id: number, workflow = false): Job & { id: number } {
   return {
     id,

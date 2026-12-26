@@ -59,15 +59,6 @@ type StoredMessage = {
   parts: StoredPart[];
 };
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 describe('chat turns: recovery, access, and forged input', () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
@@ -396,7 +387,7 @@ describe('chat turns: recovery, access, and forged input', () => {
 
   it('a steer that arrives after the first checkpoint is persisted before the reply that answered it', async () => {
     const first = await post(`/agents/${questionAgentSlug}`, { prompt: 'Start.' });
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond(
       { toolCalls: [{ id: 'call-lookup-1', name: 'lookup', input: { topic: 'paint' } }] },

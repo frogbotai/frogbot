@@ -20,6 +20,7 @@ import {
 } from '../../../packages/pieces/piece-microsoft-teams/src/index.js';
 import { microsoftTeamsWebhookEvent } from '../../../packages/pieces/piece-microsoft-teams/src/webhook.js';
 import { conformanceChannelState } from '../frogbot/pieces/channelState.js';
+import { json } from '../pieces/fetchRecorder.js';
 
 const auth = {
   accessToken: 'stored-access-token',
@@ -66,13 +67,6 @@ const message = {
 
 const transcript = { id: 'transcript', createdDateTime: '2026-09-13T09:00:00Z' };
 const recording = { id: 'recording', createdDateTime: '2026-09-13T09:30:00Z' };
-
-function json(value: unknown, status = 200) {
-  return new Response(status === 204 ? null : JSON.stringify(value), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
 
 function requestFixture(credential: unknown) {
   return {

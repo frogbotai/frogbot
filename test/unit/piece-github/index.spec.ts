@@ -29,6 +29,7 @@ import {
   reviewRequested,
 } from '../../../packages/pieces/piece-github/src/triggers.js';
 import { conformanceChannelState } from '../frogbot/pieces/channelState.js';
+import { json } from '../pieces/fetchRecorder.js';
 
 const auth = { accessToken: 'github-token' };
 const appAuth = {
@@ -36,13 +37,6 @@ const appAuth = {
   privateKey: 'private-key',
   installationId: 67890,
 };
-
-function json(value: unknown, status = 200) {
-  return new Response(JSON.stringify(value), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
 
 function request(overrides: Partial<FrogBotRequest> = {}): FrogBotRequest {
   return { headers: new Headers(), ...overrides } as unknown as FrogBotRequest;

@@ -35,17 +35,6 @@ async function end(audio = lastAudio()) {
   });
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-
-  return { promise, resolve, reject };
-}
-
 function blob(text: string) {
   return new Blob([text], { type: 'audio/mpeg' });
 }
@@ -163,7 +152,7 @@ describe('useReadAloud', () => {
   });
 
   it('aborts the request and revokes urls when stopped', async () => {
-    const second = deferred<Blob>();
+    const second = Promise.withResolvers<Blob>();
     const signals: AbortSignal[] = [];
     const speak = vi.fn((text: string, { signal }: { signal: AbortSignal }) => {
       signals.push(signal);

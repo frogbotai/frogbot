@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildConfig } from '../../../../../packages/frogbot/src/config/build.js';
 import type { FrogBotConfig } from '../../../../../packages/frogbot/src/config/types.js';
-import { sanitizeVectorFields } from '../../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
+import { sanitizeFields } from '../../../../../packages/frogbot/src/fields/config/sanitize.js';
 import type { Field } from '../../../../../packages/frogbot/src/fields/config/types.js';
 
 const RENAMED = "'typescriptSchema' is now 'jsonSchema'. Rename it.";
@@ -15,7 +15,7 @@ const legacy: Field = {
 } as never;
 
 function sanitizeAll(fields: Field[]) {
-  return sanitizeVectorFields({ collection: 'pages', fields });
+  return sanitizeFields({ collection: 'pages', fields });
 }
 
 function makeConfig(overrides?: Partial<FrogBotConfig>): FrogBotConfig {

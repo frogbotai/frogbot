@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sanitize } from '../../../../packages/frogbot/src/config/sanitize.js';
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
-import { sanitizeVectorFields } from '../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
+import { sanitizeFields } from '../../../../packages/frogbot/src/fields/config/sanitize.js';
 import type { Block, Field } from '../../../../packages/frogbot/src/fields/config/types.js';
 
 const FIELD_CELL = '@frogbotai/ui/admin#FieldCell';
@@ -34,7 +34,7 @@ function config({ blocks, fields }: { blocks?: Block[]; fields: Field[] }): Frog
 }
 
 function sanitizeOne(field: Field): Field & { admin?: Record<string, any> } {
-  return sanitizeVectorFields({
+  return sanitizeFields({
     collection: 'tasks',
     fields: [field],
   })[0];

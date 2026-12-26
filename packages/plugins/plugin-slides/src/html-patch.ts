@@ -6,8 +6,7 @@ import type { SlideTransition } from './schema.js';
 /**
  * Source-preserving DOM patcher for slide `<section>` HTML.
  *
- * Matches Claude Desktop 19.39161.1's editing contract (`SKILL.md:109`, `layout.md:71-80`):
- * edits patch ONLY the targeted element inside the slide's `<section>` (changing words, adding
+ * Edits patch ONLY the targeted element inside the slide's `<section>` (changing words, adding
  * inline styles/transforms, reordering source order for z-order, inserting/deleting elements) while
  * preserving the agent's classes, `deck.css` rules, `data-*` attributes, and `<aside>` notes.
  *
@@ -187,8 +186,8 @@ export function duplicateElementAtPath(
 export type ZOrderDirection = 'front' | 'forward' | 'backward' | 'back';
 
 /**
- * Reorders an element within its parent's source order (Claude Slides has no `z-index`;
- * later source order paints on top — `styles.md:23`).
+ * Reorders an element within its parent's source order. Slides use no `z-index`: later
+ * elements paint on top.
  */
 export function reorderElementZOrder(
   slideHtml: string,

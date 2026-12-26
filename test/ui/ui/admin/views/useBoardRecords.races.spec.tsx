@@ -2,6 +2,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useBoardRecords } from '../../../../../packages/ui/src/admin/views/Board/useBoardRecords';
+import { FakeEventSource, stubEventSource } from '../../../../__helpers/shared/fakeEventSource.js';
 
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
@@ -13,25 +14,6 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useListQuery: () => ({ query: {} }),
 }));
-
-class FakeEventSource {
-  static all: FakeEventSource[] = [];
-  listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
-
-  constructor(public url: string) {
-    FakeEventSource.all.push(this);
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  close() {}
-
-  emit(type: string, data = '') {
-    this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
-  }
-}
 
 type LiveRow = { id: string; status?: string; title: string; updatedAt: string };
 
@@ -61,11 +43,10 @@ describe('board columns keep their loaded length', () => {
   const held: (() => void)[] = [];
 
   beforeEach(() => {
-    FakeEventSource.all = [];
     server = [];
     holdRefetch = false;
     held.length = 0;
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
 
     vi.stubGlobal(
       'fetch',

@@ -79,9 +79,8 @@ function googleFontLinksHtml(deck: SlidesDeck): string {
 }
 
 /**
- * Builds a self-contained single-file interactive HTML deck matching Claude Slides' web-page
- * export (`export.js:2131:23040`): keyboard nav, fragment stepping, `f` fullscreen, `n` speaker
- * notes popup window, `b`/`w` blank screen, and `#N` hash navigation.
+ * Builds a self-contained single-file interactive HTML deck: keyboard nav, fragment stepping, `f`
+ * fullscreen, `n` speaker notes popup window, `b`/`w` blank screen, and `#N` hash navigation.
  */
 export function buildStandaloneHtml(
   deck: SlidesDeck,
