@@ -1,5 +1,5 @@
 import type { UIMessage } from 'ai';
-import type { ComponentType } from 'react';
+import { type ComponentType, memo } from 'react';
 
 import type { MessageActionsSlotProps } from './chat.js';
 import type { ComposerMention, ComposerPrompt } from './composer/prompt.js';
@@ -25,8 +25,35 @@ function messagePrompt(message: UIMessage): ComposerPrompt {
 
 type ActionsSlot = ComponentType<MessageActionsSlotProps> | false;
 
-/** One message of the thread with its actions row, or its editor while it is edited. */
-export function ChatMessage({
+type ChatMessageProps = {
+  message: UIMessage;
+  pending: boolean;
+  streaming: boolean;
+  timestamp?: number | string;
+  readAloud?: ReadAloud;
+  editing: boolean;
+  onEdit?: () => void;
+  onEditCancel?: () => void;
+  onEditSubmit?: (prompt: ComposerPrompt) => Promise<void>;
+  onBranch?: () => void;
+  UserMessageActions?: ActionsSlot;
+  AssistantMessageActions?: ActionsSlot;
+};
+
+function isSettled(before: ChatMessageProps, after: ChatMessageProps) {
+  if (!after.pending || after.streaming) return false;
+
+  const keys = Object.keys(after) as Array<keyof ChatMessageProps>;
+
+  return keys.every((key) => Object.is(before[key], after[key]));
+}
+
+/**
+ * One message of the thread with its actions row, or its editor while it is edited. While a reply
+ * streams, only its own row and rows whose props change render again: the AI SDK changes the
+ * streaming message in place, so that row never compares equal.
+ */
+export const ChatMessage = memo(function ChatMessage({
   message,
   pending,
   streaming,
@@ -39,20 +66,7 @@ export function ChatMessage({
   onBranch,
   UserMessageActions,
   AssistantMessageActions,
-}: {
-  message: UIMessage;
-  pending: boolean;
-  streaming: boolean;
-  timestamp?: number | string;
-  readAloud?: ReadAloud;
-  editing: boolean;
-  onEdit?: () => void;
-  onEditCancel: () => void;
-  onEditSubmit: (prompt: ComposerPrompt) => Promise<void>;
-  onBranch?: () => void;
-  UserMessageActions?: ActionsSlot;
-  AssistantMessageActions?: ActionsSlot;
-}) {
+}: ChatMessageProps) {
   const text = messageText(message);
   const defaultActions = !streaming ? (
     <MessageActions
@@ -93,7 +107,7 @@ export function ChatMessage({
       actions={actions}
       className={editing ? 'fb-message--editing' : undefined}
     >
-      {editing ? (
+      {editing && onEditCancel && onEditSubmit ? (
         <MessageEditor
           initialValue={messagePrompt(message)}
           onCancel={onEditCancel}
@@ -113,4 +127,4 @@ export function ChatMessage({
       )}
     </Message>
   );
-}
+}, isSettled);
