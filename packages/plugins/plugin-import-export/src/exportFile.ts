@@ -18,10 +18,8 @@ type ExportFile = {
   batches: number[];
   columns: Set<string>;
   filePath: string;
-  inMemory?: boolean;
   keepsMissingColumns: boolean;
   output?: FileHandle;
-  req: FrogBotRequest;
   size: number;
   spool?: FileHandle;
 };
@@ -35,57 +33,54 @@ const active = new AsyncLocalStorage<ExportFile | undefined>();
  * them all. Previews and downloads get the app's own hooks.
  */
 export function exportFileHooks(hooks: ExportHooks = {}): ExportHooks {
-  const streaming = () => {
-    const file = active.getStore();
-
-    return file?.inMemory ? undefined : file;
-  };
-
   return {
     get before() {
-      const file = streaming();
+      const file = active.getStore();
 
       return file ? (args: BatchArgs) => streamBatch({ args, file, hooks }) : hooks.before;
     },
     get after() {
-      return streaming() ? undefined : hooks.after;
+      return active.getStore() ? undefined : hooks.after;
     },
   };
 }
 
-/** Runs one saved export with its rows going to a temp file. The caller removes that file. */
-export async function withExportFile<T>({
-  req,
-  run,
-}: {
-  req: FrogBotRequest;
-  run: (filePath: string) => Promise<T>;
-}): Promise<T> {
+/** Runs one saved export with its rows going to a temp file, which the caller removes on success. */
+export async function withExportFile<T>(run: (filePath: string) => Promise<T>): Promise<T> {
   const file: ExportFile = {
     batches: [],
     columns: new Set(),
     filePath: path.join(tmpdir(), `frogbot-export-${randomUUID()}`),
     keepsMissingColumns: true,
-    req,
     size: 0,
   };
 
   try {
-    return await active.run(file, () => run(file.filePath));
+    try {
+      return await active.run(file, () => run(file.filePath));
+    } finally {
+      await Promise.all([file.output?.close(), file.spool?.close()]);
+    }
+  } catch (err) {
+    await rm(file.filePath, { force: true });
+
+    throw err;
   } finally {
-    await Promise.all([file.output?.close(), file.spool?.close()]);
     await rm(spoolPath(file), { force: true });
   }
 }
 
 /** Points the engine's upload at the temp file, once every row is in it. */
-export async function attachExportFile(req: FrogBotRequest): Promise<boolean> {
+export async function attachExportFile(req: FrogBotRequest): Promise<void> {
   const file = active.getStore();
 
-  if (!file?.output || !req.file) return false;
+  if (!file?.output || !req.file) return;
 
   if (file.spool) await writeCsv({ engineFile: req.file, file });
   else await append(file, file.size ? ']' : '[]');
+
+  await file.output.close();
+  file.output = undefined;
 
   req.file = {
     ...req.file,
@@ -93,8 +88,6 @@ export async function attachExportFile(req: FrogBotRequest): Promise<boolean> {
     size: file.size,
     tempFilePath: file.filePath,
   };
-
-  return true;
 }
 
 type StreamBatchProps = { args: BatchArgs; file: ExportFile; hooks: ExportHooks };
@@ -106,8 +99,9 @@ async function streamBatch({
 }: StreamBatchProps): Promise<Row[]> {
   const isCsv = args.format === 'csv';
 
-  if (!file.output && !(await openFiles({ file, isCsv }))) {
-    return before ? before(args) : args.data;
+  if (!file.output) {
+    if (isCsv) file.spool = await open(spoolPath(file), 'wx+', 0o600);
+    file.output = await open(file.filePath, 'wx', 0o600);
   }
 
   const data = before ? await active.run(undefined, async () => before(args)) : args.data;
@@ -129,24 +123,6 @@ async function streamBatch({
   }
 
   return [];
-}
-
-type OpenFilesProps = { file: ExportFile; isCsv: boolean };
-
-async function openFiles({ file, isCsv }: OpenFilesProps): Promise<boolean> {
-  try {
-    if (isCsv) file.spool = await open(spoolPath(file), 'wx+', 0o600);
-    file.output = await open(file.filePath, 'wx', 0o600);
-  } catch (err) {
-    file.req.frogbot.logger.warn({
-      err,
-      msg: `Can't write to ${tmpdir()}, so this export is built in memory.`,
-    });
-
-    file.inMemory = true;
-  }
-
-  return !file.inMemory;
 }
 
 async function spoolRows(file: ExportFile, rows: Row[]) {

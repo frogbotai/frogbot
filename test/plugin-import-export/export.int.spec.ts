@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,10 @@ import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import { signIn } from './harness.js';
 import {
+  appFile,
   companiesSlug,
+  exportHookFiles,
+  exportNames,
   exportsDir,
   hiddenCompanyName,
   importsDir,
@@ -55,6 +58,25 @@ describe('exports of versioned collections without drafts', () => {
     return content.toString();
   }
 
+  async function saveNotes({ name, overREST }: { name?: string; overREST?: boolean } = {}) {
+    await booted.frogbot.create({
+      collection: notesSlug,
+      data: { title: 'Kickoff' },
+      overrideAccess: true,
+    });
+
+    const data = { collectionSlug: notesSlug, format: 'json', name };
+
+    if (overREST) return booted.restClient.post('/api/exports', data, { headers: ana.headers });
+
+    return booted.frogbot.create({
+      collection: 'exports',
+      data,
+      user: ana.user,
+      overrideAccess: false,
+    } as never);
+  }
+
   function download(collectionSlug: string, format = 'csv') {
     return booted.restClient.post<unknown>(
       '/api/exports/download',
@@ -77,21 +99,61 @@ describe('exports of versioned collections without drafts', () => {
   });
 
   it('saves an export that runs at once', async () => {
-    await booted.frogbot.create({
-      collection: notesSlug,
-      data: { title: 'Kickoff' },
-      overrideAccess: true,
-    });
-
-    const saved = await booted.frogbot.create({
-      collection: 'exports',
-      data: { collectionSlug: notesSlug, format: 'json' },
-      user: ana.user,
-      overrideAccess: false,
-    } as never);
+    const saved = await saveNotes();
 
     expect(saved).toMatchObject({ collectionSlug: notesSlug });
     expect(await savedFile(saved)).toMatch(/^\[\{.*"title":"Kickoff".*\}\]$/);
+    expect(await readdir(tempDir)).toEqual([]);
+  });
+
+  it('gives an exports hook the file as a temp file', async () => {
+    exportHookFiles.length = 0;
+
+    const saved = await saveNotes();
+    const text = await savedFile(saved);
+
+    expect(exportHookFiles).toEqual([{ data: '', size: Buffer.byteLength(text), text }]);
+  });
+
+  describe('when an exports hook uploads a file of the app with the same request', () => {
+    beforeEach(async () => {
+      await mkdir(path.dirname(appFile), { recursive: true });
+      await writeFile(appFile, 'keep me!\n');
+    });
+
+    it('keeps the file when the save succeeds', async () => {
+      await saveNotes({ name: exportNames.nestedUpload });
+
+      expect(await readFile(appFile, 'utf8')).toBe('keep me!\n');
+      expect(await readdir(tempDir)).toEqual([]);
+    });
+
+    it('keeps the file when the save fails', async () => {
+      const saving = saveNotes({ name: exportNames.nestedUploadThenThrow });
+
+      await expect(saving).rejects.toThrow('No exports.');
+      expect(await readFile(appFile, 'utf8')).toBe('keep me!\n');
+      expect(await readdir(tempDir)).toEqual([]);
+    });
+
+    it('keeps the file when the save fails over REST', async () => {
+      const saving = saveNotes({ name: exportNames.nestedUploadThenThrow, overREST: true });
+
+      expect(await saving).toMatchObject({ status: 500 });
+      expect(await readFile(appFile, 'utf8')).toBe('keep me!\n');
+      expect(await readdir(tempDir)).toEqual([]);
+    });
+  });
+
+  it('leaves no temp file when an exports hook throws', async () => {
+    await expect(saveNotes({ name: exportNames.throwBeforeChange })).rejects.toThrow('No exports.');
+    expect(await readdir(tempDir)).toEqual([]);
+  });
+
+  it('leaves no temp file when a save over REST is invalid', async () => {
+    const saving = saveNotes({ name: exportNames.invalid, overREST: true });
+
+    expect(await saving).toMatchObject({ status: 400 });
     expect(await readdir(tempDir)).toEqual([]);
   });
 

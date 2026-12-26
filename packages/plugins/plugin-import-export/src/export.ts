@@ -2,7 +2,6 @@ import { rm } from 'node:fs/promises';
 
 import {
   addDataAndFileToRequest,
-  type CollectionAfterOperationHook,
   type CollectionBeforeOperationHook,
   type CollectionConfig,
   type Endpoint,
@@ -22,8 +21,7 @@ type ExportBody = { collectionSlug?: unknown; drafts?: unknown; [key: string]: u
  * Fixes Payload's export collection. Payload filters exports on `_status` whenever the target has
  * versions, but only collections with drafts have `_status`, so every export of a versioned
  * collection without drafts failed. The download endpoint also streamed from collections the user
- * can't read, and the denial was thrown inside the stream, so the request never answered. Saving
- * an export held the whole file in memory; it goes through a temp file instead.
+ * can't read, and the denial was thrown inside the stream, so the request never answered.
  */
 export function withExportFixes(collection: CollectionConfig): CollectionConfig {
   return {
@@ -33,11 +31,40 @@ export function withExportFixes(collection: CollectionConfig): CollectionConfig 
       collection.endpoints.map((endpoint) => withExportEndpoint(endpoint, collection.slug)),
     hooks: {
       ...collection.hooks,
-      beforeOperation: [
-        includeAllVersions,
-        ...(collection.hooks?.beforeOperation ?? []).map(saveToFile),
+      beforeOperation: [includeAllVersions, ...(collection.hooks?.beforeOperation ?? [])],
+    },
+  };
+}
+
+/**
+ * Saves exports through a temp file, because the engine holds the whole file in memory. Wrap the
+ * collection after the app's override, so a hook the app adds can't leave the file behind.
+ */
+export function withExportSaves(collection: CollectionConfig): CollectionConfig {
+  const { hooks = {} } = collection;
+
+  return {
+    ...collection,
+    hooks: {
+      ...hooks,
+      beforeOperation: [saveToFile(hooks.beforeOperation ?? [])],
+      beforeValidate: hooks.beforeValidate?.map(removeFileOnThrow),
+      beforeChange: hooks.beforeChange?.map(removeFileOnThrow),
+      afterChange: hooks.afterChange?.map(removeFileOnThrow),
+      afterOperation: [
+        ...(hooks.afterOperation ?? []).map(removeFileOnThrow),
+        async ({ operation, req, result }) => {
+          if (operation === 'create') await removeExportFile(req);
+
+          return result;
+        },
       ],
-      afterOperation: [...(collection.hooks?.afterOperation ?? []), removeExportFile],
+      afterError: [
+        ...(hooks.afterError ?? []),
+        async ({ req }) => {
+          while (exportFiles.get(req)?.length) await removeExportFile(req);
+        },
+      ],
     },
   };
 }
@@ -49,67 +76,82 @@ export function withExportTaskFixes(task: TaskConfig): TaskConfig {
   if (typeof handler !== 'function') return task;
 
   const fixed: typeof handler = (args) =>
-    withExportFile({
-      req: args.req,
-      run: async (filePath) => {
-        try {
-          return await handler({
-            ...args,
-            input: withoutStatusFilter(args.req, args.input as ExportBody),
-          });
-        } finally {
-          await rm(filePath, { force: true });
-        }
-      },
+    withExportFile(async (filePath) => {
+      const result = await handler({
+        ...args,
+        input: withoutStatusFilter(args.req, args.input as ExportBody),
+      });
+
+      await rm(filePath, { force: true });
+
+      return result;
     });
 
   return { ...task, handler: fixed };
 }
 
-const exportFiles = new WeakMap<FrogBotRequest, string>();
+const exportFiles = new WeakMap<FrogBotRequest, string[]>();
 
-function saveToFile(hook: CollectionBeforeOperationHook): CollectionBeforeOperationHook {
+function saveToFile(hooks: CollectionBeforeOperationHook[]): CollectionBeforeOperationHook {
   return async (args) => {
     const { operation, req } = args;
 
-    if (operation === 'update') {
-      await attachExportFile(req);
+    if (operation === 'update') await attachExportFile(req);
 
-      return hook(args);
-    }
+    if (operation !== 'create') return runHooks({ args, hooks });
 
-    if (operation !== 'create') return hook(args);
+    return withExportFile(async (filePath) => {
+      const result = await runHooks({ args, hooks, afterEach: () => attachExportFile(req) });
 
-    const run = async (filePath: string) => {
-      try {
-        const result = await hook(args);
+      exportFiles.set(req, [...(exportFiles.get(req) ?? []), filePath]);
 
-        if (await attachExportFile(req)) {
-          exportFiles.set(req, filePath);
-          req.context._payloadClientUploadTempFile = true;
-        }
-
-        return result;
-      } catch (err) {
-        await rm(filePath, { force: true });
-
-        throw err;
-      }
-    };
-
-    return withExportFile({ req, run });
+      return result;
+    });
   };
 }
 
-const removeExportFile: CollectionAfterOperationHook = async ({ operation, req, result }) => {
-  const filePath = exportFiles.get(req);
+type RunHooksProps = {
+  afterEach?: () => Promise<void>;
+  args: Parameters<CollectionBeforeOperationHook>[0];
+  hooks: CollectionBeforeOperationHook[];
+};
 
-  if (operation === 'create' && filePath && req.file?.tempFilePath !== filePath) {
-    await rm(filePath, { force: true });
+async function runHooks({ afterEach, args: hookArgs, hooks }: RunHooksProps) {
+  let { args } = hookArgs;
+
+  for (const hook of hooks) {
+    args = (await hook({ ...hookArgs, args } as typeof hookArgs)) ?? args;
+    await afterEach?.();
   }
 
-  return result;
-};
+  return args;
+}
+
+type HookArgs = { operation: string; req: FrogBotRequest };
+
+function removeFileOnThrow<Args extends HookArgs, Result>(
+  hook: (args: Args) => Promise<Result> | Result,
+) {
+  return async (args: Args): Promise<Result> => {
+    try {
+      return await hook(args);
+    } catch (err) {
+      if (args.operation === 'create') await removeExportFile(args.req);
+
+      throw err;
+    }
+  };
+}
+
+async function removeExportFile(req: FrogBotRequest) {
+  const filePath = exportFiles.get(req)?.pop();
+
+  if (!filePath) return;
+
+  if (req.file?.tempFilePath === filePath) req.file = undefined;
+
+  await rm(filePath, { force: true });
+}
 
 const includeAllVersions: CollectionBeforeOperationHook = ({ args, operation, req }) => {
   if (operation !== 'create') return args;

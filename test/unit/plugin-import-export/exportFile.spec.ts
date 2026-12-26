@@ -69,7 +69,7 @@ function createRequest({ docs, failAtPage }: Setup, posts: object) {
   return {
     context: {} as Doc,
     file: undefined as SavedFile | undefined,
-    frogbot: { collections, logger: { warn: vi.fn() } },
+    frogbot: { collections },
     payload: {
       collections,
       config: { collections: [posts] },
@@ -212,14 +212,12 @@ describe('saving an export', () => {
     expect(await readdir(folder)).toEqual([]);
   });
 
-  it('builds the file in memory when the temp folder cannot be written', async () => {
-    vi.stubEnv('TMPDIR', path.join(folder, 'missing'));
+  it.each(['csv', 'json'])('fails a %s export when the temp folder is missing', async (format) => {
+    const missing = path.join(folder, 'missing');
 
-    const saved = await save(frogbot, { docs: awkward });
+    vi.stubEnv('TMPDIR', missing);
 
-    expect(saved.file.tempFilePath).toBeUndefined();
-    expect(saved.text).toBe((await save(engine, { docs: awkward })).text);
-    expect(saved.req.frogbot.logger.warn).toHaveBeenCalledOnce();
+    await expect(save(frogbot, { docs: awkward, data: { format } })).rejects.toThrow(missing);
   });
 
   it('keeps exports that run at the same time apart', async () => {

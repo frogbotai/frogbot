@@ -28,7 +28,7 @@ The adapter preserves FrogBot's collection selection, import and export controls
 | `defaultVersionStatus` | `'draft' \| 'published'` | `'published'` | Status for imported documents that have no `_status` value, in collections with drafts enabled. A collection's `import.defaultVersionStatus` takes precedence. |
 | `exportLimit` | `number \| ({ req }) => number \| Promise<number>` | `0` | Maximum documents per export. `0` is unlimited. A collection's `export.limit` takes precedence. |
 | `importLimit` | `number \| ({ req }) => number \| Promise<number>` | `0` | Maximum documents per import. `0` is unlimited. A collection's `import.limit` takes precedence. |
-| `overrideExportCollection` | `({ collection }) => CollectionConfig \| Promise<CollectionConfig>` | — | Receives the shared `exports` collection and returns the collection to add, for example to change its access or upload settings. Its access functions and hooks get a `FrogBotRequest`, so `req.frogbot` is there. |
+| `overrideExportCollection` | `({ collection }) => CollectionConfig \| Promise<CollectionConfig>` | — | Receives the shared `exports` collection and returns the collection to add, for example to change its access or upload settings. Its access functions and hooks get a `FrogBotRequest`, so `req.frogbot` is there. During a save, hooks read the file from `req.file.tempFilePath` when it is set; `req.file.data` is then empty. Saves write to the system temp folder, and a CSV needs about twice its size free there. |
 | `overrideImportCollection` | `({ collection }) => CollectionConfig \| Promise<CollectionConfig>` | — | Receives the shared `imports` collection and returns the collection to add. |
 | `debug` | `boolean` | `false` | Logs details of import and export runs. |
 

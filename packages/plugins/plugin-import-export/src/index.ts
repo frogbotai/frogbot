@@ -36,7 +36,7 @@ import { columnMapFields } from './columns/columnMap.js';
 import { createColumnRewrite, importErrorKey, type ImportRowsHook } from './columns/rewrite.js';
 import { importColumnsEndpoint } from './endpoints/importColumns.js';
 import { suggestColumnsEndpoint } from './endpoints/suggestColumns.js';
-import { withExportFixes, withExportTaskFixes } from './export.js';
+import { withExportFixes, withExportSaves, withExportTaskFixes } from './export.js';
 import { exportFileHooks } from './exportFile.js';
 import { ImportLookupError } from './relationships.js';
 
@@ -405,7 +405,9 @@ function queueWithRequest({
 
     const fixed = kind === 'export' ? withExportFixes(extended) : extended;
 
-    return toPayloadCollectionConfig(override ? await override({ collection: fixed }) : fixed);
+    const final = override ? await override({ collection: fixed }) : fixed;
+
+    return toPayloadCollectionConfig(kind === 'export' ? withExportSaves(final) : final);
   };
 }
 
