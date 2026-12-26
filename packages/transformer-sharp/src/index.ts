@@ -1,4 +1,3 @@
-export { sharpTransformer } from './sharpTransformer.js';
 export type {
   DynamicResizeParseResult,
   SharpCollectionConfig,
@@ -7,3 +6,4 @@ export type {
   SharpDynamicOptions,
   SharpTransformerOptions,
 } from '@payloadcms/transformer-sharp';
+export { sharpTransformer } from '@payloadcms/transformer-sharp';

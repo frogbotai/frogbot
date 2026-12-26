@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Payload } from 'payload';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -77,43 +78,52 @@ describe('blank template avatars under Drive', () => {
       where: { id: { equals: ana.id } },
     });
 
-    expect(docs[0]?.avatarURL).toBe(`${photo.url}?width=128&height=128`);
+    expect(docs[0]?.avatarURL).toBe(photo.url);
   });
 
-  it('checks read access on every view, also when the browser already has the photo', async () => {
-    const signedIn = async (user: Doc) => {
-      const { body } = await booted.restClient.post<{ token: string }>('/api/users/login', {
-        email: user.email,
-        password: 'pw-template-blank',
-      });
+  it('shows a small copy of a large photo, to the people who may read the file', async () => {
+    const large = await sharp({
+      create: { background: '#3acf6a', channels: 3, height: 1200, width: 1600 },
+    })
+      .jpeg()
+      .toBuffer();
 
-      return { authorization: `JWT ${body.token}` };
-    };
+    const file = await payload.create({
+      collection: 'files',
+      data: {},
+      file: { data: large, mimetype: 'image/jpeg', name: 'ben.jpg', size: large.length },
+      overrideAccess: false,
+      user: as(ben),
+    });
 
-    const view = (headers: Record<string, string>, tag?: string) =>
-      booted.restClient.get(`${String(photo.url)}?width=128&height=128`, {
-        headers: { ...headers, ...(tag ? { 'if-none-match': tag } : {}) },
-      });
+    const { avatarURL } = await payload.update({
+      collection: 'users',
+      id: ben.id,
+      data: { avatar: file.id },
+      overrideAccess: false,
+      user: as(ben),
+    });
 
-    const teammate = await signedIn(ben);
-    const first = await view(teammate);
-    const tag = first.headers.get('etag')!;
+    const { body } = await booted.restClient.post<{ token: string }>('/api/users/login', {
+      email: ana.email,
+      password: 'pw-template-blank',
+    });
 
-    expect(first.status).toBe(200);
-    expect(first.headers.get('cache-control')).toBe('private, no-cache');
-    expect((await view(teammate, tag)).status).toBe(304);
-    expect((await view({}, tag)).status).toBe(403);
+    const teammate = { headers: { authorization: `JWT ${body.token}` } };
+
+    expect(avatarURL).toBe('/api/files/file/ben-480x360.webp');
+    expect((await booted.restClient.get(avatarURL as string, teammate)).status).toBe(200);
+    expect((await booted.restClient.get(avatarURL as string)).status).toBe(403);
 
     await payload.update({
       collection: 'files',
-      id: photo.id,
+      id: file.id,
       data: { everyone: null },
       overrideAccess: false,
-      user: as(ana),
+      user: as(ben),
     });
 
-    expect((await view(teammate, tag)).status).toBe(403);
-    expect((await view(await signedIn(ana))).status).toBe(200);
+    expect((await booted.restClient.get(avatarURL as string, teammate)).status).toBe(403);
   });
 
   it('shares a new upload with everyone to view, and an explicit choice wins', async () => {

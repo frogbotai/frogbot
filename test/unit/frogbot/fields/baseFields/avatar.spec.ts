@@ -23,12 +23,6 @@ function users(fields: Field[], overrides: Partial<CollectionConfig> = {}): Coll
   return { slug: 'users', auth: true, fields, ...overrides };
 }
 
-function request(transformers: unknown[] = []) {
-  return {
-    payload: { config: { routes: { api: '/api' }, serverURL: '', upload: { transformers } } },
-  };
-}
-
 function names(collection: CollectionConfig | undefined): string[] {
   return (collection?.fields ?? []).map((field) => ('name' in field ? field.name : field.type));
 }
@@ -83,36 +77,7 @@ describe('resolveAvatarFields', () => {
       hooks: { afterRead: Array<(args: unknown) => unknown> };
     };
 
-    expect(await field.hooks.afterRead[0]?.({ siblingData: { avatar }, req: request() })).toBe(
-      expected,
-    );
-  });
-
-  it.each<[string, string, string?, unknown[]?]>([
-    [
-      'asks for a small copy',
-      '/api/media/file/a.jpg',
-      '/api/media/file/a.jpg?width=128&height=128',
-    ],
-    [
-      'keeps the storage prefix',
-      '/api/media/file/a.jpg?prefix=team',
-      '/api/media/file/a.jpg?prefix=team&width=128&height=128',
-    ],
-    ['leaves a file outside the app alone', 'https://cdn.test/a.jpg?sig=1', undefined],
-    ['has nothing to resize with', '/api/media/file/a.jpg', undefined, []],
-  ])('%s: %s', async (_case, url, small = url, transformers = [{ slug: 'sharp' }]) => {
-    const [resolved] = resolveAvatarFields({ collections: [users([avatarField()])], files });
-    const field = resolved?.fields[1] as {
-      hooks: { afterRead: Array<(args: unknown) => unknown> };
-    };
-
-    expect(
-      await field.hooks.afterRead[0]?.({
-        siblingData: { avatar: { url } },
-        req: request(transformers),
-      }),
-    ).toBe(small);
+    expect(await field.hooks.afterRead[0]?.({ siblingData: { avatar }, req: {} })).toBe(expected);
   });
 
   it('finds the field inside a row and keeps the row', () => {

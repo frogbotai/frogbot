@@ -211,7 +211,7 @@ Each entry in `collections` accepts these options:
 | `crop` | `boolean` | `true` | Shows the cropping tool in the Admin Panel. [More](#crop-and-focal-point-selector) |
 | `focalPoint` | `boolean` | `true` | Shows the focal point selector in the Admin Panel. [More](#crop-and-focal-point-selector) |
 
-`sharpTransformer({ dynamic: true })` also resizes on request, through `?width=` and `?height=` on the file URL. Without `dynamic`, only the two sizes the admin draws are made on request: 128 × 128 for [profile photos](/fields/avatar) and 640 × 360 for [Drive](/plugins/drive) tiles. GIFs are sent as they are. The browser keeps those copies and checks with the server before each use, so a person who loses `read` access stops seeing the image on the next page load. Registering any transformer changes the file endpoint: a file is served only when it belongs to an upload document.
+`sharpTransformer({ dynamic: true })` also resizes on request, through `?width=` and `?height=` on the file URL. Registering any transformer changes the file endpoint: a file is served only when it belongs to an upload document.
 
 ### Image size options
 

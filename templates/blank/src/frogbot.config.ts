@@ -28,7 +28,23 @@ const config: FrogBotConfig = {
   admin: { autoLogin: {} },
   agents: [general(), assistant],
   plugins: [aiPolicyPlugin(), dojo(), drivePlugin()],
-  upload: { transformers: [sharpTransformer()] },
+  upload: {
+    transformers: [
+      sharpTransformer({
+        collections: {
+          files: {
+            variants: [
+              {
+                name: 'thumbnail',
+                width: 480,
+                formatOptions: { format: 'webp' },
+              },
+            ],
+          },
+        },
+      }),
+    ],
+  },
 };
 
 export default buildConfig(config);
