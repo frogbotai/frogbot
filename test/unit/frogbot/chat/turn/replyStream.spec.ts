@@ -181,6 +181,21 @@ const scripts: Record<string, Script> = {
       { type: 'abort' },
     ],
   },
+  'a call cut off in one step before the next step is reset': {
+    chunks: [
+      ...begin,
+      started('a'),
+      ...deltas('a', '{"title":"One'),
+      { type: 'finish-step' },
+      { type: 'start-step' },
+      started('b'),
+      ...deltas('b', '{"title":"Tw'),
+      { type: 'reset-step' },
+      started('b'),
+      ...deltas('b', '{"title":"Three'),
+      { type: 'abort' },
+    ],
+  },
   'deltas written after merged ones': {
     chunks: [...begin, started('a'), ...deltas('a', '{"title":"Pl')],
     written: [...deltas('a', 'an","x":1'), { type: 'abort' }],
@@ -264,6 +279,70 @@ describe('createReplyStream', () => {
       expect(JSON.stringify(actual.saved)).toBe(JSON.stringify(expected.saved));
     },
   );
+
+  it('saves and sends what the AI SDK would for random replies', async () => {
+    let state = 7;
+    let cutOff = 0;
+
+    const int = (max: number) => {
+      state = (state * 1664525 + 1013904223) % 4294967296;
+
+      return Math.floor((state / 4294967296) * max);
+    };
+
+    const pick = <T>(items: readonly T[]): T => items[int(items.length)];
+    const texts = ['{"a":1}', '{"t":"x\\', 'plain', '[1,', '', '"\u00e9', '{', '}'];
+    const kinds = [{}, { dynamic: true }, { inputEncoding: 'text' }, { providerExecuted: true }];
+
+    const step = (): UIMessageChunk[] => {
+      const chunks: UIMessageChunk[] = [{ type: 'start-step' }];
+      const calls = new Map<string, object | null>();
+
+      for (let left = int(14); left > 0; left--) {
+        const id = pick(['a', 'b', 'c']);
+        const action = int(24);
+        const kind = calls.get(id);
+
+        if (action === 0) {
+          chunks.push({ type: 'reset-step' });
+          calls.clear();
+        } else if (kind === undefined) {
+          calls.set(id, pick(kinds));
+          chunks.push(started(id, calls.get(id)!));
+        } else if (kind === null) {
+          continue;
+        } else if (action < 18) {
+          chunks.push({ type: 'tool-input-delta', toolCallId: id, inputTextDelta: pick(texts) });
+        } else {
+          chunks.push({ ...available(id, { left }), ...kind });
+          if (int(2)) chunks.push({ ...output(id), ...kind });
+          calls.set(id, null);
+        }
+      }
+
+      return int(5) ? [...chunks, { type: 'finish-step' }] : chunks;
+    };
+
+    for (let index = 0; index < 500; index++) {
+      const script: Script = {
+        chunks: [
+          { type: 'start' },
+          ...Array.from({ length: 1 + int(3) }, step).flat(),
+          ...pick<UIMessageChunk[]>([[], [{ type: 'abort' }], [{ type: 'finish' }]]),
+        ],
+        ...(int(4) === 0 ? { error: new Error('The model is overloaded.') } : {}),
+      };
+
+      const expected = await run(createUIMessageStream, script);
+      const actual = await run(createReplyStream, script);
+
+      expect(actual, JSON.stringify(script)).toStrictEqual(expected);
+
+      if (JSON.stringify(expected.saved).includes('input-streaming')) cutOff++;
+    }
+
+    expect(cutOff).toBeGreaterThan(100);
+  }, 60_000);
 
   it('keeps the partial input of a stopped call', async () => {
     const { saved, sent } = await run(createReplyStream, scripts['a turn stopped mid-input']);

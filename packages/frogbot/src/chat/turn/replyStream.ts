@@ -28,25 +28,27 @@ export function createReplyStream({
   onEnd,
   ...options
 }: ReplyStreamProps): ReadableStream<UIMessageChunk> {
-  const inputs = new Map<string, string>();
+  const inputs = new Map<string, string | undefined>();
   const held = new WeakMap<UIMessageChunk, UIMessageChunk>();
   const last = options.originalMessages?.at(-1);
   let step = last?.role === 'assistant' ? last.parts.filter(isStepStart).length : 0;
 
   const hold = (chunk: UIMessageChunk): UIMessageChunk => {
     if (chunk.type === 'start-step') step += 1;
-    if (chunk.type === 'reset-step') inputs.clear();
-    if (chunk.type === 'tool-input-start') inputs.set(inputKey(step, chunk.toolCallId), '');
+    if (chunk.type === 'reset-step') {
+      for (const key of inputs.keys()) if (key.startsWith(inputKey(step, ''))) inputs.delete(key);
+    }
+
+    if (chunk.type === 'tool-input-start') inputs.set(inputKey(step, chunk.toolCallId), undefined);
     if (chunk.type !== 'tool-input-delta') return chunk;
 
     const key = inputKey(step, chunk.toolCallId);
-    const text = inputs.get(key);
 
-    if (text === undefined) return chunk;
+    if (!inputs.has(key)) return chunk;
 
     const stand: UIMessageChunk = { type: 'data-held-input', transient: true, data: undefined };
 
-    inputs.set(key, text + chunk.inputTextDelta);
+    inputs.set(key, (inputs.get(key) ?? '') + chunk.inputTextDelta);
     held.set(stand, chunk);
 
     return stand;
@@ -85,7 +87,7 @@ const mapChunks = (map: (chunk: UIMessageChunk) => UIMessageChunk) =>
 
 async function withPartialInputs(
   message: UIMessage,
-  inputs: ReadonlyMap<string, string>,
+  inputs: ReadonlyMap<string, string | undefined>,
 ): Promise<UIMessage> {
   const parts: UIMessage['parts'] = [];
   let step = 0;
@@ -98,7 +100,7 @@ async function withPartialInputs(
         ? inputs.get(inputKey(step, part.toolCallId))
         : undefined;
 
-    parts.push(text ? await withPartialInput(part, text) : part);
+    parts.push(text === undefined ? part : await withPartialInput(part, text));
   }
 
   return { ...message, parts };
