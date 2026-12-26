@@ -69,6 +69,16 @@
       "import": "./dist/exports/memory-testing.js",
       "default": "./dist/exports/memory-testing.js"
     },
+    "./vm": {
+      "types": "./dist/exports/vm.d.ts",
+      "import": "./dist/exports/vm.js",
+      "default": "./dist/exports/vm.js"
+    },
+    "./vm/testing": {
+      "types": "./dist/exports/vm-testing.d.ts",
+      "import": "./dist/exports/vm-testing.js",
+      "default": "./dist/exports/vm-testing.js"
+    },
     "./test": {
       "types": "./dist/exports/test.d.ts",
       "import": "./dist/exports/test.js",
@@ -229,6 +239,16 @@
         "types": "./dist/exports/memory-testing.d.ts",
         "import": "./dist/exports/memory-testing.js",
         "default": "./dist/exports/memory-testing.js"
+      },
+      "./vm": {
+        "types": "./dist/exports/vm.d.ts",
+        "import": "./dist/exports/vm.js",
+        "default": "./dist/exports/vm.js"
+      },
+      "./vm/testing": {
+        "types": "./dist/exports/vm-testing.d.ts",
+        "import": "./dist/exports/vm-testing.js",
+        "default": "./dist/exports/vm-testing.js"
       },
       "./test": {
         "types": "./dist/exports/test.d.ts",

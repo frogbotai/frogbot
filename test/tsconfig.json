@@ -98,7 +98,8 @@
     "ui",
     "unit",
     "uploads-missing-file",
-    "usage-logs"
+    "usage-logs",
+    "vm"
   ],
   "include": ["./**/*.ts", "./**/*.tsx"]
 }

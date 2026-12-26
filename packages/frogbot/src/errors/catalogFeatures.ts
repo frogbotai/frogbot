@@ -151,6 +151,88 @@ export const memoryErrors = {
   },
 } satisfies Record<string, ErrorDefinition>;
 
+export const vmErrors = {
+  'vm.unconfigured': {
+    status: 500,
+    title: 'VMs are not configured.',
+    hint: 'Set `vm` to a VM adapter in your FrogBot config.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.provisioning': {
+    status: 409,
+    title: 'The VM has no machine yet.',
+    hint: 'Start the VM, or call any write on it, to make its machine. Then read again.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.failed': {
+    status: 409,
+    title: 'The VM failed and has no usable machine.',
+    hint: 'Delete it and create a new one. Its `stateReason` says what failed.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.busy': {
+    status: 409,
+    title: 'The VM is still stopping or starting.',
+    hint: "Try again in a few seconds. Its files are still on it, so don't delete it.",
+    retryable: true,
+    docs: '/vm/overview#errors',
+  },
+  'vm.malformed': {
+    status: 500,
+    title: 'A VM record or adapter answer is malformed.',
+    hint: 'Check that the VM adapter returns a `binding` object, and that nothing else writes to the `vms` collection.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.invalid': {
+    status: 400,
+    title: 'The VM request is invalid.',
+    hint: 'Fix the input `detail` names, then send it again.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.credential-undeclared': {
+    status: 400,
+    title: "This VM doesn't expect that credential.",
+    hint: 'Declare its name and hosts in `machine.credentials` when you create the VM.',
+    docs: '/vm/overview#credentials',
+  },
+  'vm.not-found': {
+    status: 404,
+    title: 'The VM or the path in it was not found.',
+    hint: 'Check the VM id with `frogbot.vm.find`, or the path with `files.stat`.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.not-a-directory': {
+    status: 400,
+    title: 'The path is not a directory.',
+    hint: 'List or make a directory, not a file, at this path.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.is-a-directory': {
+    status: 400,
+    title: 'The path is a directory.',
+    hint: 'Read or write a file path, or `list` the directory instead.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.conflict': {
+    status: 409,
+    title: 'The file changed since it was read.',
+    hint: 'Read the file again, then write with its new hash as `ifHash`.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.running': {
+    status: 409,
+    title: 'The VM must be stopped for that.',
+    hint: 'Stop it with `frogbot.vm.stop`, then call again.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.unsupported': {
+    status: 400,
+    title: "This VM adapter can't do that.",
+    hint: "Check the adapter's `capabilities` before calling, or use an adapter that has it.",
+    docs: '/vm/overview#errors',
+  },
+} satisfies Record<string, ErrorDefinition>;
+
 export const searchErrors = {
   'search.invalid': {
     status: 400,
