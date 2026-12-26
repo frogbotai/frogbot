@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { pagesSlug, sectionsSlug, type SuiteSlug } from './shared.js';
+import { hookedPagesSlug, pagesSlug, sectionsSlug, type SuiteSlug } from './shared.js';
 import { createTwinTrees } from './tree.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -181,6 +181,30 @@ describe('nested docs', () => {
     expect(await twins.readTrail(5)).toBe(`${await twins.readTrail(0)} / Page 1 / Page 3 / Page 5`);
 
     await expectTwins(twins);
+  });
+
+  it("still runs the collection's own hooks on every page below", async () => {
+    const save = (data: Record<string, unknown>) =>
+      booted.frogbot.create({ collection: hookedPagesSlug, data, overrideAccess: true });
+
+    const root = await save({ title: 'Root', badge: 'old' });
+    const middle = await save({ title: 'Middle', parent: root.id });
+    const leaf = await save({ title: 'Leaf', parent: middle.id });
+
+    await booted.frogbot.update({
+      collection: hookedPagesSlug,
+      id: root.id,
+      data: { badge: 'new' },
+      overrideAccess: true,
+    });
+
+    const saved = await booted.frogbot.findByID({
+      collection: hookedPagesSlug,
+      id: leaf.id,
+      overrideAccess: true,
+    });
+
+    expect(saved).toMatchObject({ badge: 'new' });
   });
 
   it.each(seeds)('stores the same breadcrumbs as saving every page below, run %i', async (seed) => {

@@ -29,4 +29,4 @@ The adapter preserves FrogBot's custom parent and breadcrumb field slugs plus la
 | `generateLabel` | `(docs, currentDoc, collection, req) => string` | The document's `useAsTitle` value | Returns the label for each breadcrumb. `docs` is the chain from the root ancestor to that breadcrumb's document, and `currentDoc` is the last item in it. |
 | `generateURL` | `(docs, currentDoc, collection, req) => string` | — | Returns the URL for each breadcrumb, with the same arguments. Without it, breadcrumbs have no URL. |
 
-Each breadcrumb is stored as `{ doc, label, url }`. Saving a document also re-saves its descendants, but only when that changes the breadcrumbs of at least one of them.
+Each breadcrumb is stored as `{ doc, label, url }`. Saving a document also re-saves its descendants, but only when that changes the breadcrumbs of at least one of them. If the collection, or one of its fields, has its own `beforeOperation`, `beforeValidate`, `beforeChange`, `afterChange` or `afterOperation` hook, the descendants are always re-saved, so the hooks run on them too.

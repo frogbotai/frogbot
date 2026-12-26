@@ -17,14 +17,24 @@ type Update = { id: number; data: Partial<Page> };
 const generateURL = (docs: Record<string, unknown>[]) =>
   docs.map(({ slug }) => `/${slug}`).join('');
 
-async function createSite(options: Partial<NestedDocsPluginOptions> = {}, drafts = false) {
+async function createSite(
+  options: Partial<NestedDocsPluginOptions> = {},
+  drafts = false,
+  own: { fields?: unknown[]; hooks?: Record<string, Hook[]> } = {},
+) {
   const { collections } = await nestedDocsPlugin({
     collections: ['pages'],
     generateURL,
     ...options,
   })({
     collections: [
-      { slug: 'pages', admin: { useAsTitle: 'title' }, fields: [], versions: { drafts } },
+      {
+        slug: 'pages',
+        admin: { useAsTitle: 'title' },
+        fields: [],
+        versions: { drafts },
+        ...own,
+      },
     ],
   } as unknown as FrogBotConfig);
 
@@ -153,6 +163,48 @@ describe('nestedDocsPlugin', () => {
 
     expect(site.pages.get(1)!.body).toBe('Fixed a typo');
     expect(site.logger.error).toHaveBeenCalled();
+  });
+
+  it.each(['beforeOperation', 'beforeValidate', 'beforeChange', 'afterChange', 'afterOperation'])(
+    'still saves every page below when the collection has its own %s hook',
+    async (name) => {
+      site = await createSite({}, false, { hooks: { [name]: [() => Promise.resolve()] } });
+
+      await plant(site, 3, 5);
+
+      expect((await site.save(1, { body: 'Fixed a typo' })).writes).toBe(19);
+    },
+  );
+
+  it.each(['beforeValidate', 'beforeChange', 'afterChange'])(
+    'still saves every page below when a nested field has a %s hook',
+    async (name) => {
+      const hooked = { name: 'summary', type: 'text', hooks: { [name]: [() => undefined] } };
+
+      const blocks = {
+        name: 'content',
+        type: 'blocks',
+        blocks: [{ slug: 'hero', fields: [{ type: 'row', fields: [hooked] }] }],
+      };
+
+      site = await createSite({}, false, {
+        fields: [{ type: 'tabs', tabs: [{ label: 'Content', fields: [blocks] }] }],
+      });
+
+      await plant(site, 3, 5);
+
+      expect((await site.save(1, { body: 'Fixed a typo' })).writes).toBe(19);
+    },
+  );
+
+  it('saves nothing below when the collection only has read and delete hooks', async () => {
+    const hook = () => Promise.resolve();
+
+    site = await createSite({}, false, { hooks: { afterRead: [hook], beforeDelete: [hook] } });
+
+    await plant(site, 3, 5);
+
+    expect((await site.save(1, { body: 'Fixed a typo' })).writes).toBe(1);
   });
 
   it('leaves the pages below a draft alone', async () => {

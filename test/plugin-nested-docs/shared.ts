@@ -7,6 +7,7 @@ type Doc = Record<string, unknown>;
 
 export const pagesSlug = 'pages';
 export const sectionsSlug = 'sections';
+export const hookedPagesSlug = 'hooked-pages';
 
 export const suites = {
   [pagesSlug]: { breadcrumbs: 'breadcrumbs', parent: 'parent', drafts: false },
@@ -30,18 +31,32 @@ export const pages = (slug: string): CollectionConfig => ({
   slug,
   access: openAccess,
   admin: { useAsTitle: 'title' },
-  fields: [
-    ...shared,
-    text('title'),
-    text('slug', {
-      hooks: {
-        beforeChange: [
-          ({ data, value }) =>
-            typeof data?.title === 'string' ? data.title.toLowerCase().replaceAll(' ', '-') : value,
-        ],
+  fields: [...shared, text('title'), text('slug')],
+});
+
+/** Each page keeps a copy of its parent's `badge`, which only saving the page updates. */
+export const hookedPages = (slug: string): CollectionConfig => ({
+  slug,
+  access: openAccess,
+  admin: { useAsTitle: 'title' },
+  fields: [text('title'), text('badge')],
+  hooks: {
+    beforeChange: [
+      async ({ data, req }) => {
+        if (!data.parent) return data;
+
+        const parent = await req.frogbot.findByID({
+          collection: slug,
+          id: data.parent,
+          depth: 0,
+          overrideAccess: true,
+          req,
+        });
+
+        return { ...data, badge: (parent as Doc).badge };
       },
-    }),
-  ],
+    ],
+  },
 });
 
 export const sections = (slug: string): CollectionConfig => ({
