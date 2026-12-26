@@ -28,6 +28,11 @@ const lastCell = (column: number) =>
 
 const tallSheet = (rows: number) => `<sheetData><row r="${rows}"/></sheetData>`;
 
+const TOKEN_BYTES = 1024 * 1024;
+
+const inlineCell = (text: string) =>
+  `<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>${text}</t></is></c></row></sheetData>`;
+
 const workbook = (...xml: string[]) =>
   xlsxFile({ sheets: xml.map((sheet, index) => ({ name: `S${index + 1}`, xml: sheet })) });
 
@@ -80,6 +85,49 @@ describe('checkSheetSize', () => {
     ['a row number in exponent form', '<sheetData><row r="1e9"/></sheetData>'],
   ])('refuses a far cell written with %s', async (_, sheet) => {
     await expect(checkSheetSize(workbook(sheet))).rejects.toMatchObject({ reason: 'too-large' });
+  });
+
+  it.each([
+    ['tag', `<sheetData><row r="1"${' ht="1"'.repeat(TOKEN_BYTES / 7 + 1)}/></sheetData>`],
+    ['text', inlineCell('a'.repeat(TOKEN_BYTES + 1))],
+    ['comment', `<sheetData/><!--${'<a>'.repeat(TOKEN_BYTES / 3)}-->`],
+    ['CDATA section', `<sheetData/><![CDATA[${'<a>'.repeat(TOKEN_BYTES / 3)}]]>`],
+    ['processing instruction', `<sheetData/><?a ${'<a>'.repeat(TOKEN_BYTES / 3)}?>`],
+    ['attribute value', `<sheetData><row ht="${'>'.repeat(TOKEN_BYTES)}"/></sheetData>`],
+    ['unclosed tag', `<sheetData/><a ${'b'.repeat(TOKEN_BYTES)}`],
+  ])('refuses a sheet with a %s over the length limit', async (_, sheet) => {
+    await expect(checkSheetSize(workbook(sheet))).rejects.toMatchObject({ reason: 'too-large' });
+  });
+
+  it('accepts a long text up to the length limit', async () => {
+    await expect(
+      checkSheetSize(workbook(inlineCell('a'.repeat(TOKEN_BYTES)))),
+    ).resolves.toBeUndefined();
+  });
+
+  it('accepts a large sheet of short tags, texts, comments and quoted angle brackets', async () => {
+    const parts = `<!-- <a> "b --><row ht='">"' s=">">it's "text"<![CDATA[<a>]]></row>`;
+    const sheet = `<sheetData>${parts.repeat(30_000)}</sheetData>`;
+
+    expect(sheet.length).toBeGreaterThan(TOKEN_BYTES);
+
+    await expect(checkSheetSize(workbook(sheet))).resolves.toBeUndefined();
+  });
+
+  it('accepts a large linked file that is not a sheet', async () => {
+    const files = unzipSync(budgetXlsx());
+
+    const relationships = new TextDecoder()
+      .decode(files['xl/_rels/workbook.xml.rels'])
+      .replace('</Relationships>', '<Relationship Id="d" Type="d" Target="model/item.data"/>$&');
+
+    const zip = zipSync({
+      ...files,
+      'xl/_rels/workbook.xml.rels': strToU8(relationships),
+      'xl/model/item.data': new Uint8Array(TOKEN_BYTES + 1),
+    });
+
+    await expect(checkSheetSize(zip)).resolves.toBeUndefined();
   });
 
   it('finds a sheet named outside UTF-8 the way the Excel reader does', async () => {
