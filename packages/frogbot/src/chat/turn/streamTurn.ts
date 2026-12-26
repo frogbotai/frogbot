@@ -1,5 +1,5 @@
 import type { UIMessage, UIMessageChunk } from 'ai';
-import { consumeStream, createUIMessageStream, generateId, toUIMessageStream } from 'ai';
+import { consumeStream, generateId, toUIMessageStream } from 'ai';
 
 import { withAgentAccessChecked } from '../../agents/service.js';
 import type { AgentInstance, AgentSelection, AgentStreamResult } from '../../agents/types.js';
@@ -18,6 +18,7 @@ import {
   repairInterruptedParts,
 } from './messages.js';
 import { promoteQueuedMessage } from './queue.js';
+import { createReplyStream } from './replyStream.js';
 import { assertStoredSelection } from './selection.js';
 import { toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
@@ -176,7 +177,7 @@ export async function streamTurn({
       aiErrorText({ error, model: mainModel, config: req.frogbot.config.ai }) ??
       (isFrogBotError(error) && error.code !== 'internal' ? error.message : TURN_ERROR_MESSAGE));
 
-  const stream = createUIMessageStream({
+  const stream = createReplyStream({
     originalMessages: uiMessages,
     generateId: () => messageId,
     onError: errorText,
