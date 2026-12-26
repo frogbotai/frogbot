@@ -2156,6 +2156,7 @@ describe('frogbot sanitize', () => {
     expect(endpoints.map(({ method, path }) => `${method} ${path}`)).toEqual([
       'get /test',
       'post /aggregate',
+      'patch /',
     ]);
     expect(endpoints[0].handler).not.toBe(handler);
   });
