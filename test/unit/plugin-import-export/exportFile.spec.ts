@@ -1,11 +1,11 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
 import type { FrogBotConfig } from 'frogbot';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { importExportPlugin as enginePlugin } from '../../../packages/plugins/plugin-import-export/node_modules/@payloadcms/plugin-import-export/dist/index.js';
+import {
+  exportFileHooks,
+  withExportFile,
+} from '../../../packages/plugins/plugin-import-export/src/exportFile.js';
 import { importExportPlugin } from '../../../packages/plugins/plugin-import-export/src/index.js';
 
 type Doc = Record<string, unknown>;
@@ -22,7 +22,7 @@ type Setup = {
   limit?: number;
 };
 
-type SavedFile = { data: Buffer; name: string; size: number; tempFilePath?: string };
+type SavedFile = { data: Buffer; name: string; size: number };
 
 const fields = [
   { name: 'title', type: 'text' },
@@ -108,11 +108,7 @@ async function save(build: typeof engine | typeof frogbot, setup: Setup) {
 
   const file = req.file!;
 
-  return {
-    file,
-    req,
-    text: file.tempFilePath ? await readFile(file.tempFilePath, 'utf8') : file.data.toString(),
-  };
+  return { file, req, text: file.data.toString() };
 }
 
 const awkward: Doc[] = [
@@ -223,25 +219,18 @@ function randomSetup(seed: number): Setup {
 }
 
 describe('saving an export', () => {
-  let folder: string;
+  it.each(['csv', 'json'])('gives the engine no rows of a %s file to hold', async (format) => {
+    const { before } = exportFileHooks();
 
-  beforeEach(async () => {
-    folder = await mkdtemp(path.join(tmpdir(), 'frogbot-export-spec-'));
-    vi.stubEnv('TMPDIR', folder);
-  });
+    expect(before).toBeUndefined();
 
-  afterEach(async () => {
-    vi.unstubAllEnvs();
-    await rm(folder, { recursive: true, force: true });
-  });
+    const kept = await withExportFile(async () => {
+      const hooks = exportFileHooks();
 
-  it.each(['csv', 'json'])('keeps the rows of a %s file out of memory', async (format) => {
-    const { file, req } = await save(frogbot, { docs: awkward, data: { format } });
+      return hooks.before!({ data: awkward, format } as never);
+    });
 
-    expect(req.payload.find).toHaveBeenCalledTimes(4);
-    expect(file.data).toHaveLength(0);
-    expect(file.tempFilePath).toContain(folder);
-    expect(await readdir(folder)).toEqual([path.basename(file.tempFilePath!)]);
+    expect(kept).toEqual([]);
   });
 
   describe.each(Object.entries(setups))('with %s', (_name, setup) => {
@@ -250,8 +239,7 @@ describe('saving an export', () => {
       const [expected, saved] = [await save(engine, withFormat), await save(frogbot, withFormat)];
 
       expect(saved.text).toBe(expected.text);
-      expect(saved.file.size).toBe(expected.file.size);
-      expect(saved.file.name).toBe(expected.file.name);
+      expect(saved.file).toEqual(expected.file);
     });
   });
 
@@ -287,19 +275,10 @@ describe('saving an export', () => {
     ]);
   });
 
-  it.each(['csv', 'json'])('leaves no file when a %s export fails half way', async (format) => {
+  it.each(['csv', 'json'])('fails a %s export that fails half way', async (format) => {
     const failing = save(frogbot, { docs: awkward, data: { format }, failAtPage: 3 });
 
     await expect(failing).rejects.toThrow('The database went away.');
-    expect(await readdir(folder)).toEqual([]);
-  });
-
-  it.each(['csv', 'json'])('fails a %s export when the temp folder is missing', async (format) => {
-    const missing = path.join(folder, 'missing');
-
-    vi.stubEnv('TMPDIR', missing);
-
-    await expect(save(frogbot, { docs: awkward, data: { format } })).rejects.toThrow(missing);
   });
 
   it('keeps exports that run at the same time apart', async () => {

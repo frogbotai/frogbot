@@ -1,8 +1,4 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { randomUUID } from 'node:crypto';
-import { type FileHandle, open, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 
 import type { ExportAfterHook, ExportBeforeHook } from '@payloadcms/plugin-import-export/types';
 import { parse } from 'csv-parse/sync';
@@ -15,29 +11,26 @@ type ExportHooks = { after?: ExportAfterHook; before?: ExportBeforeHook };
 type BatchArgs = Parameters<ExportBeforeHook>[0];
 
 type ExportFile = {
-  batches: number[];
+  batches: Buffer[];
   columns: Set<string>;
-  filePath: string;
+  format?: BatchArgs['format'];
   keepsMissingColumns: boolean;
-  output?: FileHandle;
-  size: number;
-  spool?: FileHandle;
 };
 
-type UploadFile = NonNullable<FrogBotRequest['file']>;
+type CsvBatch = { columns: string[]; rows: string[][] };
 
 const active = new AsyncLocalStorage<ExportFile | undefined>();
 
 /**
- * Hooks that send a saved export's rows to a temp file batch by batch, so the engine never holds
- * them all. Previews and downloads get the app's own hooks.
+ * Hooks that turn a saved export's rows into text batch by batch, so the engine never holds them
+ * all as objects. Previews and downloads get the app's own hooks.
  */
 export function exportFileHooks(hooks: ExportHooks = {}): ExportHooks {
   return {
     get before() {
       const file = active.getStore();
 
-      return file ? (args: BatchArgs) => streamBatch({ args, file, hooks }) : hooks.before;
+      return file ? (args: BatchArgs) => takeBatch({ args, file, hooks }) : hooks.before;
     },
     get after() {
       return active.getStore() ? undefined : hooks.after;
@@ -45,64 +38,29 @@ export function exportFileHooks(hooks: ExportHooks = {}): ExportHooks {
   };
 }
 
-/** Runs one saved export with its rows going to a temp file, which the caller removes on success. */
-export async function withExportFile<T>(run: (filePath: string) => Promise<T>): Promise<T> {
-  const file: ExportFile = {
-    batches: [],
-    columns: new Set(),
-    filePath: path.join(tmpdir(), `frogbot-export-${randomUUID()}`),
-    keepsMissingColumns: true,
-    size: 0,
-  };
-
-  try {
-    try {
-      return await active.run(file, () => run(file.filePath));
-    } finally {
-      await Promise.all([file.output?.close(), file.spool?.close()]);
-    }
-  } catch (err) {
-    await rm(file.filePath, { force: true });
-
-    throw err;
-  } finally {
-    await rm(spoolPath(file), { force: true });
-  }
+/** Runs one saved export with its rows kept as text, until `attachExportFile` puts them together. */
+export function withExportFile<T>(run: () => Promise<T>): Promise<T> {
+  return active.run({ batches: [], columns: new Set(), keepsMissingColumns: true }, run);
 }
 
-/** Points the engine's upload at the temp file, once every row is in it. */
-export async function attachExportFile(req: FrogBotRequest): Promise<void> {
+/** Puts the export's rows in the file the engine made without them. */
+export function attachExportFile(req: FrogBotRequest): void {
   const file = active.getStore();
 
-  if (!file?.output || !req.file) return;
+  if (!file?.format || !req.file) return;
 
-  if (file.spool) await writeCsv({ engineFile: req.file, file });
-  else await append(file, file.size ? ']' : '[]');
+  const parts = file.format === 'csv' ? csvParts(file, req.file.data) : jsonParts(file);
+  const data = Buffer.concat(parts);
 
-  await file.output.close();
-  file.output = undefined;
-
-  req.file = {
-    ...req.file,
-    data: Buffer.alloc(0),
-    size: file.size,
-    tempFilePath: file.filePath,
-  };
+  file.format = undefined;
+  file.batches = [];
+  req.file = { ...req.file, data, size: data.length };
 }
 
-type StreamBatchProps = { args: BatchArgs; file: ExportFile; hooks: ExportHooks };
+type TakeBatchProps = { args: BatchArgs; file: ExportFile; hooks: ExportHooks };
 
-async function streamBatch({
-  args,
-  file,
-  hooks: { after, before },
-}: StreamBatchProps): Promise<Row[]> {
-  const isCsv = args.format === 'csv';
-
-  if (!file.output) {
-    if (isCsv) file.spool = await open(spoolPath(file), 'wx+', 0o600);
-    file.output = await open(file.filePath, 'wx', 0o600);
-  }
+async function takeBatch({ args, file, hooks: { after, before } }: TakeBatchProps): Promise<Row[]> {
+  file.format = args.format;
 
   const data = before ? await active.run(undefined, async () => before(args)) : args.data;
 
@@ -110,63 +68,54 @@ async function streamBatch({
 
   file.keepsMissingColumns = !before;
 
-  if (isCsv) for (const row of data) for (const key of Object.keys(row)) file.columns.add(key);
+  const columns = [...new Set(data.flatMap(Object.keys))];
+
+  if (args.format === 'csv') columns.forEach((column) => file.columns.add(column));
 
   if (after) await active.run(undefined, async () => after({ ...args, data }));
 
-  if (isCsv) await spoolRows(file, data);
-  else {
-    await append(
-      file,
-      `${file.size ? ',\n' : '['}${data.map((row) => JSON.stringify(row)).join(',\n')}`,
-    );
-  }
+  const text =
+    args.format === 'csv'
+      ? JSON.stringify({
+          columns,
+          rows: data.map((row) => columns.map((column) => encodeCell(row[column]))),
+        } satisfies CsvBatch)
+      : data.map((row) => JSON.stringify(row)).join(',\n');
+
+  file.batches.push(Buffer.from(text));
 
   return [];
 }
 
-async function spoolRows(file: ExportFile, rows: Row[]) {
-  const cells = rows.map((row) =>
-    Object.fromEntries(Object.entries(row).map(([key, value]) => [key, encodeCell(value)])),
-  );
+function jsonParts({ batches }: ExportFile): Buffer[] {
+  const separator = Buffer.from(',\n');
 
-  const batch = Buffer.from(JSON.stringify(cells));
-
-  await file.spool!.appendFile(batch);
-  file.batches.push(batch.length);
+  return [
+    Buffer.from('['),
+    ...batches.flatMap((batch, index) => (index ? [separator, batch] : [batch])),
+    Buffer.from(']'),
+  ];
 }
 
-async function writeCsv({ engineFile, file }: { engineFile: UploadFile; file: ExportFile }) {
-  const [schemaColumns = []]: string[][] = parse(engineFile.data, { bom: true, to: 1 });
+function csvParts(file: ExportFile, engineFile: Buffer): Buffer[] {
+  const [schemaColumns = []]: string[][] = parse(engineFile, { bom: true, to: 1 });
   const merged = mergeColumns({ schemaColumns, dataColumns: file.columns });
   const columns = file.keepsMissingColumns
     ? merged
     : merged.filter((column) => file.columns.has(column));
 
-  await append(file, `\uFEFF${columns.map(encodeCell).join(',')}\n`);
+  const parts = [Buffer.from(`\uFEFF${columns.map(encodeCell).join(',')}\n`)];
 
-  let position = 0;
+  while (file.batches.length > 0) {
+    const batch = JSON.parse(file.batches.shift()!.toString()) as CsvBatch;
+    const places = columns.map((column) => batch.columns.indexOf(column));
 
-  for (const length of file.batches) {
-    const { buffer } = await file.spool!.read(Buffer.alloc(length), 0, length, position);
-    const rows = JSON.parse(buffer.toString()) as Record<string, string>[];
-
-    await append(
-      file,
-      rows.map((row) => `${columns.map((column) => row[column] ?? '').join(',')}\n`).join(''),
+    parts.push(
+      Buffer.from(
+        batch.rows.map((row) => `${places.map((place) => row[place] ?? '').join(',')}\n`).join(''),
+      ),
     );
-
-    position += length;
   }
-}
 
-async function append(file: ExportFile, text: string) {
-  const chunk = Buffer.from(text);
-
-  await file.output!.appendFile(chunk);
-  file.size += chunk.length;
-}
-
-function spoolPath({ filePath }: ExportFile): string {
-  return `${filePath}.rows`;
+  return parts;
 }

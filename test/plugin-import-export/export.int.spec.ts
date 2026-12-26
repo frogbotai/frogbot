@@ -114,13 +114,13 @@ describe('exports of versioned collections without drafts', () => {
     expect(await readdir(tempDir)).toEqual([]);
   });
 
-  it('gives an exports hook the file as a temp file', async () => {
+  it('gives an exports hook the whole file in memory', async () => {
     exportHookFiles.length = 0;
 
     const saved = await saveNotes();
     const text = await savedFile(saved);
 
-    expect(exportHookFiles).toEqual([{ data: '', size: Buffer.byteLength(text), text }]);
+    expect(exportHookFiles).toEqual([{ data: text, size: Buffer.byteLength(text), text: '' }]);
   });
 
   describe('when an exports hook uploads a file of the app with the same request', () => {
