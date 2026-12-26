@@ -9,40 +9,13 @@ import { ChatPanel } from '../../../../packages/ui/src/chat/panel/chat-panel';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 
-const updatedAt = '2026-12-26T10:00:00.000Z';
 const crossOrigin = 'https://frogbot.example/api';
 
 type Asset = { filename: string; mimeType: string; filesize?: number };
 
 const pdf: Asset = { filename: 'report.pdf', mimeType: 'application/pdf', filesize: 11_200_000 };
 const photo: Asset = { filename: 'photo one.png', mimeType: 'image/png', filesize: 3_000_000 };
-const photoPath = '/assets/file/photo%20one.png';
-const photoURL = `/api${photoPath}?${encodeURIComponent(updatedAt)}`;
-
-const images: { src: string }[] = [];
-let imageResult: 'load' | 'error' | 'wait' = 'load';
-
-class FakeImage {
-  onload?: () => void;
-  onerror?: () => void;
-  #src = '';
-
-  constructor() {
-    images.push(this);
-  }
-
-  get src() {
-    return this.#src;
-  }
-
-  set src(value: string) {
-    this.#src = value;
-
-    if (!value || imageResult === 'wait') return;
-
-    queueMicrotask(() => (imageResult === 'load' ? this.onload?.() : this.onerror?.()));
-  }
-}
+const pdfCheck = '/assets/file/report.pdf bytes=0-0';
 
 function setup({
   apiBase = '/api',
@@ -56,7 +29,7 @@ function setup({
   headers?: HeadersInit;
 }) {
   const reads: string[] = [];
-  const fetch = vi.fn((input: RequestInfo | URL): Promise<Response> => {
+  const fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const path = String(input).slice(apiBase.length);
 
     if (path === '/frogbot') {
@@ -71,10 +44,12 @@ function setup({
 
     if (path === '/agents') return Promise.resolve(Response.json({ agents: [] }));
 
-    reads.push(path);
+    const range = new Headers(init?.headers).get('range');
+
+    reads.push(range ? `${path} ${range}` : path);
 
     return Promise.resolve(
-      path.startsWith('/assets/file/') ? file() : Response.json({ id: 'a', updatedAt, ...asset }),
+      path.startsWith('/assets/file/') ? file() : Response.json({ id: 'a', ...asset }),
     );
   });
 
@@ -111,13 +86,9 @@ describe('attachment tiles', () => {
   const revokeObjectURL = vi.fn();
 
   beforeEach(() => {
-    images.length = 0;
-    imageResult = 'load';
     createObjectURL.mockClear();
     revokeObjectURL.mockClear();
     window.history.replaceState(null, '', '/admin/chats/1');
-
-    vi.stubGlobal('Image', FakeImage);
 
     vi.stubGlobal(
       'matchMedia',
@@ -150,7 +121,7 @@ describe('attachment tiles', () => {
     const card = await screen.findByRole('group', { name: 'report.pdf, PDF, ready' });
 
     expect(within(card).getByText('Large file')).toBeTruthy();
-    expect(reads).toEqual(['/assets/a?depth=0']);
+    expect(reads).toEqual(['/assets/a?depth=0', pdfCheck]);
 
     await user.click(screen.getByRole('button', { name: 'Open report.pdf' }));
 
@@ -159,14 +130,20 @@ describe('attachment tiles', () => {
 
   it('says so in the panel when a PDF is gone by the time it is opened', async () => {
     const user = userEvent.setup();
+    let gone = false;
     const { adapter } = setup({
       asset: pdf,
-      file: () => Response.json({ message: 'Gone' }, { status: 500 }),
+      file: () =>
+        gone ? Response.json({ message: 'Gone' }, { status: 500 }) : new Response('bytes'),
     });
 
     show({ adapter, asset: pdf });
 
-    await user.click(await screen.findByRole('button', { name: 'Open report.pdf' }));
+    const open = await screen.findByRole('button', { name: 'Open report.pdf' });
+
+    gone = true;
+
+    await user.click(open);
 
     expect(await screen.findByText("This file couldn't be loaded.")).toBeTruthy();
   });
@@ -180,80 +157,18 @@ describe('attachment tiles', () => {
 
     expect(link.getAttribute('href')).toBe('blob:chat-asset');
     expect(link.getAttribute('download')).toBe('report.pdf');
-    expect(reads).toEqual(['/assets/a?depth=0', '/assets/file/report.pdf']);
+    expect(reads.at(-1)).toBe('/assets/file/report.pdf');
   });
 
-  it('shows an image by its URL once it has loaded', async () => {
-    const { adapter, reads } = setup({ asset: photo });
-
-    show({ adapter, asset: photo });
-
-    const image = await screen.findByRole('img', { name: 'photo one.png' });
-
-    expect(image.getAttribute('src')).toBe(photoURL);
-    expect(images.map(({ src }) => src)).toEqual([photoURL]);
-    expect(reads).toEqual(['/assets/a?depth=0']);
-    expect(createObjectURL).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    { apiBase: crossOrigin, headers: undefined },
-    { apiBase: '/api', headers: { Authorization: 'Bearer session' } },
-  ])('fetches an image whose URL cannot carry the sign-in: $apiBase', async (options) => {
-    const { adapter } = setup({ ...options, asset: photo });
-    const { unmount } = show({ adapter, asset: photo });
-
-    const image = await screen.findByRole('img', { name: 'photo one.png' });
-
-    expect(image.getAttribute('src')).toBe('blob:chat-asset');
-    expect(images).toEqual([]);
-
-    unmount();
-
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:chat-asset');
-  });
-
-  it('fetches an image whose URL is refused, and revokes its object URL', async () => {
-    imageResult = 'error';
-
-    const { adapter, reads } = setup({ asset: photo });
-    const { unmount } = show({ adapter, asset: photo });
-
-    const image = await screen.findByRole('img', { name: 'photo one.png' });
-
-    expect(image.getAttribute('src')).toBe('blob:chat-asset');
-    expect(reads).toEqual(['/assets/a?depth=0', photoPath]);
-
-    unmount();
-
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:chat-asset');
-  });
-
-  it('shows an image as unavailable when its file is gone', async () => {
-    imageResult = 'error';
-
+  it('shows a PDF whose file is gone as unavailable', async () => {
     const { adapter } = setup({
-      asset: photo,
-      file: () => Response.json({ message: 'Gone' }, { status: 500 }),
+      asset: pdf,
+      file: () => Response.json({ message: 'Not Found' }, { status: 404 }),
     });
 
-    show({ adapter, asset: photo });
+    show({ adapter, asset: pdf });
 
-    expect(await screen.findByRole('group', { name: 'photo one.png, unavailable' })).toBeTruthy();
-  });
-
-  it('stops an image that is still loading when the chat closes', async () => {
-    imageResult = 'wait';
-
-    const { adapter, reads } = setup({ asset: photo });
-    const { unmount } = show({ adapter, asset: photo });
-
-    await waitFor(() => expect(images[0]?.src).toBe(photoURL));
-
-    unmount();
-
-    expect(images[0]?.src).toBe('');
-    expect(reads).toEqual(['/assets/a?depth=0']);
+    expect(await screen.findByRole('group', { name: 'report.pdf, unavailable' })).toBeTruthy();
   });
 
   it('still reads a file of an unknown type to find its text', async () => {
@@ -266,26 +181,22 @@ describe('attachment tiles', () => {
     expect(reads).toEqual(['/assets/a?depth=0', '/assets/file/notes.xyz']);
   });
 
-  it('calls an app’s own readAttachment, also one that wraps the REST adapter', async () => {
+  it('asks an app’s own adapter for an image’s bytes when it returned only details', async () => {
     const { adapter } = setup({ asset: photo });
-    const own = {
-      ...adapter,
-      blob: new Blob(['own'], { type: 'image/png' }),
-      readAttachment(this: { blob: Blob }) {
-        return Promise.resolve({
-          blob: this.blob,
-          filename: 'photo one.png',
-          mediaType: 'image/png',
-          url: '/elsewhere',
-        });
-      },
-    };
+    const blob = new Blob(['own'], { type: 'image/png' });
+    const details = { filename: photo.filename, mediaType: photo.mimeType };
+    const readAttachment = vi.fn<NonNullable<ChatPlatformAdapter['readAttachment']>>(
+      (_id, { as }) => Promise.resolve(as === 'blob' ? { ...details, blob } : details),
+    );
 
-    show({ adapter: own, asset: photo });
-
+    const { unmount } = show({ adapter: { ...adapter, readAttachment }, asset: photo });
     const image = await screen.findByRole('img', { name: 'photo one.png' });
 
     expect(image.getAttribute('src')).toBe('blob:chat-asset');
-    expect(createObjectURL).toHaveBeenCalledWith(own.blob);
+    expect(createObjectURL).toHaveBeenCalledWith(blob);
+
+    unmount();
+
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:chat-asset');
   });
 });

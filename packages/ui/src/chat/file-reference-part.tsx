@@ -7,7 +7,6 @@ import { useSidePanel } from '../components/side-panel-host.js';
 import type { ChatPlatformAdapter } from './adapter.js';
 import { AttachmentCard, isLargeFile, LargeFileHint } from './attachment-card.js';
 import { HEAD_BYTES, kindFrom, typeLabel } from './attachment-kind.js';
-import { readAttachmentTile } from './attachment-tile.js';
 import { FilePart } from './file-part.js';
 import { fileEntry } from './panel/entries.js';
 import { useChatProvider } from './provider.js';
@@ -21,7 +20,7 @@ type FileReferencePartProps = {
 
 type LoadedAttachment = { size?: number } & (
   | { kind: 'text'; filename: string; mediaType: string; text: string }
-  | { kind: 'file'; part: FileUIPart }
+  | { kind: 'file'; part: Omit<FileUIPart, 'url'> & { url?: string } }
 );
 
 function AttachmentStatus({ filename, loading }: { filename?: string; loading: boolean }) {
@@ -67,7 +66,14 @@ function FileReferencePartInner({
     setState({ adapter });
 
     const load = async () => {
-      const stored = await readAttachmentTile(adapter, id, { opens, signal: controller.signal });
+      const { signal } = controller;
+      let stored = await adapter.readAttachment?.(id, { signal });
+
+      const needsBytes = !opens || stored?.mediaType.startsWith('image/');
+
+      if (stored && needsBytes && !('text' in stored) && !('blob' in stored)) {
+        stored = await adapter.readAttachment?.(id, { as: 'blob', signal });
+      }
 
       if (controller.signal.aborted) return;
 
@@ -84,13 +90,15 @@ function FileReferencePartInner({
         return;
       }
 
-      if (!('blob' in stored) && 'url' in stored) {
+      if (!('blob' in stored)) {
+        if (needsBytes) throw new Error('Attachment unavailable');
+
         setState({
           adapter,
           attachment: {
             kind: 'file',
             size,
-            part: { type: 'file', filename: storedName, mediaType, url: stored.url },
+            part: { type: 'file', filename: storedName, mediaType },
           },
         });
 
