@@ -102,16 +102,17 @@ export function environmentsAdapter({
     }
 
     const needsSetup = hasSetup(environment) && !setup.ready;
+    const prepared = !needsSetup && setup.failure === null;
 
-    if (!cold && !needsSetup && setup.failure === null) return;
+    if (!cold && prepared) return;
 
-    if (state === 'paused' && !needsSetup && args.network !== undefined) {
+    if (state === 'paused' && prepared && args.network !== undefined) {
       await masked(mask, () => inner.start({ ...args, credentials: values }));
 
       return;
     }
 
-    if (state === 'paused' && !needsSetup && inner.resume) {
+    if (state === 'paused' && prepared && inner.resume) {
       await masked(mask, () => inner.resume!({ ...ref, credentials: values }));
 
       return;
