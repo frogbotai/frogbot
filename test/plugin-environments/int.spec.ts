@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 import { trustedHosts } from '@frogbotai/plugin-environments';
-import type { FrogBot } from 'frogbot';
+import { type FrogBot, frogbotError } from 'frogbot';
 import { fakeVMPlaceholder } from 'frogbot/vm/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -242,7 +242,7 @@ describe('environmentsPlugin', () => {
     const created = await frogbot.vm.create({ environment: 'leaky', user });
     const failure = await frogbot.vm.start({ id: created.id, user }).catch((error: Error) => error);
 
-    expect(failure).toMatchObject({ code: 'vm.failed' });
+    expect(failure).toMatchObject({ code: 'vm.start-failed' });
     expect((failure as Error).message).toContain('auth failed for ***');
     expect((failure as Error).message).not.toContain(GITHUB);
     expect(ran[0]?.env.GITHUB_TOKEN).toBe(GITHUB);
@@ -254,7 +254,7 @@ describe('environmentsPlugin', () => {
     expect(await everythingStored()).not.toContain(GITHUB);
 
     await expect(frogbot.vm.start({ id: created.id, user })).rejects.toMatchObject({
-      code: 'vm.failed',
+      code: 'vm.start-failed',
     });
     expect(commands('leaky-setup')).toHaveLength(2);
   });
@@ -356,7 +356,7 @@ describe('environmentsPlugin', () => {
     const created = await frogbot.vm.create({ environment: 'leaky', user });
 
     await expect(frogbot.vm.start({ id: created.id, user })).rejects.toMatchObject({
-      code: 'vm.failed',
+      code: 'vm.start-failed',
     });
 
     const restarted = await restartedAdapter();
@@ -376,7 +376,7 @@ describe('environmentsPlugin', () => {
     const created = await frogbot.vm.create({ environment: 'leaky', user });
 
     await expect(frogbot.vm.start({ id: created.id, user })).rejects.toMatchObject({
-      code: 'vm.failed',
+      code: 'vm.start-failed',
     });
 
     const restarted = await restartedAdapter(
@@ -391,6 +391,56 @@ describe('environmentsPlugin', () => {
 
     expect(commands('pnpm install')).toHaveLength(1);
     expect(await restarted.inspect(ref)).toMatchObject({ state: 'running' });
+  });
+
+  it('passes on an error worth retrying, keeps the VM, and starts it on the next call', async () => {
+    const user = await createUser('busy@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'node-web', user });
+
+    await frogbot.vm.start({ id: created.id, user });
+    await frogbot.vm.stop({ id: created.id, user });
+
+    vi.spyOn(vm, 'start').mockRejectedValueOnce(frogbotError('vm.busy'));
+
+    await expect(frogbot.vm.start({ id: created.id, user })).rejects.toMatchObject({
+      code: 'vm.busy',
+      retryable: true,
+    });
+    expect(await frogbot.vm.get({ id: created.id, user })).toMatchObject({
+      binding: created.binding,
+      state: 'stopped',
+      stateReason: null,
+    });
+
+    expect(await frogbot.vm.start({ id: created.id, user })).toMatchObject({
+      binding: created.binding,
+      state: 'running',
+    });
+    expect(commands('pnpm install')).toHaveLength(1);
+  });
+
+  it('boots a VM again that a lost server left running before it was ready', async () => {
+    const user = await createUser('half@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'node-web', user });
+
+    await frogbot.vm.start({ id: created.id, user });
+    await frogbot.vm.stop({ id: created.id, user });
+
+    vi.spyOn(vm, 'connect').mockRejectedValueOnce(frogbotError('vm.unreachable'));
+    vi.spyOn(vm, 'stop').mockRejectedValueOnce(frogbotError('vm.unreachable'));
+
+    await expect(frogbot.vm.start({ id: created.id, user })).rejects.toMatchObject({
+      code: 'vm.unreachable',
+    });
+    expect((await fake.inspect({ vmId: created.id, binding: created.binding! })).state).toBe(
+      'running',
+    );
+    expect(await frogbot.vm.get({ id: created.id, user })).toMatchObject({ state: 'failed' });
+
+    boots.length = 0;
+
+    expect(await frogbot.vm.start({ id: created.id, user })).toMatchObject({ state: 'running' });
+    expect(boots).toHaveLength(1);
   });
 
   it('refuses to start or resume a VM whose environment left the config, instead of booting it bare', async () => {

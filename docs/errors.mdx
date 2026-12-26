@@ -1185,6 +1185,16 @@ The file couldn't be read.
 
 **Read more:** [Uploads](/upload/overview)
 
+### <code id="vm.busy">vm.busy</code>
+
+`409` · Retryable
+
+The VM is still stopping or starting.
+
+**What to do:** Try again in a few seconds. Its files are still on it, so don't delete it.
+
+**Read more:** [VMs › Errors](/vm/overview#errors)
+
 ### <code id="vm.conflict">vm.conflict</code>
 
 `409` · Not retryable
@@ -1292,6 +1302,16 @@ The VM has no machine yet.
 The VM must be stopped for that.
 
 **What to do:** Stop it with `frogbot.vm.stop`, then call again.
+
+**Read more:** [VMs › Errors](/vm/overview#errors)
+
+### <code id="vm.start-failed">vm.start-failed</code>
+
+`409` · Not retryable
+
+The VM couldn't start.
+
+**What to do:** Fix what `detail` names, then start the VM again. Its files are still on it, so don't delete it.
 
 **Read more:** [VMs › Errors](/vm/overview#errors)
 

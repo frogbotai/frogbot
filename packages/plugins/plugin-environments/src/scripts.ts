@@ -52,7 +52,7 @@ export function cloneCommand(repo: NonNullable<Environment['repo']>): string {
 }
 
 /**
- * Runs a step to its end and throws `vm.failed` with its masked output when it fails. Output is masked a whole line
+ * Runs a step to its end and throws `vm.start-failed` with its masked output when it fails. Output is masked a whole line
  * at a time, before it is cut, so a cut never leaves part of a value. A step of the same kind still
  * running from an earlier attempt is joined instead of started again.
  */
@@ -113,7 +113,7 @@ export async function runStep({
     const tail = (masked + mask(pending)).trim().slice(-OUTPUT_LIMIT);
 
     throw frogbotError(
-      'vm.failed',
+      'vm.start-failed',
       `The environment's ${kind} step exited with ${read.exit.reason ?? `code ${read.exit.code}`}${tail ? `:\n${tail}` : '.'}`,
     );
   }
