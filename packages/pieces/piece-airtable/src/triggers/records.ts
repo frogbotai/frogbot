@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { definePollingTrigger } from '../define.js';
 import { recordSchema } from '../schemas.js';
 
+const dayInMs = 24 * 60 * 60 * 1000;
+const overlapInMs = 5 * 60 * 1000;
+const createdCursor = z.object({ from: z.number(), seen: z.array(z.string()) });
+
 const newRecordInput = z.object({
   baseId: z.string().min(1).meta({ label: 'Base ID' }),
   tableId: z.string().min(1).meta({ label: 'Table ID' }),
@@ -19,15 +23,30 @@ export const newRecord = definePollingTrigger({
   sample: { id: 'recExample', fields: { Name: 'Example' } },
   async run({ client, input, cursor, signal }) {
     const now = Date.now();
+    const previous =
+      typeof cursor === 'number'
+        ? { from: cursor, seen: [] }
+        : createdCursor.safeParse(cursor).data;
 
-    if (typeof cursor !== 'number') return { events: [], cursor: now };
+    if (!previous) return { events: [], cursor: now };
 
-    const records = await client.listRecords({ ...input, signal });
-    const events = records.filter(({ createdTime }) => {
-      return createdTime !== undefined && Date.parse(createdTime) > cursor;
+    const day = new Date(previous.from - dayInMs).toISOString();
+    const records = await client.listRecords({
+      ...input,
+      filterByFormula: `IS_AFTER(CREATED_TIME(),${JSON.stringify(day)})`,
+      signal,
     });
 
-    return { events, cursor: now };
+    const createdAfter = (time: number) =>
+      records.filter(({ createdTime }) => Date.parse(createdTime ?? '') > time);
+
+    const seen = new Set(previous.seen);
+    const from = now - overlapInMs;
+
+    return {
+      events: createdAfter(previous.from).filter(({ id }) => !seen.has(id)),
+      cursor: { from, seen: createdAfter(from).map(({ id }) => id) },
+    };
   },
 });
 
