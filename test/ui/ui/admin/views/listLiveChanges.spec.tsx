@@ -1,21 +1,24 @@
 import { act, cleanup, render } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, use, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = { id: number; title: string; updatedAt: string };
+
+type ListData = { docs: Row[]; limit: number; page: number; totalDocs: number };
 
 type Change = { id: number; operation?: 'create' | 'delete' | 'update'; updatedAt?: string };
 
 const { panel, refresh, state, versions } = vi.hoisted(() => ({
   panel: { hear: undefined as ((event: unknown) => void) | undefined },
-  refresh: vi.fn(),
+  refresh: vi.fn<() => void>(),
   state: {
-    data: undefined as Record<string, unknown> | undefined,
     isGroupingBy: false,
     query: { sort: '-title' },
   },
   versions: [] as (string | undefined)[],
 }));
+
+const ListData = createContext<ListData | undefined>(undefined);
 
 vi.mock('@payloadcms/ui', () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
@@ -35,7 +38,7 @@ vi.mock('@payloadcms/ui', () => {
       }),
     }),
     useListDrawerContext: () => ({ isInDrawer: false }),
-    useListQuery: () => state,
+    useListQuery: () => ({ ...state, data: use(ListData) }),
     useLocale: () => undefined,
     usePreferences: () => ({ setPreference: () => undefined }),
     useRouter: () => ({ refresh }),
@@ -113,12 +116,15 @@ const row = (id: number, values: Partial<Row> = {}): Row => ({
   ...values,
 });
 
-const wait = (ms: number) =>
-  act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
-  });
+const wait = async (ms: number) => {
+  for (let left = ms; left > 0; left -= 50) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(Math.min(left, 50));
+    });
+  }
+};
 
-const hear = async (...changes: Change[]) => {
+const emit = (...changes: Change[]) =>
   act(() =>
     FakeEventSource.all.at(-1)?.emit(
       'changes',
@@ -133,43 +139,90 @@ const hear = async (...changes: Change[]) => {
     ),
   );
 
+const hear = async (...changes: Change[]) => {
+  emit(...changes);
   await wait(5_000);
 };
+
+const savedInPanel = (doc: Row) =>
+  act(() => panel.hear?.({ doc, operation: 'update', type: 'saved' }));
 
 describe('a list that hears a change made elsewhere', () => {
   let asked: URLSearchParams[];
   let server: { docs: Row[]; totalDocs: number };
+  let shown: ListData;
+  let latency: number;
+  let land: (data: Partial<ListData>) => void;
+
+  const save = (id: number, updatedAt = LATER) => {
+    server.docs = server.docs.map((doc) => (doc.id === id ? { ...doc, updatedAt } : doc));
+  };
+
+  const answerAfter = (ms: number) =>
+    vi.stubGlobal('fetch', (_url: string, init: { body: string; signal: AbortSignal }) => {
+      asked.push(new URLSearchParams(init.body));
+
+      const answer = { ...server };
+
+      return new Promise((resolve, reject) => {
+        init.signal.addEventListener('abort', () => reject(new Error('aborted')));
+        setTimeout(() => resolve({ json: () => Promise.resolve(answer), ok: true }), ms);
+      });
+    });
+
+  function ServerPage({ children }: { children: ReactNode }) {
+    const [page, setPage] = useState<ListData | Promise<ListData>>(shown);
+    const data = page instanceof Promise ? use(page) : page;
+
+    land = (next) =>
+      act(() => {
+        shown = { ...shown, ...next };
+        setPage(shown);
+      });
+
+    refresh.mockImplementation(() => {
+      shown = { ...shown, ...server };
+
+      const next = shown;
+
+      setPage(latency ? new Promise((resolve) => setTimeout(() => resolve(next), latency)) : next);
+    });
+
+    return <ListData value={data}>{children}</ListData>;
+  }
 
   const open = (props: Record<string, unknown> = {}) =>
     render(
-      <ListFrameClient
-        createLabel="New task"
-        hasCreateButton={false}
-        isEmpty={false}
-        listProps={
-          {
-            collectionSlug: 'tasks',
-            columnState: [
-              { accessor: 'title', active: true },
-              { accessor: 'notes', active: false },
-            ],
-            Table: null,
-            viewType: 'list',
-          } as never
-        }
-        newDocumentURL="/x"
-        NoResults={null}
-        summary={{
-          columns: {},
-          preferenceKey: 'x',
-          saved: {},
-          version: 'v1',
-          where: { done: { equals: false } },
-        }}
-        tabs={[]}
-        viewDefaults={{}}
-        {...props}
-      />,
+      <ServerPage>
+        <ListFrameClient
+          createLabel="New task"
+          hasCreateButton={false}
+          isEmpty={false}
+          listProps={
+            {
+              collectionSlug: 'tasks',
+              columnState: [
+                { accessor: 'title', active: true },
+                { accessor: 'notes', active: false },
+              ],
+              Table: null,
+              viewType: 'list',
+            } as never
+          }
+          newDocumentURL="/x"
+          NoResults={null}
+          summary={{
+            columns: {},
+            preferenceKey: 'x',
+            saved: {},
+            version: 'v1',
+            where: { done: { equals: false } },
+          }}
+          tabs={[]}
+          viewDefaults={{}}
+          {...props}
+        />
+      </ServerPage>,
     );
 
   beforeEach(() => {
@@ -179,7 +232,8 @@ describe('a list that hears a change made elsewhere', () => {
     FakeEventSource.all = [];
     asked = [];
     server = { docs: [row(3), row(2), row(1)], totalDocs: 90 };
-    state.data = { docs: [row(3), row(2), row(1)], limit: 3, page: 2, totalDocs: 90 };
+    shown = { docs: [row(3), row(2), row(1)], limit: 3, page: 2, totalDocs: 90 };
+    latency = 0;
     state.isGroupingBy = false;
     vi.stubGlobal('EventSource', FakeEventSource);
 
@@ -193,6 +247,7 @@ describe('a list that hears a change made elsewhere', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -232,6 +287,7 @@ describe('a list that hears a change made elsewhere', () => {
 
   it('renders again without asking when a record on the page was saved or deleted', async () => {
     open();
+    save(2);
     await hear({ id: 2 });
 
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -243,7 +299,7 @@ describe('a list that hears a change made elsewhere', () => {
   });
 
   it("ignores a save the page already shows, such as this tab's own", async () => {
-    state.data = { ...state.data, docs: [row(3), row(2, { updatedAt: LATER }), row(1)] };
+    shown.docs = [row(3), row(2, { updatedAt: LATER }), row(1)];
     open();
     await hear({ id: 2 });
 
@@ -254,15 +310,14 @@ describe('a list that hears a change made elsewhere', () => {
   it("renders once for this tab's own save in the panel, and again when someone else follows it", async () => {
     open();
 
-    act(() =>
-      panel.hear?.({ doc: row(2, { updatedAt: LATER }), operation: 'update', type: 'saved' }),
-    );
-
+    save(2);
+    savedInPanel(row(2, { updatedAt: LATER }));
     await wait(100);
     await hear({ id: 2 });
 
     expect(refresh).toHaveBeenCalledTimes(1);
 
+    save(2, '2026-12-14T09:00:01.000Z');
     await hear({ id: 2, updatedAt: '2026-12-14T09:00:01.000Z' });
 
     expect(refresh).toHaveBeenCalledTimes(2);
@@ -302,7 +357,7 @@ describe('a list that hears a change made elsewhere', () => {
 
     cleanup();
     state.isGroupingBy = false;
-    state.data = { docs: [], limit: 3, page: 1, totalDocs: 0 };
+    shown = { docs: [], limit: 3, page: 1, totalDocs: 0 };
     open();
     await hear({ id: 50 });
 
@@ -344,16 +399,11 @@ describe('a list that hears a change made elsewhere', () => {
   });
 
   it('spreads the tabs that hear one change over a second', async () => {
-    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
 
     open();
 
-    act(() =>
-      FakeEventSource.all[0]?.emit(
-        'changes',
-        JSON.stringify([{ collection: 'tasks', id: 50, operation: 'update', updatedAt: LATER }]),
-      ),
-    );
+    emit({ id: 50 });
 
     await wait(749);
 
@@ -362,7 +412,173 @@ describe('a list that hears a change made elsewhere', () => {
     await wait(1);
 
     expect(asked).toHaveLength(1);
+  });
 
-    random.mockRestore();
+  it("asks about someone else's change heard in one batch with this tab's own panel save", async () => {
+    open();
+    latency = 3_000;
+    save(2);
+    savedInPanel(row(2, { updatedAt: LATER }));
+    await wait(100);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    latency = 0;
+    server.totalDocs = 91;
+    await hear({ id: 2 }, { id: 99, operation: 'create' });
+
+    expect(asked).toHaveLength(1);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(shown.totalDocs).toBe(91);
+  });
+
+  it('renders again when a change heard during a refresh undoes the one that refresh shows', async () => {
+    open();
+    latency = 4_000;
+    server.totalDocs = 91;
+    await hear({ id: 99, operation: 'create' });
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    latency = 0;
+    await wait(5_000);
+    latency = 4_000;
+    server.totalDocs = 92;
+    emit({ id: 98, operation: 'create' });
+    await wait(1_500);
+
+    expect(refresh).toHaveBeenCalledTimes(2);
+
+    server.totalDocs = 91;
+    emit({ id: 98, operation: 'delete' });
+    await wait(10_000);
+
+    expect(refresh).toHaveBeenCalledTimes(3);
+    expect(shown.totalDocs).toBe(91);
+  });
+
+  it('does not render twice for a save whose refresh is still on its way when its echo arrives', async () => {
+    open();
+    latency = 3_000;
+    save(2);
+    savedInPanel(row(2, { updatedAt: LATER }));
+    await wait(100);
+    await hear({ id: 2 });
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(asked).toEqual([]);
+  });
+
+  it("renders once for this tab's own panel save when its echo arrives first", async () => {
+    open();
+    save(2);
+    await hear({ id: 2 });
+    savedInPanel(row(2, { updatedAt: LATER }));
+    await wait(5_000);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders a change to a record on the page at once while a slow question is out', async () => {
+    answerAfter(30_000);
+    open();
+    emit({ id: 50 });
+    await wait(1_500);
+
+    expect(asked).toHaveLength(1);
+
+    save(2);
+    emit({ id: 2 });
+    await wait(300);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    await wait(40_000);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders again when a question gets no answer', async () => {
+    answerAfter(600_000);
+    open();
+    emit({ id: 50 });
+    await wait(12_000);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks once more about a change heard while a question is out', async () => {
+    answerAfter(3_000);
+    open();
+    emit({ id: 50 });
+    await wait(1_500);
+
+    server.totalDocs = 91;
+    emit({ id: 99, operation: 'create' });
+    await wait(10_000);
+
+    expect(asked).toHaveLength(2);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(shown.totalDocs).toBe(91);
+  });
+
+  it('asks about the page the person moved to during the wait, and does not render it again', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.9);
+    open();
+    emit({ id: 50 });
+    await wait(500);
+
+    server.docs = [row(6), row(5), row(4)];
+    land({ docs: server.docs, page: 1 });
+    await wait(5_000);
+
+    expect(asked.map((query) => query.get('page'))).toEqual(['1']);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('renders again a page that lands with rows read before the change it asked about', async () => {
+    open();
+    await hear({ id: 5 });
+
+    expect(refresh).not.toHaveBeenCalled();
+
+    server.docs = [row(6), row(5, { updatedAt: LATER }), row(4)];
+    land({ docs: [row(6), row(5), row(4)], page: 1 });
+    await wait(5_000);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(shown.docs).toEqual(server.docs);
+  });
+
+  it('asks when an earlier-stamped save to a record on the page arrives late', async () => {
+    shown.docs = [row(3), row(2, { updatedAt: LATER }), row(1)];
+    server.docs = [row(3), row(2, { title: 'Slow hook' }), row(1)];
+    open();
+    await hear({ id: 2, updatedAt: EARLIER });
+
+    expect(asked).toHaveLength(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks with the null and date conditions of its filter', async () => {
+    open({
+      summary: {
+        columns: {},
+        preferenceKey: 'x',
+        saved: {},
+        version: 'v1',
+        where: {
+          and: [
+            { parent: { equals: null } },
+            { dueAt: { greater_than: new Date('2026-12-01T00:00:00.000Z') } },
+          ],
+        },
+      },
+    });
+
+    await hear({ id: 50 });
+
+    expect(asked[0].get('where[and][0][parent][equals]')).toBe('null');
+    expect(asked[0].get('where[and][1][dueAt][greater_than]')).toBe('2026-12-01T00:00:00.000Z');
   });
 });

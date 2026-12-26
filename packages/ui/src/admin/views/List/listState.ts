@@ -222,7 +222,8 @@ export async function resolveListState({
     ...(setup.base ? { rowHeightBase: setup.base.rowHeight } : {}),
   };
 
-  const summary = await resolveSummaryProps({
+  const summary = resolveSummaryProps({
+    baseFilter: props.baseFilter,
     collectionConfig,
     columns: (props.columnState ?? []).map(({ accessor }) => accessor),
     defaults: view.summary,
@@ -230,6 +231,7 @@ export async function resolveListState({
     preferenceKey: setup.preferenceKey,
     query,
     req,
+    where: (query.where as undefined | Where) ?? props.queryPreset?.where,
   });
 
   return {

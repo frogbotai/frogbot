@@ -39,6 +39,11 @@ export type UseChangeBatchesProps = {
   resync: (signal: AbortSignal) => Promise<void> | void;
   /** Gets the last change to each record since the batch before. */
   run: (changes: RecordChange[], signal: AbortSignal) => Promise<void> | void;
+  /**
+   * How much longer, in ms, a change may gather, or a resync wait when called without one. The
+   * change that can wait least sets when its batch runs.
+   */
+  spread?: (change?: RecordChange) => number;
 };
 
 function changesFree(signal: AbortSignal): Promise<boolean> {
@@ -56,16 +61,23 @@ function changesFree(signal: AbortSignal): Promise<boolean> {
  * Gathers the changes `useRecordChanges` hears for 250 ms and hands them over in batches: one at a
  * time, never during a drag or while an editor is open, and none once the view goes away.
  */
-export function useChangeBatches({ collections, resync, run }: UseChangeBatchesProps): void {
-  const latest = useRef({ resync, run });
+export function useChangeBatches({
+  collections,
+  resync,
+  run,
+  spread = () => 0,
+}: UseChangeBatchesProps): void {
+  const latest = useRef({ resync, run, spread });
   const queue = useRef(new Map<string, RecordChange>());
+  const away = useRef(false);
+  const due = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const chain = useRef<Promise<void>>(Promise.resolve());
   const controller = useRef(new AbortController());
   const key = collections.join(',');
 
   useEffect(() => {
-    latest.current = { resync, run };
+    latest.current = { resync, run, spread };
   });
 
   useEffect(() => {
@@ -77,6 +89,7 @@ export function useChangeBatches({ collections, resync, run }: UseChangeBatchesP
       current.abort();
       clearTimeout(timer.current);
       timer.current = undefined;
+      away.current = false;
       queue.current.clear();
     };
   }, [key]);
@@ -88,34 +101,43 @@ export function useChangeBatches({ collections, resync, run }: UseChangeBatchesP
 
     queue.current.clear();
 
-    await latest.current.run(changes, signal);
+    if (away.current) {
+      away.current = false;
+      await latest.current.resync(signal);
+    } else if (changes.length) {
+      await latest.current.run(changes, signal);
+    }
+  };
+
+  const flushIn = (delay: number, signal: AbortSignal) => {
+    const at = Date.now() + delay;
+
+    if (timer.current !== undefined && due.current <= at) return;
+
+    clearTimeout(timer.current);
+    due.current = at;
+
+    timer.current = setTimeout(() => {
+      timer.current = undefined;
+      chain.current = chain.current.then(() => flush(signal));
+    }, delay);
   };
 
   useRecordChanges({
     collections,
     onChange: (event) => {
       const { signal } = controller.current;
+      const { spread } = latest.current;
 
       if (event.resync) {
-        queue.current.clear();
-        clearTimeout(timer.current);
-        timer.current = undefined;
-
-        chain.current = chain.current.then(async () => {
-          if (await changesFree(signal)) await latest.current.resync(signal);
-        });
+        away.current = true;
+        flushIn(spread(), signal);
 
         return;
       }
 
       event.changes.forEach((change) => queue.current.set(String(change.id), change));
-
-      if (timer.current !== undefined) return;
-
-      timer.current = setTimeout(() => {
-        timer.current = undefined;
-        chain.current = chain.current.then(() => flush(signal));
-      }, LIVE_BATCH_DELAY);
+      flushIn(LIVE_BATCH_DELAY + Math.min(...event.changes.map(spread)), signal);
     },
   });
 }
