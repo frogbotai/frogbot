@@ -78,6 +78,8 @@ export type BoardViewClientProps = {
   viewSlug: string;
 };
 
+const SMALL_BOARD = 20;
+
 export function BoardViewClient(props: BoardViewClientProps) {
   const Card = props.Card;
   const ColumnHeader = props.ColumnHeader;
@@ -122,7 +124,10 @@ export function BoardViewClient(props: BoardViewClientProps) {
     filter: props.filter,
     groupBy: props.groupBy,
     limit: props.limit,
-    near: () => findNearColumns(view.current),
+    near: () =>
+      props.columns.length > SMALL_BOARD
+        ? findNearColumns(view.current)
+        : props.columns.map(({ key }) => key),
     onLiveChange: () => void refreshTotals().catch(() => undefined),
     onLoad: (where) => void totals.refresh({ where }).catch(() => undefined),
     populate: props.populate,

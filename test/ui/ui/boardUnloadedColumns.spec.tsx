@@ -124,7 +124,7 @@ const card = (person: string, name: string): Row => ({
   title: `${person} ${name}`,
 });
 
-const boardView = (filter?: Record<string, unknown>) => (
+const boardView = (filter?: Record<string, unknown>, count = people.length) => (
   <BoardViewClient
     canCreate
     canToggleDone={false}
@@ -133,7 +133,9 @@ const boardView = (filter?: Record<string, unknown>) => (
     columnState={{ collapsed: [], hidden: [] }}
     deleteMode="permanent"
     filter={filter}
-    columns={people.map((value) => ({ key: `string:${value}`, label: value, value }))}
+    columns={people
+      .slice(0, count)
+      .map((value) => ({ key: `string:${value}`, label: value, value }))}
     groupBy="person"
     inlineAdd={{ groupRequired: false, inline: true, required: [] }}
     limit={20}
@@ -220,6 +222,17 @@ describe('BoardView: columns that have not loaded', () => {
         .sort(),
     ).toEqual(['p0-1', 'p30-1', 'p30-2']);
     expect(state.board?.columnStatus['string:p30']).toBeUndefined();
+  });
+
+  it('loads every column of a board with 20 or fewer, and only the near ones of a larger board', async () => {
+    render(boardView(undefined, 20));
+    await waitFor(() => expect(state.board?.rows).toHaveLength(40));
+
+    cleanup();
+    render(boardView(undefined, 21));
+    await waitFor(() => expect(state.board?.rows).toHaveLength(4));
+
+    expect(state.board?.columnStatus['string:p20']).toBe('pending');
   });
 
   it("reports it when the column's first card can't be found, as a failed move does", async () => {
