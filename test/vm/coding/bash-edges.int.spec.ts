@@ -68,7 +68,11 @@ describe('coding tools: bash edge cases', () => {
   });
 
   it("a new chat that reuses a deleted chat's id does not land in the old chat's VM", async () => {
-    const chatA = await frogbot.create({ collection: 'chats', data: {}, overrideAccess: true });
+    const chatA = await frogbot.create({
+      collection: 'chats',
+      data: { user: harness.state.owner.id },
+      overrideAccess: true,
+    });
 
     await run('secret > a.txt', {}, await ctxOf({ chatId: String(chatA.id) }));
     const [vmA] = await chatVMs(String(chatA.id));

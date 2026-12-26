@@ -1,3 +1,5 @@
+import type { ClientCollectionConfig } from 'payload';
+
 import { getPath } from '../cells.js';
 
 /** The checkbox field a collection marks done records with, from `admin.useAsDone`. */
@@ -6,6 +8,13 @@ export function getUseAsDone({ admin }: { admin?: { custom?: unknown } }): strin
   const useAsDone = custom?.frogbot?.useAsDone;
 
   return typeof useAsDone === 'string' ? useAsDone : undefined;
+}
+
+/** Whether the collection's records have VMs that are deleted with them, as chats do when the app has a `vm`. */
+export function hasVMs(collectionConfig: ClientCollectionConfig | undefined): boolean {
+  const frogbot = collectionConfig?.admin?.custom?.frogbot as { vms?: unknown } | undefined;
+
+  return frogbot?.vms === true;
 }
 
 export function isRecordDone(row: Record<string, unknown>, useAsDone: string | undefined): boolean {

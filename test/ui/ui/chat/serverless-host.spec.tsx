@@ -210,7 +210,7 @@ describe('a chat host without a FrogBot server', { timeout: 20_000 }, () => {
 
     await user.click(history().getByRole('button', { name: 'Chat actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
-    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete permanently' }));
 
     await waitFor(() =>
       expect(history().queryByRole('button', { name: 'Launch plan' })).toBeNull(),

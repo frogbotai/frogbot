@@ -10,8 +10,16 @@ import {
   type VMRef,
 } from 'frogbot/vm';
 
-import { hasSetup, machineFor, repoCredential, setupNetwork } from './config.js';
-import { cloneCommand, masked, masker, runStep, startScript, stepRunning } from './scripts.js';
+import { GIT_CREDENTIAL, hasSetup, machineFor, setupNetwork } from './config.js';
+import {
+  cloneCommand,
+  gitAuthCommand,
+  masked,
+  masker,
+  runStep,
+  startScript,
+  stepRunning,
+} from './scripts.js';
 import { setupStore } from './setups.js';
 import type { Environment } from './types.js';
 import { lookUpValues } from './values.js';
@@ -86,15 +94,36 @@ export function environmentsAdapter({
 
     const mask = masker(values);
     const setup = await setups.get(args.vmId);
-    const cold = (await masked(mask, () => inner.inspect(ref))).state !== 'running';
+    const { state } = await masked(mask, () => inner.inspect(ref));
+    const cold = state !== 'running';
 
     if (!cold && args.network !== undefined) {
       await masked(mask, () => inner.start({ ...args, credentials: values }));
     }
 
     const needsSetup = hasSetup(environment) && !setup.ready;
+    const prepared = !needsSetup && setup.failure === null;
 
-    if (!cold && !needsSetup && setup.failure === null) return;
+    if (!cold && prepared) return;
+
+    if (state === 'paused' && prepared && args.network !== undefined) {
+      await masked(mask, () => inner.start({ ...args, credentials: values }));
+
+      return;
+    }
+
+    if (state === 'paused' && prepared && inner.resume) {
+      const awake = await masked(mask, () => inner.resume!({ ...ref, credentials: values })).then(
+        () => true,
+        (error: unknown) => {
+          if (isFrogBotError(error, 'vm.not-running')) return false;
+
+          throw error;
+        },
+      );
+
+      if (awake) return;
+    }
 
     const agent = args.network ?? specOf(vm.machine).network;
     const setupSpec = specOf({ ...vm.machine, network: setupNetwork(environment) }).network;
@@ -106,10 +135,20 @@ export function environmentsAdapter({
         ...(vm.machine.workdir ? { workdir: vm.machine.workdir } : {}),
       }));
 
-    async function boot(network: VMNetwork): Promise<void> {
-      const { state } = await inner.inspect(ref);
+    async function step(kind: string, command: string): Promise<void> {
+      await runStep({
+        command,
+        driver: await connect(),
+        kind,
+        mask,
+        ...(args.signal ? { signal: args.signal } : {}),
+      });
+    }
 
-      if (state === 'running' || state === 'paused') await inner.stop(ref);
+    async function boot(network: VMNetwork): Promise<void> {
+      const current = await inner.inspect(ref);
+
+      if (current.state === 'running' || current.state === 'paused') await inner.stop(ref);
 
       await driver?.close();
       driver = undefined;
@@ -120,6 +159,10 @@ export function environmentsAdapter({
         credentials: values,
         network,
       });
+
+      if (environment.repo && Object.hasOwn(values, GIT_CREDENTIAL)) {
+        await step('git', gitAuthCommand(environment.repo));
+      }
     }
 
     try {
@@ -128,25 +171,9 @@ export function environmentsAdapter({
           await boot(setupSpec);
         }
 
-        if (environment.repo) {
-          await runStep({
-            command: cloneCommand(environment.repo, repoCredential(environment) !== undefined),
-            driver: await connect(),
-            kind: 'clone',
-            mask,
-            ...(args.signal ? { signal: args.signal } : {}),
-          });
-        }
+        if (environment.repo) await step('clone', cloneCommand(environment.repo));
 
-        if (environment.scripts?.setup) {
-          await runStep({
-            command: environment.scripts.setup,
-            driver: await connect(),
-            kind: 'setup',
-            mask,
-            ...(args.signal ? { signal: args.signal } : {}),
-          });
-        }
+        if (environment.scripts?.setup) await step('setup', environment.scripts.setup);
       }
 
       await boot(agent);
@@ -259,7 +286,11 @@ export function environmentsAdapter({
     async inspect(args) {
       const { failure } = await setups.get(args.vmId);
 
-      return failure === null ? inner.inspect(args) : { state: 'failed', reason: failure };
+      if (failure === null) return inner.inspect(args);
+
+      const current = await inner.inspect(args).catch(() => undefined);
+
+      return current?.state === 'lost' ? current : { state: 'failed', reason: failure };
     },
     start,
     stop: inner.stop,

@@ -1,0 +1,40 @@
+@layer frogbot {
+  .fb-delete-chat-dialog {
+    gap: 1rem;
+    max-width: 28rem;
+  }
+
+  .fb-delete-chat-dialog .fb-dialog__header {
+    margin-bottom: 0;
+  }
+
+  .fb-delete-chat-dialog .fb-dialog__footer {
+    margin-top: 0;
+  }
+
+  .fb-delete-chat-dialog__permanent {
+    align-items: center;
+    display: flex;
+    font-size: var(--fb-text-sm);
+    gap: 0.5rem;
+  }
+
+  .fb-delete-chat-dialog__checking {
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-sm);
+    margin: 0;
+  }
+
+  .fb-unsaved-work {
+    max-height: 16rem;
+    overflow-y: auto;
+  }
+
+  .fb-delete-chat-dialog .fb-alert {
+    padding: 0.75rem 1rem;
+  }
+
+  .fb-delete-chat-dialog .fb-alert__description > * + :not(:empty) {
+    margin-top: 0.5rem;
+  }
+}

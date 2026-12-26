@@ -67,10 +67,15 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
         throw frogbotError('vm.invalid', 'Pass `environment` or `machine`, not both.');
       }
 
+      if (environment !== undefined && !adapter.machineFor) {
+        throw frogbotError(
+          'vm.invalid',
+          `Nothing in the app defines environments, so there is no '${environment}': the VM adapter has no \`machineFor\`.`,
+        );
+      }
+
       const machine = machineOf(
-        environment !== undefined && adapter.machineFor
-          ? await adapter.machineFor({ environment, req })
-          : asked,
+        environment === undefined ? asked : await adapter.machineFor?.({ environment, req }),
       );
 
       requireHiddenCredentials(adapter, machine);

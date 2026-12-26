@@ -1,3 +1,4 @@
+import type { AgentConfig } from '../agents/types.js';
 import type { CollectionConfig } from '../collections/config/types.js';
 import { VMS_SLUG, vmsCollection } from './collection.js';
 import type { VMAdapter } from './types.js';
@@ -88,6 +89,19 @@ function checkAdapter(vm: VMAdapter): void {
   }
 
   checkCapabilities(vm);
+}
+
+/** Refuses an agent's `environment` when nothing in the app defines environments. */
+export function checkAgentEnvironments(agents: readonly AgentConfig[], vm?: VMAdapter): void {
+  if (vm?.machineFor) return;
+
+  const agent = agents.find(({ environment }) => environment !== undefined);
+
+  if (agent) {
+    throw new Error(
+      `[frogbot] Agent '${agent.slug}' sets \`environment\`, but nothing in the app defines environments: ${vm ? 'the VM adapter has no `machineFor`' : 'the app has no `vm` adapter'}.`,
+    );
+  }
 }
 
 /** Checks the root `vm` adapter and returns the hidden `vms` collection. */

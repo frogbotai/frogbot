@@ -13,6 +13,7 @@ type UseChatRouteArgs = {
 
 type ChatRoute = {
   onChatIdChange: (chatId: number | string | undefined) => void;
+  openChat: (chatId: number | string) => void;
   openNewChat: () => void;
   session: number;
   titleChatId: number | string | undefined;
@@ -92,9 +93,13 @@ export function useChatRoute({ chatId, documentPath, newChatPath }: UseChatRoute
     void startRouteTransition(() => router.push(path));
   };
 
+  const openChat = (id: number | string) => {
+    void startRouteTransition(() => router.push(chatPath(id)));
+  };
+
   const openNewChat = () => {
     void startRouteTransition(() => router.push(newChatPath));
   };
 
-  return { onChatIdChange, openNewChat, session, titleChatId };
+  return { onChatIdChange, openChat, openNewChat, session, titleChatId };
 }

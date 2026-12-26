@@ -224,6 +224,7 @@ type GrepInput = z.output<typeof grepInput>;
 
 function grepArgs(input: GrepInput): string[] {
   return [
+    '--hidden',
     '--line-number',
     '--with-filename',
     '--no-heading',
@@ -238,6 +239,8 @@ function grepArgs(input: GrepInput): string[] {
     ...(input.literal ? ['--fixed-strings'] : []),
     ...(input.caseSensitive === false ? ['--ignore-case'] : []),
     ...(input.include ? ['--glob', input.include] : []),
+    '--glob',
+    '!**/.git/**',
     '-e',
     input.pattern,
   ];
@@ -272,7 +275,7 @@ export function grep(options: CodingToolOptions = {}): Tool<typeof grepInput, Gr
     description: [
       "Search the contents of files in this chat's VM with ripgrep, and return each matching line with its path and line number.",
       '`pattern` is a regular expression unless `literal` is true. Narrow it with `path` and `include`.',
-      'Files that `.gitignore` lists and hidden files are left out.',
+      'Hidden files are searched. Files that `.gitignore` lists and the `.git` folder are left out.',
     ].join(' '),
     inputSchema: grepInput,
     annotations: { readOnlyHint: true, openWorldHint: false },

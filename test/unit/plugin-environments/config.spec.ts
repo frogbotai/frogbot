@@ -8,7 +8,11 @@ import {
   machineFor,
   trustedHosts,
 } from '../../../packages/plugins/plugin-environments/src/config.js';
-import { cloneCommand, masker } from '../../../packages/plugins/plugin-environments/src/scripts.js';
+import {
+  cloneCommand,
+  gitAuthCommand,
+  masker,
+} from '../../../packages/plugins/plugin-environments/src/scripts.js';
 import type { Environment } from '../../../packages/plugins/plugin-environments/src/types.js';
 
 const github = { piece: 'github', slug: 'github' } as PieceInstance;
@@ -19,6 +23,29 @@ const check = (
 ) => checkEnvironments(environments, agents as never);
 
 describe('checkEnvironments', () => {
+  it('accepts the network example from the docs', () => {
+    expect(trustedHosts).toContain('api.github.com');
+    expect(() =>
+      check([
+        {
+          name: 'docs-example',
+          network: {
+            setup: 'open',
+            agent: [
+              ...trustedHosts,
+              { host: 'api.github.com', methods: 'get', paths: ['/repos/acme/'] },
+              {
+                host: 'gitlab.example.com',
+                methods: 'get-post',
+                git: { pushRefs: ['refs/heads/agent/*'] },
+              },
+            ],
+          },
+        },
+      ]),
+    ).not.toThrow();
+  });
+
   it('refuses two environments with one name', () => {
     expect(() => check([{ name: 'web' }, { name: 'web' }])).toThrow(
       "Two environments are named 'web'.",
@@ -154,14 +181,40 @@ describe('machineFor', () => {
   });
 });
 
-describe('cloneCommand', () => {
-  it('sends the placeholder as Basic auth to the repo origin only, and skips an earlier clone', () => {
-    expect(cloneCommand({ url: 'https://github.com/acme/app.git', branch: 'main' }, true)).toBe(
-      `test -e .git || git -c 'http.https://github.com/.extraHeader=Authorization: Basic '"$FROGBOT_GIT_BASIC" ` +
-        "clone --branch 'main' -- 'https://github.com/acme/app.git' .",
+describe('git commands', () => {
+  it('clones into the working directory, and skips an earlier clone', () => {
+    expect(cloneCommand({ url: 'https://github.com/acme/app.git', branch: 'main' })).toBe(
+      "test -e .git || git clone --branch 'main' -- 'https://github.com/acme/app.git' .",
     );
-    expect(cloneCommand({ url: "https://github.com/acme/it's.git" }, false)).toBe(
+    expect(cloneCommand({ url: "https://github.com/acme/it's.git" })).toBe(
       "test -e .git || git clone -- 'https://github.com/acme/it'\\''s.git' .",
+    );
+  });
+
+  it('sends the placeholder as Basic auth to the repo origin only, for every git command', () => {
+    expect(gitAuthCommand({ url: 'https://github.com/acme/app.git' })).toBe(
+      `git config --global --replace-all 'http.https://github.com/.extraHeader' "Authorization: Basic $FROGBOT_GIT_BASIC"`,
+    );
+  });
+});
+
+describe('a repo', () => {
+  const repo = { url: 'https://github.com/acme/app.git' };
+
+  it('is cloned into /workspace when no workdir is set', () => {
+    expect(machineFor({ name: 'web', repo }).workdir).toBe('/workspace');
+    expect(machineFor({ name: 'web', repo, workdir: '/app' }).workdir).toBe('/app');
+    expect(machineFor({ name: 'web' }).workdir).toBeUndefined();
+  });
+
+  it('refuses two credentials for its host', () => {
+    const credentials = {
+      ONE: { from: env('ONE'), hosts: ['github.com'] },
+      TWO: { from: env('TWO'), hosts: ['github.com'] },
+    };
+
+    expect(() => checkEnvironments([{ name: 'web', repo, credentials }])).toThrow(
+      "'ONE' and 'TWO' both cover the repo's host",
     );
   });
 });

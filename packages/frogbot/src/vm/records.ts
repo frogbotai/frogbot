@@ -4,7 +4,7 @@ import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { VM_STATES, VMS_SLUG } from './collection.js';
-import type { VM, VMBinding, VMContextRef, VMMachine, VMState } from './types.js';
+import type { UnsavedWork, VM, VMBinding, VMContextRef, VMMachine, VMState } from './types.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -92,7 +92,7 @@ export async function createRecord(
   return toVM(doc);
 }
 
-export async function findRecord(req: FrogBotRequest, id: string): Promise<VM> {
+async function findDoc(req: FrogBotRequest, id: string): Promise<unknown> {
   const { payload, req: payloadReq } = payloadOf(req);
 
   const { docs } = await payload.find({
@@ -107,7 +107,23 @@ export async function findRecord(req: FrogBotRequest, id: string): Promise<VM> {
 
   if (!docs[0]) throw frogbotError('vm.not-found', `VM '${id}' was not found.`);
 
-  return toVM(docs[0]);
+  return docs[0];
+}
+
+export async function findRecord(req: FrogBotRequest, id: string): Promise<VM> {
+  return toVM(await findDoc(req, id));
+}
+
+/** What deleting the VM would lose, as noted when it stopped, or `null` when nothing was noted or it ran since. */
+export async function findUnsaved(req: FrogBotRequest, id: string): Promise<UnsavedWork | null> {
+  const doc = await findDoc(req, id);
+  const unsaved = isRecord(doc) ? doc.unsaved : undefined;
+
+  return isRecord(unsaved) &&
+    typeof unsaved.files === 'number' &&
+    typeof unsaved.commits === 'number'
+    ? { files: unsaved.files, commits: unsaved.commits }
+    : null;
 }
 
 export async function findRecords(
@@ -133,7 +149,13 @@ export async function findRecords(
 export async function updateRecord(
   req: FrogBotRequest,
   id: string,
-  data: { binding?: VMBinding; machine?: VMMachine; state?: VMState; stateReason?: string | null },
+  data: {
+    binding?: VMBinding;
+    machine?: VMMachine;
+    state?: VMState;
+    stateReason?: string | null;
+    unsaved?: UnsavedWork | null;
+  },
 ): Promise<VM> {
   const { payload, req: payloadReq } = payloadOf(req);
 

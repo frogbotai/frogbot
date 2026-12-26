@@ -88,6 +88,23 @@ export function checkNetwork(value: unknown, name: string): asserts value is VMN
   if (!Array.isArray(value)) invalid(`\`${name}\` must be 'open', 'none' or a list of hosts.`);
 
   value.forEach((rule, index) => checkRule(rule, `${name}[${index}]`));
+
+  const rules = value as VMHostRule[];
+
+  for (const limited of rules.filter(isLimited)) {
+    const host = plainHost(limited.host);
+    const lifting = rules.find((rule) => {
+      const other = plainHost(ruleHost(rule));
+
+      return !isLimited(rule) && other !== host && covers(other, host);
+    });
+
+    if (lifting) {
+      invalid(
+        `\`${name}\` allows all of '${ruleHost(lifting)}', which lifts the limits on '${limited.host}'. Remove one of the two rules.`,
+      );
+    }
+  }
 }
 
 /** Checks the machine a caller asked for, and fills in nothing: the adapter has its own defaults. */
@@ -183,13 +200,19 @@ function plainHost(host: string): string {
   return host.toLowerCase().replace(/:443$/, '').replace(/\.$/, '');
 }
 
+function withoutLifted(rules: readonly VMHostRule[]): VMHostRule[] {
+  const limited = new Set(rules.filter(isLimited).map((rule) => plainHost(rule.host)));
+
+  return rules.filter((rule) => isLimited(rule) || !limited.has(plainHost(ruleHost(rule))));
+}
+
 /** The machine as an adapter gets it: `network` is set, and lets the machine reach its credentials' hosts. */
 export function specOf(machine: VMMachine): VMMachineSpec {
   const network = machine.network ?? 'none';
 
   if (network === 'open') return { ...machine, network };
 
-  const rules = network === 'none' ? [] : network;
+  const rules = network === 'none' ? [] : withoutLifted(network);
   const named = new Set(rules.map((rule) => plainHost(ruleHost(rule))));
   const credentialHosts = new Set(
     Object.values(machine.credentials ?? {}).flatMap((credential) => credential.hosts),

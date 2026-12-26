@@ -44,6 +44,13 @@ export type ChatTransportOptions = {
   onChatId: (chatId: ChatId) => void;
 };
 
+/** What permanently deleting a chat would lose with one of its VMs. `work` is `null` when the VM couldn't be checked. */
+export type ChatVMWork = {
+  chat: { id: ChatId; title: string | null };
+  vm: { id: string; environment: string | null };
+  work: { files: number; commits: number } | null;
+};
+
 export type ToolCallSettlement = {
   status: 'settled' | 'already-settled';
   allSettled: boolean;
@@ -73,7 +80,14 @@ export type ChatPlatformAdapter = {
   getChat: (chatId: ChatId) => Promise<ChatDocument>;
   loadMessages: (chatId: ChatId) => Promise<ChatMessages>;
   renameChat?: (chatId: ChatId, title: string) => Promise<ChatDocument>;
+  /** Moves the chat to the trash, where it can be restored. With it, deleting for good is a second step. */
+  trashChat?: (chatId: ChatId) => Promise<void>;
+  /** Takes the chat out of the trash. */
+  restoreChat?: (chatId: ChatId) => Promise<void>;
+  /** Deletes the chat for good. */
   deleteChat?: (chatId: ChatId) => Promise<void>;
+  /** What `deleteChat` would lose, for each VM it deletes. The UI warns about it before deleting for good. */
+  unsavedWork?: (chatId: ChatId) => Promise<ChatVMWork[]>;
   exportChat?: (chatId: ChatId) => Promise<void>;
   updateChatAgent?: (chatId: ChatId, agent: string) => Promise<ChatDocument>;
   branchChat?: (chatId: ChatId, messageId: string) => Promise<ChatId>;

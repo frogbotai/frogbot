@@ -15,6 +15,8 @@ import { sanitizeToolList } from '../../tools/config/sanitize.js';
 import type { AnyTool } from '../../tools/types.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import { isURLSafeSlug } from '../../utilities/isURLSafeSlug.js';
+import { checkAgentEnvironments } from '../../vm/sanitize.js';
+import type { VMAdapter } from '../../vm/types.js';
 import { toAskTarget } from '../askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
 import { assertAgentCallSettings } from '../callSettings.js';
@@ -32,12 +34,16 @@ type SanitizeAgentsArgs = {
   mode: ValidationMode;
   rootTools: AnyTool[];
   rootMCP: MCPServer[];
+  vm?: VMAdapter;
 };
 
 const AGENT_MODES = new Set(['primary', 'subagent', 'all']);
 
 export function sanitizeAgents(args: SanitizeAgentsArgs): SanitizedAgentConfig[] | undefined {
   const agents = withAskTools(sanitizeAgentList(args));
+
+  checkAgentEnvironments(agents ?? [], args.vm);
+
   const defaultAgent = args.ai?.chat?.defaultAgent;
 
   if (defaultAgent === undefined) return agents;

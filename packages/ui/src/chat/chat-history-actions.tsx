@@ -3,18 +3,17 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
 
-import { ConfirmationDialog } from '../components/confirmation-dialog.js';
 import type { ChatDocument, ChatPlatformAdapter } from './adapter.js';
 import { ChatRowActions } from './chat-row-actions.js';
+import { DeleteChatDialog } from './delete-chat-dialog.js';
 import { RenameChatDialog } from './rename-chat-dialog.js';
-import { emitChatMutation } from './use-chats.js';
 
 export type ChatHistoryActionsProps = {
   children: ReactElement<{ children?: ReactNode }>;
   chat: ChatDocument;
   adapter: ChatPlatformAdapter;
   onDeleted?: (chat: ChatDocument) => void;
-  /** Called when renaming, exporting or deleting the chat fails. */
+  /** Called when renaming or exporting the chat fails. A failed delete shows in its dialog. */
   onError?: (error: Error) => void;
 };
 
@@ -27,26 +26,10 @@ export function ChatHistoryActions({
 }: ChatHistoryActionsProps) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const deletable = Boolean(adapter.trashChat ?? adapter.deleteChat);
 
   const report = (error: unknown) =>
     onError?.(error instanceof Error ? error : new Error(String(error)));
-
-  const remove = async () => {
-    if (!adapter.deleteChat) return;
-
-    setDeleting(true);
-
-    try {
-      await adapter.deleteChat(chat.id);
-      emitChatMutation();
-      onDeleted?.(chat);
-    } catch (error) {
-      report(error);
-    } finally {
-      setDeleting(false);
-    }
-  };
 
   const exportChat = async () => {
     try {
@@ -59,7 +42,7 @@ export function ChatHistoryActions({
   return (
     <>
       <ChatRowActions
-        onDelete={adapter.deleteChat ? () => setDeleteOpen(true) : undefined}
+        onDelete={deletable ? () => setDeleteOpen(true) : undefined}
         onExport={adapter.exportChat ? () => void exportChat() : undefined}
         onRename={adapter.renameChat ? () => setRenameOpen(true) : undefined}
       >
@@ -75,17 +58,13 @@ export function ChatHistoryActions({
           title={chat.title || 'Untitled'}
         />
       )}
-      {adapter.deleteChat && (
-        <ConfirmationDialog
-          description="This permanently deletes the chat and its messages."
-          loadingText="Deleting chat..."
-          onConfirm={() => void remove()}
+      {deletable && (
+        <DeleteChatDialog
+          adapter={adapter}
+          chat={chat}
+          onDeleted={onDeleted}
           onOpenChange={setDeleteOpen}
           open={deleteOpen}
-          primaryButtonText="Delete"
-          secondaryButtonText="Cancel"
-          showLoadingOverlay={deleting}
-          title="Delete chat?"
         />
       )}
     </>

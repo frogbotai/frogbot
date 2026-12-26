@@ -12,7 +12,7 @@ import {
   toolCardStatus,
   useToolApprovalFooter,
 } from './tool-card.js';
-import { ToolError } from './tool-error.js';
+import { LostFilesNotice, ToolError } from './tool-error.js';
 import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
 import { resolveToolRenderer } from './tool-registry.js';
 import { useWaitingDecisions } from './waiting-decisions.js';
@@ -164,6 +164,7 @@ export function ToolPartCard({
   return (
     <ToolCardIconContext value={icon !== undefined && isIconName(icon) ? icon : undefined}>
       <ToolPartBody name={name} part={part} renderers={renderers} placement={placement} />
+      <LostFilesNotice part={part} />
     </ToolCardIconContext>
   );
 }

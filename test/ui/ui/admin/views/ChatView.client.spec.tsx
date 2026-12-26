@@ -1353,6 +1353,44 @@ describe('ChatViewClient', () => {
       expect(screen.getByRole('link', { name: 'New chat' }).getAttribute('href')).toBe(createPath);
     });
 
+    it('offers to restore a chat in the trash instead of a composer, and opens it once restored', async () => {
+      const mutated = vi.fn();
+
+      window.addEventListener(CHAT_MUTATION_EVENT, mutated);
+      serveChat({ id: 'chat-1' });
+      renderChatView({ chatId: 'chat-1', trashed: true });
+
+      await waitFor(() => expect(lastChatProps()).toHaveProperty('readonlyNotice'));
+
+      const { readonlyNotice } = lastChatProps() as { readonlyNotice?: ReactNode };
+
+      render(<>{readonlyNotice}</>);
+
+      const restore = screen.getByRole<HTMLButtonElement>('button', { name: 'Restore' });
+
+      mocks.request.mockReturnValueOnce(
+        Response.json({ errors: [{ message: 'The host is full.' }] }, { status: 503 }),
+      );
+
+      fireEvent.click(restore);
+
+      await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce());
+
+      expect(restore.disabled).toBe(false);
+      expect(mocks.push).not.toHaveBeenCalled();
+
+      fireEvent.click(restore);
+
+      await waitFor(() =>
+        expect(mocks.push).toHaveBeenCalledWith('/admin/collections/conversations/chat-1'),
+      );
+
+      expect(mocks.request).toHaveBeenCalledWith('PATCH', '/conversations/chat-1?trash=true');
+      expect(mutated).toHaveBeenCalledOnce();
+
+      window.removeEventListener(CHAT_MUTATION_EVENT, mutated);
+    });
+
     it('opens New chat from a read-only chat with a client-side route change, and leaves modified clicks to the browser', async () => {
       mocks.manifest = { defaultAgent: 'coordinator', agents: [coordinator] };
       serveChat({ id: 'chat-1' });

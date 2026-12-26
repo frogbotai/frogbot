@@ -312,6 +312,9 @@ export type VMCallArgs = {
 /** A call on one VM. */
 export type VMTargetArgs = VMCallArgs & { id: string };
 
+/** What deleting a VM would lose: files Git doesn't have as they are now, and commits no remote has. */
+export type UnsavedWork = { files: number; commits: number };
+
 /** What `exec.run` yields, ending with one `exit`. */
 export type VMExecEvent =
   | { type: 'output'; stream: 'stdout' | 'stderr'; data: Uint8Array }

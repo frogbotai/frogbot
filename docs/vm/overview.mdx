@@ -326,6 +326,7 @@ Declare what the backend can do. A call that needs a missing capability throws `
 | `ports` | `boolean` | — | The driver has `endpoint`. |
 | `watch` | `boolean` | — | `files.watch` works. |
 | `credentials` | `'env' \| 'host'` | — | `host` keeps credential values outside the VM; `env` puts them in it as plain env vars. |
+| `network` | `{ methods, paths, gitPushRefs, credentialPorts? }` | — | Which [host rule limits](/vm/environments#network) the adapter enforces, as booleans. Core refuses the rest. `credentialPorts` lists the only ports it can send credentials on. |
 
 **Tell a lost machine from an unreachable server.** FrogBot replaces a machine that `inspect` calls `lost`, and its files are gone with it. When the server doesn't answer, throw `vm.unreachable` instead: nothing is replaced, and the person is told to try again. A bare `404` or `502` can come from a proxy in front of the server, so check for the server's own error code before you answer `lost`.
 
@@ -370,6 +371,7 @@ export const placementAdapter: VMAdapter = {
     ports: false,
     watch: false,
     credentials: 'host',
+    network: { methods: false, paths: false, gitPushRefs: false, credentialPorts: [443] },
   },
   async create({ vmId, labels, machine }) {
     // The service picks a server and turns `machine` into smolvm's create body.
@@ -448,6 +450,7 @@ Adapters and `frogbot.vm` throw a `FrogBotError` with one of these codes.
 | `vm.credential-undeclared` | `400` | A `start` or `resume` sent a credential the machine doesn't declare. |
 | `vm.running` | `409` | The change needs the VM stopped, such as a new `network`. |
 | `vm.unsupported` | `400` | The adapter can't do what the call needs. |
+| `vm.replaced` | `409` | A chat's VM was gone, so its files are lost and a new VM took its place. The chat shows a warning, and the next call runs in the new VM. |
 | `vm.unreachable` | `503` | The VM server didn't answer. The VM and its files may be fine, so try again. |
 | `vm.provisioning` | `409` | A read reached a VM whose machine isn't made yet. A write makes it. |
 | `vm.busy` | `409` | The machine is still stopping or starting. Its files are fine, so try again in a few seconds. |

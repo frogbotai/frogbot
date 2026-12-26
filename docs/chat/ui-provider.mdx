@@ -101,7 +101,10 @@ An adapter is a `ChatPlatformAdapter` object. The first five members are require
 | `getChat` | `(chatId) => Promise<ChatDocument>` | Required | One chat's document. |
 | `loadMessages` | `(chatId) => Promise<ChatMessages>` | Required | The chat's stored messages as `{ messages, queued, summaries? }`. `summaries` holds the words of each [folded line](/chat/overview#detail-levels) by run key; the REST adapter collects them from each message's `summaries` field. Without them, lines show each tool's label and a count. |
 | `renameChat` | `(chatId, title) => Promise<ChatDocument>` | — | Without it, the Rename row action is hidden. |
-| `deleteChat` | `(chatId) => Promise<void>` | — | Without it, the Delete row action is hidden. With no rename, export or delete, rows have no menu. |
+| `trashChat` | `(chatId) => Promise<void>` | — | Moves a chat to the trash. With it, the [delete dialog](/chat/ui-chat#delete-a-chat) does this unless the person ticks **Delete permanently**. |
+| `restoreChat` | `(chatId) => Promise<void>` | — | Takes a chat out of the trash. FrogBot's admin uses it for the Restore button on a chat opened from the trash. |
+| `deleteChat` | `(chatId) => Promise<void>` | — | Deletes a chat for good. Without `trashChat` and `deleteChat`, the Delete row action is hidden. With no rename, export or delete, rows have no menu. |
+| `unsavedWork` | `(chatId) => Promise<ChatVMWork[]>` | — | What `deleteChat` would lose: `{ chat, vm, work }` for each [VM](/agents/coding-tools#when-the-chat-is-deleted) deleted with the chat, where `work` is `{ files, commits }`, or `null` when it couldn't be checked. The delete dialog warns about it. The REST adapter calls `GET /api/frogbot/chat/unsaved-work`. |
 | `exportChat` | `(chatId) => Promise<void>` | — | Shows an Export row action between Rename and Delete. The adapter saves the file; a rejected export goes to the chat list's `onError`. Without it, the Export action is hidden. |
 | `updateChatAgent` | `(chatId, agent) => Promise<ChatDocument>` | — | Moves a chat to another agent. FrogBot's admin chat uses it when the agent selector changes. |
 | `branchChat` | `(chatId, messageId) => Promise<ChatId>` | — | Copies the chat through a message and returns the new chat's ID. Without it, the Branch actions are hidden. |
@@ -131,7 +134,7 @@ For a speech service of your own, add `dictate` and set `dictate: true` in the m
 The browser's own speech recognition needs no server:
 
 ```ts
-const rest = createRestChatAdapter()
+const rest = createRestChatAdapter({ fetch: cookieFetch() })
 
 const adapter: ChatPlatformAdapter = {
   ...rest,
@@ -167,7 +170,7 @@ import { type ChatPlatformAdapter, pcmChunks, preparePcmChunks } from '@frogbota
 
 void preparePcmChunks({ sampleRate: 16000 })
 
-const rest = createRestChatAdapter()
+const rest = createRestChatAdapter({ fetch: cookieFetch() })
 
 const adapter: ChatPlatformAdapter = {
   ...rest,

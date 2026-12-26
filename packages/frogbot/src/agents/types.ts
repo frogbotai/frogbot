@@ -101,12 +101,15 @@ export type AgentChatOptions = {
   detail?: ChatDetail;
 };
 
-/** An environment as a function returns it: a name, or a whole environment object a plugin reads. */
+/**
+ * An environment as a function returns it: a name, or a whole environment object for a plugin to read. A chat's VM
+ * starts from the object's `name`.
+ */
 export type AgentEnvironmentValue = string | ({ name: string } & Record<string, unknown>);
 
 /**
- * The environment an agent's VMs start from: a name, or a function of the request, such as one that returns the
- * environment a person set up for their project. Core passes it along unread, for the plugin that defines
+ * The environment the VM of each chat with an agent starts from: a name, or a function of the run's request that
+ * returns one, such as one per team or the environment a person set up for their project. A plugin defines
  * environments.
  */
 export type AgentEnvironment =
@@ -151,7 +154,7 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   asks?: readonly string[];
   /** Gives the agent the memory tools and its memories in the prompt. Needs the root `memory` adapter. */
   memory?: boolean;
-  /** The environment its VMs start from. */
+  /** The environment the VM of each chat with it starts from. */
   environment?: AgentEnvironment;
   /**
    * How long Claude keeps this agent's prompt cache. `'auto'` (the default) uses 1 hour for chat turns, where a person
