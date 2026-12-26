@@ -67,32 +67,50 @@ function getVectorComponent({ vector }: SearchTarget): Component | undefined {
 }
 
 function buildSync(component: Component, target: SearchTarget): Sync | undefined {
+  const latest = target.latest ? quote(target.latest) : undefined;
   const into = `INSERT INTO ${quote(component.table)} (${component.keyColumn}, ${component.columns.join(', ')})`;
   const source = quote(target.table);
 
   const select = (key: string, rows: Rows, from: string, clauses: string[] = []) => {
-    const conditions = [...clauses, ...(component.condition ? [component.condition(rows)] : [])];
+    const conditions = [
+      ...clauses,
+      ...(latest ? [`${rows.table}.${latest} = 1`] : []),
+      ...(component.condition ? [component.condition(rows)] : []),
+    ];
+
     const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
 
     return `${into} SELECT ${key}, ${component.values(rows).join(', ')}${from}${where}`;
   };
 
-  const remove = (key: string) =>
-    `DELETE FROM ${quote(component.table)} WHERE ${component.keyColumn} = ${key};`;
+  const remove = (key: string, clauses: string[] = []) =>
+    `DELETE FROM ${quote(component.table)} WHERE ${[`${component.keyColumn} = ${key}`, ...clauses].join(' AND ')};`;
+
+  const changed = (names: string[]) => [
+    `(${names.map((name) => `old.${quote(name)} IS NOT new.${quote(name)}`).join(' OR ')})`,
+  ];
+
+  const getWatch = (localized: boolean) => [
+    ...component.watch.filter((item) => item.localized === localized).map(({ name }) => name),
+    ...(target.latest && !localized ? [target.latest] : []),
+  ];
+
+  const shared = getWatch(false);
 
   if (component.key === 'table') {
-    const insert = `${select('new."id"', { locales: 'new', table: 'new' }, '')};`;
+    const insert = (clauses?: string[]) =>
+      `${select('new."id"', { locales: 'new', table: 'new' }, '', clauses)};`;
 
     return {
       populate: select('s."id"', { locales: 's', table: 's' }, ` FROM ${source} s`),
       triggers: {
         table: {
           delete: [remove('old."id"')],
-          insert: [insert],
-          update: [remove('old."id"'), insert],
+          insert: [insert()],
+          update: [remove('old."id"', changed(shared)), insert(changed(shared))],
         },
       },
-      watch: { table: component.watch.map(({ name }) => name) },
+      watch: { table: shared },
     };
   }
 
@@ -100,7 +118,8 @@ function buildSync(component: Component, target: SearchTarget): Sync | undefined
     const keys = quote(target.keys);
     const key = `(SELECT "id" FROM ${keys} WHERE "parent" = old."id")`;
     const rows = { locales: 'new', table: 'new' };
-    const insert = `${select('k."id"', rows, ` FROM ${keys} k`, ['k."parent" = new."id"'])};`;
+    const insert = (clauses: string[] = []) =>
+      `${select('k."id"', rows, ` FROM ${keys} k`, ['k."parent" = new."id"', ...clauses])};`;
 
     return {
       populate: select(
@@ -111,11 +130,11 @@ function buildSync(component: Component, target: SearchTarget): Sync | undefined
       triggers: {
         table: {
           delete: [remove(key)],
-          insert: [insert],
-          update: [remove(key), insert],
+          insert: [insert()],
+          update: [remove(key, changed(shared)), insert(changed(shared))],
         },
       },
-      watch: { table: component.watch.map(({ name }) => name) },
+      watch: { table: shared },
     };
   }
 
@@ -123,16 +142,23 @@ function buildSync(component: Component, target: SearchTarget): Sync | undefined
 
   const locales = quote(target.locales.table);
   const parent = quote(target.locales.parent);
-  const children = `DELETE FROM ${quote(component.table)} WHERE ${component.keyColumn} IN (SELECT "id" FROM ${locales} WHERE ${parent} = old."id");`;
-  const shared = component.watch.filter(({ localized }) => !localized).map(({ name }) => name);
+  const children = `${component.keyColumn} IN (SELECT "id" FROM ${locales} WHERE ${parent} = old."id")`;
+  const localized = getWatch(true);
 
-  const insert = `${select('new."id"', { locales: 'new', table: 's' }, ` FROM ${source} s`, [
-    `s."id" = new.${parent}`,
-  ])};`;
+  const removeChildren = (clauses: string[] = []) =>
+    `DELETE FROM ${quote(component.table)} WHERE ${[children, ...clauses].join(' AND ')};`;
 
-  const reinsert = `${select('l."id"', { locales: 'l', table: 'new' }, ` FROM ${locales} l`, [
-    `l.${parent} = new."id"`,
-  ])};`;
+  const insert = (clauses: string[] = []) =>
+    `${select('new."id"', { locales: 'new', table: 's' }, ` FROM ${source} s`, [
+      `s."id" = new.${parent}`,
+      ...clauses,
+    ])};`;
+
+  const reinsert = (clauses: string[]) =>
+    `${select('l."id"', { locales: 'l', table: 'new' }, ` FROM ${locales} l`, [
+      `l.${parent} = new."id"`,
+      ...clauses,
+    ])};`;
 
   return {
     populate: select(
@@ -143,18 +169,17 @@ function buildSync(component: Component, target: SearchTarget): Sync | undefined
     triggers: {
       locales: {
         delete: [remove('old."id"')],
-        insert: [insert],
-        update: [remove('old."id"'), insert],
+        insert: [insert()],
+        update: [remove('old."id"', changed(localized)), insert(changed(localized))],
       },
       table: {
-        delete: [children],
-        ...(shared.length ? { update: [children, reinsert] } : {}),
+        delete: [removeChildren()],
+        ...(shared.length
+          ? { update: [removeChildren(changed(shared)), reinsert(changed(shared))] }
+          : {}),
       },
     },
-    watch: {
-      locales: component.watch.filter(({ localized }) => localized).map(({ name }) => name),
-      table: shared,
-    },
+    watch: { locales: localized, table: shared },
   };
 }
 

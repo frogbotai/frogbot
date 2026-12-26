@@ -92,7 +92,7 @@ Vector fields keep their ordinary JSON storage. Each search index adds its own o
 - An FTS5 table over the index's lexical fields. `lexical.language` selects the tokenizer: `simple` (the default) matches Unicode words case-insensitively with diacritics removed, and `english` adds English stemming, so `running` matches `run`.
 - For an index with `vector` and `approximate` left on, a table holding a 32-bit float copy of every vector and a LibSQL vector index (DiskANN) on it, using the index's metric. Set `vector.approximate: false` to skip it and always search exactly.
 
-Database triggers keep these copies in sync in the same transaction as every create, update, and delete, so a rolled-back write never leaves stale search entries behind. Collections with drafts get the same objects on the version table, so `draft: true` queries rank the latest draft of each document. Records without a vector, or with a vector of different dimensions, are not indexed.
+Database triggers keep these copies in sync in the same transaction as every create, update, and delete, so a rolled-back write never leaves stale search entries behind. A save that changes no indexed field leaves the search entries alone. Collections with drafts get the same objects on the version table, holding only the latest version of each document, so `draft: true` queries rank the latest draft. Records without a vector, or with a vector of different dimensions, are not indexed.
 
 ### Ranking
 
