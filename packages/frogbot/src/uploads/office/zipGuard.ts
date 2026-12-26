@@ -2,12 +2,18 @@ import { type Zippable, zipSync } from 'fflate';
 import { type Entry, fromBufferPromise, type ZipFile } from 'yauzl';
 
 import { isOleFile, oleStreamNames } from './oleStreams.js';
+import { shortWorkbook } from './workbookRows.js';
 
 export type OfficeFileErrorReason = 'invalid' | 'encrypted' | 'too-large';
 
 type DataRange = {
   start: number;
   end: number;
+};
+
+type ZipEntry = {
+  zip: ZipFile;
+  entry: Entry;
 };
 
 const MESSAGES: Record<OfficeFileErrorReason, string> = {
@@ -103,15 +109,26 @@ function entryNames(entries: Entry[]): string[] {
   return names;
 }
 
-async function inflateEntry({ zip, entry }: { zip: ZipFile; entry: Entry }): Promise<Uint8Array> {
+async function* inflatedChunks({ zip, entry }: ZipEntry): AsyncGenerator<Buffer> {
   const stream = await zip.openReadStreamPromise(entry);
-  const data = new Uint8Array(entry.uncompressedSize);
 
   let bytes = 0;
 
   for await (const chunk of stream as AsyncIterable<Buffer>) {
-    if (bytes + chunk.byteLength > entry.uncompressedSize) throw new OfficeFileError('too-large');
+    bytes += chunk.byteLength;
 
+    if (bytes > entry.uncompressedSize) throw new OfficeFileError('too-large');
+
+    yield chunk;
+  }
+}
+
+async function inflateEntry({ zip, entry }: ZipEntry): Promise<Uint8Array> {
+  const data = new Uint8Array(entry.uncompressedSize);
+
+  let bytes = 0;
+
+  for await (const chunk of inflatedChunks({ zip, entry })) {
     data.set(chunk, bytes);
 
     bytes += chunk.byteLength;
@@ -137,6 +154,11 @@ async function checkEntries(zip: ZipFile): Promise<Zippable> {
 
   if (overlaps(await dataRanges({ zip, entries }))) throw new OfficeFileError('too-large');
 
+  const shortened = await shortWorkbook({
+    names,
+    read: (name) => inflatedChunks({ zip, entry: entries[names.indexOf(name)] }),
+  });
+
   const files: Zippable = {};
 
   for (const [index, entry] of entries.entries()) {
@@ -145,7 +167,7 @@ async function checkEntries(zip: ZipFile): Promise<Zippable> {
 
     if (isDirectory && entry.uncompressedSize > 0) throw new OfficeFileError('invalid');
 
-    const data = await inflateEntry({ zip, entry });
+    const data = shortened.get(name) ?? (await inflateEntry({ zip, entry }));
 
     if (!isDirectory) files[name] = data;
   }
