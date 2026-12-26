@@ -1,11 +1,11 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { CollectionConfig } from 'frogbot';
 import type { Migration } from 'payload';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createSearchDatabase, describePostgres, driver, type SearchDatabase } from './fixture.js';
 
@@ -28,6 +28,8 @@ const posts = (
 });
 
 const both = { fields: ['title', 'body'], language: 'english' };
+
+const oldDocument = `to_tsvector('english'::regconfig, coalesce(title, '') || ' ' || coalesce(body, ''))`;
 
 const records = [
   { title: 'Frog', body: 'A frog chorus of frogs' },
@@ -78,16 +80,56 @@ async function getSearchIndexes({ client }: SearchDatabase, table = 'posts') {
   return rows.map(({ indexdef }) => indexdef);
 }
 
-async function rankFresh({ client }: SearchDatabase, text: string) {
-  const document = `to_tsvector('english'::regconfig, coalesce(title, '') || ' ' || coalesce(body, ''))`;
+async function getTableFile({ client }: SearchDatabase) {
+  const { rows } = await client.query<{ file: number }>(
+    `select pg_relation_filenode('posts') as file`,
+  );
 
+  return rows[0].file;
+}
+
+async function rankFresh({ client }: SearchDatabase, text: string) {
   const { rows } = await client.query<{ id: number; score: number }>(
-    `select id, ts_rank_cd(${document}, websearch_to_tsquery('english', $1)) as score from posts
-     where ${document} @@ websearch_to_tsquery('english', $1) order by score desc, id`,
+    `select id, ts_rank_cd(${oldDocument}, websearch_to_tsquery('english', $1)) as score from posts
+     where ${oldDocument} @@ websearch_to_tsquery('english', $1) order by score desc, id`,
     [text],
   );
 
   return rows;
+}
+
+function createMigrator(database: SearchDatabase, migrationDir: string) {
+  const migrations: Migration[] = [];
+
+  const migrate = async (name: string, ...args: Parameters<typeof posts>) => {
+    const { frogbot, payload } = await database.boot({
+      collections: [posts(...args)],
+      migrationDir,
+      push: false,
+    });
+
+    const migrationName = `${migrations.length}_${name}`;
+
+    await payload.db.createMigration({
+      forceAcceptWarning: true,
+      migrationName,
+      payload,
+    });
+
+    const file = (await readdir(migrationDir)).find((entry) =>
+      entry.endsWith(`_${migrationName}.ts`),
+    )!;
+
+    const { down, up } = await import(pathToFileURL(join(migrationDir, file)).href);
+
+    migrations.push({ name: file.replace(/\.ts$/, ''), down, up });
+
+    await payload.db.migrate({ migrations });
+
+    return { frogbot, payload, sql: await readFile(join(migrationDir, file), 'utf8') };
+  };
+
+  return { migrate, migrations };
 }
 
 describePostgres(`postgres stored search documents [${driver}]`, () => {
@@ -114,7 +156,7 @@ describePostgres(`postgres stored search documents [${driver}]`, () => {
 
     it('fills documents for the rows a table already has, with the ranks a fresh parse gives', async () => {
       await database.client.query(
-        `create index posts_content_search_idx on posts using gin (to_tsvector('english'::regconfig, coalesce(title, '') || ' ' || coalesce(body, '')))`,
+        `create index posts_content_search_idx on posts using gin (${oldDocument})`,
       );
 
       const frogbot = await boot([title, body], both);
@@ -144,6 +186,51 @@ describePostgres(`postgres stored search documents [${driver}]`, () => {
       expect(JSON.stringify([created, updated, found, versions])).not.toMatch(
         /frogbot_?search|tsvector/i,
       );
+    });
+
+    it("keeps the column and an app's own indexes on it across pushes", async () => {
+      const [document] = await getDocuments(database);
+      const table = await getTableFile(database);
+
+      await database.client.query(`create index app_gin_idx on posts using gin (${document.name})`);
+      await database.client.query(`create index app_btree_idx on posts (id, ${document.name})`);
+
+      for (const push of ['second', 'third']) {
+        const frogbot = await boot([title, body], both);
+
+        expect(await getDocuments(database), push).toEqual([document]);
+        expect(await getTableFile(database), push).toBe(table);
+        expect(await find(frogbot, 'frog'), push).toHaveLength(3);
+      }
+
+      const { rows } = await database.client.query(
+        `select indexname from pg_indexes where tablename = 'posts'
+         and indexname in ('app_gin_idx', 'app_btree_idx', 'posts_content_search_idx') order by 1`,
+      );
+
+      expect(rows.map(({ indexname }) => indexname)).toEqual([
+        'app_btree_idx',
+        'app_gin_idx',
+        'posts_content_search_idx',
+      ]);
+
+      await database.client.query('drop index app_gin_idx, app_btree_idx');
+    });
+
+    it('renames the index or adds a missing one without rewriting the table', async () => {
+      const table = await getTableFile(database);
+      const indexes = await getSearchIndexes(database);
+
+      await database.client.query('alter index posts_content_search_idx rename to old_search_idx');
+      await boot([title, body], both);
+
+      expect(await getSearchIndexes(database)).toEqual(indexes);
+
+      await database.client.query('drop index posts_content_search_idx');
+      await boot([title, body], both);
+
+      expect(await getSearchIndexes(database)).toEqual(indexes);
+      expect(await getTableFile(database)).toBe(table);
     });
 
     it('keeps the same column when another field is added', async () => {
@@ -223,7 +310,6 @@ describePostgres(`postgres stored search documents [${driver}]`, () => {
     let directory: string;
 
     beforeAll(async () => {
-      database = await createSearchDatabase();
       directory = await mkdtemp(join(tmpdir(), 'frogbot-search-documents-'));
 
       for (const name of ['db-postgres', 'db-vercel-postgres']) {
@@ -240,42 +326,19 @@ describePostgres(`postgres stored search documents [${driver}]`, () => {
     });
 
     afterAll(async () => {
-      await database?.shutdown();
       await rm(directory, { recursive: true, force: true });
     });
 
+    beforeEach(async () => {
+      database = await createSearchDatabase();
+    });
+
+    afterEach(async () => {
+      await database?.shutdown();
+    });
+
     it('adds, keeps, replaces and drops the column across generated migrations, and back down', async () => {
-      const migrationDir = join(directory, 'migrations');
-      const migrations: Migration[] = [];
-
-      const migrate = async (name: string, ...args: Parameters<typeof posts>) => {
-        const { frogbot, payload } = await database.boot({
-          collections: [posts(...args)],
-          migrationDir,
-          push: false,
-        });
-
-        const migrationName = `${migrations.length}_${name}`;
-
-        await payload.db.createMigration({
-          forceAcceptWarning: true,
-          migrationName,
-          payload,
-        });
-
-        const file = (await readdir(migrationDir)).find((entry) =>
-          entry.endsWith(`_${migrationName}.ts`),
-        )!;
-
-        const { down, up } = await import(pathToFileURL(join(migrationDir, file)).href);
-
-        migrations.push({ name: file.replace(/\.ts$/, ''), down, up });
-
-        await payload.db.migrate({ migrations });
-
-        return { frogbot, payload, sql: await readFile(join(migrationDir, file), 'utf8') };
-      };
-
+      const { migrate, migrations } = createMigrator(database, join(directory, 'migrations'));
       const { frogbot } = await migrate('first', [title, body]);
 
       await seed(frogbot);
@@ -304,6 +367,47 @@ describePostgres(`postgres stored search documents [${driver}]`, () => {
       expect((await getDocuments(database))[0].definition).toContain("'english'");
       expect(await getSearchIndexes(database)).toHaveLength(1);
       expect((await database.client.query('select id from posts')).rows).toHaveLength(4);
+    });
+
+    it('reports not-ready on the old expression index until a new migration runs', async () => {
+      const migrationDir = join(directory, 'upgrade');
+      const { migrate } = createMigrator(database, migrationDir);
+      const first = await migrate('first', [title, body]);
+
+      await seed(first.frogbot);
+
+      await database.client.query(
+        `create index posts_content_search_idx on posts using gin (${oldDocument})`,
+      );
+
+      const file = (await readdir(migrationDir)).find((entry) => entry.endsWith('.json'))!;
+      const snapshot = JSON.parse(await readFile(join(migrationDir, file), 'utf8'));
+
+      snapshot.tables['public.posts'].indexes.posts_content_search_idx = {
+        name: 'posts_content_search_idx',
+        columns: [{ expression: oldDocument, isExpression: true, asc: true, nulls: 'last' }],
+        isUnique: false,
+        concurrently: false,
+        method: 'gin',
+        with: {},
+      };
+
+      await writeFile(join(migrationDir, file), JSON.stringify(snapshot));
+
+      const { frogbot } = await database.boot({
+        collections: [posts([title, body], both)],
+        push: false,
+      });
+
+      await expect(find(frogbot, 'frog')).rejects.toMatchObject({ code: 'search.not-ready' });
+
+      await migrate('stored', [title, body], both);
+
+      expect(await find(frogbot, 'frog')).toEqual(await rankFresh(database, 'frog'));
+
+      expect(await getSearchIndexes(database)).toEqual([
+        expect.stringMatching(/posts_content_search_idx .*\(frogbot_search_\w{12}\)$/),
+      ]);
     });
   });
 });

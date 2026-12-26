@@ -28,9 +28,6 @@ export function splitSearchSnapshot(
 
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
-const isSame = (a: StoredColumn, b: StoredColumn) =>
-  a.table === b.table && a.column === b.column && a.index === b.index;
-
 function touchesSource(statement: string, { sources, table }: DocumentColumn): boolean {
   return (
     / (DROP COLUMN|SET DATA TYPE)\b/.test(statement) &&
@@ -39,7 +36,16 @@ function touchesSource(statement: string, { sources, table }: DocumentColumn): b
   );
 }
 
-/** Wraps drizzle-kit's statements with the ones that drop stale document columns and add missing ones. */
+const findColumn = <Column extends StoredColumn>(
+  columns: Column[],
+  { column, table }: StoredColumn,
+): Column | undefined =>
+  columns.find((candidate) => candidate.table === table && candidate.column === column);
+
+/**
+ * Wraps drizzle-kit's statements with the ones that drop stale document columns and add missing ones. A current
+ * column stays when only its index differs, because adding a column rewrites the table.
+ */
 export function getDocumentStatements({
   next,
   previous,
@@ -51,26 +57,47 @@ export function getDocumentStatements({
   schemaName: string | undefined;
   statements: string[];
 }): { after: string[]; before: string[] } {
-  const name = (table: string) =>
-    schemaName ? `${quote(schemaName)}.${quote(table)}` : quote(table);
+  const qualify = (name: string) =>
+    schemaName ? `${quote(schemaName)}.${quote(name)}` : quote(name);
 
-  const kept = next.filter(
-    (document) =>
-      previous.some((stored) => isSame(stored, document)) &&
-      !statements.some((statement) => touchesSource(statement, document)),
-  );
+  const kept = previous.filter((stored) => {
+    const document = findColumn(next, stored);
 
-  const isKept = (stored: StoredColumn) => kept.some((document) => isSame(stored, document));
+    return document && !statements.some((statement) => touchesSource(statement, document));
+  });
 
-  return {
-    before: previous
-      .filter((stored) => !isKept(stored))
-      .map(({ column, table }) => `ALTER TABLE ${name(table)} DROP COLUMN ${quote(column)};`),
-    after: next
-      .filter((document) => !isKept(document))
-      .flatMap(({ column, expression, index, table }) => [
-        `ALTER TABLE ${name(table)} ADD COLUMN ${quote(column)} tsvector GENERATED ALWAYS AS (${expression}) STORED;`,
-        `CREATE INDEX ${quote(index)} ON ${name(table)} USING gin (${quote(column)});`,
-      ]),
-  };
+  const usedNames = new Set(kept.map(({ index }) => index));
+
+  const before = previous
+    .filter((stored) => !kept.includes(stored))
+    .map(({ column, table }) => `ALTER TABLE ${qualify(table)} DROP COLUMN ${quote(column)};`);
+
+  const renames: string[] = [];
+  const additions: string[] = [];
+
+  for (const document of next) {
+    const { column, expression, index, table } = document;
+    const stored = findColumn(kept, document);
+
+    if (stored?.index === index) continue;
+
+    if (stored?.index && !usedNames.has(index)) {
+      renames.push(`ALTER INDEX ${qualify(stored.index)} RENAME TO ${quote(index)};`);
+      continue;
+    }
+
+    if (stored?.index) before.push(`DROP INDEX ${qualify(stored.index)};`);
+
+    if (!stored) {
+      additions.push(
+        `ALTER TABLE ${qualify(table)} ADD COLUMN ${quote(column)} tsvector GENERATED ALWAYS AS (${expression}) STORED;`,
+      );
+    }
+
+    additions.push(
+      `CREATE INDEX ${quote(index)} ON ${qualify(table)} USING gin (${quote(column)});`,
+    );
+  }
+
+  return { after: [...renames, ...additions], before };
 }

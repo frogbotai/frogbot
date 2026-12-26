@@ -4,6 +4,7 @@ import type { DrizzleAdapter } from '@payloadcms/drizzle';
 import { sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 
+import { searchColumnPrefix } from '../../../database/searchColumn.js';
 import { buildTSVector } from './buildTSVector.js';
 
 /** A stored `tsvector` column with its GIN index, for lexical fields that share one table. */
@@ -39,5 +40,5 @@ export function getDocumentExpression({
 
 /** Names a column after what it holds, so a changed search config gets a new column instead of a stale one. */
 export function getDocumentColumnName(expression: string): string {
-  return `frogbot_search_${createHash('sha256').update(expression).digest('hex').slice(0, 12)}`;
+  return `${searchColumnPrefix}${createHash('sha256').update(expression).digest('hex').slice(0, 12)}`;
 }

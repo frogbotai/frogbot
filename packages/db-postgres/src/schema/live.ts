@@ -1,4 +1,4 @@
-import type { LiveForeignKey, LiveIndex } from 'frogbot/internal';
+import { type LiveForeignKey, type LiveIndex, searchColumnPrefix } from 'frogbot/internal';
 
 export type LiveColumn = {
   name: string;
@@ -17,6 +17,8 @@ export type LiveColumn = {
 export type LiveTable = {
   name: string;
   columns: LiveColumn[];
+  /** Generated text search columns, which `requireDrizzleKit()` adds and drops itself. */
+  searchColumns: Set<string>;
   foreignKeys: LiveForeignKey[];
   /** Plain btree indexes on columns; expression, partial and other indexes are left out. */
   indexes: LiveIndex[];
@@ -56,10 +58,7 @@ const columnNames = (keys: string, table: string) =>
 
 const strings = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
 
-/**
- * Reads every table of `schemaName` that push compares, without writing. It leaves out the text search columns,
- * which `requireDrizzleKit()` adds and drops itself.
- */
+/** Reads every table of `schemaName` that push compares, without writing. */
 export async function readLiveSchema(query: Query, schemaName: string): Promise<LiveSchema> {
   const schema: LiveSchema = new Map();
 
@@ -83,6 +82,7 @@ export async function readLiveSchema(query: Query, schemaName: string): Promise<
     schema.set(table, {
       name: table,
       columns: [],
+      searchColumns: new Set(),
       foreignKeys: [],
       indexes: [],
       names: new Set(),
@@ -137,18 +137,23 @@ export async function readLiveSchema(query: Query, schemaName: string): Promise<
   for (const row of await query(
     `SELECT c.relname AS table, a.attname AS name, format_type(a.atttypid, a.atttypmod) AS type,
        t.typname AS udt, t.typtype AS kind, a.attnotnull AS not_null,
-       pg_get_expr(d.adbin, d.adrelid) AS "default"
+       pg_get_expr(d.adbin, d.adrelid) AS "default",
+       a.attgenerated = 's' AND starts_with(a.attname::text, $2) AS search
      FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
      JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_type t ON t.oid = a.atttypid
      LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
      WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped
-       AND NOT (a.attgenerated = 's' AND a.attname LIKE 'frogbot\\_search\\_%')
      ORDER BY c.relname, a.attnum`,
-    [schemaName],
+    [schemaName, searchColumnPrefix],
   )) {
     const table = schema.get(String(row.table));
 
     if (!table) continue;
+
+    if (row.search === true) {
+      table.searchColumns.add(String(row.name));
+      continue;
+    }
 
     const column: LiveColumn = {
       name: String(row.name),

@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { customType, index as pgIndex, type PgTable } from 'drizzle-orm/pg-core';
 
 import type { PostgresAdapter } from '../../../database/guards.js';
+import { searchColumnPrefix } from '../../../database/searchColumn.js';
 import { getDocumentColumns } from './documentColumns.js';
 import {
   addSearchSnapshot,
@@ -25,23 +26,50 @@ const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
 
 const columnSymbols = [Symbol.for('drizzle:Columns'), Symbol.for('drizzle:ExtraConfigColumns')];
 
-async function readStoredColumns(
+type LiveIndex = { columns: string[]; isPlain: boolean; method: string; name: string };
+
+type LiveColumn = StoredColumn & { indexes: LiveIndex[] };
+
+async function readLiveColumns(
   drizzle: PostgresAdapter['drizzle'],
-  schemaName: string | undefined,
-): Promise<StoredColumn[]> {
-  const { rows } = await drizzle.execute<StoredColumn>(sql`
-    select c.relname as "table", a.attname as "column", i.relname as "index"
+  adapter: PostgresAdapter,
+): Promise<LiveColumn[]> {
+  const { rows } = await drizzle.execute<Omit<LiveColumn, 'index'>>(sql`
+    select c.relname as "table", a.attname as "column", coalesce((
+      select json_agg(json_build_object(
+        'name', i.relname,
+        'method', m.amname,
+        'isPlain', x.indpred is null and x.indisvalid,
+        'columns', array(
+          select k.attname from unnest(x.indkey::int2[]) with ordinality u(attnum, position)
+          join pg_attribute k on k.attrelid = c.oid and k.attnum = u.attnum
+          order by u.position
+        )
+      ) order by i.oid)
+      from pg_index x
+      join pg_class i on i.oid = x.indexrelid
+      join pg_am m on m.oid = i.relam
+      where x.indrelid = c.oid and x.indexprs is null and a.attnum = any(x.indkey)
+    ), '[]') as "indexes"
     from pg_attribute a
     join pg_class c on c.oid = a.attrelid
     join pg_namespace n on n.oid = c.relnamespace
-    left join pg_index x on x.indrelid = c.oid and a.attnum = any(x.indkey)
-    left join pg_class i on i.oid = x.indexrelid
-    where n.nspname = ${schemaName ?? 'public'} and c.relkind in ('r', 'p')
-      and a.attgenerated = 's' and a.attname like 'frogbot\\_search\\_%'
+    where n.nspname = ${adapter.schemaName ?? 'public'} and c.relkind in ('r', 'p')
+      and a.attgenerated = 's' and starts_with(a.attname::text, ${searchColumnPrefix})
     order by c.relname, a.attnum
   `);
 
-  return rows;
+  const expected = new Set(getDocumentColumns(adapter).map(({ index }) => index));
+
+  return rows.map((row) => {
+    const candidates = row.indexes.filter(
+      ({ columns, isPlain, method }) => isPlain && method === 'gin' && columns.length === 1,
+    );
+
+    const own = candidates.find(({ name }) => expected.has(name)) ?? candidates[0];
+
+    return { ...row, index: own?.name ?? null };
+  });
 }
 
 function cloneTable(table: PgTable): PgTable {
@@ -62,11 +90,11 @@ function withStoredColumns({
 }: {
   extendTable: ExtendTable;
   schema: Record<string, unknown>;
-  stored: StoredColumn[];
+  stored: LiveColumn[];
 }): Record<string, unknown> {
   const tables = new Map<string, PgTable>();
 
-  for (const { column, index, table } of stored) {
+  for (const { column, indexes, table } of stored) {
     if (!schema[table]) continue;
 
     const copy = tables.get(table) ?? cloneTable(schema[table] as PgTable);
@@ -77,7 +105,17 @@ function withStoredColumns({
       table: copy,
       columns: { [column]: tsvector(column).generatedAlwaysAs(sql`null`) },
       extraConfig: (columns) =>
-        index ? { [index]: pgIndex(index).using('gin', columns[column]) } : {},
+        Object.fromEntries(
+          indexes.flatMap(({ columns: names, method, name }) => {
+            const [first, ...rest] = names.flatMap(
+              (key) => Object.values(columns).find((candidate) => candidate.name === key) ?? [],
+            );
+
+            return rest.length === names.length - 1
+              ? [[name, pgIndex(name).using(method, first, ...rest)]]
+              : [];
+          }),
+        ),
     });
   }
 
@@ -101,8 +139,14 @@ export function installDocumentColumns(adapter: PostgresAdapter): void {
 
     return {
       ...kit,
-      generateDrizzleJson: async (schema) =>
-        addSearchSnapshot(await kit.generateDrizzleJson(schema), getDocumentColumns(adapter)),
+      generateDrizzleJson: (schema) => {
+        const snapshot = kit.generateDrizzleJson(schema);
+        const search = getDocumentColumns(adapter);
+
+        return snapshot instanceof Promise
+          ? snapshot.then((resolved) => addSearchSnapshot(resolved, search))
+          : addSearchSnapshot(snapshot, search);
+      },
       generateMigration: async (previous, next) => {
         const [previousSnapshot, previousSearch] = splitSearchSnapshot(previous);
         const [nextSnapshot, nextSearch] = splitSearchSnapshot(next);
@@ -119,7 +163,7 @@ export function installDocumentColumns(adapter: PostgresAdapter): void {
       },
       pushSchema: async (schema, drizzle, ...args) => {
         const database = drizzle as PostgresAdapter['drizzle'];
-        const stored = await readStoredColumns(database, schemaName);
+        const stored = await readLiveColumns(database, adapter);
 
         const push = (await kit.pushSchema(
           withStoredColumns({ extendTable, schema, stored }),

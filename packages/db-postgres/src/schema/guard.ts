@@ -92,10 +92,11 @@ export function findLosses(statements: string[], live: LiveSchema): Loss[] {
     const column = dropColumn.exec(statement);
 
     if (column) {
+      const table = tableOf(column);
       const name = unquote(column[3]);
 
-      if (!name.startsWith('frogbot_search_')) {
-        losses.push({ kind: 'column', table: tableOf(column), column: name });
+      if (!live.get(table)?.searchColumns.has(name)) {
+        losses.push({ kind: 'column', table, column: name });
       }
 
       continue;

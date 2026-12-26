@@ -83,6 +83,19 @@ describe('Postgres text search documents', () => {
     expect(await countParses('mixed', { locale: 'es' })).toBe(2);
   });
 
+  it('returns the schema snapshot synchronously, as drizzle-kit does', async () => {
+    const { db } = getFrogBotPayload(frogbot) as unknown as {
+      db: { requireDrizzleKit: () => Promise<{ generateDrizzleJson: (s: Schema) => unknown }> };
+    };
+
+    const { generateDrizzleJson } = await db.requireDrizzleKit();
+
+    expect(generateDrizzleJson(schema)).toMatchObject({
+      version: expect.any(String),
+      frogbot: { search: expect.any(Array) },
+    });
+  });
+
   it('keeps stored documents out of the tables that reads and generated types use', () => {
     const columns = Object.values(schema).flatMap((table) =>
       Object.keys(table[Symbol.for('drizzle:Columns')] ?? {}),

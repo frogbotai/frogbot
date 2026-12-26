@@ -50,9 +50,33 @@ describe('getDocumentStatements', () => {
     expect(plan({ statements: [statement] })).toEqual({ after: add, before: drop });
   });
 
-  it('rebuilds a column whose index is gone or renamed', () => {
-    expect(plan({ previous: [{ ...docs, index: null }] })).toEqual({ after: add, before: drop });
-    expect(plan({ previous: [{ ...docs, index: 'old' }] })).toEqual({ after: add, before: drop });
+  it('keeps a column whose index is gone or renamed', () => {
+    expect(plan({ previous: [{ ...docs, index: null }] })).toEqual({ after: [add[1]], before: [] });
+
+    expect(plan({ previous: [{ ...docs, index: 'old' }] })).toEqual({
+      after: ['ALTER INDEX "old" RENAME TO "docs_content_search_idx";'],
+      before: [],
+    });
+  });
+
+  it('rebuilds the indexes when two columns swap index names', () => {
+    const other = { ...docs, column: 'frogbot_search_b', index: 'docs_other_search_idx' };
+
+    expect(
+      plan({
+        next: [docs, other],
+        previous: [
+          { ...docs, index: other.index },
+          { ...other, index: docs.index },
+        ],
+      }),
+    ).toEqual({
+      after: [
+        add[1],
+        'CREATE INDEX "docs_other_search_idx" ON "docs" USING gin ("frogbot_search_b");',
+      ],
+      before: ['DROP INDEX "docs_other_search_idx";', 'DROP INDEX "docs_content_search_idx";'],
+    });
   });
 
   it('names the schema when the adapter has one', () => {
