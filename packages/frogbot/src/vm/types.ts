@@ -240,13 +240,14 @@ export type VMAdapter = {
    */
   inspect: (args: VMRef) => Promise<{ state: VMState; reason?: string }>;
   /**
-   * Boots the machine. `branchable` keeps it ready for `branch`. `network` replaces what the machine may reach; an
+   * Boots the machine, or resumes a paused one. `branchable` keeps it ready for `branch`. `network` replaces what the machine may reach; an
    * adapter that can't change it throws `vm.unsupported`, or `vm.running` when the machine must be stopped first.
    * Throw `vm.busy` when the host is still stopping or starting the machine, so the caller knows to try again.
    */
   start: (
     args: VMRef & { branchable?: boolean; credentials: VMCredentials; network?: VMNetwork },
   ) => Promise<void>;
+  /** Stops the machine, also when it is paused. */
   stop: (args: VMRef) => Promise<void>;
   /** Succeeds when the binding is `null` or the machine is already gone. */
   destroy: (args: {

@@ -139,6 +139,10 @@ export async function startFakeSmolvm(
     };
   }
 
+  function refusePaused(machine: Machine, reason: string): void {
+    if (machine.state === 'paused') throw new HttpError(409, 'CONFLICT', reason);
+  }
+
   function bootOrRefuse(machine: Machine, body: Record<string, unknown>): void {
     if (machine.state === 'running') return;
     if (body.autoStart === false) {
@@ -235,11 +239,13 @@ export async function startFakeSmolvm(
 
         return sendJSON(res, 200, {});
       case 'POST start':
+        refusePaused(machine, 'machine has saved execution; use resume');
         machine.branchable = Boolean((await json()).branchable);
         machine.state = 'running';
 
         return sendJSON(res, 200, info(machine));
       case 'POST stop':
+        refusePaused(machine, 'machine has saved execution; use resume or delete');
         stopSessions(machine);
         machine.state = 'stopped';
 
