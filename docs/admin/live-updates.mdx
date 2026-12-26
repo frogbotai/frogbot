@@ -70,7 +70,7 @@ export function OverdueCount() {
 
 A dropped stream reconnects after 1 second, doubling up to 2 minutes. A tab hidden for 60 seconds closes its stream so it holds no connection, and reopens it when shown again. Either way `onChange` then gets `resync: true`, because changes sent while it was away are gone.
 
-The admin's board, calendar, timeline and gallery views use it already: a record changed elsewhere moves or updates in place within about a second, without losing scroll or loaded cards, and nothing changes under a drag. The list view renders again from the server, at most once a second, and waits while a cell or inline add holds text.
+The admin's board, calendar, timeline and gallery views use it already: a record changed elsewhere moves or updates in place within about a second, without losing scroll or loaded cards, and nothing changes under a drag. The list view renders again from the server when a record on its page is saved or deleted, even when the save changes no column it shows. For any other change it asks the server for the rows on its page and renders again only when a shown value, their order or the count differs. Either way it takes about two seconds, and it renders at most once a second. Open lists ask at slightly different moments, so one edit doesn't make every viewer ask at once. A grouped list, an empty list, the trash, or a list with its own content above or below the table renders again for every change. All of them wait while a cell or inline add holds text.
 
 ## What a subscriber receives
 

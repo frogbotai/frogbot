@@ -355,12 +355,13 @@ test('a change heard during the refresh after a cell save refreshes the list onc
   await page.route(
     (url) => url.pathname === '/collections/deals',
     async (route) => {
-      if (route.request().headers().rsc === '1') {
-        refreshes.push(route.request().url());
-        await held;
-      }
+      if (route.request().headers().rsc !== '1') return route.fallback();
 
-      await route.fallback();
+      const response = await route.fetch();
+
+      refreshes.push(route.request().url());
+      await held;
+      await route.fulfill({ response });
     },
   );
 

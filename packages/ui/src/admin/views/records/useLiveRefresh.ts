@@ -24,9 +24,29 @@ const page: {
   hosts: Set<Host>;
   last: number;
   running?: Run;
+  settled: Set<() => void>;
   timer?: ReturnType<typeof setTimeout>;
   waiting: Run[];
-} = { after: new Set(), held: false, holds: 0, hosts: new Set(), last: 0, waiting: [] };
+} = {
+  after: new Set(),
+  held: false,
+  holds: 0,
+  hosts: new Set(),
+  last: 0,
+  settled: new Set(),
+  waiting: [],
+};
+
+function settle(): void {
+  const { cancel, held, running, settled, timer, waiting } = page;
+
+  if (running || waiting.length || timer !== undefined || cancel || held) return;
+
+  const ready = [...settled];
+
+  settled.clear();
+  ready.forEach((resolve) => resolve());
+}
 
 function clearLive(): void {
   clearTimeout(page.timer);
@@ -81,6 +101,8 @@ function proceed(run: Run): void {
 
   if (next) start(next);
   else release();
+
+  settle();
 }
 
 function leave(host: Host): void {
@@ -95,6 +117,7 @@ function leave(host: Host): void {
   page.waiting.splice(0).forEach(({ done }) => done.forEach((resolve) => resolve()));
   page.last = 0;
   clearLive();
+  settle();
 }
 
 function release(): void {
@@ -224,6 +247,17 @@ export function afterRefresh(change: Change): () => void {
   }
 
   return () => undefined;
+}
+
+/**
+ * Resolves once no refresh of the page is waiting or running, so what's on screen can be compared
+ * with a change heard before the call.
+ */
+export function refreshSettled(): Promise<void> {
+  return new Promise((resolve) => {
+    page.settled.add(resolve);
+    settle();
+  });
 }
 
 /**
