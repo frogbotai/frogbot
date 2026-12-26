@@ -65,6 +65,22 @@ describe('a smolvm machine whose last process is still shutting down', () => {
       ...owned,
       error: 'admit VM startup: an executing startup was not included in the environment review',
     },
+    {
+      status: 409,
+      code: 'CONFLICT',
+      error: "machine 'm' changed state while unreachable recovery was in progress; retry start",
+    },
+    {
+      status: 409,
+      code: 'CONFLICT',
+      error: 'machine process changed during this operation; retry with current state',
+    },
+    {
+      status: 409,
+      code: 'CONFLICT',
+      error: 'the previous run of this machine was stopped, but process 7 is still present',
+    },
+    { ...owned, error: 'another process is already starting or running this VM' },
   ])('starts it once the process is gone: $status $error', async (refusal) => {
     const { adapter, asked, ref } = await serve((line, times) =>
       line === 'POST /start' && times < 3 ? refusal : undefined,
@@ -103,6 +119,26 @@ describe('a smolvm machine whose last process is still shutting down', () => {
     expect(error).toHaveProperty('cause.message', expect.stringContaining('another launch'));
     expect(asked.filter((line) => line === 'POST /start')).toHaveLength(2);
   });
+
+  it.each(['start', 'resume', 'stop', 'pause'] as const)(
+    'stops waiting to %s it when the caller aborts',
+    async (action) => {
+      const controller = new AbortController();
+
+      const { adapter, asked, ref } = await serve((line, times) => {
+        if (line !== `POST /${action}`) return undefined;
+        if (times === 2) setImmediate(() => controller.abort());
+
+        return owned;
+      });
+
+      await expect(
+        adapter[action]!({ ...ref, credentials: {}, signal: controller.signal }),
+      ).rejects.toMatchObject({ name: 'AbortError' });
+
+      expect(asked.filter((line) => line === `POST /${action}`)).toHaveLength(2);
+    },
+  );
 
   it("doesn't retry any other failure", async () => {
     const { adapter, asked, ref } = await serve((line) =>
