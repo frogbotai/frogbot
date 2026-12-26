@@ -2086,6 +2086,15 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/plugins/plugin-environments:
+    devDependencies:
+      frogbot:
+        specifier: workspace:*
+        version: link:../../frogbot
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/plugins/plugin-forms:
     dependencies:
       '@frogbotai/live-preview-react':
@@ -3477,6 +3486,9 @@ importers:
       '@frogbotai/plugin-drive':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-drive
+      '@frogbotai/plugin-environments':
+        specifier: workspace:*
+        version: link:../packages/plugins/plugin-environments
       '@frogbotai/plugin-forms':
         specifier: workspace:*
         version: link:../packages/plugins/plugin-forms

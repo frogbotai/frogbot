@@ -58,6 +58,7 @@
     "plugin-deep-research",
     "plugin-drive",
     "plugin-dojo",
+    "plugin-environments",
     "plugin-ai-evals",
     "plugin-forms",
     "plugin-import-export",

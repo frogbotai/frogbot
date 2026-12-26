@@ -1,5 +1,5 @@
 export type { VMErrorCode } from '../errors/catalog.js';
-export { requireCredentialPorts, requireEnforceable } from '../vm/machine.js';
+export { machineOf, requireCredentialPorts, requireEnforceable, specOf } from '../vm/machine.js';
 export type {
   FrogBotVM,
   VM,

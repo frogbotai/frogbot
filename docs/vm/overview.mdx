@@ -95,6 +95,7 @@ Adapters and `frogbot.vm` throw a `FrogBotError` with one of these codes.
 | `vm.unreachable` | `503` | The VM server didn't answer. The VM and its files may be fine, so try again. |
 | `vm.provisioning` | `409` | A read reached a VM whose machine isn't made yet. A write makes it. |
 | `vm.busy` | `409` | The machine is still stopping or starting. Its files are fine, so try again in a few seconds. |
+| `vm.start-failed` | `409` | The machine exists, but its environment couldn't start. Its files are still there: fix what `detail` names and start it again. |
 | `vm.failed` | `409` | The VM's machine couldn't be made or branched. Delete it and create a new one. |
 | `vm.unconfigured` | `500` | `vm` isn't set in your config. |
 | `vm.malformed` | `500` | A stored VM, or an adapter's answer, is missing what FrogBot needs. |

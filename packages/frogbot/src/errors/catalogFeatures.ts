@@ -170,6 +170,12 @@ export const vmErrors = {
     hint: 'Delete it and create a new one. Its `stateReason` says what failed.',
     docs: '/vm/overview#errors',
   },
+  'vm.start-failed': {
+    status: 409,
+    title: "The VM couldn't start.",
+    hint: "Fix what `detail` names, then start the VM again. Its files are still on it, so don't delete it.",
+    docs: '/vm/overview#errors',
+  },
   'vm.busy': {
     status: 409,
     title: 'The VM is still stopping or starting.',
