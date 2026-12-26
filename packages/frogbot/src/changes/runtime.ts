@@ -38,7 +38,7 @@ type ChangesState = ChangesRuntime & {
 };
 
 const CHANNEL = 'frogbot:changes';
-const SIGN_INS_PER_TURN = 10;
+const GROUPS_PER_TURN = 10;
 
 const runtimes = new WeakMap<Payload, ChangesState>();
 const wrapped = new WeakSet<object>();
@@ -172,7 +172,7 @@ async function dispatch({
   };
 
   for (const group of byCredential.values()) {
-    if (sending.length && sending.length % SIGN_INS_PER_TURN === 0) await nextTurn();
+    if (sending.length && sending.length % GROUPS_PER_TURN === 0) await nextTurn();
 
     sending.push(sendTo(group));
   }
@@ -264,7 +264,10 @@ function createChangesRuntime({ payload }: { payload: Payload }): ChangesState {
         return publish([change]);
       }
 
-      pending.set(transactionID, [...(pending.get(transactionID) ?? []), change]);
+      const changes = pending.get(transactionID);
+
+      if (changes) changes.push(change);
+      else pending.set(transactionID, [change]);
     },
     end({ commit, transactionID }) {
       const changes = pending.get(transactionID);
