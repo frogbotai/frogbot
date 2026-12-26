@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 
 import { frogbotError } from '../errors/catalog.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import { runKVLock } from '../kv/lock.js';
 import type { KV, KVLockCallback } from '../kv/types.js';
 import { type SessionSlots, takeSessionSlot } from './sessionSlots.js';
