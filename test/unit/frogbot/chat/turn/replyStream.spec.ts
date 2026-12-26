@@ -4,7 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createReplyStream } from '../../../../../packages/frogbot/src/chat/turn/replyStream.js';
 
-type Script = { chunks: UIMessageChunk[]; error?: Error };
+type Script = {
+  chunks: UIMessageChunk[];
+  error?: Error;
+  written?: UIMessageChunk[];
+  original?: UIMessage[];
+};
 
 type CreateStream = (
   options: Parameters<typeof createReplyStream>[0],
@@ -131,16 +136,73 @@ const scripts: Record<string, Script> = {
       { type: 'abort' },
     ],
   },
+  'a call id cut off in one step and again in the next': {
+    chunks: [
+      ...begin,
+      started('a'),
+      ...deltas('a', '{"title":"One'),
+      { type: 'finish-step' },
+      { type: 'start-step' },
+      started('a'),
+      ...deltas('a', '{"title":"Two'),
+      { type: 'abort' },
+    ],
+  },
+  'a resumed reply that holds an unfinished call with the same id': {
+    original: [
+      ...originalMessages,
+      {
+        id: 'reply-0',
+        role: 'assistant',
+        parts: [
+          { type: 'step-start' },
+          {
+            type: 'tool-write_page',
+            toolCallId: 'a',
+            state: 'input-streaming',
+            input: { title: 'Old' },
+            rawInput: '{"title":"Old',
+          },
+        ],
+      },
+    ],
+    chunks: [...begin, started('a'), ...deltas('a', '{"title":"New'), { type: 'abort' }],
+  },
+  'a delta for a call that never started': {
+    chunks: [...begin, ...deltas('a', '{"x'), { type: 'abort' }],
+  },
+  'a delta after its step was reset': {
+    chunks: [
+      ...begin,
+      started('a'),
+      ...deltas('a', '{"title":"On'),
+      { type: 'reset-step' },
+      ...deltas('a', 'e"}'),
+      { type: 'abort' },
+    ],
+  },
+  'deltas written after merged ones': {
+    chunks: [...begin, started('a'), ...deltas('a', '{"title":"Pl')],
+    written: [...deltas('a', 'an","x":1'), { type: 'abort' }],
+  },
+  "a plugin's own data part": {
+    chunks: [...begin, { type: 'data-held-input', data: { note: 'mine' } }, ...end],
+  },
 };
 
-async function run(create: CreateStream, { chunks, error }: Script) {
+async function run(
+  create: CreateStream,
+  { chunks, error, written = [], original = originalMessages }: Script,
+) {
   const saved: Array<{ on: string; message: UIMessage }> = [];
 
+  const merged = Promise.withResolvers<void>();
+
   const reply = create({
-    originalMessages,
+    originalMessages: structuredClone(original),
     generateId: () => 'reply-1',
     onError: () => 'Something went wrong.',
-    execute: ({ writer }) => {
+    execute: async ({ writer }) => {
       const pending = [...chunks];
 
       writer.merge(
@@ -154,6 +216,11 @@ async function run(create: CreateStream, { chunks, error }: Script) {
           },
         }),
       );
+
+      if (written.length === 0) return;
+
+      await merged.promise;
+      written.forEach((chunk) => writer.write(chunk));
     },
     onStepEnd: ({ responseMessage }) => {
       saved.push({ on: 'step', message: structuredClone(responseMessage) });
@@ -168,10 +235,18 @@ async function run(create: CreateStream, { chunks, error }: Script) {
   });
 
   const sent: UIMessageChunk[] = [];
+  let failure: string | undefined;
 
-  for await (const chunk of reply) sent.push(chunk);
+  try {
+    for await (const chunk of reply) {
+      sent.push(chunk);
+      if (sent.length === chunks.length) merged.resolve();
+    }
+  } catch (thrown) {
+    failure = String(thrown);
+  }
 
-  return { saved, sent };
+  return { failure, saved, sent };
 }
 
 afterEach(() => {
