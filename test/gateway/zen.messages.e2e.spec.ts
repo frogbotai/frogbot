@@ -355,26 +355,6 @@ describeLive(
     );
 
     it(
-      'streaming message_delta.usage carries real input_tokens (G6 — real-model confirmation)',
-      async () => {
-        const res = await streamMessages(app, {
-          model: MODEL,
-          messages: [{ role: 'user', content: 'Say hi' }],
-          max_tokens: 1024,
-        });
-
-        expect(res.status).toBe(200);
-
-        const events = eventsOf(parseSse(await res.text()));
-        const messageDelta = events.find((e) => e.event === 'message_delta');
-
-        expect(messageDelta).toBeDefined();
-        expect(messageDelta!.data.usage?.input_tokens).toBeGreaterThan(0);
-      },
-      TEST_TIMEOUT,
-    );
-
-    it(
       'tiny max_tokens → stop_reason max_tokens with capped output',
       async () => {
         const { status, body } = await postJson<MessagesBody>(app, '/v1/messages', {

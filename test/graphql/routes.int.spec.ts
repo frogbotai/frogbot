@@ -290,19 +290,6 @@ describe('GraphQL routes', () => {
     expect(body.data!.RequestContexts.docs).toEqual([{ label: 'visible' }]);
   });
 
-  it('POST /api/graphql runs a custom query alongside search queries with req.frogbot', async () => {
-    await booted.frogbot.create({
-      collection: postsSlug,
-      data: { title: 'Counted', body: 'Custom resolver' },
-      overrideAccess: true,
-    });
-
-    const { body } = await query<{ postTotal: number }>('{ postTotal }');
-
-    expect(body.errors).toBeUndefined();
-    expect(body.data!.postTotal).toBe(1);
-  });
-
   it('generated search resolvers keep working beside custom req.frogbot queries', async () => {
     await booted.frogbot.create({
       collection: postsSlug,

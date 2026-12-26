@@ -2,8 +2,6 @@ import { createHmac } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { stripeActionDefinitions } from '../../../packages/pieces/piece-stripe/src/actions/index.js';
 import { createStripe } from '../../../packages/pieces/piece-stripe/src/index.js';
 import { stripeTriggerDefinitions } from '../../../packages/pieces/piece-stripe/src/triggers.js';

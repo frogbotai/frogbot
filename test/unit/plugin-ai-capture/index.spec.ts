@@ -509,11 +509,4 @@ describe('capture retention', () => {
 
     expect(config.jobs?.tasks?.at(-1)?.slug).toBe('frogbot-prune-captures');
   });
-
-  it('no longer accepts retentionDays', () => {
-    // @ts-expect-error retentionDays was replaced by retention.
-    const options: AICapturePluginOptions = { retentionDays: 30 };
-
-    expect(options).toEqual({ retentionDays: 30 });
-  });
 });

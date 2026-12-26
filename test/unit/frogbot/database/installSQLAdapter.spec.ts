@@ -10,8 +10,6 @@ import { postgresAdapter } from '../../../../packages/db-postgres/src/index.js';
 import { sqliteAdapter } from '../../../../packages/db-sqlite/src/index.js';
 import { vercelPostgresAdapter } from '../../../../packages/db-vercel-postgres/src/index.js';
 
-vi.mock('frogbot/internal', () => import('../../../../packages/frogbot/src/exports/internal.js'));
-
 describe.each([
   ['db-postgres', () => postgresAdapter({ pool: {} })],
   ['db-vercel-postgres', () => vercelPostgresAdapter({ pool: {} })],

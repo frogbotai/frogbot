@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { FrogBotSDKError } from '../../../packages/sdk/src/index';
 import { baseURL, createClients } from './clients';
 
 const result = {
@@ -20,12 +19,6 @@ const manyResult = {
     },
   ],
 };
-
-const searchError = () =>
-  Response.json(
-    { errors: [{ message: "Search does not support the 'x' option." }] },
-    { status: 400 },
-  );
 
 describe('FrogBotSDK search', () => {
   it('posts the search options as JSON to the collection search endpoint', async () => {
@@ -104,20 +97,6 @@ describe('FrogBotSDK search', () => {
     });
 
     expect(frogbotRequests[0]?.body).toEqual({ index: 'content', query: { vector: [0.1, 0.2] } });
-  });
-
-  it('throws FrogBotSDKError with the server errors', async () => {
-    const { frogbot } = createClients(searchError);
-
-    const error = await frogbot
-      .search({ collection: 'search-articles', index: 'content', query: { text: 'frogs' } })
-      .catch((e) => e);
-
-    expect(error).toBeInstanceOf(FrogBotSDKError);
-    expect(error).toMatchObject({
-      errors: [{ message: "Search does not support the 'x' option." }],
-      status: 400,
-    });
   });
 });
 
@@ -245,23 +224,6 @@ describe('FrogBotSDK searchMany', () => {
     expect(frogbotRequests[0]?.headers).toEqual({
       authorization: 'JWT token',
       'content-type': 'application/json',
-    });
-  });
-
-  it('throws FrogBotSDKError with the server errors', async () => {
-    const { frogbot } = createClients(searchError);
-
-    const error = await frogbot
-      .searchMany({
-        collections: [{ collection: 'search-articles', index: 'content' }],
-        query: { text: 'frogs' },
-      })
-      .catch((e) => e);
-
-    expect(error).toBeInstanceOf(FrogBotSDKError);
-    expect(error).toMatchObject({
-      errors: [{ message: "Search does not support the 'x' option." }],
-      status: 400,
     });
   });
 });

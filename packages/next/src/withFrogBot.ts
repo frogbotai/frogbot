@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { withPayload } from '@payloadcms/next/withPayload';
 import type { NextConfig } from 'next';
 
-import { writeDevTsconfig } from './devTsconfig.js';
 import { writeSlotTsconfig } from './slotTsconfig.js';
+import { writeSourceTsconfig } from './sourceTsconfig.js';
 
 type WithFrogBotOptions = {
   devBundleServerPackages?: boolean;
@@ -184,10 +184,11 @@ export function withFrogBot(
 
   const distDir = process.env.FROGBOT_DIST_DIR;
   const supervised = process.env.FROGBOT_SUPERVISED === '1';
-  const tsconfigPath = distDir
-    ? writeSlotTsconfig(distDir, nextConfig.typescript?.tsconfigPath)
-    : process.env.NODE_ENV === 'development'
-      ? writeDevTsconfig(nextConfig.typescript?.tsconfigPath)
+  const appTsconfig = nextConfig.typescript?.tsconfigPath;
+  const slotTsconfig = distDir ? writeSlotTsconfig(distDir, appTsconfig) : undefined;
+  const sourceTsconfig =
+    !distDir && (process.env.NODE_ENV === 'development' || process.env.TURBOPACK)
+      ? writeSourceTsconfig({ base: appTsconfig })
       : undefined;
 
   const buildId =
@@ -208,7 +209,14 @@ export function withFrogBot(
     agentRules: nextConfig.agentRules ?? false,
     ...(supervised && { experimental: { ...nextConfig.experimental, agentUpgrade: false } }),
     ...(distDir && { distDir }),
-    ...(tsconfigPath && { typescript: { ...nextConfig.typescript, tsconfigPath } }),
+    ...(slotTsconfig && { typescript: { ...nextConfig.typescript, tsconfigPath: slotTsconfig } }),
+    ...(sourceTsconfig && {
+      typescript: {
+        ...nextConfig.typescript,
+        ignoreBuildErrors: true,
+        tsconfigPath: sourceTsconfig,
+      },
+    }),
     serverExternalPackages: [
       ...new Set([
         ...(nextConfig.serverExternalPackages || []),

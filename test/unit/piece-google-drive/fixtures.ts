@@ -1,13 +1,6 @@
 import type { FrogBotRequest } from 'frogbot';
 import { vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  '@frogbotai/piece-google',
-  () => import('../../../packages/pieces/piece-google/src/index.js'),
-);
-
 import { createGoogleDrive } from '../../../packages/pieces/piece-google-drive/src/index.js';
 
 export const auth = { accessToken: 'drive-access', refreshToken: 'must-not-refresh' };

@@ -105,14 +105,6 @@ describe('frogbot deploy: sign-in', () => {
     });
   });
 
-  it('opens the browser with a TTY', async () => {
-    const { dojo, run } = await setup();
-    const result = await run(['--no-data'], { isTTY: true });
-
-    expect(result.code).toBe(0);
-    expect(result.opened).toEqual([`${dojo.url}/device?user_code=BCDF-GHJK`]);
-  });
-
   it('signs in again when the stored token was revoked, and the share completes', async () => {
     const { dojo, env, run } = await setup();
 

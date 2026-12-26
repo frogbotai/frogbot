@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { getMeeting } from '../../../packages/pieces/piece-zoom/src/actions/meetings.js';
 import { createZoom, zoomScopes } from '../../../packages/pieces/piece-zoom/src/index.js';
