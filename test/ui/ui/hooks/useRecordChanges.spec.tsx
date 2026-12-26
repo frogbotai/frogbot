@@ -208,20 +208,79 @@ describe('useRecordChanges', () => {
     unmount();
   });
 
-  it('closes after 60 s when the tab was already hidden when it subscribed', () => {
+  it('opens no stream in a tab that starts hidden, then connects and resyncs when shown', () => {
     visibility = 'hidden';
 
+    const events: RecordChangesEvent[] = [];
     const { unmount } = renderHook(() =>
-      useRecordChanges({ collections: ['tasks'], onChange: () => undefined }),
+      useRecordChanges({ collections: ['tasks'], onChange: (event) => events.push(event) }),
     );
 
-    expect(open()).toHaveLength(1);
-
     act(() => {
-      vi.advanceTimersByTime(HIDDEN_CLOSE);
+      vi.advanceTimersByTime(HIDDEN_CLOSE * 2);
     });
 
+    expect(FakeEventSource.all).toHaveLength(0);
+
+    act(() => setVisibility('visible'));
+
+    expect(open()).toHaveLength(1);
+    expect(events).toEqual([]);
+
+    act(() => open()[0]?.emit('open'));
+
+    expect(events).toEqual([{ changes: [], resync: true }]);
+
+    act(() => open()[0]?.emit('changes', JSON.stringify([change('tasks', 1)])));
+
+    expect(events.at(-1)).toEqual({ changes: [change('tasks', 1)], resync: false });
+
+    unmount();
+
     expect(open()).toHaveLength(0);
+  });
+
+  it('resyncs once when a tab that started hidden is hidden again mid-connect', () => {
+    visibility = 'hidden';
+
+    const events: RecordChangesEvent[] = [];
+    const { unmount } = renderHook(() =>
+      useRecordChanges({ collections: ['tasks'], onChange: (event) => events.push(event) }),
+    );
+
+    act(() => setVisibility('visible'));
+    act(() => setVisibility('hidden'));
+    act(() => setVisibility('visible'));
+
+    expect(FakeEventSource.all).toHaveLength(1);
+
+    act(() => open()[0]?.emit('open'));
+
+    expect(events).toEqual([{ changes: [], resync: true }]);
+
+    unmount();
+  });
+
+  it('keeps the resync owed when the server is down as a hidden tab is first shown', () => {
+    visibility = 'hidden';
+
+    const events: RecordChangesEvent[] = [];
+    const { unmount } = renderHook(() =>
+      useRecordChanges({ collections: ['tasks'], onChange: (event) => events.push(event) }),
+    );
+
+    act(() => setVisibility('visible'));
+    act(() => open()[0]?.emit('error'));
+
+    expect(open()).toHaveLength(0);
+
+    act(() => {
+      vi.advanceTimersByTime(RECONNECT_FIRST);
+    });
+
+    act(() => open()[0]?.emit('open'));
+
+    expect(events).toEqual([{ changes: [], resync: true }]);
 
     unmount();
   });
