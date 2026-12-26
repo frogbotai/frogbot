@@ -169,7 +169,7 @@ describe('ConfirmDelete', () => {
 
     expect([...alert.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
       'Fix the build: Its VM has 2 uncommitted files. They will be deleted too.',
-      "Asleep: We couldn't check its VM for uncommitted files or unpushed commits. Any it has will be deleted too. To check first, open the chat and ask its agent what isn't pushed.",
+      "Asleep: We couldn't check its VM for uncommitted files or unpushed commits. Any it has will be deleted too. To check first, restore the chat if it's in the trash, then ask its agent what isn't pushed.",
     ]);
   });
 

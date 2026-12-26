@@ -76,6 +76,18 @@ describe('a failed tool call', () => {
     expect(screen.getByText(replaced.title)).toBeTruthy();
   });
 
+  it('says files are gone under a card the app draws itself', () => {
+    render(
+      <ToolPart
+        part={failed('bash', { command: 'pwd' }, textOf(replaced))}
+        renderers={[{ kind: 'bash', render: () => <p>My own card</p> }]}
+      />,
+    );
+
+    expect(screen.getByText('My own card')).toBeTruthy();
+    expect(screen.getByText(replaced.title)).toBeTruthy();
+  });
+
   it('says files are gone once when its card is open', () => {
     const { container } = render(
       <ToolPart part={failed('read', { path: 'a.ts' }, textOf(replaced))} renderers={[]} />,

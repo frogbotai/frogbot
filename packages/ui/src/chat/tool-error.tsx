@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 import { Alert, AlertDescription } from '../components/alert.js';
 import { isRecord } from '../lib/isRecord.js';
 import type { ToolPartValue } from './tool-registry.js';
@@ -39,14 +37,14 @@ export function toolErrorLine(errorText: string): string {
   return errorText.replace(/^internal: /, '');
 }
 
-/** The warning a failed call's card shows even while closed, when the chat's VM was replaced and its files are gone. */
-export function lostFilesNotice(part: ToolPartValue): ReactNode {
+/** The warning under a failed call, whichever card draws it, when the chat's VM was replaced and its files are gone. */
+export function LostFilesNotice({ part }: { part: ToolPartValue }) {
   const problem = part.state === 'output-error' ? problemOf(part.errorText) : undefined;
 
-  if (problem?.code !== REPLACED) return undefined;
+  if (problem?.code !== REPLACED) return null;
 
   return (
-    <Alert role="note" variant="warning">
+    <Alert className="fb-lost-files" role="note" variant="warning">
       <AlertDescription>{problem.title}</AlertDescription>
     </Alert>
   );

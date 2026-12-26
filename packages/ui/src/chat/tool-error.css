@@ -1,4 +1,10 @@
 @layer frogbot {
+  .fb-lost-files {
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    line-height: 1.25rem;
+  }
+
   .fb-tool-error {
     margin: 0;
     color: var(--color-text-danger);

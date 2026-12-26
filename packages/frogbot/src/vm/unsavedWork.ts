@@ -84,27 +84,9 @@ export async function unsavedWork(req: FrogBotRequest, vm: VM): Promise<UnsavedW
   return vm.state === 'running' ? checkRunning(req, vm.id) : findUnsaved(req, vm.id);
 }
 
-async function wake(req: FrogBotRequest, id: string): Promise<boolean> {
-  try {
-    await req.frogbot.vm.start({ req, id });
-
-    return true;
-  } catch (error) {
-    req.frogbot.logger.warn(
-      `[frogbot] Couldn't wake paused VM '${id}' to check it for unsaved work: ${error instanceof Error ? error.message : String(error)}`,
-    );
-
-    return false;
-  }
-}
-
-/**
- * Stops a running or paused VM, first noting what deleting it would lose, for `unsavedWork` to answer while it is off.
- * A paused one is resumed for that.
- */
+/** Stops a running or paused VM, first noting what deleting it would lose, for `unsavedWork` to answer while it is off. */
 export async function stopKeepingWork(req: FrogBotRequest, vm: VM): Promise<void> {
-  const awake = vm.state === 'running' || (await wake(req, vm.id));
-  const unsaved = awake ? await checkRunning(req, vm.id) : null;
+  const unsaved = vm.state === 'running' ? await checkRunning(req, vm.id) : null;
 
   await req.frogbot.vm.stop({ req, id: vm.id });
   await updateRecord(req, vm.id, { unsaved });

@@ -21,7 +21,7 @@ export function describeVMWork(entry: ChatVMWork): string {
   const name = nameOf(entry);
 
   if (!work) {
-    return `We couldn't check ${name} for uncommitted files or unpushed commits. Any it has will be deleted too. To check first, open the chat and ask its agent what isn't pushed.`;
+    return `We couldn't check ${name} for uncommitted files or unpushed commits. Any it has will be deleted too. To check first, restore the chat if it's in the trash, then ask its agent what isn't pushed.`;
   }
 
   const lost = [
