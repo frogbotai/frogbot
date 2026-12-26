@@ -262,7 +262,10 @@ describe('environmentsPlugin', () => {
     const failure = await frogbot.vm.start({ id: created.id, user }).catch((error: Error) => error);
 
     expect(failure).toMatchObject({ code: 'vm.start-failed' });
-    expect((failure as Error).message).toContain('auth failed for ***');
+    expect((failure as Error).message).toMatch(
+      /^The environment's setup step exited with code \d+:\n[^]*auth failed for \*\*\*/,
+    );
+    expect(failure).toMatchObject({ data: { vmId: created.id } });
     expect((failure as Error).message).not.toContain(GITHUB);
     expect(ran[0]?.env.GITHUB_TOKEN).toBe(GITHUB);
 
