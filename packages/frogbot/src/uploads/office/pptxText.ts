@@ -7,19 +7,39 @@ const PARTS =
 
 const SLIDE = /^ppt\/slides\/slide(\d+)\.xml$/;
 
-const RELATIONSHIP = /<Relationship\b([^>]*)\/?>/g;
-
-const SLIDE_ID = /<p:sldId\b([^>]*)\/?>/g;
-
-const PARAGRAPH = /<a:p\b[^>]*>([\s\S]*?)<\/a:p>/g;
-
 const PIECE = /<a:t>([^<]*)<\/a:t>|<a:br\s*\/>/g;
 
-const SHAPE = /<p:sp\b[\s\S]*?<\/p:sp>/g;
+const WORD_CHARACTER = /\w/;
 
 const ENTITY = /&(?:(amp|lt|gt|quot|apos)|#(\d+)|#x([0-9a-f]+));/gi;
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+function* sections({
+  xml,
+  open,
+  close,
+}: {
+  xml: string;
+  open: string;
+  close: string;
+}): Generator<string> {
+  let index = 0;
+
+  for (let start = xml.indexOf(open); start !== -1; start = xml.indexOf(open, index)) {
+    index = start + open.length;
+
+    if (WORD_CHARACTER.test(xml.charAt(index))) continue;
+
+    const end = xml.indexOf(close, index);
+
+    if (end === -1) return;
+
+    yield xml.slice(index, end);
+
+    index = end + close.length;
+  }
+}
 
 function attribute(attributes: string, name: string): string | undefined {
   return new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attributes)?.[1];
@@ -57,7 +77,7 @@ function relationships(files: Record<string, Uint8Array>, path: string) {
 
   if (!rels) return found;
 
-  for (const [, attributes] of strFromU8(rels).matchAll(RELATIONSHIP)) {
+  for (const attributes of sections({ xml: strFromU8(rels), open: '<Relationship', close: '>' })) {
     const id = attribute(attributes, 'Id');
     const target = attribute(attributes, 'Target');
 
@@ -86,26 +106,39 @@ function slideOrder(files: Record<string, Uint8Array>): string[] {
     relationships(files, 'ppt/presentation.xml').map(({ id, target }) => [id, target]),
   );
 
-  const listed = Array.from(strFromU8(presentation).matchAll(SLIDE_ID), ([, attributes]) =>
-    targets.get(attribute(attributes, 'r:id') ?? ''),
-  ).filter((path): path is string => path !== undefined && found.includes(path));
+  const ids = sections({ xml: strFromU8(presentation), open: '<p:sldId', close: '>' });
+  const slides = new Set(found);
 
-  return listed.length > 0 ? listed : found;
+  const listed = new Set(
+    Array.from(ids, (attributes) => targets.get(attribute(attributes, 'r:id') ?? '')).filter(
+      (path): path is string => path !== undefined && slides.has(path),
+    ),
+  );
+
+  return listed.size > 0 ? [...listed] : found;
 }
 
 function paragraphs(xml: string): string[] {
-  return Array.from(xml.matchAll(PARAGRAPH), ([, body]) =>
-    Array.from(body.matchAll(PIECE), ([piece, text]) =>
+  return Array.from(sections({ xml, open: '<a:p', close: '</a:p>' }), (paragraph) => {
+    const body = paragraph.slice(paragraph.indexOf('>') + 1);
+
+    return Array.from(body.matchAll(PIECE), ([piece, text]) =>
       piece.startsWith('<a:br') ? '\n' : decode(text ?? ''),
-    ).join(''),
-  )
-    .map((text) => text.trim())
-    .filter((text) => text !== '');
+    )
+      .join('')
+      .trim();
+  }).filter((text) => text !== '');
+}
+
+function isBody(shape: string): boolean {
+  return Array.from(sections({ xml: shape, open: '<p:ph', close: '>' })).some((attributes) =>
+    attributes.includes('type="body"'),
+  );
 }
 
 function notes(xml: string): string[] {
-  return Array.from(xml.matchAll(SHAPE), ([shape]) => shape)
-    .filter((shape) => /<p:ph\b[^>]*type="body"/.test(shape))
+  return Array.from(sections({ xml, open: '<p:sp', close: '</p:sp>' }))
+    .filter(isBody)
     .flatMap(paragraphs);
 }
 
@@ -119,6 +152,8 @@ export function pptxText(archive: Uint8Array): string {
 
   if (order.length === 0) throw new OfficeFileError('invalid');
 
+  const unread = new Set(Object.keys(files));
+
   return order
     .map((path, index) => {
       const lines = paragraphs(strFromU8(files[path]));
@@ -126,7 +161,7 @@ export function pptxText(archive: Uint8Array): string {
         type.endsWith('/notesSlide'),
       )?.target;
 
-      const notesData = notesPath ? files[notesPath] : undefined;
+      const notesData = notesPath && unread.delete(notesPath) ? files[notesPath] : undefined;
       const spoken = notesData ? notes(strFromU8(notesData)) : [];
       const section = [`## Slide ${index + 1}`, ...lines];
 

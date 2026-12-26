@@ -1,17 +1,7 @@
-import { createRequire } from 'node:module';
-
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { docxText } from '../../../../../packages/frogbot/src/uploads/office/docxText.js';
 import { docxFile, reportDocx, reportText, xlsxFile } from '../../../../__helpers/shared/office.js';
-
-type MammothZip = {
-  read: (name: string, encoding?: string) => Promise<unknown>;
-};
-
-const mammothZip = createRequire(new URL('../../../../../packages/frogbot/', import.meta.url))(
-  'mammoth/lib/zipfile.js',
-) as { openArrayBuffer: (buffer: Buffer) => Promise<MammothZip> };
 
 const run = (text: string) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
 
@@ -37,9 +27,14 @@ const numbering = [
 const image = (id: string) =>
   `<w:r><w:drawing><wp:inline><wp:docPr id="1" name="Picture 1" descr="A chart"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="${id}"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+const field = (code: string, separators = 1) =>
+  `<w:r><w:fldChar w:fldCharType="begin"/><w:instrText>${code}</w:instrText>${'<w:fldChar w:fldCharType="separate"/>'.repeat(separators)}<w:fldChar w:fldCharType="end"/></w:r>`;
+
+const numbered = (count: number, write: (index: number) => string) =>
+  Array.from({ length: count }, (_, index) => write(index)).join('');
+
+const nested = (count: number, open: string, close: string, content = '') =>
+  open.repeat(count) + content + close.repeat(count);
 
 describe('docxText', () => {
   it('writes headings, paragraphs, lists and tables as plain text', async () => {
@@ -174,31 +169,12 @@ describe('docxText', () => {
   });
 
   it('never reads image data', async () => {
-    const reads: string[] = [];
-    const openArrayBuffer = mammothZip.openArrayBuffer;
-
-    vi.spyOn(mammothZip, 'openArrayBuffer').mockImplementation(async (buffer) => {
-      const zip = await openArrayBuffer(buffer);
-
-      return {
-        ...zip,
-        read: (name: string, encoding?: string) => {
-          reads.push(name);
-
-          return zip.read(name, encoding);
-        },
-      };
+    const document = docxFile({
+      body: paragraph(`${run('Chart')}${image('rIdImage')}`),
+      images: { rIdImage: new TextEncoder().encode('<unfinished') },
     });
 
-    await docxText(
-      docxFile({
-        body: paragraph(image('rIdImage')),
-        images: { rIdImage: Uint8Array.from([0x89, 0x50, 0x4e, 0x47]) },
-      }),
-    );
-
-    expect(reads).toContain('word/document.xml');
-    expect(reads).not.toContain('word/media/rIdImage.png');
+    expect(await docxText(document)).toBe('Chart');
   });
 
   it('writes checkboxes as [x] and [ ]', async () => {
@@ -255,5 +231,76 @@ describe('docxText', () => {
     const pdf = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
 
     await expect(docxText(pdf)).rejects.toMatchObject({ reason: 'invalid' });
+  });
+
+  it.each([
+    ['comment', '<!-- a'],
+    ['CDATA section', '<![CDATA[a'],
+    ['processing instruction', '<?a b'],
+    ['comments', '<!--'.repeat(50_000)],
+    ['processing instructions', '<?a '.repeat(50_000)],
+    ['element', '<w:p>'],
+    ['tag', '<w:p '],
+    ['attribute value', '<w:p w:a="'],
+  ])('refuses a document with an unfinished %s as invalid', async (_, body) => {
+    await expect(docxText(docxFile({ body }))).rejects.toMatchObject({ reason: 'invalid' });
+  });
+
+  it.each([
+    ['an end tag that closes nothing', '</w:p>'],
+    ['a declaration', '<!ELEMENT a>'],
+    ['end tags out of order', '<w:p><w:r></w:p></w:r>'],
+  ])('refuses a document with %s as invalid', async (_, body) => {
+    await expect(docxText(docxFile({ body }))).rejects.toMatchObject({ reason: 'invalid' });
+  });
+
+  it.each([
+    ['deeply nested elements', nested(300, '<w:ins>', '</w:ins>')],
+    ['many element names', numbered(5_000, (index) => `<w:a${index}/>`)],
+    ['many style names', numbered(5_000, (index) => paragraph(run('a'), `S${index}`))],
+    ['many separators in a field', paragraph(field('a b '.repeat(1_000), 20_000))],
+    ['a field code of spaces', paragraph(field(`a${' '.repeat(10_000)}b`))],
+    ['many open fields', '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'.repeat(20_000)],
+    [
+      'a cell merged over many columns',
+      table([[cell(paragraph(run('a')), '<w:gridSpan w:val="3000000"/>')]]),
+    ],
+    [
+      'long text in deeply nested tables',
+      nested(
+        50,
+        '<w:tbl><w:tr><w:tc>',
+        '</w:tc></w:tr></w:tbl>',
+        paragraph(run('a'.repeat(100_000))),
+      ),
+    ],
+  ])('refuses a document with %s as too large', async (_, body) => {
+    await expect(docxText(docxFile({ body }))).rejects.toMatchObject({ reason: 'too-large' });
+  });
+
+  it('refuses a document that repeats a long footnote many times as too large', async () => {
+    const document = docxFile({
+      body: paragraph('<w:r><w:footnoteReference w:id="5"/></w:r>'.repeat(1_000)),
+      footnotes: `<w:footnote w:id="5">${paragraph(run('a'.repeat(60_000)))}</w:footnote>`,
+    });
+
+    await expect(docxText(document)).rejects.toMatchObject({ reason: 'too-large' });
+  });
+
+  it('reads comments, CDATA sections, quoted angle brackets and nested tables', async () => {
+    const inner = table([[cell(paragraph(run('in')))]]);
+
+    const document = docxFile({
+      body: `<!-- <a> -->${paragraph(run('One'))}<?a <b> ?><w:p w:a='">"' ><![CDATA[</w:p>]]>${run('Two')}</w:p >${table([[cell(inner)]])}`,
+    });
+
+    expect(await docxText(document)).toBe('One\n\nTwo\n\n| \\| in \\| \\| --- \\| |\n| --- |');
+  });
+
+  it('reads a long run of spaces in a table cell', async () => {
+    const spaces = ' '.repeat(200_000);
+    const document = docxFile({ body: table([[cell(paragraph(run(`a${spaces}b`)))]]) });
+
+    expect(await docxText(document)).toBe(`| a${spaces}b |\n| --- |`);
   });
 });

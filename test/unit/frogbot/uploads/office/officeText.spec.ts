@@ -1,4 +1,4 @@
-import { strToU8, unzipSync, zipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import mammoth from '../../../../../packages/frogbot/node_modules/mammoth/lib/index.js';
@@ -112,18 +112,22 @@ describe('officeText', () => {
     expect(result).toBe('Sheet "Q1":\nRegion\nNorth');
   });
 
-  it('gives the Word reader a new archive holding only the checked entries', async () => {
+  it('gives the Word reader only the checked entries', async () => {
     const convertToHtml = vi.spyOn(mammoth, 'convertToHtml');
     const hidden = docxFile({ body: paragraph('Hidden') });
     const document = withCommentDirectory({ zip: docxFile({ body: paragraph('Listed') }), hidden });
 
     const result = await officeText({ bytes: document, filename: 'report.docx', kind: 'docx' });
 
-    const [input] = convertToHtml.mock.lastCall as [{ buffer: Buffer }];
+    const [input] = convertToHtml.mock.lastCall as unknown as [
+      { file: { read: (path: string, encoding: string) => Promise<string> } },
+    ];
 
     expect(result).toBe('Hidden');
-    expect(Buffer.compare(input.buffer, document)).not.toBe(0);
-    expect(unzipSync(input.buffer)).toEqual(unzipSync(hidden));
+
+    for (const [path, data] of Object.entries(unzipSync(hidden))) {
+      expect(await input.file.read(path, 'utf-8')).toBe(strFromU8(data));
+    }
   });
 
   it('gives the Excel reader and its sheet check a new archive holding only the checked entries', async () => {

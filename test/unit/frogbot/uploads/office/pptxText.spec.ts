@@ -37,6 +37,20 @@ function deck(order: number[], extra: Record<string, Uint8Array> = {}) {
   });
 }
 
+const NOTES_RELATIONSHIP = `<Relationship Id="rId9" Type="${NOTES_TYPE}" Target="../notesSlides/notesSlide1.xml"/>`;
+
+function readingTime(archive: Uint8Array) {
+  const times = Array.from({ length: 3 }, () => {
+    const start = performance.now();
+
+    pptxText(archive);
+
+    return performance.now() - start;
+  });
+
+  return Math.min(...times);
+}
+
 describe('pptxText', () => {
   it('reads each slide in presentation order, a paragraph per line', () => {
     const archive = deck([2, 1], {
@@ -61,6 +75,40 @@ describe('pptxText', () => {
     });
 
     expect(pptxText(archive)).toBe('## Slide 1\nRoadmap\n\nNotes:\nSay hello\nThen demo');
+  });
+
+  it('reads a slide listed twice, and notes shared by two slides, once', () => {
+    const relationships = strToU8(`<Relationships>${NOTES_RELATIONSHIP}</Relationships>`);
+
+    const archive = deck([1, 2, 1], {
+      'ppt/slides/slide1.xml': slide(shape(['One'])),
+      'ppt/slides/slide2.xml': slide(shape(['Two'])),
+      'ppt/slides/_rels/slide1.xml.rels': relationships,
+      'ppt/slides/_rels/slide2.xml.rels': relationships,
+      'ppt/notesSlides/notesSlide1.xml': slide(shape(['Say hello'], '<p:ph type="body"/>')),
+    });
+
+    expect(pptxText(archive)).toBe('## Slide 1\nOne\n\nNotes:\nSay hello\n\n## Slide 2\nTwo');
+  });
+
+  it.each([
+    ['paragraphs', (count: number) => ({ slide: '<a:p>'.repeat(count) })],
+    ['paragraph tags', (count: number) => ({ slide: '<a:p '.repeat(count) })],
+    ['shapes', (count: number) => ({ notes: '<p:sp>'.repeat(count) })],
+    ['placeholders', (count: number) => ({ notes: `<p:sp>${'<p:ph '.repeat(count)}</p:sp>` })],
+    ['relationships', (count: number) => ({ rels: '<Relationship '.repeat(count) })],
+  ])('reads unfinished %s in time that grows with their number', (_, parts) => {
+    const archive = (count: number) => {
+      const { slide = '', notes = '', rels = '' } = parts(count) as Record<string, string>;
+
+      return deck([1], {
+        'ppt/slides/slide1.xml': strToU8(slide),
+        'ppt/slides/_rels/slide1.xml.rels': strToU8(NOTES_RELATIONSHIP + rels),
+        'ppt/notesSlides/notesSlide1.xml': strToU8(notes),
+      });
+    };
+
+    expect(readingTime(archive(80_000))).toBeLessThan(readingTime(archive(20_000)) * 8 + 50);
   });
 
   it('refuses a file with no slides', () => {
