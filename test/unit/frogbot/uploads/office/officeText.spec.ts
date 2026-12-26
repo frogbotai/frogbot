@@ -1,4 +1,5 @@
 import { strToU8 } from 'fflate';
+import { availableParallelism } from 'os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as WorkerThreads from 'worker_threads';
 
@@ -17,6 +18,7 @@ import {
 
 const workers = vi.hoisted(() => ({
   script: undefined as string | undefined,
+  startError: undefined as Error | undefined,
   last: undefined as WorkerThreads.Worker | undefined,
   running: 0,
   most: 0,
@@ -27,6 +29,8 @@ vi.mock('worker_threads', async (importOriginal) => {
 
   class Worker extends actual.Worker {
     constructor(url: URL, options: WorkerThreads.WorkerOptions) {
+      if (workers.startError) throw workers.startError;
+
       super(workers.script ? new URL(`data:text/javascript,${workers.script}`) : url, options);
 
       workers.last = this;
@@ -54,7 +58,9 @@ const sheet = (values: string[]) =>
 
 afterEach(() => {
   workers.script = undefined;
+  workers.startError = undefined;
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('officeKind', () => {
@@ -193,11 +199,13 @@ describe('officeText', () => {
   });
 
   it.each([
-    ['throws', 'throw new TypeError("stopped")', expect.any(TypeError)],
-    ['exits without a result', 'process.exit(1)', undefined],
-  ])('refuses the file when the worker %s', async (_, script, cause) => {
+    ['throws', 'throw new TypeError("stopped")', { name: 'TypeError', message: 'stopped' }],
+    ['exits without a result', 'process.exit(1)', { message: 'The worker exited with code 1' }],
+    ['is missing', 'import "file:///missing.js"', { code: 'ERR_MODULE_NOT_FOUND' }],
+  ])('refuses the file and logs why when the worker %s', async (_, script, cause) => {
     workers.script = script;
 
+    const logged = vi.spyOn(console, 'error').mockReturnValue();
     const result = officeText({ bytes: docxFile({ body: '' }), filename: 'a.docx', kind: 'docx' });
 
     await expect(result).rejects.toMatchObject({
@@ -205,12 +213,95 @@ describe('officeText', () => {
       reason: 'invalid',
       cause,
     });
+
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      expect.objectContaining(cause),
+    );
   });
 
-  it('reads at most four files at a time, and gets to all of them', async () => {
+  it('refuses the file and logs why when a worker cannot start', async () => {
+    const cause = new Error('no workers');
+
+    workers.startError = cause;
+
+    const logged = vi.spyOn(console, 'error').mockReturnValue();
+    const result = officeText({ bytes: docxFile({ body: '' }), filename: 'a.docx', kind: 'docx' });
+
+    await expect(result).rejects.toMatchObject({
+      name: 'OfficeFileError',
+      reason: 'invalid',
+      cause,
+    });
+
+    expect(logged).toHaveBeenCalledExactlyOnceWith(expect.any(String), cause);
+  });
+
+  it('refuses the file as too large when the worker runs out of memory', async () => {
+    workers.script =
+      'throw Object.assign(new Error("out of memory"), { code: "ERR_WORKER_OUT_OF_MEMORY" })';
+
+    const result = officeText({ bytes: docxFile({ body: '' }), filename: 'a.docx', kind: 'docx' });
+
+    await expect(result).rejects.toMatchObject({ name: 'OfficeFileError', reason: 'too-large' });
+  });
+
+  it('reads a workbook close to the size limit', async () => {
+    const row = (index: number) =>
+      `<row r="${index}">${text(`A${index}`, 'x'.repeat(1_000))}</row>`;
+
+    const rows = Array.from({ length: 49_000 }, (_, index) => row(index + 1));
+
+    const bytes = xlsxFile({
+      sheets: [{ name: 'Q1', xml: `<sheetData>${rows.join('')}</sheetData>` }],
+    });
+
+    const result = await officeText({ bytes, filename: 'budget.xlsx', kind: 'xlsx' });
+
+    expect(result).toMatch(/^Sheet "Q1":\nx{1000}\n/);
+  });
+
+  it('sends the worker only what it reads', async () => {
+    const props = {
+      bytes: docxFile({ body: paragraph('Hello') }),
+      filename: 'report.docx',
+      kind: 'docx' as const,
+      onProgress: () => undefined,
+    };
+
+    await expect(officeText(props)).resolves.toBe('Hello');
+  });
+
+  it('reads a waiting file once the files before it are stopped', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    workers.script = 'for(;;);';
+
+    const slow = Array.from({ length: availableParallelism() }, () =>
+      officeText({ bytes: docxFile({ body: '' }), filename: 'slow.docx', kind: 'docx' }),
+    );
+
+    const stopped = Promise.allSettled(slow);
+
+    const next = officeText({
+      bytes: docxFile({ body: paragraph('Next') }),
+      filename: 'next.docx',
+      kind: 'docx',
+    });
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    workers.script = undefined;
+
+    await vi.advanceTimersByTimeAsync(OFFICE_TIMEOUT_MS);
+
+    await expect(next).resolves.toBe('Next');
+    expect((await stopped).map(({ status }) => status)).toEqual(slow.map(() => 'rejected'));
+  });
+
+  it('reads one file per CPU core at a time, and gets to all of them', async () => {
     workers.most = 0;
 
-    const texts = Array.from({ length: 10 }, (_, index) => `File ${index}`);
+    const texts = Array.from({ length: availableParallelism() * 2 }, (_, index) => `File ${index}`);
 
     const results = await Promise.all(
       texts.map((body) =>
@@ -223,7 +314,7 @@ describe('officeText', () => {
     );
 
     expect(results).toEqual(texts);
-    expect(workers.most).toBe(4);
+    expect(workers.most).toBe(availableParallelism());
   });
 
   it("leaves the caller's bytes usable", async () => {
