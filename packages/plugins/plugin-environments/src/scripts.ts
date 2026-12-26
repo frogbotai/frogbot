@@ -139,7 +139,11 @@ export async function masked<T>(mask: Mask, run: () => Promise<T>): Promise<T> {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const hidden = mask(message);
-    const printed = inspect(error, { depth: 10 });
+    const printed = inspect(error, {
+      depth: 10,
+      maxArrayLength: Infinity,
+      maxStringLength: Infinity,
+    });
 
     if (mask(printed) === printed && error instanceof Error) throw error;
 
@@ -147,6 +151,6 @@ export async function masked<T>(mask: Mask, run: () => Promise<T>): Promise<T> {
       throw frogbotError(error.code as FrogBotErrorCode, { detail: hidden, status: error.status });
     }
 
-    throw new Error(hidden);
+    throw Object.assign(new Error(hidden), error instanceof Error && { name: mask(error.name) });
   }
 }

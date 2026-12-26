@@ -285,6 +285,10 @@ export type VMAdapter = {
     signal?: AbortSignal;
   }) => Promise<void>;
   pause?: (args: VMRef) => Promise<void>;
+  /**
+   * Thaws a paused machine. When its memory is lost, leave it stopped with its files and throw `vm.not-running`, so the
+   * caller starts it.
+   */
   resume?: (args: VMRef & { credentials: VMCredentials }) => Promise<void>;
   /** A copy-on-write copy of `source`, made as a new machine for `vmId`. */
   branch?: (args: {
