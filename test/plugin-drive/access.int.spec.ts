@@ -231,4 +231,23 @@ describe('Drive access to one item', () => {
       }
     }
   });
+
+  it('finds nothing for a malformed id asked for on the server', async () => {
+    const [ana] = people;
+    const { id } = await folder(booted, ana, 'Malformed');
+
+    for (const malformed of ['abc', `${id}abc`]) {
+      for (const collection of ['folders', 'files'] as const) {
+        const found = await booted.frogbot.findByID({
+          collection,
+          id: malformed,
+          disableErrors: true,
+          overrideAccess: false,
+          user: ana.doc,
+        });
+
+        expect(found, `${collection} ${malformed}`).toBeNull();
+      }
+    }
+  });
 });

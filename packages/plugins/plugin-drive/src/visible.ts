@@ -1,8 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-import type { DocID, FrogBotRequest } from 'frogbot';
+import { type DocID, filenameWhere, type FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
-import { buildFilenameWhere } from 'payload/internal';
 
 import { relationId } from './entry.js';
 import {
@@ -248,10 +247,7 @@ async function foldersHolding(
     where:
       'id' in target
         ? { id: { equals: target.id } }
-        : buildFilenameWhere({
-            filename: target.filename,
-            variants: upload ? upload.variants : undefined,
-          }),
+        : filenameWhere({ filename: target.filename, upload: upload || undefined }),
     select,
     pagination: false,
     req,
