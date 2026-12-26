@@ -123,7 +123,7 @@ describe('collections-rest', () => {
       expect(res.body).toMatchObject({ doc: expect.objectContaining({ title: 'Updated' }) });
     });
 
-    it('PATCH /api/projects updates every match, past one page', async () => {
+    it('PATCH /api/projects updates every match, past one batch', async () => {
       const create = (title: string) =>
         booted.frogbot.create({
           collection: projectsSlug,
@@ -150,29 +150,6 @@ describe('collections-rest', () => {
       const untouched = await booted.restClient.get(`/api/${projectsSlug}/${other.id}`);
 
       expect(untouched.body).toMatchObject({ description: null });
-    });
-
-    it('PATCH /api/projects reports refused records and needs a where', async () => {
-      await booted.frogbot.create({
-        collection: projectsSlug,
-        data: { title: 'Named' },
-        overrideAccess: true,
-      });
-
-      const refused = await booted.restClient.patch(
-        `/api/${projectsSlug}?where[title][equals]=Named`,
-        { title: '' },
-      );
-
-      expect(refused.status).toBe(400);
-      expect(refused.body).toMatchObject({
-        docs: [],
-        errors: [{ message: expect.stringContaining('Title') }],
-      });
-
-      const unfiltered = await booted.restClient.patch(`/api/${projectsSlug}`, { title: 'All' });
-
-      expect(unfiltered.status).toBe(400);
     });
 
     it('DELETE /api/projects/:id removes the document', async () => {

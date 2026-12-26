@@ -109,10 +109,6 @@ The following arguments are provided to the `beforeOperation` hook:
 | `args` | `object` | Always set | The arguments the operation was called with. Return a changed copy to replace them. |
 | `overrideAccess` | `boolean` | — | Whether the operation skips access control. |
 
-#### Bulk operations
-
-A bulk `update` handles 25 documents at a time, and a Local API bulk `delete` 500 at a time. For more matches than that, `beforeOperation` and `afterOperation` run once per batch, each `afterOperation` with that batch's `docs`. Hooks that run per document, such as `afterChange`, aren't affected, and neither is an update that carries an upload.
-
 ### beforeValidate
 
 Runs during the `create` and `update` operations. This hook allows you to add or format data before the incoming data is validated server-side.

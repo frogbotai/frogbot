@@ -42,7 +42,6 @@ import { buildSearchEndpoints } from '../../search/endpoints.js';
 import type { SearchIndexDescriptors } from '../../search/types.js';
 import { missingFileHandler } from '../../uploads/missingFile.js';
 import { isRecord } from '../../utilities/isRecord.js';
-import { buildBulkUpdateEndpoint } from '../bulkUpdate.js';
 import { toPayloadAuth } from './toPayloadAuth.js';
 import type { CollectionAdminComponents, CollectionConfig } from './types.js';
 
@@ -400,7 +399,6 @@ export function sanitizeCollection(
       ...(c.endpoints || []),
       ...(search ? buildSearchEndpoints({ collection: c.slug }) : []),
       ...buildAggregateEndpoints({ collection: c.slug }),
-      buildBulkUpdateEndpoint({ collection: c.slug }),
     ],
     attachFrogBot,
   );
