@@ -13,7 +13,14 @@ import {
 import type { KV } from '../kv/types.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { holdSessionLocks, type SessionLease, userLockKey } from './sessionLock.js';
+import {
+  collectionLockKey,
+  hasUserLocks,
+  holdSessionLocks,
+  type SessionLease,
+  userLockKey,
+} from './sessionLock.js';
+import { sessionSlots } from './sessionSlots.js';
 
 type SessionCleanup = (signal: AbortSignal) => Promise<void>;
 
@@ -271,6 +278,7 @@ export async function withSessionOperation<T>({
   }
 
   const cleanups = new Set<SessionCleanup>();
+  const slots = sessionSlots({ kv, collectionSlug, payload: toPayloadRequest(req).payload });
   let held: Iterable<string> = keys;
   const previousUser = req.user;
   const cleanup = async (signal: AbortSignal) => {
@@ -326,7 +334,7 @@ export async function withSessionOperation<T>({
   };
 
   try {
-    if (!inherited) return await holdSessionLocks({ kv, keys, fn: run });
+    if (!inherited) return await holdSessionLocks({ kv, keys, slots, fn: run });
 
     if (!(await toPayloadRequest(req).transactionID)) {
       for (const key of keys) await inherited.lease.acquire(key);
@@ -338,7 +346,12 @@ export async function withSessionOperation<T>({
 
     if (!inherited && cleanups.size) {
       try {
-        await holdSessionLocks({ kv, keys: held, fn: ({ signal }) => cleanup(signal) });
+        await holdSessionLocks({
+          kv,
+          keys: held,
+          slots,
+          fn: ({ signal }) => cleanup(signal),
+        });
       } catch (cleanupError) {
         throw new AggregateError([error, cleanupError], 'Session operation cleanup failed.');
       }
@@ -388,15 +401,18 @@ export async function withAuthOperation<T>({
   userId?: string | number;
   fn: () => Promise<T>;
 }): Promise<T> {
+  const payloadReq = toPayloadRequest(req);
+  const keys = [];
+  if (!hasUserLocks(payloadReq)) keys.push(collectionLockKey(collectionSlug));
+  else if (userId !== undefined) {
+    keys.push(userLockKey({ req: payloadReq, collectionSlug, userId }));
+  }
+
   return withSessionOperation({
     req,
     collectionSlug,
-    keys:
-      userId === undefined
-        ? []
-        : [userLockKey({ req: toPayloadRequest(req), collectionSlug, userId })],
+    keys,
     fn: async ({ signal }) => {
-      const payloadReq = toPayloadRequest(req);
       const operation = operations.getStore()!;
       const previousPayload = payloadReq.payload;
       operation.kind = kind;

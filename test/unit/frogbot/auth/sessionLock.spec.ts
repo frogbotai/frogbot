@@ -14,10 +14,14 @@ const lockKey = (user: { userId: string | number } | { loginName: string }, name
 
 const user = (userId: string | number) => lockKey({ userId });
 
-function setup() {
+function setup(db: object = { name: 'mongoose' }) {
   const memory = memoryKV();
   const request = () =>
-    ({ context: {}, frogbot: { kv: memory.kv }, payload: {} }) as unknown as FrogBotRequest;
+    ({
+      context: {},
+      frogbot: { kv: memory.kv },
+      payload: { db, collections: {} },
+    }) as unknown as FrogBotRequest;
 
   const run = (keys: string[], fn: () => Promise<unknown>, req = request()) =>
     withSessionOperation({ req, collectionSlug: 'users', keys, fn });
@@ -110,8 +114,51 @@ describe('session locks', () => {
     expect(lockKey({ loginName: 'a' })).not.toBe(lockKey({ loginName: 'b' }));
   });
 
-  it('shares the collection lock on SQLite, which has one writer', () => {
-    expect(lockKey({ userId: 1 }, 'sqlite')).toBe(collectionLockKey('users'));
-    expect(lockKey({ loginName: 'a' }, 'sqlite')).toBe(collectionLockKey('users'));
+  it.each(['sqlite', 'mongoose'])('shares the collection lock on %s', (name) => {
+    expect(lockKey({ userId: 1 }, name)).toBe(collectionLockKey('users'));
+    expect(lockKey({ loginName: 'a' }, name)).toBe(collectionLockKey('users'));
+  });
+
+  it('runs no more people at once than the pool has room for', async () => {
+    const { run } = setup({ name: 'postgres', pool: { options: { max: 6 } } });
+    let running = 0;
+    let most = 0;
+
+    await Promise.all(
+      Array.from({ length: 8 }, (_, index) =>
+        run([user(index)], async () => {
+          most = Math.max(most, ++running);
+          await new Promise((resolve) => setImmediate(resolve));
+          running--;
+        }),
+      ),
+    );
+
+    expect(most).toBe(2);
+  });
+
+  it('lets the holder of a lock finish while every slot belongs to someone waiting for it', async () => {
+    const { request, run } = setup({ name: 'postgres', pool: { options: { max: 1 } } });
+    const req = request();
+    let nested: Promise<unknown> | undefined;
+
+    await run(
+      [user(1)],
+      async () => {
+        nested = run([], () => Promise.resolve());
+        await run([user(2)], () => Promise.resolve(), req);
+      },
+      req,
+    );
+
+    await nested;
+    const second = request();
+
+    await expect(
+      Promise.all([
+        run([], () => run([user(1)], () => Promise.resolve('waited'), second), second),
+        run([user(1)], () => Promise.resolve('held')),
+      ]),
+    ).resolves.toEqual(['waited', 'held']);
   });
 });

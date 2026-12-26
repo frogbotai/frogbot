@@ -5,8 +5,14 @@ import { frogbotError } from '../errors/catalog.js';
 import { isFrogBotError } from '../errors/FrogBotError.js';
 import { runKVLock } from '../kv/lock.js';
 import type { KV, KVLockCallback } from '../kv/types.js';
+import { type SessionSlots, takeSessionSlot } from './sessionSlots.js';
 
-/** Aborts when any of its locks is lost. `acquire` waits for another lock and holds it until the operation ends. */
+const WAIT = 30_000;
+
+/**
+ * Aborts when any of its locks is lost. `acquire` waits for another lock and holds it until the
+ * operation ends. It gives the operation's slot back while it waits, so the lock's holder can use it.
+ */
 export type SessionLease = {
   signal: AbortSignal;
   keys: Set<string>;
@@ -19,9 +25,13 @@ const sessionKey = (...parts: string[]) => `auth:session:${JSON.stringify(parts)
 export const collectionLockKey = (collectionSlug: string) => sessionKey(collectionSlug);
 
 /**
- * The lock around one user's `sessions`, or around a login name nobody has. SQLite has one writer, so everyone shares
- * the collection's lock there, which waits longer than a write does.
+ * Whether a collection's users each have their own lock. Only Postgres queues writes to one row, so
+ * login hooks of different people can overlap there. SQLite and MongoDB can fail the second write.
  */
+export const hasUserLocks = (req: { payload: { db: { name: string } } }) =>
+  req.payload.db.name === 'postgres';
+
+/** The lock around one user's `sessions`, or around a login name nobody has. */
 export function userLockKey({
   req,
   collectionSlug,
@@ -30,7 +40,7 @@ export function userLockKey({
   req: { payload: { db: { name: string } } };
   collectionSlug: string;
 } & ({ userId: string | number } | { loginName: string })): string {
-  if (req.payload.db.name === 'sqlite') return collectionLockKey(collectionSlug);
+  if (!hasUserLocks(req)) return collectionLockKey(collectionSlug);
   if ('userId' in user) return sessionKey(collectionSlug, String(user.userId));
 
   return sessionKey(
@@ -43,13 +53,15 @@ export function userLockKey({
 async function withSessionLock<T>({
   kv,
   key,
+  timeout,
   fn,
 }: {
   kv: KV;
   key: string;
+  timeout: number;
   fn: KVLockCallback<T>;
 }): Promise<T> {
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + timeout;
 
   for (;;) {
     const remaining = deadline - Date.now();
@@ -121,14 +133,19 @@ async function withSessionLock<T>({
   }
 }
 
-/** Runs `fn` while holding `keys`, taken in order, and every lock `fn` acquires, until `fn` settles. */
+/**
+ * Runs `fn` while holding `keys`, taken in order, one of `slots`, and every lock `fn` acquires,
+ * until `fn` settles. It waits 30 seconds in all.
+ */
 export async function holdSessionLocks<T>({
   kv,
   keys,
+  slots,
   fn,
 }: {
   kv: KV;
   keys: Iterable<string>;
+  slots: SessionSlots;
   fn: (lease: SessionLease) => Promise<T>;
 }): Promise<T> {
   const lost = new AbortController();
@@ -137,54 +154,88 @@ export async function holdSessionLocks<T>({
     finish = resolve;
   });
 
-  const entries = new Map<string, Promise<void>>();
+  const held = new Set<string>();
   const locks: Promise<void>[] = [];
+  let remaining = WAIT;
+  let leaveSlot: (() => void) | undefined;
+  let turn = Promise.resolve();
+  let done = false;
 
-  const acquire = (key: string): Promise<void> => {
-    const entry = entries.get(key);
-    if (entry) return entry;
+  const waiting = async <R>(wait: (timeout: number) => Promise<R>) => {
+    const started = Date.now();
+    try {
+      return await wait(remaining);
+    } finally {
+      remaining = Math.max(0, remaining - (Date.now() - started));
+    }
+  };
 
-    const entering = new Promise<void>((resolve, reject) => {
-      const lock = withSessionLock({
-        kv,
-        key,
-        fn: async ({ signal }) => {
-          signal.addEventListener('abort', () => lost.abort(signal.reason), { once: true });
-          resolve();
-          await finished;
-        },
-      });
+  const lock = (key: string) =>
+    waiting(
+      (timeout) =>
+        new Promise<void>((resolve, reject) => {
+          const holding = withSessionLock({
+            kv,
+            key,
+            timeout,
+            fn: async ({ signal }) => {
+              signal.addEventListener('abort', () => lost.abort(signal.reason), { once: true });
+              held.add(key);
+              resolve();
+              await finished;
+            },
+          });
 
-      void lock.catch(reject);
-      locks.push(lock);
-    });
+          void holding.catch(reject);
+          locks.push(holding);
+        }),
+    );
 
-    entries.set(key, entering);
+  const leave = () => {
+    leaveSlot?.();
+    leaveSlot = undefined;
+  };
 
-    return entering;
+  const enter = async () => {
+    leaveSlot = await waiting((timeout) => takeSessionSlot(slots, timeout));
+    if (done) leave();
+  };
+
+  const acquire = async (key: string) => {
+    if (held.has(key)) return;
+    leave();
+
+    try {
+      await lock(key);
+    } finally {
+      await enter();
+    }
   };
 
   const errors = new Set<unknown>();
-  const held = new Set<string>();
   let value: T | undefined;
 
   try {
-    const lease: SessionLease = {
+    for (const key of keys) if (!held.has(key)) await lock(key);
+
+    await enter();
+
+    value = await fn({
       signal: lost.signal,
       keys: held,
-      acquire: async (key) => {
-        await acquire(key);
-        held.add(key);
+      acquire: (key) => {
+        const acquired = turn.then(() => acquire(key));
+        turn = acquired.catch(() => undefined);
+
+        return acquired;
       },
-    };
-
-    for (const key of keys) await lease.acquire(key);
-
-    value = await fn(lease);
+    });
   } catch (error) {
     errors.add(error);
   }
 
+  done = true;
+  leave();
   finish();
 
   for (const lock of await Promise.allSettled(locks)) {
