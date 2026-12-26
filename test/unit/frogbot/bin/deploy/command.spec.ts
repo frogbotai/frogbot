@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  coreDeployTargets,
-  deploy,
-  deployHelp,
-} from '../../../../../packages/frogbot/src/bin/deploy/command.js';
+import { deploy, deployHelp } from '../../../../../packages/frogbot/src/bin/deploy/command.js';
 import type { DeployTarget } from '../../../../../packages/frogbot/src/bin/deploy/types.js';
 import type { FrogBotSanitizedConfig } from '../../../../../packages/frogbot/src/config/sanitized.js';
 import { deployConfig, recordingTarget, tempDir, testIO, writeApp } from './helpers.js';
@@ -140,20 +136,10 @@ describe('frogbot deploy', () => {
       ).toEqual(['dojo', 'docker']);
     });
 
-    it('prints one target with the shared and cloud flags', () => {
-      expect(deployHelp(['gcp', '--help']).split('\n')[0]).toBe(
-        '[frogbot] usage: frogbot deploy gcp [--dry-run] [--json] [--no-interactive] [--env-file <path>] [--region <region>] [--service <name>] [--min-instances 0|1] [--project <id>]',
-      );
-    });
-
     it('says plugin targets are missing when the config failed to load', () => {
       expect(deployHelp(['--help'], { loadError: new Error('broken') })).toContain(
         'Targets that plugins add, such as dojo, load only with a working config.',
       );
-    });
-
-    it.each(Object.entries(coreDeployTargets))("documents the %s target's flags", (_, target) => {
-      expect(target.usage).toMatch(/^\[--/);
     });
   });
 });

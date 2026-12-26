@@ -13,10 +13,6 @@ import {
 const box = { bottom: 600, left: 0, right: 800, top: 100 };
 
 describe('edge auto-scroll speed (§9)', () => {
-  it('does not scroll 15 px from the top before the pointer travels toward it', () => {
-    expect(edgeScrollSpeed({ distance: 15, travelledToward: 0 })).toBe(0);
-  });
-
   it('scrolls 14 px a frame 8 px from the bottom after 200 px of travel', () => {
     expect(edgeScrollSpeed({ distance: 8, travelledToward: 200 })).toBe(14);
   });

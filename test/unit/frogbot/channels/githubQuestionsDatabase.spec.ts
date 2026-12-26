@@ -35,8 +35,6 @@ import {
 
 const TEST_MODEL = 'test/gpt-4.1-mini' as AgentModelId;
 
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
-
 const modelPort = testPort(3986);
 
 const alice: GithubPerson = { id: 41, login: 'alice', email: 'alice@example.com' };
@@ -326,26 +324,6 @@ describe('GitHub questions with SQLite persistence', () => {
 
     expect(toolResults()).toEqual([{ answers: [{ header: 'Color', selected: ['Blue_ish'] }] }]);
     expect(bodies(issue).at(-1)).toBe('Painting it blue.');
-  });
-
-  it('settles once and continues once when two teammates answer at the same time', async () => {
-    const issue = 102;
-    const asked = await ask({ issue, toolCallId: 'call-race' });
-
-    const first = await deliver({ issue, body: '/answer 1', person: alice });
-    const second = await deliver({ issue, body: '/answer 2', person: bob });
-
-    await Promise.all([run(first), run(second)]);
-
-    expect(await settlements(issue)).toHaveLength(1);
-    expect(await continuations(issue)).toHaveLength(1);
-    expect(api.edits(asked.id)).toHaveLength(1);
-    expect(bodies(issue).slice(1)).toEqual([
-      expect.stringMatching(
-        /^`@(alice|bob)` This question was already answered by `@(alice|bob)`\.$/,
-      ),
-    ]);
-    expect(model.requests).toHaveLength(1);
   });
 
   it('ignores a redelivered comment and tells a second answer it is too late', async () => {

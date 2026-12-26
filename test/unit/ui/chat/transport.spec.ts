@@ -1,4 +1,6 @@
+import { Chat } from '@ai-sdk/react';
 import { createFrogBotSDK } from '@frogbotai/sdk';
+import type { UIMessage } from 'ai';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -28,7 +30,10 @@ function sendOptions(overrides: Partial<SendOptions> = {}): SendOptions {
   };
 }
 
-async function captureBody(request?: Parameters<typeof prepareChatRequest>[0]) {
+async function captureBody(
+  request: ReturnType<Parameters<typeof prepareChatRequest>[0]> = {},
+  messages: UIMessage[] = [message],
+) {
   const fetch = vi.fn<typeof globalThis.fetch>(() =>
     Promise.resolve(
       new Response(new ReadableStream({ start: (controller) => controller.close() })),
@@ -38,35 +43,119 @@ async function captureBody(request?: Parameters<typeof prepareChatRequest>[0]) {
   const transport = new FrogBotChatTransport({
     agentSlug: 'agent',
     sdk: sdk(fetch),
-    prepareSendMessagesRequest: prepareChatRequest(request),
+    prepareSendMessagesRequest: prepareChatRequest(() => request),
     body: { unsupported: true },
   });
 
-  await transport.sendMessages(sendOptions({ messageId: message.id, messages: [message] }));
+  await transport.sendMessages(sendOptions({ messageId: message.id, messages }));
 
   return JSON.parse(fetch.mock.calls[0][1]?.body as string);
 }
 
 describe('FrogBotChatTransport', () => {
-  it('serializes the strict new-chat body', async () => {
-    expect(await captureBody()).toEqual({ messages: [message] });
+  it('sends every message of a chat without an id, because the server stores them all', async () => {
+    const first = { ...message, id: 'user-0' };
+
+    expect(await captureBody({}, [first, message])).toEqual({ messages: [first, message] });
   });
 
-  it('serializes the strict existing-chat body', async () => {
-    expect(await captureBody({ chatId: 'chat-1' })).toEqual({
+  describe('a saved chat of 401 messages', () => {
+    const question = { type: 'tool-ask', toolCallId: 'call-1', input: {} } as const;
+    const reply = (part: object) =>
+      ({ id: 'reply', role: 'assistant', parts: [part] }) as UIMessage;
+
+    const history: UIMessage[] = Array.from({ length: 400 }, (_, index) => ({
+      id: `message-${index}`,
+      role: index % 2 === 0 ? 'user' : 'assistant',
+      parts: [{ type: 'text', text: 'x'.repeat(2_000) }],
+    }));
+
+    async function sentBy(
+      last: UIMessage,
+      send: (chat: Chat<UIMessage>) => PromiseLike<void> | void,
+    ) {
+      const fetch = vi.fn<typeof globalThis.fetch>(() =>
+        Promise.resolve(new Response('data: {"type":"finish"}\n\n')),
+      );
+
+      const chat = new Chat<UIMessage>({
+        messages: [...history, last],
+        transport: new FrogBotChatTransport({
+          agentSlug: 'agent',
+          sdk: sdk(fetch),
+          prepareSendMessagesRequest: prepareChatRequest(() => ({ chatId: 'chat-1' })),
+        }),
+        sendAutomaticallyWhen: () => fetch.mock.calls.length === 0,
+      });
+
+      await send(chat);
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+
+      return JSON.parse(fetch.mock.calls[0][1]?.body as string) as { messages: UIMessage[] };
+    }
+
+    it.each<{
+      name: string;
+      last: UIMessage;
+      send: (chat: Chat<UIMessage>) => PromiseLike<void> | void;
+      expected: object;
+    }>([
+      {
+        name: 'a new message',
+        last: reply({ type: 'text', text: 'Done' }),
+        send: (chat) => chat.sendMessage({ parts: message.parts }),
+        expected: { role: 'user', parts: message.parts },
+      },
+      {
+        name: 'a tool answer',
+        last: reply({ ...question, state: 'input-available' }),
+        send: (chat) => chat.addToolOutput({ tool: 'ask', toolCallId: 'call-1', output: 'Blue' }),
+        expected: { id: 'reply', parts: [{ state: 'output-available', output: 'Blue' }] },
+      },
+      {
+        name: 'an approval',
+        last: reply({ ...question, state: 'approval-requested', approval: { id: 'approval-1' } }),
+        send: (chat) => chat.addToolApprovalResponse({ id: 'approval-1', approved: true }),
+        expected: {
+          id: 'reply',
+          parts: [{ state: 'approval-responded', approval: { approved: true } }],
+        },
+      },
+      {
+        name: 'an edited message',
+        last: reply({ type: 'text', text: 'Done' }),
+        send: (chat) => chat.sendMessage({ messageId: 'message-200', parts: message.parts }),
+        expected: { id: 'message-200', role: 'user', parts: message.parts },
+      },
+      {
+        name: 'a regenerated reply',
+        last: reply({ type: 'text', text: 'Done' }),
+        send: (chat) => chat.regenerate({ messageId: 'message-201' }),
+        expected: { id: 'message-200', role: 'user' },
+      },
+    ])('uploads only $name', async ({ last, send, expected }) => {
+      const body = await sentBy(last, send);
+
+      expect(body.messages).toHaveLength(1);
+      expect(body).toMatchObject({ chatId: 'chat-1', messages: [expected] });
+    });
+  });
+
+  it('sends the next message of a saved chat whose earlier reply holds a generated image', async () => {
+    const image: UIMessage = {
+      id: 'reply',
+      role: 'assistant',
+      parts: [{ type: 'file', mediaType: 'image/png', url: 'data:image/png;base64,iVBORw0KGgo=' }],
+    };
+
+    expect(await captureBody({ chatId: 'chat-1' }, [image, message])).toEqual({
       messages: [message],
       chatId: 'chat-1',
     });
   });
 
-  it('sends the selected reasoning level beside the model', async () => {
-    const body = await captureBody({ model: 'openai/gpt-5.5', reasoning: () => 'high' });
-
-    expect(body).toEqual({ messages: [message], model: 'openai/gpt-5.5', reasoning: 'high' });
-  });
-
   it('omits reasoning when the Default level is selected', async () => {
-    const body = await captureBody({ model: 'openai/gpt-5.5', reasoning: () => undefined });
+    const body = await captureBody({ model: 'openai/gpt-5.5', reasoning: undefined });
 
     expect(body).toEqual({ messages: [message], model: 'openai/gpt-5.5' });
   });
@@ -82,10 +171,7 @@ describe('FrogBotChatTransport', () => {
     const transport = new FrogBotChatTransport({
       agentSlug: 'agent',
       sdk: sdk(fetch),
-      prepareSendMessagesRequest: prepareChatRequest({
-        chatId: () => chatId,
-        model: () => 'zen/big-pickle',
-      }),
+      prepareSendMessagesRequest: prepareChatRequest(() => ({ chatId, model: 'zen/big-pickle' })),
     });
 
     const send = () =>

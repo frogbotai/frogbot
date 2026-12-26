@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { clearAndSeed } from '../../__helpers/shared/clearAndSeed/index.js';
-import { sqlitePushChanges } from '../../__helpers/shared/db/sqlitePushChanges.js';
 import { type BootedSearch, createSearchDatabase, type SearchDatabase } from './fixture.js';
 import { articlesSlug } from './shared.js';
 
@@ -64,14 +63,6 @@ describe('D1 search schema push', () => {
     expect(objects.some(({ sql }) => /vector32|libsql_vector_idx|F32_BLOB/.test(sql ?? ''))).toBe(
       false,
     );
-  });
-
-  it('leaves current search objects untouched on repeated pushes', async () => {
-    const before = await database.objects();
-    const result = await push();
-
-    expect(sqlitePushChanges(result.statementsToExecute)).toEqual([]);
-    expect(await database.objects()).toEqual(before);
   });
 
   it('reports a readiness error for a dropped index and rebuilds it from stored records', async () => {

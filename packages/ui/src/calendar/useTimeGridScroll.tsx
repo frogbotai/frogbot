@@ -26,7 +26,10 @@ export function useTimeGridScroll({
 }: {
   allDayPx: number;
   dragging: boolean;
-  /** Events are loading: the grid opens again once, when a range's first load ends. */
+  /**
+   * Events are loading. The grid opens again once, when a range's first events show, unless the
+   * person has scrolled or pressed it by then.
+   */
   fetching: boolean;
   hourHeight?: number;
   onZoomChange?: (zoom: number) => void;
@@ -44,8 +47,18 @@ export function useTimeGridScroll({
   const topMinute = useRef<number | null>(null);
   const shownHour = useRef(hour);
   const firstLoad = useRef<{ key: string; settled: boolean } | null>(null);
+  const ownTop = useRef(0);
   const allDayRow = useRef<HTMLDivElement>(null);
   const drawnAllDayPx = useRef<number | null>(null);
+
+  const scrollTo = (node: HTMLElement, top: number) => {
+    node.scrollTop = top;
+    ownTop.current = node.scrollTop;
+  };
+
+  const settle = () => {
+    firstLoad.current = { key: opening, settled: true };
+  };
 
   useLayoutEffect(() => {
     const drawn = allDayRow.current?.getBoundingClientRect().height ?? 0;
@@ -54,7 +67,7 @@ export function useTimeGridScroll({
 
     drawnAllDayPx.current = drawn;
 
-    if (change && node && !dragging) node.scrollTop += change;
+    if (change && node && !dragging) scrollTo(node, node.scrollTop + change);
   }, [allDayPx, dragging, scroll.ref]);
 
   const openScroll = () => {
@@ -81,7 +94,7 @@ export function useTimeGridScroll({
         workStart,
       });
 
-      node.scrollTop = target;
+      scrollTo(node, target);
       topMinute.current = (target / px) * 60;
     };
 
@@ -106,7 +119,7 @@ export function useTimeGridScroll({
 
     if (!seen) return;
 
-    firstLoad.current = { key: opening, settled: true };
+    settle();
 
     return openScroll();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reopens once, when a range's first load ends
@@ -116,7 +129,7 @@ export function useTimeGridScroll({
     const node = scroll.ref.current;
 
     if (node && topMinute.current !== null && shownHour.current !== hour) {
-      node.scrollTop = (topMinute.current / 60) * hour;
+      scrollTo(node, (topMinute.current / 60) * hour);
     }
 
     shownHour.current = hour;
@@ -142,9 +155,10 @@ export function useTimeGridScroll({
     zoomBy(direction);
   };
 
-  const onScroll = (scrolled: UIEvent<HTMLElement>) => {
-    topMinute.current = (scrolled.currentTarget.scrollTop / hour) * 60;
+  const onScroll = ({ currentTarget: { scrollTop } }: UIEvent<HTMLElement>) => {
+    topMinute.current = (scrollTop / hour) * 60;
+    if (Math.abs(scrollTop - ownTop.current) > 1) settle();
   };
 
-  return { allDayRow, hour, onKeyDown, onScroll, scroll };
+  return { allDayRow, hour, onKeyDown, onScroll, scroll, settle };
 }

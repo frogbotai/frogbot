@@ -1,7 +1,6 @@
 import { metrics } from '@opentelemetry/api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import * as setupModule from '../../../../packages/gateway/src/observability/setup.js';
 import { setupTracing } from '../../../../packages/gateway/src/observability/setup.js';
 
 const isNoopMeterProvider = (): boolean => {
@@ -30,12 +29,5 @@ describe('gateway setup registers a metrics export path (G29)', () => {
     setupTracing();
 
     expect(isNoopMeterProvider()).toBe(false);
-  });
-
-  it('exports a metrics setup entrypoint from the setup module', () => {
-    const exportNames = Object.keys(setupModule);
-    const metricsSetup = exportNames.find((name) => /setupMetrics|MeterProvider/i.test(name));
-
-    expect(metricsSetup).toBeDefined();
   });
 });

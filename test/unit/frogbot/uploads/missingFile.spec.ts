@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -10,7 +10,6 @@ import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/requ
 import {
   isMissingFileHandler,
   missingFileHandler,
-  warnMovedStaticDirs,
 } from '../../../../packages/frogbot/src/uploads/missingFile.js';
 import { storedFileReader } from '../../../../packages/frogbot/src/uploads/storedFile.js';
 
@@ -42,7 +41,7 @@ function call(handler: Handler, upload: Partial<UploadConfig>, filename: string)
 }
 
 describe('missingFileHandler', () => {
-  it('throws upload.file-missing with the path and the move hint for a missing file', async () => {
+  it('throws upload.file-missing with the path for a missing file', async () => {
     vi.spyOn(process, 'cwd').mockReturnValue(root);
     const handler = missingFileHandler('media');
     const staticDir = path.join(root, 'files/media');
@@ -56,21 +55,6 @@ describe('missingFileHandler', () => {
       status: 404,
       message: "File 'old-1.txt' for collection 'media' isn't on disk at files/media/old-1.txt.",
     });
-  });
-
-  it('gives the move hint only for the default folder', async () => {
-    vi.spyOn(process, 'cwd').mockReturnValue(root);
-    const handler = missingFileHandler('media');
-    const hint = (staticDir: string) =>
-      call(handler, { staticDir, handlers: [handler] }, 'a.txt').catch(
-        (caught: { hint?: string }) => caught.hint,
-      );
-
-    expect(await hint('files/media')).toBe(
-      "Move them (mv media files/media) or set upload.staticDir: 'media'.",
-    );
-    expect(await hint(path.join(root, 'elsewhere'))).toContain('upload.staticDir');
-    expect(await hint(path.join(root, 'elsewhere'))).not.toContain('mv media');
   });
 
   it('names an absolute path for a folder outside the working directory', async () => {
@@ -117,105 +101,6 @@ describe('missingFileHandler', () => {
   it('is told apart from other handlers', () => {
     expect(isMissingFileHandler(missingFileHandler('media'))).toBe(true);
     expect(isMissingFileHandler(vi.fn())).toBe(false);
-  });
-});
-
-describe('warnMovedStaticDirs', () => {
-  const media = { slug: 'media', upload: { staticDir: 'files/media' } };
-
-  async function warnings(collections = [media]) {
-    const logger = { warn: vi.fn() };
-
-    await warnMovedStaticDirs({ collections, logger, cwd: root });
-
-    return logger.warn.mock.calls.map(([message]) => message);
-  }
-
-  async function put(file: string) {
-    await mkdir(path.dirname(path.join(root, file)), { recursive: true });
-    await writeFile(path.join(root, file), 'x');
-  }
-
-  it('warns once when the old folder holds files and the new one is missing', async () => {
-    await put('media/old-1.txt');
-    await put('media/old-2.txt');
-
-    expect(await warnings()).toEqual([
-      "[frogbot] Upload collection 'media' now stores files in files/media (was media/). Move them (mv media files/media) or set upload.staticDir: 'media'.",
-    ]);
-  });
-
-  it('warns when the new folder exists but is empty', async () => {
-    await put('media/old-1.txt');
-    await mkdir(path.join(root, 'files/media'), { recursive: true });
-
-    expect(await warnings()).toHaveLength(1);
-  });
-
-  it('is silent when both folders are missing or empty', async () => {
-    expect(await warnings()).toEqual([]);
-
-    await mkdir(path.join(root, 'media'));
-
-    expect(await warnings()).toEqual([]);
-  });
-
-  it.each(['.gitkeep', '.DS_Store'])(
-    'is silent when the old folder holds only %s',
-    async (name) => {
-      await put(`media/${name}`);
-
-      expect(await warnings()).toEqual([]);
-    },
-  );
-
-  it('is silent when the new folder already holds files', async () => {
-    await put('media/old-1.txt');
-    await put('files/media/new-1.txt');
-
-    expect(await warnings()).toEqual([]);
-  });
-
-  it("doesn't count other collections' new folders as old files of 'files'", async () => {
-    await put('files/media/new-1.txt');
-
-    expect(
-      await warnings([
-        { slug: 'files', upload: { staticDir: 'files/files' } },
-        { slug: 'media', upload: { staticDir: 'files/media' } },
-      ]),
-    ).toEqual([]);
-  });
-
-  it("doesn't count another collection's own folder under files/ as old files of 'files'", async () => {
-    await put('files/archive/doc.pdf');
-
-    expect(
-      await warnings([
-        { slug: 'files', upload: { staticDir: 'files/files' } },
-        { slug: 'docs', upload: { staticDir: './files/archive/' } },
-      ]),
-    ).toEqual([]);
-  });
-
-  it("gives 'files' a hint that doesn't move the folder into itself", async () => {
-    await put('files/old-1.txt');
-
-    expect(await warnings([{ slug: 'files', upload: { staticDir: 'files/files' } }])).toEqual([
-      "[frogbot] Upload collection 'files' now stores files in files/files (was files/). Move the files in files/ into files/files, or set upload.staticDir: 'files'.",
-    ]);
-  });
-
-  it('skips a set staticDir, local storage off, and collections without uploads', async () => {
-    await put('media/old-1.txt');
-
-    expect(
-      await warnings([
-        { slug: 'media', upload: { staticDir: 'media' } },
-        { slug: 'media', upload: { staticDir: 'files/media', disableLocalStorage: true } },
-        { slug: 'media', upload: false },
-      ] as never),
-    ).toEqual([]);
   });
 });
 

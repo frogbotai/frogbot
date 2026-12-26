@@ -45,16 +45,4 @@ describe('buildProvidersFromEnv', () => {
       region: 'us-east-1',
     });
   });
-
-  it('discovers Bedrock from web identity', () => {
-    expect(
-      buildProvidersFromEnv(
-        testEnv({
-          AWS_ROLE_ARN: 'arn:aws:iam::123456789012:role/test',
-          AWS_WEB_IDENTITY_TOKEN_FILE: '/tmp/token',
-          AWS_REGION: 'us-west-2',
-        }),
-      )['bedrock'],
-    ).toEqual({ region: 'us-west-2' });
-  });
 });

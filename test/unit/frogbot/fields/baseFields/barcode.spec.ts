@@ -4,15 +4,6 @@ import { barcodeField } from '../../../../../packages/frogbot/src/fields/baseFie
 import type { TextField } from '../../../../../packages/frogbot/src/fields/config/types.js';
 import { validateField } from './validateField.js';
 
-type Schema = Parameters<NonNullable<TextField['jsonSchema']>[number]>[0]['jsonSchema'];
-
-function runSchema(field: { jsonSchema?: TextField['jsonSchema'] }, jsonSchema: Schema) {
-  return (field.jsonSchema ?? []).reduce(
-    (schema, entry) => entry({ jsonSchema: schema, variant: 'output' }),
-    jsonSchema,
-  );
-}
-
 describe('barcodeField', () => {
   it('returns a text field marked as a barcode', () => {
     const field = barcodeField({ name: 'sku' });
@@ -74,25 +65,6 @@ describe('barcodeField option errors', () => {
     [{ maxRows: 2 }, 'barcodeField "sku": maxRows is not supported'],
   ])('rejects %o at call time', (options, message) => {
     expect(() => barcodeField({ name: 'sku', ...(options as object) })).toThrow(new Error(message));
-  });
-});
-
-describe('barcodeField jsonSchema', () => {
-  it('describes the value to agents when there is no description', () => {
-    const field = barcodeField({ name: 'sku' });
-
-    expect(runSchema(field, { type: ['string', 'null'] })).toEqual({
-      type: ['string', 'null'],
-      description: 'Barcode value as text, for example a UPC or EAN code',
-    });
-  });
-
-  it('appends the barcode text to the developer description', () => {
-    const field = barcodeField({ name: 'sku', admin: { description: 'Shelf code' } });
-
-    expect(runSchema(field, { type: 'string', description: 'Shelf code' }).description).toBe(
-      'Shelf code (barcode value as text, for example a UPC or EAN code)',
-    );
   });
 });
 

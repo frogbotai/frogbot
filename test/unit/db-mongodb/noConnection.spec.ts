@@ -1,10 +1,8 @@
 import { createRequire } from 'node:module';
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { mongooseAdapter } from '../../../packages/db-mongodb/src/index.js';
-
-vi.mock('frogbot/internal', () => import('../../../packages/frogbot/src/exports/internal.js'));
 
 const require = createRequire(
   new URL('../../../packages/db-mongodb/package.json', import.meta.url),

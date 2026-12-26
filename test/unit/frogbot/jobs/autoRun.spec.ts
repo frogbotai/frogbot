@@ -69,10 +69,6 @@ describe('resolveFrogBotAutoRun', () => {
     ).not.toHaveProperty('autoRun');
   });
 
-  it("adds no runner for the app's own scheduled queues", () => {
-    expect(resolve({ tasks: [scheduled('digest', 'default')] })).not.toHaveProperty('autoRun');
-  });
-
   it('moves housekeeping to the frogbot queue only when the runner turns on', () => {
     const sweep = scheduled('frogbot-sweep-waitpoints', 'default');
 

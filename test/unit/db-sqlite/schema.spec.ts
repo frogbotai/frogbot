@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { sqliteAdapter } from '../../../packages/db-sqlite/src/index';
 import {
@@ -17,10 +17,6 @@ import {
   withoutRepeatedIndexes,
 } from '../../../packages/db-sqlite/src/schema/rebuild';
 import { keepLiveSchema, type RawTable } from '../../../packages/frogbot/src/exports/internal';
-
-vi.mock('frogbot/internal', () => import('../../../packages/frogbot/src/exports/internal.js'));
-vi.mock('frogbot/aggregate', () => import('../../../packages/frogbot/src/exports/aggregate.js'));
-vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
 
 const now = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 

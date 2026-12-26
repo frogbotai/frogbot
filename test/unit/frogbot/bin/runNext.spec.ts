@@ -67,7 +67,7 @@ describe('canResolveFromProject', () => {
   });
 });
 
-describe('runNext', () => {
+describe('runNext on Windows, which keeps `frogbot` running beside Next', () => {
   let exitSpy: ReturnType<typeof vi.spyOn>;
   let errorSpy: ReturnType<typeof vi.spyOn>;
 
@@ -77,6 +77,7 @@ describe('runNext', () => {
     });
 
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
     mocks.resolve.mockImplementation(() => '/proj/node_modules/next/dist/bin/next');
   });
 

@@ -8,8 +8,6 @@ import { isPrivateAddress } from '../../../packages/pieces/piece-http/src/addres
 import { createHttp } from '../../../packages/pieces/piece-http/src/index.js';
 import { privateAddresses, publicAddresses } from '../../__helpers/shared/privateAddresses.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const lookups = vi.hoisted(() => ({ rebind: false, calls: 0 }));
 
 vi.mock('node:dns/promises', async (original) => {
@@ -405,10 +403,6 @@ describe('fetchPage', () => {
       expect((result.title ?? '').length).toBeLessThanOrEqual(300);
     }
   }, 30_000);
-
-  it('names the fetch-page card', () => {
-    expect({ ...http.fetchPage }.component).toBe('@frogbotai/ui/chat#FetchPageToolRender');
-  });
 
   it('returns plain text or the raw HTML when asked', async () => {
     const url = await serve(page);

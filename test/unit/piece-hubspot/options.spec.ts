@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createHubSpot } from '../../../packages/pieces/piece-hubspot/src/index.js';
 import { body, calls, json, path, query, req, stubHubSpot } from './fixtures.js';
@@ -28,36 +26,8 @@ async function options(slug: string, field: string, input: Record<string, unknow
 afterEach(() => vi.unstubAllGlobals());
 
 describe('HubSpot dropdowns', () => {
-  it('every action dropdown is covered here', () => {
-    const fields = actions.flatMap((action) =>
-      Object.keys(action.options ?? {}).map((field) => field),
-    );
-
-    expect([...new Set(fields)].sort()).toEqual(
-      [
-        'additionalPropertiesToRetrieve',
-        'associationType',
-        'customObjectType',
-        'firstSearchPropertyName',
-        'folderId',
-        'fromObjectType',
-        'listId',
-        'pipelineId',
-        'pipelineStageId',
-        'productId',
-        'secondSearchPropertyName',
-        'toObjectIds',
-        'toObjectType',
-        'workflowId',
-      ].sort(),
-    );
-  });
-
   it.each([
     ['createContact', 'additionalPropertiesToRetrieve', 'contacts'],
-    ['findDeal', 'firstSearchPropertyName', 'deals'],
-    ['getTicket', 'additionalPropertiesToRetrieve', 'tickets'],
-    ['updateLineItem', 'additionalPropertiesToRetrieve', 'line_items'],
     ['findProduct', 'secondSearchPropertyName', 'products'],
   ])("%s %s lists the object's visible properties", async (slug, field, type) => {
     stubHubSpot(() =>

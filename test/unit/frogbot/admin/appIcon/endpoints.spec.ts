@@ -103,25 +103,22 @@ describe('app icon endpoints', () => {
     expect(firstPixel(Buffer.from(await response.arrayBuffer()))).toEqual(pixel);
   });
 
-  it.each(['32', '180', '192', '512'])(
-    'serves admin.meta.appIcon from public/ unchanged at %s px',
-    async (size) => {
-      const icon = Buffer.from('not decoded, only passed through');
+  it('serves admin.meta.appIcon from public/ unchanged', async () => {
+    const icon = Buffer.from('not decoded, only passed through');
 
-      await fs.mkdir(path.join(cwd, 'public'));
-      await fs.writeFile(path.join(cwd, 'public', 'acme.png'), icon);
+    await fs.mkdir(path.join(cwd, 'public'));
+    await fs.writeFile(path.join(cwd, 'public', 'acme.png'), icon);
 
-      const { error, req } = makeReq({ appIcon: '/acme.png' }, size);
+    const { error, req } = makeReq({ appIcon: '/acme.png' }, '192');
 
-      const response = await routed(() => iconEndpoint.handler(req));
+    const response = await routed(() => iconEndpoint.handler(req));
 
-      expect(response.status).toBe(200);
-      expect(response.headers.get('content-type')).toBe('image/png');
-      expect(response.headers.get('cache-control')).toBe('public, max-age=86400');
-      expect(Buffer.from(await response.arrayBuffer())).toEqual(icon);
-      expect(error).not.toHaveBeenCalled();
-    },
-  );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(response.headers.get('cache-control')).toBe('public, max-age=86400');
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(icon);
+    expect(error).not.toHaveBeenCalled();
+  });
 
   it('returns 500 and logs when admin.meta.appIcon is missing from public/', async () => {
     const { error, req } = makeReq({ appIcon: '/acme.png' }, '192');

@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const packageRoot = process.cwd();
+const tsc = path.join(root, 'node_modules', 'typescript-7', 'bin', 'tsc');
 const cache = path.join(packageRoot, 'node_modules', '.cache', 'frogbot-build');
 const buildInfo = path.join(cache, 'tsconfig.tsbuildinfo');
 const stampFile = path.join(cache, 'stamp.json');
@@ -116,7 +117,6 @@ const writeIfChanged = async (file, content) => {
 const build = async () => {
   const packageRequire = createRequire(path.join(packageRoot, 'package.json'));
   const ts = packageRequire('typescript');
-  const tsc = packageRequire.resolve('typescript/bin/tsc');
   const { transformFile } = await import('@swc/core');
 
   const configFile = ts.readJsonConfigFile(
