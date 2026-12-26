@@ -50,6 +50,7 @@ import ListIcon from '../../../icons/icons/ListIcon.js';
 import ListNumberedIcon from '../../../icons/icons/ListNumberedIcon.js';
 import SparkleIcon from '../../../icons/icons/SparkleIcon.js';
 import TableIcon from '../../../icons/icons/TableIcon.js';
+import { scrollParent } from '../../../lib/scroll-parent.js';
 import { BLOCKS, setBlock } from './document-blocks.js';
 import { insertTable } from './document-table.js';
 import { linkAddress } from './link-address.js';
@@ -124,14 +125,6 @@ function $readShown(): Shown | undefined {
     ),
     link: Boolean($findMatchingParent(anchor, $isLinkNode)),
   };
-}
-
-function scrollParent(node: HTMLElement): HTMLElement | undefined {
-  for (let current = node.parentElement; current; current = current.parentElement) {
-    if (/(auto|scroll)/.test(getComputedStyle(current).overflowY)) return current;
-  }
-
-  return undefined;
 }
 
 function selectionRect(root: HTMLElement): DOMRect | undefined {

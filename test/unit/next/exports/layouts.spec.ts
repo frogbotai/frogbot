@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   connection: vi.fn(() => Promise.resolve()),
   handleServerFunctions: vi.fn((args: unknown) => Promise.resolve(args)),
   patchPreference: vi.fn(),
+  renderListGroups: vi.fn(),
   renderRecordPanel: vi.fn(),
 }));
 
@@ -22,6 +23,8 @@ vi.mock('@frogbotai/ui/admin', () => ({
 vi.mock('@frogbotai/ui/admin/rsc', () => ({
   PATCH_PREFERENCE: 'frogbot-patch-preference',
   patchPreferenceHandler: mocks.patchPreference,
+  RENDER_LIST_GROUPS: 'frogbot-render-list-groups',
+  renderListGroupsHandler: mocks.renderListGroups,
   RENDER_RECORD_PANEL: 'frogbot-render-record-panel',
   renderRecordPanelHandler: mocks.renderRecordPanel,
 }));
@@ -155,6 +158,7 @@ describe('@frogbotai/next layouts', () => {
 
     expect(forwarded.serverFunctions).toEqual({
       'frogbot-patch-preference': mocks.patchPreference,
+      'frogbot-render-list-groups': mocks.renderListGroups,
       'frogbot-render-record-panel': mocks.renderRecordPanel,
       'my-function': own,
     });

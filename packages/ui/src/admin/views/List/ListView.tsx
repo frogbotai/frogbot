@@ -1,27 +1,15 @@
 import { getTranslation } from '@payloadcms/translations';
 import { getClientConfig } from '@payloadcms/ui/utilities/getClientConfig';
 import { LIST_DEFAULT_LIMIT } from 'frogbot';
-import type {
-  AdminViewServerProps,
-  ListViewServerProps,
-  PayloadRequest,
-  SanitizedCollectionConfig,
-} from 'payload';
+import type { AdminViewServerProps, ListViewServerProps } from 'payload';
 import { formatAdminURL, transformColumnsToPreferences } from 'payload/shared';
 
-import { getOptionColors } from '../../fields/optionColor.js';
-import { getPath } from '../cells.js';
 import { createViewRequest, getRuntimeViews, resolveCollectionViews } from '../collectionViews.js';
 import { deleteAccess } from '../deleteAccess.js';
-import { resolveFieldAtPath } from '../fieldPath.js';
 import { buildFrameSlots } from '../frame.js';
-import { selectPath } from '../groups/resolve.js';
 import { redirectRecordParam } from '../panel/redirectRecord.js';
-import { getUseAsDone, isRecordDone } from '../records/state.js';
 import { fingerprint } from '../viewBase.js';
 import { clearStoredLimit, isDefaultLimit } from '../viewSetup.js';
-import { getEditableColumns } from './cellEdit/editable.js';
-import { findEditableCells, isUnconditional, readCellValues } from './cellEdit/editableCells.js';
 import { DefaultListView } from './DefaultListView.client.js';
 import { resolveEmptyGroupColumns } from './emptyGroupColumns.js';
 import { type ListEmpty, resolveListEmpty } from './listEmpty.js';
@@ -29,72 +17,10 @@ import { ListFrameClient } from './ListFrame.client.js';
 import { type ListRuntimeView, resolveListState } from './listState.js';
 import { isCollectionRoot, isDrawer, renderFirstView, renderListRoute } from './rootView.js';
 import { withRowIds } from './rowIds.js';
+import { readRowProps } from './rowProps.js';
 import { titleLinks } from './titleLink.js';
 
 type Row = Record<string, unknown>;
-
-async function findDoneIds({
-  collectionSlug,
-  docs,
-  req,
-  trash,
-  useAsDone,
-}: {
-  collectionSlug: string;
-  docs: Row[];
-  req: PayloadRequest;
-  trash: boolean;
-  useAsDone: string | undefined;
-}): Promise<string[] | undefined> {
-  if (!useAsDone) return undefined;
-
-  const unread = docs.filter((doc) => getPath(doc, useAsDone) === undefined).map((doc) => doc.id);
-  const read = unread.length
-    ? await req.payload.find({
-        collection: collectionSlug,
-        depth: 0,
-        limit: unread.length,
-        overrideAccess: false,
-        pagination: false,
-        req,
-        select: selectPath(useAsDone),
-        trash,
-        where: { id: { in: unread } },
-      })
-    : { docs: [] };
-
-  const doneElsewhere = new Set(
-    (read.docs as Row[]).filter((doc) => isRecordDone(doc, useAsDone)).map((doc) => doc.id),
-  );
-
-  return docs
-    .filter((doc) => isRecordDone(doc, useAsDone) || doneElsewhere.has(doc.id))
-    .map((doc) => String(doc.id));
-}
-
-function findRowColors({
-  collectionConfig,
-  color,
-  rows,
-}: {
-  collectionConfig: SanitizedCollectionConfig;
-  color: string | undefined;
-  rows: Row[];
-}): Record<string, string> | undefined {
-  const field = color ? resolveFieldAtPath(collectionConfig.fields, color)?.field : undefined;
-  const colors = field ? getOptionColors(field) : undefined;
-
-  if (!color || !colors) return undefined;
-
-  return Object.fromEntries(
-    rows.flatMap((row) => {
-      const value: unknown = getPath(row, color);
-      const key = String(Array.isArray(value) ? value[0] : value);
-
-      return Object.hasOwn(colors, key) ? [[String(row.id), colors[key]]] : [];
-    }),
-  );
-}
 
 /**
  * The list view Payload renders. On the collection's own page it renders in FrogBot's shared view
@@ -194,7 +120,6 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
     ? await resolveListState({
         access,
         inDrawer,
-        navigationLabel,
         props: { ...props, columnState: clientProps.columnState },
         req,
         view,
@@ -247,68 +172,39 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
   const rows =
     grouped?.docs ?? clientProps.groupedData?.flatMap((group) => group.data.docs as Row[]) ?? docs;
 
-  const rowColors = isList
-    ? findRowColors({ collectionConfig, color: view.color, rows })
-    : undefined;
-
-  const useAsDone = getUseAsDone(collectionConfig);
-
-  const trash = clientProps.viewType === 'trash';
-  const doneIds = await findDoneIds({ collectionSlug, docs: rows, req, trash, useAsDone });
-  const doneCells =
-    doneIds && useAsDone && !trash
-      ? await findEditableCells({ collectionConfig, columns: [useAsDone], docs: rows, req })
-      : undefined;
-
-  const doneEditable =
-    doneCells &&
-    Object.entries(doneCells)
-      .filter(([, paths]) => paths.length)
-      .map(([id]) => id);
-
-  const editableColumns = isList
-    ? getEditableColumns({
-        columns: (clientProps.columnState ?? [])
-          .filter(({ active }) => active)
-          .map(({ accessor }) => accessor),
-        editable: view.editable,
-        fields: collectionConfig.fields,
-        permissions: permissions?.collections?.[collectionSlug],
-      })
-    : [];
-
-  const editableCells = await findEditableCells({
+  const { editableColumns, rowProps } = await readRowProps({
     collectionConfig,
-    columns: editableColumns,
+    columns: (clientProps.columnState ?? [])
+      .filter(({ active }) => active)
+      .map(({ accessor }) => accessor),
     docs: rows,
+    permissions,
     req,
+    trash: clientProps.viewType === 'trash',
+    view: isList ? view : undefined,
   });
 
   return (
     <ListFrameClient
       {...slots}
+      {...rowProps}
       AfterList={clientProps.AfterList}
       AfterListTable={clientProps.AfterListTable}
       BeforeList={clientProps.BeforeList}
       BeforeListTable={clientProps.BeforeListTable}
-      cellValues={readCellValues({
-        columns: editableColumns.filter((path) => isUnconditional(collectionConfig.fields, path)),
-        docs: rows,
-      })}
       Description={clientProps.Description ?? slots.Description}
-      doneEditable={doneEditable}
-      doneIds={doneIds}
       droppedFilter={list?.droppedFilter}
       empty={empty}
       grid={list?.grid}
+      groupsQuery={grouped?.query}
       inlineAdd={list?.inlineAdd}
-      editableCells={editableCells}
       editableColumns={editableColumns}
       isEmpty={isEmpty}
       loadError={list?.loadError}
       listMenuItems={clientProps.listMenuItems}
       listProps={{
         ...clientProps,
+        groupedData: grouped ? undefined : clientProps.groupedData,
         Table:
           grouped?.Table ??
           withRowIds(clientProps.Table, {
@@ -318,13 +214,13 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       }}
       pagedGroups={grouped?.pagedGroups}
       adjusted={list?.adjusted}
-      rowColors={rowColors}
       summary={
         list && {
           ...list.summary,
           page: (data as { page?: number } | undefined)?.page,
           version: fingerprint({
             counts: grouped?.counts,
+            lastChange: grouped?.lastChange,
             rows,
             totalDocs:
               grouped?.totalDocs ?? (data as { totalDocs?: number } | undefined)?.totalDocs,

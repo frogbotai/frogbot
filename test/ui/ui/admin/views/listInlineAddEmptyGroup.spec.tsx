@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { type ReactNode, Suspense, use, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { GroupRowsProvider } from '../../../../../packages/ui/src/admin/views/List/GroupRows.client.js';
 import {
   GroupSection,
   type GroupSectionProps,
@@ -101,6 +102,7 @@ const props: Omit<GroupSectionProps, 'count'> = {
   prefill: { status: 'todo' },
   step: 50,
   tableId: 't',
+  value: 'todo',
   viewType: 'list',
   where: {},
 };
@@ -207,6 +209,51 @@ describe('empty group add row', () => {
     });
 
     expect(screen.getByRole('button', { name: 'Choose priority' })).toBeTruthy();
+  });
+});
+
+describe('a group whose rows load later', () => {
+  it('keeps the height of its rows and its true count, with the add row at the end', () => {
+    const { container } = render(
+      <GroupSection {...props} count={120}>
+        {table}
+      </GroupSection>,
+    );
+
+    const content = container.querySelector<HTMLElement>('[data-rows-pending]')!;
+
+    expect(content.getAttribute('aria-busy')).toBe('true');
+    expect(content.style.getPropertyValue('--fb-group-rows')).toBe('50');
+    expect(screen.getByRole('heading').textContent).toBe('To do120');
+    expect(screen.queryByRole('button', { name: 'Load 50 more · 70 left' })).not.toBeNull();
+  });
+});
+
+describe('a group the server rendered collapsed, once opened', () => {
+  const open = (away?: boolean) => {
+    const groups = away === undefined ? {} : { todo: { away, rows: { Table: table } } };
+
+    const { container } = render(
+      <GroupRowsProvider value={{ groups, render: undefined, setNear: vi.fn() } as never}>
+        <GroupSection {...props} collapsed count={5} />
+      </GroupRowsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand To do' }));
+
+    return container;
+  };
+
+  it('shows skeleton rows while its rows load', async () => {
+    const container = open();
+
+    await waitFor(() => expect(container.querySelector('.fb-list-skeleton')).not.toBeNull());
+  });
+
+  it('keeps its rows when they scroll away, as it has no empty table to hold their height', () => {
+    open(true);
+
+    expect(screen.getByText('First')).toBeTruthy();
   });
 });
 

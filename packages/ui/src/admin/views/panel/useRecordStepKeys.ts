@@ -4,12 +4,12 @@ import { type RefObject, useEffect } from 'react';
 
 import { isInOpenMenu } from '../../../components/side-panel-bar.js';
 import { isTyping } from './panelKeys.js';
-import { adjacentRecord, revealRecord, viewRecordIds } from './recordSteps.js';
+import { adjacentRecord, revealRecord, revealUnloaded, viewRecordIds } from './recordSteps.js';
 import type { RecordPanelContextValue } from './types.js';
 
 /**
  * While the panel is open, `j` and `k` open the view's next and previous record and scroll it
- * into sight, unless the key goes to a field, a menu or a layer `isLayerOpen` reports.
+ * into sight, or scroll to the ones still to load so the next press opens them, unless the key goes to a field, a menu or a layer `isLayerOpen` reports.
  */
 export function useRecordStepKeys({
   asideRef,
@@ -38,8 +38,16 @@ export function useRecordStepKeys({
       const view = viewRef.current;
       if (!openId || !view) return;
       const next = adjacentRecord(viewRecordIds(view, asideRef.current), openId, step);
-      if (!next) return;
+      if (next === undefined) return;
+
       event.preventDefault();
+
+      if (!next) {
+        revealUnloaded({ current: openId, skip: asideRef.current, step, view });
+
+        return;
+      }
+
       openRecord.current.open(next);
       requestAnimationFrame(() => revealRecord(view, next, asideRef.current));
     };

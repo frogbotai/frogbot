@@ -24,9 +24,18 @@ const page: {
   hosts: Set<Host>;
   last: number;
   running?: Run;
+  settles: Set<Change>;
   timer?: ReturnType<typeof setTimeout>;
   waiting: Run[];
-} = { after: new Set(), held: false, holds: 0, hosts: new Set(), last: 0, waiting: [] };
+} = {
+  after: new Set(),
+  held: false,
+  holds: 0,
+  hosts: new Set(),
+  last: 0,
+  settles: new Set(),
+  waiting: [],
+};
 
 function clearLive(): void {
   clearTimeout(page.timer);
@@ -59,11 +68,17 @@ function land(run: Run): void {
   page.after.clear();
 
   const moves = after.map((change) => change()).filter((move) => move !== undefined);
+  const settling = [...page.settles].map((settle) => settle()).filter((wait) => wait !== undefined);
 
-  run.done.forEach((resolve) => resolve());
+  if (settling.length) void Promise.all(settling).then(() => finish(run));
+  else finish(run);
 
   if (moves.length) void Promise.all(moves).then(() => proceed(run));
   else proceed(run);
+}
+
+function finish({ done }: Run): void {
+  done.forEach((resolve) => resolve());
 }
 
 function proceed(run: Run): void {
@@ -92,7 +107,7 @@ function leave(host: Host): void {
   if (hosts.size) return;
 
   page.running = undefined;
-  page.waiting.splice(0).forEach(({ done }) => done.forEach((resolve) => resolve()));
+  page.waiting.splice(0).forEach(finish);
   page.last = 0;
   clearLive();
 }
@@ -244,7 +259,8 @@ export function useLiveRefresh(): Refresh {
  * Renders the server-rendered view again without the live schedule's wait, for the person's own
  * save, retry or reset. It shares the page's one refresh at a time: it starts at once, or as soon
  * as the running refresh has landed. `navigate` replaces the plain refresh, for a change of URL.
- * The promise resolves once a refresh that started after the call is on screen.
+ * The promise resolves once a refresh that started after the call is on screen, with the rows a view
+ * loads after it (`useRefreshSettle`).
  *
  * Payload adds a list's saved page size, sort and columns to the URL before Next.js listens for it.
  * A plain refresh would put the older URL back, and Payload would add them again as a new query,
@@ -254,6 +270,37 @@ export function usePageRefresh(): (navigate?: () => void) => Promise<void> {
   const refresh = useHost();
 
   return useCallback((navigate) => refreshPage(refresh, navigate), [refresh]);
+}
+
+/**
+ * Keeps the `usePageRefresh` promises of a refresh that landed waiting while the view is `loading`
+ * the rows that refresh left out, so a saved draft stays until its row shows.
+ */
+export function useRefreshSettle(loading: boolean): void {
+  const latest = useRef(loading);
+  const waiting = useRef<(() => void)[]>([]);
+
+  latest.current = loading;
+
+  const settle = useCallback(() => waiting.current.splice(0).forEach((resolve) => resolve()), []);
+
+  useEffect(() => {
+    const wait = () =>
+      latest.current
+        ? new Promise<void>((resolve) => void waiting.current.push(resolve))
+        : undefined;
+
+    page.settles.add(wait);
+
+    return () => {
+      page.settles.delete(wait);
+      settle();
+    };
+  }, [settle]);
+
+  useEffect(() => {
+    if (!loading) settle();
+  }, [loading, settle]);
 }
 
 /** `usePageRefresh` for a view that shows the wait: `refreshing` until the refresh is on screen. */
