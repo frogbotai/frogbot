@@ -167,6 +167,7 @@ describe('a list that hears a change made elsewhere', () => {
           where: { done: { equals: false } },
         }}
         tabs={[]}
+        viewDefaults={{}}
         {...props}
       />,
     );
