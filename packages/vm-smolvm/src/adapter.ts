@@ -11,6 +11,7 @@ import type {
   VMState,
 } from 'frogbot/vm';
 
+import { whenFree } from './busy.js';
 import { machineClient } from './client.js';
 import { smolvmDriver } from './driver.js';
 import {
@@ -188,12 +189,16 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
     const http = server(url);
 
     try {
-      await http.json({
-        method,
-        path: `${path(machine)}/${action}`,
-        json,
-        ...(signal ? { signal } : {}),
-      });
+      await whenFree(
+        () =>
+          http.json({
+            method,
+            path: `${path(machine)}/${action}`,
+            json,
+            ...(signal ? { signal } : {}),
+          }),
+        signal,
+      );
     } catch (error) {
       if (isSmolvmError(error, 404)) {
         throw frogbotError('vm.not-found', `The machine '${machine}' is gone.`);
@@ -312,13 +317,13 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
       await lifecycle(binding, 'start', { branchable: branchable ?? false });
     },
     stop: ({ binding }) => lifecycle(binding, 'stop'),
-    async destroy({ binding }) {
+    async destroy({ binding, signal }) {
       if (!binding) return;
 
       const { machine, url } = bindingOf(binding);
 
       try {
-        await server(url).json({ method: 'DELETE', path: path(machine) });
+        await whenFree(() => server(url).json({ method: 'DELETE', path: path(machine) }), signal);
       } catch (error) {
         if (!isSmolvmError(error, 404)) throw error;
       }
