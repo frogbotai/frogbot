@@ -242,6 +242,7 @@ export type VMAdapter = {
   /**
    * Boots the machine. `branchable` keeps it ready for `branch`. `network` replaces what the machine may reach; an
    * adapter that can't change it throws `vm.unsupported`, or `vm.running` when the machine must be stopped first.
+   * Throw `vm.busy` when the host is still stopping or starting the machine, so the caller knows to try again.
    */
   start: (
     args: VMRef & { branchable?: boolean; credentials: VMCredentials; network?: VMNetwork },
