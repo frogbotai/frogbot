@@ -22,7 +22,10 @@ async function readableIds({ commentsSlug, req, slug, where }: Records): Promise
     return docs.map((doc) => String(doc.id));
   };
 
-  if (req.frogbot.collections[commentsSlug].config.versions) return read();
+  const { flattenedFields, versions } = req.frogbot.collections[commentsSlug].config;
+  const documentId = flattenedFields.find(({ name }) => name === 'documentId');
+
+  if (versions || documentId?.access?.read) return read();
 
   const commented = (limit?: number) =>
     req.frogbot.findDistinct({
@@ -67,7 +70,8 @@ async function readableIds({ commentsSlug, req, slug, where }: Records): Promise
  * the user may read only some records, it takes the records that comments matching `where` are on
  * and asks which of those the user may read. If those are many, and more than the records the user
  * may read, it lists the records the user may read instead. It always does when comments have
- * versions, because a draft or an older version can be on another record than its comment.
+ * versions, because a draft or an older version can be on another record than its comment, and when
+ * the app limits who may read `documentId`, because listing its values fails for everyone else.
  */
 export async function readableWhere({
   commentsSlug,

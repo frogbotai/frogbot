@@ -4,11 +4,13 @@ vi.resetModules();
 
 const { env } = process;
 const variables = { ...env };
+const cachedApps = globalThis as { _payload?: Map<string, unknown> };
 
 afterAll(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  cachedApps._payload?.clear();
 
   for (const prototype of [Array.prototype, String.prototype]) {
     for (const name of Object.keys(prototype)) {
