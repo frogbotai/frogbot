@@ -326,6 +326,8 @@ export type {
   GetCollectionInputSchemaProps,
 } from './collections/getCollectionInputSchema.js';
 export { getCollectionInputSchema } from './collections/getCollectionInputSchema.js';
+export type { ToStoredIDArgs } from './collections/storedID.js';
+export { toStoredID } from './collections/storedID.js';
 export { buildConfig } from './config/build.js';
 export { GROUP_BY_FIELD_TYPES, LIST_DEFAULT_LIMIT } from './config/collectionViews.js';
 export type { FrogBotSanitizedConfig, SanitizedRoutes } from './config/sanitized.js';
