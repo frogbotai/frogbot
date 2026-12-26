@@ -1,4 +1,5 @@
 import { getTranslation } from '@payloadcms/translations';
+import { getClientConfig } from '@payloadcms/ui/utilities/getClientConfig';
 import { LIST_DEFAULT_LIMIT } from 'frogbot';
 import type {
   AdminViewServerProps,
@@ -6,7 +7,7 @@ import type {
   PayloadRequest,
   SanitizedCollectionConfig,
 } from 'payload';
-import { formatAdminURL } from 'payload/shared';
+import { formatAdminURL, transformColumnsToPreferences } from 'payload/shared';
 
 import { getOptionColors } from '../../fields/optionColor.js';
 import { getPath } from '../cells.js';
@@ -22,6 +23,7 @@ import { clearStoredLimit, isDefaultLimit } from '../viewSetup.js';
 import { getEditableColumns } from './cellEdit/editable.js';
 import { findEditableCells, isUnconditional, readCellValues } from './cellEdit/editableCells.js';
 import { DefaultListView } from './DefaultListView.client.js';
+import { resolveEmptyGroupColumns } from './emptyGroupColumns.js';
 import { type ListEmpty, resolveListEmpty } from './listEmpty.js';
 import { ListFrameClient } from './ListFrame.client.js';
 import { type ListRuntimeView, resolveListState } from './listState.js';
@@ -166,12 +168,38 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
   const query = req.query ?? {};
   const defaultLimit = collectionConfig.admin.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT;
 
+  if (clientProps.groupedData && !clientProps.columnState) {
+    clientProps.columnState = resolveEmptyGroupColumns({
+      clientConfig: getClientConfig({
+        config: payload.config,
+        i18n,
+        importMap: payload.importMap,
+        user: user ?? null,
+      }),
+      collectionConfig,
+      columns:
+        transformColumnsToPreferences(query.columns as string | string[] | undefined) ??
+        clientProps.queryPreset?.columns ??
+        props.listPreferences?.columns,
+      permissions,
+      req,
+    });
+  }
+
   if (isDefaultLimit(query.limit, defaultLimit)) {
     await clearStoredLimit(req, `collection-${collectionSlug}`);
   }
 
   const list = isList
-    ? await resolveListState({ access, inDrawer, navigationLabel, props, req, view, views })
+    ? await resolveListState({
+        access,
+        inDrawer,
+        navigationLabel,
+        props: { ...props, columnState: clientProps.columnState },
+        req,
+        view,
+        views,
+      })
     : undefined;
 
   const grouped = list?.grouped;

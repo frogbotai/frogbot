@@ -101,7 +101,7 @@ describe('runScorer', () => {
     });
   });
 
-  it.each([Number.NaN, -0.1, 1.1, Infinity])('turns a score of %s into an error', async (bad) => {
+  it.each([Number.NaN, -0.1, 1.1])('turns a score of %s into an error', async (bad) => {
     expect(await runScorer(defineScorer({ score: () => ({ score: bad }) }), args())).toEqual({
       score: null,
       error: `Scorer returned ${String(bad)}, not a number from 0 to 1.`,

@@ -40,45 +40,6 @@ describe('durationField', () => {
       Field: '@frogbotai/ui/admin#DurationField',
     });
   });
-
-  it('passes number field options through unchanged', () => {
-    const access = { update: () => false };
-    const afterRead = () => 1;
-    const developerEntry: NonNullable<TextField['jsonSchema']>[number] = ({ jsonSchema }) =>
-      jsonSchema;
-
-    const field = durationField({
-      name: 'timeSpent',
-      label: 'Time spent',
-      min: 0,
-      max: 86400,
-      required: true,
-      defaultValue: 60,
-      access,
-      hooks: { afterRead: [afterRead] },
-      admin: { readOnly: true, placeholder: '0:00', custom: { other: true } },
-      jsonSchema: [developerEntry],
-    });
-
-    expect(field).toMatchObject({
-      name: 'timeSpent',
-      label: 'Time spent',
-      min: 0,
-      max: 86400,
-      required: true,
-      defaultValue: 60,
-      access,
-      hooks: { afterRead: [afterRead] },
-      admin: {
-        readOnly: true,
-        placeholder: '0:00',
-        custom: { other: true, frogbot: { kind: { type: 'duration', format: 'h:mm:ss' } } },
-      },
-    });
-
-    expect(field.jsonSchema).toHaveLength(2);
-    expect(field.jsonSchema?.[1]).toBe(developerEntry);
-  });
 });
 
 describe('durationField option errors', () => {

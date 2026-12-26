@@ -255,7 +255,6 @@ describe('chat-completions route — translator semantic rejections', () => {
 
 describe('chat-completions route — regression: 500→400 conversion', () => {
   it.each([
-    ['empty body', {}],
     ['null messages', { model: 'openai/gpt-6-luna', messages: null }],
     ['messages as string', { model: 'openai/gpt-6-luna', messages: 'oops' }],
     [

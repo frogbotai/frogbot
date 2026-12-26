@@ -1,6 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
+import { describe, expect, it } from 'vitest';
 
 import type { QuestionInput } from '../../../packages/frogbot/src/exports/pieces.js';
 import { gitlabQuestions } from '../../../packages/pieces/piece-gitlab/src/questions.js';

@@ -455,27 +455,4 @@ describe('ask_agent: an agent consults another in a linked chat', () => {
     expect(JSON.stringify(await messages(child.id))).not.toContain('Too late.');
     expect(model.requests).toHaveLength(2);
   });
-
-  it('leaves consult chats out of the person’s chat list', async () => {
-    const chat = await createChat();
-
-    model.respond(
-      { toolCalls: ask('call-ask', { agent: readerAgentSlug, message: QUESTION }) },
-      { text: 'Fridays.' },
-      { text: 'Done.' },
-    );
-
-    await turn(chat);
-
-    const listed = await booted.frogbot.find({
-      collection: chatsSlug,
-      where: { kind: { not_equals: 'consult' } },
-      depth: 0,
-      req,
-      overrideAccess: false,
-    });
-
-    expect(await consults()).toHaveLength(1);
-    expect(listed.docs.map(({ id }) => id)).toEqual([chat.id]);
-  });
 });

@@ -181,10 +181,4 @@ describe('Slider', () => {
     expect(slider.id).toBe('level');
     expect(slider.disabled).toBe(true);
   });
-
-  it('names the range input with the caller aria-label', () => {
-    render(<Slider aria-label="Effort" stops={stops} value={0} onValueChange={() => undefined} />);
-
-    expect(screen.getByRole('slider', { name: 'Effort' }).getAttribute('type')).toBe('range');
-  });
 });

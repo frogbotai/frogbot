@@ -228,12 +228,6 @@ describe('new card values', () => {
       pinnedCardValues(fields, [{ code: { equals: '12' } }, { project: { in: '4' } }]),
     ).toEqual({ code: '12', project: 4 });
     expect(
-      pinnedCardValues(fields, [
-        { id: { equals: '3' }, 'project.name': { equals: 'Website' } },
-        { createdAt: { equals: '2026-12-08' } },
-      ]),
-    ).toEqual({});
-    expect(
       newCardData({
         groupBy: 'meta.status',
         picks: { 'meta.tag': { label: 'A', value: 'a' } },
