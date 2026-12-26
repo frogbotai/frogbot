@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 
 import { loadConfig } from '../config/load.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import { formatCliError } from './formatCliError.js';
 import { commandHelp } from './help.js';
 import { CliError, usageError } from './json.js';
