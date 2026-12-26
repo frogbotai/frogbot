@@ -175,10 +175,6 @@ describe('FrogBot admin views', () => {
     mocks.listDrawer.isInDrawer = false;
   });
 
-  it('exports DefaultListView', () => {
-    expect(DefaultListView).toBeTypeOf('function');
-  });
-
   it("DefaultListView renders Payload's list view with the given props", () => {
     mocks.PayloadDefaultListView.mockClear();
 

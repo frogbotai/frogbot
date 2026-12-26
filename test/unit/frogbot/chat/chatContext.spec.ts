@@ -57,7 +57,7 @@ function makeFind({
   turnMessage?: Record<string, unknown>;
 }) {
   return vi.fn((args: FindArgs) => {
-    if (args.limit !== 1) return Promise.resolve({ docs: history });
+    if (args.limit !== 1) return Promise.resolve({ docs: history.toReversed() });
 
     if (args.sort?.[0] === '-createdAt') {
       return Promise.resolve({ docs: turnMessage ? [turnMessage] : [] });
@@ -642,7 +642,7 @@ describe('resolveChatContext', () => {
       expect(findByID).not.toHaveBeenCalled();
     });
 
-    it('loads active history sorted by createdAt,id and returns validated UIMessages', async () => {
+    it('loads active history newest first and returns validated UIMessages oldest first', async () => {
       const { req, find } = makeReq({
         history: [
           {
@@ -660,7 +660,8 @@ describe('resolveChatContext', () => {
       expect(find).toHaveBeenLastCalledWith({
         collection: 'messages',
         where: { and: [{ chat: { equals: 'chat-1' } }, { status: { not_equals: 'queued' } }] },
-        sort: ['createdAt', 'id'],
+        sort: ['-createdAt', '-id'],
+        limit: 50,
         pagination: false,
         depth: 0,
         req,

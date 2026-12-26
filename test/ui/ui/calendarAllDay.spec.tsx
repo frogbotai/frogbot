@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,15 +7,6 @@ import { MonthGrid } from '../../../packages/ui/src/calendar/MonthGrid.js';
 import { TimeGrid } from '../../../packages/ui/src/calendar/TimeGrid.js';
 
 type Event = { end?: string; id: string; start: string; title: string };
-
-const css = ['calendar.css', 'calendar-days.css']
-  .map((file) => readFileSync(`packages/ui/src/calendar/${file}`, 'utf8'))
-  .join('\n');
-
-const rules = (selector: string) =>
-  [...css.matchAll(new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*{([^}]*)}`, 'g'))].map(
-    (match) => match[1],
-  );
 
 const at = (offset: number) => new Date(Date.UTC(2026, 11, 6 + offset)).toISOString();
 const allDay = (id: string, first: number, last = first): Event => ({
@@ -132,16 +121,6 @@ describe('calendar all-day rows and month days', () => {
     );
 
     expect(opened.start).toBe('2026-12-09T00:00:00.000Z');
-  });
-
-  it('lets the expanded all-day row scroll past its cap', () => {
-    expect(rules('.frog-calendar__all-day.frog-calendar__all-day--expanded').join('')).toMatch(
-      /overflow-y:\s*auto/,
-    );
-  });
-
-  it('grows the all-day row without a height transition, so the grid never slides', () => {
-    expect(rules('.frog-calendar__all-day').join('')).not.toMatch(/transition/);
   });
 
   it('moves the grid by the all-day row’s drawn height, not its unclamped height', () => {

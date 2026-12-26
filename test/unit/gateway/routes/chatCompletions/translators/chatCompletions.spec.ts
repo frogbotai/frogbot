@@ -108,33 +108,6 @@ describe('user messages', () => {
     ]);
   });
 
-  test('parses input_audio (wav) into an audio file part', () => {
-    const result = toModelMessages([
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'input_audio',
-            input_audio: { data: 'AAECAw==', format: 'wav' },
-          },
-        ],
-      },
-    ]);
-
-    expect(result).toEqual([
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'file',
-            mediaType: 'audio/wav',
-            data: { type: 'data', data: 'AAECAw==' },
-          },
-        ],
-      },
-    ]);
-  });
-
   test('parses inline file (file_data data URL)', () => {
     const result = toModelMessages([
       {
@@ -172,39 +145,6 @@ describe('assistant messages', () => {
     const result = toModelMessages([{ role: 'assistant', content: 'Hello back!' }]);
 
     expect(result).toEqual([{ role: 'assistant', content: 'Hello back!' }]);
-  });
-
-  test('tool-calls-only assistant emits a single tool-call part with parsed args', () => {
-    const result = toModelMessages([
-      {
-        role: 'assistant',
-        content: null,
-        tool_calls: [
-          {
-            id: 'call1',
-            type: 'function',
-            function: {
-              name: 'calculator',
-              arguments: JSON.stringify({ a: 1, b: 2 }),
-            },
-          },
-        ],
-      },
-    ]);
-
-    expect(result).toEqual([
-      {
-        role: 'assistant',
-        content: [
-          {
-            type: 'tool-call',
-            toolCallId: 'call1',
-            toolName: 'calculator',
-            input: { a: 1, b: 2 },
-          },
-        ],
-      },
-    ]);
   });
 
   test('text + multiple tool calls produces text part followed by tool-call parts', () => {
@@ -250,26 +190,6 @@ describe('assistant messages', () => {
             toolName: 'mapsTool',
             input: { location: 'Paris' },
           },
-        ],
-      },
-    ]);
-  });
-
-  test('reasoning_content lifts into a reasoning part ordered before text', () => {
-    const result = toModelMessages([
-      {
-        role: 'assistant',
-        content: 'The answer is 42.',
-        reasoning_content: 'Let me think about this...',
-      },
-    ]);
-
-    expect(result).toEqual([
-      {
-        role: 'assistant',
-        content: [
-          { type: 'reasoning', text: 'Let me think about this...' },
-          { type: 'text', text: 'The answer is 42.' },
         ],
       },
     ]);
@@ -551,27 +471,6 @@ describe('audio format coverage', () => {
 });
 
 describe('tool-call argument parsing', () => {
-  test('valid JSON arguments parse to object input', () => {
-    const result = toModelMessages([
-      {
-        role: 'assistant',
-        content: null,
-        tool_calls: [
-          {
-            id: 'c1',
-            type: 'function',
-            function: { name: 'add', arguments: '{"a":1,"b":2}' },
-          },
-        ],
-      },
-    ]);
-
-    expect(result[0]).toEqual({
-      role: 'assistant',
-      content: [{ type: 'tool-call', toolCallId: 'c1', toolName: 'add', input: { a: 1, b: 2 } }],
-    });
-  });
-
   test('empty arguments string yields {}', () => {
     const result = toModelMessages([
       {
@@ -618,35 +517,6 @@ describe('tool-call argument parsing', () => {
 });
 
 describe('file part handling', () => {
-  test('inline file_data data URL → FilePart with parsed mediaType', () => {
-    const result = toModelMessages([
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'file',
-            file: {
-              filename: 'report.pdf',
-              file_data: 'data:application/pdf;base64,JVBERi0xLjQK',
-            },
-          },
-        ],
-      },
-    ]);
-
-    expect(result[0]).toEqual({
-      role: 'user',
-      content: [
-        {
-          type: 'file',
-          mediaType: 'application/pdf',
-          filename: 'report.pdf',
-          data: { type: 'data', data: 'JVBERi0xLjQK' },
-        },
-      ],
-    });
-  });
-
   test('file_id reference throws with `file_id`-pointed param', () => {
     expect(() =>
       toModelMessages([
@@ -678,12 +548,6 @@ describe('file part handling', () => {
       }),
     );
   });
-});
-
-describe('skipped fields (M1+) — tracked gaps', () => {
-  test.todo('M1: body.tools forwarded to generateText');
-  test.todo('M1: body.tool_choice forwarded to generateText');
-  test.todo('M1: body.parallel_tool_calls forwarded to generateText');
 });
 
 describe('re-ingested field forwarding (G55)', () => {

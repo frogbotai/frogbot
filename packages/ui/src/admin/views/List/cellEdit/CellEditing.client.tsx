@@ -11,7 +11,7 @@ import { resolveFieldAtPath } from '../../fieldPath.js';
 import { useRecordPanel } from '../../panel/recordPanelContext.client.js';
 import { rowRecordId } from '../../panel/recordSteps.js';
 import type { RecordPanelCellEdit } from '../../panel/types.js';
-import { useRefreshNow } from '../../records/useLiveRefresh.js';
+import { usePageRefresh } from '../../records/useLiveRefresh.js';
 import { LIST_TABLE } from '../tableSlot.js';
 import { cellCopyText, isCellCopy } from './cellCopy.js';
 import { CellEditor, type CellEditorDone, type CellEditorSaved } from './CellEditor.client.js';
@@ -105,12 +105,12 @@ export function CellEditing({
 }) {
   const { getEntityConfig } = useConfig();
   const { permissions } = useAuth();
+  const refreshPage = usePageRefresh();
   const panel = useRecordPanel();
   const offerUndo = useCellUndo(collectionSlug);
   const [active, setActive] = useState<ActiveCell>();
   const [settling, setSettling] = useState<ActiveCell[]>([]);
   const [titleCells, setTitleCells] = useState<HTMLTableCellElement[]>([]);
-  const [refreshing, refreshNow] = useRefreshNow();
   const handleRef = useRef<RecordPanelCellEdit | null>(null);
   const activeRef = useRef(active);
   const panelRef = useRef(panel);
@@ -323,17 +323,13 @@ export function CellEditing({
     };
   }, [commit, containerRef, queueKey, start]);
 
-  useEffect(() => {
-    if (!refreshing) setSettling([]);
-  }, [refreshing]);
-
   const refresh = useCallback(
     (id: string | undefined) => {
       if (id) panelRef.current.reload(id);
 
-      refreshNow();
+      return refreshPage();
     },
-    [refreshNow],
+    [refreshPage],
   );
 
   const onSaved = useCallback(
@@ -347,8 +343,11 @@ export function CellEditing({
         ]);
       }
 
-      refresh(id);
-      offerUndo({ after, before, id, onReverted: () => refresh(id), path });
+      void refresh(id).then(() =>
+        setSettling((current) => current.filter((cell) => cell !== saved)),
+      );
+
+      offerUndo({ after, before, id, onReverted: () => void refresh(id), path });
     },
     [offerUndo, refresh],
   );

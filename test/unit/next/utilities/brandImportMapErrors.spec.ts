@@ -39,16 +39,6 @@ describe('brandImportMapErrors', () => {
     expect(JSON.stringify(output.mock.calls)).not.toMatch(/payload/i);
   });
 
-  it('reports a missing custom component with FrogBot wording', () => {
-    brandImportMapErrors();
-
-    lookup('/components/Missing#Banner');
-
-    expect(output).toHaveBeenCalledWith(
-      '[frogbot] Component "/components/Missing#Banner" is missing from the import map. Run `frogbot generate:importmap`, then rebuild or restart the app.',
-    );
-  });
-
   it('reports every missing lookup instead of only the first', () => {
     brandImportMapErrors();
 

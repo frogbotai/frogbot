@@ -1,5 +1,5 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { type ReactNode, Suspense, use, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -7,6 +7,7 @@ import {
   type GroupSectionProps,
 } from '../../../../../packages/ui/src/admin/views/List/GroupSection.client.js';
 import { InlineAddRows } from '../../../../../packages/ui/src/admin/views/List/InlineAdd.client.js';
+import { emitPreferencesReset } from '../../../../../packages/ui/src/admin/views/preferences.js';
 import {
   LIVE_REFRESH_INTERVAL,
   useLiveRefresh,
@@ -55,6 +56,7 @@ vi.mock('@payloadcms/ui', () => {
     useLocale: () => ({ code: 'en' }),
     usePreferences: () => ({ setPreference: vi.fn() }),
     useRouter: () => ({ refresh: replace, replace }),
+    useSearchParams: () => new URLSearchParams(window.location.search),
     useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   };
 });
@@ -119,6 +121,23 @@ const table = (
     </table>
   </div>
 );
+
+it('opens a collapsed group when its view is reset, also when the server never saw it collapsed', () => {
+  render(
+    <GroupSection {...props} count={1}>
+      {table}
+    </GroupSection>,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse To do' }));
+  act(() => emitPreferencesReset(['another-view']));
+
+  expect(screen.queryByText('First')).toBeNull();
+
+  act(() => emitPreferencesReset(['k']));
+
+  expect(screen.getByText('First')).toBeTruthy();
+});
 
 describe('empty group add row', () => {
   it('keeps the caret in the add row after the first record lands in the group', async () => {
@@ -253,15 +272,48 @@ describe('an inline add and the live update it causes', () => {
 
     let land = () => {};
 
-    replace.mockReturnValueOnce(
-      new Promise<void>((resolve) => {
-        land = resolve;
-      }),
+    let show: (rows: Promise<void>) => void = () => {};
+
+    const first = Promise.resolve();
+
+    function Rows() {
+      const [rows, setRows] = useState(first);
+
+      show = setRows;
+      use(rows);
+
+      return null;
+    }
+
+    replace.mockImplementationOnce(() =>
+      show(
+        new Promise((resolve) => {
+          land = resolve;
+        }),
+      ),
     );
 
-    const live = renderHook(() => useLiveRefresh());
+    let live = () => {};
 
-    render(<GroupSection {...props} count={0} />);
+    function Live() {
+      live = useLiveRefresh();
+
+      return null;
+    }
+
+    await act(async () => {
+      render(
+        <>
+          <Suspense>
+            <Rows />
+          </Suspense>
+          <Live />
+          <GroupSection {...props} count={0} />
+        </>,
+      );
+
+      await first;
+    });
 
     const input = screen.getByRole('textbox');
 
@@ -272,7 +324,7 @@ describe('an inline add and the live update it causes', () => {
     vi.useFakeTimers();
 
     act(() => {
-      live.result.current();
+      live();
       vi.advanceTimersByTime(LIVE_REFRESH_INTERVAL);
     });
 
@@ -282,8 +334,6 @@ describe('an inline add and the live update it causes', () => {
 
     act(() => land());
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(2));
-
-    live.unmount();
   });
 });
 

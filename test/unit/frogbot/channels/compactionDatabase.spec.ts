@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { text } from 'node:stream/consumers';
 
 import { BasePayload } from 'payload';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { sqliteAdapter } from '../../../../packages/db-sqlite/src/index.js';
@@ -32,8 +32,6 @@ const lookup = {
   inputSchema: z.object({ topic: z.string() }),
   execute: ({ topic }: { topic: string }) => `Found ${topic}.`,
 };
-
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
 
 const signingSecret = 'compaction-database-secret';
 const modelPort = testPort(4000);

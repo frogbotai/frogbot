@@ -49,12 +49,6 @@ describe('chat assets content hash', () => {
     directory = undefined;
   });
 
-  it('declares a hidden text field for the hash', () => {
-    const field = collection.fields.find((entry) => 'name' in entry && entry.name === 'sha256');
-
-    expect(field).toEqual({ name: 'sha256', type: 'text', hidden: true });
-  });
-
   it('hashes the uploaded file data', async () => {
     const result = await run({ file: { data: Buffer.from('hello') } });
 

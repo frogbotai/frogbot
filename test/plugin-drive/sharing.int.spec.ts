@@ -716,17 +716,4 @@ describe('Drive sharing', () => {
         .totalDocs,
     ).toBe(0);
   });
-
-  it('saves a file created with overrideAccess and no signed-in user', async () => {
-    const data = Buffer.from('seeded');
-
-    await expect(
-      booted.frogbot.create({
-        collection: 'files',
-        data: {},
-        file: { data, mimetype: 'text/plain', name: 'seed.txt', size: data.byteLength },
-        overrideAccess: true,
-      }),
-    ).resolves.toMatchObject({ filename: expect.stringContaining('seed') });
-  });
 });

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { mapLimit } from './lib/mapLimit.mjs';
 import { publishablePackages, readJSON, ROOT } from './lib/workspace.mjs';
 
 const REGISTRY = (process.env.npm_config_registry ?? 'https://registry.npmjs.org').replace(
@@ -36,15 +37,7 @@ export async function releaseStatus({
   packages = publishablePackages(),
   status = packageStatus,
 } = {}) {
-  const results = [];
-
-  for (let i = 0; i < packages.length; i += CONCURRENCY) {
-    results.push(
-      ...(await Promise.all(packages.slice(i, i + CONCURRENCY).map((pkg) => status(pkg)))),
-    );
-  }
-
-  return results;
+  return mapLimit(packages, CONCURRENCY, (pkg) => status(pkg));
 }
 
 function report(target, results) {

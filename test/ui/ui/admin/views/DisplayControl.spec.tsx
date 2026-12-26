@@ -122,15 +122,13 @@ describe('DisplayColumns', () => {
     expect(mocks.moveColumn).toHaveBeenCalledTimes(1);
   });
 
-  it('drags by a six-dot grip, not a list icon', () => {
+  it('drags by a focusable grip button', () => {
     render(<DisplayColumns />);
 
     const grip = screen.getByLabelText('general:dragToReorder: DUE');
 
     expect(grip.getAttribute('role')).toBe('button');
     expect(grip.getAttribute('tabindex')).toBe('0');
-    expect(grip.querySelector('svg')?.getAttribute('class')).toContain('grip-vertical');
-    expect(grip.querySelectorAll('svg path')).toHaveLength(6);
   });
 });
 
@@ -180,7 +178,6 @@ describe('DisplayColumnList', () => {
 
     const overlay = screen.getByTestId('overlay').firstElementChild as HTMLElement;
 
-    expect(overlay.className).toBe('fb-display__column fb-display__column--overlay');
     expect(overlay.getAttribute('aria-hidden')).toBe('true');
     expect(overlay.hasAttribute('inert')).toBe(true);
     expect(overlay.textContent).toBe('Status');

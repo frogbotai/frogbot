@@ -1,12 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  '@frogbotai/piece-microsoft',
-  () => import('../../../packages/pieces/piece-microsoft/src/index.js'),
-);
-
 import { createMicrosoftOutlook } from '../../../packages/pieces/piece-microsoft-outlook/src/index.js';
 import { body, calls, json, req, stubGraph } from './fixtures.js';
 
