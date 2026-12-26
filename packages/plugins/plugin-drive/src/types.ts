@@ -115,7 +115,7 @@ export type DriveEntry = {
   canEdit?: boolean;
   mimeType?: string | null;
   filesize?: number | null;
-  /** Direct file URL for image thumbnails in grid view. */
+  /** The image the grid draws: the file's thumbnail, or the file itself when it has none. */
   url?: string | null;
   /** When `kind === 'artifact'`, the artifact kind slug (e.g. `'slides'`, `'document'`, `'page'`). */
   artifactKind?: string | null;

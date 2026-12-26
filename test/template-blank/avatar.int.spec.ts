@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Payload } from 'payload';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -78,6 +79,51 @@ describe('blank template avatars under Drive', () => {
     });
 
     expect(docs[0]?.avatarURL).toBe(photo.url);
+  });
+
+  it('shows a small copy of a large photo, to the people who may read the file', async () => {
+    const large = await sharp({
+      create: { background: '#3acf6a', channels: 3, height: 1200, width: 1600 },
+    })
+      .jpeg()
+      .toBuffer();
+
+    const file = await payload.create({
+      collection: 'files',
+      data: {},
+      file: { data: large, mimetype: 'image/jpeg', name: 'ben.jpg', size: large.length },
+      overrideAccess: false,
+      user: as(ben),
+    });
+
+    const { avatarURL } = await payload.update({
+      collection: 'users',
+      id: ben.id,
+      data: { avatar: file.id },
+      overrideAccess: false,
+      user: as(ben),
+    });
+
+    const { body } = await booted.restClient.post<{ token: string }>('/api/users/login', {
+      email: ana.email,
+      password: 'pw-template-blank',
+    });
+
+    const teammate = { headers: { authorization: `JWT ${body.token}` } };
+
+    expect(avatarURL).toBe('/api/files/file/ben-480x360.webp');
+    expect((await booted.restClient.get(avatarURL as string, teammate)).status).toBe(200);
+    expect((await booted.restClient.get(avatarURL as string)).status).toBe(403);
+
+    await payload.update({
+      collection: 'files',
+      id: file.id,
+      data: { everyone: null },
+      overrideAccess: false,
+      user: as(ben),
+    });
+
+    expect((await booted.restClient.get(avatarURL as string, teammate)).status).toBe(403);
   });
 
   it('shares a new upload with everyone to view, and an explicit choice wins', async () => {
