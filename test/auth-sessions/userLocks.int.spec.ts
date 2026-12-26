@@ -31,7 +31,8 @@ describe(`each user's session lock [${database}]`, () => {
   let bob: string;
   let ids: Record<string, string | number>;
   let afterLogin: ((email: string) => Promise<void> | void) | undefined;
-  let beforeOperation: ((args: { data?: Body }, operation: string) => unknown) | undefined;
+  let beforeOperation:
+    ((args: { data?: Body }, operation: string) => { data?: Body } | undefined) | undefined;
 
   const post = (
     path: string,
@@ -172,7 +173,7 @@ describe(`each user's session lock [${database}]`, () => {
     });
 
     const rewrite: CollectionBeforeOperationHook = ({ args, operation }) =>
-      beforeOperation?.(args as { data?: Body }, operation) ?? args;
+      (beforeOperation?.(args as { data?: Body }, operation) as typeof args | undefined) ?? args;
 
     const people = (slug: string, open: boolean) =>
       enableSignIn({
@@ -373,7 +374,7 @@ describe(`each user's session lock [${database}]`, () => {
     expect(await me(token)).toBe(ann);
     expect(await me(other.token)).toBe(bob);
 
-    const stored = await frogbot.db.findOne<{ sessions?: unknown[] }>({
+    const stored = await frogbot.db.findOne<{ id: string | number; sessions?: unknown[] }>({
       collection: 'people',
       where: { id: { equals: ids[ann] } },
     });
