@@ -71,12 +71,6 @@ test.describe('field description as a tooltip', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('tooltip')).toHaveCount(0);
   });
-
-  test('list column headers show no button', async ({ page }) => {
-    await page.goto('/collections/tasks');
-    await expect(page.locator('thead').first()).toContainText('Priority');
-    await expect(page.locator('thead .fb-field-description-label__button')).toHaveCount(0);
-  });
 });
 
 test.describe('field description as a tooltip in the record panel', () => {

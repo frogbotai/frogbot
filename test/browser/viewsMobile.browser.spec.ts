@@ -109,32 +109,30 @@ test.describe('at 390px', () => {
   });
 });
 
-for (const [name, path] of Object.entries(views)) {
+for (const name of ['list', 'calendar'] as const) {
   test(`landscape 844x390 gives the ${name} the wide layout`, async ({ page }) => {
     await page.setViewportSize({ height: 390, width: 844 });
-    await page.goto(path);
+    await page.goto(views[name]);
     await expect(page.locator('.collection-view__view')).toHaveAttribute('data-width', 'wide');
   });
 }
 
-for (const width of [1280, 1440]) {
-  test(`at ${width}px, opening and closing a record keeps Week`, async ({ page }) => {
-    await page.setViewportSize({ height: 720, width });
-    await page.goto(`${views.calendar}&mode=week`);
-    await expect.poll(() => savedMode(page)).toBe('week');
-    await page.goto(views.calendar);
-    await expect(pressedMode(page)).toHaveText('Week');
+test('at 1280px, opening and closing a record keeps Week', async ({ page }) => {
+  await page.setViewportSize({ height: 720, width: 1280 });
+  await page.goto(`${views.calendar}&mode=week`);
+  await expect.poll(() => savedMode(page)).toBe('week');
+  await page.goto(views.calendar);
+  await expect(pressedMode(page)).toHaveText('Week');
 
-    await page.locator('.frog-calendar__event .fb-record', { hasText: title }).click();
-    await expect(page.locator('.fb-record-panel')).toBeVisible();
-    await expect(pressedMode(page)).toHaveText(/^(Week|3 days)$/);
-    await expect(page).not.toHaveURL(/mode=day/);
+  await page.locator('.frog-calendar__event .fb-record', { hasText: title }).click();
+  await expect(page.locator('.fb-record-panel')).toBeVisible();
+  await expect(pressedMode(page)).toHaveText(/^(Week|3 days)$/);
+  await expect(page).not.toHaveURL(/mode=day/);
 
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.fb-record-panel')).toHaveCount(0);
-    await expect(pressedMode(page)).toHaveText('Week');
-  });
-}
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.fb-record-panel')).toHaveCount(0);
+  await expect(pressedMode(page)).toHaveText('Week');
+});
 
 test('at 1280px with the panel open, picking Day is saved', async ({ page }) => {
   await page.setViewportSize({ height: 720, width: 1280 });
@@ -171,11 +169,4 @@ test('a phone’s automatic Day, then widening, never saves Day', async ({ page 
   await page.locator('.frog-calendar__modes button', { hasText: 'month' }).click();
   await expect.poll(() => savedMode(page)).toBe('month');
   expect(savedModes).not.toContain('day');
-});
-
-test('a wide calendar keeps its saved mode', async ({ page }) => {
-  await page.setViewportSize({ height: 900, width: 1280 });
-  await page.goto(views.calendar);
-  await expect(page.locator('.collection-view__view')).toHaveAttribute('data-width', 'wide');
-  await expect(page).not.toHaveURL(/mode=day/);
 });

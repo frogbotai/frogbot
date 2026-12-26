@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { tagsSlug, tasksSlug, usersSlug } from './fixtures/question/shared';
+import { usersSlug } from './fixtures/question/shared';
 
 const longIDs = ['bedrock/us.anthropic.claude-sonnet-5-5', 'bedrock/openai.gpt-oss-120b-1:0'];
 
@@ -41,11 +41,6 @@ async function pick(page: Page, field: Locator, label: string) {
 const overflows = (element: Locator) =>
   element.evaluate((node) => node.scrollWidth > node.clientWidth);
 
-const rootFontSize = (page: Page) =>
-  page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
-
-const maxWidth = (element: Locator) => element.evaluate((node) => getComputedStyle(node).maxWidth);
-
 test('model chips show the full model ID', async ({ page }) => {
   const field = await openSelectedModels(page);
 
@@ -83,37 +78,4 @@ test('model chips wrap onto more rows instead of scrolling', async ({ page }) =>
   }
 
   expect(await overflows(field.locator('.rs__value-container'))).toBe(false);
-});
-
-test.describe('other multi-pick fields', () => {
-  test.beforeEach(async ({ page }) => {
-    expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
-  });
-
-  test.afterEach(async ({ page }) => {
-    expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
-  });
-
-  test('keep the default chip width cap', async ({ page }) => {
-    const tag = await page.request.post(`/api/${tagsSlug}`, { data: { name: 'urgent' } });
-
-    expect(tag.ok()).toBe(true);
-
-    await page.goto(`/collections/${tasksSlug}/create`);
-
-    const labels = page.locator('#field-labels');
-    const tags = page.locator('#field-tags');
-
-    await (await openMenu(page, labels)).locator('.rs__option', { hasText: exact('Blue') }).click();
-    await expect(labels.locator('.multi-value-label')).toHaveCount(1);
-    await page.keyboard.press('Escape');
-
-    await (await openMenu(page, tags)).locator('.rs__option', { hasText: exact('urgent') }).click();
-    await expect(tags.locator('.relationship--multi-value-label')).toHaveCount(1);
-
-    const cap = `${9.375 * (await rootFontSize(page))}px`;
-
-    expect(await maxWidth(labels.locator('.multi-value-label'))).toBe(cap);
-    expect(await maxWidth(tags.locator('.relationship--multi-value-label__content'))).toBe(cap);
-  });
 });

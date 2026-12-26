@@ -1,7 +1,6 @@
 import type { FrogBotRequest } from 'frogbot';
 
 import { calendarDay } from '../../days';
-import { relationId } from '../../hooks/tasks';
 
 const DAY = 86_400_000;
 
@@ -11,9 +10,12 @@ export const PERIOD_DAYS = 30;
 /** Periods the chart shows, oldest first; the last one ends today. */
 export const PERIODS = 4;
 
-export type ClientRevenue = {
-  id: number | string;
-  name: string;
+/** The statuses of an invoice that went out, so not a draft or void. */
+const BILLED = ['sent', 'paid', 'overdue'];
+
+type Client = { id: number | string; name: string };
+
+export type ClientRevenue = Client & {
   billed: number;
   paid: number;
   outstanding: number;
@@ -30,7 +32,7 @@ export type Revenue = {
   outstanding: number;
   overdue: number;
   overdueCount: number;
-  /** Clients with the most billed first. */
+  /** Clients with the most billed first, without the ones in the trash. */
   clients: ClientRevenue[];
   invoices: number;
 };
@@ -50,73 +52,82 @@ export async function revenue({
 
   const span = PERIOD_DAYS * DAY;
   const first = end - PERIODS * span;
-  const period = (iso: unknown) => {
-    if (typeof iso !== 'string') return undefined;
 
-    const index = Math.floor((new Date(iso).getTime() - first) / span);
+  const perPeriod = async (field: 'issueDate' | 'paidAt', status: string[]) => {
+    const { groups } = await req.frogbot.aggregate({
+      collection: 'invoices',
+      groupBy: { field, by: 'day' },
+      overrideAccess: false,
+      req,
+      values: { total: { sum: 'total' } },
+      where: {
+        [field]: {
+          greater_than_equal: new Date(first).toISOString(),
+          less_than: new Date(end).toISOString(),
+        },
+        status: { in: status },
+      },
+    });
 
-    return index >= 0 && index < PERIODS ? index : undefined;
+    const totals = Array.from({ length: PERIODS }, () => 0);
+
+    for (const { group, values } of groups) {
+      const day = new Date(String(group[field])).getTime();
+
+      totals[Math.floor((day - first) / span)] += values.total;
+    }
+
+    return totals;
   };
 
-  const { docs } = await req.frogbot.find({
-    collection: 'invoices',
-    depth: 1,
-    overrideAccess: false,
-    pagination: false,
-    req,
-    select: {
-      client: true,
-      issueDate: true,
-      paidAt: true,
-      status: true,
-      total: true,
-    },
-    where: { status: { in: ['sent', 'paid', 'overdue'] } },
-  });
+  const [billed, paid, byClient] = await Promise.all([
+    perPeriod('issueDate', BILLED),
+    perPeriod('paidAt', ['paid']),
+    req.frogbot.aggregate({
+      collection: 'invoices',
+      depth: 1,
+      groupBy: ['client', 'status'],
+      overrideAccess: false,
+      populate: { clients: { name: true } },
+      req,
+      values: { invoices: { count: true }, total: { sum: 'total' } },
+      where: { status: { in: BILLED } },
+    }),
+  ]);
 
-  const billed = Array.from({ length: PERIODS }, () => 0);
-  const paid = Array.from({ length: PERIODS }, () => 0);
   const clients = new Map<number | string, ClientRevenue>();
   let outstanding = 0;
   let overdue = 0;
   let overdueCount = 0;
+  let invoices = 0;
 
-  for (const invoice of docs) {
-    const total = invoice.total ?? 0;
-    const settled = invoice.status === 'paid';
-    const issuedIn = period(invoice.issueDate);
-    const paidIn = settled ? period(invoice.paidAt) : undefined;
+  for (const { group, values } of byClient.groups) {
+    const settled = group.status === 'paid';
 
-    if (issuedIn !== undefined) billed[issuedIn] += total;
-    if (paidIn !== undefined) paid[paidIn] += total;
-    if (!settled) outstanding += total;
+    invoices += values.invoices;
+    if (!settled) outstanding += values.total;
 
-    if (invoice.status === 'overdue') {
-      overdue += total;
-      overdueCount += 1;
+    if (group.status === 'overdue') {
+      overdue += values.total;
+      overdueCount += values.invoices;
     }
 
-    const id = relationId(invoice.client);
+    const client = group.client as Client | number | string | null;
 
-    if (id === undefined) continue;
+    if (!client || typeof client !== 'object') continue;
 
-    const name =
-      typeof invoice.client === 'object' && invoice.client
-        ? String(invoice.client.name)
-        : '';
-
-    const row = clients.get(id) ?? {
-      id,
-      name,
+    const row = clients.get(client.id) ?? {
+      id: client.id,
+      name: client.name,
       billed: 0,
       paid: 0,
       outstanding: 0,
     };
 
-    row.billed += total;
-    if (settled) row.paid += total;
-    else row.outstanding += total;
-    clients.set(id, row);
+    row.billed += values.total;
+    if (settled) row.paid += values.total;
+    else row.outstanding += values.total;
+    clients.set(client.id, row);
   }
 
   return {
@@ -135,6 +146,6 @@ export async function revenue({
     clients: [...clients.values()].sort(
       (a, b) => b.billed - a.billed || a.name.localeCompare(b.name),
     ),
-    invoices: docs.length,
+    invoices,
   };
 }

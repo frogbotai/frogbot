@@ -15,6 +15,14 @@ const base = {
 };
 
 const NEXT_WEEK = '2026-12-16T12:00:00.000Z';
+
+const early = {
+  end: '2026-12-16T07:00:00.000Z',
+  id: 'early',
+  start: '2026-12-16T06:00:00.000Z',
+  title: 'Early',
+};
+
 const clientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
 
 const scroller = () => {
@@ -127,13 +135,6 @@ describe('where the time grid opens', () => {
   });
 
   it("opens again once when a range's first load ends, and not on a later refresh", () => {
-    const early = {
-      end: '2026-12-16T07:00:00.000Z',
-      id: 'early',
-      start: '2026-12-16T06:00:00.000Z',
-      title: 'Early',
-    };
-
     const view = render(<TimeGrid<Event> {...base} date={NEXT_WEEK} events={[]} refreshing />);
 
     expect(scroller().scrollTop).toBe(360);
@@ -148,6 +149,41 @@ describe('where the time grid opens', () => {
     view.rerender(<TimeGrid<Event> {...base} date={NEXT_WEEK} events={[early]} />);
 
     expect(scroller().scrollTop).toBe(700);
+  });
+
+  it('opens as the first events show, and stays put when the held skeleton leaves', () => {
+    const view = render(
+      <TimeGrid<Event> {...base} date={NEXT_WEEK} events={[]} loading refreshing />,
+    );
+
+    view.rerender(<TimeGrid<Event> {...base} date={NEXT_WEEK} events={[early]} loading />);
+
+    expect(scroller().scrollTop).toBe(264);
+
+    scroller().scrollTop = 700;
+    view.rerender(<TimeGrid<Event> {...base} date={NEXT_WEEK} events={[early]} />);
+
+    expect(scroller().scrollTop).toBe(700);
+  });
+
+  it('stays where the person scrolled while the range loaded', () => {
+    const view = render(<TimeGrid<Event> {...base} date={NEXT_WEEK} events={[]} refreshing />);
+
+    scroller().scrollTop = 700;
+    fireEvent.scroll(scroller());
+    view.rerender(<TimeGrid<Event> {...base} date={NEXT_WEEK} events={[early]} />);
+
+    expect(scroller().scrollTop).toBe(700);
+  });
+
+  it('stays still under a press that began while the range loaded', () => {
+    const view = render(<TimeGrid<Event> {...base} date={NEXT_WEEK} events={[]} refreshing />);
+
+    fireEvent.scroll(scroller());
+    fireEvent.pointerDown(document.querySelector('.frog-calendar__day-column')!);
+    view.rerender(<TimeGrid<Event> {...base} date={NEXT_WEEK} events={[early]} />);
+
+    expect(scroller().scrollTop).toBe(360);
   });
 });
 

@@ -10,8 +10,6 @@ import { createLinearClient } from '../../../packages/pieces/piece-linear/src/cl
 import { createLinear } from '../../../packages/pieces/piece-linear/src/index.js';
 import { issueCreated } from '../../../packages/pieces/piece-linear/src/triggers/issueCreated.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const webhookSecret = 'linear-webhook-signing-secret';
 const now = 1_789_200_000_000;
 const delivery = { action: 'create', type: 'Issue', data: { id: 'issue', title: 'Hello 🐸' } };

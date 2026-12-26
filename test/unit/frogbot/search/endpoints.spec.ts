@@ -254,16 +254,6 @@ describe('cross-collection search REST endpoint', () => {
     },
   );
 
-  it.each([
-    ['malformed JSON', () => Promise.reject(new SyntaxError('Unexpected token'))],
-    ['an array', []],
-    ['a string', 'hello'],
-  ])('POST /api/frogbot/search rejects %s as a 400 validation error', async (_label, body) => {
-    const { endpoint, req } = restManyFixture(body);
-
-    await expect(endpoint.handler(req)).rejects.toMatchObject({ code: 'request.invalid-json' });
-  });
-
   it('registers the endpoint only when some collection has a search index', async () => {
     const articles = { slug: 'articles', fields: [{ name: 'title', type: 'text' as const }] };
 

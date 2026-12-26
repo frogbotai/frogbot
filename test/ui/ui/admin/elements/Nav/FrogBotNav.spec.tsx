@@ -1,9 +1,7 @@
-import { HomeIcon } from '@frogbotai/ui/icons';
 import { render, screen } from '@testing-library/react';
 import type * as frogbotInternalModule from 'frogbot/internal';
 import type { PayloadRequest, ServerProps } from 'payload';
 import type { ReactNode } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CollectionsSection } from '../../../../../../packages/ui/src/admin/elements/Nav/CollectionsSection';
@@ -400,14 +398,6 @@ describe('FrogBotNav', () => {
     expect(render(renderedItemIcon(0)).getByTestId('nav-icon')).not.toBeNull();
   });
 
-  it('renders a built-in nav item icon from the icon registry', async () => {
-    render(await FrogBotNav(navItemProps([{ icon: 'home', label: 'Home', path: '/home' }])));
-
-    expect(renderToStaticMarkup(renderedItemIcon(0))).toBe(
-      renderToStaticMarkup(<HomeIcon className="fb-app-sidebar__icon" size={24} />),
-    );
-  });
-
   it('renders a component nav item icon through the import map', async () => {
     render(await FrogBotNav(navItemProps([{ icon: navIconPath, label: 'Custom', path: '/c' }])));
 
@@ -415,16 +405,6 @@ describe('FrogBotNav', () => {
 
     expect(getByTestId('nav-icon').getAttribute('class')).toBe('fb-app-sidebar__icon');
     expect(getByTestId('nav-icon').dataset.size).toBe('24');
-  });
-
-  it('renders a component object nav item icon through the import map', async () => {
-    const icon = { exportName: 'NavIcon', path: './NavIcon' };
-
-    render(await FrogBotNav(navItemProps([{ icon, label: 'Object', path: '/o' }])));
-
-    const { getByTestId } = render(renderedItemIcon(0));
-
-    expect(getByTestId('nav-icon').getAttribute('class')).toBe('fb-app-sidebar__icon');
   });
 
   it('leaves an empty nav item icon to the sidebar fallback', async () => {

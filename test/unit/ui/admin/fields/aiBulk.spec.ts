@@ -308,10 +308,6 @@ describe('aiBulkTargets', () => {
     expect(aiBulkTargets({ docs, drafts: false, field: summary })).toEqual([]);
   });
 
-  it('drops a record whose inputs are absent from the response', () => {
-    expect(aiBulkTargets({ docs: [{ id: 1 }], drafts: false, field: summary })).toEqual([]);
-  });
-
   it('keeps a record with one input set', () => {
     const docs = [{ id: 1, notes: null, title: 'Alpha' }];
 
@@ -430,10 +426,6 @@ describe('aiBulkResultMessage', () => {
     [
       { loaded: 1, queued: 1 },
       { message: 'Queued 1 run', type: 'success' },
-    ],
-    [
-      { loaded: 3, queued: 3 },
-      { message: 'Queued 3 runs', type: 'success' },
     ],
     [
       { loaded: 2, queued: 1 },

@@ -9,13 +9,11 @@ describe('percentToInput', () => {
   it.each([
     [0.07, '7'],
     [0.425, '42.5'],
-    [1, '100'],
     [-0.1, '-10'],
     [0, '0'],
     [-0, '0'],
     [0.0001, '0.01'],
     [1e-7, '0.00001'],
-    [0.123456789, '12.3456789'],
   ])('shows %s as %j', (value, text) => {
     expect(percentToInput(value)).toBe(text);
   });

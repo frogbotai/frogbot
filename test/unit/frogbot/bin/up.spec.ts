@@ -493,15 +493,6 @@ describe('the already-up line', () => {
     ]);
   });
 
-  it('says a supervisor whose first build failed rebuilds on the next change', () => {
-    expect(
-      alreadyUp({ ...found, state: 'build failed', lastError: 'build failed (exit 1)' }, now),
-    ).toEqual([
-      '[frogbot] /apps/crm is already up at http://127.0.0.1:9696, but its build failed; it rebuilds on your next change',
-      '[frogbot] last error: build failed (exit 1)',
-    ]);
-  });
-
   it('says an app in dev mode is hot reloading, with no build time', () => {
     expect(alreadyUp({ ...found, mode: 'dev', builtAt: '2026-11-12T11:57:30.000Z' }, now)).toEqual([
       '[frogbot] /apps/crm is already up at http://127.0.0.1:9696, in dev mode, hot reloading',

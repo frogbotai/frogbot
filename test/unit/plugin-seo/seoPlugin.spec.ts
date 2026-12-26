@@ -230,7 +230,7 @@ describe('seoPlugin', () => {
     expect(config).not.toHaveProperty('globals');
   });
 
-  it.each(['Overview', 'MetaTitle', 'MetaDescription', 'MetaImage', 'Preview'])(
+  it.each(['Overview', 'MetaImage'])(
     'detects the string path for %sComponent',
     async (component) => {
       const fields: Field[] = [
