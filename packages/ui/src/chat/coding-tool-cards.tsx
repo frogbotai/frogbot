@@ -3,6 +3,7 @@
 import { createElement, Fragment, type ReactNode } from 'react';
 
 import { toolCard, toolCardStatus } from './tool-card.js';
+import { ToolError } from './tool-error.js';
 import type { ToolPartValue } from './tool-registry.js';
 
 const MAX_DIFF_LINES = 400;
@@ -19,9 +20,9 @@ const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
 const running = (part: ToolPartValue) =>
   toolCardStatus(part) === 'running' && part.state !== 'approval-responded';
 
-function failure(part: ToolPartValue) {
-  if (part.state === 'output-error') return part.errorText;
-  if (part.state === 'output-denied') return part.approval.reason || 'Denied';
+function failure(part: ToolPartValue): ReactNode {
+  if (part.state === 'output-error') return <ToolError errorText={part.errorText} />;
+  if (part.state === 'output-denied') return <Note alert>{part.approval.reason || 'Denied'}</Note>;
 
   return undefined;
 }
@@ -78,7 +79,7 @@ function describeBash(part: ToolPartValue) {
       failed && <Note alert>{`Ended with ${failed}.`}</Note>,
       outputPath && <Note>{`Output cut. The full output is in ${outputPath}.`}</Note>,
       shellId && <Note>{`Running as shell ${shellId}.`}</Note>,
-      error && <Note alert>{error}</Note>,
+      error,
     ),
   };
 }
@@ -187,7 +188,7 @@ function describeEdit(part: ToolPartValue) {
     ]
       .filter(Boolean)
       .join(' · '),
-    body: shown(lines.length > 0 && <Diff lines={lines} />, error && <Note alert>{error}</Note>),
+    body: shown(lines.length > 0 && <Diff lines={lines} />, error),
   };
 }
 

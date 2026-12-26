@@ -12,6 +12,7 @@ import {
   toolCardStatus,
   useToolApprovalFooter,
 } from './tool-card.js';
+import { ToolError } from './tool-error.js';
 import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
 import { resolveToolRenderer } from './tool-registry.js';
 import { useWaitingDecisions } from './waiting-decisions.js';
@@ -229,13 +230,12 @@ function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) 
       footer={footer}
     >
       <div className="fb-tool-part__body">
+        {part.state === 'output-error' && <ToolError errorText={part.errorText} />}
         {part.input !== undefined && (
           <pre className="fb-tool-part__content">{prettyJson(part.input)}</pre>
         )}
         {part.state === 'output-available' ? (
           <ToolOutput name={name} output={part.output} />
-        ) : part.state === 'output-error' ? (
-          <pre className="fb-tool-part__content">{part.errorText}</pre>
         ) : part.state === 'output-denied' ? (
           <pre className="fb-tool-part__content">{deniedReason(part.approval)}</pre>
         ) : null}
