@@ -39,7 +39,10 @@ export function withExportFixes(collection: CollectionConfig): CollectionConfig 
 
 /**
  * Saves exports through a temp file, because the engine holds the whole file in memory. Wrap the
- * collection after the app's override, so a hook the app adds can't leave the file behind.
+ * collection after the app's override, so its hooks run while the file is still there.
+ *
+ * Only for saves over the collection's own REST route: its `afterError` hook hears every failure,
+ * and nothing tells the plugin when another save fails, so the file would stay behind.
  */
 export function withExportSaves(collection: CollectionConfig): CollectionConfig {
   const { hooks = {} } = collection;
@@ -49,11 +52,8 @@ export function withExportSaves(collection: CollectionConfig): CollectionConfig 
     hooks: {
       ...hooks,
       beforeOperation: [saveToFile(hooks.beforeOperation ?? [])],
-      beforeValidate: hooks.beforeValidate?.map(removeFileOnThrow),
-      beforeChange: hooks.beforeChange?.map(removeFileOnThrow),
-      afterChange: hooks.afterChange?.map(removeFileOnThrow),
       afterOperation: [
-        ...(hooks.afterOperation ?? []).map(removeFileOnThrow),
+        ...(hooks.afterOperation ?? []),
         async ({ operation, req, result }) => {
           if (operation === 'create') await removeExportFile(req);
 
@@ -96,11 +96,13 @@ const exportFiles = new WeakMap<FrogBotRequest, string[]>();
 
 function saveToFile(hooks: CollectionBeforeOperationHook[]): CollectionBeforeOperationHook {
   return async (args) => {
-    const { operation, req } = args;
+    const { collection, operation, req } = args;
 
     if (operation === 'update') await attachExportFile(req);
 
-    if (operation !== 'create') return runHooks({ args, hooks });
+    const isRouted = req.payloadAPI === 'REST' && req.routeParams?.collection === collection.slug;
+
+    if (operation !== 'create' || !isRouted) return runHooks({ args, hooks });
 
     return withExportFile(async (filePath) => {
       const result = await runHooks({ args, hooks, afterEach: () => attachExportFile(req) });
@@ -127,22 +129,6 @@ async function runHooks({ afterEach, args: hookArgs, hooks }: RunHooksProps) {
   }
 
   return args;
-}
-
-type HookArgs = { operation: string; req: FrogBotRequest };
-
-function removeFileOnThrow<Args extends HookArgs, Result>(
-  hook: (args: Args) => Promise<Result> | Result,
-) {
-  return async (args: Args): Promise<Result> => {
-    try {
-      return await hook(args);
-    } catch (err) {
-      if (args.operation === 'create') await removeExportFile(args.req);
-
-      throw err;
-    }
-  };
 }
 
 async function removeExportFile(req: FrogBotRequest) {

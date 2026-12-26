@@ -68,6 +68,8 @@ function createRequest({ docs, failAtPage }: Setup, posts: object) {
 
   return {
     context: {} as Doc,
+    payloadAPI: 'REST',
+    routeParams: { collection: 'exports' },
     file: undefined as SavedFile | undefined,
     frogbot: { collections },
     payload: {
@@ -150,6 +152,76 @@ const setups: Record<string, Setup> = {
   },
 };
 
+const ROUNDS = 200;
+
+const randomTexts = [
+  '',
+  ' ',
+  'a',
+  '=1',
+  '-',
+  '\t',
+  'x,y',
+  '"',
+  'a\nb',
+  '\r',
+  '\r\n',
+  "'",
+  '\uFEFF',
+  '😀',
+  '\ud800',
+  '0',
+];
+
+const randomNames = [
+  'title',
+  'tags',
+  'user',
+  'createdAt',
+  'tags_1',
+  'user_name',
+  'late',
+  'late_0',
+  'late_1_x',
+  '7',
+  'a,b',
+  '=c',
+];
+
+function randomSetup(seed: number): Setup {
+  let state = seed;
+
+  const random = (below: number) => {
+    state = (state * 48_271) % 2_147_483_647;
+
+    return state % below;
+  };
+
+  const values: (() => unknown)[] = [
+    () => randomTexts[random(randomTexts.length)],
+    () => `${randomTexts[random(randomTexts.length)]}${randomTexts[random(randomTexts.length)]}`,
+    () => random(100) - 50,
+    () => random(100) / 7,
+    () => random(2) === 0,
+    () => [null, undefined][random(2)],
+    () => new Date(random(1_000_000)),
+    () => Array.from({ length: random(4) }, () => randomTexts[random(randomTexts.length)]),
+    () => ({ name: randomTexts[random(randomTexts.length)], nested: { deep: [random(9), {}] } }),
+    () => [{ id: random(9), text: randomTexts[random(randomTexts.length)] }],
+  ];
+
+  const docs = Array.from({ length: random(9) }, (_, id) => {
+    const names = randomNames.filter(() => random(3) === 0);
+
+    return {
+      id,
+      ...Object.fromEntries(names.map((name) => [name, values[random(values.length)]()])),
+    };
+  });
+
+  return { docs, limit: random(4) === 0 ? 1 + random(6) : undefined };
+}
+
 describe('saving an export', () => {
   let folder: string;
 
@@ -181,6 +253,16 @@ describe('saving an export', () => {
       expect(saved.file.size).toBe(expected.file.size);
       expect(saved.file.name).toBe(expected.file.name);
     });
+  });
+
+  it.each(['csv', 'json'])('writes the same %s as the engine for random rows', async (format) => {
+    for (let seed = 1; seed <= ROUNDS; seed++) {
+      const setup = { ...randomSetup(seed), data: { format } };
+      const [expected, saved] = [await save(engine, setup), await save(frogbot, setup)];
+
+      expect(saved.text, `seed ${seed}`).toBe(expected.text);
+      expect(saved.file.size, `seed ${seed}`).toBe(expected.file.size);
+    }
   });
 
   it('runs both hooks once per batch, outside the export', async () => {

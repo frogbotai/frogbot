@@ -58,7 +58,7 @@ describe('exports of versioned collections without drafts', () => {
     return content.toString();
   }
 
-  async function saveNotes({ name, overREST }: { name?: string; overREST?: boolean } = {}) {
+  async function saveNotes({ name, fromCode }: { name?: string; fromCode?: boolean } = {}) {
     await booted.frogbot.create({
       collection: notesSlug,
       data: { title: 'Kickoff' },
@@ -67,14 +67,22 @@ describe('exports of versioned collections without drafts', () => {
 
     const data = { collectionSlug: notesSlug, format: 'json', name };
 
-    if (overREST) return booted.restClient.post('/api/exports', data, { headers: ana.headers });
+    if (fromCode) {
+      return booted.frogbot.create({
+        collection: 'exports',
+        data,
+        user: ana.user,
+        overrideAccess: false,
+      } as never);
+    }
 
-    return booted.frogbot.create({
-      collection: 'exports',
-      data,
-      user: ana.user,
-      overrideAccess: false,
-    } as never);
+    const { body, status } = await booted.restClient.post<{ doc: object }>('/api/exports', data, {
+      headers: ana.headers,
+    });
+
+    if (status !== 201) throw new Error(`The save answered ${status}.`);
+
+    return body.doc;
   }
 
   function download(collectionSlug: string, format = 'csv') {
@@ -129,31 +137,32 @@ describe('exports of versioned collections without drafts', () => {
     });
 
     it('keeps the file when the save fails', async () => {
-      const saving = saveNotes({ name: exportNames.nestedUploadThenThrow });
-
-      await expect(saving).rejects.toThrow('No exports.');
-      expect(await readFile(appFile, 'utf8')).toBe('keep me!\n');
-      expect(await readdir(tempDir)).toEqual([]);
-    });
-
-    it('keeps the file when the save fails over REST', async () => {
-      const saving = saveNotes({ name: exportNames.nestedUploadThenThrow, overREST: true });
-
-      expect(await saving).toMatchObject({ status: 500 });
+      await expect(saveNotes({ name: exportNames.nestedUploadThenThrow })).rejects.toThrow('500');
       expect(await readFile(appFile, 'utf8')).toBe('keep me!\n');
       expect(await readdir(tempDir)).toEqual([]);
     });
   });
 
   it('leaves no temp file when an exports hook throws', async () => {
-    await expect(saveNotes({ name: exportNames.throwBeforeChange })).rejects.toThrow('No exports.');
+    await expect(saveNotes({ name: exportNames.throwBeforeChange })).rejects.toThrow('500');
+    expect(await readdir(tempDir)).toEqual([]);
+  });
+
+  it('keeps the file of a save from server code in memory, and leaves none when it fails', async () => {
+    exportHookFiles.length = 0;
+
+    const text = await savedFile(await saveNotes({ fromCode: true }));
+
+    expect(exportHookFiles).toEqual([{ data: text, size: Buffer.byteLength(text), text: '' }]);
+
+    const invalid = saveNotes({ name: exportNames.invalid, fromCode: true });
+
+    await expect(invalid).rejects.toThrow('Note');
     expect(await readdir(tempDir)).toEqual([]);
   });
 
   it('leaves no temp file when a save over REST is invalid', async () => {
-    const saving = saveNotes({ name: exportNames.invalid, overREST: true });
-
-    expect(await saving).toMatchObject({ status: 400 });
+    await expect(saveNotes({ name: exportNames.invalid })).rejects.toThrow('400');
     expect(await readdir(tempDir)).toEqual([]);
   });
 
