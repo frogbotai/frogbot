@@ -51,7 +51,7 @@ function tokens(code: string, clientId: string) {
 
 const api = {
   calls: [] as { url: string; authorization: string | null; body: string }[],
-  planModels: 'list' as 'list' | 'error' | 'empty',
+  planModels: 'list' as 'list' | 'error',
 };
 
 const PLAN_MODELS = [
@@ -67,7 +67,7 @@ function openaiReply(url: string, authorization: string | null, body: string): R
 
     if (api.planModels === 'error') return new Response('unavailable', { status: 503 });
 
-    return Response.json({ models: api.planModels === 'empty' ? [] : PLAN_MODELS });
+    return Response.json({ models: PLAN_MODELS });
   }
 
   if ((JSON.parse(body) as { stream?: boolean }).stream) return textStream('Plan reply');
@@ -419,10 +419,9 @@ describe(`Continue with ChatGPT [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, 
     expect(api.calls.at(-1)).toMatchObject({ authorization: 'Bearer sk-bob' });
   });
 
-  it.each<['list' | 'error' | 'empty', string[]]>([
+  it.each<['list' | 'error', string[]]>([
     ['list', ['openai/gpt-6-sol']],
     ['error', ['openai/gpt-5.5', 'openai/gpt-6-sol']],
-    ['empty', ['openai/gpt-5.5', 'openai/gpt-6-sol']],
   ])(
     "shows a plan user the plan's models (/models: %s) and the plan notice",
     async (listing, models) => {

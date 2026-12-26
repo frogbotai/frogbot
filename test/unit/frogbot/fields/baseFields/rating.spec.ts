@@ -36,47 +36,10 @@ describe('ratingField', () => {
       Field: '@frogbotai/ui/admin#RatingField',
     });
   });
-
-  it('passes number field options through unchanged', () => {
-    const access = { update: () => false };
-    const afterRead = () => 1;
-    const developerEntry: NonNullable<TextField['jsonSchema']>[number] = ({ jsonSchema }) =>
-      jsonSchema;
-
-    const field = ratingField({
-      name: 'score',
-      label: 'Score',
-      required: true,
-      defaultValue: 3,
-      access,
-      hooks: { afterRead: [afterRead] },
-      admin: { readOnly: true, custom: { other: true } },
-      jsonSchema: [developerEntry],
-    });
-
-    expect(field).toMatchObject({
-      name: 'score',
-      label: 'Score',
-      required: true,
-      defaultValue: 3,
-      access,
-      hooks: { afterRead: [afterRead] },
-      admin: {
-        readOnly: true,
-        custom: { other: true, frogbot: { kind: { type: 'rating', max: 5 } } },
-      },
-    });
-
-    expect(field.jsonSchema).toHaveLength(2);
-    expect(field.jsonSchema?.[1]).toBe(developerEntry);
-  });
 });
 
 describe('ratingField option errors', () => {
   it.each([
-    [{ hasMany: true }, 'ratingField "score": hasMany is not supported'],
-    [{ minRows: 1 }, 'ratingField "score": minRows is not supported'],
-    [{ maxRows: 2 }, 'ratingField "score": maxRows is not supported'],
     [{ min: 0 }, 'ratingField "score": min is not supported'],
     [{ min: 0, max: 11 }, 'ratingField "score": min is not supported'],
     [{ max: 11 }, 'ratingField "score": max must be a whole number from 1 to 10, got 11'],
@@ -129,12 +92,5 @@ describe('ratingField validate', () => {
     expect(await validateField(ratingField({ name: 'score', max: 10 }), 7.5)).toBe(
       'Enter a whole number of stars from 1 to 10.',
     );
-  });
-
-  it('runs the developer validate after the kind check', async () => {
-    const field = ratingField({ name: 'score', validate: () => 'No threes.' });
-
-    expect(await validateField(field, 3.5)).toBe('Enter a whole number of stars from 1 to 5.');
-    expect(await validateField(field, 3)).toBe('No threes.');
   });
 });

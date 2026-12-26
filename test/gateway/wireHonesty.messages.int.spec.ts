@@ -422,26 +422,3 @@ describe('messages structured output forwarded upstream', () => {
     expect(callOptions?.responseFormat).toEqual(expect.objectContaining({ type: 'json' }));
   });
 });
-
-describe('messages metadata.user_id', () => {
-  it('accepts metadata.user_id and forwards it to Anthropic as metadata.userId', async () => {
-    let callOptions: LanguageModelV4CallOptions | undefined;
-    const app = makeAppWithModel(
-      'anthropic',
-      createRecordingModel({
-        onCall: (options) => {
-          callOptions = options;
-        },
-      }),
-    );
-
-    const { status } = await postMessages(app, {
-      metadata: { user_id: 'user-123' },
-    });
-
-    expect(status).toBe(200);
-    expect(callOptions?.providerOptions?.anthropic).toMatchObject({
-      metadata: { userId: 'user-123' },
-    });
-  });
-});

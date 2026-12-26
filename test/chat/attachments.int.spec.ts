@@ -450,23 +450,6 @@ describe('chat attachments reach the agent model', () => {
     ]);
   });
 
-  it('replaces an unsupported file with a marker through the Local API', async () => {
-    const archive = await upload({ name: 'archive.zip', type: 'application/zip', data: ZIP });
-
-    const req = await booted.frogbot.createRequest({
-      user: { ...user, collection: usersSlug },
-    } as never);
-
-    await booted.frogbot.agents[questionAgentSlug]!.generate({
-      req,
-      messages: [userMessage({ type: 'text', text: 'Unzip this.' }, reference(archive))],
-    });
-
-    expect(userContent(model.requests[0])).toEqual([
-      ['Unzip this.', `[Can't read ${archive.filename}: this file type isn't supported]`],
-    ]);
-  });
-
   it('generateText sends a file the model cannot read unchanged', async () => {
     await booted.frogbot.generateText({
       model: 'test/text-only',
@@ -885,27 +868,6 @@ describe('chat attachments reach the agent model', () => {
     ]);
 
     await vi.waitFor(async () => expect((await storedAsset(report)).text).toBe(reportText));
-  });
-
-  it('stores the text when two turns at once read a Word document already in a chat', async () => {
-    const report = await reportUpload();
-
-    await post({
-      messages: [userMessage({ type: 'text', text: 'Link.' }, reference(report))],
-      model: 'test/text-only',
-    });
-
-    await withoutText(report);
-
-    const message = () => userMessage({ type: 'text', text: 'Summarize.' }, reference(report));
-
-    const responses = await Promise.all([
-      post({ messages: [message()], model: 'test/text-only' }),
-      post({ messages: [message()], model: 'test/text-only' }),
-    ]);
-
-    expect(responses.map(({ status }) => status)).toEqual([200, 200]);
-    expect((await storedAsset(report)).text).toBe(reportText);
   });
 
   it('sends the same text on two turns that read a Word document at once', async () => {

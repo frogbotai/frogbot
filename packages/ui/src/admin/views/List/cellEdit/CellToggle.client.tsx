@@ -6,7 +6,7 @@ import { createContext, type ReactNode, use, useRef } from 'react';
 import { setPath } from '../../cells.js';
 import { useRecordPanel } from '../../panel/recordPanelContext.client.js';
 import { useSaveRecord } from '../../records/saveRecord.js';
-import { useRefreshNow } from '../../records/useLiveRefresh.js';
+import { usePageRefresh } from '../../records/useLiveRefresh.js';
 import { useCellUndo } from './useCellUndo.js';
 
 type CellToggleContext = {
@@ -35,9 +35,9 @@ export function CellToggleProvider({
   const { getEntityConfig } = useConfig();
   const saveRecord = useSaveRecord();
   const locale = useLocale();
+  const refreshPage = usePageRefresh();
   const panel = useRecordPanel();
   const offerUndo = useCellUndo(collectionSlug);
-  const [, refreshNow] = useRefreshNow();
   const unsaved = useRef(new Map<string, { before: boolean; token: number }>());
   const collection = getEntityConfig({ collectionSlug });
   const drafts = Boolean(collection?.versions?.drafts);
@@ -49,7 +49,7 @@ export function CellToggleProvider({
 
   const refresh = (rowId: string) => {
     panel.reload(rowId);
-    refreshNow();
+    void refreshPage();
   };
 
   const save: CellToggleContext['save'] = (rowId, path, value, show) =>

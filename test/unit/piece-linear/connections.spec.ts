@@ -1,8 +1,6 @@
 import type { FrogBotRequest as PieceRequest } from 'frogbot/pieces';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { Connections } from '../../../packages/frogbot/src/connections/api.js';
 import { createCredentialEncryption } from '../../../packages/frogbot/src/connections/encryption.js';
 import { createOAuthState } from '../../../packages/frogbot/src/connections/oauth/state.js';

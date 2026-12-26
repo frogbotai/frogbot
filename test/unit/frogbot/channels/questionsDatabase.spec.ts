@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { text } from 'node:stream/consumers';
 
 import { BasePayload } from 'payload';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { sqliteAdapter } from '../../../../packages/db-sqlite/src/index.js';
@@ -28,8 +28,6 @@ import { startStubChatModel, type StubChatModel } from '../../../__helpers/share
 import { testPort } from '../../../__helpers/shared/testPorts.js';
 
 const TEST_MODEL = 'test/gpt-4.1-mini' as AgentModelId;
-
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
 
 type SlackCall = { method: string; body: Record<string, unknown>; ts: string };
 

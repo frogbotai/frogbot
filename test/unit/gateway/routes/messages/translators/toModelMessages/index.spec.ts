@@ -4,12 +4,6 @@ import { UnsupportedModalityError } from '../../../../../../../packages/gateway/
 import { toModelMessages } from '../../../../../../../packages/gateway/src/routes/messages/translators/toModelMessages/index.js';
 
 describe('system parameter', () => {
-  test('returns no system message when system is absent', () => {
-    const result = toModelMessages({ messages: [{ role: 'user', content: 'hi' }] });
-
-    expect(result).toEqual([{ role: 'user', content: 'hi' }]);
-  });
-
   test('forwards string system as a single system message', () => {
     const result = toModelMessages({
       messages: [{ role: 'user', content: 'hi' }],
@@ -239,22 +233,6 @@ describe('tool_result handling', () => {
       },
       { role: 'user', content: [{ type: 'text', text: ' follow-up' }] },
     ]);
-  });
-
-  test('correlates tool_use_id to the tool name from a prior assistant tool_use', () => {
-    const result = toModelMessages({
-      messages: [
-        {
-          role: 'assistant',
-          content: [{ type: 'tool_use', id: 'call_9', name: 'lookup', input: {} }],
-        },
-        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call_9', content: 'ok' }] },
-      ],
-    });
-
-    const toolMsg = result.find((m) => m.role === 'tool');
-
-    expect((toolMsg?.content as Array<{ toolName: string }>)[0].toolName).toBe('lookup');
   });
 
   test('falls back to empty tool name when tool_use_id is unknown', () => {

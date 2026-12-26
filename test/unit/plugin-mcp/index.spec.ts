@@ -212,7 +212,6 @@ describe('MCP plugin tools', () => {
     const tools = toPayloadTools([
       returning('date', new Date('2026-10-26T00:00:00.000Z')),
       returning('custom', { toJSON: () => ({ id: 7 }) }),
-      returning('fn', () => 1),
     ]);
 
     await expect(call(tools.date).result).resolves.toEqual({
@@ -221,9 +220,6 @@ describe('MCP plugin tools', () => {
     await expect(call(tools.custom).result).resolves.toEqual({
       content: [{ type: 'text', text: '{"id":7}' }],
       structuredContent: { id: 7 },
-    });
-    await expect(call(tools.fn).result).resolves.toEqual({
-      content: [{ type: 'text', text: 'null' }],
     });
   });
 

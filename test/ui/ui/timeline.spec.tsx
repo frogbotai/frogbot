@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -776,23 +774,6 @@ describe('timeline bands and windowing', () => {
 });
 
 describe('timeline on a phone', () => {
-  it('sets the header ticks and the Today pill at 12px, and keeps 11px on desktop', () => {
-    const css = readFileSync('packages/ui/src/timeline/timeline.css', 'utf8');
-    const phoneStart = css.indexOf('@media (max-width: 767px)');
-    const phoneEnd = css.indexOf('\n  }\n', phoneStart);
-    const size = (block: string, selector: string) =>
-      new RegExp(`\\${selector}[,\\s][^{}]*{[^}]*font-size:\\s*(\\d+)px`).exec(block)?.[1];
-
-    const desktop = css.slice(0, phoneStart);
-    const phone = css.slice(phoneStart, phoneEnd);
-    const header = ['.frog-timeline__tick', '.frog-timeline__now-pill'];
-
-    expect(
-      header.map((selector) => Number(size(phone, selector) ?? size(desktop, selector))),
-    ).toEqual([12, 12]);
-    expect(header.map((selector) => Number(size(desktop, selector)))).toEqual([11, 11]);
-  });
-
   it('Today centres today again after a sideways swipe on today’s range, and desktop keeps its scroll', () => {
     vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1344);
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(356);

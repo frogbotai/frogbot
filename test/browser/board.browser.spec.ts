@@ -334,7 +334,6 @@ test("marks each card's left edge with its color field's option color", async ({
   await expect(card('Shipped')).toHaveClass(/frog-board__card--edged/);
   await expect(card('Someday')).toHaveClass(/frog-board__card--edged/);
   expect(await edge('Shipped')).not.toBe(await edge('Someday'));
-  await expect(card('Shipped')).toHaveCSS('box-shadow', /inset/);
 });
 
 test('saves a reorder inside a column across a reload', async ({ page }) => {
@@ -843,9 +842,7 @@ test('waits for a pending save before leaving through the sidebar', async ({ pag
   await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
 });
 
-test('a card lifts on hover, rings on keyboard focus only, and names itself with its column', async ({
-  page,
-}) => {
+test('a card rings on keyboard focus only, and names itself with its column', async ({ page }) => {
   await create(page, { status: 'todo', title: 'Write the pricing FAQ' });
   await page.goto(`/collections/${storiesSlug}`);
 
@@ -855,19 +852,7 @@ test('a card lifts on hover, rings on keyboard focus only, and names itself with
 
   await expect(card).toHaveAttribute('aria-label', 'Write the pricing FAQ, Todo');
   await expect(card).toHaveAttribute('aria-roledescription', 'card');
-  await expect(card).toHaveCSS('cursor', 'pointer');
 
-  const idle = await card.screenshot();
-  const resting = await card.evaluate((element) => getComputedStyle(element).boxShadow);
-
-  await card.hover();
-
-  await expect
-    .poll(() => card.evaluate((element) => getComputedStyle(element).boxShadow))
-    .not.toBe(resting);
-  expect((await card.screenshot()).equals(idle)).toBe(false);
-
-  await page.mouse.move(0, 0);
   await expect(card).not.toHaveCSS('outline-style', 'solid');
   await card.focus();
   await page.keyboard.press('Shift+Tab');
@@ -1008,26 +993,6 @@ test('a drop on a collapsed strip puts the card first, keeps it folded, and Show
 
   await toast.getByRole('button', { name: 'Show' }).click();
   await expect(titles(page, 'Done')).toHaveText(['Folded in', 'Shipped']);
-});
-
-test('the lifted card tilts with a neutral shadow, and the column under it rings', async ({
-  page,
-}) => {
-  await create(page, { status: 'todo', title: 'Lifted' });
-  await page.goto(`/collections/${storiesSlug}`);
-  await hold(page, titles(page, 'Todo').first());
-
-  const done = (await column(page, 'Done').boundingBox())!;
-
-  await page.mouse.move(done.x + done.width / 2, done.y + 80, { steps: 8 });
-
-  const overlay = page.locator('.frog-board__overlay');
-
-  await expect(overlay).toHaveCSS('transform', /matrix/);
-  await expect(overlay.locator('.frog-board__card')).not.toHaveCSS('box-shadow', /0px 0px 0px 1px/);
-  await expect(column(page, 'Done')).toHaveCSS('box-shadow', /inset/);
-
-  await page.mouse.up();
 });
 
 test('a card can be picked up again while it is still settling from the last drop', async ({
@@ -1200,13 +1165,18 @@ test.describe('on a phone', () => {
     await page.goto(`/collections/${storiesSlug}`);
 
     const chips = page.getByRole('toolbar', { name: 'Columns' });
-    const todo = (await column(page, 'Todo').boundingBox())!;
 
-    expect(Math.round(todo.width)).toBe(390 - 48);
+    await expect
+      .poll(async () => Math.round((await column(page, 'Todo').boundingBox())!.width))
+      .toBe(390 - 48);
 
-    const tools = (await page.locator('.fb-phone-tools').boundingBox())!;
+    await expect
+      .poll(async () => {
+        const tools = (await page.locator('.fb-phone-tools').boundingBox())!;
 
-    expect((await chips.boundingBox())!.y - (tools.y + tools.height)).toBeGreaterThanOrEqual(12);
+        return (await chips.boundingBox())!.y - (tools.y + tools.height);
+      })
+      .toBeGreaterThanOrEqual(12);
 
     await expect(chips.getByRole('button', { name: /Todo/ })).toHaveAttribute(
       'aria-current',

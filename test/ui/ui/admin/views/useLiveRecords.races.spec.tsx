@@ -20,6 +20,7 @@ vi.mock('@payloadcms/ui', () => ({
     getEntityConfig: () => ({ admin: { custom: { frogbot: { live: true } } } }),
   }),
   useRouter: () => ({ refresh: routerRefresh }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 class FakeEventSource {
