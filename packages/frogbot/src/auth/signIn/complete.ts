@@ -3,8 +3,10 @@ import type { TypeWithID } from 'payload';
 import { requireReturnTo } from '../../connections/oauth/state.js';
 import { parseSignInClaims } from '../../pieces/claims.js';
 import type { SignInClaims } from '../../pieces/types.js';
+import { toPayloadRequest } from '../../seams/request.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { withSessionOperation } from '../operation.js';
+import { collectionLockKey, userLockKey } from '../sessionLock.js';
 import { finishSignIn } from './finish.js';
 import { resolveSignInIdentity, reusedKey } from './identity.js';
 import { isSignInCollection } from './isSignInCollection.js';
@@ -59,6 +61,10 @@ async function discardUser({
     await withSessionOperation({
       req,
       collectionSlug,
+      keys: [
+        collectionLockKey(collectionSlug),
+        userLockKey({ req: toPayloadRequest(req), collectionSlug, userId }),
+      ],
       fn: async () => {
         if (await req.frogbot.kv.get(reusedKey(collectionSlug, userId))) return;
 
