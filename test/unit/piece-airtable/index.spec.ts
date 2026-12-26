@@ -407,7 +407,10 @@ describe('native Airtable', () => {
         options: {},
         req,
       }),
-    ).resolves.toEqual({ events: [record], cursor: Date.parse('2026-09-13T12:00:00.000Z') });
+    ).resolves.toEqual({
+      events: [record],
+      cursor: { from: Date.parse('2026-09-13T11:55:00.000Z'), seen: [] },
+    });
     await expect(
       updated.run({
         input: { baseId: 'app1', tableId: 'tbl1', modifiedTimeField: 'Modified' },
