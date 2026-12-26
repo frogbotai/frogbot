@@ -56,8 +56,14 @@ const parser = new MarkdownIt({ breaks: true }).disable([
 parser.validateLink = safeHref;
 
 function text(value: string, open: Mark[]): AdfNode {
-  return open.length
-    ? { type: 'text', text: value, marks: [...open] }
+  const applied = open.filter(
+    (mark, index) =>
+      open.findIndex(({ type }) => type === mark.type) === index &&
+      (mark.type !== 'link' || mark.attrs.href),
+  );
+
+  return applied.length
+    ? { type: 'text', text: value, marks: applied }
     : { type: 'text', text: value };
 }
 

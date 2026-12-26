@@ -157,6 +157,20 @@ describe('markdown to ADF', () => {
     ]);
   });
 
+  it('gives a text each mark once, and no link without an address', () => {
+    expect(doc('**a **b** c** [<https://a.test>](https://b.test) [x]()')).toEqual([
+      p(
+        t('a ', { type: 'strong' }),
+        t('b', { type: 'strong' }),
+        t(' c', { type: 'strong' }),
+        t(' '),
+        t('https://a.test', { type: 'link', attrs: { href: 'https://b.test' } }),
+        t(' '),
+        t('x'),
+      ),
+    ]);
+  });
+
   it('reads quotes and rules', () => {
     expect(doc('> quoted **text**\n> more\n\n---')).toEqual([
       {

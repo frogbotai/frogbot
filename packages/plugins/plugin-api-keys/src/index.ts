@@ -29,6 +29,7 @@ export {
 export { apiKeyChallenge, apiKeyRefusal, isApiKeyStrategy } from './strategy.js';
 
 export type ApiKeysPluginOptions = {
+  /** Collection whose people own keys. Default: the app's only auth collection, or `admin.user`. */
   authCollection?: string;
   tokenPrefix?: string;
   headerNames?: string[];
@@ -36,7 +37,7 @@ export type ApiKeysPluginOptions = {
   canRevokeAnyKey?: (req: FrogBotRequest) => boolean | Promise<boolean>;
 };
 
-/** `apiKeysPlugin` options with defaults filled, read by other plugins through `plugins['plugin-api-keys']`. */
+/** `apiKeysPlugin` options with the token and collection defaults filled, read by other plugins through `plugins['plugin-api-keys']`. */
 export type ApiKeysResolvedOptions = ApiKeysPluginOptions &
   Required<Pick<ApiKeysPluginOptions, 'headerNames' | 'tokenPrefix'>> & {
     collectionSlug: string;
