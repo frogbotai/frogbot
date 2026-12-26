@@ -32,7 +32,11 @@ describe(`each user's session lock [${database}]`, () => {
   let ids: Record<string, string | number>;
   let afterLogin: ((email: string) => Promise<void> | void) | undefined;
   let beforeOperation:
-    ((args: { data?: Body }, operation: string) => { data?: Body } | undefined) | undefined;
+    | ((
+        args: { data?: Body },
+        operation: string,
+      ) => { data?: Body; refreshToken?: string } | undefined)
+    | undefined;
 
   const post = (
     path: string,
@@ -267,6 +271,49 @@ describe(`each user's session lock [${database}]`, () => {
 
     expect(await Promise.all(tokens.map((token) => me(token)))).toEqual([ann, ann]);
   });
+
+  it.each(['reset', 'refresh'])(
+    'ends the old session when a reset races a refresh and a beforeOperation hook gives the %s its token',
+    async (rewritten) => {
+      const { token, refreshToken } = await login(ann);
+      const reset = await resetToken(ann);
+
+      beforeOperation = (args, operation) => {
+        if (operation === 'resetPassword' && args.data) {
+          args.data.token = String(args.data.token).trim();
+        }
+
+        return operation === 'refresh' && rewritten === 'refresh'
+          ? { ...args, refreshToken }
+          : undefined;
+      };
+
+      const held = pause();
+
+      afterLogin = async () => {
+        held.enter();
+        await held.released;
+      };
+
+      const resetting = post('reset-password', {
+        body: { token: rewritten === 'reset' ? ` ${reset} ` : reset, password: 'new-password' },
+      });
+
+      await held.entered;
+
+      const refreshing = post('refresh-token', rewritten === 'reset' ? { token } : {});
+
+      await waitsForSessionLock(refreshing);
+      held.release();
+
+      expect((await resetting).status).toBe(200);
+
+      const { refreshedToken } = (await (await refreshing).json()) as { refreshedToken?: string };
+
+      expect(await me(token)).toBeUndefined();
+      expect(refreshedToken ? await me(refreshedToken) : undefined).toBeUndefined();
+    },
+  );
 
   it.each(['refresh', 'refresh token', 'logout', 'reset', 'sign-in'])(
     'makes a %s wait for the same person',

@@ -11,10 +11,13 @@ type Pool = { options?: { max?: number } };
 
 const queues = new WeakMap<KV, Map<string, SessionSlots>>();
 
+const CONNECTIONS_PER_OPERATION = 3;
+
 /**
- * A session operation holds a database connection, and its hooks can need more. On Postgres, all
- * sign-in collections together get a third of the pool, and each at least one operation, so those
- * hooks find a free connection. Other databases have no such pool, and share the collection's lock.
+ * How many session operations of one collection fit in the Postgres pool with the connections each
+ * can need: its own transaction, a transaction a hook opens outside it, and a query outside both.
+ * All sign-in collections share the pool, and each runs at least one. Other databases have no such
+ * pool, and share the collection's lock.
  */
 export function sessionLimit({ db, collections }: Pick<Payload, 'db' | 'collections'>): number {
   if (db.name !== 'postgres') return Infinity;
@@ -23,7 +26,7 @@ export function sessionLimit({ db, collections }: Pick<Payload, 'db' | 'collecti
   const max = (pool ?? drizzle?.$client)?.options?.max ?? 0;
   const sharing = Object.values(collections).filter(({ config }) => isSignInCollection(config));
 
-  return Math.max(1, Math.floor(max / 3 / Math.max(1, sharing.length)));
+  return Math.max(1, Math.floor(max / CONNECTIONS_PER_OPERATION / Math.max(1, sharing.length)));
 }
 
 export function sessionSlots({

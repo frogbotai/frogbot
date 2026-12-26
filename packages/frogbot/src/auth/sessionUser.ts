@@ -34,19 +34,45 @@ const loginName = (value: unknown) =>
   typeof value === 'string' ? value.toLowerCase().trim() : undefined;
 
 /**
- * Takes the lock of the user a login is for, again if the name moved to someone else meanwhile. It runs after the collection's own `beforeOperation`
- * hooks, because they can change who signs in, and before Payload reads the user.
+ * Takes the lock of the person whose sessions change, once the collection's own `beforeOperation`
+ * hooks have run, because they can change who that is, and before Payload reads the user. A login
+ * takes another when the name moved to someone else while it waited.
  */
-export const lockLoginUser: CollectionBeforeOperationHook = async ({
+export const lockSessionUser: CollectionBeforeOperationHook = async (hook) => {
+  const { args, collection, operation, req } = hook;
+  if (!hasUserLocks(req)) return args;
+
+  if (operation === 'login') {
+    await lockLoginUser(hook);
+
+    return args;
+  }
+
+  const { data, refreshToken } = args as { data?: { token?: unknown }; refreshToken?: unknown };
+  let userId: UserId | undefined;
+
+  if (operation === 'refresh') userId = refreshTokenUser(req, refreshToken);
+  else if (operation === 'resetPassword') {
+    userId = await resetTokenUser({ req, collection, token: data?.token });
+  }
+
+  if (userId === undefined) return args;
+
+  const lease = currentSessionLease(req, collection.slug);
+  const key = userLockKey({ req, collectionSlug: collection.slug, userId });
+  if (lease && !lease.keys.has(key)) await lease.acquire(key);
+
+  return args;
+};
+
+async function lockLoginUser({
   args,
   collection,
-  operation,
   req,
-}) => {
-  if (operation !== 'login' || !('data' in args) || !hasUserLocks(req)) return args;
-  if (await req.transactionID) return args;
+}: Parameters<CollectionBeforeOperationHook>[0]): Promise<void> {
+  if (!('data' in args) || (await req.transactionID)) return;
   const lease = currentSessionLease(req, collection.slug);
-  if (!lease) return args;
+  if (!lease) return;
 
   const data = args.data as { email?: unknown; username?: unknown };
   const { canLoginWithEmail, canLoginWithUsername } = getLoginOptions(
@@ -57,7 +83,7 @@ export const lockLoginUser: CollectionBeforeOperationHook = async ({
     (canLoginWithUsername && loginName(data.username)) ||
     (canLoginWithEmail && loginName(data.email));
 
-  if (!name) return args;
+  if (!name) return;
 
   const find = () =>
     findUserId({
@@ -83,10 +109,10 @@ export const lockLoginUser: CollectionBeforeOperationHook = async ({
     );
 
     const current = await find();
-    if (current === userId) return args;
+    if (current === userId) return;
     userId = current;
   }
-};
+}
 
 export function resetTokenUser({
   req,
@@ -97,7 +123,7 @@ export function resetTokenUser({
   collection: SanitizedCollectionConfig;
   token: unknown;
 }): Promise<UserId | undefined> {
-  if (typeof token !== 'string' || !token) return Promise.resolve(undefined);
+  if (!hasUserLocks(req) || typeof token !== 'string' || !token) return Promise.resolve(undefined);
 
   return findUserId({ req, collection, where: { resetPasswordToken: { equals: token } } });
 }

@@ -397,7 +397,7 @@ export async function withAuthOperation<T>({
   req: FrogBotRequest;
   collectionSlug: string;
   operation: 'login' | 'logout' | 'refresh' | 'resetPassword';
-  /** The user whose sessions change. A login finds its own, with `lockLoginUser`. */
+  /** The user whose sessions change, if known yet. `lockSessionUser` finds a login's. */
   userId?: string | number;
   fn: () => Promise<T>;
 }): Promise<T> {
