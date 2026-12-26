@@ -36,10 +36,10 @@ describe('drivePlugin', () => {
     const hooks = collections.find(({ slug }) => slug === 'files')?.hooks?.beforeOperation ?? [];
 
     const selectOf = async (incoming: object, operation = 'read') => {
-      let args = incoming;
+      let args: unknown = incoming;
 
       for (const hook of hooks) {
-        args = await hook({ args, operation, req: { context: {} } } as never);
+        args = (await hook({ args, operation, req: { context: {} } } as never)) ?? args;
       }
 
       return (args as { select?: unknown }).select;
