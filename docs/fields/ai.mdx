@@ -235,7 +235,7 @@ On a collection with drafts, a run reads and writes the latest version. A draft'
 
 ### The job runner
 
-Runs are jobs on the `default` queue. The web server checks for waiting runs once a minute; a [worker](/jobs-queue/workers) can check more often. If web autorun is turned off and no worker runs, values stay generating.
+Runs are jobs on the `frogbot` queue. The web server checks for waiting runs once a minute, so edits made within a minute end in one run; a [worker](/jobs-queue/workers) can check more often. If web autorun is turned off and no worker runs, values stay generating.
 
 ## Regenerate many records
 
@@ -279,7 +279,7 @@ Each record is regenerated as a single [Regenerate](#regenerate) would do it:
 - The runs use the List's locale.
 - The runs belong to you and follow your [AI access rules](/ai/overview#control-access), such as your budget and allowed models. See [Who a run belongs to](#who-a-run-belongs-to). A record your policy refuses, for example after your budget runs out partway, shows the failed state. Choose **Only failed** later to retry it.
 
-Runs go at the job runner's pace. With the defaults, the web server checks once a minute and runs up to 10 waiting runs, so 500 records take roughly an hour. To go faster, run a [worker](/jobs-queue/workers) with a shorter `--cron` and a higher `--limit`.
+Runs go at the job runner's pace. With the defaults, the web server starts within a minute and does up to 10 runs at once until none is left, so 500 records take about two minutes when a model answers in a second. To go faster, add a [worker](/jobs-queue/workers).
 
 From the [REST API](/rest-api/overview), the same result is a normal update that writes `pending` to the status field of every record matching a filter. This retries every failed summary:
 

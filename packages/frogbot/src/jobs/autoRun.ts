@@ -12,9 +12,16 @@ export function isFrogBotQueue(queue: string): boolean {
   return queue === FROGBOT_QUEUE || queue.startsWith(`${FROGBOT_QUEUE}-`);
 }
 
+const runnerLogs = { info: true };
+
 /** The per-minute runner FrogBot adds for one of its queues. It logs job errors, not "Running N jobs." */
 export function frogbotAutoRun(queue: string): AutorunCronConfig {
-  return { cron: '* * * * *', queue, silent: { info: true } };
+  return { cron: '* * * * *', queue, silent: runnerLogs };
+}
+
+/** Whether an `autoRun` entry is FrogBot's, or a `jobs.run` call comes from its cron: Payload hands the entry's `silent` to `jobs.run`. */
+export function isFrogBotRunner({ silent }: Pick<AutorunCronConfig, 'silent'>): boolean {
+  return silent === runnerLogs;
 }
 
 /** Appends a {@link frogbotAutoRun} entry for each queue to `autoRun`, unless an equal entry is already there. */

@@ -17,6 +17,8 @@ export type ReArm = {
 };
 
 export type JobRunContext = {
+  /** Hears, once its transaction has ended, whether the run's claim got a job. */
+  onClaim?: (claimed: boolean) => void;
   payload: Payload;
   rearm: Map<number | string, ReArm>;
   tokens: Set<string>;
@@ -29,10 +31,18 @@ export function getJobRunContext(): JobRunContext | undefined {
 }
 
 /** Runs `run` as one job run; the leases it claims are forgotten when it ends. */
-export function withJobRun<T>({ payload, run }: { payload: Payload; run: () => Promise<T> }) {
+export function withJobRun<T>({
+  onClaim,
+  payload,
+  run,
+}: {
+  onClaim?: JobRunContext['onClaim'];
+  payload: Payload;
+  run: () => Promise<T>;
+}) {
   const tokens = new Set<string>();
 
-  return runContext.run({ payload, rearm: new Map(), tokens }, async () => {
+  return runContext.run({ onClaim, payload, rearm: new Map(), tokens }, async () => {
     try {
       return await run();
     } finally {

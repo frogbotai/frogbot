@@ -176,6 +176,7 @@ describe.skipIf(!RUN_E2E)(
         secret: 'telegram-questions-e2e-secret',
         db: sqliteAdapter({ client: { url: `file:${join(dataDir, 'telegram.db')}` } }),
         typescript: { autoGenerate: false },
+        jobs: { shouldAutoRun: () => false },
         collections: [
           { slug: 'users', auth: true, fields: [] },
           { slug: 'chats', chat: true, fields: [] },
