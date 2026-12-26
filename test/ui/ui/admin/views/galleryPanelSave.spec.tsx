@@ -6,7 +6,9 @@ type Event = { doc: Record<string, unknown>; operation: string; type: string };
 
 const mocks = vi.hoisted(() => ({
   handler: undefined as undefined | ((event: Event) => void),
+  columns: [] as Array<{ accessor: string; active: boolean }>,
   found: [] as Array<Record<string, unknown>>,
+  liveFetch: undefined as undefined | ((ids: string[]) => Promise<unknown>),
   liveRefresh: vi.fn(),
   liveRows: [] as Array<Record<string, unknown>>,
   query: vi.fn(),
@@ -40,7 +42,7 @@ vi.mock('@payloadcms/ui', () => ({
     }),
   }),
   useListQuery: () => ({ query: {} }),
-  useTableColumns: () => ({ columns: [] }),
+  useTableColumns: () => ({ columns: mocks.columns }),
   useTranslation: () => ({ i18n: { language: 'en' } }),
 }));
 
@@ -53,8 +55,15 @@ vi.mock('../../../../../packages/ui/src/admin/views/cards/blocks/CardContext.cli
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/Gallery/GalleryDocumentCard.js', () => ({
-  GalleryDocumentCard: ({ row }: { row: Record<string, unknown> }) => (
+  GalleryDocumentCard: ({
+    cardColumns,
+    row,
+  }: {
+    cardColumns: Array<{ accessor: string }>;
+    row: Record<string, unknown>;
+  }) => (
     <span
+      data-columns={cardColumns.map(({ accessor }) => accessor).join()}
       data-testid={`card-${String(row.id)}`}
     >{`${String(row.title)}|${String(row.status)}`}</span>
   ),
@@ -67,7 +76,14 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.cli
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/records/useLiveRecords.js', () => ({
-  useLiveRecords: ({ rows }: { rows: Array<Record<string, unknown>> }) => {
+  useLiveRecords: ({
+    fetch,
+    rows,
+  }: {
+    fetch: (ids: string[]) => Promise<unknown>;
+    rows: Array<Record<string, unknown>>;
+  }) => {
+    mocks.liveFetch = fetch;
     mocks.liveRows = rows;
   },
 }));
@@ -108,6 +124,7 @@ const update = (doc: Record<string, unknown>): Event => ({
 });
 
 beforeEach(() => {
+  mocks.columns = [];
   mocks.found = [];
   mocks.liveRefresh.mockClear();
   mocks.query.mockClear();
@@ -191,5 +208,46 @@ describe('gallery after a panel save', () => {
     await save({ doc: {}, id: 1, operation: 'delete', type: 'deleted' } as Event);
 
     expect(mocks.liveRefresh).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('gallery that loads only the fields its cards show', () => {
+  const gallery = (select?: Record<string, true>) => (
+    <GalleryViewClient
+      canToggleDone={false}
+      collectionSlug="tasks"
+      docs={docs}
+      select={select}
+      thumbnail={{} as never}
+    />
+  );
+
+  it('asks for the same fields when a record changes elsewhere', async () => {
+    render(gallery({ status: true, title: true }));
+
+    await mocks.liveFetch?.(['1']);
+
+    expect(mocks.query).toHaveBeenCalledWith(
+      expect.objectContaining({ select: { status: true, title: true } }),
+    );
+  });
+
+  it('draws a column just turned on once the rows that hold it arrive', () => {
+    mocks.columns = [
+      { accessor: 'status', active: true },
+      { accessor: 'owner', active: true },
+    ];
+
+    const { rerender } = render(gallery({ status: true, title: true }));
+
+    expect(screen.getByTestId('card-1').dataset.columns).toBe('status');
+
+    rerender(gallery({ owner: true, status: true, title: true }));
+
+    expect(screen.getByTestId('card-1').dataset.columns).toBe('status,owner');
+
+    rerender(gallery());
+
+    expect(screen.getByTestId('card-1').dataset.columns).toBe('status,owner');
   });
 });

@@ -11,12 +11,13 @@ import {
   useTableColumns,
   useTranslation,
 } from '@payloadcms/ui';
-import type { PopulateType } from 'payload';
+import type { PopulateType, SelectIncludeType } from 'payload';
 import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { RelationshipProvider } from '../../fields/RelationshipCell/provider.client.js';
 import { CardProvider } from '../cards/blocks/CardContext.client.js';
 import type { CardRow } from '../cards/RecordCard.js';
+import { getLoadedColumns } from '../cards/select.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
 import { useOverlaidRows } from '../panel/panelOverlay.client.js';
 import { useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
@@ -39,6 +40,8 @@ export type GalleryViewClientProps = {
   placeholderIcon?: ReactNode;
   /** Payload's `populate` for the card image's upload. */
   populate?: PopulateType;
+  /** The fields `docs` hold, sent with every fetch. Unset when they are whole records. */
+  select?: SelectIncludeType;
   thumbnail: CardThumbnail;
 };
 
@@ -51,6 +54,7 @@ export function GalleryViewClient({
   filter,
   placeholderIcon,
   populate,
+  select,
   thumbnail,
 }: GalleryViewClientProps) {
   const { i18n } = useTranslation();
@@ -61,15 +65,15 @@ export function GalleryViewClient({
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsTitle = collectionConfig.admin?.useAsTitle;
   const cardColumns = useMemo(
-    () => getViewCardColumns(columnState, useAsTitle),
-    [columnState, useAsTitle],
+    () => getLoadedColumns(getViewCardColumns(columnState, useAsTitle), select),
+    [columnState, select, useAsTitle],
   );
 
   const [rows, setRows] = useState(docs);
 
   useEffect(() => setRows(docs), [docs]);
 
-  const savedDoc = useSavedDoc({ collectionSlug, populate });
+  const savedDoc = useSavedDoc({ collectionSlug, populate, select });
   const shownRows = useOverlaidRows(collectionSlug, rows);
 
   const replace = (doc: CardRow) =>
@@ -94,6 +98,7 @@ export function GalleryViewClient({
         limit: ids.length,
         pagination: false,
         populate,
+        select,
         where: { and: [filter, query.where, search, { id: { in: ids } }].filter(Boolean) },
       },
       signal,

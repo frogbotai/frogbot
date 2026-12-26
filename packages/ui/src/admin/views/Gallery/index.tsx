@@ -14,6 +14,7 @@ import {
 import type { ComponentType } from 'react';
 
 import { renderNavIcon } from '../../elements/Nav/renderNavIcon.js';
+import { getCardSelect } from '../cards/select.js';
 import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbnail.js';
 import { findActiveView, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
@@ -84,6 +85,13 @@ export async function GalleryView(input: AdminViewServerProps) {
     thumbnail,
   });
 
+  const select = getCardSelect({
+    collectionConfig,
+    columns: cardColumns,
+    components: gallery.components,
+    thumbnail,
+  });
+
   const where = mergeListSearchAndWhere({
     collectionConfig,
     search: typeof query.search === 'string' ? query.search : '',
@@ -99,6 +107,7 @@ export async function GalleryView(input: AdminViewServerProps) {
       page,
       populate,
       req,
+      select,
       sort,
       where,
     })
@@ -162,6 +171,7 @@ export async function GalleryView(input: AdminViewServerProps) {
           size: 40,
         })}
         populate={populate}
+        select={select}
         thumbnail={thumbnail}
       />
     </CollectionViewShell>
