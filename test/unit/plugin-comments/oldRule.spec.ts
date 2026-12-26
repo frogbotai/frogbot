@@ -135,6 +135,7 @@ beforeAll(async () => {
     const { token } = await frogbot.login({ collection: 'users', data: credentials });
     const minted = await mintApiKey({
       collectionSlug: 'api-keys',
+      tokenPrefix: 'fb',
       name,
       req: await frogbot.createRequest({ user: { ...user, collection: 'users' } }),
     });
