@@ -3,9 +3,20 @@
     --fb-glow-blur: 6px;
 
     position: relative;
-    filter: drop-shadow(0 0 var(--fb-glow-blur) rgba(134, 239, 172, 0.6))
-      drop-shadow(0 0 calc(var(--fb-glow-blur) * 2) rgba(147, 197, 253, 0.4))
-      drop-shadow(0 0 calc(var(--fb-glow-blur) * 3) rgba(216, 180, 254, 0.3));
+    isolation: isolate;
+  }
+
+  .fb-glow::before {
+    position: absolute;
+    z-index: -1;
+    inset: 15px;
+    border-radius: 10px;
+    box-shadow:
+      0 0 calc(var(--fb-glow-blur) * 2.1) 11.6px rgba(134, 239, 172, 0.6),
+      0 0 calc(var(--fb-glow-blur) * 4.4) 12.3px rgba(147, 197, 253, 0.42),
+      0 0 calc(var(--fb-glow-blur) * 6.5) 13.2px rgba(216, 180, 254, 0.34);
+    content: "";
+    forced-color-adjust: none;
   }
 
   .fb-glow--active {
