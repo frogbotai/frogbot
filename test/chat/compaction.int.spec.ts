@@ -56,6 +56,7 @@ type CompactionData = {
 
 type StoredMessage = {
   id: string;
+  createdAt: string;
   role: string;
   parts: Array<{ type: string; text?: string; state?: string; data?: CompactionData }>;
   usage?: { lastStepInputTokens?: number | null } | null;
@@ -248,6 +249,40 @@ describe('chat compaction', () => {
       expect(opening(model.requests[2])).toContain('<conversation-checkpoint>');
       expect(sent(model.requests[2])).toContain('At night, mostly.');
       expect(sent(model.requests[2])).not.toContain('Frogs sing to attract mates.');
+    });
+
+    it('sends every message since a checkpoint many messages back, in order', async () => {
+      const chatId = await longChat();
+
+      model.respond({ text: 'At night, mostly.' }, { text: 'Spring.' });
+
+      await turn('When do they sing?', chatId);
+
+      const start = new Date((await stored(chatId)).at(-1)!.createdAt).getTime();
+      const notes = Array.from({ length: 130 }, (_, index) => `note-${1_000 + index}`);
+
+      for (const [index, note] of notes.entries()) {
+        await booted.frogbot.create({
+          collection: messagesSlug,
+          data: {
+            id: note,
+            chat: chatId as never,
+            role: index % 2 === 0 ? 'user' : 'assistant',
+            parts: [{ type: 'text', text: note }],
+            createdAt: new Date(start + 1 + Math.floor(index / 45)).toISOString(),
+          },
+          overrideAccess: true,
+        });
+      }
+
+      await turn('And when in the year?', chatId);
+
+      const request = model.requests.at(-1);
+
+      expect(opening(request)).toContain('<conversation-checkpoint>');
+      expect(sent(request)).toContain('When do they sing?');
+      expect(sent(request)).not.toContain('Why do frogs sing?');
+      expect(sent(request).match(/note-\d+/g)).toEqual(notes);
     });
 
     it('keeps a PDF in the kept messages whole on this turn and the next', async () => {
