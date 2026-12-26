@@ -9,6 +9,9 @@ const GIVE_UP_MS = 30_000;
 
 const BUSY = [
   /another launch still owns this/,
+  /another process is already starting or running this VM/,
+  /the previous run of this machine was stopped, but/,
+  /; retry (start|with current state)$/,
   /the recorded machine process is still present/,
   /an executing startup was not included in the environment review/,
   /(startup is still pending|(creation|preparation) is still in progress)/,

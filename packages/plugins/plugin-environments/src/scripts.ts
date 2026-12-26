@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { inspect } from 'node:util';
 
 import { frogbotError, type FrogBotErrorCode, isFrogBotError } from 'frogbot';
 import type { VMCredentials, VMDriver } from 'frogbot/vm';
@@ -132,15 +133,16 @@ export async function stepRunning(driver: VMDriver, kinds: string[]): Promise<bo
   );
 }
 
-/** Runs `run`, and rethrows its error with every value in the message hidden. */
+/** Runs `run`, and rethrows its error with every value in it hidden. One with a value anywhere loses its cause. */
 export async function masked<T>(mask: Mask, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const hidden = mask(message);
+    const printed = inspect(error, { depth: 10 });
 
-    if (hidden === message && error instanceof Error) throw error;
+    if (mask(printed) === printed && error instanceof Error) throw error;
 
     if (isFrogBotError(error) && Object.hasOwn(frogbotError.definitions, error.code)) {
       throw frogbotError(error.code as FrogBotErrorCode, { detail: hidden, status: error.status });
