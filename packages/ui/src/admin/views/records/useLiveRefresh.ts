@@ -24,29 +24,9 @@ const page: {
   hosts: Set<Host>;
   last: number;
   running?: Run;
-  settled: Set<() => void>;
   timer?: ReturnType<typeof setTimeout>;
   waiting: Run[];
-} = {
-  after: new Set(),
-  held: false,
-  holds: 0,
-  hosts: new Set(),
-  last: 0,
-  settled: new Set(),
-  waiting: [],
-};
-
-function settle(): void {
-  const { cancel, held, running, settled, timer, waiting } = page;
-
-  if (running || waiting.length || timer !== undefined || cancel || held) return;
-
-  const ready = [...settled];
-
-  settled.clear();
-  ready.forEach((resolve) => resolve());
-}
+} = { after: new Set(), held: false, holds: 0, hosts: new Set(), last: 0, waiting: [] };
 
 function clearLive(): void {
   clearTimeout(page.timer);
@@ -54,6 +34,19 @@ function clearLive(): void {
   page.timer = undefined;
   page.cancel = undefined;
   page.held = false;
+}
+
+const settled = new Set<() => void>();
+
+function settle(): void {
+  const { cancel, held, running, timer, waiting } = page;
+
+  if (running || waiting.length || timer !== undefined || cancel || held) return;
+
+  const ready = [...settled];
+
+  settled.clear();
+  ready.forEach((resolve) => resolve());
 }
 
 function start(run: Run): void {
@@ -255,7 +248,7 @@ export function afterRefresh(change: Change): () => void {
  */
 export function refreshSettled(): Promise<void> {
   return new Promise((resolve) => {
-    page.settled.add(resolve);
+    settled.add(resolve);
     settle();
   });
 }

@@ -40,10 +40,10 @@ export type UseChangeBatchesProps = {
   /** Gets the last change to each record since the batch before. */
   run: (changes: RecordChange[], signal: AbortSignal) => Promise<void> | void;
   /**
-   * How much longer, in ms, a change may gather, or a resync wait when called without one. The
-   * change that can wait least sets when its batch runs.
+   * How long, in ms, a change gathers, or a resync waits when called without one. The change that
+   * can wait least sets when its batch runs.
    */
-  spread?: (change?: RecordChange) => number;
+  delay?: (change?: RecordChange) => number;
 };
 
 function changesFree(signal: AbortSignal): Promise<boolean> {
@@ -58,16 +58,17 @@ function changesFree(signal: AbortSignal): Promise<boolean> {
 }
 
 /**
- * Gathers the changes `useRecordChanges` hears for 250 ms and hands them over in batches: one at a
- * time, never during a drag or while an editor is open, and none once the view goes away.
+ * Gathers the changes `useRecordChanges` hears, for 250 ms unless `delay` says otherwise, and hands
+ * them over in batches: one at a time, never during a drag or while an editor is open, and none once
+ * the view goes away.
  */
 export function useChangeBatches({
   collections,
+  delay = (change) => (change ? LIVE_BATCH_DELAY : 0),
   resync,
   run,
-  spread = () => 0,
 }: UseChangeBatchesProps): void {
-  const latest = useRef({ resync, run, spread });
+  const latest = useRef({ delay, resync, run });
   const queue = useRef(new Map<string, RecordChange>());
   const away = useRef(false);
   const due = useRef(0);
@@ -77,7 +78,7 @@ export function useChangeBatches({
   const key = collections.join(',');
 
   useEffect(() => {
-    latest.current = { resync, run, spread };
+    latest.current = { delay, resync, run };
   });
 
   useEffect(() => {
@@ -109,8 +110,8 @@ export function useChangeBatches({
     }
   };
 
-  const flushIn = (delay: number, signal: AbortSignal) => {
-    const at = Date.now() + delay;
+  const flushIn = (wait: number, signal: AbortSignal) => {
+    const at = Date.now() + wait;
 
     if (timer.current !== undefined && due.current <= at) return;
 
@@ -120,24 +121,24 @@ export function useChangeBatches({
     timer.current = setTimeout(() => {
       timer.current = undefined;
       chain.current = chain.current.then(() => flush(signal));
-    }, delay);
+    }, wait);
   };
 
   useRecordChanges({
     collections,
     onChange: (event) => {
       const { signal } = controller.current;
-      const { spread } = latest.current;
+      const { delay } = latest.current;
 
       if (event.resync) {
         away.current = true;
-        flushIn(spread(), signal);
+        flushIn(delay(), signal);
 
         return;
       }
 
       event.changes.forEach((change) => queue.current.set(String(change.id), change));
-      flushIn(LIVE_BATCH_DELAY + Math.min(...event.changes.map(spread)), signal);
+      flushIn(Math.min(...event.changes.map(delay)), signal);
     },
   });
 }

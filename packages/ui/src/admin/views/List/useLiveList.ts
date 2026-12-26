@@ -8,11 +8,13 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
 import { findRecords } from '../records/findRecords.js';
+import { pendingSaves } from '../records/saveRecord.js';
 import { isNewer } from '../records/state.js';
-import { useChangeBatches } from '../records/useLiveRecords.js';
+import { LIVE_BATCH_DELAY, useChangeBatches } from '../records/useLiveRecords.js';
 import { refreshSettled, useLiveRefresh } from '../records/useLiveRefresh.js';
 
 const SPREAD = 1000;
+const QUIET = 1000;
 const ANSWER_LIMIT = 10_000;
 
 type Page = { docs: Record<string, unknown>[]; totalDocs: number };
@@ -34,7 +36,8 @@ function samePage(page: Page, shown: Page): boolean {
  * refresh is waiting or running. A save the page already shows is skipped, and a delete or newer
  * save of a record on the page renders the list again. Anything else asks for the page's own rows
  * and count, and renders only when a shown value, the order or the count differs, or no answer
- * came. A page that lands after such a question may have been read before the change, so it is asked
+ * came. The first change after a quiet second is followed at once; the ones that come in a burst, or
+ * while this tab saves, are gathered. A page that lands after such a question may have been read before the change, so it is asked
  * about too. Returns how many times it heard of a record off the page, so the totals, which cover
  * every page, can count again.
  */
@@ -60,6 +63,7 @@ export function useLiveList({
   const asking = useRef(false);
   const again = useRef(false);
   const uncovered = useRef(false);
+  const lastHeard = useRef(0);
 
   const findRow = (id: number | string) =>
     latest.current.data?.docs.find((doc) => String(doc.id) === String(id));
@@ -194,10 +198,20 @@ export function useLiveList({
       if (news.some(mustRender)) render();
       else if (news.length) hearOffPage();
     },
-    spread: (change) =>
-      where === false || !data?.docs.length || (change && mustRender(change))
-        ? 0
-        : Math.random() * SPREAD,
+    delay: (change) => {
+      const renders =
+        where === false || !data?.docs.length || Boolean(change && mustRender(change));
+
+      const spread = renders ? 0 : Math.random() * SPREAD;
+
+      if (!change) return spread;
+
+      const quiet = Date.now() - lastHeard.current >= QUIET && !pendingSaves.pending();
+
+      lastHeard.current = Date.now();
+
+      return quiet ? 0 : LIVE_BATCH_DELAY + spread;
+    },
   });
 
   return heard;

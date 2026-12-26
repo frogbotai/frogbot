@@ -410,20 +410,45 @@ describe('a list that hears a change made elsewhere', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('spreads the tabs that hear one change over a second', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  it('follows the first change after a quiet moment at once, on the page or off it', async () => {
+    open();
+    emit({ id: 50 });
+    await wait(50);
 
+    expect(asked).toHaveLength(1);
+
+    await wait(1_000);
+    save(2);
+    emit({ id: 2 });
+    await wait(50);
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('gathers a burst after its first change, and spreads the tabs that hear it over a second', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     open();
 
-    emit({ id: 50 });
+    for (let id = 50; id < 70; id += 1) {
+      emit({ id });
+      await wait(10);
+    }
 
-    await wait(749);
+    expect(asked).toHaveLength(1);
 
-    expect(asked).toHaveLength(0);
+    await wait(559);
+
+    expect(asked).toHaveLength(1);
 
     await wait(1);
 
-    expect(asked).toHaveLength(1);
+    expect(asked).toHaveLength(2);
+
+    await wait(5_000);
+
+    expect(asked).toHaveLength(2);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("asks about someone else's change heard in one batch with this tab's own panel save", async () => {
@@ -538,13 +563,14 @@ describe('a list that hears a change made elsewhere', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.9);
     open();
     emit({ id: 50 });
+    emit({ id: 51 });
     await wait(500);
 
     server.docs = [row(6), row(5), row(4)];
     await land({ docs: server.docs, page: 1 });
     await wait(5_000);
 
-    expect(asked.map((query) => query.get('page'))).toEqual(['1']);
+    expect(asked.map((query) => query.get('page'))).toEqual(['2', '1']);
     expect(refresh).not.toHaveBeenCalled();
   });
 
