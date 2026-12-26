@@ -183,6 +183,24 @@ describe('environmentsPlugin', () => {
     expect(fake.simulate.credentials(created.binding!)).toMatchObject({ GITHUB_TOKEN: GITHUB });
   });
 
+  it('starts a paused VM cold when its memory is lost, with its start script', async () => {
+    const user = await createUser('lost-pause@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'node-web', user });
+
+    await frogbot.vm.start({ id: created.id, user });
+    await frogbot.vm.pause({ id: created.id, user });
+
+    vi.spyOn(vm, 'resume').mockImplementationOnce(async (ref) => {
+      await vm.stop(ref);
+
+      throw frogbotError('vm.not-running', "The machine's memory was lost while it was paused.");
+    });
+
+    expect(await frogbot.vm.start({ id: created.id, user })).toMatchObject({ state: 'running' });
+    expect(commands('pnpm install')).toHaveLength(1);
+    expect(commands('pnpm dev')).toHaveLength(2);
+  });
+
   it('resumes a paused VM started with a new network, without rerunning its start script', async () => {
     const user = await createUser('waker@example.com');
     const created = await frogbot.vm.create({ environment: 'start-only', user });

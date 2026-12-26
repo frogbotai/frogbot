@@ -71,8 +71,7 @@ async function running(caller: VMCaller, vm: VM): Promise<string | undefined> {
   const call = { req, overrideAccess, id: vm.id };
 
   try {
-    if (vm.state === 'paused') await req.frogbot.vm.resume(call);
-    else await req.frogbot.vm.start(call);
+    await req.frogbot.vm.start(call);
   } catch (error) {
     const seen = await req.frogbot.vm.inspect(call).catch(() => undefined);
 
@@ -84,7 +83,7 @@ async function running(caller: VMCaller, vm: VM): Promise<string | undefined> {
   return vm.id;
 }
 
-/** Starts or resumes the chat's VM unless it is running, as the caller, and returns its id. */
+/** Starts the chat's VM, or resumes a paused one, unless it is running, as the caller, and returns its id. */
 export async function wakeChatVM(caller: VMCaller, vm: VM): Promise<string> {
   const id = await running(caller, vm);
 

@@ -113,9 +113,16 @@ export function environmentsAdapter({
     }
 
     if (state === 'paused' && prepared && inner.resume) {
-      await masked(mask, () => inner.resume!({ ...ref, credentials: values }));
+      const awake = await masked(mask, () => inner.resume!({ ...ref, credentials: values })).then(
+        () => true,
+        (error: unknown) => {
+          if (isFrogBotError(error, 'vm.not-running')) return false;
 
-      return;
+          throw error;
+        },
+      );
+
+      if (awake) return;
     }
 
     const agent = args.network ?? specOf(vm.machine).network;

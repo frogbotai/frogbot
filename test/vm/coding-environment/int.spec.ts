@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBot } from 'frogbot';
+import { type FrogBot, frogbotError } from 'frogbot';
 import type { BashResult } from 'frogbot/tools';
 import { bash } from 'frogbot/tools';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -179,6 +179,29 @@ describe("a chat's VM", () => {
 
     expect((await chatVMs(chat)).map(({ id, state }) => ({ id, state }))).toEqual([
       { id: made.id, state: 'running' },
+    ]);
+  });
+
+  it('starts a paused VM whose memory is lost, with its files', async () => {
+    const chat = await createChat();
+
+    await run('coder', chat);
+
+    const [made] = await chatVMs(chat);
+    const vm = adapter();
+
+    await frogbot.vm.pause({ id: made.id });
+
+    vi.spyOn(vm, 'resume').mockImplementation(async (ref) => {
+      await vm.stop(ref);
+
+      throw frogbotError('vm.not-running', "The machine's memory was lost while it was paused.");
+    });
+
+    await run('coder', chat);
+
+    expect(await chatVMs(chat)).toMatchObject([
+      { id: made.id, binding: made.binding, state: 'running' },
     ]);
   });
 

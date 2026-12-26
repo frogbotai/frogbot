@@ -155,7 +155,7 @@ On a VM's first start the plugin prepares it, with the VM on `network.setup`:
 3. Restarts the VM on `network.agent`.
 4. Records, outside the VM, that setup ran, so later starts skip steps 1 to 3 and nothing in the VM can undo it. A branch of the VM keeps the record.
 
-`scripts.start` runs in the background on every cold start, after the steps above, and never for a paused VM: `resume` and `start` both wake it with its processes still running.
+`scripts.start` runs in the background on every cold start, after the steps above, and never for a paused VM: `resume` and `start` both wake it with its processes still running. If the server lost the paused memory, `start` boots the VM cold instead, with its files.
 
 Two starts at once share one attempt, and a step still running from an earlier attempt or another server is joined, not run again. Each line of a multi-line value is masked too. A failed clone or setup stops the VM and throws `vm.start-failed` with the step's last output, masked. The VM and its files are kept. An error worth retrying, such as `vm.busy` or `vm.unreachable`, is thrown as it is. `inspect` reports `failed` with that reason, also after the server restarts, and the next `start` tries again.
 
