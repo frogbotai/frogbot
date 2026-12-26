@@ -363,6 +363,15 @@ async function checkPause(
   await adapter.resume!({ ...ref, credentials });
   await expectState('pause', adapter, ref, 'running');
   checkCredentials('pause', simulate, ref, credentials);
+
+  await adapter.pause!(ref);
+  await adapter.stop(ref);
+  await expectState('stopping a paused machine', adapter, ref, 'stopped');
+
+  await adapter.start({ ...ref, credentials });
+  await adapter.pause!(ref);
+  await adapter.start({ ...ref, credentials });
+  await expectState('starting a paused machine', adapter, ref, 'running');
 }
 
 async function checkDestroy(adapter: VMAdapter, ref: VMRef) {

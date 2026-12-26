@@ -60,7 +60,7 @@ export function environmentsAdapter({
     if (!environment) {
       throw frogbotError(
         'vm.invalid',
-        `VM '${vmId}' was made from the environment '${vm.environment}', which the config no longer has. Add '${vm.environment}' back, or delete the VM.`,
+        `VM '${vmId}' was made from the environment '${vm.environment}', which the config no longer has. Add '${vm.environment}' back to start it again.`,
       );
     }
 
@@ -185,7 +185,7 @@ export function environmentsAdapter({
 
       await setups.set(args.vmId, { failure: reason });
 
-      const stopped = await inner.stop(ref).then(
+      const stopped = await inner.stop({ vmId: ref.vmId, binding: ref.binding }).then(
         () => true,
         () => false,
       );

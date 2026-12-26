@@ -3,7 +3,7 @@ import { isRecord } from '../lib/isRecord.js';
 type Problem = { title: string; detail?: string; retryable: boolean };
 
 function problemOf(errorText: string): Problem | undefined {
-  const start = errorText.indexOf('\n{');
+  const start = errorText.lastIndexOf('\n{');
 
   if (start < 0) return undefined;
 
