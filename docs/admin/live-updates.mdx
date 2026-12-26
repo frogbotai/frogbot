@@ -22,7 +22,7 @@ changes.addEventListener('changes', (event) => {
 | --- | --- | --- | --- |
 | `collections` | comma-separated slugs | every app collection | Only send changes to these collections. An empty list, an unknown slug, or one of FrogBot's own collections answers `400`. |
 
-Each `changes` event carries an array of `RecordChange` (exported as a type from `frogbot`), oldest first. One event can hold several changes to one record:
+Each `changes` event carries an array of `RecordChange` (exported as a type from `frogbot`), in the order they were committed. One event can hold several changes to one record:
 
 ```ts
 type RecordChange = {
