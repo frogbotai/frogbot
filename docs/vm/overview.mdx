@@ -110,7 +110,7 @@ await frogbot.vm.delete({ id: vm.id })
 | `inspect({ id })` | Asks the adapter for the machine's state, saves it and returns the VM. |
 | `start({ id, credentials?, network?, branchable? })` | Boots the machine. `network` replaces what it may [reach](#machines). `branchable` keeps it ready for `branch`. |
 | `stop({ id })` | Stops it. Its files stay. |
-| `pause({ id })`, `resume({ id, credentials? })` | Freezes and thaws it. Needs the `pause` capability. |
+| `pause({ id })`, `resume({ id, credentials? })` | Freezes and thaws it. Needs the `pause` capability. If the server lost the paused memory, `resume` throws `vm.not-running` and the VM is stopped with its files, so call `start`. `start` handles both by itself. |
 | `branch({ id, contextRefs? })` | A copy-on-write copy as a new VM. The caller becomes its owner. A copy that was cut short becomes `failed`, never an empty machine. Needs the `branch` capability. |
 | `delete({ id })` | Destroys the machine and deletes the record. |
 | `exec.*` | Runs commands. See [Run commands](#run-commands). |
@@ -308,7 +308,7 @@ An adapter is an object of type `VMAdapter` from `frogbot/vm`. Core saves the VM
 | `start({ ...ref, branchable?, credentials, network? })` | Boots the machine, or resumes a paused one, with these credential values. `network` replaces what it may reach. Throw `vm.running` if the machine must be stopped for that, or `vm.unsupported` if it can't change. |
 | `stop(ref)` | Stops it, also when it is paused. |
 | `destroy({ vmId, binding })` | Deletes it. Succeeds when `binding` is `null` or the machine is already gone. |
-| `pause(ref)`, `resume({ ...ref, credentials })` | Optional, with the `pause` capability. |
+| `pause(ref)`, `resume({ ...ref, credentials })` | Optional, with the `pause` capability. If the paused memory is lost, `resume` leaves the machine stopped with its files and throws `vm.not-running`. |
 | `branch({ source, vmId, labels })` | Optional, with the `branch` capability. Returns the copy's `{ binding }`. |
 | `connect({ ...ref, workdir? })` | Returns a `VMDriver` for a machine: `cwd`, `exec`, `files`, optional `endpoint`, and `close`. Core keeps one per VM and closes it on delete and shutdown. |
 
