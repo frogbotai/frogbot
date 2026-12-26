@@ -7,7 +7,7 @@ import { assertSQLiteAdapter } from './guards.js';
 /**
  * Indexes the manual order of the records outside the trash on SQLite, so a page of them needs no sort;
  * Postgres walks the `_order` index already. The name holds the table's, unlike a compound index in the
- * config, so adding a collection never renames it.
+ * config, so adding a collection never renames it, unless two table names share their first 56 characters.
  */
 export function installTrashOrderIndex(database: BaseDatabaseAdapter): void {
   if (database.name !== 'sqlite') return;
