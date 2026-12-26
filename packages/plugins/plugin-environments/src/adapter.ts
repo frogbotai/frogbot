@@ -1,4 +1,4 @@
-import { type FrogBot, frogbotError } from 'frogbot';
+import { type FrogBot, frogbotError, isFrogBotError } from 'frogbot';
 import {
   requireEnforceable,
   specOf,
@@ -94,7 +94,7 @@ export function environmentsAdapter({
 
     const needsSetup = hasSetup(environment) && !setup.ready;
 
-    if (!cold && !needsSetup) return;
+    if (!cold && !needsSetup && setup.failure === null) return;
 
     const agent = args.network ?? specOf(vm.machine).network;
     const setupSpec = specOf({ ...vm.machine, network: setupNetwork(environment) }).network;
@@ -161,15 +161,25 @@ export function environmentsAdapter({
     } catch (error) {
       const reason = mask(error instanceof Error ? error.message : String(error));
 
+      const retryable = isFrogBotError(error) && error.retryable;
+
       await setups.set(args.vmId, { failure: reason });
-      await inner.stop(ref).catch(() => undefined);
+
+      const stopped = await inner.stop(ref).then(
+        () => true,
+        () => false,
+      );
+
+      if (retryable && stopped) await setups.set(args.vmId, { failure: null });
 
       await frogbot()
         .vm.inspect({ id: args.vmId })
         .catch(() => undefined);
 
+      if (retryable) return await masked(mask, () => Promise.reject(error));
+
       throw frogbotError(
-        'vm.failed',
+        'vm.start-failed',
         `VM '${args.vmId}' couldn't start its environment: ${reason}`,
       );
     } finally {
