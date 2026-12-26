@@ -2,6 +2,7 @@ import type { ModelMessage } from 'ai';
 import type { FrogBot } from 'frogbot';
 import { databaseMemory } from 'frogbot/memory';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { createMemoryHarness } from '../memory/runtime.js';
 import { chatModel, chatPort } from '../memory/shared.js';
@@ -42,6 +43,19 @@ const agents = [
     model: bedrockModel,
     instructions: 'Help the user.',
     promptCache: { ttl: '1h' },
+  },
+  {
+    slug: 'tooled',
+    model: anthropicModel,
+    instructions: 'Help the user.',
+    tools: [
+      {
+        slug: 'count_records',
+        description: 'Count records.',
+        inputSchema: z.object({ collection: z.string(), limit: z.number() }),
+        execute: () => ({ total: 2, by: { status: 1, a: 1 } }),
+      },
+    ],
   },
   { slug: 'openai', model: openaiModel, instructions: 'Help the user.' },
   { slug: 'together', model: togetherModel, instructions: 'Help the user.' },
@@ -355,6 +369,35 @@ describe('agent prompt cache markers', () => {
 
       expect(next.slice(0, previous.length)).toEqual(previous);
     }
+  });
+
+  it('only appends to a tool turn when the next message reloads it from the database', async () => {
+    const req = await frogbot.createRequest({ user });
+    const call = { type: 'tool_use', id: 'call-1', name: 'count_records' };
+
+    anthropicResponse = (_, body) =>
+      Response.json(
+        JSON.stringify(body.messages).includes('tool_result')
+          ? anthropicReply(1)
+          : { ...anthropicReply(0), content: [{ ...call, input: { collection: 'a', limit: 3 } }] },
+      );
+
+    await frogbot.agents.tooled.generate({ req, prompt: 'Count the newts.' });
+
+    const { docs } = await frogbot.find({
+      collection: 'chats',
+      sort: '-createdAt',
+      limit: 1,
+      overrideAccess: true,
+    });
+
+    await frogbot.agents.tooled.generate({ req, prompt: 'And the toads?', chatId: docs[0].id });
+
+    const previous = withoutMarkers(sentWith(upstream.anthropic, 'tool_result').messages);
+    const next = withoutMarkers(sentWith(upstream.anthropic, 'And the toads?').messages);
+
+    expect(JSON.stringify(previous)).toContain('"limit":3');
+    expect(JSON.stringify(next).startsWith(JSON.stringify(previous).slice(0, -1))).toBe(true);
   });
 
   it("never puts a 5-minute breakpoint ahead of the caller's 1-hour breakpoint", async () => {

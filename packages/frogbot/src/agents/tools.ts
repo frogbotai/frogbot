@@ -2,6 +2,7 @@ import type { JSONValue, ModelMessage, Tool, ToolSet } from 'ai';
 import { tool as aiTool } from 'ai';
 import { z } from 'zod';
 
+import { sortKeys } from '../chat/modelInput/sortKeys.js';
 import { ToolFailure } from '../chat/toolErrorText.js';
 import type { AnyTool, Tool as FrogBotTool, ToolCtx, ToolOutputLimits } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
@@ -100,7 +101,7 @@ function modelOutputOf(
   if (isSkipped(output)) return capToolOutput(output, limits);
 
   try {
-    const shown: unknown = modelOutput!(output);
+    const shown: unknown = modelOutput!(sortKeys(output));
 
     if (!isModelOutput(shown)) return capToolOutput(output, limits);
 
@@ -128,14 +129,15 @@ function isModelOutput(value: unknown): value is { text: string; files?: string[
 }
 
 function capToolOutput(output: unknown, limits: ToolOutputLimits) {
-  const text = typeof output === 'string' ? output : (JSON.stringify(output, null, 2) ?? 'null');
+  if (typeof output === 'string') return { type: 'text' as const, value: capText(output, limits) };
+
+  const value = sortKeys(JSON.parse(JSON.stringify(output) ?? 'null') as JSONValue);
+  const text = JSON.stringify(value, null, 2);
   const capped = capText(text, limits);
 
-  if (capped !== text || typeof output === 'string') {
-    return { type: 'text' as const, value: capped };
-  }
-
-  return { type: 'json' as const, value: JSON.parse(text) as JSONValue };
+  return capped === text
+    ? { type: 'json' as const, value }
+    : { type: 'text' as const, value: capped };
 }
 
 function capText(
