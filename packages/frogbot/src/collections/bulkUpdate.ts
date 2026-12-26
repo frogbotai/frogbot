@@ -1,9 +1,10 @@
 import type {
+  Access,
   CollectionAfterOperationHook,
   CollectionBeforeOperationHook,
   SanitizedCollectionConfig,
 } from 'payload';
-import { combineQueries, executeAccess, findOperation, QueryError, updateOperation } from 'payload';
+import { combineQueries, executeAccess, findOperation, updateOperation } from 'payload';
 
 import type { BulkResult, DocID } from './config/types.js';
 
@@ -15,18 +16,21 @@ export const BULK_UPDATE_BATCH_SIZE = 25;
 
 type UpdateArgs = Parameters<typeof updateOperation>[0];
 
-type FindIDsProps = { args: UpdateArgs; limit?: number };
+type BulkEdit = { args: UpdateArgs; ids: DocID[] };
 
 const noOperationHooks = { beforeOperation: [], afterOperation: [] };
 
-const remaining = new WeakMap<object, { args: UpdateArgs; ids: DocID[] }>();
+const edits = new WeakMap<object, BulkEdit>();
 
 /**
  * Makes a collection's bulk updates read each batch of {@link BULK_UPDATE_BATCH_SIZE} documents just before writing it.
  *
  * It adds the last `beforeOperation` hook, which narrows Payload's own update to the first batch, and the first
- * `afterOperation` hook, which updates the rest. So the app's operation hooks run once, with the whole `args` and result,
- * and every batch shares Payload's transaction. A document that stops matching before its batch starts is left alone.
+ * `afterOperation` hook, which updates the rest. So the app's operation hooks run once, with the same whole `args` and the
+ * whole result, and every batch shares Payload's transaction.
+ *
+ * As in Payload, `where`, `sort`, `limit` and collection access are settled once, before the first write. Batches only name
+ * ids, so nothing the edit itself changes can drop a later document. A document deleted before its batch is skipped.
  *
  * Payload updates everything at once, as it would without this, when batches can't give the same result: upload collections
  * (it deletes the uploaded file and cleans `data` before hooks), every locale published at once (it settles `_status` around
@@ -49,54 +53,72 @@ const startBatches: CollectionBeforeOperationHook = async ({ args, operation }) 
 
   if (!args.where || fitsOneBatch || !canBatch(args)) return args;
 
-  const ids = await findIDsToBatch(args);
+  const edit = { args: { ...args }, ids: await findIDs(args) };
 
-  if (ids.length <= BULK_UPDATE_BATCH_SIZE) return args;
+  edits.set(args, edit);
 
-  const first = batchArgs(args, ids.slice(0, BULK_UPDATE_BATCH_SIZE));
-
-  remaining.set(first, { args, ids: ids.slice(BULK_UPDATE_BATCH_SIZE) });
-
-  return first;
+  return Object.assign(args, batchArgs(edit, 0));
 };
 
-const finishBatches: CollectionAfterOperationHook = async ({ args: first, result }) => {
-  const rest = remaining.get(first);
+const finishBatches: CollectionAfterOperationHook = async ({ args: running, result }) => {
+  const edit = edits.get(running);
 
-  if (!rest) return result;
+  if (!edit) return result;
 
-  const { args, ids } = rest;
-  const { docs, errors } = result as BulkResult<unknown>;
-  const { config } = args.collection;
-  const collection = {
-    ...args.collection,
-    config: {
-      ...config,
-      disableBulkEdit: false,
-      hooks: { ...config.hooks, ...noOperationHooks },
-    },
-  };
+  edits.delete(running);
 
-  for (let start = 0; start < ids.length; start += BULK_UPDATE_BATCH_SIZE) {
-    const batch = await updateOperation({
-      ...batchArgs(args, ids.slice(start, start + BULK_UPDATE_BATCH_SIZE)),
-      collection,
+  const { args, ids } = edit;
+  const { collection, limit, sort, where } = args;
+  const { docs, errors } = result as BulkResult<{ id: DocID }>;
+
+  Object.assign(running, { collection, limit, sort, where });
+
+  for (let start = BULK_UPDATE_BATCH_SIZE; start < ids.length; start += BULK_UPDATE_BATCH_SIZE) {
+    const batch = batchArgs(edit, start);
+    const { config } = batch.collection;
+    const hooks = { ...config.hooks, ...noOperationHooks };
+
+    const saved = await updateOperation({
+      ...batch,
+      collection: { ...collection, config: { ...config, hooks } },
     });
 
-    docs.push(...batch.docs);
-    errors.push(...batch.errors);
+    docs.push(...saved.docs);
+    errors.push(...saved.errors);
   }
 
-  Object.assign(first, { where: args.where, limit: args.limit });
+  const positions = new Map(ids.map((id, position) => [id, position]));
+  const positionOf = ({ id }: { id: DocID }) => positions.get(id) ?? ids.length;
+
+  docs.sort((a, b) => positionOf(a) - positionOf(b));
 
   return result;
 };
 
-const batchArgs = (args: UpdateArgs, ids: DocID[]): UpdateArgs => ({
-  ...args,
-  limit: undefined,
-  where: { and: [args.where, { id: { in: ids } }] },
-});
+function batchArgs({ args, ids }: BulkEdit, start: number): UpdateArgs {
+  const { config } = args.collection;
+  const { access } = config;
+
+  const settled =
+    (check: Access): Access =>
+    (request) =>
+      (request.data && request.data === args.data) || check(request);
+
+  return {
+    ...args,
+    collection: {
+      ...args.collection,
+      config: {
+        ...config,
+        access: { ...access, update: settled(access.update), delete: settled(access.delete) },
+        disableBulkEdit: false,
+      },
+    },
+    limit: undefined,
+    sort: 'id',
+    where: { id: { in: ids.slice(start, start + BULK_UPDATE_BATCH_SIZE) } },
+  };
+}
 
 function canBatch({ collection, publishAllLocales, req, unpublishAllLocales }: UpdateArgs) {
   const { drafts } = collection.config.versions || {};
@@ -106,30 +128,18 @@ function canBatch({ collection, publishAllLocales, req, unpublishAllLocales }: U
   return !req.payload.db.bulkOperationsSingleTransaction && !(localizeStatus && everyLocale);
 }
 
-async function findIDsToBatch(args: UpdateArgs): Promise<DocID[]> {
-  try {
-    const some = await findIDs({ args, limit: BULK_UPDATE_BATCH_SIZE + 1 });
-
-    if (some.length <= BULK_UPDATE_BATCH_SIZE) return some;
-  } catch (error) {
-    if (error instanceof QueryError) return [];
-
-    throw error;
-  }
-
-  return findIDs({ args: { ...args, where: await withAccess(args) }, limit: args.limit });
-}
-
-async function findIDs({ args, limit }: FindIDsProps): Promise<DocID[]> {
-  const { collection, draft, req, sort, trash, where } = args;
+async function findIDs(args: UpdateArgs): Promise<DocID[]> {
+  const { collection, draft, limit, overrideAccess, req, sort, trash, where } = args;
+  const { config } = collection;
 
   const { docs } = await findOperation({
     collection: {
       ...collection,
       config: {
-        ...collection.config,
+        ...config,
+        access: { ...config.access, read: () => accessOf(args) },
         fields: [],
-        hooks: { ...collection.config.hooks, ...noOperationHooks, beforeRead: [], afterRead: [] },
+        hooks: { ...config.hooks, ...noOperationHooks, beforeRead: [], afterRead: [] },
         select: undefined,
       },
     },
@@ -137,7 +147,7 @@ async function findIDs({ args, limit }: FindIDsProps): Promise<DocID[]> {
     draft: Boolean(draft || movesToTrash(args)),
     joins: false,
     limit,
-    overrideAccess: true,
+    overrideAccess,
     pagination: false,
     req,
     select: {},
@@ -150,17 +160,19 @@ async function findIDs({ args, limit }: FindIDsProps): Promise<DocID[]> {
 }
 
 const movesToTrash = ({ collection, data }: UpdateArgs) =>
-  Boolean(collection.config.trash && (data as { deletedAt?: unknown } | undefined)?.deletedAt);
+  Boolean(
+    collection.config.trash &&
+    ((data as { deletedAt?: unknown } | undefined)?.deletedAt ?? null) !== null,
+  );
 
-async function withAccess(args: UpdateArgs) {
-  const { collection, data, overrideAccess, req, where } = args;
-
-  if (overrideAccess) return where;
-
+async function accessOf(args: UpdateArgs) {
+  const { collection, data, req } = args;
   const { slug, access } = collection.config;
-  const allowed = combineQueries(where, await executeAccess({ slug, data, req }, access.update));
+  const updatable = await executeAccess({ slug, data, req }, access.update);
 
-  return movesToTrash(args)
-    ? combineQueries(allowed, await executeAccess({ slug, data, req }, access.delete))
-    : allowed;
+  if (!movesToTrash(args)) return updatable;
+
+  const deletable = await executeAccess({ slug, data, req }, access.delete);
+
+  return typeof updatable === 'object' ? combineQueries(updatable, deletable) : deletable;
 }

@@ -7,7 +7,10 @@ import type { Where } from 'payload';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BULK_UPDATE_BATCH_SIZE } from '../../packages/frogbot/src/collections/bulkUpdate.js';
-import type { UpdateManyArgs } from '../../packages/frogbot/src/collections/config/types.js';
+import type {
+  Access,
+  UpdateManyArgs,
+} from '../../packages/frogbot/src/collections/config/types.js';
 import { buildConfig } from '../../packages/frogbot/src/config/build.js';
 import { FrogBot } from '../../packages/frogbot/src/frogbot.js';
 import type { FrogBotRequest } from '../../packages/frogbot/src/types/request.js';
@@ -15,25 +18,36 @@ import { getTestDatabaseAdapter } from '../__helpers/shared/db/getTestDatabaseAd
 
 const ROWS = BULK_UPDATE_BATCH_SIZE * 2 + 10;
 
-type Row = { id: number | string; batch: string; index: number; note?: string; state?: string };
+type Row = {
+  id: number | string;
+  batch: string;
+  grade?: string;
+  index: number;
+  note?: string;
+  state?: string;
+};
 
 type During = {
+  access?: Access;
+  addNote?: string;
   firstWrite?: (req: FrogBotRequest) => Promise<unknown>;
   failOn?: number;
   failReads?: boolean;
   keepDrafts?: boolean;
+  refuse?: (index: number) => boolean;
   replaceArgs?: { data?: { state: string }; where?: Where };
 };
 
 type Calls = {
+  args?: object;
   before: number;
-  after: { docs: number; where: unknown; limit: unknown }[];
+  after: { docs: number; where: unknown; limit: unknown; sameArgs: boolean }[];
   beforeRead: number;
   afterRead: number;
   saves: Map<Row['id'], number>;
 };
 
-const during: During = {};
+let during: During = {};
 const calls: Calls = { before: 0, after: [], beforeRead: 0, afterRead: 0, saves: new Map() };
 
 const resetCalls = () => {
@@ -48,13 +62,17 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
   let frogbot: FrogBot;
   let databaseDir: string;
 
-  const seed = async (batch: string, rows = ROWS) => {
+  const seed = async (
+    batch: string,
+    rows = ROWS,
+    extra: (index: number, ids: Row['id'][]) => Record<string, unknown> = () => ({}),
+  ) => {
     const ids: Row['id'][] = [];
 
     for (let index = 0; index < rows; index++) {
       const row = await frogbot.create({
         collection: 'rows',
-        data: { batch, index, state: 'open' },
+        data: { batch, index, state: 'open', ...extra(index, ids) },
         overrideAccess: true,
       });
 
@@ -103,7 +121,16 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
       collections: [
         { slug: 'editors', auth: true, fields: [] },
         {
+          slug: 'projects',
+          access: { read: () => ({ open: { equals: true } }) },
+          fields: [
+            { name: 'name', type: 'text' },
+            { name: 'open', type: 'checkbox' },
+          ],
+        },
+        {
           slug: 'pages',
+          access: { delete: (args) => during.access?.(args) ?? true },
           trash: true,
           versions: { drafts: true },
           fields: [{ name: 'title', type: 'text', localized: true }],
@@ -125,10 +152,17 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
             { name: 'index', type: 'number' },
             { name: 'note', type: 'text' },
             { name: 'state', type: 'text' },
+            {
+              name: 'grade',
+              type: 'text',
+              access: { update: ({ req }) => Boolean(req.user) },
+            },
+            { name: 'parent', type: 'relationship', relationTo: 'rows' },
+            { name: 'project', type: 'relationship', relationTo: 'projects' },
           ],
           access: {
             read: () => true,
-            update: () => ({ index: { less_than: ROWS - 5 } }),
+            update: (args) => during.access?.(args) ?? { index: { less_than: ROWS - 5 } },
           },
           hooks: {
             beforeOperation: [
@@ -136,7 +170,13 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
                 if (operation !== 'update' || ('id' in args && args.id)) return;
                 calls.before++;
 
-                return { ...args, ...during.replaceArgs };
+                const next = { ...args, ...during.replaceArgs };
+
+                if (during.addNote) Object.assign(next.data, { note: during.addNote });
+
+                calls.args = next;
+
+                return next;
               },
             ],
             beforeRead: [
@@ -148,6 +188,13 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
             afterRead: [
               () => {
                 calls.afterRead++;
+              },
+            ],
+            beforeChange: [
+              ({ operation, originalDoc }) => {
+                if (operation === 'update' && during.refuse?.(originalDoc?.index)) {
+                  throw new Error('refused');
+                }
               },
             ],
             afterChange: [
@@ -167,6 +214,7 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
                   docs: docs.length,
                   where: 'where' in args && args.where,
                   limit: 'limit' in args && args.limit,
+                  sameArgs: args === calls.args,
                 });
 
                 if (docs.some(({ index }) => index === during.failOn)) {
@@ -185,11 +233,7 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
   }, 120_000);
 
   beforeEach(() => {
-    during.firstWrite = undefined;
-    during.failOn = undefined;
-    during.failReads = undefined;
-    during.keepDrafts = undefined;
-    during.replaceArgs = undefined;
+    during = {};
   });
 
   afterAll(async () => {
@@ -219,7 +263,7 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     });
   });
 
-  it('leaves a record alone once it stops matching', async () => {
+  it('updates a record that stops matching while the update runs', async () => {
     const ids = await seed('left');
 
     during.firstWrite = (req) =>
@@ -231,8 +275,205 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
         req,
       });
 
-    expect((await closeBatch('left')).docs).toHaveLength(ROWS - 1);
-    expect(await rowsOf('moved')).toMatchObject([{ state: 'open' }]);
+    expect((await closeBatch('left')).docs).toHaveLength(ROWS);
+    expect(await rowsOf('moved')).toMatchObject([{ state: 'closed' }]);
+  });
+
+  it('skips a record deleted while the update runs', async () => {
+    const ids = await seed('gone');
+
+    during.firstWrite = (req) =>
+      frogbot.delete({ collection: 'rows', id: ids[ROWS - 1], overrideAccess: true, req });
+
+    const { docs, errors } = await closeBatch('gone');
+
+    expect(errors).toEqual([]);
+    expect(docs).toHaveLength(ROWS - 1);
+    expect(await rowsOf('gone')).toHaveLength(ROWS - 1);
+  });
+
+  it('updates every match when the where reads what the update writes', async () => {
+    await seed('parent', ROWS, (index, ids) => (index ? { parent: ids[0] } : {}));
+
+    const { docs } = await closeBatch('parent', {
+      where: {
+        and: [
+          { batch: { equals: 'parent' } },
+          { or: [{ 'parent.state': { equals: 'open' } }, { parent: { exists: false } }] },
+        ],
+      },
+    });
+
+    expect(docs).toHaveLength(ROWS);
+    expect((await rowsOf('parent')).every(({ state }) => state === 'closed')).toBe(true);
+  });
+
+  it('decides access once, before the update changes what access reads', async () => {
+    const [first] = await seed('granted');
+    let decisions = 0;
+
+    during.access = async ({ req }) => {
+      decisions++;
+
+      const { state } = await frogbot.findByID({
+        collection: 'rows',
+        id: first,
+        overrideAccess: true,
+        req,
+      });
+
+      return state === 'open';
+    };
+
+    expect((await closeBatch('granted', { overrideAccess: false })).docs).toHaveLength(ROWS);
+    expect(decisions).toBe(1);
+
+    await expect(closeBatch('granted', { overrideAccess: false })).rejects.toThrow('not allowed');
+  });
+
+  it('checks field access in every batch', async () => {
+    await seed('fields');
+    during.access = () => true;
+
+    const data = { grade: 'A', state: 'closed' };
+
+    const editor = await frogbot.create({
+      collection: 'editors',
+      data: { email: 'fields@frogbot.test', password: 'bulk-update' },
+      overrideAccess: true,
+    });
+
+    const gradesAfter = async (args: Partial<UpdateManyArgs<string>>) => {
+      await closeBatch('fields', { data, overrideAccess: false, ...args });
+
+      return new Set((await rowsOf('fields')).map(({ grade }) => grade ?? null));
+    };
+
+    expect(await gradesAfter({})).toEqual(new Set([null]));
+    expect(await gradesAfter({ user: { ...editor, collection: 'editors' } })).toEqual(
+      new Set(['A']),
+    );
+  });
+
+  it('counts only what the user may query towards the limit', async () => {
+    const [open, shut] = await Promise.all(
+      [true, false].map((isOpen) =>
+        frogbot.create({
+          collection: 'projects',
+          data: { name: 'Launch', open: isOpen },
+          overrideAccess: true,
+        }),
+      ),
+    );
+
+    const unreadable = 20;
+    const limit = BULK_UPDATE_BATCH_SIZE + 3;
+
+    await seed('queried', ROWS, (index) => ({ project: index < unreadable ? shut.id : open.id }));
+
+    const { docs } = await closeBatch('queried', {
+      where: { and: [{ batch: { equals: 'queried' } }, { 'project.name': { equals: 'Launch' } }] },
+      limit,
+      overrideAccess: false,
+    });
+
+    expect(docs).toHaveLength(limit);
+    expect(
+      (await rowsOf('queried')).flatMap(({ index, state }) => (state === 'closed' ? [index] : [])),
+    ).toEqual(Array.from({ length: limit }, (_, offset) => unreadable + offset));
+  });
+
+  it('returns records in the order they had before the update', async () => {
+    await seed('sorted', ROWS, (index) => ({ note: String(ROWS - index).padStart(3, '0') }));
+
+    const { docs } = await closeBatch('sorted', { data: { note: 'same' }, sort: 'note' });
+
+    expect(docs).toMatchObject(
+      Array.from({ length: ROWS }, (_, offset) => ({ index: ROWS - 1 - offset })),
+    );
+  });
+
+  it('runs a bulk update started by a hook of another', async () => {
+    await seed('nested');
+
+    during.firstWrite = (req) => closeBatch('nested', { data: { note: 'inner' }, req });
+
+    const { docs, errors } = await closeBatch('nested');
+
+    expect(errors).toEqual([]);
+    expect(docs).toHaveLength(ROWS);
+    expect(calls.after.map(({ docs: count }) => count)).toEqual([ROWS, ROWS]);
+    expect(
+      (await rowsOf('nested'))
+        .slice(BULK_UPDATE_BATCH_SIZE)
+        .every(({ state }) => state === 'closed'),
+    ).toBe(true);
+  });
+
+  it('reports records a hook refuses in every batch', async () => {
+    await seed('refused');
+    during.refuse = (index) => index % 10 === 0;
+
+    const { docs, errors } = await closeBatch('refused');
+
+    expect(docs).toHaveLength(ROWS - ROWS / 10);
+    expect(errors).toHaveLength(ROWS / 10);
+  });
+
+  it('applies data a beforeOperation hook adds in place to every batch', async () => {
+    await seed('added');
+    during.addNote = 'added';
+
+    await closeBatch('added');
+
+    expect((await rowsOf('added')).every(({ note }) => note === 'added')).toBe(true);
+  });
+
+  it('refuses locked records in every batch', async () => {
+    const ids = await seed('locked');
+
+    const editor = await frogbot.create({
+      collection: 'editors',
+      data: { email: 'locks@frogbot.test', password: 'bulk-update' },
+      overrideAccess: true,
+    });
+
+    for (const id of [ids[3], ids[ROWS - 1]]) {
+      await frogbot.create({
+        collection: 'payload-locked-documents',
+        data: {
+          document: { relationTo: 'rows', value: id },
+          user: { relationTo: 'editors', value: editor.id },
+        },
+        overrideAccess: true,
+      });
+    }
+
+    const { docs, errors } = await closeBatch('locked', { overrideLock: false });
+
+    expect(docs).toHaveLength(ROWS - 2);
+    expect(errors.map(({ id }) => id)).toEqual([ids[3], ids[ROWS - 1]]);
+  });
+
+  it('leaves records created while it runs alone', async () => {
+    await seed('busy');
+
+    const [edit, ...created] = await Promise.all([
+      closeBatch('busy', {
+        where: { and: [{ batch: { equals: 'busy' } }, { index: { less_than: ROWS } }] },
+      }),
+      ...Array.from({ length: 40 }, (_, offset) =>
+        frogbot.create({
+          collection: 'rows',
+          data: { batch: 'busy', index: ROWS + offset, state: 'open' },
+          overrideAccess: true,
+        }),
+      ),
+    ]);
+
+    expect(edit.docs).toHaveLength(ROWS);
+    expect(new Set(created.map(({ id }) => id)).size).toBe(40);
+    expect((await rowsOf('busy')).filter(({ state }) => state === 'open')).toHaveLength(40);
   });
 
   it('runs operation hooks once, with the whole args and result', async () => {
@@ -242,7 +483,12 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
 
     expect(calls.before).toBe(1);
     expect(calls.after).toEqual([
-      { docs: ROWS - 1, where: { batch: { equals: 'hooks' } }, limit: ROWS - 1 },
+      {
+        docs: ROWS - 1,
+        where: { batch: { equals: 'hooks' } },
+        limit: ROWS - 1,
+        sameArgs: true,
+      },
     ]);
     expect(Math.max(...calls.saves.values())).toBe(1);
   });
@@ -340,7 +586,8 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
         req,
       });
 
-    expect((await closeBatch('picked', { limit })).docs).toHaveLength(limit - 1);
+    expect((await closeBatch('picked', { limit })).docs).toHaveLength(limit);
+    expect(await rowsOf('elsewhere')).toMatchObject([{ state: 'closed' }]);
     expect((await rowsOf('picked')).slice(limit - 1).every(({ state }) => state === 'open')).toBe(
       true,
     );
@@ -392,6 +639,27 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
 
       expect(restored.docs).toHaveLength(ROWS);
       expect(await pagesWith({})).toBe(ROWS);
+    });
+
+    it('decides delete access once when trashing', async () => {
+      await seedPages();
+      let decisions = 0;
+
+      during.access = () => {
+        decisions++;
+
+        return { title: { equals: 'First' } };
+      };
+
+      const { docs } = await frogbot.update({
+        ...everyPage,
+        data: { title: 'Trashed', deletedAt: new Date().toISOString() },
+        overrideAccess: false,
+        user: { id: 1, collection: 'editors' },
+      });
+
+      expect(docs).toHaveLength(ROWS);
+      expect(decisions).toBe(1);
     });
 
     it('lets a beforeOperation hook stop publishing every locale', async () => {
