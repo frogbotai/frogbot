@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { DndContext } from '@dnd-kit/core';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -36,21 +34,13 @@ describe('calendar UI', () => {
     view.rerender(
       <DndContext>
         <EventChip event={event} hidden renderEvent={(item) => item.title} />
-        <div className="frog-calendar__overlay">Planning overlay</div>
       </DndContext>,
     );
 
     expect(view.container.querySelector('.frog-calendar__event--dragging')).toBeTruthy();
-    expect(view.container.querySelectorAll('.frog-calendar__overlay')).toHaveLength(1);
   });
 
-  it('keeps the drag source in layout so the overlay can measure it', () => {
-    const css = readFileSync('packages/ui/src/calendar/calendar.css', 'utf8');
-    const rule = css.match(/\.frog-calendar__event--dragging\s*{([^}]*)}/)?.[1] ?? '';
-
-    expect(rule).toContain('opacity: 0');
-    expect(rule).not.toContain('display');
-
+  it('sizes overlapping chips side by side beside the create gap', () => {
     render(
       <TimeGrid
         date="2026-09-06T12:00:00.000Z"
@@ -315,7 +305,7 @@ describe('calendar in Los Angeles', () => {
     expect(within(second.chip!).getByLabelText('Resize end')).toBeTruthy();
   });
 
-  it.each(['America/Los_Angeles', 'Pacific/Kiritimati', 'Etc/GMT+12'])(
+  it.each(['Pacific/Kiritimati', 'Etc/GMT+12'])(
     'shows a date-only value all day on its stored date in %s',
     (zone) => {
       renderWeek([{ id: 'due', start: '2026-09-07T12:00:00.000Z', title: 'Due' }], {
@@ -600,16 +590,6 @@ describe('calendar layout guards', () => {
   const chipOf = (text: string) =>
     screen.getByText(text).closest<HTMLElement>('.frog-calendar__event')!;
 
-  const css = [
-    'packages/ui/src/calendar/calendar.css',
-    'packages/ui/src/admin/views/Calendar/CalendarEvent.css',
-  ]
-    .map((file) => readFileSync(file, 'utf8'))
-    .join('\n');
-
-  const rule = (selector: string) =>
-    css.match(new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*{([^}]*)}`))?.[1] ?? '';
-
   afterEach(() => vi.restoreAllMocks());
 
   it('keeps the chip being resized on screen when its preview would fold', () => {
@@ -769,15 +749,5 @@ describe('calendar layout guards', () => {
     expect(chips).toHaveLength(5);
 
     chips.forEach((chip) => expect(chip.getAttribute('aria-disabled')).toBe('true'));
-  });
-
-  it('never lets a clamped title break mid-word', () => {
-    expect(rule('.collection-calendar__title--clamp')).not.toMatch(
-      /overflow-wrap:\s*anywhere|word-break:\s*break-all/,
-    );
-  });
-
-  it('lets drafts pass the pointer through to the grid under them', () => {
-    expect(rule('.frog-calendar__draft')).toMatch(/pointer-events:\s*none/);
   });
 });

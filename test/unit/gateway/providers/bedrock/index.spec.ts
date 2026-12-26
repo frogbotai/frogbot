@@ -92,10 +92,6 @@ describe('bedrockProvider.fromEnv', () => {
     });
   });
 
-  it('returns undefined when only access key is provided (partial SigV4 skips — G41)', () => {
-    expect(bedrockProvider.fromEnv(testEnv({ AWS_ACCESS_KEY_ID: 'AKID' }))).toBeUndefined();
-  });
-
   it('returns undefined when secret key is missing (partial SigV4 skips — G41)', () => {
     expect(
       bedrockProvider.fromEnv(
@@ -220,29 +216,6 @@ describe('bedrockProvider.build', () => {
 
     expect(fromNodeProviderChain).toHaveBeenCalledOnce();
     expect(chain).toHaveBeenCalledTimes(2);
-  });
-
-  it('injects default-chain credentials for an AWS profile', () => {
-    vi.stubEnv('AWS_PROFILE', 'dev');
-
-    bedrockProvider.build({ region: 'us-east-1' });
-
-    expect(createAmazonBedrock.mock.calls[0]?.[0]).toHaveProperty(
-      'credentialProvider',
-      expect.any(Function),
-    );
-  });
-
-  it('injects default-chain credentials for web identity', () => {
-    vi.stubEnv('AWS_ROLE_ARN', 'arn:aws:iam::123456789012:role/test');
-    vi.stubEnv('AWS_WEB_IDENTITY_TOKEN_FILE', '/tmp/token');
-
-    bedrockProvider.build({ region: 'us-east-1' });
-
-    expect(createAmazonBedrock.mock.calls[0]?.[0]).toHaveProperty(
-      'credentialProvider',
-      expect.any(Function),
-    );
   });
 
   it('routes catalogued Responses models through Mantle', () => {

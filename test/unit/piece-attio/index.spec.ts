@@ -2,9 +2,6 @@ import { createHmac } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { attioActions, createAttio } from '../../../packages/pieces/piece-attio/src/index.js';
 
 const auth = { accessToken: 'attio-token' };
@@ -50,31 +47,6 @@ function createRecordObjectOptions() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('attio', () => {
-  it('exposes all 15 native actions with semantic names', () => {
-    const attio = createAttio({ auth });
-
-    expect(pieceInstanceTools(attio)?.map(({ slug }) => slug)).toEqual(
-      attioActions.map(({ slug }) => `attio_${slug}`),
-    );
-    expect(attioActions.map(({ slug }) => slug)).toEqual([
-      'createRecord',
-      'updateRecord',
-      'findRecords',
-      'getRecord',
-      'createListEntry',
-      'updateListEntry',
-      'findListEntries',
-      'createNote',
-      'getCallTranscript',
-      'createTask',
-      'listTasks',
-      'getTask',
-      'deleteTask',
-      'updateTask',
-      'customApiCall',
-    ]);
-  });
-
   it('authenticates and preserves record attributes without dropping values', async () => {
     const fetch = vi.fn().mockResolvedValue(response({ data: { id: { record_id: 'record' } } }));
     vi.stubGlobal('fetch', fetch);

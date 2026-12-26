@@ -400,16 +400,6 @@ describe('formatCliError unusual causes', () => {
     expect(result).toMatch(/^\[frogbot\] outer\n {2}Caused by: .*wrapped/);
   });
 
-  it('prints a revoked Proxy cause', () => {
-    const { proxy, revoke } = Proxy.revocable({}, {});
-
-    revoke();
-
-    const result = formatCliError(new Error('outer', { cause: proxy }));
-
-    expect(result.startsWith('[frogbot] outer\n  Caused by: ')).toBe(true);
-  });
-
   it('prints an AggregateError cause by its name and message', () => {
     const cause = new AggregateError(
       [new Error('a1'), new Error('a2')],

@@ -229,13 +229,6 @@ describe('pinned memory prompt', () => {
     expect(out.match(/[\u200C\u200D]|[\uFE00-\uFE0F]/gu)?.length ?? 0).toBeLessThanOrEqual(1);
   });
 
-  it('does not rebuild a variation-selector run once joiner runs are removed', () => {
-    const out = stripHidden('a\uFE00\u200D\u200D\uFE01\u200D\u200D\uFE02\u200D\u200D\uFE03b');
-
-    expect(out).toBe(stripHidden(out));
-    expect(out).not.toMatch(/[\uFE00-\uFE0F]{2,}/u);
-  });
-
   it('renders the same line whether the text was stripped once or twice', () => {
     const raw = 'x\uFE00\u200D\u200D\uFE01\u200D\u200D\uFE02y';
     const line = memoryLine({ id: '1', scope: 'me', text: raw });

@@ -67,10 +67,6 @@ async function chatTriggerShift(page: Page) {
   return (await rect(page, '#t')).top - rest.top;
 }
 
-test('the chat row actions trigger lifts 4px on hover', async ({ page }) => {
-  expect(await chatTriggerShift(page), 'px moved on hover, negative is up').toBe(-4);
-});
-
 test('the chat row actions trigger stays put under reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 

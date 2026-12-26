@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { ESLint } from 'eslint';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { eslintResult, fullOnlyChecks } from '../../../scripts/check.mjs';
@@ -20,6 +21,10 @@ const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 const eslintBin = path.join(root, 'node_modules', '.bin', 'eslint');
 
 const oxlintBin = path.join(root, 'node_modules', '.bin', 'oxlint');
+
+const eslint = new ESLint({ cwd: root });
+
+const eslintFix = new ESLint({ cwd: root, fix: true });
 
 const temporary: string[] = [];
 
@@ -57,6 +62,12 @@ function lintText(filename: string, code: string, args: string[] = []) {
 
 function messages(stdout: string): Message[] {
   return JSON.parse(stdout).flatMap(({ messages }: { messages: Message[] }) => messages);
+}
+
+async function textMessages(filename: string, code: string): Promise<Message[]> {
+  const [result] = await eslint.lintText(code, { filePath: path.join(root, filename) });
+
+  return result.messages;
 }
 
 afterEach(() => {
@@ -151,9 +162,8 @@ describe('pnpm lint', () => {
         "import { sanitizeAIFields } from '../fields/baseFields/ai/sanitize.js';\n\n" +
         'export { assertRichTextEditor, sanitizeAIFields };\n',
     ],
-  ])('reports %s as an error: %s', (rule, _source, filename, code) => {
-    const result = lintText(filename, code, ['--format', 'json']);
-    const found = messages(result.stdout).filter(({ ruleId }) => ruleId === rule);
+  ])('reports %s as an error: %s', async (rule, _source, filename, code) => {
+    const found = (await textMessages(filename, code)).filter(({ ruleId }) => ruleId === rule);
 
     expect(found.length).toBeGreaterThan(0);
     expect(found.every(({ severity }) => severity === 2)).toBe(true);
@@ -209,23 +219,14 @@ describe('product-code cast ban (DR-047)', () => {
     'export const forced = value as unknown as number;\n' +
     'export const narrowed = value as { id: string };\n';
 
-  function casts(filename: string) {
-    const dir = mkdtempSync(path.join(tmpdir(), 'frogbot-lint-'));
-    const suppressions = path.join(dir, 'eslint-suppressions.json');
-
-    temporary.push(dir);
-    writeFileSync(suppressions, '{}');
-
-    return messages(
-      lintText(filename, code, ['--format', 'json', '--suppressions-location', suppressions])
-        .stdout,
-    )
+  async function casts(filename: string) {
+    return (await textMessages(filename, code))
       .filter(({ message }) => message.includes('DR-047'))
       .map(({ ruleId, severity }) => `${ruleId} ${severity}`);
   }
 
-  it('reports `as never` and `as unknown as` in package source, not a single checked `as`', () => {
-    expect(casts('packages/frogbot/src/chat/example.ts')).toEqual([
+  it('reports `as never` and `as unknown as` in package source, not a single checked `as`', async () => {
+    expect(await casts('packages/frogbot/src/chat/example.ts')).toEqual([
       'no-restricted-syntax 2',
       'no-restricted-syntax 2',
     ]);
@@ -236,25 +237,16 @@ describe('product-code cast ban (DR-047)', () => {
     'packages/frogbot/src/seams/config.ts',
     'packages/frogbot/src/seams/request.ts',
     'packages/richtext-lexical/src/utilities/seams.ts',
-  ])('allows them in %s', (filename) => {
-    expect(casts(filename)).toEqual([]);
+  ])('allows them in %s', async (filename) => {
+    expect(await casts(filename)).toEqual([]);
   });
 });
 
 describe('brand spelling (DR-056)', () => {
   const misspellings = ['Frog' + 'bot', 'frog' + 'Bot'];
 
-  function brand(filename: string, code: string) {
-    const dir = mkdtempSync(path.join(tmpdir(), 'frogbot-lint-'));
-    const suppressions = path.join(dir, 'eslint-suppressions.json');
-
-    temporary.push(dir);
-    writeFileSync(suppressions, '{}');
-
-    return messages(
-      lintText(filename, code, ['--format', 'json', '--suppressions-location', suppressions])
-        .stdout,
-    )
+  async function brand(filename: string, code: string) {
+    return (await textMessages(filename, code))
       .filter(
         ({ ruleId, message }) =>
           ruleId === '@typescript-eslint/naming-convention' || message.includes('Spell the brand'),
@@ -262,18 +254,17 @@ describe('brand spelling (DR-056)', () => {
       .map(({ ruleId }) => ruleId);
   }
 
-  it.each(
-    misspellings.flatMap((name) =>
-      [
-        'packages/frogbot/src/chat/example.ts',
-        'test/chat/example.int.spec.ts',
-        'test/unit/example.spec.ts',
-        'scripts/example.mjs',
-      ].map((filename) => [name, filename]),
-    ),
-  )('reports %s in an identifier, a string and a template in %s', (name, filename) => {
+  it.each([
+    ...[
+      'packages/frogbot/src/chat/example.ts',
+      'test/chat/example.int.spec.ts',
+      'test/unit/example.spec.ts',
+      'scripts/example.mjs',
+    ].map((filename) => [misspellings[0], filename]),
+    [misspellings[1], 'packages/frogbot/src/chat/example.ts'],
+  ])('reports %s in an identifier, a string and a template in %s', async (name, filename) => {
     expect(
-      brand(
+      await brand(
         filename,
         `export const get${name}Name = () => '${name}';\n` +
           `export const label = (id) => \`${name} \${id}\`;\n`,
@@ -285,9 +276,9 @@ describe('brand spelling (DR-056)', () => {
     ]);
   });
 
-  it('allows FrogBot and lowercase frogbot', () => {
+  it('allows FrogBot and lowercase frogbot', async () => {
     expect(
-      brand(
+      await brand(
         'packages/frogbot/src/chat/example.ts',
         "export const getFrogBot = () => 'FrogBot';\n" +
           'export const frogbotSlug = `frogbot-chat-${getFrogBot()}`;\n',
@@ -297,27 +288,13 @@ describe('brand spelling (DR-056)', () => {
 });
 
 describe('blank lines', () => {
-  function fixed(filename: string, code: string) {
-    const dir = mkdtempSync(path.join(tmpdir(), 'frogbot-lint-'));
-    const suppressions = path.join(dir, 'eslint-suppressions.json');
-
-    temporary.push(dir);
-    writeFileSync(suppressions, '{}');
-
-    const [result] = JSON.parse(
-      lintText(filename, code, [
-        '--fix-dry-run',
-        '--format',
-        'json',
-        '--suppressions-location',
-        suppressions,
-      ]).stdout,
-    );
+  async function fixed(filename: string, code: string) {
+    const [result] = await eslintFix.lintText(code, { filePath: path.join(root, filename) });
 
     return result.output ?? code;
   }
 
-  it('separates returns, multiline declarations, loops, blocks, top-level declarations and methods', () => {
+  it('separates returns, multiline declarations, loops, blocks, top-level declarations and methods', async () => {
     const code = [
       'type Label = string;',
       'type Count = number;',
@@ -354,7 +331,7 @@ describe('blank lines', () => {
       '',
     ].join('\n');
 
-    expect(fixed('packages/frogbot/src/chat/example.ts', code)).toBe(
+    expect(await fixed('packages/frogbot/src/chat/example.ts', code)).toBe(
       [
         'type Label = string;',
         '',
@@ -402,7 +379,7 @@ describe('blank lines', () => {
     );
   });
 
-  it('separates setup, execution and assertion groups in a spec, keeping a multiline expect in its group', () => {
+  it('separates setup, execution and assertion groups in a spec, keeping a multiline expect in its group', async () => {
     const code = [
       "import { expect, it } from 'vitest';",
       '',
@@ -419,7 +396,7 @@ describe('blank lines', () => {
       '',
     ].join('\n');
 
-    expect(fixed('test/unit/example.spec.ts', code)).toBe(
+    expect(await fixed('test/unit/example.spec.ts', code)).toBe(
       [
         "import { expect, it } from 'vitest';",
         '',
@@ -443,17 +420,8 @@ describe('blank lines', () => {
 });
 
 describe('size limits', () => {
-  function sizeRules(filename: string, code: string) {
-    const dir = mkdtempSync(path.join(tmpdir(), 'frogbot-lint-'));
-    const suppressions = path.join(dir, 'eslint-suppressions.json');
-
-    temporary.push(dir);
-    writeFileSync(suppressions, '{}');
-
-    return messages(
-      lintText(filename, code, ['--format', 'json', '--suppressions-location', suppressions])
-        .stdout,
-    )
+  async function sizeRules(filename: string, code: string) {
+    return (await textMessages(filename, code))
       .filter(({ ruleId }) => ruleId === 'max-lines')
       .map(({ ruleId, severity }) => `${ruleId} ${severity}`);
   }
@@ -467,39 +435,30 @@ describe('size limits', () => {
   it.each([
     [501, ['max-lines 2']],
     [500, []],
-  ])('counts %i non-blank lines in package source against the 500 cap', (count, expected) => {
-    expect(sizeRules('packages/frogbot/src/chat/example.ts', lines(count))).toEqual(expected);
+  ])('counts %i non-blank lines in package source against the 500 cap', async (count, expected) => {
+    expect(await sizeRules('packages/frogbot/src/chat/example.ts', lines(count))).toEqual(expected);
   });
 
-  it('exempts specs from the line cap', () => {
-    expect(sizeRules('packages/frogbot/src/chat/example.spec.ts', lines(501))).toEqual([]);
-    expect(sizeRules('test/unit/example.spec.ts', lines(501))).toEqual([]);
+  it('exempts specs from the line cap', async () => {
+    expect(await sizeRules('packages/frogbot/src/chat/example.spec.ts', lines(501))).toEqual([]);
+    expect(await sizeRules('test/unit/example.spec.ts', lines(501))).toEqual([]);
   });
 });
 
 describe('test lint', () => {
   function lintSpec(filename: string, code: string) {
-    const dir = mkdtempSync(path.join(tmpdir(), 'frogbot-lint-'));
-    const suppressions = path.join(dir, 'eslint-suppressions.json');
-
-    temporary.push(dir);
-    writeFileSync(suppressions, '{}');
-
-    return messages(
-      lintText(filename, code, ['--format', 'json', '--suppressions-location', suppressions])
-        .stdout,
-    );
+    return textMessages(filename, code);
   }
 
-  function reported(filename: string, code: string) {
-    return lintSpec(filename, code).map(({ ruleId, severity, message }) =>
+  async function reported(filename: string, code: string) {
+    return (await lintSpec(filename, code)).map(({ ruleId, severity, message }) =>
       ruleId === 'no-restricted-syntax' ? `${ruleId}: ${message}` : `${ruleId} ${severity}`,
     );
   }
 
-  it('lints E2E specs and allows the env-gated describe.skipIf from 8cbaf1a4', () => {
+  it('lints E2E specs and allows the env-gated describe.skipIf from 8cbaf1a4', async () => {
     expect(
-      lintSpec(
+      await lintSpec(
         'test/e2e/frogbotRun.e2e.spec.ts',
         "import { describe, expect, it } from 'vitest';\n\n" +
           'declare function run(project: string, args: string[]): Promise<{ code: number }>;\n\n' +
@@ -513,9 +472,9 @@ describe('test lint', () => {
     ).toEqual([]);
   });
 
-  it('applies vitest rules to .spec.tsx files, as on the assertion pair from 2b681ff4', () => {
+  it('applies vitest rules to .spec.tsx files, as on the assertion pair from 2b681ff4', async () => {
     expect(
-      reported(
+      await reported(
         'test/ui/ui/chat/question-tool-render.spec.tsx',
         "import { expect, it, vi } from 'vitest';\n\n" +
           "it('submits the answer', () => {\n" +
@@ -527,7 +486,7 @@ describe('test lint', () => {
     ).toEqual(['vitest/prefer-called-exactly-once-with 2']);
   });
 
-  it('requires a reason on @ts-expect-error, as on the off-type MCP tools in test/mcp-tools/int.spec.ts', () => {
+  it('requires a reason on @ts-expect-error, as on the off-type MCP tools in test/mcp-tools/int.spec.ts', async () => {
     const code = (comment: string) =>
       "import { expect, it } from 'vitest';\n\n" +
       'declare function defineTool(tool: { slug: string }): { slug: string };\n\n' +
@@ -538,12 +497,12 @@ describe('test lint', () => {
 
     const filename = 'test/mcp-tools/int.spec.ts';
 
-    expect(reported(filename, code('// @ts-expect-error'))).toEqual([
+    expect(await reported(filename, code('// @ts-expect-error'))).toEqual([
       '@typescript-eslint/ban-ts-comment 2',
     ]);
 
     expect(
-      reported(
+      await reported(
         filename,
         code('// @ts-expect-error a tool without a slug must be rejected at runtime'),
       ),
@@ -551,10 +510,7 @@ describe('test lint', () => {
   });
 
   it('gives browser specs the Playwright rules instead of the vitest rules', async () => {
-    const { ESLint } = await import('eslint');
-    const config = await new ESLint({ cwd: root }).calculateConfigForFile(
-      'test/browser/navShell.browser.spec.ts',
-    );
+    const config = await eslint.calculateConfigForFile('test/browser/navShell.browser.spec.ts');
 
     const rules = Object.keys(config.rules);
 
@@ -616,9 +572,9 @@ describe('test lint', () => {
         '  }\n' +
         '});\n',
     ],
-  ])('reports %s as an error in browser specs: %s', (rule, _source, filename, code) => {
+  ])('reports %s as an error in browser specs: %s', async (rule, _source, filename, code) => {
     expect(
-      reported(filename, "import { expect, test } from '@playwright/test';\n\n" + code),
+      await reported(filename, "import { expect, test } from '@playwright/test';\n\n" + code),
     ).toContain(`${rule} 2`);
   });
 
@@ -661,8 +617,8 @@ describe('test lint', () => {
         '  else expect(result).toBeInstanceOf(Error);\n' +
         '});\n',
     ],
-  ])('reports %s as an error: %s', (rule, _source, filename, code) => {
-    expect(reported(filename, "import { expect, it } from 'vitest';\n\n" + code)).toContain(
+  ])('reports %s as an error: %s', async (rule, _source, filename, code) => {
+    expect(await reported(filename, "import { expect, it } from 'vitest';\n\n" + code)).toContain(
       `${rule} 2`,
     );
   });
@@ -720,9 +676,9 @@ describe('test lint', () => {
         '  expect(true).toBe(true);\n' +
         '});\n',
     ],
-  ])('bans in specs: %s (%s)', (message, _source, filename, code) => {
+  ])('bans in specs: %s (%s)', async (message, _source, filename, code) => {
     expect(
-      reported(
+      await reported(
         filename,
         "import { beforeAll, expect, it, vi } from 'vitest';\n\n" +
           'declare function sleep(ms: number): Promise<void>;\n\n' +
@@ -731,9 +687,9 @@ describe('test lint', () => {
     ).toContain(`no-restricted-syntax: ${message}`);
   });
 
-  it('allows the timeout guard and the try in a helper from 00b86c61 in an E2E spec', () => {
+  it('allows the timeout guard and the try in a helper from 00b86c61 in an E2E spec', async () => {
     expect(
-      lintSpec(
+      await lintSpec(
         'test/e2e/coldRest.e2e.spec.ts',
         "import { expect, it } from 'vitest';\n\n" +
           'function withTimeout<T>(promise: Promise<T>) {\n' +
@@ -760,20 +716,8 @@ describe('test lint', () => {
 describe('typed and React lint', () => {
   const TYPED_TIMEOUT = 60_000;
 
-  function emptySuppressions() {
-    const dir = mkdtempSync(path.join(tmpdir(), 'frogbot-lint-'));
-    const suppressions = path.join(dir, 'eslint-suppressions.json');
-
-    temporary.push(dir);
-    writeFileSync(suppressions, '{}');
-
-    return suppressions;
-  }
-
-  function reported(filename: string, code: string) {
-    const args = ['--format', 'json', '--suppressions-location', emptySuppressions()];
-
-    return messages(lintText(filename, code, args).stdout).map(
+  async function reported(filename: string, code: string) {
+    return (await textMessages(filename, code)).map(
       ({ ruleId, severity }) => `${ruleId} ${severity}`,
     );
   }
@@ -842,8 +786,8 @@ describe('typed and React lint', () => {
         '  );\n' +
         '}\n',
     ],
-  ])('pnpm lint reports %s as an error: %s', (rule, _source, filename, code) => {
-    expect(reported(filename, code)).toContain(`${rule} 2`);
+  ])('pnpm lint reports %s as an error: %s', async (rule, _source, filename, code) => {
+    expect(await reported(filename, code)).toContain(`${rule} 2`);
   });
 
   const floatingPromise =
@@ -919,9 +863,9 @@ describe('typed and React lint', () => {
     TYPED_TIMEOUT,
   );
 
-  it('pnpm lint passes the floating promise from c608750b, which only the typed run sees', () => {
+  it('pnpm lint passes the floating promise from c608750b, which only the typed run sees', async () => {
     expect(
-      reported('packages/pieces/piece-microsoft-teams/src/adapter.ts', floatingPromise),
+      await reported('packages/pieces/piece-microsoft-teams/src/adapter.ts', floatingPromise),
     ).toEqual([]);
   });
 

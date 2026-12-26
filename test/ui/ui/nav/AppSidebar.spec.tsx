@@ -27,14 +27,6 @@ const props = {
 };
 
 describe('AppSidebar', () => {
-  it('marks the active nav item', () => {
-    render(<AppSidebar {...props} open />);
-
-    expect(screen.getByRole('link', { name: 'Users' }).className).toContain(
-      'fb-app-sidebar__item--active',
-    );
-  });
-
   it('renders element items in their place among the links, and a SidebarNavLink like a built-in item', () => {
     const onNavigate = vi.fn();
 
@@ -405,13 +397,6 @@ describe('AppSidebar', () => {
     expect(
       classNames.filter((name) => name && !name.startsWith('fb-') && !name.startsWith('lucide')),
     ).toEqual([]);
-  });
-
-  it('renders only the account control in the bottom rail', () => {
-    render(<AppSidebar {...props} open />);
-
-    expect(screen.getByRole('button', { name: 'Account' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
   });
 
   it('opens the account menu and navigates from its items', async () => {

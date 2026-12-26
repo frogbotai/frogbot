@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createFigma } from '../../../packages/pieces/piece-figma/src/index.js';
 import { figmaServer, FILE_KEY, filesRequest, json, PNG } from './transport.js';
 

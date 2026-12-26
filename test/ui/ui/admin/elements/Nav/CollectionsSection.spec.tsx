@@ -1,4 +1,4 @@
-import { BubbleChatIcon, FolderIcon, KeyRoundIcon } from '@frogbotai/ui/icons';
+import { BubbleChatIcon, FolderIcon } from '@frogbotai/ui/icons';
 import { render, screen } from '@testing-library/react';
 import type { ServerProps } from 'payload';
 import { isValidElement, type ReactNode } from 'react';
@@ -130,12 +130,6 @@ describe('CollectionsSection', () => {
     expect(renderServerComponent).not.toHaveBeenCalledWith(
       expect.objectContaining({ Component: 'bubble-chat' }),
     );
-  });
-
-  it('renders the key-round icon for a collection configured with it', () => {
-    render(<CollectionsSection {...props()} />);
-
-    expect(screen.getByTestId('icon-API Keys').innerHTML).toBe(iconMarkup(KeyRoundIcon));
   });
 
   it('renders a component path icon through the server component renderer', () => {

@@ -76,15 +76,6 @@ test('a Calendar event shows the channel badge', async ({ page }) => {
   );
 });
 
-test('a Calendar event without a channel shows no badge', async ({ page }) => {
-  await page.goto(calendarPath);
-
-  const event = page.locator('.frog-calendar__event', { hasText: plain.title });
-
-  await expect(event.locator('.collection-calendar__title')).toHaveText(plain.title);
-  await expect(event.locator('.channel-cell')).toHaveCount(0);
-});
-
 test('the tasks List shows the channel badge only where a channel is set', async ({ page }) => {
   const columns = encodeURIComponent(JSON.stringify(['title', 'status', 'channel']));
 

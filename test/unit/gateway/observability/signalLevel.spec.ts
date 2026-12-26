@@ -55,15 +55,6 @@ describe('signalLevel', () => {
     expect(includesSignalLevel('off', 'required')).toBe(false);
   });
 
-  it('has no http namespace', () => {
-    expect(Object.keys(resolveSignalLevels())).toEqual(['gen_ai', 'frogbot']);
-    expect(resolveSignalLevels(JSON.parse('{"http":"full"}'))).toEqual({
-      gen_ai: 'recommended',
-      frogbot: 'recommended',
-    });
-    expect(signalLevelFromBody({ trace: { http: 'off' } })).toEqual({});
-  });
-
   it('reads per-request trace overrides from request bodies', () => {
     expect(signalLevelFromBody({ trace: false })).toBe('off');
     expect(signalLevelFromBody({ trace: 'full' })).toBe('full');

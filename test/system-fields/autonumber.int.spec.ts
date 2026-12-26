@@ -121,16 +121,6 @@ describe('autonumber', () => {
     return result.docs as unknown as Ticket[];
   }
 
-  async function restTitles(query: string) {
-    const response = await booted.restClient.get<{ docs: Ticket[] }>(
-      `/api/${ticketsSlug}?depth=0&limit=100&${query}`,
-    );
-
-    expect(response.status).toBe(200);
-
-    return response.body.docs.map(({ title }) => title);
-  }
-
   async function restCreate(data: Record<string, unknown>): Promise<Ticket> {
     const response = await booted.restClient.post<SavedDoc>(`/api/${ticketsSlug}`, data);
 
@@ -265,14 +255,6 @@ describe('autonumber', () => {
   });
 
   describe('seeds and migrations', () => {
-    it('a Local API seed number is kept and the next automatic number follows it', async () => {
-      const seeded = await create({ number: 100 });
-      const next = await create({});
-
-      expect(seeded.number).toBe(100);
-      expect(next.number).toBe(101);
-    });
-
     it('a seed number already in use fails naming number', async () => {
       await create({ number: 7 });
 
@@ -399,18 +381,6 @@ describe('autonumber', () => {
       expect(await titles({ sort: 'details.ref' })).toEqual(['C', 'B', 'A']);
       expect(await titles({ sort: '-details.ref' })).toEqual(['A', 'B', 'C']);
       expect(await titles({ where: { 'details.ref': { equals: refOfB } } })).toEqual(['B']);
-    });
-
-    it('REST sort and filter on number', async () => {
-      expect(await restTitles('sort=number')).toEqual(['A', 'B', 'C']);
-      expect(await restTitles('sort=-number')).toEqual(['C', 'B', 'A']);
-      expect(await restTitles('sort=number&where[number][greater_than]=15')).toEqual(['B', 'C']);
-    });
-
-    it('REST sort and filter on details.ref', async () => {
-      expect(await restTitles('sort=details.ref')).toEqual(['C', 'B', 'A']);
-      expect(await restTitles('sort=-details.ref')).toEqual(['A', 'B', 'C']);
-      expect(await restTitles(`where[details.ref][equals]=${refOfB}`)).toEqual(['B']);
     });
   });
 

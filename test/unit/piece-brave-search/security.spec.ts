@@ -1,7 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createBraveSearch } from '../../../packages/pieces/piece-brave-search/src/index.js';
 
 const auth = { apiKey: 'brave-test' };
