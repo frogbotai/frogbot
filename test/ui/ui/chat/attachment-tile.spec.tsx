@@ -171,6 +171,21 @@ describe('attachment tiles', () => {
     expect(await screen.findByRole('group', { name: 'report.pdf, unavailable' })).toBeTruthy();
   });
 
+  it('does not download a PDF when the chat closes during its check', async () => {
+    const controller = new AbortController();
+    const { adapter, reads } = setup({
+      asset: pdf,
+      file: () => {
+        controller.abort();
+
+        return Promise.reject(new Error('Aborted'));
+      },
+    });
+
+    await expect(adapter.readAttachment?.('a', { signal: controller.signal })).rejects.toThrow();
+    expect(reads).toEqual(['/assets/a?depth=0', pdfCheck]);
+  });
+
   it('still reads a file of an unknown type to find its text', async () => {
     const asset = { filename: 'notes.xyz', mimeType: 'application/x-odd' };
     const { adapter, reads } = setup({ asset, file: () => new Response('odd but readable') });

@@ -145,6 +145,8 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
 
       return true;
     } catch {
+      signal.throwIfAborted();
+
       return false;
     }
   };
