@@ -29,13 +29,14 @@ it('keeps one poll going after Try again while a poll is in flight', async () =>
   let hang: ((r: Response) => void) | undefined;
   let holdNext = false;
   let gets = 0;
-  const running = { title: 'T', status: 'running', topics: ['frogs'], sources: 1 };
+  let status = 'running';
+  const running = { title: 'T', status, topics: ['frogs'], sources: 1 };
 
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
-      return url.endsWith('/cancel')
-        ? json({ id: '9', status: 'cancelled' })
-        : json({ id: '9', status: 'queued' });
+      status = url.endsWith('/cancel') ? 'cancelled' : 'queued';
+
+      return json({ id: '9', status });
     }
 
     gets += 1;
@@ -47,7 +48,7 @@ it('keeps one poll going after Try again while a poll is in flight', async () =>
       });
     }
 
-    return json(running);
+    return json({ ...running, status });
   });
 
   vi.stubGlobal('fetch', fetchMock);
@@ -55,16 +56,14 @@ it('keeps one poll going after Try again while a poll is in flight', async () =>
   render(<DeepResearchCard part={started} />);
   await screen.findByText('Searching: frogs');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Stop and discard' }));
-  await screen.findByRole('button', { name: 'Try again' });
-
   holdNext = true;
   await vi.advanceTimersByTimeAsync(3000);
 
   expect(hang).toBeDefined();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Stop and discard' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
   await vi.advanceTimersByTimeAsync(10);
   hang?.(new Response(JSON.stringify(running), { status: 200 }));
   await vi.advanceTimersByTimeAsync(10);

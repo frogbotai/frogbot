@@ -71,7 +71,7 @@ describe('customApiCall binary responses', () => {
     });
 
     expect(result.status).toBe(200);
-    expect(result.body).toMatchObject({ name: 'q3.pdf', mimeType: 'application/pdf', size: 4 });
+    expect(result.body).toMatchObject({ filename: 'q3.pdf', mimeType: 'application/pdf', size: 4 });
 
     const { id } = result.body as { id: number | string };
     const doc = await booted.frogbot.findByID({ collection: filesSlug, id, overrideAccess: true });

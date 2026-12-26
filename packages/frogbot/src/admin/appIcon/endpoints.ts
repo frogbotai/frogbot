@@ -2,7 +2,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import type { Endpoint, Handler } from '../../endpoints/types.js';
-import { problemResponse } from '../../errors/afterError.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { toPayloadRequest } from '../../seams/request.js';
 import type { PayloadRequest } from '../../types/payload.js';
@@ -69,22 +68,9 @@ const appManifestHandler: Handler = (req) => {
   });
 };
 
-const withoutBody =
-  (handler: Handler): Handler =>
-  async (req) => {
-    let response: Response;
-    try {
-      response = await handler(req);
-    } catch (error) {
-      response = problemResponse(error, { req });
-    }
-
-    return new Response(null, { headers: response.headers, status: response.status });
-  };
-
 export const appIconEndpoints = (): Endpoint[] => [
   { handler: appIconHandler, method: 'get', path: '/frogbot/app-icon/:size' },
   { handler: appManifestHandler, method: 'get', path: '/frogbot/app-manifest' },
-  { handler: withoutBody(appIconHandler), method: 'head', path: '/frogbot/app-icon/:size' },
-  { handler: withoutBody(appManifestHandler), method: 'head', path: '/frogbot/app-manifest' },
+  { handler: appIconHandler, method: 'head', path: '/frogbot/app-icon/:size' },
+  { handler: appManifestHandler, method: 'head', path: '/frogbot/app-manifest' },
 ];

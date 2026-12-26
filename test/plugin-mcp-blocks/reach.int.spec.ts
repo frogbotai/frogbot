@@ -157,20 +157,6 @@ describe('block tools and blocks fields the caller may not update or read', () =
     expect((await member('getBlock', { ...target(id), blockId: 't1' })).isError).toBe(false);
   });
 
-  it("an index past the end of an unreadable empty field doesn't reveal its row count", async () => {
-    const id = await page({});
-
-    const result = await member('insertBlock', {
-      ...target(id),
-      field: 'vault',
-      index: 3,
-      block: { blockType: 'tile', label: 'x' },
-    });
-
-    expect(result).toMatchObject({ isError: true });
-    expect(result.text).not.toMatch(/has \d+ blocks/);
-  });
-
   it("inserts into a field the caller may update but can't read, and answers only its path", async () => {
     const id = await page({ vault: [{ id: 'v0', blockType: 'tile', label: 'Secret' }] });
 

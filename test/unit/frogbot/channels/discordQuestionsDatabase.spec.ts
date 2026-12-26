@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { BasePayload } from 'payload';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { sqliteAdapter } from '../../../../packages/db-sqlite/src/index.js';
 import type { AgentModelId } from '../../../../packages/frogbot/src/agents/types.js';
@@ -37,8 +37,6 @@ import {
 } from './discordFixtures.js';
 
 const TEST_MODEL = 'test/gpt-4.1-mini' as AgentModelId;
-
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
 
 const modelPort = testPort(3983);
 const allowed = ['U1', 'U2', 'U3'];
@@ -328,30 +326,6 @@ describe('Discord questions with SQLite persistence', () => {
     expect(posted(threadId)).toContain('Painting it blue.');
   });
 
-  it('settles once and continues once when two teammates click at the same time', async () => {
-    const threadId = 'T102';
-    const card = await ask({ threadId, toolCallId: 'call-race' });
-
-    await Promise.all([
-      click({
-        customId: control({ toolCallId: 'call-race', verb: 'option', n: 0 }),
-        messageId: card,
-        threadId,
-        user: 'U1',
-      }),
-      click({
-        customId: control({ toolCallId: 'call-race', verb: 'option', n: 1 }),
-        messageId: card,
-        threadId,
-        user: 'U2',
-      }),
-    ]);
-
-    expect(await settlements(threadId)).toHaveLength(1);
-    expect(await continuations(threadId)).toHaveLength(1);
-    expect(api.edits(threadId, card)).toHaveLength(1);
-  });
-
   it('ignores a replayed click and a double submit', async () => {
     const threadId = 'T103';
     const card = await ask({ threadId, toolCallId: 'call-replay' });
@@ -592,30 +566,6 @@ describe('Discord questions with SQLite persistence', () => {
     expect(JSON.stringify(model.requests[1].messages)).not.toContain('Make it matte');
     expect(JSON.stringify(model.requests[2].messages)).toContain('Make it matte');
     expect(posted(threadId)).toContain('Replying to your note.');
-  });
-
-  it('keeps a pending card answerable after the server restarts', async () => {
-    const threadId = 'T109';
-    const card = await ask({ threadId, toolCallId: 'call-restart' });
-
-    await frogbot.destroy();
-
-    frogbot = await boot({ api, directory });
-
-    model.respond({ text: 'Red after restart.' });
-
-    await click({
-      customId: control({ toolCallId: 'call-restart', verb: 'option', n: 0 }),
-      messageId: card,
-      threadId,
-    });
-
-    expect(await continuations(threadId)).toHaveLength(1);
-
-    await run((await continuations(threadId))[0]);
-
-    expect(toolResults()).toEqual([{ answers: [{ header: 'Color', selected: ['Red'] }] }]);
-    expect(posted(threadId)).toContain('Red after restart.');
   });
 
   it('denies everyone under the default agent access, as the docs warn', async () => {

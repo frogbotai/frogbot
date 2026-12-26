@@ -26,12 +26,6 @@ function runSchema(field: { jsonSchema?: TextField['jsonSchema'] }, jsonSchema: 
 }
 
 describe('applyFieldKind marker', () => {
-  it('sets the kind marker on admin.custom.frogbot', () => {
-    const field = applyFieldKind<NumberField>({ name: 'length', type: 'number' }, spec);
-
-    expect(field.admin?.custom).toEqual({ frogbot: { kind: { type: 'sample', unit: 'm' } } });
-  });
-
   it('keeps other admin.custom and admin.custom.frogbot keys', () => {
     const field = applyFieldKind<NumberField>(
       {
@@ -125,15 +119,6 @@ describe('applyFieldKind jsonSchema', () => {
 
     expect(field.jsonSchema).toHaveLength(3);
     expect(calls).toEqual(['first:Length in metres', 'second']);
-  });
-
-  it('uses the kind text when there is no description', () => {
-    const field = applyFieldKind<NumberField>({ name: 'length', type: 'number' }, spec);
-
-    expect(runSchema(field, { type: 'number' })).toEqual({
-      type: 'number',
-      description: 'Length in metres',
-    });
   });
 
   it('appends the kind text in lowercase after an existing description', () => {

@@ -8,7 +8,8 @@ import type { ReactNode } from 'react';
 import { BoardCard } from '../../../board/BoardCard.js';
 import { type CardRow, RecordCard } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
-import { toggleRecord, useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { toggleRecord } from '../panel/panelNavigation.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 import { getUseAsDone, isRecordDone, recordClassName } from '../records/state.js';
 
 /** A document as the board holds it. */

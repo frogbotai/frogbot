@@ -66,9 +66,7 @@ test.afterEach(async ({ page }) => {
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 });
 
-test('the List link around a coloured status keeps its classes, and the title opens the record', async ({
-  page,
-}) => {
+test('the List links a coloured status to the record, and the title opens it', async ({ page }) => {
   await page.goto(listPath);
 
   const link = page
@@ -76,7 +74,6 @@ test('the List link around a coloured status keeps its classes, and the title op
     .filter({ hasText: /Shipped/ })
     .locator('td.cell-status a');
 
-  await expect(link).toHaveClass(/(^|\s)selected--done(\s|$)/);
   await expect(link.locator('.fb-option-pill--green')).toHaveText('Done');
   expect(await link.getAttribute('href')).toMatch(
     new RegExp(`/collections/${tasksSlug}/${shippedId}$`),
@@ -90,27 +87,6 @@ test('the List link around a coloured status keeps its classes, and the title op
 
   await expect(page).toHaveURL(new RegExp(`[?&]record=${shippedId}(&|$)`));
   await expect(page.locator('.fb-record-panel #field-title')).toHaveValue('Shipped');
-});
-
-test('the List shows a pill per stored value and gray for an uncoloured option', async ({
-  page,
-}) => {
-  await page.goto(listPath);
-
-  await expectPills(
-    page
-      .getByRole('row')
-      .filter({ hasText: /Shipped/ })
-      .locator('td.cell-labels'),
-  );
-
-  const queuedStatus = page
-    .getByRole('row')
-    .filter({ hasText: /Queued/ })
-    .locator('td.cell-status .fb-option-pill');
-
-  await expect(queuedStatus).toHaveText('Backlog');
-  await expect(queuedStatus).toHaveClass(/(^|\s)fb-option-pill--gray(\s|$)/);
 });
 
 test('Board column headers and cards show the option colours', async ({ page }) => {

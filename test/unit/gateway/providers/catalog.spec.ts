@@ -5,48 +5,8 @@ import {
   calculateCostUSD,
   defineModelCatalog,
   type ModelCatalogEntry,
-  presetFor,
   supportsOperation,
 } from '../../../../packages/gateway/src/providers/catalog.js';
-
-describe('presetFor', () => {
-  it('creates a ModelCatalogEntry with the given id and base', () => {
-    type TestIds = 'openai/gpt-6-sol' | 'openai/gpt-6-luna';
-    const preset = presetFor<TestIds>();
-    const entry = preset('openai/gpt-6-sol', {
-      name: 'GPT-4o',
-      modalities: { input: ['text', 'image'], output: ['text'] },
-      operations: ['chat.completions'],
-      capabilities: { toolCalling: true, vision: true, streaming: true },
-      context: { input: 128000, output: 16384 },
-      providers: ['openai'],
-    });
-
-    expect(entry.id).toBe('openai/gpt-6-sol');
-    expect(entry.name).toBe('GPT-4o');
-    expect(entry.modalities.input).toContain('image');
-    expect(entry.capabilities.vision).toBe(true);
-    expect(entry.context.input).toBe(128000);
-  });
-
-  it('includes optional fields when provided', () => {
-    const preset = presetFor<'anthropic/claude-4-sonnet'>();
-    const entry = preset('anthropic/claude-4-sonnet', {
-      name: 'Claude 4 Sonnet',
-      created: '2025-05-14',
-      knowledge: '2025-04-01',
-      modalities: { input: ['text', 'image'], output: ['text'] },
-      operations: ['chat.completions'],
-      capabilities: { reasoning: true, promptCaching: true },
-      context: { input: 200000, output: 8192 },
-      providers: ['anthropic', 'bedrock'],
-    });
-
-    expect(entry.created).toBe('2025-05-14');
-    expect(entry.knowledge).toBe('2025-04-01');
-    expect(entry.providers).toEqual(['anthropic', 'bedrock']);
-  });
-});
 
 describe('calculateCostUSD', () => {
   it('prices token partitions per million tokens', () => {

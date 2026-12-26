@@ -6,15 +6,15 @@ import {
 } from '@payloadcms/db-vercel-postgres';
 import type { MigrationArgs } from 'frogbot';
 import { postgresAggregateAdapter } from 'frogbot/aggregate';
-import { installMigrateRefresh, installRowIDConversion } from 'frogbot/internal';
-import { installSQLJobOperations } from 'frogbot/jobs';
+import { installRowIDConversion, installSQLAdapter } from 'frogbot/internal';
 import { postgresSearchAdapter } from 'frogbot/search';
 
 export type {
+  GeneratedDatabaseSchema,
   VercelPostgresAdapter,
   VercelPostgresAdapterArgs,
 } from '@payloadcms/db-vercel-postgres';
-export { sql } from '@payloadcms/db-vercel-postgres';
+export { geometryColumn, sql } from '@payloadcms/db-vercel-postgres';
 
 /** What a migration's `up` gets: `db`, the Drizzle instance inside the migration's transaction, and `req`. */
 export type MigrateUpArgs = MigrationArgs<PayloadMigrateUpArgs>;
@@ -33,9 +33,7 @@ export function vercelPostgresAdapter(args: VercelPostgresAdapterArgs) {
     init(initArgs: Parameters<typeof adapter.init>[0]) {
       const database = adapter.init(initArgs);
 
-      installSQLJobOperations({ adapter: database, dialect: 'postgres' });
-
-      installMigrateRefresh(database);
+      installSQLAdapter({ adapter: database, packageName: '@frogbotai/db-vercel-postgres' });
       installRowIDConversion(database);
 
       return database;

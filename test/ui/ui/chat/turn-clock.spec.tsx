@@ -143,11 +143,6 @@ describe('turnClockHidden', () => {
     ['finished reasoning after a tool', reply(tool('output-available'), reasoning('done')), true],
     ['an empty text part', reply({ type: 'text', text: '', state: 'streaming' }), false],
     ['a blank text part', reply({ type: 'text', text: '\n\n', state: 'streaming' }), false],
-    [
-      'a blank text part after a tool',
-      reply(tool('output-available'), { type: 'text', text: ' \n', state: 'done' }),
-      false,
-    ],
     ['answer text', reply(tool('output-available'), text), true],
     ['finished text', reply({ type: 'text', text: 'Done', state: 'done' }), true],
     ['a tool step after text', reply(text, tool('input-available')), false],

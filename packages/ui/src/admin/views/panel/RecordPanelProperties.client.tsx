@@ -1,5 +1,7 @@
 'use client';
 
+import './RecordPanelProperties.css';
+
 import type { I18nClient } from '@payloadcms/translations';
 import {
   RenderFields,
@@ -25,7 +27,7 @@ import { type ComponentType, useEffect, useRef, useState } from 'react';
 import { hasOptionColors } from '../../fields/optionColor.js';
 import { ReadOnlyField } from '../../fields/ReadOnly/index.client.js';
 import { useRecordDateField } from '../../fields/RecordDate/useRecordDateField.client.js';
-import { type Translate } from '../notify.js';
+import { useTranslate } from '../notify.js';
 import { AUTO_ROWS_SHOWN, getPanelRowsPreferenceKey } from './config.js';
 import { emptyText } from './emptyText.js';
 import { type PanelRow, usePanelLayout } from './PanelConfig.client.js';
@@ -119,28 +121,7 @@ function PanelProperty({
   const isAuth = (collectionSlug: string) => Boolean(getEntityConfig({ collectionSlug })?.auth);
   const Row = custom === undefined && !menu ? rowComponent(shown, isAuth) : undefined;
 
-  if (menu) {
-    const access = getFieldPermissions({
-      field,
-      operation: operation ?? 'update',
-      parentName: parentPath.split('.').at(-1) ?? '',
-      permissions,
-    });
-
-    if (!access.read) return null;
-
-    const locked = (readOnly || field.admin?.readOnly) && field.admin?.readOnly !== false;
-
-    return (
-      <PanelMenuProperty
-        field={field}
-        path={path}
-        readOnly={Boolean(locked) || !access.operation}
-      />
-    );
-  }
-
-  if (!Row) {
+  if (!menu && !Row) {
     return (
       <RenderFields
         className="fb-record-panel-properties__row"
@@ -164,15 +145,16 @@ function PanelProperty({
 
   if (!access.read) return null;
 
+  const locked = !access.operation || (shown.admin?.readOnly ?? readOnly);
+
+  if (!Row) return <PanelMenuProperty field={field} path={path} readOnly={locked} />;
+
   return (
     <div className="fb-record-panel-properties__row">
       <Row
         field={Row === PlainRow ? withEmptyText(shown, i18n) : shown}
         path={path}
-        readOnly={
-          !access.operation ||
-          (shown.admin?.readOnly === false ? false : readOnly || Boolean(shown.admin?.readOnly))
-        }
+        readOnly={locked}
       />
     </div>
   );
@@ -187,8 +169,7 @@ function PanelProperty({
  */
 export function RecordPanelProperties() {
   const layout = usePanelLayout();
-  const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const { docPermissions, hasSavePermission, isTrashed } = useDocumentInfo();
   const { getPreference, setPreference } = usePreferences();
   const slug = layout?.collectionConfig.slug ?? '';

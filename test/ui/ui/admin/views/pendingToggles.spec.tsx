@@ -17,11 +17,12 @@ vi.mock('@payloadcms/ui', () => ({
     getEntityConfig: () => ({ slug: 'tasks', versions: undefined }),
   }),
   useLocale: () => ({ code: 'en' }),
-  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
   useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
 }));
 
-vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ guard: (run: () => void) => run(), reload: vi.fn() }),
 }));
 

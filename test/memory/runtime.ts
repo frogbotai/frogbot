@@ -3,7 +3,7 @@ import { rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import type { MongooseAdapter } from '@frogbotai/db-mongodb';
-import type { FrogBotConfig, FrogBotInstance } from 'frogbot';
+import type { FrogBotConfig } from 'frogbot';
 import type { MemoryAdapter } from 'frogbot/memory';
 import { FrogBot, resetFrogBotCache } from 'frogbot/test';
 import { vi } from 'vitest';
@@ -75,9 +75,9 @@ export function createMemoryHarness({
 }) {
   const name = `memory_${randomUUID().replaceAll('-', '')}`;
   const sqlitePath = fileURLToPath(new URL(`./${name}.db`, import.meta.url));
-  let frogbot: FrogBotInstance | undefined;
+  let frogbot: FrogBot | undefined;
 
-  async function boot(): Promise<FrogBotInstance> {
+  async function boot(): Promise<FrogBot> {
     const config = await buildTestConfig({
       db: await databaseAdapter(name, sqlitePath),
       admin: { importMap: { autoGenerate: false } },

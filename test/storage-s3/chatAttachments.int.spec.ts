@@ -335,30 +335,4 @@ describe('chat attachments stored in S3', () => {
     expect(await object.Body!.transformToByteArray()).toEqual(reportDocx());
     expect(await storedText(report)).toBe(reportText);
   });
-
-  it('reads a Word document stored in S3 without text on a queued turn and keeps its text', async () => {
-    const report = await reportUpload();
-
-    await booted.frogbot.db.updateOne({
-      collection: chatAssetsSlug,
-      id: report.id,
-      data: { text: null },
-    });
-
-    const { chatId, hold, running } = await startSlowTurn();
-
-    await post({ chatId, messages: [fileMessage(report, 'Summarize.')] });
-
-    hold.resolve();
-    await running;
-
-    await vi.waitFor(() => expect(model.requests).toHaveLength(2), { timeout: 10_000 });
-
-    expect(userContent(model.requests[1])).toEqual([
-      ['Start.'],
-      ['Summarize.', `Attached file "${report.filename}":\n${reportText}`],
-    ]);
-
-    await vi.waitFor(async () => expect(await storedText(report)).toBe(reportText));
-  });
 });

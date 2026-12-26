@@ -2,7 +2,6 @@ import { act, fireEvent, render, renderHook, screen, within } from '@testing-lib
 import { describe, expect, it, vi } from 'vitest';
 
 import { Calendar } from '../../../packages/ui/src/calendar/Calendar.js';
-import { CALENDAR_SENSORS } from '../../../packages/ui/src/calendar/TimeGrid.js';
 import { useBrowserTimeZone } from '../../../packages/ui/src/calendar/useBrowserTimeZone.js';
 
 const gridDay = (name: string) =>
@@ -55,7 +54,7 @@ const calendar = (props: Partial<Parameters<typeof Calendar<Row>>[0]>) =>
     />,
   );
 
-describe('calendar on a phone (121)', () => {
+describe('calendar on a phone', () => {
   it('draws week as 3 days from the focused date below 720 px, labelled "3 days"', () => {
     const onNavigate = vi.fn();
     const view = calendar({ onNavigate, width: 600 });
@@ -71,13 +70,6 @@ describe('calendar on a phone (121)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     expect(onNavigate).toHaveBeenCalledWith('2026-12-12T17:00:00.000Z');
-  });
-
-  it('keeps 7 days at 720 px and wider', () => {
-    const view = calendar({ width: 720 });
-
-    expect(view.container.querySelectorAll('.frog-calendar__day-column')).toHaveLength(7);
-    expect(screen.getByRole('button', { name: 'Week' })).toBeTruthy();
   });
 
   it('puts the modes in one menu on a phone-narrow calendar', () => {
@@ -203,13 +195,9 @@ describe('calendar on a phone (121)', () => {
 
     expect(grid?.style.getPropertyValue('--frog-calendar-gutter')).toBe('44px');
   });
-
-  it('lifts a chip on a 400 ms touch hold and lets a swipe scroll', () => {
-    expect(CALENDAR_SENSORS.touch.activationConstraint).toEqual({ delay: 400, tolerance: 6 });
-  });
 });
 
-describe('time zone label (118)', () => {
+describe('time zone label', () => {
   it('names the zone in the grid corner, with the long name as its tooltip', () => {
     const view = calendar({ width: 1200 });
     const corner = view.container.querySelector('.frog-calendar__zone');

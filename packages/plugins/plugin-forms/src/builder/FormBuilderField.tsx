@@ -1,15 +1,13 @@
 import type { ArrayFieldServerProps, FrogBotRequest } from 'frogbot';
 
-import { FORMS_SLUG, RUNTIME_KEY } from '../collection.js';
 import type { FormFieldInfo } from '../definition.js';
-import type { FormsRuntime } from '../lookup.js';
+import { loadRuntime } from '../lookup.js';
 import { listQuestionFields } from '../questions.js';
 import { FormBuilder } from './FormBuilder.js';
 
 /** Each target collection's question fields, as the save check sees them for this request. */
 export async function builderFields(req: FrogBotRequest): Promise<Record<string, FormFieldInfo[]>> {
-  const runtime = req.frogbot.collections[FORMS_SLUG]?.config.custom?.[RUNTIME_KEY] as
-    FormsRuntime | undefined;
+  const runtime = loadRuntime(req.frogbot);
 
   if (!runtime) return {};
 

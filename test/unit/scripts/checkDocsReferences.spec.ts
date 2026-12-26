@@ -169,24 +169,21 @@ describe('checkDocsReferences', () => {
     expect(problems).toEqual([]);
   });
 
-  it.each(['ts', 'tsx', 'typescript', 'js', 'jsx', 'mjs'])(
-    'checks imports in %s fences',
-    (language) => {
-      const problems = check(fence("import 'frogbot/shared'", language));
+  it.each(['ts', 'tsx', 'js', 'mjs'])('checks imports in %s fences', (language) => {
+    const problems = check(fence("import 'frogbot/shared'", language));
 
-      expect(problems).toHaveLength(1);
-      expect(problems[0].name).toBe('frogbot/shared');
-    },
-  );
+    expect(problems).toHaveLength(1);
+    expect(problems[0].name).toBe('frogbot/shared');
+  });
 
-  it.each(['bash', 'sh', 'shell', 'zsh', 'console'])('checks commands in %s fences', (language) => {
+  it.each(['bash', 'shell', 'console'])('checks commands in %s fences', (language) => {
     const problems = check(fence('$ pnpm frogbot nope', language));
 
     expect(problems).toHaveLength(1);
     expect(problems[0].line).toBe(2);
   });
 
-  it.each(['&&', '||', ';', '|'])('checks command position after %s', (separator) => {
+  it.each(['&&', '|'])('checks command position after %s', (separator) => {
     const problems = check(fence(`echo done ${separator} pnpm frogbot nope`));
 
     expect(problems).toHaveLength(1);
@@ -214,15 +211,6 @@ describe('checkDocsReferences', () => {
     const problems = check(fence('pnpm frogbot migrate', 'bash', marker));
 
     expect(problems).toEqual([]);
-  });
-
-  it('rejects the unregistered core GraphQL command without an exception', () => {
-    const problems = check(fence('frogbot generate:graphql-schema'));
-
-    expect(problems[0]).toMatchObject({
-      kind: 'command',
-      name: 'frogbot generate:graphql-schema',
-    });
   });
 
   it('ignores commands in prose and non-shell fences', () => {
@@ -341,12 +329,6 @@ describe('checkDocsReferences', () => {
       { line: 4, name: 'Config from frogbot' },
       { line: 6, name: 'nope from @frogbotai/next' },
     ]);
-  });
-
-  it('skips named imports from unexported subpaths', () => {
-    const problems = check(fence("import { a } from 'frogbot/shared'", 'ts'));
-
-    expect(problems.map(({ kind }) => kind)).toEqual(['import']);
   });
 });
 

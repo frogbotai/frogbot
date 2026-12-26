@@ -1,7 +1,7 @@
 'use client';
 
-import { useRouter } from '@payloadcms/ui';
-import { useEffect, useRef } from 'react';
+import { useRouter, useSearchParams } from '@payloadcms/ui';
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 
 import { whenChangesFree } from '../../../hooks/use-change-hold.js';
 
@@ -10,15 +10,99 @@ export const LIVE_REFRESH_INTERVAL = 1000;
 
 type Refresh = () => void;
 
+type Change = () => Promise<void> | undefined;
+
+type Host = { refresh: Refresh; show: (run: Run) => void };
+
+type Run = { done: (() => void)[]; hosts?: Set<Host>; landed?: boolean; navigate?: () => void };
+
 const page: {
+  after: Set<Change>;
   cancel?: () => void;
   held: boolean;
   holds: number;
+  hosts: Set<Host>;
   last: number;
-  refresh?: Refresh;
+  running?: Run;
   timer?: ReturnType<typeof setTimeout>;
-  users: number;
-} = { held: false, holds: 0, last: 0, users: 0 };
+  waiting: Run[];
+} = { after: new Set(), held: false, holds: 0, hosts: new Set(), last: 0, waiting: [] };
+
+function clearLive(): void {
+  clearTimeout(page.timer);
+  page.cancel?.();
+  page.timer = undefined;
+  page.cancel = undefined;
+  page.held = false;
+}
+
+function start(run: Run): void {
+  const [host] = page.hosts;
+
+  clearLive();
+  page.last = Date.now();
+  page.running = run;
+  run.hosts = new Set(page.hosts);
+
+  startTransition(() => {
+    page.hosts.forEach(({ show }) => show(run));
+    (run.navigate ?? host.refresh)();
+  });
+}
+
+function land(run: Run): void {
+  if (page.running !== run || run.landed) return;
+
+  const after = [...page.after];
+
+  run.landed = true;
+  page.after.clear();
+
+  const moves = after.map((change) => change()).filter((move) => move !== undefined);
+
+  run.done.forEach((resolve) => resolve());
+
+  if (moves.length) void Promise.all(moves).then(() => proceed(run));
+  else proceed(run);
+}
+
+function proceed(run: Run): void {
+  if (page.running !== run) return;
+
+  const after = [...page.after];
+
+  page.running = undefined;
+  page.after.clear();
+  after.forEach(afterRefresh);
+
+  if (page.running || !page.hosts.size) return;
+
+  const next = page.waiting.shift();
+
+  if (next) start(next);
+  else release();
+}
+
+function leave(host: Host): void {
+  const { hosts, running } = page;
+
+  hosts.delete(host);
+  running?.hosts?.delete(host);
+  if (running && !running.hosts?.size) land(running);
+  if (hosts.size) return;
+
+  page.running = undefined;
+  page.waiting.splice(0).forEach(({ done }) => done.forEach((resolve) => resolve()));
+  page.last = 0;
+  clearLive();
+}
+
+function release(): void {
+  if (!page.held || page.holds || page.running || !page.hosts.size) return;
+
+  page.held = false;
+  fire();
+}
 
 function fire(): void {
   let ran = false;
@@ -26,20 +110,15 @@ function fire(): void {
     ran = true;
     page.cancel = undefined;
 
-    if (page.holds) {
-      page.held = true;
-
-      return;
-    }
-
-    page.last = Date.now();
-    page.refresh?.();
+    if (page.holds || page.running) page.held = true;
+    else start({ done: [] });
   });
 
   if (!ran) page.cancel = stop;
 }
 
 function schedule(): void {
+  if (!page.hosts.size) return;
   if (page.timer !== undefined || page.cancel || page.held) return;
 
   page.timer = setTimeout(
@@ -49,6 +128,60 @@ function schedule(): void {
     },
     Math.max(0, page.last + LIVE_REFRESH_INTERVAL - Date.now()),
   );
+}
+
+function refreshPage(refresh: Refresh, navigate?: () => void): Promise<void> {
+  if (!page.hosts.size) {
+    (navigate ?? refresh)();
+
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    const joined = navigate ? undefined : page.waiting.at(-1);
+
+    if (joined) {
+      joined.done.push(resolve);
+
+      return;
+    }
+
+    const run: Run = { done: [resolve], navigate };
+
+    if (page.running) page.waiting.push(run);
+    else start(run);
+  });
+}
+
+function useHost(): Refresh {
+  const router = useRouter();
+  const known = useSearchParams().toString();
+  const latest = useRef({ known, router });
+  const [shown, setShown] = useState<Run>();
+
+  const refresh = useCallback(() => {
+    const { known, router } = latest.current;
+    const { search } = window.location;
+
+    if (new URLSearchParams(search).toString() === known) router.refresh();
+    else void router.replace(search || '?', { scroll: false });
+  }, []);
+
+  latest.current = { known, router };
+
+  useEffect(() => {
+    if (shown) queueMicrotask(() => land(shown));
+  }, [shown]);
+
+  useEffect(() => {
+    const host: Host = { refresh, show: setShown };
+
+    page.hosts.add(host);
+
+    return () => leave(host);
+  }, [refresh]);
+
+  return refresh;
 }
 
 /**
@@ -63,48 +196,75 @@ export function useRefreshHold(active: boolean): void {
 
     return () => {
       page.holds -= 1;
-
-      queueMicrotask(() => {
-        if (page.holds || !page.held || !page.users) return;
-
-        page.held = false;
-        fire();
-      });
+      queueMicrotask(release);
     };
   }, [active]);
 }
 
 /**
+ * Runs a shallow change of the URL at once, or as soon as the running refresh has landed and before
+ * the next one starts. Next.js can't match a refresh to a URL that changed under it, and reloads
+ * the whole page at the old one. A change that goes back in the history returns a promise of the
+ * move, which the next refresh waits for. Returns the cancel of a change that hasn't run.
+ */
+export function afterRefresh(change: Change): () => void {
+  if (page.running) {
+    page.after.add(change);
+
+    return () => page.after.delete(change);
+  }
+
+  const move = change();
+
+  if (move) {
+    const run: Run = { done: [], landed: true };
+
+    page.running = run;
+    void move.then(() => proceed(run));
+  }
+
+  return () => undefined;
+}
+
+/**
  * Asks the server-rendered view to render again, after a save in the record panel or a change made
- * elsewhere. Every caller on the page shares one schedule: at most one refresh a second, and never
- * while a cell editor or inline add holds text, or the record panel's create form is open. Two
- * refreshes in flight at once make Next.js give up on the soft refresh and reload the whole page,
- * which loses open drafts and focus. So does a `?record=` write while a refresh is in flight, which
- * a create form's save makes when the panel switches to the new record.
+ * elsewhere. Every caller on the page shares one schedule: at most one refresh a second, one at a
+ * time, and never while a cell editor or inline add holds text, or the record panel's create form
+ * is open. Two refreshes in flight at once make Next.js give up on the soft refresh and reload the
+ * whole page, which loses open drafts and focus. So does a change of the URL while a refresh is in
+ * flight, which waits for it in `afterRefresh`.
  */
 export function useLiveRefresh(): Refresh {
-  const router = useRouter();
-  const routerRef = useRef(router);
-
-  routerRef.current = router;
-
-  useEffect(() => {
-    page.users += 1;
-    page.refresh = () => routerRef.current.refresh();
-
-    return () => {
-      page.users -= 1;
-      if (page.users) return;
-
-      clearTimeout(page.timer);
-      page.cancel?.();
-      page.timer = undefined;
-      page.cancel = undefined;
-      page.held = false;
-      page.last = 0;
-      page.refresh = undefined;
-    };
-  }, []);
+  useHost();
 
   return schedule;
+}
+
+/**
+ * Renders the server-rendered view again without the live schedule's wait, for the person's own
+ * save, retry or reset. It shares the page's one refresh at a time: it starts at once, or as soon
+ * as the running refresh has landed. `navigate` replaces the plain refresh, for a change of URL.
+ * The promise resolves once a refresh that started after the call is on screen.
+ *
+ * Payload adds a list's saved page size, sort and columns to the URL before Next.js listens for it.
+ * A plain refresh would put the older URL back, and Payload would add them again as a new query,
+ * which clears the ticked rows. Such a page navigates to its own URL instead.
+ */
+export function usePageRefresh(): (navigate?: () => void) => Promise<void> {
+  const refresh = useHost();
+
+  return useCallback((navigate) => refreshPage(refresh, navigate), [refresh]);
+}
+
+/** `usePageRefresh` for a view that shows the wait: `refreshing` until the refresh is on screen. */
+export function useRefreshNow(): [refreshing: boolean, refresh: () => void] {
+  const refreshPage = usePageRefresh();
+  const [running, setRunning] = useState(0);
+
+  const refresh = useCallback(() => {
+    setRunning((count) => count + 1);
+    void refreshPage().then(() => setRunning((count) => count - 1));
+  }, [refreshPage]);
+
+  return [running > 0, refresh];
 }

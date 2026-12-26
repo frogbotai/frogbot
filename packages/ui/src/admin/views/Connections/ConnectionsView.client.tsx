@@ -19,6 +19,7 @@ export function ConnectionsViewClient({
   initialConnections,
   initialError,
   slots = [],
+  slotsError,
 }: ConnectionsViewClientProps) {
   const [connections, setConnections] = useState(initialConnections);
   const [error, setError] = useState(initialError ?? '');
@@ -35,6 +36,7 @@ export function ConnectionsViewClient({
   const requestID = useRef(0);
   const acting = useRef(false);
   const bySlug = new Map(pieces.map((piece) => [piece.slug, piece]));
+  const hasApp = slots.length > 0 || slotsError !== undefined;
   const query = search.trim().toLowerCase();
   const filtered = connections.filter((connection) =>
     [
@@ -128,7 +130,7 @@ export function ConnectionsViewClient({
 
     if (action === 'reconnect') {
       if (!piece) return;
-      if (connection.method === 'oauth') authorize(piece.slug, connection.id);
+      if (connection.method === 'oauth' && piece.oauth) authorize(piece.slug, connection.id);
       else openDialog(piece, 'secret');
 
       return;
@@ -160,7 +162,7 @@ export function ConnectionsViewClient({
 
   return (
     <div className="frogbot-connections">
-      {(pieces.length > 0 || slots.length === 0) && (
+      {(pieces.length > 0 || !hasApp) && (
         <>
           <div className="frogbot-connections__toolbar">
             <SearchInput
@@ -225,7 +227,14 @@ export function ConnectionsViewClient({
           )}
         </>
       )}
-      {slots.length > 0 && <AppConnections apiPath={apiPath} returnTo={returnTo} slots={slots} />}
+      {hasApp && (
+        <AppConnections
+          apiPath={apiPath}
+          returnTo={returnTo}
+          initialError={slotsError}
+          slots={slots}
+        />
+      )}
       <NewConnectionDialog
         key={dialog.key}
         pieces={pieces}

@@ -37,7 +37,7 @@ Run
 
 ## JSON output
 
-Every command that finishes takes `--json`: `status`, `up`, `down`, `check`, `deploy`, `users create`, `users reset-password`, every `migrate` command, `generate:types`, `generate:importmap`, `generate:piece-types`, `pieces:port` and `jobs:run` (once the worker stops). With it, stdout holds exactly one JSON object, on success and on failure, and everything else, including your config's and the database's logs, goes to stderr:
+Every command that finishes takes `--json`: `status`, `up`, `down`, `check`, `deploy`, `users create`, `users reset-password`, every `migrate` command, `generate:types`, `generate:importmap`, `generate:piece-types` and `jobs:run` (once the worker stops). With it, stdout holds exactly one JSON object, on success and on failure, and everything else, including your config's and the database's logs, goes to stderr:
 
 ```json
 { "command": "up", "success": true, "folder": "/apps/crm", "url": "http://127.0.0.1:3000", "mode": "production", "state": "running", "log": "/apps/crm/.frogbot/service.log" }
@@ -78,7 +78,6 @@ A failure carries `ok: false`, with `success: false` kept for older scripts. Whe
 | `generate:types` | — | Writes `frogbot-types.ts` from your config. See [Generating types](/typescript/generating-types). |
 | `generate:importmap` | — | Writes the admin import map for the custom components your config references. See [Custom components](/custom-components/overview). |
 | `generate:piece-types` | `<module>`, `--export`, `--output`, `--check` | Writes the TypeScript types for a piece's actions and triggers. See [Generate piece types](#generate-piece-types). |
-| `pieces:port` | `<slug>` | Prepares a piece package in the FrogBot repository for porting. See [Port a piece](#port-a-piece). |
 | `jobs:run` | `--cron`, `--limit`, `--queue`, `--all-queues`, `--handle-schedules` | Runs a long-lived jobs worker without Next.js. See [Workers](/jobs-queue/workers). |
 | `channels:run` | — | Holds chat-channel gateway connections, such as Discord's, in their own process. See [Discord](/pieces/discord). |
 | `migrate` | `--yes` | Applies pending database migrations. See [Migrations](/database/migrations). |
@@ -364,7 +363,7 @@ const countUsers: CLICommand = Object.assign(
 | `group` | `string` | `Plugins` | The heading `frogbot --help` lists the command under, after Generate and before Contributing. |
 
 <Accordion title="Execution lifecycle, overrides, and error handling">
-  - **Completion & exit codes:** `frogbot` exits when your handler's promise resolves (using `process.exitCode` if set, otherwise `0`), so `await` all async work. Throwing an error prints the message and exits with code `1`.
+  - **Completion & exit codes:** `frogbot` exits when your handler's promise resolves (using `process.exitCode` if set, otherwise `0`), so `await` all async work. Throwing an error prints the message and exits with code `1`, or `2` when it is a flag that Node's `parseArgs` refused.
   - **Overriding & merging:** A `cli.commands` entry with the same name as a built-in command replaces it. Plugins should spread existing commands (`cli: { ...config.cli, commands: { ...config.cli?.commands, 'my:command': handler } }`) so user commands are preserved.
   - **Validation:** Command names containing uppercase letters or non-function handlers fail config validation. If the config file fails to load, built-in commands still run while plugin commands print the load error and exit with code `1`.
   - **Unknown commands:** Running an unknown command prints `[frogbot] "<name>" isn't a command in this app.` (or `[frogbot] "<name>" isn't a built-in command, and there's no app here to add it.` when no config file is found) and exits with code `2`.
@@ -458,7 +457,7 @@ frogbot dev --port 4000
 | --- | --- | --- | --- |
 | Any Next.js argument | Next.js `dev` or `start` arguments | — | Forwarded to Next.js unchanged (for example `--port 4000` or `--webpack`). |
 
-Both commands require `next.config.{ts,mjs,js,cjs}` and `next` in the current directory. With `next.config.ts`, `typescript` is also required at startup. Both forward `SIGINT` and `SIGTERM`, and exit with Next.js's exit code.
+Both commands require `next.config.{ts,mjs,js,cjs}` and `next` in the current directory. With `next.config.ts`, `typescript` is also required at startup. Both forward `SIGINT` and `SIGTERM`, and exit with Next.js's exit code. On macOS and Linux, `frogbot` hands its process over to Next.js, so only Next.js stays in memory.
 
 With SQLite, `frogbot dev` and `frogbot run` keep the database's schema in step with your config the same way `frogbot up` does. Outside production:
 
@@ -546,7 +545,7 @@ On an app that is already up, `frogbot up --port 4000` moves it to the new port 
 `up` starts one background supervisor per app. The supervisor holds the port and starts each build, schema sync, and server.
 
 - **Everything stops with the supervisor,** even when it is killed with `SIGKILL` or crashes. An app never leaves a server running beside the next `up`.
-- **A server left by an older FrogBot** is stopped by the next `up` or `down`. Until then, `status` shows `stopped (server left running, pid N)`.
+- **A server that outlives its supervisor** is stopped by the next `up` or `down`. Until then, `status` shows `stopped (server left running, pid N)`.
 
 ### Updates
 
@@ -579,10 +578,6 @@ Two cases rebuild instead:
 #### Build folders
 
 Builds go in `.frogbot/builds/a` and `.frogbot/builds/b`, which take turns. Each build type-checks with its own generated `.frogbot/builds/<a|b>.tsconfig.json`. That file extends your `tsconfig.json` and includes only that build's route types, so deleting a route never breaks the next update.
-
-<Note>
-Apps made with FrogBot 0.39 list both build folders in the `include` of `tsconfig.json`. Remove those four `.frogbot/builds/…` lines, or `tsc` still reads the old routes. The log reminds you once per start.
-</Note>
 
 #### Crashes
 
@@ -657,15 +652,3 @@ Loads a piece factory and writes the TypeScript input/output types for its actio
 | `--export` | export name | Required | Name of the piece factory export, such as `createResend`. |
 | `--output` | file path | Required | File to write (left untouched when content is unchanged). |
 | `--check` | flag | off | Exits with `Piece types are stale` instead of writing when out of date (for CI). |
-
-## Port a piece
-
-```bash
-frogbot pieces:port google-sheets
-```
-
-Contributor command run from the root of the FrogBot repository. Moves `packages/pieces/piece-<slug>` and `test/unit/piece-<slug>` to `.legacy` folders, then scaffolds a native piece package and test skeleton.
-
-| Argument | Type | Default | Description |
-| --- | --- | --- | --- |
-| `<slug>` | lowercase letters, numbers, and single dashes | Required | Piece slug, such as `google-sheets`. |

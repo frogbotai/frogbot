@@ -31,9 +31,7 @@ export function createSearchSetupError({
 
   if (typeof code === 'number' && missingPrerequisiteCodes.has(code)) {
     return searchUnavailable({
-      collection: searchIndex.collection,
-      index: searchIndex.index,
-      mode: searchIndex.mode,
+      ...searchIndex,
       reason: 'missing-prerequisite',
       detail: `search-infrastructure: MongoDB search requires Atlas or a deployment running mongot. ${message}`,
     });
@@ -45,18 +43,14 @@ export function createSearchSetupError({
 
   if (permissionDenied) {
     return searchUnavailable({
-      collection: searchIndex.collection,
-      index: searchIndex.index,
-      mode: searchIndex.mode,
+      ...searchIndex,
       reason: 'permission-denied',
       detail: `The database user cannot manage search index '${searchIndex.name}'. ${message}`,
     });
   }
 
   return searchUnavailable({
-    collection: searchIndex.collection,
-    index: searchIndex.index,
-    mode: searchIndex.mode,
+    ...searchIndex,
     reason: 'setup-failed',
     detail: `Search index '${searchIndex.name}' could not be reconciled. ${message}`,
   });

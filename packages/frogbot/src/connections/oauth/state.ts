@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { z } from 'zod';
 
+import { safeReturnTo } from '../../auth/safeReturnTo.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { KV } from '../../kv/types.js';
 import { pieceInstanceRuntime } from '../../pieces/definePiece.js';
@@ -70,22 +71,11 @@ function callbackURL(value: string): URL {
 }
 
 /** `value` as a path on `callbackUrl`'s origin; throws `oauth.state` for any other origin. */
-export function safeReturnTo(value: string, callbackUrl: string): string {
-  const base = callbackURL(callbackUrl);
-  const url = new URL(value, base.origin);
-  if (
-    !value ||
-    value !== value.trim() ||
-    /[\\\p{Cc}]/u.test(value) ||
-    url.origin !== base.origin ||
-    url.pathname.startsWith('//') ||
-    url.username ||
-    url.password
-  ) {
-    throw frogbotError('oauth.state');
-  }
+export function requireReturnTo(value: string, callbackUrl: string): string {
+  const path = safeReturnTo(value, callbackURL(callbackUrl).origin);
+  if (path === null) throw frogbotError('oauth.state');
 
-  return `${url.pathname}${url.search}${url.hash}`;
+  return path;
 }
 
 function cookieName(cookiePrefix: string, state: string, callbackUrl: string): string {
@@ -142,8 +132,8 @@ export async function createOAuthState({
     clientId: client.clientId,
     collection,
     callbackUrl: callback,
-    returnTo: safeReturnTo(returnTo, callback),
-    errorTo: errorTo === undefined ? undefined : safeReturnTo(errorTo, callback),
+    returnTo: requireReturnTo(returnTo, callback),
+    errorTo: errorTo === undefined ? undefined : requireReturnTo(errorTo, callback),
     app,
     owner:
       flow === 'link' && req.user
@@ -243,9 +233,9 @@ export async function consumeOAuthState({
       intent.clientId !== piece.oauth?.clientId ||
       intent.collection !== collection ||
       intent.callbackUrl !== callbackURL(callbackUrl).href ||
-      intent.returnTo !== safeReturnTo(intent.returnTo, intent.callbackUrl) ||
+      intent.returnTo !== requireReturnTo(intent.returnTo, intent.callbackUrl) ||
       (intent.errorTo !== undefined &&
-        intent.errorTo !== safeReturnTo(intent.errorTo, intent.callbackUrl)) ||
+        intent.errorTo !== requireReturnTo(intent.errorTo, intent.callbackUrl)) ||
       intent.issuedAt > now ||
       intent.expiresAt <= now ||
       intent.expiresAt <= intent.issuedAt ||

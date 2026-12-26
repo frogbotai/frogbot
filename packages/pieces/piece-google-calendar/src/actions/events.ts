@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import type { calendar_v3 } from '@googleapis/calendar';
 import { quoted } from 'frogbot/pieces';
-import type { calendar_v3 } from 'googleapis';
 import { z } from 'zod';
 
 import { requestOptions } from '../client.js';

@@ -2,14 +2,15 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance, FrogBotRequest } from 'frogbot';
+import type { FrogBot, FrogBotRequest } from 'frogbot';
 import { ensureAutonumbers } from 'frogbot/test';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { homeNumbers } from '../../templates/agency/src/components/home/numbers.js';
+import { ProjectsWidget } from '../../templates/agency/src/components/home/ProjectsWidget.js';
 import { homeSections } from '../../templates/agency/src/components/home/sections.js';
 import { revenue } from '../../templates/agency/src/components/revenue/revenue.js';
-import { isPastDue } from '../../templates/agency/src/days.js';
 import { day as seedDay } from '../../templates/agency/src/seed/dates.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -28,7 +29,7 @@ const day = (offset: number) => new Date(today.getTime() + offset * DAY).toISOSt
 
 describe('agency template Home and Revenue', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     booted = await bootFrogBot(dirname, 'template-agency-home');
@@ -67,6 +68,29 @@ describe('agency template Home and Revenue', () => {
 
   const as = async (user: Doc): Promise<FrogBotRequest> =>
     Object.assign(await frogbot.createRequest(), { user });
+
+  async function countReads(slug: 'invoices' | 'tasks', run: () => Promise<unknown>) {
+    const { hooks } = frogbot.collections[slug].config;
+    const { afterRead } = hooks;
+    let reads = 0;
+
+    hooks.afterRead = [
+      ...afterRead,
+      ({ doc }) => {
+        reads += 1;
+
+        return doc;
+      },
+    ];
+
+    try {
+      await run();
+    } finally {
+      hooks.afterRead = afterRead;
+    }
+
+    return reads;
+  }
 
   async function studio() {
     const maya = await person('Maya', ['manager']);
@@ -174,9 +198,6 @@ describe('agency template Home and Revenue', () => {
 
       expect(numbers).toMatchObject({ openTasks: 2, overdueTasks: 1, weekSeconds: 2 * HOUR });
       expect(numbers.dailyHours.at(-1)).toBe(2);
-      expect(isPastDue(seedDay(morning, -1), morning)).toBe(true);
-      expect(isPastDue(seedDay(morning, 0), morning)).toBe(false);
-      expect(isPastDue(undefined, morning)).toBe(false);
     });
   });
 
@@ -240,6 +261,79 @@ describe('agency template Home and Revenue', () => {
       'Invoices to chase',
     ]);
     expect(titles(theo)).toEqual(['welcome', 'numbers', 'My tasks', 'projects', 'Meetings today']);
+  });
+
+  it('counts the open, overdue and done tasks of each project without reading a task', async () => {
+    const { theo } = await studio();
+    const client = await create('clients', { name: 'Harbor' });
+    const launch = await create('projects', { name: 'Launch', key: 'LAU', client: client.id });
+    const now = Date.now();
+    const task = (days: number, data: object = {}) =>
+      create('tasks', {
+        title: 'A task',
+        project: launch.id,
+        dueDate: seedDay(new Date(now), days),
+        ...data,
+      });
+
+    await Promise.all([
+      task(-1),
+      task(-1, { completed: null }),
+      task(-1, { deletedAt: new Date(now).toISOString() }),
+      task(-1, { completed: true }),
+      task(0),
+      task(1),
+      task(1),
+    ]);
+
+    let html = '';
+
+    const reads = await countReads('tasks', async () => {
+      const req = await as(theo);
+
+      html = renderToStaticMarkup(
+        await ProjectsWidget({ req } as Parameters<typeof ProjectsWidget>[0]),
+      );
+    });
+
+    const rows = html.split('<li').slice(1);
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('Launch');
+    expect(rows[0]).toContain('5 open');
+    expect(rows[0]).toContain('2 overdue');
+    expect(rows[0]).toContain('1 of 6 tasks done');
+    expect(rows[1]).toContain('Website');
+    expect(rows[1]).toContain('4 open');
+    expect(rows[1]).toContain('1 of 5 tasks done');
+    expect(reads).toBe(0);
+  });
+
+  it('totals revenue without reading an invoice, and leaves out clients in the trash', async () => {
+    const { maya } = await studio();
+    const { docs } = await frogbot.find({
+      collection: 'clients',
+      overrideAccess: true,
+      where: { name: { equals: 'Orbit Finance' } },
+    });
+
+    await frogbot.update({
+      collection: 'clients',
+      id: docs[0].id,
+      data: { deletedAt: new Date().toISOString() },
+      overrideAccess: true,
+    });
+
+    const req = await as(maya);
+    let r: Awaited<ReturnType<typeof revenue>> | undefined;
+
+    const reads = await countReads('invoices', async () => {
+      r = await revenue({ req, today });
+    });
+
+    expect(r).toMatchObject({ billed: [0, 8000, 3000, 4000], outstanding: 12_000, invoices: 4 });
+    expect(r?.clients.map(({ name }) => name)).toEqual(['Lumen Labs']);
+    expect(reads).toBe(0);
   });
 
   it('totals revenue in 30-day periods, skipping drafts and void invoices', async () => {

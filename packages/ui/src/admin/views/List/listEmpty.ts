@@ -1,8 +1,10 @@
 import { getTranslation, type I18nClient } from '@payloadcms/translations';
-import type { PayloadRequest, SanitizedCollectionConfig, Where } from 'payload';
+import type { Option, PayloadRequest, SanitizedCollectionConfig, Where } from 'payload';
 
+import { isRecord } from '../../../lib/isRecord.js';
+import { optionLabel } from '../../fields/optionLabel.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
 import type { ViewEmptyReason } from '../states/ViewStates.js';
-import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
 
 /** Why an empty list is empty, worked out on the server, for its empty state. */
 export type ListEmpty = {
@@ -20,7 +22,7 @@ type LabelledField = {
   hasMany?: boolean;
   label?: unknown;
   name?: string;
-  options?: Array<string | { label: unknown; value: string }>;
+  options?: Option[];
   relationTo?: string | string[];
   type: string;
 };
@@ -46,10 +48,6 @@ const DATE_OPERATORS: Record<string, string> = {
   less_than: 'is before',
   less_than_equal: 'is on or before',
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 type WhereNode = Condition | { conjunction: 'and' | 'or'; parts: WhereNode[] };
 
@@ -198,16 +196,6 @@ async function relationshipLabels(
   );
 }
 
-function optionLabel(field: LabelledField, value: unknown, req: PayloadRequest): string {
-  const option = field.options?.find(
-    (item) => (typeof item === 'string' ? item : item.value) === value,
-  );
-
-  if (option === undefined || typeof option === 'string') return String(value);
-
-  return getTranslation(option.label as Record<string, string> | string, req.i18n);
-}
-
 function dateLabel(value: unknown, req: PayloadRequest): string {
   const date = new Date(String(value));
 
@@ -250,7 +238,9 @@ async function describeCondition(
   let shown: string[];
 
   if (field?.type === 'select' || field?.type === 'radio') {
-    shown = values.map((item) => optionLabel(field, item, req));
+    shown = values.map((item) =>
+      optionLabel({ i18n: req.i18n, options: field.options ?? [], value: item }),
+    );
   } else if (field?.type === 'relationship') {
     shown = await relationshipLabels(field, values, req);
   } else if (field?.type === 'date') {

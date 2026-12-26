@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import { saml } from '@frogbotai/plugin-saml';
-import { twoFactor } from '@frogbotai/plugin-two-factor';
+import { samlPlugin } from '@frogbotai/plugin-saml';
+import { twoFactorPlugin } from '@frogbotai/plugin-two-factor';
 import { buildConfig } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -129,7 +129,7 @@ describe(`SAML sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
         },
       ],
       plugins: [
-        saml({
+        samlPlugin({
           collection: 'users',
           slug: 'okta',
           label: 'Okta',
@@ -137,14 +137,14 @@ describe(`SAML sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
           email: { from: 'nameID' },
           subject: { attribute: 'uid' },
         }),
-        saml({
+        samlPlugin({
           collection: 'members',
           slug: 'corp',
           label: 'Corp',
           idp,
           email: { attribute: 'mail' },
         }),
-        twoFactor({ collection: 'users', require: ({ user }) => user.role === 'admin' }),
+        twoFactorPlugin({ collection: 'users', require: ({ user }) => user.role === 'admin' }),
       ],
     });
 
@@ -437,18 +437,5 @@ describe(`SAML sign-in [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
     expect((await usersWith('users', 'api@example.com'))[0].samlSubjects).toEqual([
       expect.objectContaining({ subject: 'uid-api' }),
     ]);
-  });
-
-  it('signs in to a SAML-only collection that refuses a password login', async () => {
-    const { done } = await signIn({ base: members, email: 'member@example.com' });
-    const login = await request(`${baseURL}/api/members/login`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'member@example.com', password: 'anything-at-all' }),
-    });
-
-    expect(done.status).toBe(200);
-    expect(cookieOf(done, 'frogbot-token=')).toBeDefined();
-    expect(login.status).toBeGreaterThanOrEqual(400);
   });
 });

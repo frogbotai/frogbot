@@ -18,14 +18,6 @@ const HIDE_DELAY = 100;
 
 type Hover = { anchor: HTMLElement; id: string };
 
-function isFocusVisible(element: HTMLElement): boolean {
-  try {
-    return element.matches(':focus-visible');
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Hover state for a timeline's bar card: it opens after 400ms of mouse hover, at once when the
  * pointer moves to another bar while a card is open or when a bar gets keyboard focus, and closes
@@ -54,7 +46,10 @@ export function useBarHoverCard({ dragging, hasCard }: { dragging: boolean; hasC
       if (event.target === event.currentTarget) close();
     },
     onFocus: (event: FocusEvent<HTMLElement>) => {
-      if (event.target !== event.currentTarget || !isFocusVisible(event.currentTarget)) return;
+      if (event.target !== event.currentTarget || !event.currentTarget.matches(':focus-visible')) {
+        return;
+      }
+
       schedule({ anchor: event.currentTarget, id: itemId }, 0);
     },
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {

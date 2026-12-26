@@ -9,9 +9,9 @@ import type { AnyTool, ToolCtx } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { ARTIFACT_AGENT_CONTEXT_KEY, CHAT_ARTIFACTS_SLUG } from './collection.js';
 import { artifactIdOf } from './pointer.js';
-import type { AnyArtifactKind, ArtifactConflict, ArtifactDocument } from './types.js';
+import type { AnyArtifactKind, ArtifactConflict, ArtifactDocument, ArtifactKind } from './types.js';
 
-export const ARTIFACT_TOOL_CARD = '@frogbotai/ui/chat/artifacts#ArtifactToolCard';
+const ARTIFACT_TOOL_CARD = '@frogbotai/ui/chat/artifacts#ArtifactToolCard';
 
 export const ARTIFACT_TOOL_SLUGS = [
   'artifact_create',
@@ -54,11 +54,7 @@ function toResult(doc: ArtifactDocument): ArtifactToolResult {
   return { id: doc.id, kind: doc.kind, title: doc.title ?? null, revision: doc.revision };
 }
 
-/**
- * Reads an artifact in the current chat for a custom `ArtifactKind` tool. Throws `artifact.not-found`
- * when the id does not exist or belongs to another chat.
- */
-export async function readChatArtifact(ctx: ToolCtx, pointer: DocID): Promise<ArtifactDocument> {
+async function readChatArtifact(ctx: ToolCtx, pointer: DocID): Promise<ArtifactDocument> {
   const chatId = chatOf(ctx);
   const id = artifactIdOf(pointer);
 
@@ -95,37 +91,6 @@ function toModelConflict(kind: AnyArtifactKind, conflict: ArtifactConflict): Art
     : conflict;
 }
 
-async function saveArtifact(
-  ctx: ToolCtx,
-  kind: AnyArtifactKind,
-  {
-    id,
-    baseRevision,
-    content,
-    title,
-  }: { id: DocID; baseRevision: number; content: unknown; title?: string },
-): Promise<ArtifactToolResult | ArtifactConflict> {
-  try {
-    const doc = (await ctx.req.frogbot.update({
-      collection: CHAT_ARTIFACTS_SLUG,
-      id,
-      data: { content, revision: baseRevision, ...(title === undefined ? {} : { title }) },
-      depth: 0,
-      req: outsideRunTransaction(ctx.req),
-      overrideAccess: ctx.overrideAccess,
-      context: { [ARTIFACT_AGENT_CONTEXT_KEY]: chatOf(ctx) },
-    })) as ArtifactDocument;
-
-    return toResult(doc);
-  } catch (error) {
-    if (error instanceof FrogBotError && error.code === 'artifact.version-conflict') {
-      return toModelConflict(kind, error.data as ArtifactConflict);
-    }
-
-    throw error;
-  }
-}
-
 function kindOf(kinds: readonly AnyArtifactKind[], slug: string): AnyArtifactKind {
   const kind = kinds.find((candidate) => candidate.slug === slug);
 
@@ -145,19 +110,98 @@ function checkContent(kind: AnyArtifactKind, content: unknown): unknown {
 }
 
 /**
- * Validates and saves an artifact update for a custom `ArtifactKind` tool, using optimistic revision
- * locking and attributing the write to the agent.
+ * Replaces text the way `artifact_edit` does, for a custom tool that edits part of its content:
+ * `find` must match exactly once unless `all` is true.
  */
-export async function updateChatArtifact(
+export function replaceText(
+  text: string,
+  { find, replace, all }: { find: string; replace: string; all?: boolean },
+): string {
+  const matches = find ? text.split(find).length - 1 : 0;
+
+  if (matches === 0) {
+    throw new Error('`find` matched nothing. Read the artifact and copy the text exactly.');
+  }
+
+  if (matches > 1 && !all) {
+    throw new Error(`\`find\` matched ${matches} times. Add surrounding text, or set \`all\`.`);
+  }
+
+  return text.replaceAll(find, () => replace);
+}
+
+async function changeArtifact(
   ctx: ToolCtx,
   kind: AnyArtifactKind,
-  input: { id: DocID; baseRevision: number; content: unknown; title?: string },
+  doc: ArtifactDocument,
+  {
+    baseRevision,
+    title,
+    update,
+  }: { baseRevision: number; title?: string; update: (content: unknown) => unknown },
 ): Promise<ArtifactToolResult | ArtifactConflict> {
-  return saveArtifact(ctx, kind, {
-    id: input.id,
-    baseRevision: input.baseRevision,
-    content: checkContent(kind, input.content),
-    title: input.title,
+  if (doc.revision !== baseRevision) {
+    return toModelConflict(kind, {
+      code: 'version_conflict',
+      currentRevision: doc.revision,
+      updatedBy: doc.updatedBy,
+      latestContent: doc.content,
+    });
+  }
+
+  const content = checkContent(kind, await update(doc.content));
+
+  try {
+    const saved = (await ctx.req.frogbot.update({
+      collection: CHAT_ARTIFACTS_SLUG,
+      id: doc.id,
+      data: { content, revision: baseRevision, ...(title === undefined ? {} : { title }) },
+      depth: 0,
+      req: outsideRunTransaction(ctx.req),
+      overrideAccess: ctx.overrideAccess,
+      context: { [ARTIFACT_AGENT_CONTEXT_KEY]: chatOf(ctx) },
+    })) as ArtifactDocument;
+
+    return toResult(saved);
+  } catch (error) {
+    if (error instanceof FrogBotError && error.code === 'artifact.version-conflict') {
+      return toModelConflict(kind, error.data as ArtifactConflict);
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Changes an artifact from a custom `ArtifactKind` tool. Reads the artifact, passes its content to
+ * `update`, then checks and saves what `update` returns. When someone saved since `baseRevision`,
+ * `update` isn't called and the agent gets the latest content back instead.
+ */
+export async function updateChatArtifact<TContent extends z.ZodType>(
+  ctx: ToolCtx,
+  kind: ArtifactKind<TContent>,
+  {
+    id,
+    baseRevision,
+    title,
+    update,
+  }: {
+    id: DocID;
+    baseRevision: number;
+    title?: string;
+    update: (content: z.output<TContent>) => z.input<TContent> | Promise<z.input<TContent>>;
+  },
+): Promise<ArtifactToolResult | ArtifactConflict> {
+  const doc = await readChatArtifact(ctx, id);
+
+  if (doc.kind !== kind.slug) {
+    throw new Error(`Artifact ${doc.id} is a '${doc.kind}' artifact, not '${kind.slug}'.`);
+  }
+
+  return changeArtifact(ctx, kind, doc, {
+    baseRevision,
+    title,
+    update: (content) => update(content as z.output<TContent>),
   });
 }
 
@@ -289,13 +333,11 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
         ctx,
       ) => {
         const doc = await readChatArtifact(ctx, id);
-        const kind = kindOf(kinds, doc.kind);
 
-        return saveArtifact(ctx, kind, {
-          id: doc.id,
+        return changeArtifact(ctx, kindOf(kinds, doc.kind), doc, {
           baseRevision,
-          content: checkContent(kind, value),
           title,
+          update: () => value,
         });
       },
     },
@@ -321,46 +363,21 @@ export function artifactTools(kinds: readonly AnyArtifactKind[]): AnyTool[] {
       {
         id,
         baseRevision,
-        find,
-        replace,
-        all,
+        ...edit
       }: { id: DocID; baseRevision: number; find: string; replace: string; all?: boolean },
       ctx,
     ) => {
       const doc = await readChatArtifact(ctx, id);
       const kind = kindOf(kinds, doc.kind);
+      const text = doc.content;
 
-      if (!isTextKind(kind) || typeof doc.content !== 'string') {
+      if (!isTextKind(kind) || typeof text !== 'string') {
         throw new Error(`A ${kind.slug} artifact isn't text. Use artifact_write.`);
       }
 
-      if (doc.revision !== baseRevision) {
-        return toModelConflict(kind, {
-          code: 'version_conflict',
-          currentRevision: doc.revision,
-          updatedBy: doc.updatedBy,
-          latestContent: doc.content,
-        });
-      }
-
-      const matches = doc.content.split(find).length - 1;
-
-      if (matches === 0) {
-        throw new Error('`find` matched nothing. Read the artifact and copy the text exactly.');
-      }
-
-      if (matches > 1 && !all) {
-        throw new Error(`\`find\` matched ${matches} times. Add surrounding text, or set \`all\`.`);
-      }
-
-      const next = all
-        ? doc.content.split(find).join(replace)
-        : doc.content.replace(find, () => replace);
-
-      return saveArtifact(ctx, kind, {
-        id: doc.id,
+      return changeArtifact(ctx, kind, doc, {
         baseRevision,
-        content: checkContent(kind, next),
+        update: () => replaceText(text, edit),
       });
     },
   });

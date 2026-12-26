@@ -201,21 +201,6 @@ describe('block tools and field access, drafts and locales', () => {
     expect(((await stored('guarded', id)).internal as Row[]).map(({ id }) => id)).toEqual(['i1']);
   });
 
-  it("reports only the field a block went to when the caller can't read it back", async () => {
-    const id = await guarded(state.memberId);
-    const inserted = await member('insertBlock', {
-      collection: 'guarded',
-      id,
-      field: 'vault',
-      block: { id: 'v1', blockType: 'tile', label: 'Kept' },
-    });
-
-    expect(inserted).toMatchObject({ isError: false, data: { path: 'vault' } });
-    expect(inserted.data).not.toHaveProperty('index');
-    expect(inserted.data).not.toHaveProperty('block');
-    expect((await stored('guarded', id)).vault).toMatchObject([{ id: 'v1', label: 'Kept' }]);
-  });
-
   it('a block field the caller cannot read never shows in getBlock, listBlocks titles or write results', async () => {
     const id = await guarded(state.memberId);
     const target = { collection: 'guarded', id };

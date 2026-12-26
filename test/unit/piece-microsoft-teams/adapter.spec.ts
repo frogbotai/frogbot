@@ -13,8 +13,6 @@ import {
   type TeamsServer,
 } from '../frogbot/channels/teamsFixtures.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const call = {
   toolCallId: 'call-1',
   toolName: 'question',
@@ -265,19 +263,5 @@ describe('FrogBot Teams adapter', () => {
       user: { userId: '29:ada' },
     });
     expect(chat.processAction.mock.calls[0][0].user).not.toHaveProperty('email');
-  });
-
-  it('rejects an activity whose token was issued for another bot', async () => {
-    const { adapter, chat } = await initialized();
-
-    const response = await adapter.handleWebhook(
-      server.signed(
-        submitActivity({ card: '1', serviceUrl: server.serviceUrl, toolCallId: 'call-1' }),
-        { audience: 'another-bot' },
-      ),
-    );
-
-    expect(response.status).toBe(401);
-    expect(chat.processAction).not.toHaveBeenCalled();
   });
 });

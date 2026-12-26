@@ -33,6 +33,8 @@ pnpm test:int
 pnpm test:int test/kv/int.spec.ts test/storage/int.spec.ts test/storage-s3/int.spec.ts test/storage-gcs/int.spec.ts test/storage-azure/int.spec.ts test/storage-vercel-blob/int.spec.ts
 ```
 
+Unit specs share a process, one file after another, so FrogBot's dependencies load once instead of once per file. Each file still gets a fresh copy of our own modules, and `test/unit/setup.ts` puts timers, globals and environment variables back after it. It also hides the methods that a library adds to arrays and strings, because `for...in` in another library would pick them up. A spec that calls `vi.mock`, `vi.doMock` or `vi.resetModules` runs in a process of its own (the `unit-isolated` project); `vitest.config.ts` finds those by itself. They are the slow ones, so pass a fake in where you can. An import of `frogbot` or `@frogbotai/*` in a unit spec loads that package's source, so it doesn't need a mock that points there.
+
 The int, gateway-integration, e2e and browser runs and `pnpm check test-types` each hold one of 3 machine-wide slots (`scripts/lib/slot.mjs`), so parallel worktrees wait for a free one instead of running more at once.
 
 ## Layout
@@ -79,7 +81,7 @@ test/
 ## Principles
 
 1. **Tests speak FrogBot, not Payload.** Use `booted.frogbot.create(...)`,
-   never `payload.create(...)`. The test surface is `FrogBotInstance`.
+   never `payload.create(...)`. The test surface is the `FrogBot` instance.
 2. **Feature-focused suites.** One directory per concern (auth, config,
    database, plugins, storage, kv, email). Not monolithic.
 3. **`buildTestConfig` for all suite configs.** Every `config.ts` uses the
@@ -173,9 +175,9 @@ Storage adapters are wrapped in `@frogbotai/storage-*` packages and go in the ro
 
 Test configs use `storage: [s3Storage(...)]`, same as a real app would.
 
-### FrogBotInstance Facade
+### KV and email
 
-KV and email are exposed through `FrogBotInstance.kv` and `FrogBotInstance.email`:
+KV and email are exposed through `frogbot.kv` and `frogbot.email`:
 
 - `kv` is wired directly from the Payload instance
 - `email.sendEmail` sends through the email-capable piece configured in `email`
@@ -319,7 +321,7 @@ This creates `frogbot-types.ts` in your suite directory. Commit it.
 
 ### 6. Key rules
 
-- **`FrogBotInstance` methods**: `find`, `findByID`, `create`, `update`, `delete`, `count`.
+- **`FrogBot` methods**: `find`, `findByID`, `create`, `update`, `delete`, `count`.
   - `update` and `delete` are overloaded: pass `id` for single-doc, `where` for bulk.
   - There is no `updateByID` or `deleteByID` — use `update({ id, ... })`.
 - **Auth in tests**: For suites testing auth flows, manually POST to
@@ -337,7 +339,7 @@ This creates `frogbot-types.ts` in your suite directory. Commit it.
 1. Reads `FROGBOT_DATABASE` to pick the suite's database
 2. Dynamic-imports `<dirname>/config.ts` (must default-export a `buildTestConfig(...)` call)
 3. Calls `bootPayload({ config })` via `frogbot/test` (thin wrapper around Payload's `getPayload`)
-4. Wraps Payload in a `FrogBotInstance` (same surface as `req.frogbot`)
+4. Wraps Payload in a `FrogBot` instance (same surface as `req.frogbot`)
 5. Creates a Hono server via `createServer(payload)`
 6. Listens on an ephemeral port
 7. Returns `{ frogbot, payload, restClient, baseUrl, shutdown }`
@@ -359,7 +361,7 @@ To add a scenario:
 1. Add an atomic seeder under `seeders/` if needed
    (e.g. `seeders/projects.ts`). Use `frogbot.create(...)`.
 2. Add `scenarios/myScenario.ts` exporting
-   `async function myScenario(frogbot: FrogBotInstance)`.
+   `async function myScenario(frogbot: FrogBot)`.
 3. Wire into `clearAndSeed/index.ts`: extend the `Scenario` union + map.
 
 ## Per-suite generated types
@@ -513,6 +515,10 @@ An entry's `text` names only the model. The scenarios it runs come from that mod
 
 `E2E_SWEEP=1` runs only these scenarios, for every catalog model with reasoning options on the selected providers (openrouter and vercel left out; on Bedrock only `us.` and unprefixed ids). Run it after `pnpm sync:catalog`, for example `RUN_E2E=1 E2E_SWEEP=1 E2E_PROVIDERS=bedrock pnpm vitest run --project gateway-e2e`.
 
+### Gate workflow
+
+`.github/workflows/gate.yml` runs what `pnpm bump` builds and tests, split over about 50 machines by `scripts/gate.mjs`. It runs nightly on `main`, on a PR labeled `gate`, and when you start it from the Actions tab. It has no provider keys: `gateway-e2e`, `gateway-zen` and `live` don't run, and a suite that misses a key skips. It is not a required check.
+
 ### Live workflow
 
 `.github/workflows/live.yml` runs `RUN_E2E=1 E2E_REQUIRE_KEYS=1 pnpm vitest run --project gateway-e2e` only when you start it from the Actions tab (`workflow_dispatch`). When `LIVE_PROVIDERS` includes `bedrock`, it then runs `test/live/modelSwitch.live.spec.ts`. It never runs on a schedule or a PR, because live calls cost money. Its `sweep` input runs only the reasoning scenarios. It is not a required check.
@@ -540,7 +546,7 @@ Assertions check meaning (the receipt total, the code on page 2 of the PDF), not
 
 This test infrastructure is modeled after Payload's (v3.85.1). Key differences:
 
-- Payload tests against their own API directly; we test through the `FrogBotInstance` facade
+- Payload tests against their own API directly; we test through the `FrogBot` instance
 - Payload uses a monorepo with per-package test configs; we use a centralized `test/` directory
 - Payload has MongoDB replica set + Atlas search tests; we skip those (not needed for v0)
 - Our storage adapters are wrapped so FrogBot's upload collections join the first one

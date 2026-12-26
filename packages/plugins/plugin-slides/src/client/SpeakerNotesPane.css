@@ -1,0 +1,28 @@
+.fb-slides-notes {
+  background: var(--slides-bg);
+  border-top: 1px solid var(--slides-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.fb-slides-notes__header {
+  align-items: center;
+  color: var(--slides-muted-fg);
+  display: flex;
+  font-size: 0.72rem;
+  justify-content: space-between;
+}
+
+.fb-slides-notes textarea {
+  background: var(--slides-surface);
+  border: 1px solid var(--slides-border);
+  border-radius: calc(var(--slides-radius) - 2px);
+  color: var(--slides-fg);
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  padding: 0.4rem 0.55rem;
+  resize: vertical;
+}

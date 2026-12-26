@@ -16,6 +16,12 @@ vi.mock('@payloadcms/ui/utilities/upsertPreferences', () => ({
   upsertPreferences: vi.fn(),
 }));
 
+vi.mock('@payloadcms/ui/utilities/getClientConfig', () => ({
+  getClientConfig: () => ({
+    collections: [{ admin: { useAsTitle: 'title' }, fields: columnFields, slug: 'tasks' }],
+  }),
+}));
+
 vi.mock('../../../../../packages/ui/src/admin/views/frame.js', () => ({
   buildFrameSlots: () => ({}),
 }));
@@ -34,6 +40,11 @@ vi.mock('../../../../../packages/ui/src/admin/views/collectionViews.js', () => (
   redirectToLastView: vi.fn(),
   resolveCollectionViews: mocks.resolveCollectionViews,
 }));
+
+const columnFields = [
+  { label: 'Title', name: 'title', type: 'text' },
+  { label: 'Stage', name: 'stage', type: 'text' },
+];
 
 const { ListView } = await import('../../../../../packages/ui/src/admin/views/List/ListView.js');
 
@@ -201,6 +212,44 @@ describe('ListView', () => {
         );
       },
     );
+
+    it('gives a grouped list with no rows its columns, which Payload leaves out', async () => {
+      setup();
+
+      render(
+        await ListView(
+          pageProps({
+            collectionConfig: {
+              admin: { components: {}, useAsTitle: 'title' },
+              fields: columnFields,
+              flattenedFields: columnFields,
+              labels: { plural: 'Tasks', singular: 'Task' },
+              slug: 'tasks',
+            },
+            columnState: undefined,
+            groupedData: [],
+            listPreferences: {
+              columns: [
+                { accessor: 'stage', active: true },
+                { accessor: 'title', active: false },
+              ],
+            },
+            permissions: { collections: { tasks: { fields: { stage: true, title: true } } } },
+          }) as never,
+        ),
+      );
+
+      const { columnState } = mocks.ListFrameClient.mock.lastCall?.[0].listProps as {
+        columnState?: { accessor: string; active: boolean; field: { label: string } }[];
+      };
+
+      expect(
+        columnState?.map(({ accessor, active, field }) => [accessor, active, field.label]),
+      ).toEqual([
+        ['stage', true, 'Stage'],
+        ['title', false, 'Title'],
+      ]);
+    });
 
     it('finds done records whose done field the table did not select', async () => {
       setup();

@@ -1,11 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { parseMarkdown } from '../../../../packages/frogbot/node_modules/chat/dist/index.js';
 import { DiscordFormatConverter } from '../../../../packages/pieces/piece-discord/node_modules/@chat-adapter/discord/dist/index.js';
 import { FrogBotTeamsAdapter } from '../../../../packages/pieces/piece-microsoft-teams/src/adapter.js';
 import { botAppId, botAppPassword } from './teamsFixtures.js';
-
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
 
 const reply = '> first line\n> second line\n>\n> para two\n\nafter';
 

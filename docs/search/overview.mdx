@@ -652,7 +652,7 @@ Search failures are `FrogBotError`s with these codes. REST and GraphQL report th
 | `search.invalid` | `400` | The index, query, or an option is invalid. |
 | `search.filter-unsupported` | `400` | A filter, locale, or field visibility rule cannot be searched. |
 | `search.engine-gap`, `search.not-implemented`, `search.missing-prerequisite`, `search.permission-denied`, `search.setup-failed` | `501` | The database adapter cannot run the requested mode. `data` names the `collection`, `index` and `mode`. |
-| `search.not-ready` | `503` | The native index is not ready, or it returned an invalid ranked result. |
+| `search.not-ready` | `503` | The native index is not ready. |
 
 A caller without collection read access receives `403`.
 
@@ -666,6 +666,8 @@ A database adapter adds search through a `search` object on the adapter. The Pos
 | `buildSchema` | Receives every collection's normalized indexes while the database initializes, before tables and indexes are created. Native search indexes are therefore part of schema push and migrations. |
 | `readiness` | Can reject a query while an index is still building. |
 | `search` | Returns ranked `{ id, score }` rows for FrogBot to read back. For vector and hybrid queries, it receives the resolved `candidates` count. |
+
+`buildSearchRanking` from `frogbot/search` builds the `ranking` that `search` returns beside those rows, from the names of your lexical and vector scoring methods.
 
 ## Build retrieval for AI answers
 

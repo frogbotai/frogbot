@@ -1,9 +1,6 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
-import { failedTests, flakyRetry, KNOWN_FLAKY } from '../../../scripts/lib/flaky.mjs';
+import { failedTests, flakyRetry } from '../../../scripts/lib/flaky.mjs';
 import {
   findingIssue,
   findingProblem,
@@ -76,12 +73,6 @@ describe('flakyRetry', () => {
     const other = '[rich-text] › test/browser/richText.browser.spec.ts:136:1 › creates a link';
 
     expect(flakyRetry(summary([other]))).toBeNull();
-  });
-
-  it('names only tests that still exist', () => {
-    for (const { file, title } of KNOWN_FLAKY) {
-      expect(readFileSync(path.join(process.cwd(), file), 'utf8')).toContain(`test('${title}'`);
-    }
   });
 
   it('does not retry a run that failed before any test', () => {

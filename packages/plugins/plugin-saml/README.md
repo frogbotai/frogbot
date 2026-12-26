@@ -11,14 +11,14 @@ pnpm add @frogbotai/plugin-saml
 ```
 
 ```ts
-import { saml } from '@frogbotai/plugin-saml';
+import { samlPlugin } from '@frogbotai/plugin-saml';
 import { buildConfig } from 'frogbot';
 
 export default buildConfig({
   serverURL: 'https://app.example.com',
   collections: [{ slug: 'users', auth: true, fields: [] }],
   plugins: [
-    saml({
+    samlPlugin({
       collection: 'users',
       slug: 'okta',
       label: 'Okta',

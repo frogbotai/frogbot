@@ -8,8 +8,6 @@ import { mongooseAdapter } from '../../../packages/db-mongodb/src/index.js';
 import { resolveJobsConfig } from '../../../packages/frogbot/src/jobs/config.js';
 import { installJobsRuntime } from '../../../packages/frogbot/src/jobs/runtime.js';
 
-vi.mock('frogbot/jobs', () => import('../../../packages/frogbot/src/exports/jobs.js'));
-
 const require = createRequire(
   new URL('../../../packages/db-mongodb/package.json', import.meta.url),
 );
@@ -141,10 +139,6 @@ describe.skipIf(!mongoURL)('Mongo job claims', () => {
   function read(id: string) {
     return Model.findById(id).lean();
   }
-
-  it('names the FrogBot package', () => {
-    expect(adapter.packageName).toBe('@frogbotai/db-mongodb');
-  });
 
   it('partitions overlapping candidate snapshots without returning duplicate claims', async () => {
     const ids = await Promise.all(Array.from({ length: 12 }, (_, priority) => seed({ priority })));
