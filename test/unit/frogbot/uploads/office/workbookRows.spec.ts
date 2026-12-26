@@ -1,6 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
+import { limitText } from '../../../../../packages/frogbot/src/uploads/office/limitText.js';
 import { officeText } from '../../../../../packages/frogbot/src/uploads/office/officeText.js';
 import { xlsxText } from '../../../../../packages/frogbot/src/uploads/office/xlsxText.js';
 import { checkOfficeZip } from '../../../../../packages/frogbot/src/uploads/office/zipGuard.js';
@@ -71,7 +72,81 @@ const numbers = (count: number) =>
 const emptyRows = (last: number) =>
   `<sheetData>${Array.from({ length: 1_001 }, (_, index) => `<row r="${index === 1_000 ? last : index + 1}"/>`).join('')}</sheetData>`;
 
+const ROUNDS = 40;
+
 const SECOND_SHEET = '<Relationship Id="rIdSheet2"';
+
+const randomCells: ((reference: string, value: number) => string)[] = [
+  (reference, value) => `<c r="${reference}"><v>${value}</v></c>`,
+  (reference, value) => `<c r="${reference}" s="1"><v>${value}</v></c>`,
+  (reference, value) => `<c r="${reference}" t="s"><v>${value}</v></c>`,
+  (reference, value) => `<c r="${reference}" t="b"><v>${value % 2}</v></c>`,
+  (reference) => `<c r="${reference}" t="e"><v>#N/A</v></c>`,
+  (reference) => `<c r="${reference}" s="1"/>`,
+  (reference) => `<c r="${reference}" t="inlineStr"><is><t> </t></is></c>`,
+  (reference, value) => `<c r="${reference}" t="inlineStr"><is><t>é日😀 ${value}</t></is></c>`,
+  (reference, value) => `<c r="${reference}" t="str"><f>A1&amp;"x"</f><v>${value}</v></c>`,
+];
+
+const blankCells: ((reference: string) => string)[] = [
+  () => '',
+  (reference) => `<c r="${reference}" s="1"/>`,
+  (reference) => `<c r="${reference}" t="e"><v>#N/A</v></c>`,
+  (reference) => `<c r="${reference}" t="inlineStr"><is><t> </t></is></c>`,
+  (reference) => `<c r="${reference}" t="s"><v>0</v></c>`,
+];
+
+const randomOddities = ['<!-- </row> -->', '<row/>', '<row r="3"/>', '</sheetData>', 'text', ''];
+
+function randomWorkbook(seed: number) {
+  let state = seed;
+
+  const random = (below: number) => {
+    state = (state * 48_271) % 2_147_483_647;
+
+    return state % below;
+  };
+
+  const randomSheet = () => {
+    const count = 900 + random(400);
+    const oddRow = random(3) === 0 ? random(count) : -1;
+    const lastWithData = random(2) === 0 ? random(count) : count;
+    let index = 0;
+
+    const lines = Array.from({ length: count }, (_, position) => {
+      index += random(50) === 0 ? 1 + random(4) : 1;
+
+      const oddity = position === oddRow ? randomOddities[random(randomOddities.length)] : '';
+
+      if (position > lastWithData) {
+        const cell = blankCells[random(blankCells.length)](`AC${index}`);
+
+        return `${oddity}<row r="${index}" ht="12">${cell}</row>`;
+      }
+
+      const cells = ['A', 'B', 'Z', 'AB']
+        .filter(() => random(3) > 0)
+        .map((column) =>
+          randomCells[random(randomCells.length)](`${column}${index}`, random(1_500)),
+        );
+
+      return `${oddity}<row r="${index}">${cells.join('')}</row>`;
+    });
+
+    return `<sheetData>${lines.join('')}</sheetData>`;
+  };
+
+  return xlsxFile({
+    sheets: [
+      { name: 'One', xml: randomSheet() },
+      { name: 'Two', xml: randomSheet() },
+    ],
+    sharedStrings: Array.from({ length: 1_500 }, (_, index) =>
+      index === 0 || random(20) === 0 ? ' ' : `Text ${index}`,
+    ),
+    styles,
+  });
+}
 
 describe('shortWorkbook', () => {
   it('unpacks only the shown rows and the strings they use', async () => {
@@ -122,6 +197,29 @@ describe('shortWorkbook', () => {
 
     expect(short).toBe(whole);
   });
+
+  it('gives the same text as the whole workbook for random workbooks', async () => {
+    let shortened = 0;
+
+    for (let seed = 1; seed <= ROUNDS; seed++) {
+      const bytes = randomWorkbook(seed);
+      const short = await outcome(officeText({ bytes, filename, kind: 'xlsx' }));
+      const whole = await outcome(
+        xlsxText({ bytes, filename }).then((text) => limitText({ text, filename })),
+      );
+
+      expect(short, `seed ${seed}`).toBe(whole);
+
+      const rowsLeft = await checkOfficeZip(bytes).then(
+        (zip) => strFromU8(unzipSync(zip)[SHEET]).match(/<row /g)?.length ?? 0,
+        () => 0,
+      );
+
+      if (rowsLeft === 1_001) shortened += 1;
+    }
+
+    expect(shortened).toBeGreaterThan(ROUNDS / 4);
+  }, 60_000);
 
   it('refuses malformed strings that only later rows use', async () => {
     const files = unzipSync(workbook({ xml: longSheet() }));
