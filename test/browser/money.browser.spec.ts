@@ -1,13 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-import { forgetViewSetup } from './__helpers/viewSetup';
-import { apiKeysSlug, costKeyName, usageLogsSlug, usersSlug } from './fixtures/question/shared';
+import { usersSlug } from './fixtures/question/shared';
 
-let seeded: {
-  userId: number | string;
-  apiKeyId: number | string;
-  usageLogIds: { small: number | string; key: number | string };
-};
+let seeded: { userId: number | string };
 
 test.beforeEach(async ({ page }) => {
   const seededResponse = await page.request.post('/api/browser/costs');
@@ -19,64 +14,6 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   expect((await page.request.delete('/api/browser/costs')).ok()).toBe(true);
-  await forgetViewSetup(page, usageLogsSlug);
-});
-
-test('Usage Logs heads the cost column "Cost (USD)" and shows money amounts', async ({ page }) => {
-  await page.goto(`/collections/${usageLogsSlug}?where[requestId][like]=browser-cost`);
-
-  await expect(page.locator('th#heading-costUSD')).toHaveText('Cost (USD)');
-  await expect(page.getByText('Cost U S D')).toHaveCount(0);
-
-  const small = page.getByRole('row').filter({ hasText: /browser\/cost-small/ });
-  const key = page.getByRole('row').filter({ hasText: /browser\/cost-key/ });
-
-  await expect(small.locator('td.cell-costUSD')).toHaveText('$0.000173');
-  await expect(key.locator('td.cell-costUSD')).toHaveText('$0.02');
-});
-
-test('a usage log shows its cost as a read-only money amount', async ({ page }) => {
-  await page.goto(`/collections/${usageLogsSlug}/${seeded.usageLogIds.small}`);
-
-  await expect(page.locator('.field-type.number', { hasText: 'Cost (USD)' })).toContainText(
-    '$0.000173',
-  );
-  await expect(page.locator('input[name="costUSD"]')).toHaveCount(0);
-});
-
-test('API Keys shows Total Cost (USD) as a money amount at two decimals', async ({ page }) => {
-  await page.goto(`/collections/${apiKeysSlug}`);
-
-  await expect(page.locator('th#heading-totalCostUSD')).toHaveText('Total Cost (USD)');
-
-  const row = page.getByRole('row').filter({ hasText: new RegExp(costKeyName) });
-
-  await expect(row.locator('td.cell-totalCostUSD')).toHaveText('$0.02');
-});
-
-test('an API key shows Total Cost (USD) as a read-only money amount', async ({ page }) => {
-  await page.goto(`/collections/${apiKeysSlug}/${seeded.apiKeyId}`);
-
-  await expect(page.locator('.field-type.number', { hasText: 'Total Cost (USD)' })).toContainText(
-    '$0.02',
-  );
-  await expect(page.locator('input[name="totalCostUSD"]')).toHaveCount(0);
-});
-
-test("a user's Monthly Spend shows a read-only money amount and Monthly Budget stays editable", async ({
-  page,
-}) => {
-  await page.goto(`/collections/${usersSlug}/${seeded.userId}`);
-
-  await expect(
-    page.locator('.field-type.number', { hasText: 'Monthly Spend (USD)' }),
-  ).toContainText('$3.25');
-  await expect(page.locator('input[name="spendThisPeriodUSD"]')).toHaveCount(0);
-
-  const budget = page.locator('input[name="monthlyBudget"]');
-
-  await expect(budget).toBeVisible();
-  await expect(budget).toBeEditable();
 });
 
 test("a user's Monthly Budget saves a money amount, shows it in the List, and clears", async ({

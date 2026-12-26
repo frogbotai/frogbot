@@ -18,6 +18,7 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useLocale: () => ({ code: 'en' }),
   useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
   useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
 }));
 

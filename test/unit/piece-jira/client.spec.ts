@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createJira, JiraError } from '../../../packages/pieces/piece-jira/src/index.js';
 import { api, basic, calls, json, oauth, req, site, stubJira, token } from './fixtures.js';
 

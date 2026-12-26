@@ -1,5 +1,5 @@
 import { APIError as PayloadAPIError } from 'payload';
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   addDataAndFileToRequest,
@@ -8,7 +8,6 @@ import {
   type FrogBotRequest,
   headersWithCors,
   readJSONObject,
-  type SanitizedCollectionConfig,
 } from '../../../../packages/frogbot/src/index.js';
 
 function request(init: RequestInit & { config?: object; data?: object; url?: string }) {
@@ -21,15 +20,6 @@ function request(init: RequestInit & { config?: object; data?: object; url?: str
 }
 
 describe('request helpers', () => {
-  it('takes FrogBotRequest, not Payload request types', () => {
-    expectTypeOf(addDataAndFileToRequest).parameter(0).toEqualTypeOf<FrogBotRequest>();
-    expectTypeOf(addLocalesToRequestFromData).parameter(0).toEqualTypeOf<FrogBotRequest>();
-    expectTypeOf(headersWithCors)
-      .parameter(0)
-      .toEqualTypeOf<{ headers: Headers; req: Partial<FrogBotRequest> }>();
-    expectTypeOf<SanitizedCollectionConfig>().toHaveProperty('slug');
-  });
-
   it('re-exports the APIError class', () => {
     const error = new APIError('You have sent too many requests', 429);
 

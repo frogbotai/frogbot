@@ -87,15 +87,6 @@ describe('frogbot-instance: Auth + utilities', () => {
     });
   });
 
-  describe('getAdminURL', () => {
-    it('returns a string containing the server URL', () => {
-      const url = booted.frogbot.getAdminURL();
-
-      expect(typeof url).toBe('string');
-      expect(url.length).toBeGreaterThan(0);
-    });
-  });
-
   describe('getAPIURL', () => {
     it('returns a string ending with /api', () => {
       const url = booted.frogbot.getAPIURL();

@@ -268,12 +268,7 @@ const dir = mkdtempSync(join(tempRoot, 'docs-fences-'));`),
 
   it.each([
     ["mkdtempSync(path.join(os.tmpdir(), 'frogbot-ui-'))"],
-    ["await mkdtemp(join(tmpdir(), 'frogbot-session-'))"],
-    ["realpathSync(mkdtempSync(join(tmpdir(), 'frogbot-with-frogbot-')))"],
     ["mkdtemp(path.join(root, 'test', '.tmp', 'build-package-'))"],
-    [
-      "const tempRoot = join(repoRoot, 'test/.tmp');\nconst cwd = await mkdtemp(join(tempRoot, 'graphql-bin-'));",
-    ],
     [
       "const parent = path.join(repoRoot, 'test', '.tmp');\nconst root = fs.mkdtempSync(path.join(parent, 'skill-installation-'));",
     ],

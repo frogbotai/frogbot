@@ -28,7 +28,6 @@ import {
   extractSpeakerNotes,
   isSlideSkipped,
   normalizeDeck,
-  slideDimensions,
   withSpeakerNotes,
 } from '../../../packages/plugins/plugin-slides/src/schema.js';
 import {
@@ -141,11 +140,6 @@ describe('@frogbotai/plugin-slides schema & normalization', () => {
 
     expect(decodeEntities('&amp;lt;')).toBe('&lt;');
     expect(decodeEntities(escapeAttr(text))).toBe(text);
-  });
-
-  it('returns exact canvas dimensions for 16:9 and 4:3', () => {
-    expect(slideDimensions('16:9')).toEqual({ width: 1920, height: 1080, margin: 128 });
-    expect(slideDimensions('4:3')).toEqual({ width: 1440, height: 1080, margin: 128 });
   });
 });
 

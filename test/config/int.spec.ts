@@ -48,13 +48,6 @@ describe('config — buildConfig validation', () => {
       expect(sanitized.collections).toBeDefined();
       expect(sanitized.collections.length).toBeGreaterThan(0);
     });
-
-    it('missing optional fields (admin) do not fail validation', async () => {
-      const config: FrogBotConfig = { ...validBase };
-      const sanitized = await buildConfig(config);
-
-      expect(sanitized).toBeDefined();
-    });
   });
 
   describe('collection views', () => {

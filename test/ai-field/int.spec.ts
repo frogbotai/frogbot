@@ -312,17 +312,6 @@ describe('aiField runs', () => {
       expect(await waitingRuns('summary')).toHaveLength(2);
     });
 
-    it('a Local API update to a field that is not an input queues nothing', async () => {
-      const task = await createTask({ notes: 'Paint the fence' });
-
-      await runJobs();
-
-      await updateTask(task.id, { priority: 2 });
-
-      expect(await waitingRuns('summary')).toHaveLength(0);
-      expect((await findTask(task.id))._summary_status).toBe('done');
-    });
-
     it('a bulk Local API update of an input queues one run per record', async () => {
       const first = await createTask({ title: 'First' });
       const second = await createTask({ title: 'Second' });

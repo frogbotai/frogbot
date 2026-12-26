@@ -6,8 +6,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { sqliteD1Adapter } from '../../../packages/db-d1-sqlite/src/index.js';
 import { resolveJobsConfig } from '../../../packages/frogbot/src/jobs/config.js';
 
-vi.mock('frogbot/internal', () => import('../../../packages/frogbot/src/exports/internal.js'));
-
 const sqlite = new DatabaseSync(':memory:');
 const statements: { sql: string; params: SQLInputValue[]; method: 'raw' | 'run' }[] = [];
 const binding = {

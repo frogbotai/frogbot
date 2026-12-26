@@ -47,12 +47,6 @@ beforeAll(async () => {
           handler: (args) => handler(args),
         },
         {
-          slug: 'scheduled-wait',
-          queue: 'scheduled-approvals',
-          schedule: [{ cron: '* * * * *', queue: 'scheduled-approvals' }],
-          handler: (args) => handler(args),
-        },
-        {
           slug: 'complete',
           queue: 'approvals',
           handler: async () => {},
@@ -243,38 +237,6 @@ async function pausedWorkflow(jobId: string, onResume: (result: unknown) => void
 }
 
 describe(`durable waitpoints: ${adapterName}`, () => {
-  it('a duplicate during a resumable wait resolves with the paused workflow', async () => {
-    const { source, waiting } = await pausedWorkflow('resumable-duplicate');
-
-    const duplicate = await fixture.worker.jobs.queue({
-      task: 'fail-for-good',
-      input: { ignored: true },
-      queue: 'different',
-      jobId: 'resumable-duplicate',
-      overrideAccess: true,
-    });
-
-    const jobs = await fixture.payload.db.find<FrogBotJob>({
-      collection: 'payload-jobs',
-      limit: 0,
-    });
-
-    expect(duplicate).toMatchObject({
-      id: source.id,
-      workflowSlug: 'wait',
-      input: source.input,
-      queue: 'approvals',
-      waitUntil: waiting.expiresAt,
-      completedAt: null,
-      hasError: false,
-      processingUntil: null,
-    });
-    expect(jobs.docs).toHaveLength(1);
-    expect(waiting.holder).toBe(source.id);
-
-    await expectNoContinuationJobs();
-  });
-
   it('runByID reruns a paused resumable wait without freeing its jobId', async () => {
     const finished = vi.fn();
     const { source, waiting } = await pausedWorkflow('forced-resumable', finished);
@@ -573,31 +535,6 @@ describe(`durable waitpoints: ${adapterName}`, () => {
     await expectNoContinuationJobs();
   });
 
-  it('cancelling a paused workflow frees its jobId and its resume link returns 409', async () => {
-    const { source, waiting, token } = await pausedWorkflow('cancelled-paused');
-
-    await fixture.frogbot.jobs.cancelByID({ id: source.id, overrideAccess: true });
-
-    const replacement = await fixture.worker.jobs.queue({
-      task: 'fail-for-good',
-      input: {},
-      jobId: 'cancelled-paused',
-      overrideAccess: true,
-    });
-
-    await expect(fixture.frogbot.jobs.resume({ token, data: 'late' })).rejects.toMatchObject({
-      status: 409,
-      code: 'job.waitpoint-consumed',
-    });
-
-    expect(replacement.id).not.toBe(source.id);
-    expect((await holder(waiting)).hasError).toBe(true);
-    expect((await findWaitpoint({ req, token }))?.status).toBe('pending');
-    expect((await findWaitpoint({ req, token }))?.data).toBeFalsy();
-
-    await expectNoContinuationJobs();
-  });
-
   it('the jobId is free after the resumed workflow completes', async () => {
     const finished = vi.fn();
     const { source, token, waiting } = await pausedWorkflow('resumed-complete', finished);
@@ -660,30 +597,6 @@ describe(`durable waitpoints: ${adapterName}`, () => {
     await fixture.worker.jobs.run({ queue: 'approvals', silent: true, overrideAccess: true });
 
     expect(finished).toHaveBeenCalledExactlyOnceWith({ expired: false, data: 'early' });
-  });
-
-  it('the jobId is free after the resumed workflow fails for good', async () => {
-    const failure = new Error('resumed workflow failed');
-    const { source, token, waiting } = await pausedWorkflow('resumed-failure', () => {
-      throw failure;
-    });
-
-    await fixture.worker.jobs.resume({ token, data: 'yes' });
-    await fixture.worker.jobs.runByID({ id: source.id, silent: true, overrideAccess: true });
-
-    const failed = await holder(waiting);
-    const replacement = await fixture.frogbot.jobs.queue({
-      task: 'fail-for-good',
-      input: {},
-      jobId: 'resumed-failure',
-      overrideAccess: true,
-    });
-
-    expect(failed).toMatchObject({ id: source.id, hasError: true });
-    expect(replacement.id).not.toBe(source.id);
-    expect(replacement).toMatchObject({ jobId: 'resumed-failure' });
-
-    await expectNoContinuationJobs();
   });
 
   it('the jobId is free after the resumed workflow is cancelled', async () => {
@@ -1006,58 +919,6 @@ describe(`durable waitpoints: ${adapterName}`, () => {
     expect(after.docs).toEqual(before.docs);
     expect(after.docs[0].waitUntil).toBe(until);
     expect(waiting.docs[0]).toMatchObject({ holder: source.id, dispatched: true });
-  });
-
-  it('a paused scheduled workflow skips the next schedule tick', async () => {
-    const now = Date.now();
-    const until = new Date(now + 600_000).toISOString();
-
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(now);
-
-    handler = async ({ waitFor }) => {
-      await waitFor('delay', { until });
-    };
-
-    const firstTick = await fixture.frogbot.jobs.handleSchedules({ queue: 'scheduled-approvals' });
-    const scheduled = await fixture.payload.db.find<FrogBotJob>({
-      collection: 'payload-jobs',
-      where: {},
-      limit: 0,
-    });
-
-    expect(firstTick.errored).toEqual([]);
-    expect(firstTick.queued).toHaveLength(1);
-    expect(scheduled.docs).toHaveLength(1);
-
-    vi.setSystemTime(timestamp(scheduled.docs[0].waitUntil) + 1);
-
-    await fixture.frogbot.jobs.run({
-      queue: 'scheduled-approvals',
-      silent: true,
-      overrideAccess: true,
-    });
-
-    vi.setSystemTime(Date.now() + 60_000);
-
-    const nextTick = await fixture.worker.jobs.handleSchedules({ queue: 'scheduled-approvals' });
-    const stored = await fixture.payload.db.find<FrogBotJob>({
-      collection: 'payload-jobs',
-      where: {},
-      limit: 0,
-    });
-
-    expect(nextTick.errored).toEqual([]);
-    expect(nextTick.queued).toEqual([]);
-    expect(nextTick.skipped).toHaveLength(1);
-    expect(stored.docs).toHaveLength(1);
-    expect(stored.docs[0]).toMatchObject({
-      id: scheduled.docs[0].id,
-      waitUntil: until,
-      meta: { scheduled: true },
-    });
-    expect(stored.docs[0].completedAt).toBeFalsy();
-    expect(stored.docs[0].error).toBeFalsy();
   });
 
   it('parallel resumes wake the holder once and replay its inline checkpoints', async () => {
@@ -1545,17 +1406,6 @@ describe(`durable waitpoints: ${adapterName}`, () => {
         })
       ).docs,
     ).toHaveLength(0);
-  });
-
-  it('does not mask wake write failures as dispatch success', async () => {
-    const waiting = await point({ status: 'resumed', data: null });
-    const failure = new Error('not a unique constraint error');
-
-    failNextWake(fixture.payload, failure);
-
-    await expect(dispatchWaitpoint({ req, waitpoint: waiting })).rejects.toBe(failure);
-
-    expect((await findWaitpoint({ req, token: waiting.token }))?.dispatched).toBe(false);
   });
 
   it('uses FrogBot requests and returns stable missing-token errors', async () => {

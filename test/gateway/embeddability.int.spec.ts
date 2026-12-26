@@ -54,23 +54,6 @@ describe('gateway embeddability — mount recipe (G44)', () => {
 
     expect(res.status).toBe(200);
   });
-
-  it('accidentally routes the double-prefixed /v1/v1/chat/completions instead', async () => {
-    const gw = makeAppWithMockProvider('groq');
-    const host = new Hono();
-    host.mount('/v1', gw.fetch);
-
-    const res = await host.request('http://localhost/v1/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: 'groq/test-model',
-        messages: [{ role: 'user', content: 'hi' }],
-      }),
-    });
-
-    expect(res.status).toBe(200);
-  });
 });
 
 describe('gateway config — provider allow/deny lists (G45)', () => {

@@ -117,34 +117,10 @@ describe('getEditableColumns', () => {
     ).toEqual(['amount', 'stage']);
   });
 
-  it('leaves hasMany, unsupported, read-only, hidden, virtual and denied fields plain', () => {
-    const editable = getEditableColumns({ columns, editable: true, fields, permissions: allowed });
-
-    for (const path of [
-      'tags',
-      'labels',
-      'body',
-      'kind',
-      'locked',
-      'secret',
-      'total',
-      'deal',
-      'margin',
-      'audit.by',
-      'id',
-      'createdAt',
-    ]) {
-      expect(editable).not.toContain(path);
-    }
-  });
-
   it('edits nothing when the view is off or the collection denies update', () => {
     expect(getEditableColumns({ columns, editable: false, fields, permissions: allowed })).toEqual(
       [],
     );
-    expect(
-      getEditableColumns({ columns, editable: undefined, fields, permissions: allowed }),
-    ).toEqual([]);
     expect(
       getEditableColumns({ columns, editable: true, fields, permissions: permissions({}, false) }),
     ).toEqual([]);

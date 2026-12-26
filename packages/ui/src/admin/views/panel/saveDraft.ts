@@ -59,6 +59,9 @@ export function useSaveDraft(): (options: { autosave: boolean }) => Promise<bool
  * Saves a pending autosave edit before the panel leaves the record. Payload's form queue drops a
  * draft save that its own autosave replaces, so when this one is dropped it waits for the form to
  * settle and counts the edit saved once the form is no longer modified, trying once more if not.
+ * Payload also drops the result of a save that a newer edit overtook, so an edit typed meanwhile is
+ * saved by that second try. `true` means nothing is left to save, even while the form, which React
+ * hasn't rendered again yet, still reports `modified`.
  */
 export function useFlushDraft(): () => Promise<boolean> {
   const saveDraft = useSaveDraft();

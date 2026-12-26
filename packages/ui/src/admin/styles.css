@@ -46,6 +46,10 @@
     height: 100%;
   }
 
+  .step-nav__item:has(> .fb-chat-title-slot) {
+    border-block: 0;
+  }
+
   .template-default:has(.fb-nav-shell) {
     --frogbot-nav-width: var(--frogbot-nav-open-width, 17rem);
     grid-template-columns: auto minmax(0, 1fr);
@@ -58,6 +62,12 @@
   .template-default:has(.fb-nav-shell[data-nav-state="mobile-nav-open"]),
   .template-default:has(.fb-nav-shell[data-nav-state="mobile-nav-closed"]) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (max-width: 767px) {
+    .template-default:has(.fb-nav-shell:not([data-nav-hydrated])) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .template-default:has(.fb-nav-shell) > .template-default__wrap {

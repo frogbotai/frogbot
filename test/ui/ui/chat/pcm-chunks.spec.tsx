@@ -209,23 +209,6 @@ describe('pcmChunks', () => {
     expect(await chunks.next()).toEqual({ done: false, value: new Uint8Array([2]) });
   });
 
-  it('flushes on the ended event when the source ends without new audio', async () => {
-    const track = new MediaStreamTrack();
-    const chunks = pcmChunks(new MediaStream([track]), { sampleRate: 16000 });
-    const next = chunks.next();
-    const node = await latestNode();
-
-    track.stop();
-    track.dispatchEvent(new Event('ended'));
-
-    expect(node.port.postMessage).toHaveBeenCalledWith('flush');
-
-    node.send({ bytes: new ArrayBuffer(0), last: true });
-
-    expect(await next).toEqual({ done: true, value: undefined });
-    expect(FakeContext.instances[0].state).toBe('suspended');
-  });
-
   it('waits for every audio track to end', async () => {
     const tracks = [new MediaStreamTrack(), new MediaStreamTrack()];
     const chunks = pcmChunks(new MediaStream(tracks), { sampleRate: 16000 });

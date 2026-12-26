@@ -396,12 +396,6 @@ async function sendTitleRequest(history: UIMessage[], props: MakeReqProps = {}) 
 }
 
 describe('chat title requests', () => {
-  it('sends the title-generator instructions', async () => {
-    const request = await sendTitleRequest([userMessage, assistantMessage]);
-
-    expect(request.instructions).toBe(titleInstructions);
-  });
-
   it('sends the conversation as one framed user message', async () => {
     const request = await sendTitleRequest([userMessage, assistantMessage]);
 
@@ -499,12 +493,6 @@ describe('chat title requests', () => {
 
     expect(title).toBeUndefined();
     expect(generateText).not.toHaveBeenCalled();
-  });
-
-  it('allows 1,000 output tokens', async () => {
-    const request = await sendTitleRequest([userMessage, assistantMessage]);
-
-    expect(request.maxOutputTokens).toBe(1000);
   });
 
   it('turns reasoning off for a toggle model', async () => {

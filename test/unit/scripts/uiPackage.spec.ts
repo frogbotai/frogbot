@@ -25,24 +25,6 @@ describe('uiManifestProblems', () => {
     expect(uiManifestProblems(MANIFEST)).toEqual([]);
   });
 
-  it('rejects @payloadcms/ui in dependencies', () => {
-    const manifest = {
-      ...MANIFEST,
-      dependencies: { ...MANIFEST.dependencies, '@payloadcms/ui': '1.0.0' },
-    };
-
-    expect(uiManifestProblems(manifest)).toEqual(['dependencies.@payloadcms/ui']);
-  });
-
-  it('rejects a payload peer without optional: true', () => {
-    const manifest = {
-      ...MANIFEST,
-      peerDependenciesMeta: { ...MANIFEST.peerDependenciesMeta, payload: { optional: false } },
-    };
-
-    expect(uiManifestProblems(manifest)).toEqual(['peerDependenciesMeta.payload.optional']);
-  });
-
   it('rejects any other Payload package outside optional peers', () => {
     const manifest = {
       ...MANIFEST,

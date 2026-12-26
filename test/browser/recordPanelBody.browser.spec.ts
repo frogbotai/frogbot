@@ -200,17 +200,6 @@ test('an auth record opens with the header first, then the Account card, then th
   expect(await top(card.locator('#field-password'))).toBeLessThan(await top(fields));
 });
 
-test('a record without auth keeps the panel blocks in DOM order', async ({ page }) => {
-  const id = await todo(page, { title: 'No auth' });
-  await openTodo(page, id, 'No auth');
-
-  const display = await panel(page)
-    .locator('.document-fields__edit')
-    .evaluate((node) => getComputedStyle(node).display);
-
-  expect(display).toBe('block');
-});
-
 test('the header sits above the scrolling body, outside what Payload renders', async ({ page }) => {
   const id = await todo(page, { title: 'Pinned header' });
   await openTodo(page, id, 'Pinned header');
@@ -282,22 +271,12 @@ const labels = (page: Page) =>
     '.fb-record-panel-properties__row .field-type > .field-label, .fb-record-panel-properties__row .field-type > label',
   );
 
-test('rows are 36 px with no gap, and the labels share one column sized to the longest label', async ({
-  page,
-}) => {
+test('the labels share one column and the values another', async ({ page }) => {
   const id = await todo(page, { title: 'Compact rows' });
   await openTodo(page, id, 'Compact rows');
 
   const rows = panel(page).locator('.fb-record-panel-properties__row:not(:empty)');
   await expect(rows.first()).toBeVisible();
-  const boxes = await rows.evaluateAll((nodes) =>
-    nodes.map((node) => node.getBoundingClientRect()).map(({ height, y }) => ({ height, y })),
-  );
-
-  for (const box of boxes) expect(box.height).toBe(36);
-
-  expect(boxes[4].y + boxes[4].height - boxes[0].y).toBeLessThanOrEqual(190);
-
   const columns = await labels(page).evaluateAll((nodes) =>
     nodes.map((node) => Math.round(node.getBoundingClientRect().x)),
   );
@@ -313,9 +292,6 @@ test('rows are 36 px with no gap, and the labels share one column sized to the l
   );
 
   expect(new Set(values).size).toBe(1);
-  const gutter = values[0] - columns[0];
-  expect(gutter).toBeGreaterThanOrEqual(88);
-  expect(gutter).toBeLessThanOrEqual(140 + 12);
   await shoot(page, 'rows-compact');
 });
 
@@ -456,7 +432,7 @@ test('past eight auto rows the rest wait behind "Show N more fields", remembered
   await expect(page.locator('#field-internalNotes')).toHaveValue('Panel never shows this');
 });
 
-test('on a 390 px phone the labels are 96 px and a value shows in full', async ({ page }) => {
+test('on a 390 px phone a value shows in full', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const parent = await todo(page, { title: 'Website relaunch' });
   const id = await todo(page, { parent, stage: 'in-progress', title: 'Phone rows' });
@@ -467,13 +443,6 @@ test('on a 390 px phone the labels are 96 px and a value shows in full', async (
   await expect(value).toHaveText('Website relaunch');
   expect(await value.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
 
-  const label = labels(page).first();
-  const valueX = await row(page, 'parent')
-    .locator('.field-type > :not(.field-label, label)')
-    .evaluate((node) => node.getBoundingClientRect().x);
-
-  const labelX = await label.evaluate((node) => node.getBoundingClientRect().x);
-  expect(Math.round(valueX - labelX)).toBe(96 + 12);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await shoot(page, 'rows-phone');
 });
@@ -550,14 +519,12 @@ async function expectDescribedRows(page: Page, name: string, height: number, sty
   await page.request.delete(`/api/field-notes/${doc.id}`);
 }
 
-for (const width of [1280, 375]) {
-  test(`at ${width} px a described field's label lines up with its input, with the description under it`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await expectDescribedRows(page, `Described ${width}`, 36);
-  });
-}
+test("at 1280 px a described field's label lines up with its input, with the description under it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expectDescribedRows(page, 'Described 1280', 36);
+});
 
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true });

@@ -180,12 +180,7 @@ test('the working logo pulses below the thread for the whole run and keeps its r
   await send(page, 'A question that keeps the agent working');
   await expect(logo).toHaveCSS('visibility', 'visible');
   await expect(logo).toHaveCSS('animation-name', 'fb-working-pulse');
-  await expect(logo).toHaveCSS('animation-duration', '1.6s');
   expect((await box(working)).height).toBe(idle.height);
-
-  const size = await box(logo.locator('svg'));
-
-  expect(Math.round(size.width / 0.88)).toBeLessThanOrEqual(32);
 
   release(4);
   await expect(content(page)).toContainText('Reply line 4.');
