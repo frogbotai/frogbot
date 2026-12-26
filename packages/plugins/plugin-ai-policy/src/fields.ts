@@ -9,7 +9,7 @@ const spendNames = new Set(['spendCounter', 'spendThisPeriodUSD']);
 type FieldHooks = { afterRead?: unknown[] } & Record<string, unknown>;
 
 function keepSpendShape(field: Field, override: Field): Record<string, unknown> {
-  const { type, virtual, relationTo } = field as Record<string, unknown>;
+  const { type, virtual, relationTo, maxDepth } = field as Record<string, unknown>;
   const hooks = (field as { hooks?: FieldHooks }).hooks;
   const overrideHooks = (override as { hooks?: FieldHooks }).hooks;
 
@@ -17,6 +17,7 @@ function keepSpendShape(field: Field, override: Field): Record<string, unknown> 
     type,
     virtual,
     relationTo,
+    ...(maxDepth !== undefined && { maxDepth }),
     hasMany: false,
     localized: false,
     ...(hooks && {
@@ -35,6 +36,7 @@ export function createSpendFields(custom?: Record<string, unknown>): Field[] {
       name: 'spendCounter',
       type: 'relationship',
       relationTo: SPEND_COUNTERS_SLUG,
+      maxDepth: 0,
       access: { create: () => false, update: () => false },
       admin: { disabled: true },
       ...(custom && { custom }),
