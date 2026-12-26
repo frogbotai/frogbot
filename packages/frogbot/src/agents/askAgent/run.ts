@@ -1,5 +1,5 @@
 import type { UIMessage } from 'ai';
-import { generateId, readUIMessageStream } from 'ai';
+import { createUIMessageStream, generateId } from 'ai';
 
 import { resolveChatContext } from '../../chat/chatContext.js';
 import { messagesConfig } from '../../chat/turn/messages.js';
@@ -125,11 +125,15 @@ async function consult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResu
   const errors: string[] = [];
   let reply: UIMessage | undefined;
 
-  for await (const message of readUIMessageStream({
-    stream: turn.uiMessageStream,
-    onError: (error) => errors.push(error instanceof Error ? error.message : String(error)),
-  })) {
-    reply = message;
+  const stream = createUIMessageStream({
+    execute: ({ writer }) => writer.merge(turn.uiMessageStream),
+    onEnd: ({ responseMessage }) => {
+      reply = responseMessage;
+    },
+  });
+
+  for await (const chunk of stream) {
+    if (chunk.type === 'error') errors.push(chunk.errorText);
   }
 
   await turn.persistence;
