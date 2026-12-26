@@ -1,5 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react';
-import { createContext, type ReactNode, use, useState } from 'react';
+import { createContext, type ReactNode, startTransition, use, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = { id: number; title: string; updatedAt: string };
@@ -152,7 +152,8 @@ describe('a list that hears a change made elsewhere', () => {
   let server: { docs: Row[]; totalDocs: number };
   let shown: ListData;
   let latency: number;
-  let land: (data: Partial<ListData>) => void;
+  let onScreen: ListData;
+  let land: (data: Partial<ListData>) => Promise<void>;
 
   const save = (id: number, updatedAt = LATER) => {
     server.docs = server.docs.map((doc) => (doc.id === id ? { ...doc, updatedAt } : doc));
@@ -174,10 +175,21 @@ describe('a list that hears a change made elsewhere', () => {
     const [page, setPage] = useState<ListData | Promise<ListData>>(shown);
     const data = page instanceof Promise ? use(page) : page;
 
+    onScreen = data;
+
     land = (next) =>
       act(() => {
         shown = { ...shown, ...next };
-        setPage(shown);
+
+        const page = shown;
+
+        startTransition(() =>
+          setPage(
+            latency ? new Promise((resolve) => setTimeout(() => resolve(page), latency)) : page,
+          ),
+        );
+
+        return Promise.resolve();
       });
 
     refresh.mockImplementation(() => {
@@ -529,7 +541,7 @@ describe('a list that hears a change made elsewhere', () => {
     await wait(500);
 
     server.docs = [row(6), row(5), row(4)];
-    land({ docs: server.docs, page: 1 });
+    await land({ docs: server.docs, page: 1 });
     await wait(5_000);
 
     expect(asked.map((query) => query.get('page'))).toEqual(['1']);
@@ -543,7 +555,7 @@ describe('a list that hears a change made elsewhere', () => {
     expect(refresh).not.toHaveBeenCalled();
 
     server.docs = [row(6), row(5, { updatedAt: LATER }), row(4)];
-    land({ docs: [row(6), row(5), row(4)], page: 1 });
+    await land({ docs: [row(6), row(5), row(4)], page: 1 });
     await wait(5_000);
 
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -559,6 +571,126 @@ describe('a list that hears a change made elsewhere', () => {
     expect(asked).toHaveLength(1);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
+
+  it.each(Array.from({ length: 80 }, (_, seed) => seed + 1))(
+    'ends with the rows and count the server has after random changes (seed %i)',
+    async (seed) => {
+      let state = seed;
+
+      const random = (below: number) => {
+        state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+
+        return Math.floor((state / 2 ** 32) * below);
+      };
+
+      let clock = 0;
+      let online = true;
+      const stamp = () => new Date(Date.parse(LATER) + ++clock * 1000).toISOString();
+      let records = Array.from({ length: 12 }, (_, index) => ({ ...row(index + 1), done: false }));
+
+      const read = (page: number) => {
+        const open = records.filter(({ done }) => !done).sort((a, b) => b.id - a.id);
+
+        return {
+          docs: open
+            .slice((page - 1) * 3, page * 3)
+            .map(({ id, title, updatedAt }) => ({ id, title, updatedAt })),
+          totalDocs: open.length,
+        };
+      };
+
+      vi.stubGlobal('fetch', (_url: string, init: { body: string; signal: AbortSignal }) => {
+        const answer = read(Number(new URLSearchParams(init.body).get('page')));
+
+        return new Promise((resolve, reject) => {
+          init.signal.addEventListener('abort', () => reject(new Error('aborted')));
+
+          setTimeout(
+            () => resolve({ json: () => Promise.resolve(answer), ok: random(10) > 0 }),
+            random(2_000),
+          );
+        });
+      });
+
+      shown = { ...read(2), limit: 3, page: 2 };
+
+      server = {
+        get docs() {
+          return read(shown.page).docs;
+        },
+        get totalDocs() {
+          return read(shown.page).totalDocs;
+        },
+      };
+
+      open();
+
+      const tell = (change: Change) => {
+        if (online) emit(change);
+      };
+
+      const update = (values: () => Partial<(typeof records)[number]>) => {
+        const index = random(records.length);
+        const next = { ...records[index], ...values(), updatedAt: stamp() };
+
+        records = records.with(index, next);
+        tell({ id: next.id, updatedAt: next.updatedAt });
+
+        if (!random(3)) savedInPanel(next);
+      };
+
+      const reconnect = async (ms: number) => {
+        if (online) return;
+
+        await wait(ms);
+        online = true;
+        act(() => FakeEventSource.all.at(-1)?.emit('open'));
+      };
+
+      const steps: (() => Promise<void> | void)[] = [
+        () => update(() => ({ title: `Renamed ${clock}` })),
+        () => update(() => ({ title: `Renamed ${clock}` })),
+        () => update(() => ({ done: random(2) === 0 })),
+        () => update(() => ({ done: random(2) === 0 })),
+        () => {
+          const next = { ...row(100 + clock, { updatedAt: stamp() }), done: false };
+
+          records = [...records, next];
+          tell({ id: next.id, operation: 'create', updatedAt: next.updatedAt });
+        },
+        () => {
+          if (records.length < 9) return;
+
+          const [gone] = records.splice(random(records.length), 1);
+
+          records = [...records];
+          tell({ id: gone.id, operation: 'delete' });
+        },
+        async () => {
+          const page = 1 + random(2);
+
+          await land({ ...read(page), page });
+        },
+        () => {
+          if (online) act(() => FakeEventSource.all.at(-1)?.emit('error'));
+          online = false;
+        },
+        () => reconnect(5_000),
+      ];
+
+      for (let step = 0; step < 8; step++) {
+        latency = random(2_000);
+        await steps[random(steps.length)]();
+        await wait(random(900));
+      }
+
+      await reconnect(125_000);
+
+      await wait(20_000);
+
+      expect(onScreen).toEqual({ ...read(shown.page), limit: 3, page: shown.page });
+    },
+  );
 
   it('asks with the null and date conditions of its filter', async () => {
     open({
