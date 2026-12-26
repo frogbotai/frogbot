@@ -1164,9 +1164,9 @@ importers:
       '@frogbotai/piece-google':
         specifier: workspace:*
         version: link:../piece-google
-      googleapis:
-        specifier: ^180.0.0
-        version: 180.0.0
+      '@googleapis/gmail':
+        specifier: ^22.2.0
+        version: 22.2.0
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -1196,9 +1196,9 @@ importers:
       '@frogbotai/piece-google':
         specifier: workspace:*
         version: link:../piece-google
-      googleapis:
-        specifier: ^180.0.0
-        version: 180.0.0
+      '@googleapis/calendar':
+        specifier: ^20.2.0
+        version: 20.2.0
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -1215,9 +1215,9 @@ importers:
       '@frogbotai/piece-google':
         specifier: workspace:*
         version: link:../piece-google
-      googleapis:
-        specifier: ^180.0.0
-        version: 180.0.0
+      '@googleapis/drive':
+        specifier: ^28.0.0
+        version: 28.0.0
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -1234,12 +1234,15 @@ importers:
       '@frogbotai/piece-google':
         specifier: workspace:*
         version: link:../piece-google
+      '@googleapis/drive':
+        specifier: ^28.0.0
+        version: 28.0.0
+      '@googleapis/sheets':
+        specifier: ^18.3.0
+        version: 18.3.0
       csv-parse:
         specifier: ^5.6.0
         version: 5.6.0
-      googleapis:
-        specifier: ^180.0.0
-        version: 180.0.0
       zod:
         specifier: ^4.3.6
         version: 4.4.3
@@ -3540,6 +3543,12 @@ importers:
       '@frogbotai/ui':
         specifier: workspace:*
         version: link:../packages/ui
+      '@googleapis/calendar':
+        specifier: ^20.2.0
+        version: 20.2.0
+      '@googleapis/drive':
+        specifier: ^28.0.0
+        version: 28.0.0
       '@hono/node-server':
         specifier: ^1.13.7
         version: 1.19.14(hono@4.12.31)
@@ -3618,9 +3627,6 @@ importers:
       frogbot:
         specifier: workspace:^
         version: link:../packages/frogbot
-      googleapis:
-        specifier: ^180.0.0
-        version: 180.0.0
       hono:
         specifier: ^4.6.14
         version: 4.12.31
@@ -5355,6 +5361,22 @@ packages:
   '@google-cloud/storage@7.19.0':
     resolution: {integrity: sha512-n2FjE7NAOYyshogdc7KQOl/VZb4sneqPjWouSyia9CMDdMhRX5+RIbqalNmC7LOLzuLAN89VlF2HvG8na9G+zQ==}
     engines: {node: '>=14'}
+
+  '@googleapis/calendar@20.2.0':
+    resolution: {integrity: sha512-w5z+D0z3RlikxjT311ykEcWQpPFN5CJPbA8QkISGIPfA8D2tbyFoFYLBwXZQwq8u+twZdpp1FnboSiLY/bjLcA==}
+    engines: {node: '>=22.0.0'}
+
+  '@googleapis/drive@28.0.0':
+    resolution: {integrity: sha512-GoQ153rwqsGl6Xc3mqxARVKgJmSusC+AfZdnyasRdjADsvjK6VvEuHHT9uQ/uQxVvlyxk5d4yQ+r+oT4GMBc4A==}
+    engines: {node: '>=22.0.0'}
+
+  '@googleapis/gmail@22.2.0':
+    resolution: {integrity: sha512-xfIgwoTBGKlShgNXc8D4oy/px203YplCrD/3SORXF7BUWD6NKymm8NDTeR2riJt9JWbES5caJRIDteZnI3mSKw==}
+    engines: {node: '>=22.0.0'}
+
+  '@googleapis/sheets@18.3.0':
+    resolution: {integrity: sha512-4Yj2MSnUPzPbAXIZeH6T9ULaMGkNs1T9RMziHOZIEJFEcop397tkmqzSuIcsX/2LHMk8nSj7xt1Drp/psq8Omw==}
+    engines: {node: '>=22.0.0'}
 
   '@graphql-typed-document-node/core@3.2.0':
     resolution: {integrity: sha512-mB9oAsNCm9aM3/SOv4YtBMqZbYj10R7dkq8byBqxGY/ncFwhf2oQzMV+LCRlWoDSEBJ3COiR1yeDvMtsoOsuFQ==}
@@ -9737,10 +9759,6 @@ packages:
     resolution: {integrity: sha512-LDODD4TMYx7XXdpwxAVRAIAuB0bzv0s+ywFonY46k126qzQHT9ygyoa9tncmOiQmmDrik65UYsEkv3lbfqQ3yQ==}
     engines: {node: '>=14'}
 
-  gaxios@7.3.1:
-    resolution: {integrity: sha512-kB3rzJV7d9juLZh8/56QTXCwQfxyhdOMdyYk1HdQKFtF8TJTDTZQJtixWIwXdE9Jji91mC41DUNpjleo4L4eAQ==}
-    engines: {node: '>=18'}
-
   gaxios@8.3.3:
     resolution: {integrity: sha512-zqPbbtW5bAOZ8BRjS7bxj5VG7PBY5PwKRxpku9NplLqAPmYMoXExL1KOdaK5fHvwRETu3bPplLEsFGDdUUlrpw==}
     engines: {node: '>=22'}
@@ -9748,10 +9766,6 @@ packages:
   gcp-metadata@6.1.1:
     resolution: {integrity: sha512-a4tiq7E0/5fTjxPAaH4jpjkSv/uCaU2p5KC6HVGrvl0cDjA8iBZv4vv1gyzlmK0ZUKqwpOyQMKzZQe3lTit77A==}
     engines: {node: '>=14'}
-
-  gcp-metadata@9.0.3:
-    resolution: {integrity: sha512-2YYnIlHaKBGT2IPg3G2M57hia9Galz15zsEOvw9T3oRf0lSn6KN6VcHQLqby7x8ksYKnjXvp3rp2KJyLCN6zfQ==}
-    engines: {node: '>=22'}
 
   gcp-metadata@9.2.3:
     resolution: {integrity: sha512-d2OI/dJJ3IIaeOz3c9jvr5j5G5beI5fQzbgilNiWhDKGwvJN9o10Qub70NkbF6PNJSUoNKZ77JKYGz0Fs4+9Lg==}
@@ -9833,10 +9847,6 @@ packages:
     resolution: {integrity: sha512-DpLKbNU4WylpxJykQujfCcwYWiV/Jhm50Goo0wrVILAv5jOr9d+H+UR3PhSCD2rCCEIg0uc+G+muBTwD54JhDQ==}
     engines: {node: '>= 0.4'}
 
-  google-auth-library@11.0.2:
-    resolution: {integrity: sha512-vzpgPutxrghPsnjrjpzLX2bdv8IOL719Rh0oEjGnQu8YCIbnbMuTTQ5zU9LcKvLdOPgCxBwppbvnhgW90Qna5Q==}
-    engines: {node: '>=22'}
-
   google-auth-library@11.3.4:
     resolution: {integrity: sha512-RaYCDoeYIIFTRgH8hesSxqLrmtC2l+DB3cSCS/SN1TPGjI2VpPdJmF3bfRLUn8VvP/4I2Af9fsktw2f9SvVSVg==}
     engines: {node: '>=22'}
@@ -9849,21 +9859,13 @@ packages:
     resolution: {integrity: sha512-NEgUnEcBiP5HrPzufUkBzJOD/Sxsco3rLNo1F1TNf7ieU8ryUzBhqba8r756CjLX7rn3fHl6iLEwPYuqpoKgQQ==}
     engines: {node: '>=14'}
 
-  google-logging-utils@2.0.1:
-    resolution: {integrity: sha512-HMhaQghlOTvbcb3c4T5jmmOMtG3JUF1iOQMezaJXL86CDS+Tm2vHd0IeLFRAx3+ewd+bo9E1HFHoy17X5aJa9A==}
-    engines: {node: '>=22'}
-
   google-logging-utils@2.2.0:
     resolution: {integrity: sha512-Q6HuSEyoaxi0AgqUrOYb2gc77fDl4QugRoHpreI8VpW/VzPsoKyxjL8tGKLmZpWlvC1uVBXM85tykoQpCGBF5g==}
     engines: {node: '>=22'}
 
-  googleapis-common@9.0.4:
-    resolution: {integrity: sha512-fcI5bm1gN+9MNb+gvANRPFsxaJ07h/ZYvKCh6H3RoDJBUTwp5ySaCpCqnmX8gnGJUD/9bKmkacivRJT1g+xXyg==}
+  googleapis-common@9.4.2:
+    resolution: {integrity: sha512-IyNrnXE17Xw/Vye1sl+A3e54ecmxzXTY4rmhWEzggLMnzwMaaO7mmRT1fZHtJCBfecvFk/7Oan90Rn5Zr9K4pg==}
     engines: {node: '>=22'}
-
-  googleapis@180.0.0:
-    resolution: {integrity: sha512-vuIkT4W09kDZn+dQbvSh1p2VU4DMZ7B/zLlxxlQgZjb06U0C6rA+5HSbZSlhp3DiSOZYHCOsuXJ+DUWIOQMVhw==}
-    engines: {node: '>=22.0.0'}
 
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
@@ -11526,6 +11528,10 @@ packages:
 
   qs@6.15.3:
     resolution: {integrity: sha512-O9gl3zCl5h5blw1KGUzQKhA5oUXSl8rwUIM5o0S3nCXMliSvy5Dzx7/DJcI+SwgICv+IneSZwhBh1oSyEHA71A==}
+    engines: {node: '>=0.6'}
+
+  qs@6.17.2:
+    resolution: {integrity: sha512-bvpC1/FAyCs9N4zOou5SfKHfyzEnDadNuspMmBKFU7enxU6Mx2DMtDhXavBs2G3SC1SpyDhJkOk5InIIMMEksw==}
     engines: {node: '>=0.6'}
 
   querystringify@2.2.0:
@@ -14333,6 +14339,30 @@ snapshots:
       uuid: 8.3.2
     transitivePeerDependencies:
       - encoding
+      - supports-color
+
+  '@googleapis/calendar@20.2.0':
+    dependencies:
+      googleapis-common: 9.4.2
+    transitivePeerDependencies:
+      - supports-color
+
+  '@googleapis/drive@28.0.0':
+    dependencies:
+      googleapis-common: 9.4.2
+    transitivePeerDependencies:
+      - supports-color
+
+  '@googleapis/gmail@22.2.0':
+    dependencies:
+      googleapis-common: 9.4.2
+    transitivePeerDependencies:
+      - supports-color
+
+  '@googleapis/sheets@18.3.0':
+    dependencies:
+      googleapis-common: 9.4.2
+    transitivePeerDependencies:
       - supports-color
 
   '@graphql-typed-document-node/core@3.2.0(graphql@16.14.2)':
@@ -19279,14 +19309,6 @@ snapshots:
       - encoding
       - supports-color
 
-  gaxios@7.3.1:
-    dependencies:
-      extend: 3.0.2
-      https-proxy-agent: 7.0.6
-      node-fetch: 3.3.2
-    transitivePeerDependencies:
-      - supports-color
-
   gaxios@8.3.3:
     dependencies:
       extend: 3.0.2
@@ -19302,14 +19324,6 @@ snapshots:
       json-bigint: 1.0.0
     transitivePeerDependencies:
       - encoding
-      - supports-color
-
-  gcp-metadata@9.0.3:
-    dependencies:
-      gaxios: 7.3.1
-      google-logging-utils: 2.0.1
-      json-bigint: 1.0.0
-    transitivePeerDependencies:
       - supports-color
 
   gcp-metadata@9.2.3:
@@ -19400,17 +19414,6 @@ snapshots:
       define-properties: 1.2.1
       gopd: 1.2.0
 
-  google-auth-library@11.0.2:
-    dependencies:
-      base64-js: 1.5.1
-      ecdsa-sig-formatter: 1.0.11
-      gaxios: 7.3.1
-      gcp-metadata: 9.0.3
-      google-logging-utils: 2.0.1
-      jws: 4.0.1
-    transitivePeerDependencies:
-      - supports-color
-
   google-auth-library@11.3.4:
     dependencies:
       base64-js: 1.5.1
@@ -19436,25 +19439,16 @@ snapshots:
 
   google-logging-utils@0.0.2: {}
 
-  google-logging-utils@2.0.1: {}
-
   google-logging-utils@2.2.0: {}
 
-  googleapis-common@9.0.4:
+  googleapis-common@9.4.2:
     dependencies:
       extend: 3.0.2
-      gaxios: 7.3.1
-      google-auth-library: 11.0.2
-      google-logging-utils: 2.0.1
-      qs: 6.15.3
+      gaxios: 8.3.3
+      google-auth-library: 11.3.4
+      google-logging-utils: 2.2.0
+      qs: 6.17.2
       url-template: 2.0.8
-    transitivePeerDependencies:
-      - supports-color
-
-  googleapis@180.0.0:
-    dependencies:
-      google-auth-library: 11.0.2
-      googleapis-common: 9.0.4
     transitivePeerDependencies:
       - supports-color
 
@@ -21384,6 +21378,11 @@ snapshots:
   qs-esm@8.0.1: {}
 
   qs@6.15.3:
+    dependencies:
+      es-define-property: 1.0.1
+      side-channel: 1.1.1
+
+  qs@6.17.2:
     dependencies:
       es-define-property: 1.0.1
       side-channel: 1.1.1
