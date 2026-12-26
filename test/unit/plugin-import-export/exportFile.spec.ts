@@ -2,10 +2,10 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { importExportPlugin as enginePlugin } from '@payloadcms/plugin-import-export';
 import type { FrogBotConfig } from 'frogbot';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { importExportPlugin as enginePlugin } from '../../../packages/plugins/plugin-import-export/node_modules/@payloadcms/plugin-import-export/dist/index.js';
 import { importExportPlugin } from '../../../packages/plugins/plugin-import-export/src/index.js';
 
 type Doc = Record<string, unknown>;
@@ -42,7 +42,9 @@ function config() {
 function engine(setup: Setup) {
   const options = { collections: [target(setup)] };
 
-  return enginePlugin(options)(config());
+  return enginePlugin(options)(
+    config() as unknown as Parameters<ReturnType<typeof enginePlugin>>[0],
+  );
 }
 
 function frogbot(setup: Setup) {
@@ -81,7 +83,7 @@ function createRequest({ docs, failAtPage }: Setup, posts: object) {
 }
 
 async function save(build: typeof engine | typeof frogbot, setup: Setup) {
-  const { collections } = (await build(setup)) as {
+  const { collections } = (await build(setup)) as unknown as {
     collections: { hooks: { beforeOperation: Hook[] }; slug: string }[];
   };
 
