@@ -7,6 +7,7 @@ import { Button } from '../../components/button.js';
 import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
 import type { IconName } from '../../icons/registry.js';
 import { ToolCard, type ToolCardStatus, toolCardStatus } from '../tool-card.js';
+import { toolErrorLine } from '../tool-error.js';
 import type { ToolPartValue, ToolRenderer, ToolRendererProps } from '../tool-registry.js';
 import { useArtifact, useArtifacts, useArtifactStops } from './context.js';
 
@@ -245,7 +246,7 @@ export function ArtifactToolCard({ part }: ToolRendererProps) {
       : state.streaming && status === 'running'
         ? 'Agent editing'
         : status === 'error' && part.state === 'output-error'
-          ? part.errorText
+          ? toolErrorLine(part.errorText)
           : undefined;
 
   return (

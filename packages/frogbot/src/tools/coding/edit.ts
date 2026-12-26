@@ -143,6 +143,7 @@ export function edit(options: CodingToolOptions = {}): Tool<typeof editInput, Ed
 
   return {
     slug: 'edit',
+    component: '@frogbotai/ui/chat#EditToolRender',
     label: { en: 'Edit file' },
     summary: ({ calls }) => summaryOf('edited', calls),
     description: [

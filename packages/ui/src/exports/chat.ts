@@ -34,6 +34,7 @@ export type { ChatTitleProps } from '../chat/chat-title.js';
 export { ChatTitle } from '../chat/chat-title.js';
 export type { CodeBlockProps } from '../chat/code-block.js';
 export { CodeBlock } from '../chat/code-block.js';
+export { BashToolRender, EditToolRender } from '../chat/coding-tool-cards.js';
 export type { CompactionPartData } from '../chat/compaction-part.js';
 export { CompactionPart } from '../chat/compaction-part.js';
 export type { ComposerAddMenuProps } from '../chat/composer/add-menu.js';

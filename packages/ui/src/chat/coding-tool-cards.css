@@ -1,0 +1,54 @@
+@layer frogbot {
+  .fb-coding-card__terminal,
+  .fb-coding-card__diff {
+    max-height: 20rem;
+    margin: 0;
+    padding: 0.625rem 0.75rem;
+    overflow: auto;
+    border-radius: var(--fb-radius-md);
+    color: var(--color-text);
+    background-color: var(--color-bg-secondary);
+    font-family: var(--fb-font-mono);
+    font-size: var(--fb-text-xs);
+    line-height: var(--fb-text-xs--line-height);
+    white-space: pre;
+  }
+
+  .fb-coding-card__diff {
+    display: grid;
+    grid-template-columns: minmax(100%, max-content);
+  }
+
+  .fb-coding-card__prompt {
+    color: var(--color-text-secondary);
+    user-select: none;
+  }
+
+  .fb-coding-card__line {
+    display: block;
+  }
+
+  .fb-coding-card__line--removed {
+    background-color: var(--color-bg-danger-tertiary);
+  }
+
+  .fb-coding-card__line--added {
+    background-color: var(--color-bg-success-tertiary);
+  }
+
+  .fb-coding-card__line--more {
+    color: var(--color-text-secondary);
+  }
+
+  .fb-coding-card__note {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-sm);
+    line-height: 1.25rem;
+    overflow-wrap: anywhere;
+  }
+
+  .fb-coding-card__note--alert {
+    color: var(--color-text-danger);
+  }
+}

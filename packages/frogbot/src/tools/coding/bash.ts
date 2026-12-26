@@ -164,6 +164,7 @@ export function bash(
 
   return {
     slug: 'bash',
+    component: '@frogbotai/ui/chat#BashToolRender',
     label: { en: 'Run command' },
     summary: ({ calls }) => summarizeRuns(calls),
     description: [
