@@ -194,6 +194,7 @@ export const drivePlugin = definePlugin<DrivePluginOptions | undefined>({
         ],
         concurrency: {
           key: ({ input }) => adoptKey((input as { collection: string }).collection),
+          supersedes: true,
         },
         handler: async ({ input, req }) => {
           await runAdopt(runtime, req, input as { collection: string });
