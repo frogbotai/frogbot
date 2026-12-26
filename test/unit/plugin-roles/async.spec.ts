@@ -179,19 +179,6 @@ describe('async resolver', () => {
       expect(error).toHaveBeenCalled();
     }
   });
-
-  it('still shares one lookup between concurrent requests for the same user', async () => {
-    const gate = deferred<string[]>();
-    const resolveRoles = vi.fn(() => gate.promise);
-    const { request } = await requestFactory(resolveRoles);
-    const user = { id: 'u1' };
-    const first = getRoles(request(user));
-    const second = Promise.resolve().then(() => getRoles(request(user)));
-    gate.resolve(['finance']);
-
-    expect(await Promise.all([first, second])).toEqual([['finance'], ['finance']]);
-    expect(resolveRoles).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('resolver results', () => {

@@ -100,7 +100,8 @@ export function useChats(options: UseChatsOptions) {
   const [error, setError] = useState<Error>();
   const [loading, setLoading] = useState(!options.initialData);
   const request = useRef(0);
-  const hasResult = useRef(Boolean(options.initialData));
+  const hasInitialData = Boolean(options.initialData);
+  const hasResult = useRef(hasInitialData);
 
   const refresh = useCallback(() => {
     const current = ++request.current;
@@ -125,12 +126,12 @@ export function useChats(options: UseChatsOptions) {
   }, [options.adapter, options.agent, options.limit, options.page]);
 
   useEffect(() => {
-    if (!options.initialData) refresh();
+    if (!hasInitialData) refresh();
 
     return () => {
       request.current++;
     };
-  }, [options.initialData, refresh]);
+  }, [hasInitialData, refresh]);
 
   useEffect(() => {
     if (!options.revalidate) return;

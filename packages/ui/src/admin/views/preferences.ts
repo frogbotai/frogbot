@@ -20,6 +20,24 @@ export function getGroupsPreferenceKey(collectionSlug: string, viewSlug: string)
   return `${getViewPreferenceKey(collectionSlug, viewSlug)}:groups`;
 }
 
+const PREFERENCES_RESET_EVENT = 'frogbot:preferences:reset';
+
+/** Tells what is on screen that the preferences under these keys are deleted. */
+export function emitPreferencesReset(keys: string[]): void {
+  window.dispatchEvent(new CustomEvent(PREFERENCES_RESET_EVENT, { detail: keys }));
+}
+
+/** Calls `run` when the preference is deleted by a reset. Returns the unsubscribe. */
+export function onPreferenceReset(key: string, run: () => void): () => void {
+  const listen = (event: Event) => {
+    if ((event as CustomEvent<string[]>).detail.includes(key)) run();
+  };
+
+  window.addEventListener(PREFERENCES_RESET_EVENT, listen);
+
+  return () => window.removeEventListener(PREFERENCES_RESET_EVENT, listen);
+}
+
 /** The columns a view shows: the query's, else the view's `defaultFields`, else the title. */
 export function resolveViewColumnPreferences({
   defaultFields,

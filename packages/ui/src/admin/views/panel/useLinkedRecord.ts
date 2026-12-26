@@ -5,6 +5,7 @@ import { type RefObject, useEffect, useRef } from 'react';
 
 import { editURL, type readLinkedRecord } from './panelNavigation.js';
 import type { RecordPanelForm, RecordPanelState } from './types.js';
+import type { WriteRecordParam } from './useRecordParam.js';
 import { useSheetBack } from './useSheetBack.js';
 
 /**
@@ -28,6 +29,7 @@ export function useLinkedRecord({
   recordParam,
   show,
   stateRef,
+  writeRecordParam,
 }: {
   adminRoute: string;
   askToLeave: (action: () => void, id: string | undefined, collection: string) => void;
@@ -43,6 +45,7 @@ export function useLinkedRecord({
   recordParam: string | undefined;
   show: (next: RecordPanelState) => void;
   stateRef: RefObject<RecordPanelState>;
+  writeRecordParam: WriteRecordParam;
 }): void {
   const router = useRouter();
   const closeFromBack = useSheetBack({
@@ -53,6 +56,7 @@ export function useLinkedRecord({
     formRef,
     show,
     stateRef,
+    writeRecordParam,
   });
 
   const routerRef = useRef(router);

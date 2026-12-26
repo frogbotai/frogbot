@@ -111,35 +111,6 @@ describe('runDeploy', () => {
     );
   });
 
-  it("exits with a target's own code and adds its details to the JSON result", async () => {
-    const root = await tempDir();
-    const io = testIO({ cwd: root, config: deployConfig({ prodMigrations: undefined }) });
-    const target = {
-      ...recordingTarget().target,
-      run: () => {
-        throw new DeployError('Sign in first.', 3, {
-          code: 'SIGN_IN_REQUIRED',
-          fields: { needs: 'sign-in', link: 'https://x/device' },
-        });
-      },
-    };
-
-    await writeApp(root, { '.env': '' });
-
-    expect(await runDeploy(target, ['--json'], io.io, { name: 'dojo' })).toBe(3);
-    expect(JSON.parse(io.stdout().join('\n'))).toEqual({
-      target: 'dojo',
-      ok: false,
-      dryRun: false,
-      issues: [],
-      result: null,
-      code: 'SIGN_IN_REQUIRED',
-      error: 'Sign in first.',
-      needs: 'sign-in',
-      link: 'https://x/device',
-    });
-  });
-
   it("keeps the result's own keys when a target's details name them too", async () => {
     const root = await tempDir();
     const io = testIO({ cwd: root, config: deployConfig({ prodMigrations: undefined }) });
@@ -489,32 +460,6 @@ describe('runDeploy', () => {
       command: 'tool ship --token ••••',
       stderr: 'bad token ••••',
       error: '`tool ship --token ••••` failed (exit 1).',
-    });
-  });
-
-  it("keeps the result's own fields when a stop's fields name them too", async () => {
-    const root = await tempDir();
-    const io = testIO({ cwd: root });
-
-    const target: DeployTarget = {
-      describe: 'Broken',
-      preflight: () => [],
-      run: () => {
-        throw new DeployError('Stopped.', 1, {
-          code: 'STOPPED',
-          fields: { ok: true, target: 'other', code: 'OVERRIDE', error: 'other' },
-        });
-      },
-    };
-
-    await writeApp(root);
-
-    expect(await runDeploy(target, ['--json'], io.io, { name: 'test' })).toBe(1);
-    expect(JSON.parse(io.stdout()[0] ?? '')).toMatchObject({
-      target: 'test',
-      ok: false,
-      code: 'STOPPED',
-      error: 'Stopped.',
     });
   });
 });

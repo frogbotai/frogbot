@@ -2,8 +2,6 @@ import { createHmac } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { buildTriggerEndpoints } from '../../../packages/frogbot/src/triggers/endpoints.js';
 import { buildIngressRegistry } from '../../../packages/frogbot/src/triggers/registry.js';
 import { createAsana } from '../../../packages/pieces/piece-asana/src/index.js';

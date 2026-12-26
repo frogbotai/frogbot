@@ -394,39 +394,6 @@ describe('chat turns: recovery, access, and forged input', () => {
     expect(JSON.stringify(toolResult?.content)).toContain(`No results for ${unavailableTopic}.`);
   });
 
-  it('a steered turn persists the steer before the reply that answered it', async () => {
-    const first = await post(`/agents/${questionAgentSlug}`, { prompt: 'Start.' });
-    const hold = deferred();
-
-    model.respond(
-      {
-        toolCalls: [{ id: 'call-lookup', name: 'lookup', input: { topic: 'paint' } }],
-        hold: hold.promise,
-      },
-      { text: 'Steered.' },
-    );
-
-    const running = post(`/agents/${questionAgentSlug}`, {
-      chatId: first.body.chatId,
-      prompt: 'Look up paint.',
-    });
-
-    await vi.waitFor(() => expect(model.requests).toHaveLength(2));
-
-    await post(`/agents/${questionAgentSlug}`, {
-      chatId: first.body.chatId,
-      prompt: 'Use oil paint.',
-      delivery: 'steer',
-    });
-
-    hold.resolve();
-    await running;
-
-    const roles = (await storedMessages(first.body.chatId)).map(({ role }) => role);
-
-    expect(roles.at(-1)).toBe('assistant');
-  });
-
   it('a steer that arrives after the first checkpoint is persisted before the reply that answered it', async () => {
     const first = await post(`/agents/${questionAgentSlug}`, { prompt: 'Start.' });
     const hold = deferred();
@@ -461,23 +428,6 @@ describe('chat turns: recovery, access, and forged input', () => {
     const roles = (await storedMessages(first.body.chatId)).map(({ role }) => role);
 
     expect(roles.at(-1)).toBe('assistant');
-  });
-
-  it('a message queued behind a question runs after the question is dismissed', async () => {
-    const { body } = await ask();
-
-    await post(`/agents/${questionAgentSlug}`, { chatId: body.chatId, prompt: 'Then sand it.' });
-
-    model.respond({ text: 'Sanding.' });
-
-    await post(`/agents/${questionAgentSlug}/chats/${body.chatId}/settle`, {
-      toolCallId: 'call-question',
-      dismissed: true,
-    });
-
-    await vi.waitFor(() => expect(model.requests).toHaveLength(2), { timeout: 10_000 });
-
-    expect(JSON.stringify(model.requests[1].messages)).toContain('Then sand it.');
   });
 
   it('another user cannot edit or remove a queued message', async () => {

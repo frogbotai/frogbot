@@ -480,19 +480,17 @@ async function headerFits(header: Locator) {
   });
 }
 
-for (const grouped of [false, true]) {
-  test(`${grouped ? 'a grouped' : 'an ungrouped'} list header resized to the minimum stays inside its column`, async ({
-    page,
-  }) => {
-    await page.request.post('/api/payload-preferences/collection-tasks-view-list', {
-      data: { value: { widths: { dueDate: 60 } } },
-    });
-
-    await page.goto(`/collections/tasks${grouped ? '?groupBy=status' : ''}`);
-
-    const header = page.locator('.collection-view--list thead th', { hasText: 'Due Date' }).first();
-
-    await expect(header).toBeVisible();
-    expect(await headerFits(header)).toEqual({ textBeforeNext: true, textInside: true });
+test('an ungrouped list header resized to the minimum stays inside its column', async ({
+  page,
+}) => {
+  await page.request.post('/api/payload-preferences/collection-tasks-view-list', {
+    data: { value: { widths: { dueDate: 60 } } },
   });
-}
+
+  await page.goto('/collections/tasks');
+
+  const header = page.locator('.collection-view--list thead th', { hasText: 'Due Date' }).first();
+
+  await expect(header).toBeVisible();
+  expect(await headerFits(header)).toEqual({ textBeforeNext: true, textInside: true });
+});

@@ -1,9 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { createRecord, removeRecords } from './__helpers/records';
 import { prepareView } from './__helpers/viewShots';
 import { timezoneId } from './fixtures/crm/shared';
 
 test.use({ timezoneId });
+
+test.afterEach(({ page }) => removeRecords(page));
 
 type Doc = { id: number };
 
@@ -58,11 +61,10 @@ test('a mention lights the bell; opening it in the inbox marks it read and opens
   page,
 }) => {
   const id = await samId(page);
-  const deal = await page.request.post('/api/deals', {
-    data: { name: 'Notifications spec deal' },
+  const { id: dealId } = await createRecord<Doc>(page, 'deals', {
+    name: 'Notifications spec deal',
   });
 
-  const dealId = ((await deal.json()) as { doc: Doc }).doc.id;
   const comment = await page.request.post('/api/comments', {
     data: {
       collection: 'deals',

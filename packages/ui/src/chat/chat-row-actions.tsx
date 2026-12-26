@@ -91,7 +91,13 @@ export function ChatRowActions({ children, onDelete, onExport, onRename }: ChatR
           <MoreHorizontalIcon />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="bottom">
+      <DropdownMenuContent
+        align="start"
+        onCloseAutoFocus={(event) => {
+          if (document.activeElement !== document.body) event.preventDefault();
+        }}
+        side="bottom"
+      >
         <ChatRowMenuItems onDelete={onDelete} onExport={onExport} onRename={onRename} />
       </DropdownMenuContent>
     </DropdownMenu>,
