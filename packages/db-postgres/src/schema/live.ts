@@ -56,7 +56,10 @@ const columnNames = (keys: string, table: string) =>
 
 const strings = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
 
-/** Reads every table of `schemaName` that push compares, without writing. */
+/**
+ * Reads every table of `schemaName` that push compares, without writing. It leaves out the text search columns,
+ * which `requireDrizzleKit()` adds and drops itself.
+ */
 export async function readLiveSchema(query: Query, schemaName: string): Promise<LiveSchema> {
   const schema: LiveSchema = new Map();
 
@@ -139,6 +142,7 @@ export async function readLiveSchema(query: Query, schemaName: string): Promise<
      JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_type t ON t.oid = a.atttypid
      LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
      WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped
+       AND NOT (a.attgenerated = 's' AND a.attname LIKE 'frogbot\\_search\\_%')
      ORDER BY c.relname, a.attnum`,
     [schemaName],
   )) {

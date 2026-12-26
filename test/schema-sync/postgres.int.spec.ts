@@ -105,6 +105,45 @@ describe.skipIf(process.env.FROGBOT_DATABASE !== 'postgres')('syncSchema on Post
       ).rows,
     );
 
+  it('adds, replaces and drops stored search documents without calling them data loss', async () => {
+    const db = await seeded();
+
+    const columns = async () =>
+      (
+        await db.sql(
+          `SELECT attname AS name, attgenerated AS generated FROM pg_attribute
+           WHERE attrelid = 'deals'::regclass AND attname LIKE 'frogbot_search_%'`,
+        )
+      ).rows;
+
+    const searched = (search?: CollectionConfig['search'], ...fields: Field[]) => [
+      { ...deals(...fields), search },
+      notes,
+    ];
+
+    const content = { content: { lexical: { fields: ['title', 'company'] } } };
+    const added = searched(content, title, company);
+
+    expect(await sync(db.url, added)).toMatchObject({ ok: true });
+    expect(await columns()).toEqual([{ name: expect.any(String), generated: 's' }]);
+    expect(await sync(db.url, added)).toMatchObject({ ok: true, applied: [] });
+
+    const [previous] = await columns();
+    const withoutCompany = searched({ content: { lexical: { fields: ['title'] } } }, title);
+
+    expect(await sync(db.url, withoutCompany)).toMatchObject({ ok: true });
+    expect(await columns()).toHaveLength(1);
+    expect(await columns()).not.toContainEqual(previous);
+    expect(await sync(db.url, withoutCompany)).toMatchObject({ ok: true, applied: [] });
+
+    expect(await sync(db.url, searched(undefined, title))).toMatchObject({ ok: true });
+    expect(await columns()).toEqual([]);
+
+    const { rows } = await db.sql('SELECT count(company)::int AS n FROM deals');
+
+    expect(rows).toEqual([{ n: 10 }]);
+  });
+
   it('creates every table on a new database, writes no migration row, and a second sync applies nothing', async () => {
     const { url, sql } = await database();
     const first = await sync(url, [deals(title), notes]);

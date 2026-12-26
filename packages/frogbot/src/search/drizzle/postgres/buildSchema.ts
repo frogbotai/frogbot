@@ -7,8 +7,14 @@ import { assertPostgresAdapter } from '../../../database/guards.js';
 import type { BuildSearchSchema } from '../../../database/types.js';
 import type { SearchIndexDescriptor, SearchMetric } from '../../types.js';
 import { resolveSearchColumn, type SearchColumn } from '../resolveSearchColumn.js';
-import { buildTSVector } from './buildTSVector.js';
 import { createVectorExtension } from './createVectorExtension.js';
+import {
+  type DocumentColumn,
+  getDocumentColumnName,
+  getDocumentExpression,
+  setDocumentColumns,
+} from './documentColumns.js';
+import { installDocumentColumns } from './installDocumentColumns.js';
 
 export const maxHNSWDimensions = 2000;
 
@@ -18,9 +24,12 @@ const operatorClasses: Record<SearchMetric, PgIndexOpClass> = {
   euclidean: 'vector_l2_ops',
 };
 
-type SearchIndexPlan =
-  | { type: 'hnsw'; key: string; name: string; operatorClass: PgIndexOpClass; tableName: string }
-  | { type: 'gin'; keys: string[]; language: string | undefined; name: string; tableName: string };
+type VectorIndexPlan = {
+  key: string;
+  name: string;
+  operatorClass: PgIndexOpClass;
+  tableName: string;
+};
 
 function resolveColumn({
   adapter,
@@ -48,7 +57,8 @@ function resolveColumn({
 
 export const buildSchema: BuildSearchSchema = ({ collections, db }) => {
   const adapter = assertPostgresAdapter(db, 'Search');
-  const plans = new Map<string, SearchIndexPlan>();
+  const plans = new Map<string, VectorIndexPlan>();
+  const documents = new Map<string, DocumentColumn>();
 
   adapter.beforeSchemaInit.push(({ schema }) => {
     for (const { slug, search } of collections) {
@@ -82,7 +92,6 @@ export const buildSchema: BuildSearchSchema = ({ collections, db }) => {
 
             if (searchable && approximate && dimensions <= maxHNSWDimensions && !plans.has(id)) {
               plans.set(id, {
-                type: 'hnsw',
                 key,
                 name: buildIndexName({
                   adapter,
@@ -100,25 +109,35 @@ export const buildSchema: BuildSearchSchema = ({ collections, db }) => {
             );
 
             const [{ tableName }] = columns;
-            const keys = columns.map(({ key }) => key);
-            const id = `gin:${tableName}:${index.lexical.language ?? ''}:${keys.join(',')}`;
 
-            if (columns.every((column) => column.tableName === tableName) && !plans.has(id)) {
-              plans.set(id, {
-                type: 'gin',
-                keys,
-                language: index.lexical.language,
-                name: buildIndexName({
-                  adapter,
-                  name: `${tableName}_${toSnakeCase(index.name)}_search`,
-                }),
-                tableName,
-              });
-            }
+            if (!columns.every((column) => column.tableName === tableName)) continue;
+
+            const sources = columns.map(
+              ({ key }) => adapter.rawTables[tableName].columns[key].name,
+            );
+
+            const expression = getDocumentExpression({ language: index.lexical.language, sources });
+
+            const id = `${tableName}:${expression}`;
+
+            if (documents.has(id)) continue;
+
+            documents.set(id, {
+              column: getDocumentColumnName(expression),
+              expression,
+              index: buildIndexName({
+                adapter,
+                name: `${tableName}_${toSnakeCase(index.name)}_search`,
+              }),
+              sources,
+              table: tableName,
+            });
           }
         }
       }
     }
+
+    setDocumentColumns(adapter, [...documents.values()]);
 
     return schema;
   });
@@ -128,22 +147,15 @@ export const buildSchema: BuildSearchSchema = ({ collections, db }) => {
       extendTable({
         table: schema.tables[plan.tableName],
         extraConfig: (columns: Record<string, ExtraConfigColumn>) => ({
-          [plan.name]:
-            plan.type === 'hnsw'
-              ? pgIndex(plan.name).using('hnsw', columns[plan.key].op(plan.operatorClass))
-              : pgIndex(plan.name).using(
-                  'gin',
-                  buildTSVector({
-                    columns: plan.keys.map((key) => columns[key]),
-                    language: plan.language,
-                  }),
-                ),
+          [plan.name]: pgIndex(plan.name).using('hnsw', columns[plan.key].op(plan.operatorClass)),
         }),
       });
     }
 
     return schema;
   });
+
+  installDocumentColumns(adapter);
 
   const vectorIndex = collections
     .flatMap(({ slug, search }) =>
