@@ -108,6 +108,8 @@ export type {
   AgentAccess,
   AgentChatOptions,
   AgentConfig,
+  AgentEnvironment,
+  AgentEnvironmentValue,
   AgentGenerateOpts,
   AgentGenerateResult,
   AgentInstance,

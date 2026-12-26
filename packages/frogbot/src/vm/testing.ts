@@ -5,6 +5,7 @@ import type { TestVMSimulate } from './fake/index.js';
 import { VM_LABEL } from './run.js';
 import { check, expectCode, fail } from './testing-assert.js';
 import { checkFiles, checkWatch } from './testing-files.js';
+import { checkPlaceholder, checkRefusal } from './testing-network.js';
 import type { VMAdapter, VMBinding, VMDriver, VMExecExit, VMMachineSpec, VMRef } from './types.js';
 
 export type TestVMAdapterOptions = {
@@ -436,6 +437,8 @@ export async function testVMAdapter(
 
   if (options.frogbot) await adapter.init?.({ frogbot: options.frogbot });
 
+  await checkRefusal(adapter);
+
   const ref = await checkCreate(adapter, simulate);
 
   try {
@@ -454,6 +457,9 @@ export async function testVMAdapter(
         '`cwd` must be an absolute path',
       );
 
+      const seen = await run('placeholder', driver, ['printenv', 'KIT_TOKEN'], timeoutMs);
+
+      checkPlaceholder(adapter, seen.stdout.trim(), credentials.KIT_TOKEN);
       await checkExec(adapter, driver, ref, { ...options, timeoutMs });
       await checkFiles(driver);
 
