@@ -425,7 +425,7 @@ function headerOffsets(zip: Uint8Array, name: string): { local: number; central:
   throw new Error(`No zip entry named ${name}`);
 }
 
-function declareSize({
+export function declareSize({
   zip,
   name,
   bytes,
