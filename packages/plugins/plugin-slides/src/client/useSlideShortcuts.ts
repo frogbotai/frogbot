@@ -52,7 +52,7 @@ export type UseSlideShortcutsOptions = {
   onSelectPath: (path: ElementPath | null) => void;
 };
 
-/** Keyboard shortcuts matching Claude Desktop Slides (present, undo/redo, zoom, z-order, nudge, quick insert). */
+/** Keyboard shortcuts for the deck editor (present, undo/redo, zoom, z-order, nudge, quick insert). */
 export function useSlideShortcuts({
   rootRef,
   disabled,

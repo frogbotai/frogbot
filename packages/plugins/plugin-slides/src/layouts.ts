@@ -21,7 +21,7 @@ export type SlideLayoutDefinition = {
   createHtml: (id: string) => string;
 };
 
-/** Default Google Fonts faces matching Claude Slides (`SKILL.md:117`). */
+/** Default Google Fonts faces. */
 export const DEFAULT_DECK_FACES: Record<string, SlideFace> = {
   'space-grotesk': googleFont('Space Grotesk', '500;600;700'),
   inter: googleFont('Inter', '400;500;600;700'),
@@ -172,10 +172,7 @@ p { font-size: 32px; line-height: 1.45; margin: 0; }
 }
 `;
 
-/**
- * All 10 starter layouts matching Claude Desktop 19.39161.1 Slides (`editor.js:96:26914`,
- * `app.js:831:73985`).
- */
+/** The starter layouts for a new slide. */
 export const SLIDE_LAYOUTS: readonly SlideLayoutDefinition[] = [
   {
     id: 'title',

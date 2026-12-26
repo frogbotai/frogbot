@@ -5,8 +5,7 @@ import { SLIDE_LIMITS } from './limits.js';
 
 /**
  * Concise always-on instructions attached to `slidesArtifact.instructions`.
- * Distilled from Claude Desktop 19.39161.1 `SKILL.md` so agents build high-craft 16:9 / 4:3 decks
- * right out of the gate and know when to load the deeper `slides` skill references.
+ * They cover the basics of a good deck and say when to load the `slides` skill's references.
  */
 export const SLIDES_ARTIFACT_INSTRUCTIONS = `Interactive presentation decks (1920x1080 16:9 canvas, or 1440x1080 when \`size: "4:3"\`).
 
@@ -103,10 +102,7 @@ const REFERENCES: SkillResource[] = [
   },
 ];
 
-/**
- * Full on-demand authoring skill (`SkillConfig`) modeled directly on Claude Desktop 19.39161.1's
- * Slides `SKILL.md` and `reference/*.md`.
- */
+/** The full authoring skill, which agents load when they need it. */
 export const slidesSkill: SkillConfig = {
   slug: 'slides',
   description:
