@@ -209,7 +209,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
       const params = new URLSearchParams({
         depth: '0',
         limit: '0',
-        sort: 'createdAt',
+        sort: 'createdAt,id',
         'where[chat][equals]': String(chatId),
       });
 
