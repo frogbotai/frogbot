@@ -125,7 +125,6 @@ const renderBoard = () =>
   render(
     <BoardViewClient
       canCreate
-      canDelete
       canTrash={false}
       canToggleDone={false}
       canUpdate
