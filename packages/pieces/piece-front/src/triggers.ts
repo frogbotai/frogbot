@@ -24,7 +24,8 @@ async function eventPages(client: FrontClient, path: string) {
   let next: string | undefined = path;
 
   while (next) {
-    const response = await client.request('GET', next);
+    const { pathname, search } = new URL(next, 'https://api2.frontapp.com');
+    const response = await client.request('GET', `${pathname}${search}`);
 
     if (Array.isArray(response._results)) events.push(...response._results);
 

@@ -30,10 +30,10 @@ export const newRecord = definePollingTrigger({
 
     if (!previous) return { events: [], cursor: now };
 
-    const day = new Date(previous.from - dayInMs).toISOString();
+    const day = new Date(previous.from - dayInMs).toISOString().slice(0, 19).replace('T', ' ');
     const records = await client.listRecords({
       ...input,
-      filterByFormula: `IS_AFTER(CREATED_TIME(),${JSON.stringify(day)})`,
+      filterByFormula: `IS_AFTER(CREATED_TIME(),DATETIME_PARSE("${day}","YYYY-MM-DD HH:mm:ss"))`,
       signal,
     });
 

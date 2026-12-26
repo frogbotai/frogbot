@@ -38,11 +38,12 @@ function page(url: URL, param: string, size: number, matching: Row[]) {
 }
 
 function airtable(url: URL) {
-  const after = /^IS_AFTER\(CREATED_TIME\(\),"(.+)"\)$/.exec(
-    url.searchParams.get('filterByFormula') ?? '',
-  )?.[1];
+  const after =
+    /^IS_AFTER\(CREATED_TIME\(\),DATETIME_PARSE\("(.+)","YYYY-MM-DD HH:mm:ss"\)\)$/.exec(
+      url.searchParams.get('filterByFormula') ?? '',
+    )?.[1];
 
-  const matching = rows.filter((row) => !after || row.at > Date.parse(after));
+  const matching = rows.filter((row) => !after || row.at > Date.parse(`${after}Z`));
   const found = page(url, 'offset', 100, matching);
 
   return {
@@ -59,6 +60,8 @@ function front(url: URL) {
   const after = Number(url.searchParams.get('q[after]') ?? 0) * 1000;
   const matching = rows.filter((row) => row.at > after).sort((a, b) => b.at - a.at);
   const found = page(url, 'page_token', 15, matching);
+
+  if (found.next) found.next.hostname = 'acme.api.frontapp.com';
 
   return {
     _results: found.rows.map(({ id, at }) => ({ id, type: 'inbound', emitted_at: at / 1000 })),
@@ -128,6 +131,37 @@ const pollAirtable = (cursor: unknown) =>
     cursor: cursor as number,
   });
 
+type Polled = { cursor?: unknown; events: { id?: unknown; sid?: unknown }[] };
+
+const pollFront = async (cursor: unknown) =>
+  (await inboundMessageCreated.run({
+    ...run,
+    client: frontClient,
+    input: {},
+    cursor: cursor as number,
+  })) as Polled;
+
+const pollTwilio = async (
+  trigger: typeof callCompleted | typeof recordingCompleted,
+  cursor: unknown,
+) =>
+  (await trigger.run({
+    ...run,
+    client: twilioClient,
+    input: {},
+    cursor: cursor as { date: number; sid: string },
+  })) as Polled;
+
+function createRandom(seed: number) {
+  let state = seed;
+
+  return (below: number) => {
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+
+    return Math.floor((state / 2 ** 32) * below);
+  };
+}
+
 describe('a poll asks the provider for recent records only', () => {
   it('reads one page of Airtable records', async () => {
     rows.push({ id: 'before', at: now - 5 * minute }, { id: 'after', at: now - 4 * minute });
@@ -176,6 +210,67 @@ describe('a poll asks the provider for recent records only', () => {
     expect(ids(events)).toEqual(['after']);
     expect(requests).toHaveLength(1);
   });
+
+  it('follows the page links of Front, which name the company host, on the API host', async () => {
+    rows.push(...Array.from({ length: 40 }, (_, index) => ({ id: `new${index}`, at: now - 1 })));
+
+    const { events } = await pollFront(now - 5 * minute);
+
+    expect(events).toHaveLength(40);
+    expect(requests.map(({ hostname }) => hostname)).toEqual(Array(3).fill('api2.frontapp.com'));
+  });
+
+  it.each(Array.from({ length: 30 }, (_, seed) => seed + 1))(
+    'emits every record once over random polls, gaps, bursts and clock skew (seed %i)',
+    async (seed) => {
+      const random = createRandom(seed);
+      const skew = [-hour, -3 * minute, 0, 3 * minute][random(4)];
+
+      const polls: [string, number, (cursor: unknown) => Promise<Polled>][] = [
+        ['airtable', skew, pollAirtable],
+        ['front', 0, pollFront],
+        ['calls', skew, (cursor) => pollTwilio(callCompleted, cursor)],
+        ['recordings', skew, (cursor) => pollTwilio(recordingCompleted, cursor)],
+      ];
+
+      for (const [name, clockAhead, poll] of polls) {
+        let clock = now;
+        let cursor: unknown;
+        const added: string[] = [];
+        const emitted: string[] = [];
+
+        rows = [...history];
+
+        for (let step = 0; step < 8; step++) {
+          vi.mocked(Date.now).mockReturnValue(clock + clockAhead);
+
+          const result = await poll(cursor);
+
+          cursor = JSON.parse(JSON.stringify(result.cursor));
+          emitted.push(...result.events.map(({ id, sid }) => String(id ?? sid)));
+
+          const gap = [5 * minute, 5 * minute, 26 * hour, 240 * hour][random(4)];
+
+          for (let count = [0, 1, 4, 130][random(4)]; count > 0; count--) {
+            const id = `${name}-${step}-${String(count).padStart(3, '0')}`;
+
+            rows.push({ id, at: clock + 4 * minute + count * 400 });
+            added.push(id);
+          }
+
+          clock += gap;
+        }
+
+        vi.mocked(Date.now).mockReturnValue(clock + clockAhead);
+
+        const last = await poll(cursor);
+
+        emitted.push(...last.events.map(({ id, sid }) => String(id ?? sid)));
+
+        expect(emitted.sort(), name).toEqual(added.sort());
+      }
+    },
+  );
 
   it.each([
     ['calls', callCompleted],
