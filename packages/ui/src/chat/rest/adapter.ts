@@ -234,15 +234,13 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
     trashChat: async (chatId) => {
       await chatRequest(sdk, await chatPath(chatId), {
         method: 'PATCH',
-        body: JSON.stringify({ deletedAt: new Date().toISOString() }),
-        headers: JSON_HEADERS,
+        json: { deletedAt: new Date().toISOString() },
       });
     },
     restoreChat: async (chatId) => {
       await chatRequest(sdk, `${await chatPath(chatId)}?trash=true`, {
         method: 'PATCH',
-        body: JSON.stringify({ deletedAt: null }),
-        headers: JSON_HEADERS,
+        json: { deletedAt: null },
       });
     },
     deleteChat: async (chatId) => {
