@@ -12,6 +12,8 @@ type FolderRow = { id: number; owner?: number; everyone?: 'view' | 'edit'; paren
 
 type FindArgs = { where: Record<string, unknown>; req: FrogBotRequest };
 
+type AfterRead = (req: FrogBotRequest) => Promise<unknown>;
+
 const RULES = 18;
 
 const runtime = {
@@ -20,7 +22,7 @@ const runtime = {
   usersSlug: 'users',
 } as DriveRuntime;
 
-function drive(rows: FolderRow[]) {
+function drive(rows: FolderRow[], afterRead?: AfterRead) {
   const find = vi.fn(async ({ where, req }: FindArgs) => {
     req.context = { ...req.context };
 
@@ -36,6 +38,7 @@ function drive(rows: FolderRow[]) {
       .map((row) => ({ ...row }));
 
     await Promise.resolve();
+    await afterRead?.(req);
 
     return { docs };
   });
@@ -52,6 +55,18 @@ function drive(rows: FolderRow[]) {
 
 const ask = (req: FrogBotRequest, times = RULES) =>
   Promise.all(Array.from({ length: times }, () => visibleFolders(runtime, req)));
+
+async function unlessChecking<T>(req: FrogBotRequest, check: () => Promise<T>) {
+  if (req.context.checking) return undefined;
+
+  req.context.checking = true;
+
+  try {
+    return await check();
+  } finally {
+    delete req.context.checking;
+  }
+}
 
 describe('visibleFolders', () => {
   const rows = (): FolderRow[] => [
@@ -101,6 +116,39 @@ describe('visibleFolders', () => {
 
     expect(first.read).toContain(6);
     expect(second).toBe(first);
+  });
+
+  it.each(['request', 'copy'] as const)(
+    'walks again on the request and on a copy of its context after a folder changes on the %s',
+    async (changed) => {
+      const folders = rows();
+      const { request } = drive(folders);
+      const req = request(1);
+      const running = visibleFolders(runtime, req);
+      const copy = request(1, { ...req.context });
+
+      folders.push({ id: 5, owner: 1 });
+      forgetVisible(changed === 'request' ? req : copy);
+
+      await running;
+
+      expect((await visibleFolders(runtime, req)).read).toContain(5);
+      expect((await visibleFolders(runtime, copy)).read).toContain(5);
+    },
+  );
+
+  it('answers a folder hook that asks for the folders while the walk is running', async () => {
+    const nested: unknown[] = [];
+
+    const { request } = drive(rows(), (req) =>
+      unlessChecking(req, async () => nested.push(await visibleFolders(runtime, req))),
+    );
+
+    const answers = await ask(request(1));
+
+    expect(new Set(answers).size).toBe(1);
+    expect(answers[0]).toEqual({ read: [1, 4, 2], edit: [1, 2] });
+    expect(nested).toContainEqual(answers[0]);
   });
 
   it('tries again after a failed walk, also on a copy of the context', async () => {
@@ -159,6 +207,19 @@ describe('hasAccessToAll', () => {
 
     expect(answers).toEqual(Array.from({ length: RULES }, () => true));
     expect(userHasAccessToAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers an app check that itself reads Drive with access checks on', async () => {
+    const app: DriveRuntime = {
+      ...runtime,
+      userHasAccessToAll: async ({ req }) => {
+        await Promise.resolve();
+
+        return (await unlessChecking(req, () => hasAccessToAll(app, req))) === false;
+      },
+    };
+
+    expect(await hasAccessToAll(app, drive([]).request(1))).toBe(true);
   });
 
   it('asks again after a failure, for another person, and never for a signed-out request', async () => {

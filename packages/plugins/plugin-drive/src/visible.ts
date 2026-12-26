@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import type { DocID, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
@@ -11,7 +13,9 @@ const ALL_CONTEXT_KEY = 'driveAccessToAll';
 /** The folders a person can see, and those of them they can edit, trash included. */
 export type DriveVisible = { read: DocID[]; edit: DocID[] };
 
-type Cached<T> = { who: string; value: Promise<T>; failed?: true };
+type Cached<T> = { who: string; value: Promise<T>; settled?: true; stale?: true };
+
+const insideLoad = new AsyncLocalStorage<true>();
 
 function who(req: FrogBotRequest): string | undefined {
   const user = req.user as { id?: DocID; collection?: string } | null | undefined;
@@ -27,13 +31,20 @@ function once<T>(
 ): Promise<T> {
   const known = req.context[key] as Cached<T> | undefined;
 
-  if (known?.who === person && !known.failed) return known.value;
+  if (known?.who === person && !known.stale) {
+    return known.settled || !insideLoad.getStore() ? known.value : load();
+  }
 
-  const entry: Cached<T> = { who: person, value: load() };
+  const entry: Cached<T> = { who: person, value: insideLoad.run(true, load) };
 
-  entry.value.catch(() => {
-    entry.failed = true;
-  });
+  entry.value.then(
+    () => {
+      entry.settled = true;
+    },
+    () => {
+      entry.stale = true;
+    },
+  );
 
   req.context[key] = entry;
 
@@ -57,7 +68,9 @@ export async function hasAccessToAll(runtime: DriveRuntime, req: FrogBotRequest)
 
 /** Forget the folders worked out for this request, after it created a folder or changed one's sharing. */
 export function forgetVisible(req: FrogBotRequest): void {
-  delete req.context[VISIBLE_CONTEXT_KEY];
+  const known = req.context[VISIBLE_CONTEXT_KEY] as Cached<DriveVisible> | undefined;
+
+  if (known) known.stale = true;
 }
 
 function sharedDirectly(runtime: DriveRuntime, me: DocID | undefined): Where {
