@@ -110,7 +110,7 @@ describe('a failed tool call', () => {
     ['load_skill', SkillToolRender, { skill: 'deploys' }],
     ['web_search', WebSearchToolRender, { query: 'frogs' }],
   ] as const)('shows one line in the %s card', (name, Render, input) => {
-    render(<Render part={failed(name, input, textOf(missing))} defaultOpen />);
+    render(<Render part={failed(name, input, textOf(missing))} />);
     fireEvent.click(document.querySelector('.fb-tool-card__header') as Element);
 
     expect(screen.getByText("Nothing is at '/workspace/a.ts'.")).toBeTruthy();
