@@ -49,8 +49,8 @@ for (const at of unslid) {
 }
 
 for (const at of wide) {
-  console.error(`[check-ui-architecture] ${at} :has() styles an element with no class, id or attribute.
-  Every element added to the page would then restyle the page. Name the element by a class, select
+  console.error(`[check-ui-architecture] ${at} :has() styles an element named only by *, :not() or a pseudo-class.
+  Every element added to the page would then restyle the page. Name the element by a class or tag, select
   it as a sibling (~), or set a custom property on the :has() element and read it with var().`);
 }
 

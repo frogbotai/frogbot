@@ -1,10 +1,10 @@
 const nested = /:([\w-]+)\(([^()]*)\)/;
 
 /**
- * Lines of the CSS rules that put `:has()` before the element they style and name that element by a
- * bare tag, `*` or `:not()` alone, such as `.row:has(.open) > :not(.cell)`. The browser pools what
- * every such rule can restyle, so one of them makes each element added under any `:has()` match
- * restyle everything there. Reads nested rules too.
+ * Lines of the CSS rules that put `:has()` before the element they style and name that element only
+ * by `*`, `:not()` or another pseudo-class, such as `.row:has(.open) > :not(.cell)`. The browser
+ * pools what every such rule can restyle, so one of them makes each element added under any `:has()`
+ * match restyle everything there. Reads nested rules too.
  */
 export function wideHasRules(source) {
   const css = source.replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, (text) =>
@@ -39,9 +39,11 @@ function readSelectors(text, parent) {
   let wide = false;
 
   while (nested.test(flat)) {
-    flat = flat.replace(nested, (_, name, inner) => {
+    flat = flat.replace(nested, (_, pseudo, inner) => {
+      const name = pseudo.toLowerCase();
+
       if (name !== 'is' && name !== 'where') {
-        return name === 'has' || inner.includes(':has') ? ':has' : '';
+        return name === 'has' || inner.includes(':has') ? ':has' : `:${name}`;
       }
 
       const branches = inner.split(',');
@@ -65,7 +67,7 @@ function readSelectors(text, parent) {
 
 const compounds = (selector) => selector.trim().split(/[\s>+~]+/);
 
-const isNamed = (selector) => /[.#[]/.test(compounds(selector).at(-1));
+const isNamed = (selector) => /^[a-z]|[.#[]/i.test(compounds(selector).at(-1));
 
 const isWide = (selector) =>
   !isNamed(selector) &&
@@ -74,4 +76,4 @@ const isWide = (selector) =>
     .some((compound) => compound.includes(':has'));
 
 const asCompound = (selectors) =>
-  `${selectors.some((selector) => selector.includes(':has')) ? ':has' : ''}${selectors.every(isNamed) ? '[]' : ''}`;
+  `${selectors.some((selector) => selector.includes(':has')) ? ':has' : ''}${selectors.every(isNamed) ? '[]' : ':is'}`;

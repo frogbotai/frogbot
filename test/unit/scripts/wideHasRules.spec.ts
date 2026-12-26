@@ -6,15 +6,21 @@ describe('wideHasRules', () => {
   it.each([
     'td:has(> .done) > :not(.done, .pencil) {}',
     '.row:has(.open) > * {}',
-    '.row:has(.open) td {}',
-    '.row:not(:has(.open)) .cell a::after {}',
-    '.row:has(.open) > :is(.cell, a) {}',
+    '.row:HAS(.open) > * {}',
+    '.row:has(.open) :not(.cell) {}',
+    '.row:has(.open) :nth-child(2) {}',
+    '.row:has(.open) :is(td, *) {}',
+    '.row:has(.open) :is(*) {}',
+    '.row:not(:has(.open)) .cell *::after {}',
+    '.row:has(.open) > :is(.cell, :not(a)) {}',
     '.row:has(.open) ~ :nth-child(1 of .cell) {}',
-    '.row:is(.a, :has(> .open)) + span:hover {}',
-    ':where(.row:has(.open) td) {}',
-    '.row:has(.open) .cell, .row:has(.open) td {}',
-    '.row:has(.open) { &:hover { > td {} } }',
-    '.row { &:has(.open) td {} }',
+    '.row:is(.a, :has(> .open)) + :not(span) {}',
+    ':where(.row:has(.open) *) {}',
+    '.row:has(.open) .cell, .row:has(.open) * {}',
+    '.row:has(.open) { &:hover { > * {} } }',
+    '.row:has(.open) { :not(.cell) {} }',
+    '.row:has(.open) { & :is(*) {} }',
+    '.row { &:has(.open) * {} }',
   ])('reports %s', (css) => {
     expect(wideHasRules(css)).toEqual([1]);
   });
@@ -26,12 +32,17 @@ describe('wideHasRules', () => {
     'td > .done ~ :not(.done) {}',
     '.row:has(.open) > .cell {}',
     '.row:has(.open) #name {}',
+    '.row:has(.open) td {}',
+    '.row:has(.open) > td:not(.cell)::after {}',
+    '.row:has(.open) :is(td, .cell) {}',
+    '.row:has(.open) :where(td) {}',
+    '.row:has(.open) { & :is(td) {} }',
     '.row:has(.open) > td[data-title]::before {}',
     '.row:has(.open) > :is(.cell, [data-title]):not(.x) {}',
     '.row:has(.open) { .cell { color: red; } }',
     '.row:has(.open) { &:hover { color: red; } }',
     '.row td { .open:has(.x) {} }',
-    '/* .row:has(.open) td {} */ .a::after { content: "}.row:has(.b) td {"; }',
+    '/* .row:has(.open) * {} */ .a::after { content: "}.row:has(.b) * {"; }',
   ])('accepts %s', (css) => {
     expect(wideHasRules(css)).toEqual([]);
   });
@@ -44,12 +55,12 @@ describe('wideHasRules', () => {
       '',
       '    /* The open row. */',
       '    .row:has(.open)',
-      '      > td {',
+      '      > * {',
       '      color: red;',
       '    }',
       '  }',
       '',
-      '  .row:has(.open) > span {}',
+      '  .row:has(.open) > :not(span) {}',
       '}',
     ];
 

@@ -30,7 +30,7 @@ Read the [root contribution guide](../../CONTRIBUTING.md) first for shared codin
 - Do not add Tailwind, variant utilities, styling dependencies, component dark-mode selectors, or media-query theme overrides.
 - Preserve external `className` values with plain string concatenation.
 - Wrap every rule in a new CSS file in `@layer frogbot { … }`.
-- When `:has()` sits on an ancestor or sibling, name the styled element by a class, id or attribute (`.row:has(.open) > .cell`, never `> :not(.x)` or `> td`): one nameless target makes every element added to the page restyle the page. `pnpm check ui-architecture` rejects it.
+- When `:has()` sits on an ancestor or sibling, name the styled element by a class, id, attribute or tag (`.row:has(.open) > .cell`), never only by `*`, `:not()` or a pseudo-class (`> :not(.x)`): one such target makes every element added to the page restyle the page. `pnpm check ui-architecture` rejects it.
 - Define tokens only in `src/theme.css`. Colors use the [color tokens](../../CONTRIBUTING.md#domain-rules); dark mode comes from them, never from `light-dark()` or `[data-theme]` selectors in component CSS.
 - Don't add top-level `@layer` order statements outside `src/layers.css`.
 
