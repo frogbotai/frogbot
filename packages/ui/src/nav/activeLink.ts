@@ -6,8 +6,11 @@ type SidebarLink = { exact: boolean; path: string };
 
 const links = new Map<string, SidebarLink>();
 const listeners = new Set<() => void>();
+let answer: { id: string | null; path: string } | undefined;
 
 const notify = () => {
+  answer = undefined;
+
   for (const listener of listeners) listener();
 };
 
@@ -36,6 +39,8 @@ export function containsPage(currentPath: string, path: string, exact = false): 
 }
 
 function activeLinkId(currentPath: string): string | null {
+  if (answer?.path === currentPath) return answer.id;
+
   let best: { id: string; length: number } | undefined;
 
   for (const [id, link] of links) {
@@ -46,7 +51,9 @@ function activeLinkId(currentPath: string): string | null {
     if (!best || length > best.length) best = { id, length };
   }
 
-  return best?.id ?? null;
+  answer = { id: best?.id ?? null, path: currentPath };
+
+  return answer.id;
 }
 
 export type ActiveLinkOptions = {
