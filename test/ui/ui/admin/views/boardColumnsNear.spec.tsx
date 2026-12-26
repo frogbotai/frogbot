@@ -85,6 +85,13 @@ const answer = (column: string, response?: Response) =>
     await Promise.resolve();
   });
 
+const tell = (change: { id: string; operation: string }) =>
+  FakeEventSource.last?.listeners.get('changes')?.({
+    data: JSON.stringify([
+      { collection: 'tasks', updatedAt: '2026-12-14T09:00:00.000Z', ...change },
+    ]),
+  } as MessageEvent<string>);
+
 beforeEach(() => {
   server = columns.flatMap(({ value }) => [
     { id: `${value}-a`, person: value, title: `${value} a` },
@@ -138,6 +145,45 @@ afterEach(() => {
 });
 
 describe('board columns load as they come near', () => {
+  it('drops a card deleted elsewhere while its column was still loading', async () => {
+    const onLiveChange = vi.fn();
+    const { result } = renderBoard(onLiveChange);
+
+    await waitFor(() => expect(result.current.rows).toHaveLength(SCREEN * 2));
+
+    held = true;
+    requests = [];
+    near = [person(7)];
+    act(() => result.current.openColumns());
+
+    server = server.filter(({ id }) => id !== 'p7-a');
+    act(() => tell({ id: 'p7-a', operation: 'delete' }));
+    await waitFor(() => expect(onLiveChange).toHaveBeenCalled());
+
+    held = false;
+    await answer('p7');
+
+    await waitFor(() =>
+      expect(result.current.rows.filter((row) => row.person === 'p7')).toEqual([
+        { id: 'p7-b', person: 'p7', title: 'p7 b' },
+      ]),
+    );
+  });
+
+  it('counts again when a card in a column that has not loaded leaves the filter', async () => {
+    const onLiveChange = vi.fn();
+    const { result } = renderBoard(onLiveChange);
+
+    await waitFor(() => expect(result.current.rows).toHaveLength(SCREEN * 2));
+
+    server = server.filter(({ id }) => id !== 'p150-a');
+    act(() => tell({ id: 'p150-a', operation: 'update' }));
+
+    await waitFor(() => expect(onLiveChange).toHaveBeenCalledTimes(1));
+
+    expect(columnsAsked()).not.toContain('p150');
+  });
+
   it('asks only for the columns near the screen, then for new ones once', async () => {
     const { result } = renderBoard();
 

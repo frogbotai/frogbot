@@ -1,6 +1,7 @@
 import type { OrderableEndpointBody } from 'payload';
 
 import type { SortRow } from '../controls/sort.js';
+import { isNewer } from '../records/state.js';
 
 /**
  * What a sorted board says while a card is dragged: "Sorted by Due date ↑", or "Sorted by 2
@@ -89,6 +90,45 @@ export function getBoardColumnState(
     collapsed: Array.isArray(value?.collapsed) ? keys(value.collapsed) : defaultCollapsed,
     hidden: keys(value?.hidden),
   };
+}
+
+/** `docs` with each one the board holds a newer save of replaced by the card it holds. */
+export function keepNewer<T extends { id: number | string; updatedAt?: unknown }>(
+  docs: T[],
+  rows: T[],
+): T[] {
+  const held = new Map(rows.map((row) => [row.id, row]));
+
+  return docs.map((doc) => {
+    const row = held.get(doc.id);
+
+    return row && isNewer(row.updatedAt, doc.updatedAt) ? row : doc;
+  });
+}
+
+/**
+ * The columns `pages` take a card from, because it arrives in another column's page. Nothing was
+ * fetched to take its place, so such a column is one card short.
+ */
+export function findShortColumns<T extends { id: number | string; updatedAt?: unknown }>({
+  groupKey,
+  pages,
+  rows,
+}: {
+  groupKey: (row: T) => string;
+  pages: { docs: T[]; key: string }[];
+  rows: T[];
+}): string[] {
+  const held = new Map(rows.map((row) => [row.id, row]));
+
+  return pages.flatMap(({ docs, key }) =>
+    docs.flatMap((doc) => {
+      const row = held.get(doc.id);
+      const taken = row && groupKey(row) !== key && !isNewer(row.updatedAt, doc.updatedAt);
+
+      return taken ? [groupKey(row)] : [];
+    }),
+  );
 }
 
 /**

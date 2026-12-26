@@ -9,7 +9,7 @@ import { getPath, setPath } from '../cells.js';
 import { buildGroupWhere, getGroupValueKey } from '../groups/keys.js';
 import type { ResolvedGroup } from '../groups/resolve.js';
 import { findRecords } from '../records/findRecords.js';
-import { useLiveRecords } from '../records/useLiveRecords.js';
+import { type LiveRecordsBatch, useLiveRecords } from '../records/useLiveRecords.js';
 import {
   isRetryable,
   useViewRecords,
@@ -27,7 +27,7 @@ import {
   toPaging,
   untilFirstCards,
 } from './columnPages.js';
-import { mergeColumnPages } from './data.js';
+import { findShortColumns, keepNewer, mergeColumnPages } from './data.js';
 
 /** What the board has loaded: its cards, each loaded column's paging, and the query used. */
 export type BoardRecords = {
@@ -93,7 +93,8 @@ export type BoardRecordsResult = ViewRecords<BoardRecords> & {
  * The board's records through `useViewRecords`: a load fetches the first page of the columns near
  * the screen, so the board has one loading, refreshing and error state, while a column whose own
  * request failed keeps its error to itself. The first load shows each column as it answers; a new
- * query swaps them in one step. Other columns load through `openColumns` as they come near, later
+ * query swaps them in one step. A column whose request was on its way when a change was heard loads
+ * once more. Other columns load through `openColumns` as they come near, later
  * pages through `fetchColumn`, and changed columns through `refetchColumns`.
  */
 export function useBoardRecords({
@@ -117,10 +118,11 @@ export function useBoardRecords({
   const loads = useRef(0);
   const [opened, setOpened] = useState<ReadonlySet<string>>();
   const opening = useRef<{
+    outdated: Set<string>;
     refetching: Map<string, number>;
     requests: Map<string, Promise<ColumnResult>>;
     signal?: AbortSignal;
-  }>({ refetching: new Map(), requests: new Map() });
+  }>({ outdated: new Set(), refetching: new Map(), requests: new Map() });
 
   const lastNear = useRef<string[]>([]);
   const latest = useRef<BoardRecords | undefined>(undefined);
@@ -182,7 +184,13 @@ export function useBoardRecords({
 
     onLoad?.(where);
 
-    opening.current = { refetching: new Map(), requests: new Map(), signal };
+    opening.current = {
+      outdated: new Set(),
+      refetching: new Map(),
+      requests: new Map(),
+      signal,
+    };
+
     lastNear.current = nearKeys();
 
     const requests = open(where, lastNear.current);
@@ -281,10 +289,13 @@ export function useBoardRecords({
     }
 
     const unique = [...new Set(keys)];
-    const { refetching } = opening.current;
+    const { outdated, refetching } = opening.current;
     const token = ++refetches.current;
 
-    unique.forEach((key) => refetching.set(key, token));
+    unique.forEach((key) => {
+      refetching.set(key, token);
+      outdated.delete(key);
+    });
 
     const loaded = (key: string) =>
       current.columns[key]?.error ? 1 : (current.columns[key]?.page ?? 1);
@@ -346,13 +357,30 @@ export function useBoardRecords({
         rows: mergeColumnPages({
           groupKey,
           movedId,
-          pages: pages.map(({ docs, key }) => ({ docs: [...docs, ...kept(key, docs)], key })),
+          pages: pages.map(({ docs, key }) => ({
+            docs: [
+              ...keepNewer(docs, current.rows).filter(
+                (row) => docs.includes(row) || groupKey(row) === key,
+              ),
+              ...kept(key, docs),
+            ],
+            key,
+          })),
           rows: current.rows,
         }),
       };
     });
 
-    if (grown.length) await refetchColumns(grown, movedId);
+    const short = findShortColumns({ groupKey, pages, rows: now?.rows ?? [] }).filter(
+      (key) => now?.columns[key]?.hasMore && !unique.includes(key),
+    );
+
+    const again = results
+      .map(({ key }) => key)
+      .filter((key) => grown.includes(key) || outdated.has(key))
+      .concat(short);
+
+    if (again.length) await refetchColumns(again, movedId);
   };
 
   const openColumns = () => {
@@ -400,7 +428,12 @@ export function useBoardRecords({
   };
 
   const isOpen = (key: string) =>
-    Boolean(latest.current?.columns[key]) || opening.current.requests.has(key);
+    Boolean(latest.current?.columns[key]) ||
+    opening.current.refetching.has(key) ||
+    opening.current.requests.has(key);
+
+  const isFirstLoad = (key: string) =>
+    !latest.current?.columns[key] && opening.current.refetching.has(key);
 
   const missed = useRef(false);
   const stale = () => {
@@ -411,33 +444,41 @@ export function useBoardRecords({
     return true;
   };
 
+  const applyChanges = ({ docs, missing, removed }: LiveRecordsBatch<BoardRow>) => {
+    if (stale()) return;
+
+    const shown = new Map((latest.current?.rows ?? []).map((row) => [String(row.id), row]));
+    const touched = [
+      ...docs.map(groupKey),
+      ...[...docs.map(({ id }) => String(id)), ...missing, ...removed].flatMap((id) => {
+        const row = shown.get(id);
+
+        return row ? [groupKey(row)] : [];
+      }),
+    ].filter((key) => keys.includes(key) && isOpen(key) && !isFirstLoad(key));
+
+    for (const key of opening.current.refetching.keys()) opening.current.outdated.add(key);
+
+    if (removed.length) {
+      setData((current) => ({
+        ...current,
+        rows: current.rows.filter((row) => !removed.includes(String(row.id))),
+      }));
+    }
+
+    void (touched.length ? refetchColumns(touched) : Promise.resolve()).finally(() =>
+      onLiveChange?.(),
+    );
+  };
+
   useLiveRecords<BoardRow>({
-    apply: ({ docs, missing, removed }) => {
-      if (stale()) return;
-
-      const shown = new Map((latest.current?.rows ?? []).map((row) => [String(row.id), row]));
-      const touched = [
-        ...docs.map(groupKey),
-        ...[...docs.map(({ id }) => String(id)), ...missing, ...removed].flatMap((id) => {
-          const row = shown.get(id);
-
-          return row ? [groupKey(row)] : [];
-        }),
-      ].filter((key) => keys.includes(key) && isOpen(key));
-
-      if (removed.length) {
-        setData((current) => ({
-          ...current,
-          rows: current.rows.filter((row) => !removed.includes(String(row.id))),
-        }));
-      }
-
-      void (touched.length ? refetchColumns(touched) : Promise.resolve()).finally(() =>
-        onLiveChange?.(),
-      );
-    },
+    apply: applyChanges,
     collectionSlug,
     fetch: async (ids, signal) => {
+      const shown = new Set(latest.current?.rows.map(({ id }) => String(id)));
+      const hasAll = keys.every((key) => latest.current?.columns[key]?.hasMore === false);
+      const isUnseen = !hasAll && !ids.some((id) => shown.has(id));
+
       const result = await findRecords<{ docs: BoardRow[] }>({
         api,
         collectionSlug,
@@ -450,6 +491,8 @@ export function useBoardRecords({
         },
         signal,
       });
+
+      if (isUnseen && !result.docs.length) applyChanges({ docs: [], missing: ids, removed: [] });
 
       return result.docs;
     },
