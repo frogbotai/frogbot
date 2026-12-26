@@ -296,6 +296,42 @@ describe('toAISDKTools key order', () => {
     expect(JSON.stringify(first)).toBe(JSON.stringify(reloaded));
     expect(JSON.stringify(first)).toContain('title');
   });
+
+  class Row {
+    title = 'A';
+    id = 1;
+  }
+
+  class Doc extends Row {
+    label() {
+      return `${this.title} #${this.id}`;
+    }
+  }
+
+  it.each([
+    ['modelOutput', Row, { modelOutput: (output: unknown) => ({ text: JSON.stringify(output) }) }],
+    ['maxOutput: false', Doc, { maxOutput: false as const }],
+  ])('shows a class instance as the same bytes after a reload: %s', async (_, Item, options) => {
+    const [first, reloaded] = await Promise.all(
+      [{ rows: [new Item()] }, { rows: [{ id: 1, title: 'A' }] }].map((output) =>
+        modelSees({ ...lookup(() => output), ...options } as AnyTool),
+      ),
+    );
+
+    expect(JSON.stringify(first)).toBe(JSON.stringify(reloaded));
+    expect(JSON.stringify(first)).toContain('title');
+  });
+
+  it('gives modelOutput the live methods and dates of a result', async () => {
+    const seen = await modelSees({
+      ...lookup(() => ({ doc: new Doc(), at: new Date(0) })),
+      modelOutput: ({ doc, at }: { doc: Doc; at: Date }) => ({
+        text: `${doc.label()} ${at.getTime()}`,
+      }),
+    } as AnyTool);
+
+    expect(seen).toEqual({ type: 'content', value: [{ type: 'text', text: 'A #1 0' }] });
+  });
 });
 
 describe('toAISDKTools context', () => {

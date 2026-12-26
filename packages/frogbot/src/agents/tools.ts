@@ -65,8 +65,11 @@ export function toAISDKTools(
             },
             ...(t.modelOutput
               ? { toModelOutput: ({ output }) => modelOutputOf(t, output) }
-              : t.maxOutput !== false && {
-                  toModelOutput: ({ output }) => capToolOutput(output, t.maxOutput || {}),
+              : {
+                  toModelOutput: ({ output }) =>
+                    t.maxOutput === false
+                      ? wholeToolOutput(output)
+                      : capToolOutput(output, t.maxOutput ?? {}),
                 }),
           }),
     ]),
@@ -128,16 +131,21 @@ function isModelOutput(value: unknown): value is { text: string; files?: string[
   return Array.isArray(value.files) && value.files.every((file) => typeof file === 'string');
 }
 
-function capToolOutput(output: unknown, limits: ToolOutputLimits) {
-  if (typeof output === 'string') return { type: 'text' as const, value: capText(output, limits) };
+function wholeToolOutput(output: unknown) {
+  return typeof output === 'string'
+    ? { type: 'text' as const, value: output }
+    : {
+        type: 'json' as const,
+        value: sortKeys(JSON.parse(JSON.stringify(output) ?? 'null') as JSONValue),
+      };
+}
 
-  const value = sortKeys(JSON.parse(JSON.stringify(output) ?? 'null') as JSONValue);
-  const text = JSON.stringify(value, null, 2);
+function capToolOutput(output: unknown, limits: ToolOutputLimits) {
+  const whole = wholeToolOutput(output);
+  const text = whole.type === 'text' ? whole.value : JSON.stringify(whole.value, null, 2);
   const capped = capText(text, limits);
 
-  return capped === text
-    ? { type: 'json' as const, value }
-    : { type: 'text' as const, value: capped };
+  return capped === text ? whole : { type: 'text' as const, value: capped };
 }
 
 function capText(

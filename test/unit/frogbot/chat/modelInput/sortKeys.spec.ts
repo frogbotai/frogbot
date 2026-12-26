@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { sortKeys } from '../../../../../packages/frogbot/src/chat/modelInput/sortKeys.js';
 
 describe('sortKeys', () => {
-  it('orders keys at every depth as Postgres jsonb does, and leaves the input alone', () => {
+  it('puts keys at every depth in a fixed order, and leaves the input alone', () => {
     const value = {
       collection: 1,
       where: { zz: 1, a: [{ to: 1, by: 2 }, 'x'] },
@@ -20,10 +20,29 @@ describe('sortKeys', () => {
     expect(JSON.stringify(value)).toBe(before);
   });
 
-  it('keeps array order, dates, class instances and undefined', () => {
+  it('sorts an instance of a class that only holds fields, and keeps its class', () => {
+    class Doc {
+      title = 'A';
+      id = 1;
+    }
+
+    class Page extends Doc {}
+
+    const [doc, page] = sortKeys([new Doc(), new Page()]);
+
+    expect(JSON.stringify([doc, page])).toBe('[{"id":1,"title":"A"},{"id":1,"title":"A"}]');
+    expect(doc).toBeInstanceOf(Doc);
+    expect(page).toBeInstanceOf(Page);
+  });
+
+  it('keeps array order, dates, undefined and instances with methods or getters', () => {
     class Point {
       y = 1;
-      x = 2;
+      #x = 2;
+
+      get x() {
+        return this.#x;
+      }
     }
 
     const at = new Date(0);
@@ -33,6 +52,7 @@ describe('sortKeys', () => {
     expect(sorted).toEqual({ at, gone: undefined, list: [3, 1, 2], point });
     expect(sorted.at).toBe(at);
     expect(sorted.point).toBe(point);
+    expect(sorted.point.x).toBe(2);
   });
 
   it('keeps a `__proto__` key as data', () => {
