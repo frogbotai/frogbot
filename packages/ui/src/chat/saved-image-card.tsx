@@ -13,6 +13,7 @@ import {
   toolCardStatus,
   useToolApprovalFooter,
 } from './tool-card.js';
+import { toolErrorLine } from './tool-error.js';
 import type { ToolPartValue, ToolRendererProps } from './tool-registry.js';
 
 type SavedImage = { url: string; filename?: string; mediaType: string };
@@ -41,7 +42,7 @@ export function savedImages(output: unknown): SavedImage[] {
 }
 
 function note(part: ToolPartValue) {
-  if (part.state === 'output-error') return part.errorText;
+  if (part.state === 'output-error') return toolErrorLine(part.errorText);
   if (part.state === 'output-denied') return part.approval.reason || 'Denied';
 
   return undefined;
