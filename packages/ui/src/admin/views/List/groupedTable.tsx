@@ -124,8 +124,8 @@ export type GroupedTable = {
 
 /**
  * The list's grouped body, rendered on the server: groups in the field's option order, each in
- * Payload's table section with FrogBot's header. Rows and counts come from the same query, the
- * latest draft where the collection has drafts, so a count always matches its rows. The first
+ * Payload's table section with FrogBot's header. Rows and counts share one filter, over the
+ * latest draft where the collection has drafts, so a count matches its rows. The first
  * groups bring one page of rows between them; the others show everything but their rows, which
  * load as they come near the screen. A collapsed group renders its header only.
  * Returns `undefined` for a field the list can't group by, so Payload's own grouping renders.
@@ -181,10 +181,8 @@ export async function renderGroupedTable({
     where: combineWhereConstraints([query.where as Where | undefined, baseFilter]),
   });
 
-  const findRows = (groupWhere: Where, rows: number) =>
-    findListRows({ collectionSlug, limit: rows, req, sort, where: groupWhere });
-
-  const countRows = async (groupWhere: Where) => (await findRows(groupWhere, 1)).totalDocs;
+  const countRows = async (where: Where) =>
+    (await findListRows({ collectionSlug, limit: 1, req, sort, where })).totalDocs;
 
   const fixed = hasFixedGroups(field);
   const draft = Boolean(collectionConfig.versions?.drafts);
@@ -242,14 +240,22 @@ export async function renderGroupedTable({
 
   const counted = await Promise.all(
     layout.groups.map(async (group, index) => {
-      const data = first.has(group.key)
-        ? await findRows(groupWhere(group), rowLimit(group.key))
+      const known = counts[index];
+      const rows = first.has(group.key)
+        ? await findListRows({
+            collectionSlug,
+            limit: rowLimit(group.key),
+            pagination: known === undefined,
+            req,
+            sort,
+            where: groupWhere(group),
+          })
         : undefined;
 
-      const count = data?.totalDocs ?? counts[index] ?? 0;
+      const count = known ?? rows?.totalDocs ?? 0;
 
       return {
-        data: count > 0 ? data : undefined,
+        data: rows && count > 0 ? { ...rows, totalDocs: count } : undefined,
         group: { ...group, count },
         isCollapsed: isCollapsed(group.key),
       };

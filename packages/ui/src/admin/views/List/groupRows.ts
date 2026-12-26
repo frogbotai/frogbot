@@ -17,6 +17,7 @@ export type ListGroupsQuery = {
   groupBy: string;
   /** Rows per group. */
   limit: number;
+  /** Tells the rows of one locale from another's; the server reads its own from the request. */
   locale?: string;
   sort?: string;
   viewType?: ViewTypes;

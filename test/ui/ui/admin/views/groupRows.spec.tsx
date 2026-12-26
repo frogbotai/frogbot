@@ -56,6 +56,7 @@ function Group({ id, later }: { id: string; later: boolean }) {
     active: later,
     containerRef: ref,
     group: { key: id, label: id, value: id },
+    placeholder: true,
   });
 
   return (
@@ -147,6 +148,23 @@ const answer =
         ]),
       ),
     );
+
+function deferAll() {
+  const answers: ((version: string) => void)[] = [];
+
+  serverFunction.mockImplementation(
+    (call) =>
+      new Promise((resolve) => {
+        answers.push((version) => void answer(version)(call).then(resolve));
+      }),
+  );
+
+  return (index: number, version: string) =>
+    act(async () => {
+      answers[index](version);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -342,6 +360,58 @@ describe('the rows of groups the page left out', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
 
+    expect(screen.queryByText('Draft')).toBeNull();
+  });
+
+  it('finishes a save once the near groups load again, though a group scrolled away meanwhile', async () => {
+    const answerAt = deferAll();
+
+    render(<SavingList />);
+    near('a');
+    await settle();
+    await answerAt(0, 'v1');
+    near('b');
+    await settle();
+    near('b', false);
+    await settle();
+    act(() => screen.getByRole('button', { name: 'Save' }).click());
+    await settle();
+    await answerAt(1, 'v1');
+    await settle();
+
+    expect(asked()).toEqual(['a', 'b', 'a']);
+    expect(screen.queryByText('Draft')).not.toBeNull();
+
+    await answerAt(2, 'v2');
+
+    expect(screen.getByTestId('a').textContent).toBe('a v2');
+    expect(screen.queryByText('Draft')).toBeNull();
+
+    near('b');
+    await settle();
+
+    expect(screen.getByTestId('b').textContent).toBe('');
+    expect(asked()).toEqual(['a', 'b', 'a', 'b']);
+  });
+
+  it('keeps a saved draft while the group near the screen loads its first rows', async () => {
+    const answerAt = deferAll();
+
+    render(<SavingList />);
+    near('a');
+    await settle();
+    act(() => screen.getByRole('button', { name: 'Save' }).click());
+    await settle();
+
+    expect(screen.queryByText('Draft')).not.toBeNull();
+
+    await answerAt(0, 'v1');
+
+    expect(screen.queryByText('Draft')).not.toBeNull();
+
+    await answerAt(1, 'v2');
+
+    expect(screen.getByTestId('a').textContent).toBe('a v2');
     expect(screen.queryByText('Draft')).toBeNull();
   });
 

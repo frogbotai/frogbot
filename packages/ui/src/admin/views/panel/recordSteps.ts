@@ -44,6 +44,16 @@ export function findRecord(
   }
 }
 
+function scrollToElement(element: HTMLElement) {
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  element.scrollIntoView?.({
+    behavior: reduced ? 'auto' : 'smooth',
+    block: 'nearest',
+    inline: 'nearest',
+  });
+}
+
 /**
  * Scrolls the record `id` into view within its own scroll area, smoothly unless reduced motion is
  * set. Returns whether the view shows it.
@@ -52,15 +62,36 @@ export function revealRecord(view: Element, id: string, skip?: Element | null): 
   const element = findRecord(view, id, skip);
   if (!element) return false;
 
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-  element.scrollIntoView?.({
-    behavior: reduced ? 'auto' : 'smooth',
-    block: 'nearest',
-    inline: 'nearest',
-  });
+  scrollToElement(element);
 
   return true;
+}
+
+/**
+ * Scrolls the records still to load that a step from `current` lands on into view, so they load.
+ * When the view doesn't show `current`, `1` gives the first of them and `-1` the last.
+ */
+export function revealUnloaded({
+  current,
+  skip,
+  step,
+  view,
+}: {
+  current: string;
+  skip?: Element | null;
+  step: 1 | -1;
+  view: Element;
+}): void {
+  const from = findRecord(view, current, skip);
+  const side = step === 1 ? Node.DOCUMENT_POSITION_FOLLOWING : Node.DOCUMENT_POSITION_PRECEDING;
+  const unloaded = [...view.querySelectorAll<HTMLElement>(UNLOADED)].filter(
+    (element) =>
+      !skip?.contains(element) && (!from || from.compareDocumentPosition(element) & side),
+  );
+
+  const element = unloaded.at(step === 1 ? 0 : -1);
+
+  if (element) scrollToElement(element);
 }
 
 /**

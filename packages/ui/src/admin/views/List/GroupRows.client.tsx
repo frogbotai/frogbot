@@ -122,7 +122,8 @@ export function useGroupRows({
         const rows = result?.[key];
         const away = !near.current.has(key);
 
-        if (rows) after[key] = { away, render, rows };
+        if (away && render !== latest.current.render) delete after[key];
+        else if (rows) after[key] = { away, render, rows };
         else if (!away) after[key] = { ...before[key], failed: true, render };
       }
 
@@ -132,22 +133,34 @@ export function useGroupRows({
 
   const showNear = useCallback(() => {
     setLoaded((current) => {
-      const all = Object.entries(current.groups);
+      const { queryKey, render } = latest.current;
+      const before = current.queryKey === queryKey ? current.groups : NO_GROUPS;
+      const waiting = [...near.current.keys()].filter((key) => !before[key]);
+      const all = Object.entries(before);
       const shown = all.flatMap<[string, LoadedGroup]>(([key, group]) => {
         const away = !near.current.has(key);
 
-        if (away && (group.failed || group.render !== latest.current.render)) return [];
+        if (away && (group.failed || group.render !== render)) return [];
 
         return [[key, group.away === away ? group : { ...group, away }]];
       });
 
-      return shown.length === all.length && shown.every(([, group], i) => group === all[i][1])
-        ? current
-        : { ...current, groups: Object.fromEntries(shown) };
+      if (
+        before === current.groups &&
+        !waiting.length &&
+        shown.length === all.length &&
+        shown.every(([, group], index) => group === all[index][1])
+      ) {
+        return current;
+      }
+
+      for (const key of waiting) shown.push([key, {}]);
+
+      return { groups: Object.fromEntries(shown), queryKey };
     });
   }, []);
 
-  useEffect(showNear, [render, showNear]);
+  useEffect(showNear, [queryKey, render, showNear]);
 
   useEffect(() => void loadNear(), [loaded, loadNear, queryKey, render]);
 
@@ -191,7 +204,7 @@ export function useGroupRows({
     return () => window.removeEventListener('online', retry);
   }, [failed, retry]);
 
-  useRefreshSettle(all.some((group) => group.rows && group.render !== render));
+  useRefreshSettle(all.some((group) => !group.away && group.render !== render));
 
   return {
     context: useMemo(() => ({ groups, render, setNear }), [groups, render, setNear]),
@@ -219,17 +232,19 @@ function measureLoadedRow(content: HTMLElement) {
 /**
  * One group's own rows, while it is `active`: open, with rows the page left out. They load as the
  * group's `containerRef` comes near the screen. The `Table` leaves the page once the group goes
- * away, unless it holds the focus, a cell being edited or the open record, and `height` is what
- * its rows took.
+ * away, unless it holds the focus, a cell being edited or the open record, or the group has no
+ * `placeholder` table to keep its height. `height` is what its rows took.
  */
 export function useLoadedGroup({
   active,
   containerRef,
   group,
+  placeholder,
 }: {
   active: boolean;
   containerRef: RefObject<HTMLElement | null>;
   group: ListGroup;
+  placeholder: boolean;
 }): { data?: GroupRows['data']; height?: number; loading: boolean; Table?: ReactNode } {
   const { groups, render, setNear } = use(Context);
   const latest = useRef(group);
@@ -270,6 +285,6 @@ export function useLoadedGroup({
     data: loaded?.rows?.data,
     height: loaded?.away ? height : undefined,
     loading: active && (!loaded || loaded.render !== render),
-    Table: loaded?.away ? undefined : loaded?.rows?.Table,
+    Table: loaded?.away && placeholder ? undefined : loaded?.rows?.Table,
   };
 }

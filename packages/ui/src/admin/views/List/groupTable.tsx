@@ -41,6 +41,8 @@ export function findListRows({
 }: {
   collectionSlug: string;
   limit: number;
+  /** False skips the count, for rows counted already: `totalDocs` is then the rows found. */
+  pagination?: boolean;
   req: PayloadRequest;
   sort?: string;
   where: Where;

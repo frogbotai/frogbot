@@ -5,11 +5,22 @@ import type { GroupSectionProps } from '../../../../../packages/ui/src/admin/vie
 
 type Row = { id: number; project: number };
 
+type FindArgs = { limit: number; locale?: unknown; pagination?: boolean; where?: unknown };
+
 const renderTable = vi.hoisted(() => vi.fn<(props: { data?: { docs: Row[] } }) => unknown>());
 
 vi.mock('@payloadcms/ui/rsc', () => ({ renderTable }));
 
 vi.mock('@payloadcms/ui/shared', () => ({ formatDate: ({ date }: { date: string }) => date }));
+
+vi.mock('payload', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  canAccessAdmin: () => Promise.resolve(),
+}));
+
+vi.mock('@payloadcms/ui/utilities/getClientConfig', () => ({
+  getClientConfig: () => ({ collections: [{ slug: 'tasks' }] }),
+}));
 
 vi.mock('../../../../../packages/ui/src/admin/views/List/GroupSection.client.js', () => ({
   GroupSection: () => null,
@@ -18,8 +29,11 @@ vi.mock('../../../../../packages/ui/src/admin/views/List/GroupSection.client.js'
 const { renderGroupedTable } =
   await import('../../../../../packages/ui/src/admin/views/List/groupedTable.js');
 
+const { renderListGroupsHandler } =
+  await import('../../../../../packages/ui/src/admin/views/List/renderListGroups.js');
+
 const collectionConfig = {
-  admin: { useAsTitle: 'title' },
+  admin: { pagination: { defaultLimit: 50, limits: [25, 50, 100] }, useAsTitle: 'title' },
   fields: [
     { name: 'title', type: 'text' },
     { name: 'project', relationTo: 'projects', type: 'relationship' },
@@ -49,7 +63,7 @@ function matches(row: Row, where: unknown): boolean {
 }
 
 function setup(rows: Row[], query: Record<string, unknown> = {}) {
-  const find = vi.fn(({ limit, where }: { limit: number; where?: unknown }) => {
+  const find = vi.fn(({ limit, where }: FindArgs) => {
     const found = rows.filter((row) => matches(row, where));
 
     return Promise.resolve({
@@ -61,7 +75,7 @@ function setup(rows: Row[], query: Record<string, unknown> = {}) {
   const projects = [...new Set(rows.map(({ project }) => project))];
 
   const payload = {
-    collections: { tasks: {} },
+    collections: { tasks: { config: collectionConfig } },
     config: {
       admin: { user: 'users' },
       collections: [{ admin: { useAsTitle: 'name' }, slug: 'projects' }],
@@ -73,6 +87,13 @@ function setup(rows: Row[], query: Record<string, unknown> = {}) {
     ),
     findDistinct: () =>
       Promise.resolve({ values: projects.map((id) => ({ project: { id, name: `P${id}` } })) }),
+  };
+
+  const req = {
+    i18n: { language: 'en', t: (key: string) => key },
+    payload,
+    query,
+    user: { id: 1 },
   };
 
   const run = (options: { collapsed?: string[]; limit?: number } = {}) =>
@@ -88,16 +109,11 @@ function setup(rows: Row[], query: Record<string, unknown> = {}) {
       limit: 50,
       preferenceKey: 'k',
       query,
-      req: {
-        i18n: { language: 'en', t: (key: string) => key },
-        payload,
-        query,
-        user: { id: 1 },
-      },
+      req,
       ...options,
     } as never);
 
-  return { find, run };
+  return { find, req, run };
 }
 
 const sections = (Table: ReactNode[]) =>
@@ -174,12 +190,68 @@ describe('a grouped list bigger than one page of rows', () => {
     expect(groups.filter(({ data }) => data).map(({ label }) => label)).toEqual(['P1', 'P3']);
   });
 
+  it('counts each group once', async () => {
+    const { find, run } = setup(makeRows(4, 60));
+    const groups = sections((await run())!.Table);
+
+    const counting = find.mock.calls.filter(([{ pagination }]) => pagination !== false);
+
+    expect(counting).toHaveLength(2 + groups.length);
+    expect(groups[0].data?.totalDocs).toBe(60);
+  });
+
   it('reads when a record last changed, so the totals follow rows it leaves out', async () => {
     const { find, run } = setup(makeRows(4, 60));
 
     await run();
 
     expect(find).toHaveBeenCalledWith(expect.objectContaining({ sort: '-updatedAt' }));
+  });
+});
+
+describe('the rows of groups asked for later', () => {
+  const ask = async (args: { groups?: number; limit?: number; locale?: unknown }) => {
+    const { find, req, run } = setup(makeRows(4, 120));
+    const { query, Table } = (await run())!;
+    const { groupKey, label, value } = sections(Table).find(({ data }) => !data)!;
+
+    const groups = Array.from({ length: args.groups ?? 1 }, (_, index) => ({
+      key: index ? `${groupKey}-${index}` : groupKey,
+      label,
+      value,
+    }));
+
+    find.mockClear();
+
+    await renderListGroupsHandler({
+      ...query,
+      ...args,
+      groups,
+      req: { ...req, locale: 'de' },
+    } as never);
+
+    return find.mock.calls.map(([call]) => call);
+  };
+
+  it("reads in the request's locale, though Payload passes the admin's locale object", async () => {
+    const calls = await ask({ locale: { code: 'de', label: 'Deutsch' } });
+
+    expect(calls.map(({ locale }) => locale)).toEqual(['de']);
+  });
+
+  it.each([
+    [25, 25],
+    [0, 100],
+    [-1, 100],
+    [100_000, 100],
+  ])('reads a page of the list at most when asked for %i rows', async (limit, read) => {
+    const calls = await ask({ limit });
+
+    expect(calls.map((call) => call.limit)).toEqual([read]);
+  });
+
+  it('reads no more groups than the largest page of the list has', async () => {
+    expect(await ask({ groups: 150 })).toHaveLength(100);
   });
 });
 

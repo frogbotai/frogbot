@@ -1,4 +1,5 @@
 import { getClientConfig } from '@payloadcms/ui/utilities/getClientConfig';
+import { LIST_DEFAULT_LIMIT } from 'frogbot';
 import { canAccessAdmin, type ServerFunction, type Where } from 'payload';
 
 import { getRuntimeViews } from '../collectionViews.js';
@@ -12,7 +13,8 @@ import { readRowProps } from './rowProps.js';
 /**
  * Renders the rows of a grouped list's groups by group key, for the groups the page showed without
  * them. It reads with the person's own access, the same as the page and the REST API do, so a
- * query sent from the browser finds nothing more than they can already read.
+ * query sent from the browser finds nothing more than they can already read. Rows per group and
+ * groups per request stop at the largest page size the list offers.
  */
 export const renderListGroupsHandler: ServerFunction<
   RenderListGroupsArgs,
@@ -24,7 +26,6 @@ export const renderListGroupsHandler: ServerFunction<
   groupBy,
   groups,
   limit,
-  locale,
   permissions,
   req,
   sort,
@@ -42,9 +43,9 @@ export const renderListGroupsHandler: ServerFunction<
     throw new Error(`The list of "${collectionSlug}" can't be grouped by "${path}".`);
   }
 
-  if (locale) req.locale = locale;
-
   const { i18n, payload, user } = req;
+  const { defaultLimit = 0, limits = [] } = collectionConfig.admin.pagination ?? {};
+  const maxLimit = Math.max(LIST_DEFAULT_LIMIT, defaultLimit, ...limits);
   const view = getRuntimeViews({ collectionConfig }).find(
     (item): item is ListRuntimeView => item.type === 'list',
   );
@@ -57,10 +58,10 @@ export const renderListGroupsHandler: ServerFunction<
   }).collections.find(({ slug }) => slug === collectionSlug)!;
 
   const rendered = await Promise.all(
-    groups.map(async (group): Promise<[string, GroupRows]> => {
+    groups.slice(0, maxLimit).map(async (group): Promise<[string, GroupRows]> => {
       const data = await findListRows({
         collectionSlug,
-        limit,
+        limit: limit > 0 ? Math.min(limit, maxLimit) : maxLimit,
         req,
         sort,
         where: buildGroupWhere(where, path, group.value) as Where,

@@ -102,6 +102,7 @@ export function GroupSection({
     active: loadsLater,
     containerRef: contentRef,
     group: { key: groupKey, label, value },
+    placeholder: Boolean(children),
   });
 
   const page = data ?? loaded.data;
