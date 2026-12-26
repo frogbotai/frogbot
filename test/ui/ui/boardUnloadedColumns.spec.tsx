@@ -89,7 +89,7 @@ vi.mock('../../../packages/ui/src/admin/views/Board/BoardDocumentCard.js', () =>
   BoardDocumentCard: () => null,
 }));
 
-vi.mock('../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ create: () => undefined }),
   useRecordPanelEvents: () => undefined,
 }));
@@ -125,11 +125,11 @@ const renderBoard = () =>
   render(
     <BoardViewClient
       canCreate
-      canTrash={false}
       canToggleDone={false}
       canUpdate
       collectionSlug="tasks"
       columnState={{ collapsed: [], hidden: [] }}
+      deleteMode="permanent"
       columns={people.map((value) => ({ key: `string:${value}`, label: value, value }))}
       groupBy="person"
       inlineAdd={{ groupRequired: false, inline: true, required: [] }}
