@@ -165,7 +165,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const reportError = (error: unknown) =>
     notify.error(error, { object: labels(props.collectionSlug).singular });
 
-  const { reorder, request } = useBoardRequest({
+  const { findPlace, reorder, request } = useBoardRequest({
     api: config.routes.api,
     collectionSlug: props.collectionSlug,
     onError: reportError,
@@ -179,6 +179,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
     formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
 
   const moving = useRef(0);
+  const placing = useRef<Promise<void>>(undefined);
 
   const refreshTotals = async (): Promise<void> => {
     if (moving.current === 0) await totals.refresh();
@@ -195,6 +196,19 @@ export function BoardViewClient(props: BoardViewClientProps) {
       throw error;
     });
 
+  const inTurn = async (run: (earlier?: Promise<void>) => Promise<void>): Promise<void> => {
+    const placed = run(placing.current);
+    const settled = placed.catch(() => undefined);
+
+    placing.current = settled;
+
+    void settled.then(() => {
+      if (placing.current === settled) placing.current = undefined;
+    });
+
+    return placed;
+  };
+
   const move = async (change: {
     after?: BoardRow;
     before?: BoardRow;
@@ -207,36 +221,43 @@ export function BoardViewClient(props: BoardViewClientProps) {
     const index = source.findIndex((item) => item.id === row.id);
     const [previous, next] = [source[index - 1], source[index + 1]];
 
-    if (from !== to) {
-      const value = props.columns.find((column) => column.key === to)?.value ?? null;
+    await inTurn(async (earlier) => {
+      if (from !== to) {
+        const value = props.columns.find((column) => column.key === to)?.value ?? null;
 
-      totals.adjust(from ?? '', -1, row);
-      totals.adjust(to ?? '', 1, row);
-      moving.current += 1;
+        totals.adjust(from ?? '', -1, row);
+        totals.adjust(to ?? '', 1, row);
+        moving.current += 1;
 
-      const doc = await saveRecord({
-        collectionSlug: props.collectionSlug,
-        depth: 1,
-        extraQuery: { populate: props.populate },
-        id: row.id,
-        patch: setPath(props.groupBy, value),
-        retry: () => void move(change).catch(() => undefined),
-      })
-        .finally(() => {
-          moving.current -= 1;
+        const doc = await saveRecord({
+          collectionSlug: props.collectionSlug,
+          depth: 1,
+          extraQuery: { populate: props.populate },
+          id: row.id,
+          patch: setPath(props.groupBy, value),
+          retry: () => void move(change).catch(() => undefined),
         })
-        .catch(refreshAndThrow);
+          .finally(() => {
+            moving.current -= 1;
+          })
+          .catch(refreshAndThrow);
 
-      records.upsertRow(doc);
-    }
+        records.upsertRow(doc);
+      }
 
-    let target = before ?? after;
+      let target = before ?? after;
 
-    if (isManual && from !== to) {
-      target ??= await findFirst(to ?? '', row.id).catch(refreshAndThrow);
-    }
+      if (isManual && earlier) {
+        await earlier;
+        if (target) target = await findPlace(target).catch(refreshAndThrow);
+      }
 
-    if (isManual && target) await reorder(row, target, Boolean(before)).catch(refreshAndThrow);
+      if (isManual && from !== to) {
+        target ??= await findFirst(to ?? '', row.id).catch(refreshAndThrow);
+      }
+
+      if (isManual && target) await reorder(row, target, Boolean(before)).catch(refreshAndThrow);
+    });
 
     await Promise.all([
       records.refetchColumns(isManual ? [to ?? ''] : [from ?? '', to ?? ''], row.id),

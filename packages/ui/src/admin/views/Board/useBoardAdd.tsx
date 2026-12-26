@@ -20,7 +20,7 @@ import type { useBoardRequest } from './useBoardRequest.js';
 import type { useBoardTotals } from './useBoardTotals.js';
 import { type BoardDraft, useInlineAdd } from './useInlineAdd.js';
 
-export type UseBoardAddProps = ReturnType<typeof useBoardRequest> & {
+export type UseBoardAddProps = Omit<ReturnType<typeof useBoardRequest>, 'findPlace'> & {
   board: BoardViewClientProps;
   /** A column's first card other than `exceptId`. A failure is already reported. */
   findFirst: BoardRecordsResult['findFirst'];

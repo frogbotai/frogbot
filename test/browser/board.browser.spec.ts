@@ -1247,3 +1247,106 @@ test.describe('on a phone', () => {
     expect((await panel.boundingBox())!.width).toBeGreaterThanOrEqual(388);
   });
 });
+
+async function holdColumn(page: Page, status: string) {
+  let release = () => {};
+
+  let ask = () => {};
+
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  const asked = new Promise<void>((resolve) => {
+    ask = resolve;
+  });
+
+  let held = false;
+
+  await page.route(`**/api/${storiesSlug}`, async (route) => {
+    const query = decodeURIComponent(route.request().postData() ?? '');
+
+    if (held || !query.includes(`[equals]=${status}`) || !query.includes('limit=5')) {
+      return route.fallback();
+    }
+
+    held = true;
+
+    const response = await route.fetch();
+
+    ask();
+    await gate;
+    await route.fulfill({ response });
+  });
+
+  return { asked, release };
+}
+
+const storedTitles = async (page: Page, status: string) =>
+  (await stored(page)).filter((story) => story.status === status).map(({ title }) => title);
+
+test('a card held over a column while its cards arrive lands where the gap shows', async ({
+  page,
+}) => {
+  for (const title of ['A', 'B', 'C']) await create(page, { status: 'done', title });
+
+  await create(page, { status: 'todo', title: 'Mover' });
+
+  const done = await holdColumn(page, 'done');
+
+  await page.goto(`/collections/${storiesSlug}`);
+  await done.asked;
+  await expect(column(page, 'Done').locator('.frog-board__skeleton').first()).toBeVisible();
+  await hold(page, titles(page, 'Todo').first());
+
+  const box = (await column(page, 'Done').boundingBox())!;
+
+  await page.mouse.move(box.x + box.width / 2, box.y + 150, { steps: 12 });
+  done.release();
+  await expect(titles(page, 'Done')).toHaveText(['A', 'B', 'C']);
+
+  const second = (await titles(page, 'Done').nth(1).boundingBox())!;
+
+  await page.mouse.move(box.x + box.width / 2, second.y + 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(titles(page, 'Done')).toHaveCount(4);
+
+  const shown = await titles(page, 'Done').allTextContents();
+
+  await expect.poll(() => storedTitles(page, 'done')).toEqual(shown);
+  await page.reload();
+  await expect(titles(page, 'Done')).toHaveText(shown);
+});
+
+test('two cards dropped on a column that is still loading keep the order they were dropped in', async ({
+  page,
+}) => {
+  for (const title of ['A', 'B']) await create(page, { status: 'done', title });
+
+  for (const title of ['One', 'Two']) await create(page, { status: 'todo', title });
+
+  const saves = holdSaves(page);
+
+  await saves.ready;
+
+  const done = await holdColumn(page, 'done');
+
+  await page.goto(`/collections/${storiesSlug}`);
+  await done.asked;
+  await drag(page, titles(page, 'Todo').first(), column(page, 'Done'), 'middle');
+  await expect(titles(page, 'Done')).toHaveText(['One']);
+  await hold(page, titles(page, 'Todo').first());
+
+  const one = (await titles(page, 'Done').first().boundingBox())!;
+
+  await page.mouse.move(one.x + one.width / 2, one.y + 90, { steps: 12 });
+  await page.mouse.up();
+  await expect(titles(page, 'Done')).toHaveText(['One', 'Two']);
+
+  saves.release();
+  await expect.poll(() => storedTitles(page, 'done')).toEqual(['One', 'Two', 'A', 'B']);
+  done.release();
+  await expect(titles(page, 'Done')).toHaveText(['One', 'Two', 'A', 'B']);
+  await page.reload();
+  await expect(titles(page, 'Done')).toHaveText(['One', 'Two', 'A', 'B']);
+});
