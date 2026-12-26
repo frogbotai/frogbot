@@ -1,5 +1,5 @@
 import type { VMDriver } from 'frogbot/vm';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   masked,
