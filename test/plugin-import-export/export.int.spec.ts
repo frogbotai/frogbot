@@ -1,14 +1,22 @@
-import { rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
 import { signIn } from './harness.js';
-import { companiesSlug, importsDir, notesSlug, usersSlug } from './shared.js';
+import {
+  companiesSlug,
+  exportsDir,
+  hiddenCompanyName,
+  importsDir,
+  notesSlug,
+  usersSlug,
+} from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -17,8 +25,11 @@ type Session = Awaited<ReturnType<typeof signIn>>;
 describe('exports of versioned collections without drafts', () => {
   let booted: BootedFrogBot;
   let ana: Session;
+  let tempDir: string;
 
   beforeAll(async () => {
+    tempDir = await mkdtemp(path.join(tmpdir(), 'frogbot-export-spec-'));
+    vi.stubEnv('TMPDIR', tempDir);
     booted = await bootFrogBot(dirname, 'plugin-import-export-export');
   });
 
@@ -30,8 +41,19 @@ describe('exports of versioned collections without drafts', () => {
 
   afterAll(async () => {
     await booted.shutdown();
+    vi.unstubAllEnvs();
     await rm(importsDir, { recursive: true, force: true });
+    await rm(tempDir, { recursive: true, force: true });
   });
+
+  async function savedFile(saved: object) {
+    const { filename, filesize } = saved as { filename: string; filesize: number };
+    const content = await readFile(path.join(exportsDir, filename));
+
+    expect(content).toHaveLength(filesize);
+
+    return content.toString();
+  }
 
   function download(collectionSlug: string, format = 'csv') {
     return booted.restClient.post<unknown>(
@@ -69,6 +91,36 @@ describe('exports of versioned collections without drafts', () => {
     } as never);
 
     expect(saved).toMatchObject({ collectionSlug: notesSlug });
+    expect(await savedFile(saved)).toMatch(/^\[\{.*"title":"Kickoff".*\}\]$/);
+    expect(await readdir(tempDir)).toEqual([]);
+  });
+
+  it('saves a queued export of the rows its user can read', async () => {
+    for (const name of ['Globex', hiddenCompanyName, 'Initech']) {
+      await booted.frogbot.create({
+        collection: companiesSlug,
+        data: { name },
+        overrideAccess: true,
+      });
+    }
+
+    const { id } = await booted.frogbot.create({
+      collection: 'exports',
+      data: { collectionSlug: companiesSlug, fields: ['name'], format: 'csv', sort: 'name' },
+      user: ana.user,
+      overrideAccess: false,
+    } as never);
+
+    await booted.frogbot.jobs.run({ overrideAccess: true });
+
+    const saved = await booted.frogbot.findByID({
+      collection: 'exports',
+      id,
+      overrideAccess: true,
+    } as never);
+
+    expect(await savedFile(saved)).toBe('\uFEFFname\nGlobex\nInitech\n');
+    expect(await readdir(tempDir)).toEqual([]);
   });
 
   it('previews the rows an export will hold', async () => {

@@ -36,7 +36,8 @@ import { columnMapFields } from './columns/columnMap.js';
 import { createColumnRewrite, importErrorKey, type ImportRowsHook } from './columns/rewrite.js';
 import { importColumnsEndpoint } from './endpoints/importColumns.js';
 import { suggestColumnsEndpoint } from './endpoints/suggestColumns.js';
-import { withExportFixes, withExportTaskDrafts } from './export.js';
+import { withExportFixes, withExportTaskFixes } from './export.js';
+import { exportFileHooks } from './exportFile.js';
 import { ImportLookupError } from './relationships.js';
 
 export type { ImportColumn, ImportColumnMap } from './columns/columnMap.js';
@@ -176,7 +177,7 @@ function withTaskFixes(config: FrogBotConfig): FrogBotConfig {
       tasks: config.jobs.tasks?.map((task) => {
         if (task.slug === importTaskSlug) return withImportUser(task);
 
-        return task.slug === exportTaskSlug ? withExportTaskDrafts(task) : task;
+        return task.slug === exportTaskSlug ? withExportTaskFixes(task) : task;
       }),
     },
   };
@@ -196,8 +197,12 @@ function withoutDocumentLayout(config: PayloadConfig, appCollections: Set<string
 }
 
 function withRowRewrite(collection: PayloadCollectionConfig): PayloadCollectionConfig {
-  const custom: { importHooks?: { before?: ImportBeforeHook } } | undefined =
-    collection.custom?.[pluginKey];
+  const custom:
+    | {
+        exportHooks?: { after?: ExportAfterHook; before?: ExportBeforeHook };
+        importHooks?: { before?: ImportBeforeHook };
+      }
+    | undefined = collection.custom?.[pluginKey];
 
   if (!custom) return collection;
 
@@ -214,7 +219,11 @@ function withRowRewrite(collection: PayloadCollectionConfig): PayloadCollectionC
     ...collection,
     custom: {
       ...collection.custom,
-      [pluginKey]: { ...custom, importHooks: { ...custom.importHooks, before } },
+      [pluginKey]: {
+        ...custom,
+        exportHooks: exportFileHooks(custom.exportHooks),
+        importHooks: { ...custom.importHooks, before },
+      },
     },
     hooks: {
       ...collection.hooks,

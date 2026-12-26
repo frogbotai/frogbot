@@ -13,6 +13,8 @@ export const importsSlug = 'imports';
 
 export const importsDir = path.join(tmpdir(), 'frogbot-plugin-import-export', randomUUID());
 
+export const exportsDir = path.join(importsDir, 'exports');
+
 /** The stub model server the AI suggestion suite answers from. */
 export const modelPort = testPort(3994);
 

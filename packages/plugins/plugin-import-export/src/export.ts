@@ -1,5 +1,8 @@
+import { rm } from 'node:fs/promises';
+
 import {
   addDataAndFileToRequest,
+  type CollectionAfterOperationHook,
   type CollectionBeforeOperationHook,
   type CollectionConfig,
   type Endpoint,
@@ -11,6 +14,7 @@ import {
 } from 'frogbot';
 
 import { importExportError } from './errors.js';
+import { attachExportFile, withExportFile } from './exportFile.js';
 
 type ExportBody = { collectionSlug?: unknown; drafts?: unknown; [key: string]: unknown };
 
@@ -18,7 +22,8 @@ type ExportBody = { collectionSlug?: unknown; drafts?: unknown; [key: string]: u
  * Fixes Payload's export collection. Payload filters exports on `_status` whenever the target has
  * versions, but only collections with drafts have `_status`, so every export of a versioned
  * collection without drafts failed. The download endpoint also streamed from collections the user
- * can't read, and the denial was thrown inside the stream, so the request never answered.
+ * can't read, and the denial was thrown inside the stream, so the request never answered. Saving
+ * an export held the whole file in memory; it goes through a temp file instead.
  */
 export function withExportFixes(collection: CollectionConfig): CollectionConfig {
   return {
@@ -28,22 +33,83 @@ export function withExportFixes(collection: CollectionConfig): CollectionConfig 
       collection.endpoints.map((endpoint) => withExportEndpoint(endpoint, collection.slug)),
     hooks: {
       ...collection.hooks,
-      beforeOperation: [includeAllVersions, ...(collection.hooks?.beforeOperation ?? [])],
+      beforeOperation: [
+        includeAllVersions,
+        ...(collection.hooks?.beforeOperation ?? []).map(saveToFile),
+      ],
+      afterOperation: [...(collection.hooks?.afterOperation ?? []), removeExportFile],
     },
   };
 }
 
-/** Normalizes the queued export task's input the same way the collection does. */
-export function withExportTaskDrafts(task: TaskConfig): TaskConfig {
+/** Fixes the queued export task the way `withExportFixes` fixes the collection. */
+export function withExportTaskFixes(task: TaskConfig): TaskConfig {
   const { handler } = task;
 
   if (typeof handler !== 'function') return task;
 
-  const withDrafts: typeof handler = (args) =>
-    handler({ ...args, input: withoutStatusFilter(args.req, args.input as ExportBody) });
+  const fixed: typeof handler = (args) =>
+    withExportFile({
+      req: args.req,
+      run: async (filePath) => {
+        try {
+          return await handler({
+            ...args,
+            input: withoutStatusFilter(args.req, args.input as ExportBody),
+          });
+        } finally {
+          await rm(filePath, { force: true });
+        }
+      },
+    });
 
-  return { ...task, handler: withDrafts };
+  return { ...task, handler: fixed };
 }
+
+const exportFiles = new WeakMap<FrogBotRequest, string>();
+
+function saveToFile(hook: CollectionBeforeOperationHook): CollectionBeforeOperationHook {
+  return async (args) => {
+    const { operation, req } = args;
+
+    if (operation === 'update') {
+      await attachExportFile(req);
+
+      return hook(args);
+    }
+
+    if (operation !== 'create') return hook(args);
+
+    const run = async (filePath: string) => {
+      try {
+        const result = await hook(args);
+
+        if (await attachExportFile(req)) {
+          exportFiles.set(req, filePath);
+          req.context._payloadClientUploadTempFile = true;
+        }
+
+        return result;
+      } catch (err) {
+        await rm(filePath, { force: true });
+
+        throw err;
+      }
+    };
+
+    return withExportFile({ req, run });
+  };
+}
+
+const removeExportFile: CollectionAfterOperationHook = async ({ operation, req, result }) => {
+  const filePath = exportFiles.get(req);
+
+  if (operation === 'create' && filePath && req.file?.tempFilePath !== filePath) {
+    await rm(filePath, { force: true });
+  }
+
+  return result;
+};
 
 const includeAllVersions: CollectionBeforeOperationHook = ({ args, operation, req }) => {
   if (operation !== 'create') return args;

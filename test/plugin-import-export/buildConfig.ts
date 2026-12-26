@@ -7,6 +7,7 @@ import {
   brokenCompanyName,
   companiesSlug,
   contactsSlug,
+  exportsDir,
   hiddenCompanyName,
   importReadFrogBots,
   importsDir,
@@ -98,6 +99,13 @@ export function buildImportConfig({ ai }: Pick<FrogBotConfig, 'ai'> = {}) {
             },
           },
         ],
+        overrideExportCollection: ({ collection }) => ({
+          ...collection,
+          upload: {
+            ...(typeof collection.upload === 'object' && collection.upload),
+            staticDir: exportsDir,
+          },
+        }),
         overrideImportCollection: ({ collection }) => ({
           ...collection,
           access: {
