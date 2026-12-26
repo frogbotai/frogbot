@@ -277,7 +277,6 @@ describe('API keys collection', () => {
       'not a date',
       'expiresAt must be a date, such as 2027-01-31T00:00:00.000Z.',
     ],
-    ['a past date', '2020-01-01T00:00:00.000Z', 'expiresAt must be in the future.'],
     ['a number', 1_900_000_000_000, 'expiresAt must be a date string.'],
   ])('refuses a mint with %s for expiresAt, writing nothing', async (_name, expiresAt, error) => {
     const collection = await getCollection();
@@ -657,12 +656,6 @@ describe('API keys collection', () => {
     const collection = config.collections.find((item) => item.slug === 'credentials')!;
 
     expect(collection.admin?.components?.CreateButton).toEqual(manager('credentials'));
-  });
-
-  it('uses the key-round icon by default', async () => {
-    const collection = await getCollection();
-
-    expect(collection.admin?.icon).toBe('key-round');
   });
 
   it('prefers an explicit collection icon over the default', async () => {

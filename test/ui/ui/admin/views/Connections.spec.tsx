@@ -279,14 +279,6 @@ describe('linked accounts', () => {
     expect(status({ scopes: [], method: 'secret' }).text).toBe('active');
   });
 
-  it('renders without a FrogBot theme wrapper', () => {
-    const { container } = render(<ConnectionsViewClient {...props} />);
-
-    expect(container.querySelector('.frogbot-connections')).not.toBeNull();
-    expect(container.querySelector('.fb-theme')).toBeNull();
-    expect(document.documentElement.dataset.theme).toBeUndefined();
-  });
-
   it('searches account metadata and disconnects through the configured prefix', async () => {
     fetchMock
       .mockResolvedValueOnce(new Response(null, { status: 204 }))

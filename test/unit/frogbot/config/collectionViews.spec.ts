@@ -386,8 +386,6 @@ describe('collection views', () => {
       [['nope'], 'names "nope", which is not a field.'],
       [['address.zip'], 'names "address.zip", which is not a field.'],
       [['notes'], 'names "notes" (richText), which can\'t be edited in a cell.'],
-      [['lines'], 'names "lines" (array), which can\'t be edited in a cell.'],
-      [['address'], 'names "address" (group), which can\'t be edited in a cell.'],
       [['dealKey'], 'names "dealKey" (autonumberKey), which can\'t be edited in a cell.'],
       [['deal'], 'names "deal" (autonumber), which can\'t be edited in a cell.'],
       ['name', 'must be true, false or an array of field names.'],

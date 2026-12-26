@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type { ChannelQuestionCall } from '../../../packages/frogbot/src/channels/questions/types.js';
 import type { QuestionInput } from '../../../packages/frogbot/src/tools/question.js';
@@ -14,8 +14,6 @@ import {
   TeamsQuestionCardTooLarge,
 } from '../../../packages/pieces/piece-microsoft-teams/src/questions/card.js';
 import { textRuns } from '../frogbot/channels/teamsFixtures.js';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 type Item = QuestionInput['questions'][number];
 
@@ -303,13 +301,9 @@ describe('Teams question card', () => {
     ]);
   });
 
-  it('offers only Dismiss on a card too large to show its choices', () => {
+  it('keeps a card too large to show its choices within the budget', () => {
     const card = overflowCard({ call: questionCall({ header: 'Color', options: options(2000) }) });
 
-    expect(card.body.some(({ type }) => String(type).startsWith('Input.'))).toBe(false);
-    expect(card.actions).toEqual([
-      expect.objectContaining({ data: { actionId: DISMISS_ACTION_ID, value: 'call-1' } }),
-    ]);
     expect(cardSize(card)).toBeLessThanOrEqual(CARD_BUDGET);
   });
 

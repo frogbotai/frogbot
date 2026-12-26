@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { AsanaError, createAsana } from '../../../packages/pieces/piece-asana/src/index.js';
 import { api, body, calls, json, req, stubAsana } from './fixtures.js';
 

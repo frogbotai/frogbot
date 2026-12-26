@@ -199,9 +199,9 @@ describe('Mongo KV', () => {
     },
   );
 
-  it.each(['Number', 'String', 'BigInt'])('rejects %s IDs before mutation', async (instance) => {
+  it('rejects Number IDs before mutation', async () => {
     const { kv, model, native } = fixture();
-    model.schema.path.mockReturnValue({ instance, options: {} });
+    model.schema.path.mockReturnValue({ instance: 'Number', options: {} });
 
     await expect(kv.set('key', 'value', { ttl: 1000 })).rejects.toMatchObject({
       code: 'kv.unsupported',

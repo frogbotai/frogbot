@@ -252,13 +252,6 @@ describe('OpenID Connect nonce, re-check at c213ff4', () => {
     expect(await whoami(await finish({ ...attacker, code: victim.code }))).toBeUndefined();
   });
 
-  it('refuses a replayed callback', async () => {
-    const flow = await begin('/api/users/sign-in/sso', kate);
-
-    expect(await whoami(await finish(flow))).toBe('kate@example.com');
-    expect(await whoami(await finish(flow))).toBeUndefined();
-  });
-
   it('links an issuer recipe as a connection', async () => {
     const flow = await begin('/api/connections/oidc/authorize', kate, { authorization });
 

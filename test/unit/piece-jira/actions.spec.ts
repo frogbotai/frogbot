@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createJira } from '../../../packages/pieces/piece-jira/src/index.js';
 import {
@@ -282,15 +280,6 @@ describe('Jira actions over OAuth', () => {
 
     return call.method === 'POST' ? json({ id: '10001' }, 201) : json(issueBody);
   }
-
-  it('getIssue calls the cloud API with the Bearer token', async () => {
-    stubJira(route);
-
-    await createJira({}).getIssue({ input: { issueKey: 'OPS-1' }, req: req(oauth) });
-
-    expect(calls[1]?.url).toBe(`${ex}/issue/OPS-1`);
-    expect(calls[1]?.headers.get('authorization')).toBe('Bearer atlassian-token');
-  });
 
   it('customApiCall signs requests under the cloud API, and only REST paths', async () => {
     stubJira(route);

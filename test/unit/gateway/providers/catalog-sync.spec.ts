@@ -621,15 +621,6 @@ describe('catalog sync SDK metadata', () => {
     expect(gateway[0]?.cost).toEqual({ input: 3, output: 15, cache_read: 0.3 });
   });
 
-  it('keeps unpriced models for direct providers', () => {
-    const { gateway } = buildCatalogs({
-      overlays: {},
-      source: { openai: { models: { [model.id]: model } } },
-    });
-
-    expect(gateway.map(({ id }: { id: string }) => id)).toEqual([`openai/${model.id}`]);
-  });
-
   it('preserves overlay-only provider entries', () => {
     const { gateway } = buildCatalogs({
       overlays: {

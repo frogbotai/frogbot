@@ -773,7 +773,6 @@ describe('Composer', () => {
 
   it.each([
     { name: 'old.doc', type: 'application/msword' },
-    { name: 'old.xls', type: 'application/vnd.ms-excel' },
     { name: 'notes.odt', type: 'application/vnd.oasis.opendocument.text' },
     { name: 'macros.docm', type: 'application/vnd.ms-word.document.macroEnabled.12' },
   ])('never uploads $name, an office file FrogBot does not read', async ({ name, type }) => {

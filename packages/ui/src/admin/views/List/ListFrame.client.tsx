@@ -9,7 +9,6 @@ import {
   useListDrawerContext,
   useListQuery,
   usePreferences,
-  useRouter,
   useRouteTransition,
   useTranslation,
 } from '@payloadcms/ui';
@@ -25,7 +24,7 @@ import type { FrameSlots } from '../frame.js';
 import { useNotify } from '../notify.js';
 import { useRecordPanel, useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
 import { getViewPreferenceKey } from '../preferences.js';
-import { useLiveRefresh } from '../records/useLiveRefresh.js';
+import { useLiveRefresh, usePageRefresh } from '../records/useLiveRefresh.js';
 import { useRecordChanges } from '../records/useRecordChanges.js';
 import { ResetViewButton, useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
@@ -230,7 +229,7 @@ function ListFrameInner({
   const label = getTranslation(collectionConfig.labels.plural, i18n);
   const plural = label.toLowerCase();
   const singular = getTranslation(collectionConfig.labels.singular, i18n).toLowerCase();
-  const router = useRouter();
+  const refreshPage = usePageRefresh();
   const { isTransitioning } = useRouteTransition();
   const pending = useDelayedFlag(isTransitioning, PROGRESS_DELAY);
   const resetView = useResetView({
@@ -284,13 +283,13 @@ function ListFrameInner({
     <ViewError
       error={new Error(loadError)}
       onReset={() => void resetView()}
-      onRetry={() => router.refresh()}
+      onRetry={() => void refreshPage()}
       plural={plural}
     />
   ) : (
     <ListErrorBoundary
       onReset={() => void resetView()}
-      onRetry={() => router.refresh()}
+      onRetry={() => void refreshPage()}
       plural={plural}
     >
       <RelationshipProvider>{Table}</RelationshipProvider>

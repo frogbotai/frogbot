@@ -32,6 +32,12 @@ export async function prepareView(page: Page) {
   );
 }
 
+/** Waits for `selector` and for the page's requests to finish, so a later check sees every error. */
+export async function waitForSettled(page: Page, selector: string) {
+  await page.locator(selector).first().waitFor();
+  await page.waitForLoadState('networkidle');
+}
+
 async function waitForView(page: Page) {
   await page
     .locator('table, .collection-board, .collection-gallery, .frog-calendar, .frog-timeline')
