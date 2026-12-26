@@ -14,6 +14,7 @@ Everything an app or plugin needs on the server comes from `frogbot`. Code that 
 | To walk fields, into arrays, blocks, groups, rows and tabs | `traverseFields` |
 | A collection's top-level fields while a plugin changes the config | `flattenTopLevelFields` |
 | The JSON schema of the data a collection accepts | `getCollectionInputSchema` |
+| An id kept as text, as a collection stores it, or `null` when the collection can't hold it | `toStoredID` |
 | An upload's stored bytes | `readStoredBytes` |
 | A transaction around several writes | `initTransaction`, `commitTransaction`, `killTransaction` |
 | To run a collection's access function | `executeAccess` |
