@@ -1,9 +1,8 @@
+import { Worker } from 'worker_threads';
+
 import type { AttachmentFile } from '../attachmentParts.js';
-import { docxText } from './docxText.js';
-import { limitText } from './limitText.js';
-import { pptxText } from './pptxText.js';
-import { xlsxText } from './xlsxText.js';
-import { checkOfficeZip, OfficeFileError } from './zipGuard.js';
+import type { OfficeResult } from './officeRead.js';
+import { OfficeFileError } from './zipGuard.js';
 
 export type OfficeKind = 'docx' | 'pptx' | 'xlsx';
 
@@ -12,6 +11,9 @@ export type OfficeTextProps = {
   filename: string;
   kind: OfficeKind;
 };
+
+/** A worker that hasn't answered by then is stopped, and the file is refused as too large. */
+export const OFFICE_TIMEOUT_MS = 20_000;
 
 const OFFICE_TYPES = new Map<string, OfficeKind>([
   ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'],
@@ -56,23 +58,60 @@ export function officeKind({ mediaType, filename }: AttachmentFile): OfficeKind 
   return OFFICE_TYPES.get(type);
 }
 
-async function convert({ bytes, filename, kind }: OfficeTextProps): Promise<string> {
-  const archive = await checkOfficeZip(bytes);
+const MAX_WORKERS = 4;
 
-  const text =
-    kind === 'docx'
-      ? await docxText(archive)
-      : kind === 'pptx'
-        ? pptxText(archive)
-        : await xlsxText({ bytes: archive, filename });
+const waiting: (() => void)[] = [];
 
-  return limitText({ text, filename });
+let running = 0;
+
+async function takeSlot(): Promise<void> {
+  if (running === MAX_WORKERS) return new Promise((resolve) => waiting.push(resolve));
+
+  running += 1;
 }
 
-export async function officeText(props: OfficeTextProps): Promise<string> {
-  return convert(props).catch((error: unknown) => {
-    if (error instanceof OfficeFileError) throw error;
+function freeSlot() {
+  const next = waiting.shift();
 
-    throw new OfficeFileError('invalid', { cause: error });
+  if (next) next();
+  else running -= 1;
+}
+
+async function runWorker(props: OfficeTextProps): Promise<OfficeResult> {
+  const bytes = new Uint8Array(props.bytes);
+
+  const worker = new Worker(new URL('./officeWorker.js', import.meta.url), {
+    workerData: { ...props, bytes } satisfies OfficeTextProps,
+    transferList: [bytes.buffer],
   });
+
+  let timer: NodeJS.Timeout | undefined;
+
+  try {
+    return await new Promise<OfficeResult>((resolve) => {
+      timer = setTimeout(() => resolve({ error: 'too-large' }), OFFICE_TIMEOUT_MS);
+
+      worker.once('message', resolve);
+      worker.once('error', (cause) => resolve({ error: 'invalid', cause }));
+      worker.once('exit', () => resolve({ error: 'invalid' }));
+    });
+  } finally {
+    clearTimeout(timer);
+    await worker.terminate();
+  }
+}
+
+/**
+ * Reads an Office file's text in a worker, so inflating and parsing never block the server. Refuses
+ * the file as `too-large` if the worker takes longer than 20 seconds. Reads four files at a time;
+ * the rest wait for their turn, so many uploads at once don't use up the server's memory.
+ */
+export async function officeText(props: OfficeTextProps): Promise<string> {
+  await takeSlot();
+
+  const result = await runWorker(props).finally(freeSlot);
+
+  if ('error' in result) throw new OfficeFileError(result.error, { cause: result.cause });
+
+  return result.text;
 }

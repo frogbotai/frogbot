@@ -1,4 +1,3 @@
-import { docxFile } from './docxGuard.js';
 import { OfficeFileError } from './zipGuard.js';
 
 type HtmlElement = {
@@ -8,10 +7,6 @@ type HtmlElement = {
 };
 
 type HtmlNode = HtmlElement | string;
-
-const MAX_TABLE_WORK = 200_000_000;
-
-const MERGED_CELL_WORK = 100;
 
 const TOKEN = /<(\/?)([a-z0-9]+)((?:\s+[a-z-]+="[^"]*")*)\s*(\/?)>|([^<]+)/g;
 
@@ -41,27 +36,17 @@ function elements(nodes: HtmlNode[]): HtmlElement[] {
   return nodes.filter((node): node is HtmlElement => typeof node !== 'string');
 }
 
-function mergedCells(cell: HtmlElement): number {
-  return Math.max(0, span(cell, 'colspan') * span(cell, 'rowspan') - 1) || 0;
-}
-
 function parseHtml(html: string): HtmlElement {
   const root: HtmlElement = { tag: 'root', attributes: {}, children: [] };
   const stack = [root];
-
-  let tables = 0;
-  let work = 0;
 
   for (const [, closing, tag, attributes, selfClosing, text] of html.matchAll(TOKEN)) {
     const parent = stack[stack.length - 1];
 
     if (text !== undefined) {
       parent.children.push(decode(text));
-      work += text.length * tables ** 2;
     } else if (closing) {
       if (stack.length > 1) stack.pop();
-
-      if (tag === 'table') tables -= 1;
     } else {
       const element: HtmlElement = {
         tag,
@@ -73,14 +58,8 @@ function parseHtml(html: string): HtmlElement {
 
       parent.children.push(element);
 
-      work += mergedCells(element) * MERGED_CELL_WORK;
-
       if (!selfClosing) stack.push(element);
-
-      if (tag === 'table') tables += 1;
     }
-
-    if (work > MAX_TABLE_WORK) throw new OfficeFileError('too-large');
   }
 
   return root;
@@ -142,7 +121,7 @@ function renderList(list: HtmlElement): string[] {
 function renderCell(cell: HtmlElement): string {
   return renderBlocks(cell.children)
     .join(' ')
-    .replace(/\s+/g, (spaces) => (spaces.includes('\n') ? ' ' : spaces))
+    .replace(/\s*\n\s*/g, ' ')
     .replace(/\|/g, '\\|');
 }
 
@@ -257,16 +236,15 @@ function removeControls(text: string): string {
 export async function docxText(bytes: Uint8Array): Promise<string> {
   const { default: mammoth } = await import('mammoth');
 
-  const input = { path: '', file: docxFile(bytes) };
-
   const result = await mammoth
-    .convertToHtml(input, {
-      convertImage: mammoth.images.imgElement(() => Promise.resolve({ src: '' })),
-      includeEmbeddedStyleMap: false,
-    })
+    .convertToHtml(
+      { buffer: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) },
+      {
+        convertImage: mammoth.images.imgElement(() => Promise.resolve({ src: '' })),
+        includeEmbeddedStyleMap: false,
+      },
+    )
     .catch((error: unknown) => {
-      if (error instanceof OfficeFileError) throw error;
-
       throw new OfficeFileError('invalid', { cause: error });
     });
 

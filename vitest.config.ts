@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { defineConfig } from 'vitest/config';
 
@@ -67,6 +68,8 @@ const replacesModules = globSync('test/unit/**/*.spec.ts').filter((file) =>
   /\bvi\.(mock|doMock|resetModules)\(/.test(readFileSync(file, 'utf8')),
 );
 
+const sourceWorker = ['--import', pathToFileURL(resolve('test/unit/sourceWorker.mjs')).href];
+
 const createFirstUser = /@payloadcms\/ui\/dist\/views\/CreateFirstUser\//;
 
 export default defineConfig({
@@ -80,6 +83,7 @@ export default defineConfig({
           include: ['test/unit/**/*.spec.ts'],
           exclude: ['**/node_modules/**', '**/dist/**', '**/.next/**', ...replacesModules],
           environment: 'node',
+          execArgv: sourceWorker,
           isolate: false,
           setupFiles: ['./test/unit/setup.ts'],
           server: { deps: { inline: [createFirstUser] } },
@@ -91,6 +95,7 @@ export default defineConfig({
           name: 'unit-isolated',
           include: replacesModules,
           environment: 'node',
+          execArgv: sourceWorker,
           server: { deps: { inline: [createFirstUser] } },
         },
       },

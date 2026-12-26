@@ -87,7 +87,9 @@ function installPnpmLibsql(root: string, platforms: string[]): string {
 }
 
 function libsqlIncludes(config: ReturnType<typeof withFrogBot>): string[] | undefined {
-  return config.outputFileTracingIncludes?.['**/*']?.filter((path) => !path.includes('strtok3'));
+  return config.outputFileTracingIncludes?.['**/*']?.filter(
+    (path) => !path.includes('strtok3') && !path.includes('server/chunks'),
+  );
 }
 
 function createApp(dir: string): string {
@@ -526,6 +528,33 @@ describe('withFrogBot', () => {
     );
     expect(await resolveExternal('file-type')).toBe(await resolveExternal('file-type'));
     expect(await resolveExternal('payload')).toBeUndefined();
+  });
+
+  it('loads a worker from the server chunk it was built into', () => {
+    const webpackConfig = (options: object) =>
+      withFrogBot().webpack?.({ output: { path: '/app/.next', publicPath: '/_next/' } }, {
+        webpack: { IgnorePlugin: class {} },
+        ...options,
+      } as never);
+
+    expect(webpackConfig({ isServer: true, nextRuntime: 'nodejs' })?.output).toEqual({
+      path: '/app/.next',
+      publicPath: '/_next/',
+      workerPublicPath: './',
+    });
+    expect(webpackConfig({ isServer: false })?.output).not.toHaveProperty('workerPublicPath');
+  });
+
+  it('traces the server chunks of a webpack build, which hold the workers', () => {
+    const chunks = (config: ReturnType<typeof withFrogBot>) =>
+      config.outputFileTracingIncludes?.['**/*']?.filter((path) => path.includes('chunks'));
+
+    expect(chunks(withFrogBot())).toEqual(['.next/server/chunks/**/*.js']);
+    expect(chunks(withFrogBot({ distDir: 'out' }))).toEqual(['out/server/chunks/**/*.js']);
+
+    vi.stubEnv('TURBOPACK', '1');
+
+    expect(chunks(withFrogBot())).toEqual([]);
   });
 
   it('traces the Node entry of strtok3, which file-type imports at runtime', () => {

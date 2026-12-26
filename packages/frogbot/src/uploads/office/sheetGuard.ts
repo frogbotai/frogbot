@@ -16,21 +16,6 @@ const MAX_SHEET_CELLS = 20_000_000;
 
 const ROW_CELLS = 16;
 
-const MAX_TOKEN_BYTES = 1024 * 1024;
-
-const SHEET_DATA = 'sheetData';
-
-const SECTIONS = [
-  ['<!--', '-->'],
-  ['<![CDATA[', ']]>'],
-  ['<?', '?>'],
-];
-
-const [DOUBLE_QUOTE, SINGLE_QUOTE, LESS_THAN, GREATER_THAN, EXCLAMATION, QUESTION] = Array.from(
-  `"'<>!?`,
-  (character) => character.charCodeAt(0),
-);
-
 const WORKBOOK_RELATIONSHIPS = 'xl/_rels/workbook.xml.rels';
 
 const TARGET = /(?=\s(?:([\w.-]*):)?Target=(?:"([^"]*)"|'([^']*)'))/g;
@@ -61,13 +46,13 @@ function decode(value: string): string {
   );
 }
 
-async function readEntry({ zip, entry }: { zip: ZipFile; entry: Entry }): Promise<Buffer> {
+async function readEntry({ zip, entry }: { zip: ZipFile; entry: Entry }): Promise<string> {
   const stream = await zip.openReadStreamPromise(entry);
   const chunks: Buffer[] = [];
 
   for await (const chunk of stream) chunks.push(chunk as Buffer);
 
-  return Buffer.concat(chunks);
+  return utf8.decode(Buffer.concat(chunks));
 }
 
 function sheetPaths(relationships: string): string[] {
@@ -119,60 +104,6 @@ function sheetExtent(xml: string): SheetExtent {
   return { rows: rows + rowTags, columns };
 }
 
-function sectionEnd({ xml, start }: { xml: Buffer; start: number }): number | undefined {
-  const next = xml[start + 1];
-
-  if (next !== EXCLAMATION && next !== QUESTION) return undefined;
-
-  const opening = xml.toString('latin1', start, start + 9);
-  const closing = SECTIONS.find(([open]) => opening.startsWith(open))?.[1];
-
-  if (!closing) return undefined;
-
-  const end = xml.indexOf(closing, start);
-
-  return end === -1 ? xml.length : end + closing.length;
-}
-
-function hasLongToken(xml: Buffer): boolean {
-  if (xml.length <= MAX_TOKEN_BYTES || !xml.includes(SHEET_DATA)) return false;
-
-  let start = 0;
-  let inTag = false;
-  let quote = 0;
-
-  for (let index = 0; index < xml.length; index++) {
-    const code = xml[index];
-
-    if (quote) {
-      if (code === LESS_THAN) return true;
-
-      if (code === quote) quote = 0;
-    } else if (inTag) {
-      if (code === GREATER_THAN) {
-        if (index - start > MAX_TOKEN_BYTES) return true;
-
-        inTag = false;
-        start = index + 1;
-      } else if (code === DOUBLE_QUOTE || code === SINGLE_QUOTE) {
-        quote = code;
-      }
-    } else if (code === LESS_THAN) {
-      if (index - start > MAX_TOKEN_BYTES) return true;
-
-      const end = sectionEnd({ xml, start: index });
-
-      if (end && end - index > MAX_TOKEN_BYTES) return true;
-
-      inTag = !end;
-      start = end ?? index;
-      index = end ? end - 1 : index;
-    }
-  }
-
-  return xml.length - start > MAX_TOKEN_BYTES;
-}
-
 async function checkSheets(zip: ZipFile): Promise<void> {
   const entries: Entry[] = [];
 
@@ -183,7 +114,7 @@ async function checkSheets(zip: ZipFile): Promise<void> {
   for (const entry of entries) {
     if (entryName(entry) !== WORKBOOK_RELATIONSHIPS) continue;
 
-    sheetPaths(utf8.decode(await readEntry({ zip, entry }))).forEach((path) => paths.add(path));
+    sheetPaths(await readEntry({ zip, entry })).forEach((path) => paths.add(path));
   }
 
   let cells = 0;
@@ -191,11 +122,7 @@ async function checkSheets(zip: ZipFile): Promise<void> {
   for (const entry of entries) {
     if (!paths.has(entryName(entry))) continue;
 
-    const xml = await readEntry({ zip, entry });
-
-    if (hasLongToken(xml)) throw new OfficeFileError('too-large');
-
-    const { rows, columns } = sheetExtent(utf8.decode(xml));
+    const { rows, columns } = sheetExtent(await readEntry({ zip, entry }));
 
     cells += Math.max(rows, 1) * (columns + ROW_CELLS);
 
