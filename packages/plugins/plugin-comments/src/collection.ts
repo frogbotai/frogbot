@@ -10,7 +10,14 @@ import {
 } from 'frogbot';
 import { overrideFields } from 'frogbot/internal';
 
-import { authorAccess, createAccess, endRead, readAccess, startRead } from './access.js';
+import {
+  authorAccess,
+  createAccess,
+  endOperation,
+  endRead,
+  readAccess,
+  startRead,
+} from './access.js';
 import { mentionChanges, notifyMentions } from './mentions.js';
 import { hasContent } from './shared.js';
 import type { CommentsEditor } from './types.js';
@@ -163,6 +170,7 @@ export function createCommentsCollection(options: CollectionOptions): Collection
       beforeValidate: [placeBody(options.bodies), ...(overrides.hooks?.beforeValidate ?? [])],
       beforeChange: [fillMentions(options.userSlug), ...(overrides.hooks?.beforeChange ?? [])],
       beforeRead: [endRead, ...(overrides.hooks?.beforeRead ?? [])],
+      afterOperation: [endOperation, ...(overrides.hooks?.afterOperation ?? [])],
       afterRead: [hideBodies([...options.editors.keys()]), ...(overrides.hooks?.afterRead ?? [])],
       afterChange: [notifyMentions(options.userSlug), ...(overrides.hooks?.afterChange ?? [])],
     },

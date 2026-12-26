@@ -1,12 +1,12 @@
 import {
   type Access,
+  type CollectionAfterOperationHook,
   type CollectionBeforeOperationHook,
   type CollectionBeforeReadHook,
   type FrogBotRequest,
   isolateObjectProperty,
   type Where,
 } from 'frogbot';
-import { isId } from 'frogbot/internal';
 
 import { readableWhere } from './readable.js';
 
@@ -64,9 +64,23 @@ export const endRead: CollectionBeforeReadHook = ({ doc, req }) => {
   return doc;
 };
 
-/** Read: signed in, and only comments on records the user may read. */
+/** Does the same as `endRead` for a count, and for a read that finds no comments. */
+export const endOperation: CollectionAfterOperationHook = ({ req, result }) => {
+  delete (req as ReadRequest)[READ];
+
+  return result;
+};
+
+/**
+ * Read: signed in, and only comments on records the user may read. Checking those records runs on
+ * a request without the note, so a comments read inside it works out its own answer.
+ */
 export function readAccess(targets: Targets, commentsSlug: string): Access {
-  const filter = async (req: FrogBotRequest, where?: Where): Promise<false | Where> => {
+  const filter = async (request: FrogBotRequest, where?: Where): Promise<false | Where> => {
+    const req: ReadRequest = isolateObjectProperty<ReadRequest>(request, READ);
+
+    delete req[READ];
+
     const wheres = await Promise.all(
       targets.map((slug) => readableWhere({ commentsSlug, req, slug, where })),
     );
@@ -78,7 +92,7 @@ export function readAccess(targets: Targets, commentsSlug: string): Access {
 
   return ({ id, req }) => {
     if (!req.user) return false;
-    if (isId(id)) return filter(req, { id: { equals: id } });
+    if (id !== undefined) return filter(req, { id: { equals: id } });
 
     const read = (req as ReadRequest)[READ];
 

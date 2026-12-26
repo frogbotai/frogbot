@@ -7,6 +7,7 @@ import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 import {
   buildConfig,
+  type CollectionAfterOperationHook,
   type CollectionAfterReadHook,
   type CollectionConfig,
   type Where,
@@ -104,6 +105,21 @@ const countAll: CollectionAfterReadHook = async ({ doc, req }) => {
   });
 
   return { ...doc, all: groups[0].values.comments };
+};
+
+const countAfter: CollectionAfterOperationHook = async ({ operation, req, result }) => {
+  if (!req.context.countAfter || (operation !== 'count' && operation !== 'find')) return result;
+
+  const { groups } = await req.frogbot.aggregate({
+    collection: 'comments',
+    overrideAccess: false,
+    req,
+    values: { comments: { count: true } },
+  });
+
+  req.context.all = groups[0].values.comments;
+
+  return result;
 };
 
 const body = {
@@ -233,7 +249,10 @@ describe('who can read a comment', () => {
       db: sqliteAdapter({ client: { url: `file:${join(dir, 'test.db')}` } }),
       editor: lexicalEditor(),
       plugins: [
-        commentsPlugin({ collections: targets, overrides: { hooks: { afterRead: [countAll] } } }),
+        commentsPlugin({
+          collections: targets,
+          overrides: { hooks: { afterOperation: [countAfter], afterRead: [countAll] } },
+        }),
       ],
       typescript: { autoGenerate: false },
     });
@@ -469,6 +488,35 @@ describe('who can read a comment', () => {
     expect(docs[0]).toMatchObject({ all: (await expected(user)).length });
   });
 
+  it('lets a hook after a count, or after a read that finds nothing, read all the others', async () => {
+    const [user] = users;
+    const { collection, documentId } = comments.find((item) => mayRead(user, item))!;
+    const all = (await expected(user)).length;
+    const req = await as(user);
+
+    req.context.countAfter = true;
+
+    await frogbot.count({
+      collection: 'comments',
+      overrideAccess: false,
+      req,
+      where: { collection: { equals: collection }, documentId: { equals: documentId } },
+    });
+
+    expect(req.context.all).toBe(all);
+
+    delete req.context.all;
+
+    await frogbot.find({
+      collection: 'comments',
+      overrideAccess: false,
+      req,
+      where: { documentId: { equals: 'nothing-here' } },
+    });
+
+    expect(req.context.all).toBe(all);
+  });
+
   it('refuses a path nobody may query before it reaches the database', async () => {
     for (const path of ['nope', 'author.nope', 'author.hash']) {
       await expect(read(users[0], { [path]: { exists: true } })).rejects.toThrow(
@@ -581,4 +629,25 @@ describe('who can read a comment', () => {
       expect(rows).toBeLessThan(100);
     }
   });
+
+  it('checks one record however many comments it has, and none when there are no comments', async () => {
+    await execute(
+      "insert into comments (id, collection, document_id) with recursive n(i) as (select 1 union all select i + 1 from n where i < 45000) select i + 100000, 'owned', '1001' from n",
+    );
+
+    const run = (documentId: string, total: number) =>
+      statements(async () => {
+        const { totalDocs } = await frogbot.count({
+          collection: 'comments',
+          overrideAccess: false,
+          req: await as(loner),
+          where: { collection: { equals: 'owned' }, documentId: { equals: documentId } },
+        });
+
+        expect(totalDocs).toBe(total);
+      });
+
+    expect((await run('1001', 45_001)).rows).toBeLessThan(20);
+    expect((await run('nothing-here', 0)).rows).toBeLessThan(10);
+  }, 60_000);
 });

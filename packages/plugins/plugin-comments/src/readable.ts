@@ -1,51 +1,19 @@
-import { executeAccess, type FrogBotRequest, type Where } from 'frogbot';
+import { executeAccess, type FrogBotRequest, toStoredID, type Where } from 'frogbot';
 
 const PAGE = 1000;
 
-const OBJECT_ID = /^[\da-f]{24}$/i;
+const FEW = 50;
 
-const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+type Records = { commentsSlug: string; req: FrogBotRequest; slug: string; where: Where };
 
-type Records = { ids: string[]; req: FrogBotRequest; slug: string };
-
-type Commented = { collection: string; locale?: string; where: Where };
-
-function storedIds({ ids, req, slug }: Records): (number | string)[] {
-  const { collections, db } = req.frogbot;
-  const custom = collections[slug]?.config.flattenedFields.find(({ name }) => name === 'id');
-  const generated = custom ? undefined : db.name;
-
-  if ((custom?.type ?? db.defaultIDType) === 'number') {
-    const limit = generated === 'postgres' ? 2 ** 31 : Infinity;
-
-    return ids
-      .map(Number)
-      .filter(
-        (id, index) =>
-          String(id) === ids[index] &&
-          Math.abs(id) < limit &&
-          (custom !== undefined || Number.isInteger(id)),
-      );
-  }
-
-  if (generated === 'mongoose') return ids.filter((id) => OBJECT_ID.test(id));
-  if (generated === 'postgres') return ids.filter((id) => UUID.test(id));
-
-  return ids;
-}
-
-async function readableIds({
-  commented,
-  req,
-  slug,
-}: Omit<Records, 'ids'> & { commented: Commented }): Promise<string[]> {
-  const { db } = req.frogbot;
+async function readableIds({ commentsSlug, req, slug, where }: Records): Promise<string[]> {
   const readable = { collection: slug, overrideAccess: false, req };
 
   const read = async (where?: Where) => {
     const { docs } = await req.frogbot.find({
       ...readable,
       depth: 0,
+      joins: false,
       pagination: false,
       select: {},
       where,
@@ -54,21 +22,39 @@ async function readableIds({
     return docs.map((doc) => String(doc.id));
   };
 
-  const { totalDocs: comments } = await db.count({ ...commented, req });
+  const commented = (limit?: number) =>
+    req.frogbot.findDistinct({
+      collection: commentsSlug,
+      field: 'documentId',
+      limit,
+      overrideAccess: true,
+      req,
+      showHiddenFields: true,
+      trash: true,
+      where,
+    });
 
-  if (comments > PAGE) {
+  const first = await commented(FEW);
+  const { totalDocs } = first;
+
+  if (!totalDocs) return [];
+
+  if (totalDocs > PAGE) {
     const { totalDocs: records } = await req.frogbot.count(readable);
 
-    if (records <= comments) return read();
+    if (records <= totalDocs) return read();
   }
 
-  const { values } = await db.findDistinct({ ...commented, field: 'documentId', req });
-  const ids = values.map(({ documentId }) => String(documentId));
-  const stored = storedIds({ ids, req, slug });
+  const { values } = first.hasNextPage ? await commented() : first;
+
+  const ids = values
+    .map(({ documentId }) => toStoredID({ collection: slug, id: String(documentId), req }))
+    .filter((id) => id !== null);
+
   const found: string[] = [];
 
-  for (let start = 0; start < stored.length; start += PAGE) {
-    found.push(...(await read({ id: { in: stored.slice(start, start + PAGE) } })));
+  for (let start = 0; start < ids.length; start += PAGE) {
+    found.push(...(await read({ id: { in: ids.slice(start, start + PAGE) } })));
   }
 
   return found;
@@ -77,9 +63,8 @@ async function readableIds({
 /**
  * The comments on `slug`'s records that the request's user may read, or `null` for none. When
  * the user may read only some records, it takes the records that comments matching `where` are on
- * and asks which of those the user may read. If more comments match than there are records the
- * user may read, it lists those records instead. It skips a stored id that the collection's id
- * type can't hold, because Postgres and MongoDB fail the whole query on one.
+ * and asks which of those the user may read. If those are many, and more than the records the user
+ * may read, it lists the records the user may read instead.
  */
 export async function readableWhere({
   commentsSlug,
@@ -106,13 +91,7 @@ export async function readableWhere({
   if (result === true) return own;
   if (!result) return null;
 
-  const commented = {
-    collection: commentsSlug,
-    locale: req.locale ?? undefined,
-    where: { and: [own, where] },
-  };
-
-  const ids = await readableIds({ commented, req, slug });
+  const ids = await readableIds({ commentsSlug, req, slug, where: { and: [own, where] } });
 
   return { and: [own, { documentId: { in: ids } }] };
 }
