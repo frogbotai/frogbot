@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { inspect } from 'node:util';
 
 import { trustedHosts } from '@frogbotai/plugin-environments';
 import { type FrogBot, frogbotError } from 'frogbot';
@@ -383,6 +384,44 @@ describe('environmentsPlugin', () => {
     expect(commands('pnpm install')).toHaveLength(1);
   });
 
+  it('hides a credential in the cause of an error it passes on', async () => {
+    const user = await createUser('cause@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'node-web', user });
+
+    vi.spyOn(vm, 'start').mockRejectedValueOnce(
+      frogbotError('vm.unreachable', { cause: new Error(`proxy 502: ${GITHUB}`) }),
+    );
+
+    const error: unknown = await frogbot.vm
+      .start({ id: created.id, user })
+      .catch((cause: unknown) => cause);
+
+    expect(error).toMatchObject({ code: 'vm.unreachable', retryable: true });
+    expect(inspect(error)).not.toContain(GITHUB);
+  });
+
+  it('stops a VM whose start the caller aborted partway', async () => {
+    const user = await createUser('aborted@example.com', GITHUB);
+    const created = await frogbot.vm.create({ environment: 'node-web', user });
+    const ref = { vmId: created.id, binding: created.binding! };
+    const controller = new AbortController();
+    const restarted = await restartedAdapter();
+
+    vi.spyOn(vm, 'connect').mockImplementationOnce(() => {
+      controller.abort();
+
+      return Promise.reject(new Error('The caller aborted.'));
+    });
+
+    const stop = vi.spyOn(vm, 'stop');
+
+    await expect(
+      restarted.start({ ...ref, credentials: {}, signal: controller.signal }),
+    ).rejects.toThrow();
+    expect(stop.mock.lastCall?.[0].signal?.aborted).not.toBe(true);
+    expect((await fake.inspect(ref)).state).toBe('stopped');
+  });
+
   it('boots a VM again that a lost server left running before it was ready', async () => {
     const user = await createUser('half@example.com', GITHUB);
     const created = await frogbot.vm.create({ environment: 'node-web', user });
@@ -418,7 +457,7 @@ describe('environmentsPlugin', () => {
 
     const refusal = {
       code: 'vm.invalid',
-      message: expect.stringContaining("Add 'node-web' back"),
+      message: expect.stringMatching(/Add 'node-web' back(?!.*delete)/),
     };
 
     await expect(restarted.start({ ...ref, credentials: {} })).rejects.toMatchObject(refusal);
