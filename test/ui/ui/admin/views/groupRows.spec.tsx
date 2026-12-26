@@ -86,7 +86,7 @@ function List({
       {['a', 'b', 'c'].map((id) => (
         <Group id={id} key={id} later={later.includes(id)} />
       ))}
-      <output>{groups.rowProps.doneIds?.join()}</output>
+      <output>{groups.rowProps.doneIds?.toSorted().join()}</output>
       {groups.failed ? <button onClick={groups.retry}>Retry</button> : null}
     </GroupRowsProvider>
   );
@@ -486,4 +486,85 @@ describe('the rows of groups the page left out', () => {
 
     expect(screen.getByTestId('a').textContent).toBe('a v2');
   });
+
+  it.each(Array.from({ length: 150 }, (_, seed) => seed + 1))(
+    'ends with the newest rows of every group near the screen (seed %i)',
+    async (seed) => {
+      let state = seed;
+
+      const random = (below: number) => {
+        state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+
+        return Math.floor((state / 2 ** 32) * below);
+      };
+
+      let version = 1;
+      let search = '';
+      let online = true;
+      const nearNow = new Set<string>();
+
+      serverFunction.mockImplementation((call) => {
+        const answered = answer(
+          `v${version} ${(call.args.where.title as { like: string }).like}`,
+          (text) => <Rows>{text}</Rows>,
+        )(call);
+
+        return new Promise((resolve, reject) => {
+          const works = online && random(8) > 0;
+
+          setTimeout(() => (works ? resolve(answered) : reject(new Error('500'))), random(900));
+        });
+      });
+
+      const { rerender } = render(<List render="1" search="" />);
+
+      const scroll = (id: string, isNear: boolean) => {
+        near(id, isNear);
+        if (isNear) nearNow.add(id);
+        else nearNow.delete(id);
+      };
+
+      const steps: (() => void)[] = [
+        () => scroll('abc'[random(3)], true),
+        () => scroll('abc'[random(3)], true),
+        () => scroll('abc'[random(3)], false),
+        () => {
+          version += 1;
+          rerender(<List render={String(version)} search={search} />);
+        },
+        () => {
+          version += 1;
+          search = 'xy'[random(2)];
+          rerender(<List render={String(version)} search={search} />);
+        },
+        () => {
+          online = random(2) === 0;
+          if (online) act(() => void window.dispatchEvent(new Event('online')));
+        },
+      ];
+
+      for (let step = 0; step < 15; step++) {
+        steps[random(steps.length)]();
+        await act(() => vi.advanceTimersByTimeAsync(random(500)));
+      }
+
+      online = true;
+
+      for (let turn = 0; turn < 40; turn++) {
+        act(() => screen.queryByRole('button', { name: 'Retry' })?.click());
+        await act(() => vi.advanceTimersByTimeAsync(200));
+      }
+
+      for (const id of 'abc') {
+        expect(screen.getByTestId(id).textContent).toBe(
+          nearNow.has(id) ? `${id} v${version} ${search}` : '',
+        );
+      }
+
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect(screen.getByRole('status').textContent).toBe(
+        [...[...nearNow].map((id) => `${id}1`), 'first'].sort().join(),
+      );
+    },
+  );
 });
