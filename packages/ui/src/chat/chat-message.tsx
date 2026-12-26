@@ -50,8 +50,7 @@ function isSettled(before: ChatMessageProps, after: ChatMessageProps) {
 
 /**
  * One message of the thread with its actions row, or its editor while it is edited. While a reply
- * streams, only its own row and rows whose props change render again: the AI SDK changes the
- * streaming message in place, so that row never compares equal.
+ * streams, its own row always renders, and other rows render only when their props change.
  */
 export const ChatMessage = memo(function ChatMessage({
   message,
