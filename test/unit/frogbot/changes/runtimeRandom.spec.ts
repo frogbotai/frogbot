@@ -7,6 +7,7 @@ import type { RecordChange } from '../../../../packages/frogbot/src/changes/type
 
 type Person = {
   closed: boolean;
+  events: string[][];
   got: string[];
   joined: number;
   left?: number;
@@ -89,12 +90,14 @@ async function play(seed: number) {
   const people: (Person & { leave: () => void })[] = [];
   const open = new Map<string, RecordChange[]>();
   const published: RecordChange[] = [];
+  const commits: RecordChange[][] = [];
   let count = 0;
 
   const join = async () => {
     const name = `${['all', 'even', 'none'][random(3)]}-${people.length}`;
     const person = {
       closed: false,
+      events: [] as string[][],
       got: [] as string[],
       joined: published.length,
       leave: () => {},
@@ -110,7 +113,12 @@ async function play(seed: number) {
       },
       collections: null,
       headers: new Headers({ 'x-person': name }),
-      send: (changes) => person.got.push(...changes.map(({ updatedAt }) => updatedAt)),
+      send: (changes) => {
+        const times = changes.map(({ updatedAt }) => updatedAt);
+
+        person.events.push(times);
+        person.got.push(...times);
+      },
     });
 
     person.leave = unsubscribe;
@@ -129,7 +137,10 @@ async function play(seed: number) {
     runtime.record({ change, transactionID: transaction });
 
     if (transaction) open.set(transaction, [...(open.get(transaction) ?? []), change]);
-    else published.push(change);
+    else {
+      published.push(change);
+      commits.push([change]);
+    }
   };
 
   const end = async () => {
@@ -143,6 +154,7 @@ async function play(seed: number) {
 
     if (random(3)) {
       published.push(...changes);
+      commits.push(changes);
       await db.commitTransaction(transaction);
     } else await db.rollbackTransaction(transaction);
   };
@@ -168,18 +180,18 @@ async function play(seed: number) {
 
   await settle(200);
 
-  return { errors: vi.mocked(payload.logger.error).mock.calls, people, published };
+  return { errors: vi.mocked(payload.logger.error).mock.calls, commits, people, published };
 }
 
 describe('record changes runtime, with random saves, transactions, sign-outs and reconnects', () => {
   it.each(Array.from({ length: 150 }, (_, seed) => seed + 1))(
-    'sends each person what they may read, once and in order (seed %i)',
+    'sends each person what they may read, once, in order and one event per save or commit (seed %i)',
     async (seed) => {
-      const { errors, people, published } = await play(seed);
+      const { commits, errors, people, published } = await play(seed);
 
       expect(errors).toEqual([]);
 
-      for (const { closed, got, joined, left, name, signedOut } of people) {
+      for (const { closed, events, got, joined, left, name, signedOut } of people) {
         const mayGet = published.filter((change) => canRead(name, change));
         const order = mayGet.map(({ updatedAt }) => updatedAt);
         const owed = published
@@ -189,6 +201,13 @@ describe('record changes runtime, with random saves, transactions, sign-outs and
 
         expect(got).toEqual(order.filter((time) => got.includes(time)));
         expect(new Set(got).size).toBe(got.length);
+
+        const eventsOwed = commits
+          .map((changes) => changes.filter((change) => canRead(name, change)))
+          .map((changes) => changes.map(({ updatedAt }) => updatedAt))
+          .filter(([first]) => got.includes(first));
+
+        expect(events).toEqual(eventsOwed);
 
         if (signedOut !== undefined) {
           const after = new Set(published.slice(signedOut).map(({ updatedAt }) => updatedAt));

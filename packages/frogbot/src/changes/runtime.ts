@@ -139,17 +139,18 @@ async function authenticate({
 }
 
 async function dispatch({
-  changes,
+  events,
   fail,
   payload,
   subscribers,
 }: {
-  changes: RecordChange[];
+  events: RecordChange[][];
   fail: (error: unknown) => void;
   payload: Payload;
   subscribers: ChangesSubscriber[];
 }): Promise<void> {
   const byCredential = groupBy(subscribers, ({ headers }) => JSON.stringify([...headers]));
+  const changes = events.flat();
   const sending: Promise<void>[] = [];
 
   const sendTo = async (group: ChangesSubscriber[]) => {
@@ -169,11 +170,13 @@ async function dispatch({
     }
 
     for (const subscriber of group) {
-      const sent = wanted.filter(
-        (change) => allowed.has(change) && wants(subscriber, change.collection),
-      );
+      for (const event of events) {
+        const sent = event.filter(
+          (change) => allowed.has(change) && wants(subscriber, change.collection),
+        );
 
-      if (sent.length) subscriber.send(sent);
+        if (sent.length) subscriber.send(sent);
+      }
     }
   };
 
@@ -219,7 +222,7 @@ function createChangesRuntime({ payload }: { payload: Payload }): ChangesState {
   const instance = randomUUID();
   const pending = new Map<number | string, RecordChange[]>();
   const subscribers = new Set<ChangesSubscriber>();
-  const waiting: RecordChange[] = [];
+  const waiting: RecordChange[][] = [];
   let queue = Promise.resolve();
   let bus: Promise<(() => Promise<void>) | undefined> | undefined;
 
@@ -232,12 +235,12 @@ function createChangesRuntime({ payload }: { payload: Payload }): ChangesState {
     if (!waiting.length) {
       queue = queue
         .then(() =>
-          dispatch({ changes: waiting.splice(0), fail, payload, subscribers: [...subscribers] }),
+          dispatch({ events: waiting.splice(0), fail, payload, subscribers: [...subscribers] }),
         )
         .catch(fail);
     }
 
-    for (const change of changes) waiting.push(change);
+    waiting.push(changes);
   };
 
   const publish = (changes: RecordChange[]) => {

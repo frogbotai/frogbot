@@ -119,8 +119,7 @@ describe('record changes runtime', () => {
     expect(signIns).toHaveLength(6);
 
     for (const { events } of people) {
-      expect(events.map((event) => event.length)).toEqual([1, 99]);
-      expect(ids(events.flat())).toEqual(Array.from({ length: 100 }, (_, index) => index + 1));
+      expect(events.map(ids)).toEqual(Array.from({ length: 100 }, (_, index) => [index + 1]));
     }
   });
 
@@ -139,7 +138,7 @@ describe('record changes runtime', () => {
 
     expect(signIns).toHaveLength(200);
 
-    for (const { events } of people) expect(events.map(ids)).toEqual([[1], [2, 3, 4]]);
+    for (const { events } of people) expect(events.map(ids)).toEqual([[1], [2], [3], [4]]);
   });
 
   it('keeps every change to one record, in order, up to its delete', async () => {
@@ -157,7 +156,8 @@ describe('record changes runtime', () => {
     release();
     await settle();
 
-    expect(ann.events[1].map(({ id, operation }) => [id, operation])).toEqual([
+    expect(ann.events.flat().map(({ id, operation }) => [id, operation])).toEqual([
+      ['first', 'update'],
       ['same', 'create'],
       ['same', 'update'],
       ['same', 'delete'],
@@ -182,7 +182,7 @@ describe('record changes runtime', () => {
 
     expect(ann.events.map(ids)).toEqual([[1]]);
     expect(ann.closed).toBe(1);
-    expect(ben.events.map(ids)).toEqual([[1], [2, 3]]);
+    expect(ben.events.map(ids)).toEqual([[1], [2], [3]]);
   });
 
   it("closes a person's stream when their batch fails, so their page fetches again", async () => {
@@ -229,6 +229,27 @@ describe('record changes runtime', () => {
     await settle();
 
     expect(ann.events.map(ids)).toEqual([[1, 3]]);
+  });
+
+  it('starts sending a single save at once and keeps one event per save or transaction', async () => {
+    const { db, hold, join, record, signIns } = createRuntime();
+    const ann = await join('ann');
+    const release = hold();
+
+    record(change(1));
+    await Promise.resolve();
+
+    expect(signIns).toEqual(['ann']);
+
+    record(change(2), 'both');
+    record(change(3), 'both');
+    record(change(4));
+    await db.commitTransaction('both');
+    release();
+    await settle();
+
+    expect(ann.events.map(ids)).toEqual([[1], [4], [2, 3]]);
+    expect(signIns).toHaveLength(2);
   });
 
   it('sends a change whose request holds no real transaction id', async () => {

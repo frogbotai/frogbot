@@ -142,11 +142,9 @@ describe('record changes', () => {
 
     await booted.payload.delete({ collection: tasksSlug, id: task.id });
 
-    const operations: [number | string, string][] = [];
-
-    while (operations.length < 3) {
-      for (const { id, operation } of await stream.next()) operations.push([id, operation]);
-    }
+    const operations = [await stream.next(), await stream.next(), await stream.next()].map(
+      ([change]) => [change.id, change.operation],
+    );
 
     expect(operations).toEqual([
       [task.id, 'create'],
