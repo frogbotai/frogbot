@@ -57,6 +57,8 @@ const STATES: Record<string, VMState> = {
   unreachable: 'failed',
 };
 
+const PAUSE_LOST = /paused RAM image is lost/;
+
 const PORT_RANGE = [20_000, 30_000] as const;
 
 /** The machine name for a VM id: smolvm takes letters, digits, `_` and single hyphens. */
@@ -209,7 +211,7 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
 
       const state = STATES[(await info(http, machine))?.state ?? ''];
 
-      if (action === 'network' && state === 'running') {
+      if (action === 'network' && (state === 'running' || state === 'paused')) {
         throw frogbotError('vm.running', `Stop the machine '${machine}' to change its network.`);
       }
 
@@ -234,14 +236,52 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
       ...(signal ? { signal } : {}),
     });
 
-  async function resumePaused(target: Target, cause: unknown): Promise<void> {
-    if (!isFrogBotError(cause, 'vm.not-running')) throw cause;
+  const refused = (error: unknown) =>
+    isFrogBotError(error, 'vm.not-running') || isSmolvmError(error, 409);
 
+  const resume = (target: Target) =>
+    lifecycle(target, 'resume').catch(async (cause: unknown) => {
+      if (!isSmolvmError(cause) || !PAUSE_LOST.test(cause.message)) throw cause;
+
+      await lifecycle(target, 'stop');
+
+      throw frogbotError('vm.not-running', {
+        detail:
+          "The machine's memory was lost while it was paused. It is stopped now, with its files.",
+        cause,
+      });
+    });
+
+  async function bringTo(
+    wanted: 'running' | 'stopped',
+    target: Target,
+    request: () => Promise<void>,
+  ): Promise<void> {
     const { machine, url } = bindingOf(target.binding);
 
-    if ((await info(server(url), machine, target.signal))?.state !== 'paused') throw cause;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await request();
+      } catch (cause) {
+        if (!refused(cause) || attempt === 3) throw cause;
 
-    await lifecycle(target, 'resume');
+        const now = STATES[(await info(server(url), machine, target.signal))?.state ?? ''];
+
+        if (now === wanted) return;
+        if (now !== 'paused') continue;
+
+        const resumed = await resume(target).then(
+          () => true,
+          (error: unknown) => {
+            if (refused(error)) return false;
+
+            throw error;
+          },
+        );
+
+        if (resumed && wanted === 'running') return;
+      }
+    }
   }
 
   const publishing = new Map<string, Promise<unknown>>();
@@ -340,15 +380,11 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
 
       await sendCredentials(target, credentials);
 
-      await lifecycle(target, 'start', { branchable: branchable ?? false }).catch(
-        (cause: unknown) => resumePaused(target, cause),
+      await bringTo('running', target, () =>
+        lifecycle(target, 'start', { branchable: branchable ?? false }),
       );
     },
-    stop: (ref) =>
-      lifecycle(ref, 'stop').catch(async (cause: unknown) => {
-        await resumePaused(ref, cause);
-        await lifecycle(ref, 'stop');
-      }),
+    stop: (ref) => bringTo('stopped', ref, () => lifecycle(ref, 'stop')),
     async destroy({ binding, signal }) {
       if (!binding) return;
 
@@ -363,7 +399,7 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
     pause: (ref) => lifecycle(ref, 'pause'),
     async resume({ credentials, ...ref }) {
       await sendCredentials(ref, credentials);
-      await lifecycle(ref, 'resume');
+      await resume(ref);
     },
     async branch({ labels, signal, source, vmId }) {
       const name = machineName(vmId);
