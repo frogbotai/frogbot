@@ -18,6 +18,14 @@ export type {
   ToolApprovalOption,
   ToolApprovalResult,
 } from '../tools/approval.js';
+export type {
+  BashBackground,
+  BashEnd,
+  BashOutputResult,
+  BashResult,
+  CodingToolOptions,
+} from '../tools/coding/index.js';
+export { bash, bashKill, bashOutput, codingTools } from '../tools/coding/index.js';
 export { question, QuestionInput, QuestionOutput } from '../tools/question.js';
 export type {
   DescribedCollection,
