@@ -22,7 +22,7 @@ type During = {
   failOn?: number;
   failReads?: boolean;
   keepDrafts?: boolean;
-  replaceArgs?: Partial<UpdateManyArgs<string>>;
+  replaceArgs?: { data?: { state: string }; where?: Where };
 };
 
 type Calls = {
@@ -111,7 +111,7 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
             beforeOperation: [
               ({ args, operation }) => {
                 if (operation !== 'update' || !during.keepDrafts) return;
-                const { _status, ...data } = (args as UpdateManyArgs<string>).data;
+                const { _status, ...data } = args.data;
 
                 return { ...args, data };
               },
@@ -162,8 +162,12 @@ describe(`bulk update [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
               ({ args, operation, result }) => {
                 if (operation !== 'update') return result;
                 const { docs } = result as unknown as { docs: Row[] };
-                const { where, limit } = args as UpdateManyArgs<string>;
-                calls.after.push({ docs: docs.length, where, limit });
+
+                calls.after.push({
+                  docs: docs.length,
+                  where: 'where' in args && args.where,
+                  limit: 'limit' in args && args.limit,
+                });
 
                 if (docs.some(({ index }) => index === during.failOn)) {
                   throw new Error('audit sink rejected the update');
