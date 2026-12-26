@@ -313,7 +313,8 @@ export function withDrive(
 
                 return args;
               },
-              ({ args, operation }) => (operation === 'read' ? withoutPopulatedText(args) : args),
+              ({ args, collection: files, operation }) =>
+                operation === 'read' && !files.select ? withoutPopulatedText(args) : args,
             ],
           }),
       beforeValidate: [

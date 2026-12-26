@@ -35,11 +35,11 @@ describe('drivePlugin', () => {
 
     const hooks = collections.find(({ slug }) => slug === 'files')?.hooks?.beforeOperation ?? [];
 
-    const selectOf = async (incoming: object, operation = 'read') => {
+    const selectOf = async (incoming: object, operation = 'read', collection = {}) => {
       let args: unknown = incoming;
 
       for (const hook of hooks) {
-        args = (await hook({ args, operation, req: { context: {} } } as never)) ?? args;
+        args = (await hook({ args, collection, operation, req: { context: {} } } as never)) ?? args;
       }
 
       return (args as { select?: unknown }).select;
@@ -50,5 +50,6 @@ describe('drivePlugin', () => {
     expect(await selectOf({})).toBeUndefined();
     expect(await selectOf({ currentDepth: 0 })).toBeUndefined();
     expect(await selectOf({ currentDepth: 2 }, 'update')).toBeUndefined();
+    expect(await selectOf({ currentDepth: 2 }, 'read', { select: () => ({}) })).toBeUndefined();
   });
 });
