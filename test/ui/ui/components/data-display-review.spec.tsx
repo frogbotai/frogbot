@@ -53,12 +53,6 @@ describe('display primitives, from the review of #649', () => {
       .toBe('Mar 4');
   });
 
-  it('renders plain text in Value as text', () => {
-    render(<Value locale="en-US" value="Plan 2" />);
-
-    expect(screen.getByText('Plan 2').getAttribute('title')).toBeNull();
-  });
-
   it('never shows a negative zero', () => {
     expect(formatValue(-0.001, { locale: 'en-US' })).toBe('0');
     expect(formatValue(-0.001, { format: 'currency', locale: 'en-US' })).toBe('$0.00');

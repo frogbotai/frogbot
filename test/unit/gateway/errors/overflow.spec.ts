@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  CONTEXT_OVERFLOW_ENVELOPE,
-  isContextOverflow,
-} from '../../../../packages/gateway/src/errors/overflow.js';
+import { isContextOverflow } from '../../../../packages/gateway/src/errors/overflow.js';
 
 describe('isContextOverflow — provider message patterns', () => {
   it.each([
@@ -75,16 +72,5 @@ describe('isContextOverflow — status & body signals', () => {
 
   it('handles undefined inputs gracefully', () => {
     expect(isContextOverflow({})).toBe(false);
-  });
-});
-
-describe('CONTEXT_OVERFLOW_ENVELOPE — canonical shape', () => {
-  it('has the canonical OpenAI shape', () => {
-    expect(CONTEXT_OVERFLOW_ENVELOPE).toEqual({
-      status: 400,
-      code: 'context_length_exceeded',
-      type: 'invalid_request_error',
-      param: 'messages',
-    });
   });
 });

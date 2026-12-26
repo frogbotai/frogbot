@@ -2,8 +2,6 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { CHANNEL_TASK_SLUG, getChannelHost } from '../../../packages/frogbot/src/channels/host.js';
 import type { ChannelTaskInput } from '../../../packages/frogbot/src/channels/types.js';
 import { buildTriggerEndpoints } from '../../../packages/frogbot/src/triggers/endpoints.js';

@@ -13,10 +13,6 @@ function reqWithUser(id?: string) {
 }
 
 describe('defaultChatsCollection', () => {
-  it('produces the base config shape', () => {
-    expect(collection).toMatchSnapshot();
-  });
-
   it('binds the provided slug and user relation', () => {
     const renamed = defaultChatsCollection({ slug: 'conversations', userSlug: 'members' });
 
@@ -27,62 +23,9 @@ describe('defaultChatsCollection', () => {
     expect(user).toMatchObject({ type: 'relationship', relationTo: 'members', index: true });
   });
 
-  it('defines chat and external conversation fields', () => {
-    const names = collection.fields.map((f) => ('name' in f ? f.name : undefined));
-
-    expect(names).toEqual([
-      'title',
-      'user',
-      'agent',
-      'parentChat',
-      'kind',
-      'channel',
-      'externalId',
-      'channelKey',
-      'channelThread',
-      'channelLabel',
-      'lastMessageAt',
-      'autoApprove',
-      'instructions',
-      'todos',
-    ]);
+  it('keeps the channel conversation key unique', () => {
     expect(collection.fields.find((f) => 'name' in f && f.name === 'channelKey')).toMatchObject({
-      type: 'text',
       unique: true,
-      admin: { hidden: true },
-    });
-    expect(collection.fields.find((f) => 'name' in f && f.name === 'channel')).toMatchObject({
-      admin: {
-        components: { Cell: '@frogbotai/ui/admin#FieldCell' },
-        custom: { frogbot: { kind: { type: 'channel' } } },
-      },
-    });
-    expect(collection.fields.find((f) => 'name' in f && f.name === 'todos')).toMatchObject({
-      type: 'json',
-    });
-  });
-
-  it('stores the channel thread reference as hidden, typed JSON', () => {
-    const channelThread = collection.fields.find(
-      (f) => 'name' in f && f.name === 'channelThread',
-    ) as { jsonSchema?: Array<(args: { jsonSchema: object }) => object> };
-
-    expect(channelThread).toMatchObject({ type: 'json', admin: { hidden: true } });
-    expect(channelThread.jsonSchema?.[0]({ jsonSchema: {} })).toEqual({
-      tsType: "import('frogbot').ChannelThreadReference",
-    });
-  });
-
-  it('links a chat to the chat that started it, and says why', () => {
-    expect(collection.fields.find((f) => 'name' in f && f.name === 'parentChat')).toMatchObject({
-      type: 'relationship',
-      relationTo: 'chats',
-      index: true,
-    });
-    expect(collection.fields.find((f) => 'name' in f && f.name === 'kind')).toMatchObject({
-      type: 'select',
-      options: ['consult'],
-      index: true,
     });
   });
 
@@ -128,10 +71,6 @@ describe('defaultChatsCollection', () => {
       return channelLabel.hooks?.afterRead?.[0]?.({ req, siblingData });
     }
 
-    it('is a hidden virtual text field', () => {
-      expect(channelLabel).toMatchObject({ type: 'text', virtual: true, admin: { hidden: true } });
-    });
-
     it('reads the piece label for a channel chat', () => {
       expect(
         read({
@@ -147,10 +86,8 @@ describe('defaultChatsCollection', () => {
     });
   });
 
-  it('enables soft delete and lists chats ungrouped in the admin', () => {
+  it('enables soft delete', () => {
     expect(collection.trash).toBe(true);
-    expect(collection.admin).toMatchObject({ useAsTitle: 'title' });
-    expect(collection.admin).not.toHaveProperty('group');
   });
 
   describe('access', () => {

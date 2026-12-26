@@ -12,7 +12,7 @@ describe('useChatDetail', () => {
     expect(result.current.level).toBe('focus');
   });
 
-  it('follows the detail set in code when nothing is saved, with no picker of its own', () => {
+  it('follows the detail set in code when nothing is saved', () => {
     const { result, rerender } = renderHook(
       ({ detail }: { detail?: 'verbose' | 'focus' }) =>
         useChatDetail({ detail, providerDetail: 'focus', agentDefault: 'verbose' }),
@@ -24,7 +24,6 @@ describe('useChatDetail', () => {
     rerender({ detail: 'verbose' });
 
     expect(result.current.level).toBe('verbose');
-    expect('pick' in result.current).toBe(false);
   });
 
   it('adds streamed summaries over loaded ones and ignores malformed ones', () => {

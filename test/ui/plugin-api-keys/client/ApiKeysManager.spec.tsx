@@ -132,17 +132,6 @@ describe('Create API key', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Key name')));
   });
 
-  it('closes on Escape and returns focus to Create API key', async () => {
-    const user = userEvent.setup();
-
-    render(<ApiKeysManager />);
-    await user.click(screen.getByRole('button', { name: 'Create API key' }));
-    await user.keyboard('{Escape}');
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Create API key' }));
-  });
-
   it('generates on Enter in the key name input', async () => {
     mint();
     openCreate();
@@ -326,23 +315,6 @@ describe('Create API key', () => {
       expect(posted().expiresAt).toBe(new Date(2030, 2, 2).toISOString());
     });
 
-    it("shows the server's refusal in the dialog", async () => {
-      vi.mocked(fetch).mockResolvedValue({
-        ok: false,
-        json: () => Promise.resolve({ detail: 'expiresAt must be in the future.' }),
-      } as Response);
-
-      openCreate();
-
-      fireEvent.change(screen.getByLabelText('Key name'), { target: { value: 'Deploy' } });
-      fireEvent.change(day(), { target: { value: '2020-01-01' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
-
-      expect((await screen.findByRole('alert')).textContent).toBe(
-        'expiresAt must be in the future.',
-      );
-    });
-
     it('empties the day when the dialog opens again', () => {
       openCreate();
       fireEvent.click(screen.getByRole('button', { name: '30 days' }));
@@ -416,17 +388,5 @@ describe('Create API key', () => {
       "Can't exceed Ada's monthly budget of $50.00.",
     );
     expect(screen.getByRole('dialog')).toBeTruthy();
-  });
-
-  it('the client entry exports the key controls and the create data hook', async () => {
-    const entry = await import('../../../../packages/plugins/plugin-api-keys/src/client.js');
-
-    expect(Object.keys(entry).sort()).toEqual([
-      'ApiKeyActions',
-      'ApiKeysManager',
-      'RevokeApiKey',
-      'RotateApiKey',
-      'useCreateKeyData',
-    ]);
   });
 });

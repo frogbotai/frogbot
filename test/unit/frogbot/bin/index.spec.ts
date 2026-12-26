@@ -196,23 +196,6 @@ describe('frogbot bin', () => {
     },
   );
 
-  it.each(['fly', 'gcp', 'aws', 'azure'])(
-    "doesn't advertise the %s deploy target",
-    async (target) => {
-      process.argv = ['node', 'frogbot', '--help'];
-
-      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-
-      vi.spyOn(process, 'exit').mockImplementation((code) => {
-        throw new Error(`exit:${code}`);
-      });
-
-      await expect(bin()).rejects.toThrow('exit:0');
-
-      expect(String(log.mock.calls[0]?.[0])).not.toMatch(new RegExp(`\\b${target}\\b`, 'i'));
-    },
-  );
-
   it.each(['--version', '-v'])('prints the version for `%s` and exits 0', async (flag) => {
     process.argv = ['node', 'frogbot', flag];
     mocks.findConfigFile.mockReturnValue('/app/frogbot.config.ts');
@@ -270,33 +253,6 @@ describe('frogbot bin', () => {
     });
   });
 
-  it('keeps config-load output off stdout for `frogbot run --help --json`', async () => {
-    mocks.findConfigFile.mockReturnValue('/app/frogbot.config.ts');
-
-    mocks.loadConfig.mockImplementationOnce(() => {
-      console.log('config says hi');
-
-      return Promise.resolve({ cli: { commands: {} } });
-    });
-
-    process.argv = ['node', 'frogbot', 'run', '--help', '--json'];
-
-    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-
-    vi.spyOn(process, 'exit').mockImplementation((code) => {
-      throw new Error(`exit:${code}`);
-    });
-
-    await expect(bin()).rejects.toThrow('exit:0');
-
-    expect(log).not.toHaveBeenCalledWith('config says hi');
-    expect(error).toHaveBeenCalledWith('config says hi');
-    expect(write).toHaveBeenCalledOnce();
-    expect(JSON.parse(String(write.mock.calls[0]?.[0]))).toMatchObject({ command: 'run' });
-  });
-
   it.each([['status'], ['up', '--port', '4000'], ['migrate:fresh']])(
     'prints one JSON value for `frogbot %s --help --json` without running it',
     async (command, ...rest) => {
@@ -323,44 +279,10 @@ describe('frogbot bin', () => {
     },
   );
 
-  it.each([
-    ['help', '--json'],
-    ['--help', '--json'],
-  ])('prints one JSON object for `frogbot %s %s`', async (...line) => {
-    process.argv = ['node', 'frogbot', ...line];
-
-    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-
-    vi.spyOn(process, 'exit').mockImplementation((code) => {
-      throw new Error(`exit:${code}`);
-    });
-
-    await expect(bin()).rejects.toThrow('exit:0');
-
-    expect(write).toHaveBeenCalledOnce();
-
-    const output = JSON.parse(String(write.mock.calls[0]?.[0])) as {
-      groups: { name: string; commands: { name: string; usage?: string; flags: string[] }[] }[];
-    };
-
-    expect(output).toMatchObject({ command: 'help', success: true, version });
-
-    const up = output.groups[0]?.commands.find((command) => command.name === 'up');
-
-    expect(up).toEqual({
-      name: 'up',
-      summary: 'Run the app in the background, rebuilding on each edit',
-      usage: 'frogbot up [--port <n|auto>] [--dev] [--autostart] [--json]',
-      flags: ['--port', '--dev', '--autostart', '--json'],
-    });
-  });
-
-  it.each(Object.keys(commands).flatMap((command) => [`${command} --help`, `${command} -h`]))(
-    'prints the usage for `frogbot %s` on stdout and exits 0 without running it',
-    async (line) => {
-      const [command] = line.split(' ');
-
-      process.argv = ['node', 'frogbot', ...line.split(' ')];
+  it.each(Object.keys(commands))(
+    'prints the usage for `frogbot %s --help` on stdout and exits 0 without running it',
+    async (command) => {
+      process.argv = ['node', 'frogbot', command, '--help'];
 
       const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
 

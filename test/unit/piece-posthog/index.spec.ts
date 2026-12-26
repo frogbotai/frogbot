@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createPosthog } from '../../../packages/pieces/piece-posthog/src/index.js';
 
 const auth = { personalApiKey: 'phx_test' };

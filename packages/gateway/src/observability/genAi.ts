@@ -89,7 +89,7 @@ export function recordGenAiTokenUsage(
 /**
  * Records end-to-end request duration (`gen_ai.server.request.duration`, seconds).
  * When the operation ended in an error, a spec-conditional `error.type` attribute
- * is added, labeled `"<status> <reason phrase>"` (hebo's convention). Status is
+ * is added, labeled `"<status> <reason phrase>"`. Status is
  * taken from the abort-effective code in `otel` when present, else derived from
  * the error via the gateway's canonical error→status translator.
  */

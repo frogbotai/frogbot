@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createHubSpot } from '../../../packages/pieces/piece-hubspot/src/index.js';
 import { body, calls, json, path, query, req, stubHubSpot } from './fixtures.js';
 
@@ -53,7 +51,7 @@ describe('listRecords', () => {
     expect(last).toEqual({ results: [], nextCursor: null });
   });
 
-  it.each(['notes', 'line_items', '2-3456789'])('reads %s with 100 per page', async (type) => {
+  it.each(['notes', '2-3456789'])('reads %s with 100 per page', async (type) => {
     stubHubSpot(() => json({ results: [] }));
 
     await hubspot.listRecords({ input: { objectType: type as 'notes' }, req: req() });

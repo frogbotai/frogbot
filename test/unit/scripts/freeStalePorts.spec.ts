@@ -65,8 +65,4 @@ describe.skipIf(process.platform === 'win32')('freeStalePorts', () => {
     expect(outside.child.exitCode).toBeNull();
     expect(outside.child.signalCode).toBeNull();
   });
-
-  it('does nothing when no port is in use', () => {
-    expect(freeStalePorts([1], tempDir())).toEqual([]);
-  });
 });

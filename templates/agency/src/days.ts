@@ -12,11 +12,6 @@ export const calendarDay = (date: Date) =>
 export const dayStart = (value: unknown) =>
   Math.floor(new Date(String(value)).getTime() / DAY) * DAY;
 
-/** Whether a stored day-only date's day is before `today`'s day. A date due today is not past. */
-export const isPastDue = (value: unknown, today: Date) =>
-  Boolean(value) &&
-  new Date(String(value)).getTime() < calendarDay(today).getTime();
-
 /** Monday 00:00 to the next Monday 00:00 around `today`, in the server's time zone. */
 export function weekOf(today: Date): { start: Date; end: Date } {
   const start = new Date(

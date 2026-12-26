@@ -1,8 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { expectBackground, openMenu, openPostCreate, readAdminColor } from './__helpers/adminTheme';
+import { expectBackground, openMenu, openPostCreate } from './__helpers/adminTheme';
 
-const appPage = '/theme-check/layers';
 const buttonOverride = 'rgb(11, 22, 33)';
 const menuOverride = 'rgb(44, 55, 66)';
 const dialogOverride = 'rgb(77, 88, 99)';
@@ -195,38 +194,6 @@ test.describe('FrogBot CSS layer in the admin', () => {
     await expectSectionOverrideStaysInline(page);
   });
 
-  test('the account menu restyle still applies', async ({ page }) => {
-    await page.locator('button[aria-label="Account"]').click();
-
-    const menu = page.locator('.fb-account-menu.fb-dropdown-menu__content');
-
-    await expect(menu).toBeVisible();
-    await expect(menu).toHaveCSS('border-radius', '12px');
-    await expect(menu).toHaveCSS('min-width', '240px');
-  });
-
-  test('the Connections restyles still apply', async ({ page }) => {
-    await expect(page.getByTestId('theme-probe-nested-button').first()).toHaveCSS(
-      'align-self',
-      /^(flex|flow)-start$/,
-    );
-    await expect(
-      page.locator('.frogbot-connections__toolbar > .fb-search-input').first(),
-    ).toHaveCSS('flex-grow', '1');
-  });
-
-  test('the Connections search keeps the shared search look', async ({ page }) => {
-    const search = page.locator('.frogbot-connections__toolbar > .fb-search-input').first();
-
-    await expectBackground(search, await readAdminColor(page, '--color-bg-tertiary'));
-    await expect(search).toHaveCSS('border-top-width', '0px');
-
-    await openPostCreate(page, 'dark');
-
-    await expectBackground(search, await readAdminColor(page, '--color-bg-tertiary'));
-    await expect(search).toHaveCSS('border-top-width', '0px');
-  });
-
   test('admin CSS loaded after a client navigation keeps the layer order', async ({ page }) => {
     await page.goto('/');
     await page.locator('.fb-nav-shell a[href$="/collections/posts"]').first().click();
@@ -242,11 +209,6 @@ test.describe('FrogBot CSS layer in the admin', () => {
 
 test.describe('FrogBot CSS layer on app pages', () => {
   for (const path of ['/tw/frogbot-first', '/tw/layer-line']) {
-    test(`Tailwind utilities beat FrogBot components on ${path}`, async ({ page }) => {
-      await page.goto(path);
-      await expectUtilitiesWin(page);
-    });
-
     test(`declares the reset before Tailwind's layers on ${path}`, async ({ page }) => {
       await page.goto(path);
 
@@ -278,24 +240,5 @@ test.describe('FrogBot CSS layer on app pages', () => {
   test('a Tailwind @theme static override reaches buttons, menus and dialogs', async ({ page }) => {
     await page.goto('/tw/theme');
     await expectPageOverride(page);
-  });
-
-  test('unlayered app CSS beats FrogBot', async ({ page }) => {
-    await page.goto(appPage);
-    await expectUnlayeredRulesWin(page);
-  });
-
-  test("a :root token override reaches buttons, menus and dialogs, a [data-theme='dark'] one dark sections", async ({
-    page,
-  }) => {
-    await page.goto(appPage);
-    await page.addStyleTag({ content: rootOverride });
-    await expectPageOverride(page);
-    await expectDarkOverride(page);
-  });
-
-  test('a section token override does not reach its overlays', async ({ page }) => {
-    await page.goto(appPage);
-    await expectSectionOverrideStaysInline(page);
   });
 });

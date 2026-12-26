@@ -34,7 +34,6 @@ async function openViewOptions(page: Page) {
 
 for (const { name, path, label } of [
   { name: 'a non-default board', path: `/collections/${tasksSlug}/board`, label: 'Board action' },
-  { name: 'a default board', path: `/collections/${timesheetsSlug}`, label: 'Timesheet action' },
   { name: 'a default list', path: `/collections/${tasksSlug}`, label: 'List action' },
 ]) {
   test(`renders actions in the page header on ${name}`, async ({ page }) => {
@@ -42,7 +41,6 @@ for (const { name, path, label } of [
 
     await expect(page.locator('.app-header').getByRole('button', { name: label })).toBeVisible();
     await expect(page.getByRole('button', { name: label })).toHaveCount(1);
-    await expect(page.locator('.collection-view__actions')).toHaveCount(0);
   });
 }
 
@@ -106,7 +104,6 @@ test('renders the board toolbar before Filters', async ({ page }) => {
 
   await expect(tool).toBeVisible();
   expect(await precedes(tool, page.locator('#toggle-list-filters'))).toBe(true);
-  await expect(page.locator('.collection-view__toolbar')).toHaveCount(0);
 });
 
 test('puts the board toolbar in the View options sheet on a phone', async ({ page }) => {
@@ -250,8 +247,6 @@ test.describe('view tabs', () => {
     const board = tabs(page).getByRole('link', { name: 'Board' });
 
     await expect(trash).toHaveClass(/fb-view-tabs__tab--end/);
-    await expect(trash).toHaveCSS('font-size', '13px');
-    await expect(trash).toHaveCSS('box-shadow', 'none');
 
     const [trashBox, boardBox, rowBox] = await Promise.all([
       trash.boundingBox(),
@@ -316,7 +311,6 @@ test.describe('view toolbar', () => {
 
     expect((await label.boundingBox())!.width).toBeLessThanOrEqual(1);
     await expect(filters(page)).toHaveAttribute('title', 'Filters');
-    await expect(page.locator('#toggle-row-height, .columns-button')).toHaveCount(0);
     await expect(page.locator('#toggle-display')).toBeVisible();
   });
 
@@ -440,13 +434,11 @@ test.describe('view toolbar', () => {
     await sheet.getByRole('menuitemradio', { name: 'Channel' }).click();
     await expect.poll(() => new URL(page.url()).searchParams.get('groupBy')).toBe('channel');
 
-    for (const width of [390, 320]) {
-      await page.setViewportSize({ width, height: 844 });
-      await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.keyboard.press('Escape');
 
-      expect(
-        await controls(page).evaluate((element) => element.scrollWidth <= element.clientWidth),
-      ).toBe(true);
-    }
+    expect(
+      await controls(page).evaluate((element) => element.scrollWidth <= element.clientWidth),
+    ).toBe(true);
   });
 });

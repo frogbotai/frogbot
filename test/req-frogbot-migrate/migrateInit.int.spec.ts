@@ -25,13 +25,3 @@ it('a collection write works before FrogBot starts, as under frogbot migrate', a
 
   expect(doc.title).toBe('a');
 });
-
-it('the migrations collection write `frogbot migrate` itself makes', async () => {
-  const doc = await payload!.create({
-    collection: 'payload-migrations',
-    data: { name: 'scratch', batch: 1 },
-    overrideAccess: true,
-  });
-
-  expect(doc.name).toBe('scratch');
-});

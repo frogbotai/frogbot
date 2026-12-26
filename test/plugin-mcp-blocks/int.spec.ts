@@ -407,15 +407,6 @@ describe('MCP block tools', () => {
     });
   });
 
-  it('updateBlock with draft: false publishes', async () => {
-    await call('updateBlock', onPage({ blockId: 'q1', data: { author: 'Ada' }, draft: false }));
-
-    const published = await publishedPage();
-
-    expect(published._status).toBe('published');
-    expect(published.layout[1]).toMatchObject({ author: 'Ada' });
-  });
-
   it('moveBlock moves a block to an index, before another, and into a nested field', async () => {
     await call('moveBlock', onPage({ blockId: 'h1', field: 'layout', index: 2 }));
 

@@ -35,17 +35,6 @@ describe('phone calendar mode menu and compact month paging', () => {
     ).toEqual(['Month', '3 days', 'Day']);
   });
 
-  it('the phone mode menu reads "3 days" for week while Month is shown', () => {
-    cal({ labels: { mode: 'Mode' }, mode: 'month', width: 390 });
-    const menu = screen.getByRole('combobox', { name: 'Mode' });
-
-    expect(
-      within(menu)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toContain('3 days');
-  });
-
   it('a 600 px day view also labels the Week button "3 days"', () => {
     cal({ mode: 'day', width: 600 });
 

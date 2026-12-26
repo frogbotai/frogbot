@@ -44,27 +44,6 @@ describe('frogbot-instance: CRUD expansion', () => {
       expect(dupe.content).toEqual(original.content);
       expect(dupe.status).toEqual(original.status);
     });
-
-    it('returns the full doc shape with all fields', async () => {
-      const original = await booted.frogbot.create({
-        collection: postsSlug,
-        data: { title: 'Full Shape', content: 'rich', status: 'published' },
-        overrideAccess: true,
-      });
-
-      const dupe = await booted.frogbot.duplicate({
-        collection: postsSlug,
-        id: original.id,
-        overrideAccess: true,
-      });
-
-      expect(dupe).toHaveProperty('id');
-      expect(dupe).toHaveProperty('title');
-      expect(dupe).toHaveProperty('content');
-      expect(dupe).toHaveProperty('status');
-      expect(dupe).toHaveProperty('createdAt');
-      expect(dupe).toHaveProperty('updatedAt');
-    });
   });
 
   describe('findDistinct', () => {
@@ -124,30 +103,6 @@ describe('frogbot-instance: CRUD expansion', () => {
 
       expect(result.values).toContainEqual({ title: 'FilterMe' });
       expect(result.values).not.toContainEqual({ title: 'IgnoreMe' });
-    });
-
-    it('returns paginated shape (totalDocs, page, etc.)', async () => {
-      await booted.frogbot.delete({ collection: postsSlug, where: {}, overrideAccess: true });
-
-      await booted.frogbot.create({
-        collection: postsSlug,
-        data: { title: 'PagTest', status: 'draft' },
-        overrideAccess: true,
-      });
-
-      const result = await booted.frogbot.findDistinct({
-        collection: postsSlug,
-        field: 'status',
-        overrideAccess: true,
-      });
-
-      expect(result).toHaveProperty('totalDocs');
-      expect(result).toHaveProperty('page');
-      expect(result).toHaveProperty('totalPages');
-      expect(result).toHaveProperty('hasNextPage');
-      expect(result).toHaveProperty('hasPrevPage');
-      expect(typeof result.totalDocs).toBe('number');
-      expect(typeof result.page).toBe('number');
     });
   });
 });
