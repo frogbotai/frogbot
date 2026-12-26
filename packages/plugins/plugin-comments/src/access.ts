@@ -46,10 +46,10 @@ export const startRead: CollectionBeforeOperationHook = ({
 }) => {
   if (overrideAccess || (operation !== 'read' && operation !== 'count')) return;
 
-  const { flattenedFields, joins, polymorphicJoins, versions } = collection;
+  const { flattenedFields, joins, polymorphicJoins } = collection;
   const where = 'where' in args ? args.where : undefined;
   const joined = Object.keys(joins).length > 0 || polymorphicJoins.length > 0;
-  const narrows = where && !joined && !versions && namesStoredFields(flattenedFields, where);
+  const narrows = where && !joined && namesStoredFields(flattenedFields, where);
   const view: ReadRequest = isolateObjectProperty<ReadRequest>(req, READ);
 
   view[READ] = { user: req.user, where: narrows ? where : undefined };
