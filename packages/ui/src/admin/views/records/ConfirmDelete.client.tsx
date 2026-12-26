@@ -20,6 +20,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { ChatVMWork } from '../../../chat/adapter.js';
 import { UnsavedWorkAlert } from '../../../chat/unsaved-work-alert.js';
 
+const PERMANENT_CLASS = 'fb-confirm-delete--permanent';
+
 type ConfirmDeleteProps = {
   body: ReactNode;
   confirmingLabel?: string;
@@ -77,7 +79,7 @@ export function ConfirmDelete({ permanent, vmQuery, ...modal }: ConfirmDeletePro
   return vmQuery ? (
     <ConfirmVMDelete permanent={permanent} vmQuery={vmQuery} {...modal} />
   ) : (
-    <ConfirmationModal {...modal} />
+    <ConfirmationModal className={permanent ? PERMANENT_CLASS : undefined} {...modal} />
   );
 }
 
@@ -96,7 +98,7 @@ function ConfirmVMDelete({
   const checking = permanent && !vms;
 
   return (
-    <DialogModal slug={modalSlug}>
+    <DialogModal className={permanent ? PERMANENT_CLASS : undefined} slug={modalSlug}>
       <DialogHeader showClose title={heading} />
       <DialogBody>
         <div className="confirmation-modal__body">

@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ open: true }));
 
 vi.mock('@payloadcms/ui', () => {
-  const Passthrough = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+  const Passthrough = ({ children, className }: { children?: ReactNode; className?: string }) => (
+    <div className={className}>{children}</div>
+  );
 
   return {
     Button: ({ children, disabled }: { children: ReactNode; disabled?: boolean }) => (
@@ -14,8 +16,16 @@ vi.mock('@payloadcms/ui', () => {
         {children}
       </button>
     ),
-    ConfirmationModal: ({ body, confirmLabel }: { body: ReactNode; confirmLabel: string }) => (
-      <div data-testid="payload-modal">
+    ConfirmationModal: ({
+      body,
+      className,
+      confirmLabel,
+    }: {
+      body: ReactNode;
+      className?: string;
+      confirmLabel: string;
+    }) => (
+      <div className={className} data-testid="payload-modal">
         {body}
         <button type="button">{confirmLabel}</button>
       </div>
@@ -83,6 +93,33 @@ describe('ConfirmDelete', () => {
     expect(screen.getByTestId('payload-modal')).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it.each([undefined, { where: { id: { equals: 1 } } }])(
+    'marks a permanent delete as destructive, and a move to the trash not (%j)',
+    (vmQuery) => {
+      const dialog = (permanent: boolean) => (
+        <ConfirmDelete
+          body={null}
+          confirmLabel="Go"
+          heading="Confirm"
+          modalSlug="confirm"
+          onConfirm={onConfirm}
+          permanent={permanent}
+          vmQuery={vmQuery}
+        />
+      );
+
+      fetch.mockResolvedValue(Response.json({ vms: [] }));
+
+      const { container, rerender } = render(dialog(true));
+
+      expect(container.querySelector('.fb-confirm-delete--permanent')).toBeTruthy();
+
+      rerender(dialog(false));
+
+      expect(container.querySelector('.fb-confirm-delete--permanent')).toBeNull();
+    },
+  );
 
   it('checks only once the dialog is open and the delete is permanent', async () => {
     mocks.open = false;
