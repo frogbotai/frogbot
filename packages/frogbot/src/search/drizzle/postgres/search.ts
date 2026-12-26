@@ -1,10 +1,10 @@
-import type { GenericColumn } from '@payloadcms/drizzle';
+import type { DrizzleAdapter, GenericColumn } from '@payloadcms/drizzle';
 import type { BasePostgresAdapter } from '@payloadcms/drizzle/postgres';
 import {
   and,
   asc,
   cosineDistance,
-  desc,
+  getTableName,
   inArray,
   innerProduct,
   isNotNull,
@@ -24,6 +24,7 @@ import { buildSearchQuery, type SearchQueryParts } from '../buildSearchQuery.js'
 import { type SearchRow, toSearchRows } from '../toSearchRows.js';
 import { maxHNSWDimensions } from './buildSchema.js';
 import { buildTSVector, getTextSearchConfig } from './buildTSVector.js';
+import { getDocumentColumns, getDocumentExpression } from './documentColumns.js';
 import { getErrorCode } from './getErrorCode.js';
 
 const defaultEFSearch = 40;
@@ -62,12 +63,42 @@ function select(
   return query.where(and(inArray(rowID, eligible.where(filter.where)), where));
 }
 
-function lexicalQuery(parts: SearchQueryParts, index: SearchIndexDescriptor, text: string) {
+function getDocument(
+  adapter: DrizzleAdapter,
+  columns: GenericColumn[],
+  language: string | undefined,
+): SQL {
+  const [{ table }] = columns;
+  const expression = getDocumentExpression({ language, sources: columns.map(({ name }) => name) });
+
+  const stored = columns.every((column) => column.table === table)
+    ? getDocumentColumns(adapter).find(
+        (document) => document.table === getTableName(table) && document.expression === expression,
+      )
+    : undefined;
+
+  return stored
+    ? sql`${table}.${sql.identifier(stored.column)}`
+    : buildTSVector({ columns, language });
+}
+
+function lexicalQuery({
+  adapter,
+  index,
+  parts,
+  text,
+}: {
+  adapter: DrizzleAdapter;
+  index: SearchIndexDescriptor;
+  parts: SearchQueryParts;
+  text: string;
+}) {
   const language = index.lexical?.language;
-  const document = buildTSVector({
-    columns: parts.columns.slice(0, index.lexical?.fields.length),
+  const document = getDocument(
+    adapter,
+    parts.columns.slice(0, index.lexical?.fields.length),
     language,
-  });
+  );
 
   const query = sql`websearch_to_tsquery(${getTextSearchConfig(language)}, ${text})`;
   const score = sql<number>`ts_rank_cd(${document}, ${query})`;
@@ -76,7 +107,7 @@ function lexicalQuery(parts: SearchQueryParts, index: SearchIndexDescriptor, tex
     parts,
     { id: sql`${parts.id}`.as('id'), score: score.as('score') },
     sql`${document} @@ ${query}`,
-  ).orderBy(desc(score), asc(parts.id));
+  ).orderBy(sql`"score" desc`, asc(parts.id));
 }
 
 function vectorQuery(parts: SearchQueryParts, index: SearchIndexDescriptor, vector: number[]) {
@@ -154,12 +185,15 @@ export const search: AdapterSearch = async ({
     let statement: SQL;
 
     if (mode === 'lexical') {
-      statement = lexicalQuery(parts, index, query.text!).limit(limit).getSQL();
+      statement = lexicalQuery({ adapter, index, parts, text: query.text! }).limit(limit).getSQL();
     } else if (mode === 'vector') {
       statement = vectorQuery(parts, index, query.vector!).limit(limit).getSQL();
     } else {
       const { lexical, vector } = index.hybrid!.weights;
-      const lexicalCandidates = lexicalQuery(parts, index, query.text!).limit(depth);
+      const lexicalCandidates = lexicalQuery({ adapter, index, parts, text: query.text! }).limit(
+        depth,
+      );
+
       const vectorCandidates = vectorQuery(parts, index, query.vector!).limit(depth);
 
       statement = sql`

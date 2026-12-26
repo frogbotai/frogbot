@@ -108,7 +108,11 @@ If the extension cannot be used, the adapter stops setup with a `search.<reason>
 A vector field that an index selects with `vector.field` is stored as a native `vector(n)` column in the collection, locale, and version tables. Vector fields that no index selects stay JSON columns. Setup adds these indexes to the schema, so they appear in development push and in generated migrations:
 
 - An HNSW index for each vector field and metric: `vector_cosine_ops` for `cosine`, `vector_l2_ops` for `euclidean`, and `vector_ip_ops` for `dotProduct`. pgvector's HNSW index supports up to 2,000 dimensions. Larger vectors, and indexes with `vector.approximate: false`, are searched without an approximate index.
-- A GIN index on `to_tsvector(language, ...)` over an index's lexical fields. `lexical.language` is a PostgreSQL text search configuration name such as `english` or `french` and defaults to `simple`. When some lexical fields are localized and others are not, the fields live in different tables, so the query is still correct but has no GIN index.
+- A generated `tsvector` column named `frogbot_search_*` over an index's lexical fields, with a GIN index on it. Text search matches and ranks on this column. It never appears in query results or generated types. `lexical.language` is a PostgreSQL text search configuration name such as `english` or `french` and defaults to `simple`. When some lexical fields are localized and others are not, the fields live in different tables, so the query is still correct but has no stored column or GIN index.
+
+If you turn push off, generate and run a migration after upgrading FrogBot to a version that adds these columns. Until it runs, text search and hybrid search fail with `search.not-ready`.
+
+Adding lexical search to a table, or changing its lexical fields or language, rewrites the table and blocks it while the migration runs. In a test, 100,000 records of 1 KB took about 20 seconds. The column also takes disk space, in that test about 1.5 KB for each record.
 
 Collections with drafts get the same indexes on the version table, so `draft: true` queries rank the latest draft of each document.
 

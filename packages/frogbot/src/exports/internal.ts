@@ -48,6 +48,7 @@ export type {
   RawTable,
 } from '../database/keptSchema.js';
 export { keepLiveSchema, keptSummary } from '../database/keptSchema.js';
+export { searchColumnPrefix } from '../database/searchColumn.js';
 export { wrapFieldRequestFunctions } from '../fields/config/wrapRequestFunctions.js';
 export type { JobLogDatabase, JobLogOperations } from '../jobs/log.js';
 export { jobLogOperations } from '../jobs/log.js';
