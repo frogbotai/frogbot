@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai';
+import { convertArrayToReadableStream } from 'ai/test';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import type { StreamTurnProps } from '../../../../../packages/frogbot/src/chat/turn/streamTurn.js';
@@ -57,7 +58,10 @@ async function write(text: string, ending: object[]) {
     agent: {
       slug: 'writer',
       config: { tools: [] },
-      aiAgent: { tools: {}, stream: () => Promise.resolve({ stream: ReadableStream.from(parts) }) },
+      aiAgent: {
+        tools: {},
+        stream: () => Promise.resolve({ stream: convertArrayToReadableStream(parts) }),
+      },
     },
     claim: { chatId: 'chat-1', attempt: 'attempt-1' },
     selection: {},
