@@ -1,0 +1,195 @@
+---
+title: Environments
+description: Define in config what a VM starts from (image, size, env vars, a repo, scripts, network and credentials), with secret values looked up on every start and stored nowhere.
+keywords: [vm, environments, setup script, network, allow list, credentials, secrets, smolvm]
+---
+
+An environment is a named machine your VMs start from: an image and size, plain env vars, a repo to clone, setup and start scripts, the hosts the VM may reach, and which secret goes to which host. You write environments in config code with `@frogbotai/plugin-environments`. A VM made from one gets its credentials' values fresh on every start and resume, and FrogBot stores none of them.
+
+## Install
+
+```bash
+pnpm add @frogbotai/plugin-environments
+```
+
+## Configure
+
+The plugin wraps your app's `vm` adapter, so set `vm` first. See [VMs](/vm/overview).
+
+```ts
+import { createGithub } from '@frogbotai/piece-github'
+import { env, environmentsPlugin } from '@frogbotai/plugin-environments'
+import { smolvmAdapter } from '@frogbotai/vm-smolvm'
+import { buildConfig } from 'frogbot'
+
+const github = createGithub({ /* your GitHub piece options */ })
+
+export default buildConfig({
+  // ...
+  vm: smolvmAdapter({ url: process.env.SMOLVM_URL }),
+  connections: [{ piece: github, oauth: true }],
+  plugins: [
+    environmentsPlugin({
+      environments: [
+        {
+          name: 'node-web',
+          image: 'node:22',
+          size: { cpus: 2, memoryMb: 4096, diskGb: 20 },
+          env: { NODE_ENV: 'development' },
+          workdir: '/workspace/app',
+          credentials: {
+            GITHUB_TOKEN: { from: github, hosts: ['github.com', 'api.github.com'] },
+            NPM_TOKEN: { from: env('NPM_TOKEN'), hosts: ['registry.npmjs.org'] },
+          },
+          repo: { url: 'https://github.com/acme/app.git', branch: 'main' },
+          scripts: { setup: 'pnpm install', start: 'pnpm dev' },
+        },
+      ],
+    }),
+  ],
+})
+```
+
+Then make a VM from it:
+
+```ts
+const vm = await frogbot.vm.create({ environment: 'node-web', user })
+
+await frogbot.vm.start({ id: vm.id })
+```
+
+`create({ environment })` and `create({ machine })` can't be used together. An unknown name throws `vm.invalid` before any VM exists.
+
+## Environment options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | — | Required and unique. What `create({ environment })` and an agent's `environment` use. |
+| `image` | `string` | The adapter's | An OCI image, such as `node:22`. It needs `git` when you set `repo`. |
+| `size` | `{ cpus?, memoryMb?, diskGb? }` | The adapter's | Whole numbers. |
+| `env` | `Record<string, string>` | — | Plain env vars, stored with each VM. Put a secret in `credentials`. See [Reserved names](#reserved-names). |
+| `workdir` | `string` | The adapter's | Where commands start, and where `repo` is cloned. |
+| `credentials` | `Record<string, EnvironmentCredential>` | — | Secret env vars by name. See [Credentials](#credentials). |
+| `network` | `{ setup?, agent? }` | `{ setup: 'open', agent: trustedHosts }` | What the VM may reach during setup, and afterwards. See [Network](#network). |
+| `scripts` | `{ setup?, start? }` | — | Shell commands. See [Scripts](#scripts). |
+| `repo` | `{ url, branch? }` | — | An `https` URL, with no user or password in it, cloned into `workdir` on the first start. |
+
+Startup fails, naming the environment, on a duplicate name, an unknown option, a reserved env var, a name in both `env` and `credentials`, an invalid network rule, or an agent that names an environment nobody defined.
+
+### Reserved names
+
+`env` and `credentials` can't set names that change how the VM's tools or network behave: `LD_*`, `DYLD_*`, `GIT_*`, the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, `FTP_PROXY`), the CA variables (`SSL_CERT_FILE`, `SSL_CERT_DIR`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS`) and `FROGBOT_GIT_BASIC`, which the plugin sets for the clone.
+
+## Credentials
+
+Each credential is an env var, declared per environment, so a token goes only to its hosts and a VM gets only the tokens its environment lists. To share one between environments, put it in a `const`.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `from` | `PieceInstance \| { piece, as } \| env('NAME')` | — | Where the value comes from. |
+| `hosts` | `string[]` | — | The only hosts that may receive the value: names, or `*.example.com`. They join the agent network. |
+| `inVm` | `boolean` | `false` | Allow the real value inside the VM, on an adapter that can't keep it out. |
+
+`from` takes:
+
+- **A piece**, such as `github`: the VM owner's own linked account from [Connections](/connections/overview).
+- **`{ piece: github, as: 'bot' }`**: a shared app account, the `as` slot from `connections`.
+- **`env('NPM_TOKEN')`**: a server env var.
+
+The plugin looks up every value again before each `start` and `resume`, as the VM's owner, and passes it to the adapter, so a person who relinks an account or a server that rotates a variable takes effect at the next start. A missing connection fails the start with the error Connections gives. An unset server env var, or a connection that is neither a plain token nor has an `accessToken`, fails with `vm.invalid`. From a connection, the plugin sends that token.
+
+A VM declares its credentials' names and hosts when it's made. A credential you add to the environment later reaches only VMs made after that.
+
+### Keeping values out of the VM
+
+On an adapter whose `credentials` capability is `'host'`, such as smolvm, the env var in the VM holds a placeholder and the adapter swaps in the real value only in requests to that credential's hosts. An agent that prints the variable sees the placeholder. On an adapter with `'env'`, the value would be a plain env var, so `create` throws `vm.unsupported` unless the credential sets `inVm: true`.
+
+Output from the clone and setup steps has every value, and its base64 form, replaced with `***` before it reaches an error, `stateReason` or a log.
+
+## Network
+
+`network.setup` is what the clone and the setup script may reach. `network.agent` is what the VM may reach afterwards, when the agent works in it. Each is a policy:
+
+- `'open'`: the public internet.
+- `'none'`: nothing but the credentials' hosts.
+- A list of rules, each a host or a host with limits.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `host` | `string` | — | A host name, or `*.example.com` for its subdomains. A plain string rule is `{ host }`. |
+| `methods` | `'get' \| 'get-post' \| 'all'` | `'all'` | The HTTP methods allowed. `get-post` adds `POST`, which `git fetch` needs. |
+| `paths` | `string[]` | — | Path prefixes it may reach, such as `/repos/acme/`. |
+| `git` | `{ pushRefs: string[] }` | — | A git host: the refs a push may update, such as `refs/heads/agent/*`. `methods: 'get'` is refused here. |
+
+```ts
+network: {
+  setup: 'open',
+  agent: [
+    ...trustedHosts,
+    { host: 'api.github.com', methods: 'get', paths: ['/repos/acme/'] },
+    { host: 'gitlab.example.com', methods: 'get-post', git: { pushRefs: ['refs/heads/agent/*'] } },
+  ],
+}
+```
+
+A credential's hosts join the agent list. One that already has a rule keeps that rule as written, and one that overlaps a limited rule through a wildcard is refused, so a token's hosts never lift a limit.
+
+An adapter declares which limits it enforces in `capabilities.network`. `create`, and `start` with a new network, throw `vm.unsupported` for a limit the adapter can't enforce, instead of allowing the whole host.
+
+### Trusted hosts
+
+When `network.agent` is left out, the agent reaches `trustedHosts`: the npm, Yarn, PyPI, crates.io and Go module registries, Docker Hub and GHCR, and GitHub's and GitLab's hosts. Spread it into your own list to extend it.
+
+```ts
+import { trustedHosts } from '@frogbotai/plugin-environments'
+
+network: { agent: [...trustedHosts, 'api.stripe.com'] }
+```
+
+## Scripts
+
+On a VM's first start the plugin prepares it, with the VM on `network.setup`:
+
+1. Clones `repo` into `workdir`. With a credential whose hosts cover the repo's host, git authenticates with it.
+2. Runs `scripts.setup`.
+3. Restarts the VM on `network.agent`.
+4. Records, outside the VM, that setup ran, so later starts skip steps 1 to 3 and nothing in the VM can undo it. A branch of the VM keeps the record.
+
+`scripts.start` runs in the background on every cold start, after the steps above, and never on a `resume` of a paused VM, whose processes are still running.
+
+Two starts at once share one attempt, and a step still running from an earlier attempt or another server is joined, not run again. Each line of a multi-line value is masked too. A failed clone or setup stops the VM and throws `vm.start-failed` with the step's last output, masked. The VM and its files are kept. An error worth retrying, such as `vm.busy` or `vm.unreachable`, is thrown as it is. `inspect` reports `failed` with that reason, also after the server restarts, and the next `start` tries again.
+
+A VM's image, size, env, network and credential names are fixed when it's made. Its clone and setup run once, on the first start that succeeds, so a VM whose setup failed recovers once you fix the script and restart the app. A changed `scripts.start` takes effect at the VM's next cold start. For any other change, make a new VM.
+
+To retire an environment, delete its VMs before you remove it from the config. A VM whose environment is gone won't start: `start` and `resume` throw `vm.invalid`.
+
+## Agents
+
+An agent's `environment` names the environment its VMs will start from:
+
+```ts
+agents: [{ slug: 'coder', environment: 'node-web' /* ... */ }]
+```
+
+It can also be a function of the run's `req` that returns a name. A string that names no environment fails at startup. Nothing makes a VM for an agent yet: the code that does will read this field.
+
+## On smolvm
+
+`@frogbotai/vm-smolvm` keeps credential values on the VM host, never in the guest, with these limits:
+
+- **Host lists only.** smolvm enforces no `methods`, `paths` or `git.pushRefs`, so a rule with one throws `vm.unsupported`. Use the whole host, or put a proxy that enforces it in front of smolvm.
+- **Credentials on port 443.** A credential host with another port throws `vm.unsupported` before the VM is made. smolvm swaps placeholders in HTTPS requests over HTTP/1.1 only.
+- **Request bodies up to 8 MiB.** smolvm answers `413` for a larger request to a credential's host. A `git push` of a large pack, a WebSocket, or a machine on smolvm's Kubernetes pod network needs a proxy outside the VM that injects the credential, which belongs to the infrastructure that runs smolvm, not to FrogBot.
+- **Private hosts.** `smolvm serve` blocks private, link-local and loopback addresses by default, even when allow-listed. To reach an internal host such as a private GitLab, run the smolvm server with `SMOLVM_EGRESS_FLOOR=metadata`. That is a server setting, not a FrogBot option.
+- **Subdomains.** smolvm allows a host and all its subdomains: `github.com`, including the one in `trustedHosts`, also lets `*.github.com` through, and `*.example.com` also lets `example.com` through.
+- **Switching network.** One host list can replace another while the VM runs, but going to or from `'open'` or `'none'` needs a stop, so the plugin always restarts the VM after setup.
+
+### Cloning with a token
+
+Git sends HTTPS credentials as Basic auth, and smolvm can't find a placeholder inside base64. So when a credential covers the `repo`'s host, the plugin declares one more, on every adapter: `FROGBOT_GIT_BASIC`, scoped to the repo's host, whose value is the base64 of `x-access-token:<token>`. The clone passes the placeholder in a header:
+
+```bash
+git -c "http.https://github.com/.extraHeader=Authorization: Basic $FROGBOT_GIT_BASIC" clone -- https://github.com/acme/app.git .
+```
+
+This follows smolvm's credential substitution docs and hasn't yet been run against a real smolvm node.

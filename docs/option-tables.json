@@ -450,6 +450,21 @@
     "type": "import('frogbot/vm').VMMachine"
   },
   {
+    "page": "vm/environments",
+    "heading": "Environment options",
+    "type": "import('@frogbotai/plugin-environments').Environment"
+  },
+  {
+    "page": "vm/environments",
+    "heading": "Credentials",
+    "type": "import('@frogbotai/plugin-environments').EnvironmentCredential"
+  },
+  {
+    "page": "vm/environments",
+    "heading": "Network",
+    "type": "Exclude<import('frogbot/vm').VMHostRule, string>"
+  },
+  {
     "page": "connections/overview",
     "heading": "Configure linking",
     "type": "import('frogbot').ConnectionsConfig"

@@ -44,14 +44,14 @@ await frogbot.vm.delete({ id: vm.id })
 
 ## Machines
 
-The adapter says how to reach the VM service. `machine` says what one VM is made of, so each can differ. The adapter turns these fields into its backend's own request.
+The adapter says how to reach the VM service. `machine` says what one VM is made of, so each can differ. The adapter turns these fields into its backend's own request. To name a machine once in config and reuse it, with scripts and credentials looked up on every start, use [environments](/vm/environments).
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `image` | `string` | The adapter's | An OCI image, such as `node:22`. |
 | `size` | `{ cpus?, memoryMb?, diskGb? }` | The adapter's | Whole numbers. |
 | `env` | `Record<string, string>` | — | Plain env vars. They are stored with the VM, so put a secret in `credentials`. |
-| `network` | `'open' \| 'none' \| string[]` | `'none'` | What the machine may reach, besides its credentials' hosts. `start({ network })` replaces it. |
+| `network` | `'open' \| 'none' \| VMHostRule[]` | `'none'` | What the machine may reach, besides its credentials' hosts: hosts, or hosts with [limits](/vm/environments#network). `start({ network })` replaces it. |
 | `workdir` | `string` | The adapter's | Where commands start. |
 | `credentials` | `Record<string, { hosts, inVm? }>` | — | Secret env vars by name. See [Credentials](#credentials). |
 
