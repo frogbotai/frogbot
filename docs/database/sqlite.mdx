@@ -155,7 +155,7 @@ SQLite allows one writer at a time. Within one process, the adapter queues write
 
 In [WAL mode](#wal-mode), a long write such as a bulk edit or an import pauses every few milliseconds, so other requests run while it's working. What they see depends on [transactions](/database/transactions):
 
-- **Off.** Other requests see the records already saved, and can save too. A bulk edit reads its records at the start and writes them back whole, so it overwrites what someone else saves to one of them in the meantime.
+- **Off.** Other requests see the records already saved, and can save too. A bulk edit reads and writes 25 records at a time, so it keeps what someone else saves to the records it hasn't reached.
 - **On.** Other requests see nothing until the long write commits. Their own writes wait for that, so nothing is overwritten.
 
 A write keeps waiting while the ones ahead of it make progress. When they run no statement for `writeLockTimeout`, it fails with an error saying how long it waited. There are two causes. Most often, code inside a hook wrote through the Local API without passing `req`, so it waited on the very transaction it was part of. Pass `req` so the write joins the transaction:
