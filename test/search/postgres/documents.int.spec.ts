@@ -4,15 +4,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { CollectionConfig } from 'frogbot';
+import type { Migration } from 'payload';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createSearchDatabase, describePostgres, driver, type SearchDatabase } from './fixture.js';
 
 type Booted = Awaited<ReturnType<SearchDatabase['boot']>>;
-
-type Run = (args: { db: unknown }) => Promise<void>;
-
-type Migration = { name: string; down: Run; up: Run };
 
 type FrogBot = Booted['frogbot'];
 
