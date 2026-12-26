@@ -52,6 +52,7 @@ describe('MCP tools for a run', () => {
     expect(Object.keys(tools)).toEqual([
       'fixture_echo',
       'fixture_shot',
+      'fixture_read',
       'fixture_fail',
       'fixture_slow',
       'fixture_die',

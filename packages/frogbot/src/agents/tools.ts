@@ -2,6 +2,7 @@ import type { JSONValue, ModelMessage, Tool, ToolSet } from 'ai';
 import { tool as aiTool } from 'ai';
 import { z } from 'zod';
 
+import { sortKeys } from '../chat/modelInput/sortKeys.js';
 import { ToolFailure } from '../chat/toolErrorText.js';
 import type { AnyTool, Tool as FrogBotTool, ToolCtx, ToolOutputLimits } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
@@ -64,8 +65,11 @@ export function toAISDKTools(
             },
             ...(t.modelOutput
               ? { toModelOutput: ({ output }) => modelOutputOf(t, output) }
-              : t.maxOutput !== false && {
-                  toModelOutput: ({ output }) => capToolOutput(output, t.maxOutput || {}),
+              : {
+                  toModelOutput: ({ output }) =>
+                    t.maxOutput === false
+                      ? wholeToolOutput(output)
+                      : capToolOutput(output, t.maxOutput ?? {}),
                 }),
           }),
     ]),
@@ -100,7 +104,7 @@ function modelOutputOf(
   if (isSkipped(output)) return capToolOutput(output, limits);
 
   try {
-    const shown: unknown = modelOutput!(output);
+    const shown: unknown = modelOutput!(sortKeys(output));
 
     if (!isModelOutput(shown)) return capToolOutput(output, limits);
 
@@ -127,15 +131,21 @@ function isModelOutput(value: unknown): value is { text: string; files?: string[
   return Array.isArray(value.files) && value.files.every((file) => typeof file === 'string');
 }
 
+function wholeToolOutput(output: unknown) {
+  return typeof output === 'string'
+    ? { type: 'text' as const, value: output }
+    : {
+        type: 'json' as const,
+        value: sortKeys(JSON.parse(JSON.stringify(output) ?? 'null') as JSONValue),
+      };
+}
+
 function capToolOutput(output: unknown, limits: ToolOutputLimits) {
-  const text = typeof output === 'string' ? output : (JSON.stringify(output, null, 2) ?? 'null');
+  const whole = wholeToolOutput(output);
+  const text = whole.type === 'text' ? whole.value : JSON.stringify(whole.value, null, 2);
   const capped = capText(text, limits);
 
-  if (capped !== text || typeof output === 'string') {
-    return { type: 'text' as const, value: capped };
-  }
-
-  return { type: 'json' as const, value: JSON.parse(text) as JSONValue };
+  return capped === text ? whole : { type: 'text' as const, value: capped };
 }
 
 function capText(

@@ -127,7 +127,8 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
    * and the saved files in `files`, which the model gets as images or documents. The chat keeps
    * the full result and never the files' bytes: core reads each file again, with the run's access,
    * whenever the call is sent to a model. A file that no longer loads becomes a line naming it.
-   * Keep it pure: it runs on every replay of the chat.
+   * Keep it pure: it runs on every replay of the chat. It receives the result with object keys in
+   * a fixed order.
    */
   modelOutput?: ToolModelOutputOf<Awaited<TResult>>;
   /**
