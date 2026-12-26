@@ -25,6 +25,7 @@ import { createCompactionParts } from '../chat/compaction/stream.js';
 import { generateMessage } from '../chat/generateMessage.js';
 import { persistAssistantMessage } from '../chat/messagePersistence.js';
 import { reasoningAuthor, stepReasoning } from '../chat/modelInput/foreignReasoning.js';
+import { sortToolKeys } from '../chat/modelInput/sortKeys.js';
 import { toAgentModelMessages } from '../chat/modelInput/toAgentModelMessages.js';
 import type { AttachmentHashes } from '../chat/modelInput/toModelInput.js';
 import { toModelInput } from '../chat/modelInput/toModelInput.js';
@@ -385,12 +386,14 @@ export function createAgentInstance(
               resolve: (name) => resolveModel(name, config),
             });
 
-            return toModelInput({
-              messages: toolFilesToUser({ messages: reasoned, provider: chatModel.provider }),
-              inputs,
-              provider,
-              hashes: run.hashes,
-            });
+            return sortToolKeys(
+              toModelInput({
+                messages: toolFilesToUser({ messages: reasoned, provider: chatModel.provider }),
+                inputs,
+                provider,
+                hashes: run.hashes,
+              }),
+            );
           };
 
           const loaded = await loadToolFiles({
