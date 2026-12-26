@@ -4,6 +4,7 @@ import { isRecord } from '../lib/isRecord.js';
 import { text } from '../lib/text.js';
 import type { LinkListItem } from './link-list.js';
 import { toolCard } from './tool-card.js';
+import { toolErrorLine } from './tool-error.js';
 import type { ToolPartValue } from './tool-registry.js';
 
 const SNIPPET_LENGTH = 300;
@@ -43,7 +44,7 @@ function hostOf(url: string | undefined) {
 function note(part: ToolPartValue, empty: boolean) {
   const message =
     part.state === 'output-error'
-      ? part.errorText
+      ? toolErrorLine(part.errorText)
       : part.state === 'output-denied'
         ? part.approval.reason || 'Denied'
         : empty

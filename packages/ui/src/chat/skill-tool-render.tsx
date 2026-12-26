@@ -6,6 +6,7 @@ import { ReadMore } from '../components/read-more.js';
 import { Markdown } from './markdown.js';
 import { useToolActions } from './tool-actions.js';
 import { ToolCard, type ToolCardStatus, toolCardStatus } from './tool-card.js';
+import { toolErrorLine } from './tool-error.js';
 import type { ToolPartValue, ToolRendererProps } from './tool-registry.js';
 
 type SkillInput = { path?: unknown; skill?: unknown };
@@ -45,14 +46,6 @@ function title(part: ToolPartValue, status: ToolCardStatus, ran: boolean) {
   return name;
 }
 
-function errorMessage(errorText: string) {
-  if (errorText.startsWith('internal: ')) return errorText.slice('internal: '.length);
-
-  const coded = /^[a-z][\w.-]*: (.*)/.exec(errorText);
-
-  return coded?.[1] ?? errorText;
-}
-
 /** The card for the built-in `load_skill` and `load_skill_resource` tools. */
 export function SkillToolRender({ part }: ToolRendererProps) {
   const status = toolCardStatus(part, useToolActions()?.aborted);
@@ -71,7 +64,7 @@ export function SkillToolRender({ part }: ToolRendererProps) {
       subtitle={skill}
     >
       {part.state === 'output-error' ? (
-        <p className="fb-skill-tool__error">{errorMessage(part.errorText)}</p>
+        <p className="fb-skill-tool__error">{toolErrorLine(part.errorText)}</p>
       ) : reason ? (
         <p className="fb-skill-tool__note">{reason}</p>
       ) : output ? (
