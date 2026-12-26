@@ -14,11 +14,11 @@ import {
   type ChatId,
   type ChatPage,
   type ChatPlatformAdapter,
-  type StoredAttachment,
   type ToolCallSettlement,
 } from '../adapter.js';
 import type { ArtifactSaveResult, StoredArtifact } from '../artifacts/types.js';
 import { type MessageDocument, messageDocumentToUIMessage, messageSummaries } from '../messages.js';
+import { createReadAttachment } from './attachments.js';
 import { dictateLive } from './dictate.js';
 import { FrogBotChatTransport, prepareChatRequest } from './transport.js';
 
@@ -33,13 +33,6 @@ export type RestChatAdapterOptions = {
 };
 
 type ChatSlug = 'chatsSlug' | 'messagesSlug' | 'assetsSlug' | 'artifactsSlug';
-
-type StoredAsset = {
-  filename: string;
-  mimeType: string;
-  filesize?: number | null;
-  text?: string | null;
-};
 
 function toStoredArtifact(doc: StoredArtifact): StoredArtifact {
   const { id, kind, title, content, revision, updatedBy } = doc;
@@ -291,33 +284,11 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         throw error;
       }
     },
-    readAttachment: async (id, { as, signal }): Promise<StoredAttachment> => {
-      const collectionPath = `/${encodeURIComponent(await slug('assetsSlug'))}`;
-      const asset = await chatRequest<StoredAsset>(
-        sdk,
-        `${collectionPath}/${segment(id)}?depth=0`,
-        { signal },
-      );
-
-      signal.throwIfAborted();
-
-      if (!asset.filename || !asset.mimeType) throw new Error('Attachment unavailable');
-
-      const stored = { filename: asset.filename, mediaType: asset.mimeType };
-
-      if (typeof asset.text === 'string' && as !== 'blob') return { ...stored, text: asset.text };
-
-      const response = await sdk.request(
-        `${collectionPath}/file/${encodeURIComponent(asset.filename)}`,
-        { signal },
-      );
-
-      return {
-        ...stored,
-        ...(asset.filesize == null ? {} : { filesize: asset.filesize }),
-        blob: await response.blob(),
-      };
-    },
+    readAttachment: createReadAttachment({
+      assetsSlug: () => slug('assetsSlug'),
+      linkable: !options.headers,
+      sdk,
+    }),
     saveFile: async (file) => {
       const { files } = await loadServerManifest();
 

@@ -7,6 +7,7 @@ import { useSidePanel } from '../components/side-panel-host.js';
 import type { ChatPlatformAdapter } from './adapter.js';
 import { AttachmentCard, isLargeFile, LargeFileHint } from './attachment-card.js';
 import { HEAD_BYTES, kindFrom, typeLabel } from './attachment-kind.js';
+import { readAttachmentTile } from './attachment-tile.js';
 import { FilePart } from './file-part.js';
 import { fileEntry } from './panel/entries.js';
 import { useChatProvider } from './provider.js';
@@ -51,6 +52,8 @@ function FileReferencePartInner({
   role,
   adapter,
 }: FileReferencePartProps & { adapter: ChatPlatformAdapter }) {
+  const panel = useSidePanel();
+  const opens = Boolean(panel);
   const [state, setState] = useState<{
     adapter: ChatPlatformAdapter;
     attachment?: LoadedAttachment;
@@ -64,7 +67,7 @@ function FileReferencePartInner({
     setState({ adapter });
 
     const load = async () => {
-      const stored = await adapter.readAttachment?.(id, { signal: controller.signal });
+      const stored = await readAttachmentTile(adapter, id, { opens, signal: controller.signal });
 
       if (controller.signal.aborted) return;
 
@@ -76,6 +79,19 @@ function FileReferencePartInner({
         setState({
           adapter,
           attachment: { kind: 'text', filename: storedName, mediaType, size, text: stored.text },
+        });
+
+        return;
+      }
+
+      if (!('blob' in stored) && 'url' in stored) {
+        setState({
+          adapter,
+          attachment: {
+            kind: 'file',
+            size,
+            part: { type: 'file', filename: storedName, mediaType, url: stored.url },
+          },
         });
 
         return;
@@ -121,9 +137,8 @@ function FileReferencePartInner({
 
       if (objectURL) URL.revokeObjectURL(objectURL);
     };
-  }, [adapter, id]);
+  }, [adapter, id, opens]);
 
-  const panel = useSidePanel();
   const attachment = state.adapter === adapter ? state.attachment : undefined;
   const open = (name: string) => (panel ? () => panel.open(fileEntry({ id, name })) : undefined);
 
