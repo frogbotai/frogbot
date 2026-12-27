@@ -141,6 +141,32 @@ describe('the work a calendar drag repeats', () => {
     cancel();
   });
 
+  it.each(['month', 'week'] as const)('redraws an event edited in place in %s', (mode) => {
+    const event: Row = {
+      end: '2026-11-02T18:00:00.000Z',
+      id: 'a',
+      start: '2026-11-02T17:00:00.000Z',
+      title: 'Edited',
+    };
+
+    const view: View = {
+      date: '2026-11-01',
+      dateOnly: false,
+      events: [event],
+      mode,
+      timeZone: 'UTC',
+    };
+
+    const kept = render(element(view));
+
+    event.end = '2026-11-05T18:00:00.000Z';
+    kept.rerender(element({ ...view, events: [event] }));
+
+    const fresh = render(element({ ...view, events: [event] }));
+
+    expect(html(kept.container)).toBe(html(fresh.container));
+  });
+
   it('shows what a new calendar shows after events, dates, zones and modes change mid-drag', () => {
     const next = random(42);
 

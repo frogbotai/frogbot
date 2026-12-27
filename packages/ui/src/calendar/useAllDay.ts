@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import type { CalendarEvent } from './core/index.js';
 import { isAllDayEvent } from './useCalendar.js';
 
-/** `isAllDayEvent` that works out each event object once, until the zone or `dateOnly` changes. */
+/** `isAllDayEvent` that works out each event once, until its times, the zone or `dateOnly` change. */
 export function useAllDay<T extends CalendarEvent>({
   dateOnly = false,
   timeZone,
@@ -14,12 +14,17 @@ export function useAllDay<T extends CalendarEvent>({
   timeZone: string;
 }): (event: T) => boolean {
   return useMemo(() => {
-    const known = new WeakMap<T, boolean>();
+    const known = new WeakMap<T, { start: T['start']; end: T['end']; allDay: boolean }>();
 
     return (event: T) => {
-      const allDay = known.get(event) ?? isAllDayEvent(event, { dateOnly, timeZone });
+      const { end, start } = event;
+      const last = known.get(event);
 
-      known.set(event, allDay);
+      if (last && last.start === start && last.end === end) return last.allDay;
+
+      const allDay = isAllDayEvent(event, { dateOnly, timeZone });
+
+      known.set(event, { allDay, end, start });
 
       return allDay;
     };
