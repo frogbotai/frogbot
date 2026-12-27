@@ -14,6 +14,7 @@ import { GIT_CREDENTIAL, hasSetup, machineFor, setupNetwork } from './config.js'
 import {
   cloneCommand,
   gitAuthCommand,
+  gitAuthorCommand,
   masked,
   masker,
   runStep,
@@ -160,8 +161,16 @@ export function environmentsAdapter({
         network,
       });
 
-      if (environment.repo && Object.hasOwn(values, GIT_CREDENTIAL)) {
-        await step('git', gitAuthCommand(environment.repo));
+      if (environment.repo) {
+        const authenticated = Object.hasOwn(values, GIT_CREDENTIAL);
+
+        await step(
+          'git',
+          [
+            gitAuthorCommand(environment.repo),
+            ...(authenticated ? [gitAuthCommand(environment.repo)] : []),
+          ].join(' && '),
+        );
       }
     }
 

@@ -18,6 +18,10 @@ const MAX_MATCH_COLUMNS = 500;
 
 const MAX_SEARCH_BYTES = 8 * 1024 * 1024;
 
+const NO_GIT = ['--glob', '!**/.git/**'];
+
+const NAMES_HIDDEN = /(^|[/{,])\.[^./]/;
+
 const RG_IN = [
   'sh',
   '-c',
@@ -69,6 +73,7 @@ async function ripgrep(
   root: SearchRoot,
   args: string[],
   wanted: number,
+  keep: (line: string) => boolean = () => true,
 ): Promise<{ lines: string[]; more: boolean }> {
   const stop = new AbortController();
   const signal = ctx.abortSignal ? AbortSignal.any([ctx.abortSignal, stop.signal]) : stop.signal;
@@ -103,7 +108,7 @@ async function ripgrep(
       const parts = rest.split('\n');
 
       rest = parts.pop() ?? '';
-      lines.push(...parts);
+      lines.push(...parts.filter(keep));
 
       if (lines.length > wanted || bytes > MAX_SEARCH_BYTES) {
         stop.abort();
@@ -116,7 +121,7 @@ async function ripgrep(
 
   if (stop.signal.aborted) return { lines: lines.slice(0, wanted), more: true };
 
-  if (rest) lines.push(rest.replace(/\n$/, ''));
+  if (rest && keep(rest)) lines.push(rest);
 
   if (code === 127) {
     refuse(
@@ -154,6 +159,16 @@ const globInput = z
   })
   .strict();
 
+function matcher(pattern: string): (line: string) => boolean {
+  const wanted = pattern.replace(/^\.?\//, '');
+
+  return (line) => {
+    const path = line.replace(/^\.\//, '');
+
+    return posix.matchesGlob(wanted.includes('/') ? path : posix.basename(path), wanted);
+  };
+}
+
 /** The `glob` tool: files in the chat's VM whose path matches a glob, sorted by path, through ripgrep. */
 export function glob(options: CodingToolOptions = {}): Tool<typeof globInput, GlobResult> {
   const shared = toolOptions('glob', options);
@@ -164,7 +179,7 @@ export function glob(options: CodingToolOptions = {}): Tool<typeof globInput, Gl
     summary: ({ calls }) => searchSummary(calls, 'found'),
     description: [
       "Find files in this chat's VM by a glob on their path, such as `**/*.ts`, sorted by path.",
-      'Files that `.gitignore` lists and hidden files are left out.',
+      'Files that `.gitignore` lists are left out, and so are hidden files unless the pattern names them, such as `.github/**`.',
       'To search inside files, use `grep`.',
     ].join(' '),
     inputSchema: globInput,
@@ -179,8 +194,15 @@ export function glob(options: CodingToolOptions = {}): Tool<typeof globInput, Gl
           ctx,
           target,
           root,
-          ['--files', '--sort', 'path', '--glob', input.pattern],
+          [
+            '--files',
+            '--sort',
+            'path',
+            ...(NAMES_HIDDEN.test(input.pattern) ? ['--hidden'] : []),
+            ...NO_GIT,
+          ],
           limit,
+          matcher(input.pattern),
         );
 
         return { files: lines.map((line) => shownPath(root, line)), truncated: more };
@@ -239,8 +261,7 @@ function grepArgs(input: GrepInput): string[] {
     ...(input.literal ? ['--fixed-strings'] : []),
     ...(input.caseSensitive === false ? ['--ignore-case'] : []),
     ...(input.include ? ['--glob', input.include] : []),
-    '--glob',
-    '!**/.git/**',
+    ...NO_GIT,
     '-e',
     input.pattern,
   ];

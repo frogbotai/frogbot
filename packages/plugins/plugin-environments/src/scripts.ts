@@ -9,6 +9,8 @@ import type { Environment } from './types.js';
 
 const OUTPUT_LIMIT = 4000;
 
+const DEFAULT_AUTHOR = { name: 'FrogBot', email: 'noreply@frogbot.ai' };
+
 const prefixOf = (kind: string) => `frogbot-environment-${kind}-`;
 
 function quote(value: string): string {
@@ -43,6 +45,13 @@ export function gitAuthCommand(repo: NonNullable<Environment['repo']>): string {
   const key = `http.${new URL(repo.url).origin}/.extraHeader`;
 
   return `git config --global --replace-all ${quote(key)} "Authorization: Basic $${GIT_CREDENTIAL}"`;
+}
+
+/** Names who commits are by, on each boot, so a changed `repo.author` reaches a VM that is already set up. */
+export function gitAuthorCommand({
+  author = DEFAULT_AUTHOR,
+}: NonNullable<Environment['repo']>): string {
+  return `git config --global user.name ${quote(author.name)} && git config --global user.email ${quote(author.email)}`;
 }
 
 /** Clones the repo into the working directory, unless an earlier attempt did. */

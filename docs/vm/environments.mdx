@@ -72,7 +72,7 @@ await frogbot.vm.start({ id: vm.id })
 | `credentials` | `Record<string, EnvironmentCredential>` | — | Secret env vars by name. See [Credentials](#credentials). |
 | `network` | `{ setup?, agent? }` | `{ setup: 'open', agent: trustedHosts }` | What the VM may reach during setup, and afterwards. See [Network](#network). |
 | `scripts` | `{ setup?, start? }` | — | Shell commands. See [Scripts](#scripts). |
-| `repo` | `{ url, branch? }` | — | An `https` URL, with no user or password in it, cloned into `workdir` on the first start. |
+| `repo` | `{ url, branch?, author? }` | — | An `https` URL, with no user or password in it, cloned into `workdir` on the first start. `author` is `{ name, email }`, who the agent's commits are by, and defaults to `FrogBot <noreply@frogbot.ai>`. |
 
 Startup fails, naming the environment, on a duplicate name, an unknown option, a reserved env var, a name in both `env` and `credentials`, an invalid network rule, two credentials that both cover the `repo`'s host, or an agent that names an environment nobody defined.
 
@@ -202,4 +202,4 @@ Git sends HTTPS credentials as Basic auth, and smolvm can't find a placeholder i
 git config --global --replace-all 'http.https://github.com/.extraHeader' "Authorization: Basic $FROGBOT_GIT_BASIC"
 ```
 
-The config holds the placeholder, never the token, unless the credential sets `inVm: true`. This follows smolvm's credential substitution docs and hasn't yet been run against a real smolvm node.
+The config holds the placeholder, never the token, unless the credential sets `inVm: true`.

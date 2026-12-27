@@ -1,3 +1,8 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import type { PieceInstance } from 'frogbot/pieces';
 import { describe, expect, it } from 'vitest';
 
@@ -11,6 +16,7 @@ import {
 import {
   cloneCommand,
   gitAuthCommand,
+  gitAuthorCommand,
   masker,
 } from '../../../packages/plugins/plugin-environments/src/scripts.js';
 import type { Environment } from '../../../packages/plugins/plugin-environments/src/types.js';
@@ -216,6 +222,38 @@ describe('a repo', () => {
     expect(() => checkEnvironments([{ name: 'web', repo, credentials }])).toThrow(
       "'ONE' and 'TWO' both cover the repo's host",
     );
+  });
+});
+
+describe("a repo's author", () => {
+  const url = 'https://github.com/acme/app.git';
+  const committer = (repo: Parameters<typeof gitAuthorCommand>[0]) => {
+    const home = mkdtempSync(join(tmpdir(), 'git-author-'));
+    const script = `cd "$HOME" && ${gitAuthorCommand(repo)} && git init -q . && git commit -q --allow-empty --no-gpg-sign -m x && git log -1 --format='%an <%ae>'`;
+
+    try {
+      return execFileSync('bash', ['-c', script], {
+        env: { PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: '1' },
+        encoding: 'utf8',
+      }).trim();
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  };
+
+  it('is FrogBot unless the environment names one, so the first commit works', () => {
+    expect(committer({ url })).toBe('FrogBot <noreply@frogbot.ai>');
+    expect(committer({ url, author: { name: "Bo O'Neil $(id)", email: 'bo@acme.com' } })).toBe(
+      "Bo O'Neil $(id) <bo@acme.com>",
+    );
+  });
+
+  it('needs a name and an email', () => {
+    for (const author of [{ name: 'Bo' }, { name: 'Bo', email: ' ' }, 'Bo', null]) {
+      expect(() =>
+        checkEnvironments([{ name: 'web', repo: { url, author: author as never } }]),
+      ).toThrow('`repo.author` must be { name, email }');
+    }
   });
 });
 

@@ -217,7 +217,7 @@ function checkEnvironment(environment: Environment): void {
   }
 
   if (environment.repo !== undefined) {
-    const { branch, url } = environment.repo;
+    const { author, branch, url } = environment.repo;
     let parsed: URL | undefined;
 
     try {
@@ -232,6 +232,13 @@ function checkEnvironment(environment: Environment): void {
 
     if (branch !== undefined && (typeof branch !== 'string' || !/^[\w./-]+$/.test(branch))) {
       fail(name, '`repo.branch` must be a branch name.');
+    }
+
+    if (
+      author !== undefined &&
+      ![author?.name, author?.email].every((value) => typeof value === 'string' && value.trim())
+    ) {
+      fail(name, '`repo.author` must be { name, email }.');
     }
   }
 

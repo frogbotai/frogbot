@@ -113,7 +113,7 @@ describe('environmentsPlugin', () => {
     expect(started.state).toBe('running');
 
     const [clone] = commands(' clone ');
-    const gitAuth = `git config --global --replace-all 'http.https://github.com/.extraHeader' "Authorization: Basic $FROGBOT_GIT_BASIC"`;
+    const gitAuth = `git config --global user.name 'FrogBot' && git config --global user.email 'noreply@frogbot.ai' && git config --global --replace-all 'http.https://github.com/.extraHeader' "Authorization: Basic $FROGBOT_GIT_BASIC"`;
 
     expect(commands('git config')[0]?.command).toBe(gitAuth);
     expect(clone?.env.FROGBOT_GIT_BASIC).toBe(fakeVMPlaceholder('FROGBOT_GIT_BASIC'));

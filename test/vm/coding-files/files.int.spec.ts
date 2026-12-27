@@ -433,6 +433,39 @@ describe('coding tools: files', () => {
     });
   });
 
+  it('leaves hidden and ignored files out of a glob that matches everything', async () => {
+    await put('.git/HEAD', '');
+    await put('.todo', '');
+    await put('node_modules/a/index.js', '');
+    await put('src/a.ts', '');
+
+    expect(await call<GlobResult>(glob(), { pattern: '**/*' })).toEqual({
+      files: ['src/a.ts'],
+      truncated: false,
+    });
+  });
+
+  it('finds hidden files when the pattern names them, but never the .git folder', async () => {
+    await put('.git/HEAD', '');
+    await put('.github/workflows/ci.yml', '');
+    await put('.env.example', '');
+    await put('src/a.ts', '');
+
+    const files = async (pattern: string) => (await call<GlobResult>(glob(), { pattern })).files;
+
+    expect(await files('.github/**')).toEqual(['.github/workflows/ci.yml']);
+    expect(await files('**/.env*')).toEqual(['.env.example']);
+    expect(await files('{.github,src}/**')).toEqual(['.github/workflows/ci.yml', 'src/a.ts']);
+    expect(await files('.git/**')).toEqual([]);
+  });
+
+  it('reads a pattern that starts with ./ or / from the searched directory', async () => {
+    await put('src/a.ts', '');
+
+    expect((await call<GlobResult>(glob(), { pattern: './src/*.ts' })).files).toEqual(['src/a.ts']);
+    expect((await call<GlobResult>(glob(), { pattern: '/src/*.ts' })).files).toEqual(['src/a.ts']);
+  });
+
   it('greps hidden files, but not the .git folder', async () => {
     await put('.github/ci.yml', 'needle\n');
     await put('.git/config', 'needle\n');
