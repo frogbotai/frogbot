@@ -1,8 +1,8 @@
 import type { Field, SanitizedCollectionPermission } from 'payload';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { primeDocPreferences } from '../../../../../packages/ui/src/admin/utilities/primeDocPreferences.js';
 import { resolveFieldAtPath } from '../../../../../packages/ui/src/admin/views/fieldPath.js';
-import { primeDocPreferences } from '../../../../../packages/ui/src/admin/views/List/cellEdit/cellEditorState.js';
 import { getEditableColumns } from '../../../../../packages/ui/src/admin/views/List/cellEdit/editable.js';
 import {
   findEditableCells,

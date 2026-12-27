@@ -129,6 +129,20 @@ function toPayloadAdmin(
     };
   }
 
+  admin = {
+    ...admin,
+    components: {
+      ...admin?.components,
+      edit: {
+        ...admin?.components?.edit,
+        beforeDocumentControls: [
+          '@frogbotai/ui/admin#PreloadDocPreferences',
+          ...(admin?.components?.edit?.beforeDocumentControls ?? []),
+        ],
+      },
+    },
+  };
+
   const Icon = collectionIconComponent(c.admin?.icon);
 
   if (Icon) admin = { ...admin, components: { ...admin?.components, Icon } };

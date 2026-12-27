@@ -30,6 +30,7 @@ import { ExportListMenuItem as ExportListMenuItem_4174734ae0c0aa7fd57002a8329793
 import { ImportListMenuItem as ImportListMenuItem_4174734ae0c0aa7fd57002a832979351 } from '@frogbotai/plugin-import-export/rsc';
 import { LLMInstructionsMenuItem as LLMInstructionsMenuItem_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { CollectionIcon as CollectionIcon_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { PreloadDocPreferences as PreloadDocPreferences_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { ListView as ListView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { GalleryView as GalleryView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { BoardView as BoardView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -154,6 +155,8 @@ export const importMap = {
     LLMInstructionsMenuItem_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#CollectionIcon':
     CollectionIcon_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin#PreloadDocPreferences':
+    PreloadDocPreferences_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#ListView': ListView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin/rsc#GalleryView':
     GalleryView_a9b31afd548db1251f21130da6e46588,

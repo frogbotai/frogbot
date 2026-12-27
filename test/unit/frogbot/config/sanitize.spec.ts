@@ -2543,6 +2543,34 @@ describe('frogbot sanitize', () => {
     ).toEqual([]);
   });
 
+  it("preloads a record's preferences on every edit view, before the collection's own controls", async () => {
+    const posts = {
+      slug: 'posts',
+      admin: {
+        components: {
+          edit: { beforeDocumentControls: ['/Review#Review'], SaveButton: '/Save#Save' },
+        },
+      },
+      fields: [],
+    };
+
+    const result = sanitize(makeConfig({ collections: [posts, { slug: 'tags', fields: [] }] }));
+    const payloadConfig = await result._internal.payloadConfig;
+
+    const edit = (slug: string) =>
+      payloadConfig.collections.find((collection) => collection.slug === slug)?.admin?.components
+        ?.edit;
+
+    expect(edit('posts')).toEqual({
+      beforeDocumentControls: ['@frogbotai/ui/admin#PreloadDocPreferences', '/Review#Review'],
+      SaveButton: '/Save#Save',
+    });
+
+    expect(edit('tags')?.beforeDocumentControls).toEqual([
+      '@frogbotai/ui/admin#PreloadDocPreferences',
+    ]);
+  });
+
   it('wraps the admin in the viewer-time and step-nav reset providers', async () => {
     const result = sanitize(makeConfig());
     const payloadConfig = await result._internal.payloadConfig;

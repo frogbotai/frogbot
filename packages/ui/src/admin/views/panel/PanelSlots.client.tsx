@@ -44,15 +44,14 @@ export const ViewStepNav = createContext<RefObject<StepNav | null> | undefined>(
  * record's title, for the back link of a record opened from it, and whether the form shows Live
  * Preview, so a re-render keeps it. On an autosave collection it hands over `flush` instead of
  * asking, so leaving saves the pending edit, and it saves a pending edit again when the browser
- * comes back online. It loads the record's preferences up front: Payload reads them after every
- * save, and a read that fails offline never settles, which would stall every later save of the form.
+ * comes back online.
  * Payload's form names the record in the page's breadcrumb each time its title changes. Putting the
  * view's own back in the same update means a typed key never redraws the breadcrumb.
  */
 export function PanelBridge() {
   const { setForm } = useRecordPanel();
   const { getEntityConfig } = useConfig();
-  const { collectionSlug, getDocPreferences, id } = useDocumentInfo();
+  const { collectionSlug, id } = useDocumentInfo();
   const { isLivePreviewing } = useLivePreviewContext();
   const modified = useFormModified();
   const { title } = useDocumentTitle();
@@ -76,10 +75,6 @@ export function PanelBridge() {
   useEffect(() => {
     if (viewStepNav?.current) setStepNav(viewStepNav.current);
   }, [setStepNav, title, viewStepNav]);
-
-  useEffect(() => {
-    if (editing) void getDocPreferences();
-  }, [editing, getDocPreferences]);
 
   useEffect(() => {
     if (!autosave || !editing || !modified) return;

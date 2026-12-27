@@ -5,6 +5,7 @@ import { FieldCell as FieldCell_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbo
 import { MoneyField as MoneyField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { LLMInstructionsMenuItem as LLMInstructionsMenuItem_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { CollectionIcon as CollectionIcon_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { PreloadDocPreferences as PreloadDocPreferences_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { ListView as ListView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ApiKeyActions as ApiKeyActions_da5b1e8ed1210a079e514867fb7c4ae9 } from '@frogbotai/plugin-api-keys/client';
 import { KeyModelsDescription as KeyModelsDescription_a283bfe2e052b53bfcc520c468446b7c } from '@frogbotai/plugin-ai-policy/rsc';
@@ -58,6 +59,8 @@ export const importMap = {
     LLMInstructionsMenuItem_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#CollectionIcon':
     CollectionIcon_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin#PreloadDocPreferences':
+    PreloadDocPreferences_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#ListView': ListView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/plugin-api-keys/client#ApiKeyActions':
     ApiKeyActions_da5b1e8ed1210a079e514867fb7c4ae9,

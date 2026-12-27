@@ -4,7 +4,7 @@ import { usePreferences, useServerFunctions } from '@payloadcms/ui';
 import type { Data, FormState, SanitizedCollectionPermission } from 'payload';
 import { useEffect, useState } from 'react';
 
-import { primeDocPreferences } from './cellEditorState.js';
+import { primeDocPreferences } from '../../../utilities/primeDocPreferences.js';
 
 type CellRecord = { data: Data; state: FormState };
 

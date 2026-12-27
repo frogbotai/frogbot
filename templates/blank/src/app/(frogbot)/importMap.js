@@ -6,6 +6,7 @@ import { AvatarField as AvatarField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@fr
 import { MoneyField as MoneyField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { LLMInstructionsMenuItem as LLMInstructionsMenuItem_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { CollectionIcon as CollectionIcon_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
+import { PreloadDocPreferences as PreloadDocPreferences_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { ListView as ListView_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { ShareField as ShareField_8975bd6c7720eab89c1c53894b0a6ddc } from '@frogbotai/plugin-drive/client';
 import { NullField as NullField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
@@ -67,6 +68,8 @@ export const importMap = {
     LLMInstructionsMenuItem_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#CollectionIcon':
     CollectionIcon_a9b31afd548db1251f21130da6e46588,
+  '@frogbotai/ui/admin#PreloadDocPreferences':
+    PreloadDocPreferences_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/ui/admin/rsc#ListView': ListView_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/plugin-drive/client#ShareField':
     ShareField_8975bd6c7720eab89c1c53894b0a6ddc,
