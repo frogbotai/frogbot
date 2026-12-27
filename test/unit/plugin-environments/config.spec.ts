@@ -233,7 +233,7 @@ describe("a repo's author", () => {
 
     try {
       return execFileSync('bash', ['-c', script], {
-        env: { ...process.env, HOME: home, GIT_CONFIG_NOSYSTEM: '1' },
+        env: { NODE_ENV: 'test', PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: '1' },
         encoding: 'utf8',
       }).trim();
     } finally {
