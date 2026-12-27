@@ -2107,17 +2107,6 @@ describe('Chat queue', () => {
     setAdapter();
   });
 
-  function deferred() {
-    let resolve!: () => void;
-    let reject!: (error: Error) => void;
-    const promise = new Promise<void>((done, fail) => {
-      resolve = done;
-      reject = fail;
-    });
-
-    return { promise, resolve, reject };
-  }
-
   function rows() {
     return [...document.querySelectorAll('[aria-label="Queued messages"] li')].map(
       (row) =>
@@ -2146,7 +2135,7 @@ describe('Chat queue', () => {
     (state.sendMessage.mock.calls[call]?.[0] as { parts: UIMessage['parts'] }).parts.at(-1);
 
   it('queues sends mid-turn and runs them one at a time after a normal end', async () => {
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const { rerender } = render(<Chat {...props} />);
 
     await queue('One');
@@ -2252,7 +2241,7 @@ describe('Chat queue', () => {
     expect(state.sendMessage).not.toHaveBeenCalled();
     expect(state.addToolOutput).not.toHaveBeenCalled();
 
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
 
     state.sendMessage.mockReturnValueOnce(first.promise);
     state.messages = [message, questionMessage('output-available')];
@@ -2616,7 +2605,7 @@ describe('Chat queue', () => {
   });
 
   it('runs entries in order after Send now on a later one', async () => {
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const { rerender } = render(<Chat {...props} defaultChatId="one" />);
 
     await queue('One');

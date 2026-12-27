@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { sanitizeVectorFields } from '../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
+import { sanitizeFields } from '../../../../packages/frogbot/src/fields/config/sanitize.js';
 import type { Field } from '../../../../packages/frogbot/src/fields/config/types.js';
 
 const FIELD_CELL = '@frogbotai/ui/admin#FieldCell';
 
 function sanitize(field: Field): Field {
-  const [result] = sanitizeVectorFields({ collection: 'pins', fields: [field] });
+  const [result] = sanitizeFields({ collection: 'pins', fields: [field] });
 
   return result;
 }

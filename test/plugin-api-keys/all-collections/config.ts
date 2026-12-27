@@ -2,7 +2,7 @@ import { apiKeysPlugin } from '@frogbotai/plugin-api-keys';
 import { mcpPlugin } from '@frogbotai/plugin-mcp';
 import type { CollectionConfig, Plugin } from 'frogbot';
 
-import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
+import { buildTestConfig, openAccess } from '../../__helpers/shared/buildTestConfig.js';
 
 const Users: CollectionConfig = { slug: 'users', auth: true, access: openAccess, fields: [] };
 

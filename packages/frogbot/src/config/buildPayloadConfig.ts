@@ -17,7 +17,8 @@ import {
   defaultAutonumberKeysCollection,
   defaultAutonumbersCollection,
 } from '../fields/baseFields/autonumber/collection.js';
-import { getBlockUses, sanitizeVectorFields } from '../fields/config/sanitizeVector.js';
+import { getBlockLocks } from '../fields/config/readOnly.js';
+import { sanitizeFields } from '../fields/config/sanitize.js';
 import {
   wrapFieldRequestFunctions,
   wrapRichTextEditor,
@@ -167,7 +168,7 @@ export function buildPayloadConfig({
 
   const loggingLevels = { FrogBotError: false as const, ...payloadKeys.loggingLevels };
 
-  const blockUses = getBlockUses({
+  const blockLocks = getBlockLocks({
     blocks: config.blocks,
     fieldLists: config.collections.map((collection) => collection.fields),
   });
@@ -180,13 +181,10 @@ export function buildPayloadConfig({
             ...block,
             fields: toPayloadFields(
               wrapFieldRequestFunctions(
-                sanitizeVectorFields({
+                sanitizeFields({
                   block: block.slug,
                   fields: block.fields,
-                  locked: blockUses.get(block.slug)?.editable === false,
-                  partlyLocked:
-                    blockUses.get(block.slug)?.locked === true &&
-                    blockUses.get(block.slug)?.editable === true,
+                  lock: blockLocks.get(block.slug),
                   mapVectorField,
                 }),
               ),

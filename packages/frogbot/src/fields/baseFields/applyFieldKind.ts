@@ -1,5 +1,6 @@
 import { number as validateNumber, text as validateText } from 'payload/shared';
 
+import { FIELD_CELL_PATH } from '../config/fieldCell.js';
 import type { Field, JSONSchemaTransform, UIField, Validate } from '../config/types.js';
 
 type KindField = Exclude<Extract<Field, { name: string }>, UIField>;
@@ -24,8 +25,6 @@ export type KindJSONSchemaArgs = {
 };
 
 type BaseValidate = (value: unknown, options: unknown) => Promise<string | true> | string | true;
-
-const FIELD_CELL_PATH = '@frogbotai/ui/admin#FieldCell';
 
 const baseValidators: Partial<Record<KindField['type'], BaseValidate>> = {
   number: validateNumber as BaseValidate,
