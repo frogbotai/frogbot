@@ -1,6 +1,6 @@
 import { messagesConfig } from '../../chat/turn/messages.js';
 import { frogbotError } from '../../errors/catalog.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { VM, VMContextRef, VMTargetArgs } from '../../vm/types.js';
 import type { ToolCtx } from '../types.js';
 
