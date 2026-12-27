@@ -225,7 +225,7 @@ export {
   SheetTitle,
   SheetTrigger,
 } from './components/sheet.js';
-export { ShimmerEffect } from './components/shimmer-effect.js';
+export { ShimmerEffect, type ShimmerEffectProps } from './components/shimmer-effect.js';
 export { Shortcut, type ShortcutProps } from './components/shortcut.js';
 export {
   SidePanelBar,
