@@ -40,6 +40,7 @@ async function readableIds({ mentionsSlug, req, slug }: Records): Promise<Id[]> 
     req.frogbot.db.find<Mention>({
       collection: mentionsSlug,
       limit,
+      locale: req.locale ?? undefined,
       req,
       select: { source: true },
       where: { and: [{ 'source.relationTo': { equals: slug } }, ...visible()] },

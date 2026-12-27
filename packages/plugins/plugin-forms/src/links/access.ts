@@ -90,6 +90,7 @@ async function linkedIds(req: FrogBotRequest, slug: string, where: Where): Promi
       collection: FORM_LINKS_SLUG,
       field: 'recordId',
       limit,
+      locale: req.locale ?? undefined,
       req,
       where: { collection: { equals: slug } },
     });
