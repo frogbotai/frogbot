@@ -1,3 +1,4 @@
+import { getDocumentThumbnailSelect } from '@payloadcms/ui/utilities/getDocumentThumbnailSelect';
 import type {
   Column,
   ColumnPreference,
@@ -9,9 +10,9 @@ import { appendDateTimezoneSelectFields } from 'payload/shared';
 
 import { getPath, mergePaths, setPath } from '../cells.js';
 import { getUseAsDone } from '../records/state.js';
-import { type CardThumbnail, hasCardImage } from './thumbnail.js';
+import type { CardThumbnail } from './thumbnail.js';
 
-const CONTAINERS = new Set(['array', 'blocks', 'group', 'richText', 'tab']);
+const WHOLE_RECORD_TYPES = new Set(['array', 'blocks', 'group', 'point', 'richText', 'tab']);
 
 function findSteps(fields: FlattenedField[], path: string): FlattenedField[] | undefined {
   const [name, ...rest] = path.split('.');
@@ -33,7 +34,7 @@ const readsRecord = (field: FlattenedField) =>
  * Payload's `select` for the fields a built-in card draws, as Payload's list selects its columns.
  * `undefined` loads whole records: for the view's own components, which may read any field, for
  * collection read hooks, for a shown field whose value or access can depend on the rest of the
- * record, and for a card drawn from its own upload.
+ * record, and for a point, which Payload's SQLite `select` leaves out.
  */
 export function getCardSelect({
   collectionConfig,
@@ -53,8 +54,6 @@ export function getCardSelect({
     return undefined;
   }
 
-  if (thumbnail && !thumbnail.field && hasCardImage(thumbnail)) return undefined;
-
   const paths = new Set(
     [
       ...columns.filter(({ active }) => active).map(({ accessor }) => accessor),
@@ -65,17 +64,14 @@ export function getCardSelect({
     ].filter((path): path is string => path !== undefined && path !== 'id'),
   );
 
-  let select: SelectIncludeType = {};
+  let select = getDocumentThumbnailSelect({ collectionConfig }) as SelectIncludeType;
 
   for (const path of paths) {
     const steps = findSteps(flattenedFields, path);
     const field = steps?.at(-1);
 
     if (!steps || !field) return undefined;
-    if (CONTAINERS.has(field.type) || steps.some(readsRecord)) return undefined;
-    if ('virtual' in field && typeof field.virtual === 'string') {
-      paths.add(field.virtual.split('.')[0]);
-    }
+    if (WHOLE_RECORD_TYPES.has(field.type) || steps.some(readsRecord)) return undefined;
 
     select = mergePaths(select, setPath(path, true)) as SelectIncludeType;
   }

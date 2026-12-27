@@ -51,7 +51,7 @@ const SELECTED = [
   '_status',
 ];
 
-const WHOLE = ['bodySize', 'groupOwnerName', 'salary', 'secret', 'steps'];
+const WHOLE = ['bodySize', 'salary', 'spot', 'secret', 'steps'];
 
 function random(seed: number) {
   let state = seed;
@@ -94,6 +94,8 @@ describe(`gallery select (${adapterLabel})`, () => {
         data: {
           _status: index % 3 ? 'published' : 'draft',
           body: LONG,
+          boss: person.id,
+          spot: [10 + index, 20],
           city: index % 2 ? 'Oslo' : 'Rome',
           cover: index % 4 ? image.id : undefined,
           done: index % 2 === 0,
@@ -110,6 +112,7 @@ describe(`gallery select (${adapterLabel})`, () => {
             deep: { code: `code-${index}` },
             kind: 'kind',
             lead: person.id,
+            mate: person.id,
             notes: LONG,
           },
           owner: person.id,
@@ -210,6 +213,20 @@ describe(`gallery select (${adapterLabel})`, () => {
 
   it.each(WHOLE)('loads whole records when a card shows %s', (column) => {
     expect(selectFor(['city', column])).toBeUndefined();
+  });
+
+  it.each([
+    ['bossName'],
+    ['groupOwnerName'],
+    ['groupOwnerName', 'meta.kind'],
+    ['groupOwnerName', 'groupMateName'],
+  ])('draws the virtual %s with %s as from whole records', async (...columns) => {
+    const [whole, selected] = [await find(undefined, 'en'), await find(selectFor(columns), 'en')];
+
+    expect(whole.map((row) => row[columns[0]])).toContain('Ana');
+    expect(selected.map((row) => drawn(row, columns))).toEqual(
+      whole.map((row) => drawn(row, columns)),
+    );
   });
 
   it('leaves the long text out, in the page and in the live fetch', async () => {

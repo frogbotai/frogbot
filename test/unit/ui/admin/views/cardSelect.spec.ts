@@ -18,8 +18,7 @@ const fields = [
   { name: 'owner', type: 'relationship', relationTo: 'users' },
   { name: 'ownerName', type: 'text', virtual: 'owner.name' },
   { name: 'guarded', type: 'text', access: { read: () => true } },
-  { name: 'guardedOwner', type: 'relationship', access: { read: () => true }, relationTo: 'users' },
-  { name: 'guardedName', type: 'text', virtual: 'guardedOwner.name' },
+  { name: 'point', type: 'point' },
   { name: 'computed', type: 'text', hooks: { afterRead: [hook] }, virtual: true },
   { name: 'rich', type: 'richText' },
   { name: 'steps', type: 'array', fields: [], flattenedFields: [] },
@@ -83,7 +82,6 @@ describe('getCardSelect', () => {
       due: true,
       due_tz: true,
       meta: { at: true, at_tz: true, kind: true },
-      owner: true,
       ownerName: true,
     });
   });
@@ -103,9 +101,9 @@ describe('getCardSelect', () => {
     'computed',
     'guarded',
     'guardedGroup.kind',
-    'guardedName',
     'meta.computed',
     'missing',
+    'point',
     'rich',
     'steps',
   ])('loads whole records for a shown %s', (accessor) => {
@@ -119,12 +117,26 @@ describe('getCardSelect', () => {
     },
   );
 
-  it('loads whole records for the view’s own components and for an upload’s own image', () => {
+  it('loads whole records for the view’s own components', () => {
     expect(select([], { components: { Card: '/Card#Card' } })).toBeUndefined();
     expect(select([], { components: { afterCards: ['/After#After'] } })).toBeUndefined();
     expect(select([], { components: {} })).toEqual(base);
-    expect(select([], { thumbnail: { fit: 'cover', upload: true } })).toBeUndefined();
-    expect(select([], { thumbnail: { fit: 'cover', upload: false } })).toEqual(base);
+  });
+
+  it.each<[string, CardThumbnail]>([
+    ['no image field', { fit: 'cover', upload: true }],
+    ['an image field that can be empty', { field: 'cover', fit: 'cover', upload: true }],
+  ])("selects an upload collection's own file fields with %s", (_, thumbnail) => {
+    const collection = config({ upload: { variants: [{ name: 'small' }] } });
+
+    expect(select([], { collection, thumbnail })).toMatchObject({
+      ...base,
+      filename: true,
+      mimeType: true,
+      thumbnailURL: true,
+      url: true,
+      variants: { small: { filename: true, url: true, width: true } },
+    });
   });
 });
 

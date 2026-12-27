@@ -71,10 +71,17 @@ export function GalleryViewClient({
     [columnState, rowsSelect, useAsTitle],
   );
 
+  const shownSelect = useRef(select);
+  const liveSelect = useRef(select);
+
   useEffect(() => {
     setRows(docs);
     setRowsSelect(select);
+    shownSelect.current = select;
   }, [docs, select]);
+
+  const isShown = (read: SelectIncludeType | undefined) =>
+    JSON.stringify(read) === JSON.stringify(shownSelect.current);
 
   const savedDoc = useSavedDoc({ collectionSlug, populate, select });
   const shownRows = useOverlaidRows(collectionSlug, rows);
@@ -130,7 +137,7 @@ export function GalleryViewClient({
     const check = (checks.current.get(id) ?? 0) + 1;
 
     checks.current.set(id, check);
-    void savedDoc(event.doc, previous, replace);
+    void savedDoc(event.doc, previous, (doc) => (isShown(select) ? replace(doc) : refresh()));
 
     if (!filter && !query.where && !query.search) return;
 
@@ -147,6 +154,12 @@ export function GalleryViewClient({
 
   useLiveRecords<CardRow>({
     apply: ({ docs, missing, removed }) => {
+      if (!isShown(liveSelect.current)) {
+        refresh();
+
+        return;
+      }
+
       const shown = new Set(rows.map(({ id }) => String(id)));
 
       docs.forEach(replace);
@@ -160,7 +173,11 @@ export function GalleryViewClient({
       }
     },
     collectionSlug,
-    fetch: fetchShown,
+    fetch: (ids, signal) => {
+      liveSelect.current = select;
+
+      return fetchShown(ids, signal);
+    },
     resync: refresh,
     rows,
   });

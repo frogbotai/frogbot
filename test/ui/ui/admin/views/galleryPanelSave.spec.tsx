@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Event = { doc: Record<string, unknown>; operation: string; type: string };
 
@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   columns: [] as Array<{ accessor: string; active: boolean }>,
   drawn: [] as string[],
   found: [] as Array<Record<string, unknown>>,
+  liveApply: undefined as undefined | ((batch: object) => void),
   liveFetch: undefined as undefined | ((ids: string[]) => Promise<unknown>),
   liveRefresh: vi.fn(),
   liveRows: [] as Array<Record<string, unknown>>,
@@ -37,6 +38,8 @@ vi.mock('@payloadcms/ui', () => ({
       fields: [
         { name: 'title', type: 'text' },
         { name: 'status', type: 'select' },
+        { name: 'lead', type: 'relationship', relationTo: 'users' },
+        { name: 'owner', type: 'text' },
       ],
       labels: { plural: 'Tasks' },
       slug: 'tasks',
@@ -82,12 +85,15 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.cli
 
 vi.mock('../../../../../packages/ui/src/admin/views/records/useLiveRecords.js', () => ({
   useLiveRecords: ({
+    apply,
     fetch,
     rows,
   }: {
+    apply: (batch: object) => void;
     fetch: (ids: string[]) => Promise<unknown>;
     rows: Array<Record<string, unknown>>;
   }) => {
+    mocks.liveApply = apply;
     mocks.liveFetch = fetch;
     mocks.liveRows = rows;
   },
@@ -259,5 +265,71 @@ describe('gallery that loads only the fields its cards show', () => {
     rerender(gallery());
 
     expect(screen.getByTestId('card-1').dataset.columns).toBe('status,owner');
+  });
+
+  describe('when a field is turned on while a read is on its way', () => {
+    const narrow = { lead: true, status: true, title: true } as const;
+    const wideSelect = { ...narrow, owner: true } as const;
+    const lead = { id: 2, name: 'Sam' };
+    const wide = [{ ...docs[0], lead, owner: 'Sam' }] as never;
+    const late = { id: 1, lead, status: 'active', title: 'Late' };
+
+    beforeEach(() => {
+      mocks.columns = [
+        { accessor: 'status', active: true },
+        { accessor: 'owner', active: true },
+      ];
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each([
+      ['drops a panel save’s narrower read and reloads', wideSelect, 'owner:Sam', 1],
+      ['keeps a read of the same fields', { ...narrow }, 'status:active', 0],
+    ])('%s', async (_, next, drawn, reloads) => {
+      let answer: (value: unknown) => void = () => undefined;
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          () =>
+            new Promise((resolve) => {
+              answer = resolve;
+            }),
+        ),
+      );
+
+      const { rerender } = render(gallery(narrow));
+
+      await save(update({ lead: 2, status: 'active' }));
+      rerender(gallery(next, wide));
+
+      mocks.drawn = [];
+
+      answer({ json: () => Promise.resolve(late), ok: true });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('card-1').textContent).toBe(reloads ? 'A|active' : 'Late|active');
+        expect(mocks.liveRefresh).toHaveBeenCalledTimes(reloads);
+      });
+
+      rerender(gallery(next, wide));
+
+      expect(mocks.drawn).toContain(drawn);
+    });
+
+    it.each([
+      ['drops a live update’s narrower read and reloads', wideSelect, 'A|active', 1],
+      ['applies a live update of the same fields', { ...narrow }, 'Late|active', 0],
+    ])('%s', async (_, next, text, reloads) => {
+      const { rerender } = render(gallery(narrow));
+
+      await mocks.liveFetch?.(['1']);
+      rerender(gallery(next, wide));
+      act(() => mocks.liveApply?.({ docs: [late], missing: [], removed: [] }));
+
+      expect(screen.getByTestId('card-1').textContent).toBe(text);
+      expect(mocks.liveRefresh).toHaveBeenCalledTimes(reloads);
+    });
   });
 });
