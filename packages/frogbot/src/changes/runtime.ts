@@ -38,8 +38,14 @@ type ChangesState = ChangesRuntime & {
 
 const CHANNEL = 'frogbot:changes';
 
-const runtimes = new WeakMap<Payload, ChangesState>();
-const wrapped = new WeakSet<object>();
+const globalRef = globalThis as {
+  _frogbotChanges?: { runtimes: WeakMap<Payload, ChangesState>; wrapped: WeakSet<object> };
+};
+
+const { runtimes, wrapped } = (globalRef._frogbotChanges ??= {
+  runtimes: new WeakMap(),
+  wrapped: new WeakSet(),
+});
 
 export function getChangesRuntime(payload: Payload): ChangesRuntime | undefined {
   return runtimes.get(payload);
