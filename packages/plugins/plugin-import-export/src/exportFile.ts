@@ -4,7 +4,7 @@ import type { ExportAfterHook, ExportBeforeHook } from '@payloadcms/plugin-impor
 import { parse } from 'csv-parse/sync';
 import type { FrogBotRequest } from 'frogbot';
 
-import { encodeCell, mergeColumns, type Row } from './exportColumns.js';
+import { decodeText, encodeCell, mergeColumns, type Row } from './exportColumns.js';
 
 type ExportHooks = { after?: ExportAfterHook; before?: ExportBeforeHook };
 
@@ -98,7 +98,8 @@ function jsonParts({ batches }: ExportFile): Buffer[] {
 }
 
 function csvParts(file: ExportFile, engineFile: Buffer): Buffer[] {
-  const [schemaColumns = []]: string[][] = parse(engineFile, { bom: true, to: 1 });
+  const [header = []]: string[][] = parse(engineFile, { bom: true, to: 1 });
+  const schemaColumns = header.map(decodeText);
   const merged = mergeColumns({ schemaColumns, dataColumns: file.columns });
   const columns = file.keepsMissingColumns
     ? merged

@@ -124,6 +124,10 @@ const awkward: Doc[] = [
 const setups: Record<string, Setup> = {
   'every awkward value': { docs: awkward },
   'no rows': { docs: [] },
+  'a selected field whose name reads as a formula': {
+    docs: [{ id: 1, '@handle': 'ana', '=c': 2 }],
+    data: { fields: ['@handle', '=c', 'title'] },
+  },
   'one row': { docs: awkward.slice(0, 1) },
   'selected fields': { docs: awkward, data: { fields: ['user', 'title', 'tags'] } },
   'a field that does not exist': { docs: awkward, data: { fields: ['nothing'] } },

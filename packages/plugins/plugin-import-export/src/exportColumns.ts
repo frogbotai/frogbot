@@ -21,6 +21,11 @@ function cellText(value: unknown): string {
   return value === undefined || value === null ? '' : String(value);
 }
 
+/** Undoes `encodeCell`'s formula escape on a column name read back from the engine's file. */
+export function decodeText(text: string): string {
+  return text.startsWith("'") && formulaStart.test(text.slice(1)) ? text.slice(1) : text;
+}
+
 type MergeColumnsProps = { dataColumns: Set<string>; schemaColumns: string[] };
 
 /**
