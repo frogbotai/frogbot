@@ -32,6 +32,7 @@ import {
 } from '../../fields/baseFields/autonumber/scope.js';
 import type { OnAutonumber, OnAutonumberKey } from '../../fields/config/checkAutonumber.js';
 import { sanitizeFields } from '../../fields/config/sanitize.js';
+import { originalOf, rememberOriginal } from '../../fields/config/wrappedOriginals.js';
 import {
   wrapFieldRequestFunctions,
   wrapRequestFunction,
@@ -203,13 +204,23 @@ function wrapCollectionAccessFunction<TArgs extends { req?: PayloadRequest }, TR
   access: (args: TArgs) => Promise<TResult> | TResult,
   attachFrogBot: AttachFrogBot,
 ): (args: TArgs) => Promise<TResult> {
-  return async (args) => {
+  const original = originalOf(access);
+
+  const wrapped = async (args: TArgs) => {
     if (args.req?.payload) await attachFrogBot(args.req);
 
-    return access(args);
+    return original(args);
   };
+
+  rememberOriginal(wrapped, original);
+
+  return wrapped;
 }
 
+/**
+ * Attaches FrogBot before each access function runs. Payload reuses its `payload-migrations`
+ * collection in every build, so one wrapped by an earlier build is wrapped from its original again.
+ */
 export function wrapCollectionAccess(
   collection: PayloadCollectionConfig,
   attachFrogBot: AttachFrogBot,
