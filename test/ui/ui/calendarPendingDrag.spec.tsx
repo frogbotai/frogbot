@@ -9,16 +9,6 @@ import {
 
 type Event = { end: string; id: string; start: string };
 
-function deferred() {
-  let resolve = () => {};
-
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 const drop = (
   id: string,
   cell: string,
@@ -65,7 +55,7 @@ describe('a second calendar drag while the first save is pending', () => {
     renderHook(() => useCalendar({ date: event.start, events, mode: 'month', onMove, onResize }));
 
   it('dragging the chip back to its original day sends that move', () => {
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const onMove = vi.fn((_change: { end: string; start: string }) => first.promise);
     const { result } = render(onMove);
 
@@ -85,7 +75,7 @@ describe('a second calendar drag while the first save is pending', () => {
   });
 
   it('moving the chip one more day lands on the day it was dropped on', () => {
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const onMove = vi.fn((_change: { end: string; start: string }) => first.promise);
     const { result } = render(onMove);
 
@@ -102,7 +92,7 @@ describe('a second calendar drag while the first save is pending', () => {
   });
 
   it('a move right after a resize keeps the resized length', () => {
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const onChange = vi.fn((_change: { end: string; start: string }) => first.promise);
     const { result } = renderHook(() =>
       useCalendar({

@@ -60,16 +60,6 @@ function userContentWithPointers(request: StubChatRequest): string[][] {
     );
 }
 
-function deferred() {
-  let resolve!: () => void;
-
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 describe('chat attachments stored in S3', () => {
   const client = new S3Client(s3ClientConfig);
   let booted: BootedFrogBot;
@@ -236,7 +226,7 @@ describe('chat attachments stored in S3', () => {
   }
 
   async function startSlowTurn() {
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond({ text: 'Slow reply.', hold: hold.promise });
 

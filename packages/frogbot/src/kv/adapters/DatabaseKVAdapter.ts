@@ -5,7 +5,7 @@ import {
 } from 'payload';
 
 import { frogbotError } from '../../errors/catalog.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { KVDatabaseAdapter, KVLock, KVSetOptions } from '../types.js';
 import { kvAtomic } from '../types.js';
 import { createMongoKV } from './mongo.js';

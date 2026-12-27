@@ -151,7 +151,7 @@ export function buildChatViewProps({ payload, user }: ChatViewPropsArgs) {
   } satisfies Partial<ChatViewClientProps>;
 }
 
-/** An open chat's messages, and the model and effort its latest turn used. */
+/** An open chat's newest 500 messages, oldest first, and the model and effort its latest turn used. */
 export async function loadChatThread({
   chatId,
   messagesSlug,
@@ -164,7 +164,7 @@ export async function loadChatThread({
       depth: 0,
       limit: 500,
       overrideAccess: false,
-      sort: ['createdAt', 'id'],
+      sort: ['-createdAt', '-id'],
       user,
       where: { chat: { equals: chatId } },
     }),
@@ -185,6 +185,8 @@ export async function loadChatThread({
     }),
   ]);
 
+  const messages = result.docs.reverse();
+
   const governing = latest.docs[0] as { model?: unknown; reasoning?: unknown } | undefined;
 
   const initialSelection: ChatViewSelection | undefined =
@@ -197,11 +199,9 @@ export async function loadChatThread({
 
   return {
     initialMessages: messagesToUIMessages(
-      result.docs.map(({ id, metadata, parts, role }) => ({ id, metadata, parts, role })),
+      messages.map(({ id, metadata, parts, role }) => ({ id, metadata, parts, role })),
     ),
     initialSelection,
-    initialSummaries: messageSummaries(
-      result.docs as { summaries?: Record<string, string> | null }[],
-    ),
+    initialSummaries: messageSummaries(messages as { summaries?: Record<string, string> | null }[]),
   };
 }
