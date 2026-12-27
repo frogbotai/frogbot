@@ -284,6 +284,53 @@ describe('RelationshipProvider', () => {
       expect(text(container, 'a')).toBe('');
     });
 
+    it.each([1, 2, 3, 4, 5])(
+      'shows each cell what has loaded, in any order of reveals and edits (seed %i)',
+      async (seed) => {
+        let state = seed;
+
+        const random = (below: number) => {
+          state = (state * 48_271) % 2_147_483_647;
+
+          return state % below;
+        };
+
+        const loaded = new Set<number>();
+        const revealed = new Set<string>();
+        let rows = Array.from({ length: 20 }, (_, index) => ({
+          key: `r${index}`,
+          value: random(12) + 1,
+        }));
+
+        const { container, rerender } = render(table(rows));
+
+        for (let step = 0; step < 30; step += 1) {
+          const index = random(rows.length);
+          const { key } = rows[index];
+
+          if (random(2)) {
+            await show(container, key);
+            revealed.add(key);
+          } else {
+            rows = rows.with(index, { key, value: random(12) + 1 });
+
+            await act(async () => {
+              rerender(table(rows));
+              await Promise.resolve();
+            });
+          }
+
+          if (revealed.has(key)) loaded.add(rows[index].value);
+
+          expect(rows.map((row) => text(container, row.key))).toEqual(
+            rows.map(({ value }) => (loaded.has(value) ? `Board ${value}` : '')),
+          );
+        }
+
+        expect(requested().toSorted()).toEqual([...loaded].map(String).toSorted());
+      },
+    );
+
     it('loads every title again in a new locale', async () => {
       const rows = [
         { key: 'a', value: 1 },
