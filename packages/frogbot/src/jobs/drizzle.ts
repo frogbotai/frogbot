@@ -37,10 +37,11 @@ import {
 import { type JobInsertDatabase, jobInsertOperations } from './insert.js';
 import { type JobLogDatabase, jobLogOperations } from './log.js';
 import { isJobClaim, unleased, yieldHeldKeys } from './run.js';
+import { recordStep } from './steps.js';
 
 type JobSQLDialect = 'postgres' | 'sqlite';
 
-type JobDatabase = Awaited<ReturnType<typeof getJobDatabase>>;
+export type JobDatabase = Awaited<ReturnType<typeof getJobDatabase>>;
 
 type JobTable = DrizzleAdapter['tables'][string];
 
@@ -358,7 +359,16 @@ export function installSQLJobOperations({
   }
 
   database.updateJobs = async (args) => {
-    if (!isJobClaim(args.data)) return updateJobs.call(database, args);
+    if (!isJobClaim(args.data)) {
+      const recorded = await recordStep({
+        adapter,
+        args,
+        getDatabase: () => getJobDatabase(adapter, args.req),
+        updateJobs: (step) => updateJobs.call(database, step),
+      });
+
+      return recorded ?? updateJobs.call(database, args);
+    }
 
     const sort = args.sort ?? adapter.payload.collections['payload-jobs'].config.defaultSort;
     const now = new Date().toISOString();
