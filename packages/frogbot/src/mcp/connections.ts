@@ -10,6 +10,12 @@ import type { MCPServer } from './types.js';
 
 export const DEFAULT_STARTUP_TIMEOUT = 30_000;
 
+const SLOW_FAILURE = 1_000;
+
+const FAILURE_KEPT = 5 * 60_000;
+
+type MCPFailure = { reason: string; startedAt: number };
+
 const byAgent = new WeakMap<object, MCPConnections>();
 
 /** Ties an agent instance to the connections its runs use, so the manifest lists the same catalog. */
@@ -24,6 +30,8 @@ export function mcpConnectionsOf(agent: object): MCPConnections | undefined {
 /** One client per agent and server, opened on first use and kept across runs. */
 export class MCPConnections {
   readonly #clients = new Map<string, Promise<MCPClient>>();
+  readonly #failures = new Map<string, MCPFailure>();
+  readonly #retrying = new Set<string>();
   readonly #logger: Pick<Logger, 'warn'>;
   readonly #warned = new Set<string>();
   readonly #closing = new AbortController();
@@ -37,7 +45,7 @@ export class MCPConnections {
       return Promise.reject(new Error('MCP connections are closed'));
     }
 
-    const key = `${agent}\0${server.name}`;
+    const key = keyOf(agent, server);
     const existing = this.#clients.get(key);
 
     if (existing) return existing;
@@ -50,14 +58,59 @@ export class MCPConnections {
     return opening;
   }
 
-  /** Closes a client that failed, so the next run opens a new one. */
+  /**
+   * Closes a client that failed, so the next try opens a new one. Waits only for a local process,
+   * because a remote server that hangs may never answer the goodbye either.
+   */
   async discard(agent: string, server: MCPServer, client: MCPClient): Promise<void> {
-    const key = `${agent}\0${server.name}`;
+    const key = keyOf(agent, server);
     const current = this.#clients.get(key);
 
     if (current && (await current.catch(() => undefined)) === client) this.#drop(key, current);
 
-    await client.close().catch(() => {});
+    const closed = client.close().catch(() => {});
+
+    if (server.type === 'local') await closed;
+  }
+
+  /** Why the server's last try failed, while runs go ahead without it. */
+  failure(agent: string, server: MCPServer): string | undefined {
+    const failure = this.#failures.get(keyOf(agent, server));
+
+    return failure && Date.now() - failure.startedAt < FAILURE_KEPT ? failure.reason : undefined;
+  }
+
+  /**
+   * Remembers a slow failure. A fast one barely delays the next run's own try. The time kept counts
+   * from the start of the try, so a try the host paused for longer counts for nothing.
+   */
+  failed(agent: string, server: MCPServer, failure: MCPFailure): void {
+    if (Date.now() - failure.startedAt >= SLOW_FAILURE) {
+      this.#failures.set(keyOf(agent, server), failure);
+    }
+  }
+
+  recovered(agent: string, server: MCPServer): void {
+    this.#failures.delete(keyOf(agent, server));
+  }
+
+  /** Runs `attempt` unless one is already running for this server. */
+  async retryOnce(
+    agent: string,
+    server: MCPServer,
+    attempt: () => Promise<unknown>,
+  ): Promise<void> {
+    const key = keyOf(agent, server);
+
+    if (this.#retrying.has(key)) return;
+
+    this.#retrying.add(key);
+
+    try {
+      await attempt();
+    } finally {
+      this.#retrying.delete(key);
+    }
   }
 
   async closeAll(): Promise<void> {
@@ -130,6 +183,10 @@ export class MCPConnections {
       throw error;
     }
   }
+}
+
+function keyOf(agent: string, server: MCPServer): string {
+  return `${agent}\0${server.name}`;
 }
 
 export function errorMessage(error: unknown): string {

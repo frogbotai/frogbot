@@ -109,7 +109,12 @@ FrogBot sends the plain `initialize` handshake with the agent's slug as the clie
 
 ## When a server fails
 
-A server that fails to start, or to list its tools within its timeouts, is left out of that run. FrogBot logs one warning, `[frogbot] MCP server '<name>' for agent '<slug>' is unavailable: <reason>`, and the run goes on with the agent's other tools. The next run tries again.
+A server that fails to start, or to list its tools within its timeouts, is left out of that run. FrogBot logs one warning, `[frogbot] MCP server '<name>' for agent '<slug>' is unavailable: <reason>`, and the run goes on with the agent's other tools.
+
+What happens next depends on how long the failure took:
+
+- **Under a second**, such as a refused connection: the next run tries again.
+- **Longer**, such as a server that accepts the connection and never answers: later runs go ahead without the server at once and log the same warning. FrogBot tries the server again behind the run that failed and behind each later one, one try at a time. The first run after a try succeeds has the tools again. After 5 minutes without a new failure, the next run waits for the server itself.
 
 A local server that exits while connected fails the call in flight, and FrogBot logs `[frogbot] MCP server '<name>' for agent '<slug>' exited (<code or signal>); it starts again on the next run.`
 

@@ -8,7 +8,7 @@ import type * as StreamTurnModule from '../../../../packages/frogbot/src/chat/tu
 import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import {
   bindMCPConnections,
-  type MCPConnections,
+  MCPConnections,
 } from '../../../../packages/frogbot/src/mcp/connections.js';
 import { mcpServer } from '../../../../packages/frogbot/src/mcp/server.js';
 import {
@@ -100,19 +100,18 @@ function makeAgent(): AgentInstance {
 }
 
 function fakeCatalog(agent: AgentInstance, catalog: Record<string, string[]>) {
-  const connections = {
-    get: (_agent: string, server: { name: string }) =>
-      Promise.resolve({
-        listTools: () =>
-          Promise.resolve({ tools: (catalog[server.name] ?? []).map((name) => ({ name })) }),
-        toolsFromDefinitions: ({ tools }: { tools: { name: string }[] }) =>
-          Object.fromEntries(tools.map(({ name }) => [name, { execute: () => 'ok' }])),
-      }),
-    warnOnce: () => {},
-    discard: () => Promise.resolve(),
-  };
+  const connections = new MCPConnections({ warn: () => {} });
 
-  bindMCPConnections(agent, connections as unknown as MCPConnections);
+  vi.spyOn(connections, 'get').mockImplementation((_agent, server) =>
+    Promise.resolve({
+      listTools: () =>
+        Promise.resolve({ tools: (catalog[server.name] ?? []).map((name) => ({ name })) }),
+      toolsFromDefinitions: ({ tools }: { tools: { name: string }[] }) =>
+        Object.fromEntries(tools.map(({ name }) => [name, { execute: () => 'ok' }])),
+    } as never),
+  );
+
+  bindMCPConnections(agent, connections);
 }
 
 async function composerTools(agent: AgentInstance) {

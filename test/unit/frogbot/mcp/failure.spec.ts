@@ -1,0 +1,299 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { MCPConnections } from '../../../../packages/frogbot/src/mcp/connections.js';
+import { mcpServer } from '../../../../packages/frogbot/src/mcp/server.js';
+import { resolveMCPTools } from '../../../../packages/frogbot/src/mcp/tools.js';
+import type { MCPServer } from '../../../../packages/frogbot/src/mcp/types.js';
+import { isRunning, type Scratch, scratch } from './fixture.js';
+
+const TIMEOUT = 1_200;
+const UNAVAILABLE = `[frogbot] MCP server 'remote' for agent 'researcher' is unavailable: `;
+const STARTUP = `${UNAVAILABLE}MCP client initialization timed out after ${TIMEOUT}ms`;
+
+let http: Server;
+let remote: MCPServer;
+let connections: MCPConnections;
+let hung: Set<string>;
+let status: number;
+let tools: string[];
+let calls: string[];
+let fixture: Scratch;
+const logger = { warn: vi.fn() };
+
+beforeEach(async () => {
+  hung = new Set();
+  status = 200;
+  tools = ['echo'];
+  calls = [];
+  logger.warn.mockReset();
+  connections = new MCPConnections(logger);
+  fixture = await scratch();
+
+  http = createServer((req, res) => {
+    let body = '';
+
+    req
+      .on('data', (chunk: Buffer) => (body += chunk.toString()))
+      .on('end', () => {
+        const message = (body ? JSON.parse(body) : { method: req.method }) as {
+          id?: number;
+          method: string;
+          params?: { protocolVersion: string };
+        };
+
+        calls.push(message.method);
+
+        if (hung.has(message.method)) return void res.on('close', () => calls.push('dropped'));
+        if (req.method !== 'POST') return void res.writeHead(405).end();
+        if (status !== 200) return void res.writeHead(status).end();
+        if (message.id === undefined) return void res.writeHead(202).end();
+
+        const result =
+          message.method === 'initialize'
+            ? {
+                protocolVersion: message.params!.protocolVersion,
+                capabilities: { tools: {} },
+                serverInfo: { name: 'remote', version: '1' },
+              }
+            : { tools: tools.map((name) => ({ name, inputSchema: { type: 'object' } })) };
+
+        res
+          .writeHead(200, { 'content-type': 'application/json', 'mcp-session-id': 'session-1' })
+          .end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }));
+      });
+  });
+
+  await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
+
+  remote = mcpServer({
+    name: 'remote',
+    type: 'remote',
+    url: `http://127.0.0.1:${(http.address() as AddressInfo).port}/mcp`,
+    timeout: { startup: TIMEOUT, catalog: TIMEOUT },
+  });
+});
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  http.closeAllConnections();
+  http.close();
+  await connections.closeAll();
+  await fixture.cleanup();
+});
+
+async function run({
+  agent = 'researcher',
+  servers = [remote],
+  abortSignal,
+}: { agent?: string; servers?: MCPServer[]; abortSignal?: AbortSignal } = {}) {
+  const resolved = await resolveMCPTools({
+    agent,
+    servers,
+    connections,
+    reserved: new Set(),
+    abortSignal,
+    logger,
+  });
+
+  return Object.keys(resolved.tools);
+}
+
+const count = (method: string) => calls.filter((call) => call === method).length;
+
+async function answersAtOnce() {
+  const warnings = logger.warn.mock.calls.length;
+
+  await run({ abortSignal: AbortSignal.timeout(TIMEOUT / 2) });
+
+  return logger.warn.mock.calls.length > warnings;
+}
+
+function later(ms: number) {
+  const now = Date.now;
+
+  vi.spyOn(Date, 'now').mockImplementation(() => now() + ms);
+}
+
+describe('a server that hangs', () => {
+  it('delays only the first run, and warns on every run that goes without it', async () => {
+    hung.add('initialize');
+
+    expect(await run()).toEqual([]);
+
+    for (let i = 0; i < 3; i++) expect(await answersAtOnce()).toBe(true);
+
+    expect(logger.warn.mock.calls).toEqual(Array.from({ length: 4 }, () => [STARTUP]));
+  });
+
+  it('keeps the tools of the other servers', async () => {
+    hung.add('initialize');
+
+    const servers = [remote, fixture.server()];
+
+    expect(await run({ servers })).toContain('fixture_echo');
+    expect(await run({ servers })).toContain('fixture_echo');
+  });
+
+  it('retries once at a time, however many runs ask', async () => {
+    hung.add('initialize');
+
+    await run();
+    await Promise.all(Array.from({ length: 20 }, () => run()));
+
+    await vi.waitFor(() => expect(count('initialize')).toBe(2));
+
+    expect(await answersAtOnce()).toBe(true);
+    expect(count('initialize')).toBe(2);
+  });
+
+  it('gives the tools back once a try behind a run succeeds, then lists live again', async () => {
+    hung.add('initialize');
+    await run();
+    hung.clear();
+
+    await vi.waitFor(
+      async () => {
+        await run();
+
+        expect(await run()).toEqual(['remote_echo']);
+      },
+      { timeout: 5_000, interval: 50 },
+    );
+
+    tools = ['echo', 'added'];
+
+    expect(await run()).toEqual(['remote_echo', 'remote_added']);
+
+    tools = ['added'];
+
+    expect(await run()).toEqual(['remote_added']);
+  });
+
+  it('is remembered when only listing hangs, even if it never answers the goodbye', async () => {
+    hung = new Set(['tools/list', 'DELETE']);
+
+    expect(await run()).toEqual([]);
+
+    await vi.waitFor(() => expect(count('DELETE')).toBe(1));
+
+    expect(await answersAtOnce()).toBe(true);
+    expect(logger.warn).toHaveBeenLastCalledWith(
+      `${UNAVAILABLE}listing tools timed out after ${TIMEOUT}ms`,
+    );
+  });
+
+  it('is remembered when the first run stops before the timeout', async () => {
+    hung.add('initialize');
+
+    expect(await run({ abortSignal: AbortSignal.timeout(100) })).toEqual([]);
+    expect(logger.warn).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => expect(count('initialize')).toBe(2), { timeout: 3_000 });
+
+    expect(await answersAtOnce()).toBe(true);
+  });
+
+  it('delays both of two runs that start together, and no later one', async () => {
+    hung.add('initialize');
+
+    const first = run();
+
+    await run({ abortSignal: AbortSignal.timeout(TIMEOUT - 200) });
+
+    expect(await Promise.all([first, run()])).toEqual([[], []]);
+    expect(await answersAtOnce()).toBe(true);
+  });
+
+  it('is remembered for its own agent only', async () => {
+    hung.add('initialize');
+    await run();
+    hung.clear();
+
+    expect(await run({ agent: 'support' })).toEqual(['remote_echo']);
+  });
+
+  it('is asked by the run itself after 5 minutes, if no retry could finish', async () => {
+    hung.add('initialize');
+    await run();
+    hung.clear();
+    later(5 * 60_000);
+
+    await vi.waitFor(async () => expect(await run()).toEqual(['remote_echo']), { timeout: 3_000 });
+  });
+
+  it('is asked by the run itself when the host paused the retry past 5 minutes', async () => {
+    hung.add('initialize');
+    await run();
+    later(10 * 60_000);
+
+    await vi.waitFor(() => expect(count('dropped')).toBe(2), { timeout: 3_000 });
+
+    hung.clear();
+
+    expect(await run()).toEqual(['remote_echo']);
+  });
+
+  it('ends its retry on closeAll and starts no other', async () => {
+    hung.add('initialize');
+    await run();
+    await vi.waitFor(() => expect(count('initialize')).toBe(2));
+
+    await connections.closeAll();
+    await run();
+    await run();
+
+    expect(count('initialize')).toBe(2);
+  });
+});
+
+describe('a server that fails at once', () => {
+  it('has its tools back on the very next run', async () => {
+    status = 500;
+
+    expect(await run()).toEqual([]);
+
+    status = 200;
+
+    expect(await run()).toEqual(['remote_echo']);
+    expect(logger.warn).toHaveBeenCalledOnce();
+  });
+
+  it('answers a run that had stopped before it began', async () => {
+    await expect(run({ abortSignal: AbortSignal.abort() })).resolves.toEqual([]);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('a local server that hangs', () => {
+  it('leaves no process behind from its retries', async () => {
+    const server = fixture.server({
+      hang: ['tools/list'],
+      timeout: { startup: 10_000, catalog: TIMEOUT },
+    });
+
+    await run({ servers: [server] });
+    await run({ servers: [server] });
+    await vi.waitFor(() => expect(fixture.starts()).toHaveLength(2), { timeout: 5_000 });
+
+    const [first, second] = fixture.starts();
+
+    expect(isRunning(first.pid)).toBe(false);
+
+    await vi.waitFor(() => expect(isRunning(second.pid)).toBe(false), { timeout: 5_000 });
+
+    expect(fixture.starts()).toHaveLength(2);
+  });
+
+  it('ends a retry that is still starting on closeAll', async () => {
+    const server = fixture.server({ hang: ['initialize'], timeout: { startup: TIMEOUT } });
+
+    await run({ servers: [server] });
+    await vi.waitFor(() => expect(fixture.starts()).toHaveLength(2), { timeout: 5_000 });
+    await connections.closeAll();
+
+    await vi.waitFor(() => expect(fixture.starts().some(({ pid }) => isRunning(pid))).toBe(false));
+  });
+});

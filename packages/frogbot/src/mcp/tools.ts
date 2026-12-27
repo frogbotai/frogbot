@@ -47,29 +47,18 @@ export async function resolveMCPTools({
 }: ResolveMCPToolsProps): Promise<ResolvedMCPTools> {
   const catalogs = await Promise.all(
     servers.map(async (server) => {
-      try {
-        const client = await untilAborted(connections.get(agent, server), abortSignal);
+      const { tools, failure } = await untilAborted(
+        catalogOf({ agent, server, connections }),
+        abortSignal,
+      ).catch((): Catalog => ({ tools: {}, failure: 'the run stopped' }));
 
-        try {
-          return {
-            server,
-            tools: client.toolsFromDefinitions(await listAll(client, server, abortSignal)),
-            failed: false,
-          };
-        } catch (error) {
-          if (!abortSignal?.aborted) await connections.discard(agent, server, client);
-
-          throw error;
-        }
-      } catch (error) {
-        if (!abortSignal?.aborted) {
-          logger.warn(
-            `[frogbot] MCP server '${server.name}' for agent '${agent}' is unavailable: ${errorMessage(error)}`,
-          );
-        }
-
-        return { server, tools: {} as ToolSet, failed: true };
+      if (failure !== undefined && !abortSignal?.aborted) {
+        logger.warn(
+          `[frogbot] MCP server '${server.name}' for agent '${agent}' is unavailable: ${failure}`,
+        );
       }
+
+      return { server, tools, failed: failure !== undefined };
     }),
   );
 
@@ -134,14 +123,60 @@ export async function resolveMCPTools({
   return { tools, approvals, composer };
 }
 
-async function listAll(
-  client: MCPClient,
-  server: MCPServer,
-  abortSignal: AbortSignal | undefined,
-): Promise<ListToolsResult> {
+type Catalog = { tools: ToolSet; failure?: string };
+
+type CatalogProps = Pick<ResolveMCPToolsProps, 'agent' | 'connections'> & { server: MCPServer };
+
+async function catalogOf(props: CatalogProps): Promise<Catalog> {
+  const { agent, server, connections } = props;
+  const remembered = connections.failure(agent, server);
+
+  if (remembered !== undefined) {
+    retry(props);
+
+    return { tools: {}, failure: remembered };
+  }
+
+  const catalog = await list(props);
+
+  if (connections.failure(agent, server) !== undefined) retry(props);
+
+  return catalog;
+}
+
+function retry(props: CatalogProps): void {
+  void props.connections.retryOnce(props.agent, props.server, () => list(props));
+}
+
+async function list({ agent, server, connections }: CatalogProps): Promise<Catalog> {
+  const startedAt = Date.now();
+
+  try {
+    const client = await connections.get(agent, server);
+
+    try {
+      const tools = client.toolsFromDefinitions(await listAll(client, server));
+
+      connections.recovered(agent, server);
+
+      return { tools };
+    } catch (error) {
+      await connections.discard(agent, server, client);
+
+      throw error;
+    }
+  } catch (error) {
+    const failure = errorMessage(error);
+
+    connections.failed(agent, server, { reason: failure, startedAt });
+
+    return { tools: {}, failure };
+  }
+}
+
+async function listAll(client: MCPClient, server: MCPServer): Promise<ListToolsResult> {
   const timeout = server.timeout?.catalog ?? DEFAULT_CATALOG_TIMEOUT;
-  const timer = AbortSignal.timeout(timeout);
-  const signal = abortSignal ? AbortSignal.any([timer, abortSignal]) : timer;
+  const signal = AbortSignal.timeout(timeout);
 
   try {
     let page = await client.listTools({ options: { signal } });
@@ -155,13 +190,13 @@ async function listAll(
 
     return { ...page, tools };
   } catch (error) {
-    if (timer.aborted) throw new Error(`listing tools timed out after ${timeout}ms`);
+    if (signal.aborted) throw new Error(`listing tools timed out after ${timeout}ms`);
 
     throw error;
   }
 }
 
-function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+async function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
   if (!signal) return promise;
 
   signal.throwIfAborted();
