@@ -24,6 +24,20 @@ describe('hasOwnContent', () => {
     expect(hasOwnContent({ collectionConfig: collection(Cell), columns })).toBe(expected);
   });
 
+  it("finds an app's own column header", () => {
+    const own = (Label: string) =>
+      hasOwnContent({
+        collectionConfig: {
+          admin: {},
+          fields: [{ name: 'title', type: 'text', admin: { components: { Label } } }],
+        } as unknown as SanitizedCollectionConfig,
+        columns: ['title'],
+      });
+
+    expect(own('/labels#OpenCount')).toBe(true);
+    expect(own('@frogbotai/ui/admin#FieldLabel')).toBe(false);
+  });
+
   it("finds an app's own description, and leaves out plain text", () => {
     const own = (admin: Record<string, unknown>) =>
       hasOwnContent({ collectionConfig: collection(undefined, admin), columns: ['title'] });

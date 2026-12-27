@@ -288,6 +288,10 @@ describe('a list that hears a change made elsewhere', () => {
     ['the page moves to another order', () => server.docs.reverse()],
     ['the count changes', () => (server.totalDocs = 91)],
     ['a shown value changes', () => (server.docs[1] = row(2, { title: 'Renamed by a hook' }))],
+    [
+      'a shown value disappears',
+      () => (server.docs[1] = { id: 2, updatedAt: EARLIER } as unknown as Row),
+    ],
     ['the page empties', () => (server.docs = [])],
   ])('renders again when %s', async (_case, change) => {
     change();

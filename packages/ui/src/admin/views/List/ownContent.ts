@@ -2,8 +2,15 @@ import type { SanitizedCollectionConfig } from 'payload';
 
 import { resolveFieldAtPath } from '../fieldPath.js';
 
+const isOwn = (component: unknown) => {
+  const path =
+    component && typeof component === 'object' && 'path' in component ? component.path : component;
+
+  return typeof path === 'string' && path !== '' && !path.startsWith('@frogbotai/ui/');
+};
+
 /**
- * Whether the page shows an app's own cell or description. Either may read other records, so no
+ * Whether the page shows an app's own cell, column header or description. Either may read other records, so no
  * comparison of the page's rows can tell whether it is out of date.
  */
 export function hasOwnContent({
@@ -20,16 +27,9 @@ export function hasOwnContent({
   return columns.some((accessor) => {
     const field = resolveFieldAtPath(collectionConfig.fields, accessor)?.field;
 
-    const Cell =
-      field?.admin &&
-      'components' in field.admin &&
-      field.admin.components &&
-      'Cell' in field.admin.components
-        ? field.admin.components.Cell
-        : undefined;
+    const own: { Cell?: unknown; Label?: unknown } =
+      (field?.admin && 'components' in field.admin && field.admin.components) || {};
 
-    const path = Cell && typeof Cell === 'object' ? Cell.path : Cell;
-
-    return Boolean(path) && !String(path).startsWith('@frogbotai/ui/');
+    return isOwn(own.Cell) || isOwn(own.Label);
   });
 }

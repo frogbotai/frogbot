@@ -23,12 +23,18 @@ type Page = { docs: Record<string, unknown>[]; totalDocs: number };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function samePage(page: Page, shown: Page): boolean {
+function samePage(page: Page, shown: Page, columns: Column[]): boolean {
+  const fields = columns
+    .filter(({ active }) => active)
+    .map(({ accessor }) => accessor.split('.')[0]);
+
   return (
     page.totalDocs === shown.totalDocs &&
     page.docs.length === shown.docs.length &&
     page.docs.every((doc, index) =>
-      Object.entries(doc).every(([key, value]) => same(value, shown.docs[index][key])),
+      [...new Set([...Object.keys(doc), ...fields])].every((key) =>
+        same(doc[key], shown.docs[index][key]),
+      ),
     )
   );
 }
@@ -115,7 +121,7 @@ export function useLiveList({
   const compare = async () => {
     const controller = new AbortController();
     const limit = setTimeout(() => controller.abort(), ANSWER_LIMIT);
-    const { data } = latest.current;
+    const { columns, data } = latest.current;
 
     question.current = controller;
     lastAsked.current = Date.now();
@@ -126,7 +132,7 @@ export function useLiveList({
     await refreshSettled();
 
     if (question.current !== controller || latest.current.data !== data) return;
-    if (!page || !data || !samePage(page, data)) render();
+    if (!page || !data || !samePage(page, data, columns)) render();
   };
 
   const check = async () => {
