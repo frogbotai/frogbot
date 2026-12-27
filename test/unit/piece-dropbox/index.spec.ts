@@ -9,6 +9,7 @@ import {
   dropboxOAuth,
   dropboxScopes,
 } from '../../../packages/pieces/piece-dropbox/src/index.js';
+import { json } from '../pieces/fetchRecorder.js';
 
 const auth = { accessToken: 'dropbox-access' };
 const file = {
@@ -32,13 +33,6 @@ type CapturedRequest = {
   body: Buffer;
   redirect?: RequestRedirect;
 };
-
-function json(value: unknown, status = 200): Response {
-  return new Response(JSON.stringify(value), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
 
 function requestFixture(
   route: (request: CapturedRequest) => Response | Promise<Response> = () => json(file),

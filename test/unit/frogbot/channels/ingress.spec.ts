@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Adapter } from '../../../../packages/frogbot/node_modules/chat/dist/index.js';
 import { getChannelHost } from '../../../../packages/frogbot/src/channels/host.js';
 import { definePiece } from '../../../../packages/frogbot/src/pieces/definePiece.js';
-import { channelFixture, deferred } from './helpers.js';
+import { channelFixture } from './helpers.js';
 import { ingressFixture } from './ingress.js';
 
 const fixtures: ReturnType<typeof ingressFixture>[] = [];
@@ -129,8 +129,8 @@ describe('ChannelHost ingress-only lifecycle', () => {
   });
 
   it.each([false, true])('owns one Gateway lifecycle, channel = %s', async (conversational) => {
-    const started = deferred();
-    const drain = deferred();
+    const started = Promise.withResolvers<void>();
+    const drain = Promise.withResolvers<void>();
     let listenerSignal: AbortSignal | undefined;
 
     const startGatewayListener = vi.fn(

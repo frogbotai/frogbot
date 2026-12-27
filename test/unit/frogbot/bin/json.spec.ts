@@ -27,8 +27,8 @@ describe('CLI output for a FrogBotError', () => {
     expect(exitCodeOf(new CliError('nope', { exitCode: 4 }))).toBe(4);
   });
 
-  it('sends { ok: false, error: <Problem> } in --json output, with `message` set to the detail', () => {
-    const result = failureJson('migrate', frogbotError('request.invalid', 'x'));
+  it('sends { ok: false, error: <Problem> } in --json output, with `message` set to the detail', async () => {
+    const result = await failureJson('migrate', frogbotError('request.invalid', 'x'));
 
     expect(result).toMatchObject({
       command: 'migrate',

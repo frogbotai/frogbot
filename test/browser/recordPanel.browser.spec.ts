@@ -90,6 +90,42 @@ test('opens a board card beside the view, switches records and closes', async ({
   await expect.poll(() => recordParam(page)).toBeNull();
 });
 
+test("never redraws the breadcrumb while a record's title is typed", async ({ page }) => {
+  const a = await createTask(page, 'breadcrumb A');
+
+  await page.setViewportSize({ width: 1440, height: 480 });
+  await page.goto(board);
+  await openOnBoard(page, a);
+
+  const trail = page.locator('.app-header__step-nav');
+
+  await expect(trail).toHaveText('Tasks');
+
+  const redraws = await trail.evaluateHandle((element) => {
+    const labels: string[] = [];
+
+    new MutationObserver(() => labels.push(element.textContent ?? '')).observe(element, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+
+    return labels;
+  });
+
+  await caretToEnd(panelTitle(page));
+  await page.keyboard.type(' typed', { delay: 60 });
+  await expect(panelTitle(page)).toHaveValue(`${a.title} typed`);
+
+  await page.locator('.fb-record-panel__body').evaluate((body) => body.scrollTo(0, 120));
+
+  await expect(page.locator('.fb-side-panel-bar__title')).toHaveText(`${a.title} typed`);
+
+  expect(await redraws.jsonValue()).toEqual([]);
+  await expect(trail).toHaveText('Tasks');
+  await expect(page).toHaveTitle('Tasks - FrogBot');
+});
+
 test('keeps the done check, drag handle and title on one line beside the open panel', async ({
   page,
 }) => {

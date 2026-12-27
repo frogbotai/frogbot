@@ -64,6 +64,8 @@ async function loadFile(
     };
   }
 
+  if (!('blob' in stored)) throw new Error('File unavailable');
+
   return { blob: stored.blob, mediaType: stored.mediaType, name };
 }
 

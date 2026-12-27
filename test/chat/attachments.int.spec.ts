@@ -137,16 +137,6 @@ function userContentWithPointers(request: StubChatRequest): string[][] {
     );
 }
 
-function deferred() {
-  let resolve!: () => void;
-
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 describe('chat attachments reach the agent model', () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
@@ -339,7 +329,7 @@ describe('chat attachments reach the agent model', () => {
   }
 
   async function startSlowTurn() {
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond({ text: 'Slow reply.', hold: hold.promise });
 

@@ -16,6 +16,7 @@ const tools = [
     inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
   },
   { name: 'shot', description: 'Take a screenshot', inputSchema: { type: 'object' } },
+  { name: 'read', description: 'Read a resource', inputSchema: { type: 'object' } },
   { name: 'fail', inputSchema: { type: 'object' } },
   { name: 'slow', description: 'Wait for a minute', inputSchema: { type: 'object' } },
   { name: 'die', description: 'Exit the server', inputSchema: { type: 'object' } },
@@ -44,6 +45,10 @@ function call(id, name, args) {
           { type: 'text', text: 'A screenshot' },
           { type: 'image', data: PNG, mimeType: 'image/png' },
         ],
+      });
+    case 'read':
+      return result(id, {
+        content: [{ type: 'resource', resource: { uri: 'file:///a', mimeType: 'a/b', text: 'A' } }],
       });
     case 'fail':
       return result(id, { content: [{ type: 'text', text: 'Something broke' }], isError: true });
