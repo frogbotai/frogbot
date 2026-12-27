@@ -1,5 +1,4 @@
-import type { DrizzleAdapter, GenericColumn } from '@payloadcms/drizzle';
-import type { BasePostgresAdapter } from '@payloadcms/drizzle/postgres';
+import type { GenericColumn } from '@payloadcms/drizzle';
 import {
   and,
   asc,
@@ -15,7 +14,7 @@ import {
 import { type PgTable, QueryBuilder } from 'drizzle-orm/pg-core';
 import type { PayloadRequest } from 'payload';
 
-import { assertPostgresAdapter } from '../../../database/guards.js';
+import { assertPostgresAdapter, type PostgresAdapter } from '../../../database/guards.js';
 import type { AdapterSearch } from '../../../database/types.js';
 import { searchNotReady } from '../../errors.js';
 import { buildSearchRanking } from '../../ranking.js';
@@ -24,7 +23,11 @@ import { buildSearchQuery, type SearchQueryParts } from '../buildSearchQuery.js'
 import { type SearchRow, toSearchRows } from '../toSearchRows.js';
 import { maxHNSWDimensions } from './buildSchema.js';
 import { buildTSVector, getTextSearchConfig } from './buildTSVector.js';
-import { getDocumentColumns, getDocumentExpression } from './documentColumns.js';
+import {
+  type DocumentColumn,
+  getDocumentColumns,
+  getDocumentExpression,
+} from './documentColumns.js';
 import { getErrorCode } from './getErrorCode.js';
 
 const defaultEFSearch = 40;
@@ -63,11 +66,49 @@ function select(
   return query.where(and(inArray(rowID, eligible.where(filter.where)), where));
 }
 
-function getDocument(
-  adapter: DrizzleAdapter,
-  columns: GenericColumn[],
-  language: string | undefined,
-): SQL {
+type Database = Pick<PostgresAdapter['drizzle'], 'execute'>;
+
+const readyColumns = new WeakMap<PostgresAdapter, Set<DocumentColumn>>();
+
+async function isReady({
+  adapter,
+  database,
+  document,
+}: {
+  adapter: PostgresAdapter;
+  database: Database;
+  document: DocumentColumn;
+}): Promise<boolean> {
+  const ready = readyColumns.get(adapter) ?? new Set();
+
+  if (ready.has(document)) return true;
+
+  const table = [adapter.schemaName, document.table]
+    .flatMap((name) => (name ? [`"${name.replaceAll('"', '""')}"`] : []))
+    .join('.');
+
+  const { rows } = await database.execute(
+    sql`select 1 from pg_attribute where attrelid = to_regclass(${table}) and attname = ${document.column} and not attisdropped`,
+  );
+
+  if (!rows.length) return false;
+
+  readyColumns.set(adapter, ready.add(document));
+
+  return true;
+}
+
+async function getDocument({
+  adapter,
+  columns,
+  database,
+  language,
+}: {
+  adapter: PostgresAdapter;
+  columns: GenericColumn[];
+  database: Database;
+  language: string | undefined;
+}): Promise<SQL> {
   const [{ table }] = columns;
   const expression = getDocumentExpression({ language, sources: columns.map(({ name }) => name) });
 
@@ -77,29 +118,22 @@ function getDocument(
       )
     : undefined;
 
-  return stored
+  return stored && (await isReady({ adapter, database, document: stored }))
     ? sql`${table}.${sql.identifier(stored.column)}`
     : buildTSVector({ columns, language });
 }
 
 function lexicalQuery({
-  adapter,
-  index,
+  document,
+  language,
   parts,
   text,
 }: {
-  adapter: DrizzleAdapter;
-  index: SearchIndexDescriptor;
+  document: SQL;
+  language: string | undefined;
   parts: SearchQueryParts;
   text: string;
 }) {
-  const language = index.lexical?.language;
-  const document = getDocument(
-    adapter,
-    parts.columns.slice(0, index.lexical?.fields.length),
-    language,
-  );
-
   const query = sql`websearch_to_tsquery(${getTextSearchConfig(language)}, ${text})`;
   const score = sql<number>`ts_rank_cd(${document}, ${query})`;
 
@@ -132,7 +166,7 @@ function vectorQuery(parts: SearchQueryParts, index: SearchIndexDescriptor, vect
   ).orderBy(distance);
 }
 
-async function getDatabase(adapter: BasePostgresAdapter, req: PayloadRequest) {
+async function getDatabase(adapter: PostgresAdapter, req: PayloadRequest) {
   const transactionID = await req.transactionID;
 
   return (transactionID && adapter.sessions[transactionID]?.db) || adapter.drizzle;
@@ -182,24 +216,30 @@ export const search: AdapterSearch = async ({
       where,
     });
 
+    const database = await getDatabase(adapter, req);
+
+    const lexicalCandidates = async (size: number) => {
+      const { fields, language } = index.lexical!;
+      const columns = parts.columns.slice(0, fields.length);
+      const document = await getDocument({ adapter, columns, database, language });
+
+      return lexicalQuery({ document, language, parts, text: query.text! }).limit(size).getSQL();
+    };
+
     let statement: SQL;
 
     if (mode === 'lexical') {
-      statement = lexicalQuery({ adapter, index, parts, text: query.text! }).limit(limit).getSQL();
+      statement = await lexicalCandidates(limit);
     } else if (mode === 'vector') {
       statement = vectorQuery(parts, index, query.vector!).limit(limit).getSQL();
     } else {
       const { lexical, vector } = index.hybrid!.weights;
-      const lexicalCandidates = lexicalQuery({ adapter, index, parts, text: query.text! }).limit(
-        depth,
-      );
-
       const vectorCandidates = vectorQuery(parts, index, query.vector!).limit(depth);
 
       statement = sql`
         with lexical as (
           select id, score, row_number() over (order by score desc, id)::integer as rank
-          from ${lexicalCandidates} as candidates
+          from (${await lexicalCandidates(depth)}) as candidates
         ),
         vector as (
           select id, score, row_number() over (order by distance, id)::integer as rank
@@ -220,7 +260,6 @@ export const search: AdapterSearch = async ({
       `;
     }
 
-    const database = await getDatabase(adapter, req);
     const efSearch = Math.min(maxEFSearch, Math.max(defaultEFSearch, depth));
 
     const settings = approximate
@@ -242,6 +281,8 @@ export const search: AdapterSearch = async ({
 
     return { ranking, rows: toSearchRows(rows, mode) };
   } catch (error) {
+    readyColumns.delete(adapter);
+
     if (readinessCodes.has(getErrorCode(error) ?? '')) {
       throw searchNotReady(
         `Search index '${index.name}' in collection '${collection}' is not ready. Run migrations to create its columns and indexes.`,

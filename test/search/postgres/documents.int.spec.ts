@@ -369,7 +369,7 @@ describePostgres(`postgres stored search documents [${driver}]`, () => {
       expect((await database.client.query('select id from posts')).rows).toHaveLength(4);
     });
 
-    it('reports not-ready on the old expression index until a new migration runs', async () => {
+    it('searches on the old expression index until a new migration runs', async () => {
       const migrationDir = join(directory, 'upgrade');
       const { migrate } = createMigrator(database, migrationDir);
       const first = await migrate('first', [title, body]);
@@ -399,7 +399,13 @@ describePostgres(`postgres stored search documents [${driver}]`, () => {
         push: false,
       });
 
-      await expect(find(frogbot, 'frog')).rejects.toMatchObject({ code: 'search.not-ready' });
+      const expected = await rankFresh(database, 'frog');
+
+      expect(await find(frogbot, 'frog')).toEqual(expected);
+
+      await seed(frogbot);
+
+      expect(await find(frogbot, 'frog')).toEqual(await rankFresh(database, 'frog'));
 
       await migrate('stored', [title, body], both);
 
@@ -408,6 +414,14 @@ describePostgres(`postgres stored search documents [${driver}]`, () => {
       expect(await getSearchIndexes(database)).toEqual([
         expect.stringMatching(/posts_content_search_idx .*\(frogbot_search_\w{12}\)$/),
       ]);
+
+      const [{ name }] = await getDocuments(database);
+
+      await database.client.query(`alter table posts drop column ${name}`);
+
+      await expect(find(frogbot, 'frog')).rejects.toMatchObject({ code: 'search.not-ready' });
+
+      expect(await find(frogbot, 'frog')).toEqual(await rankFresh(database, 'frog'));
     });
   });
 });

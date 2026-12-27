@@ -29,6 +29,7 @@ const localization: FrogBotConfig['localization'] = {
 
 describe('Postgres text search documents', () => {
   const statements: string[] = [];
+  let migrated = false;
   let frogbot: FrogBot;
   let schema: Schema;
 
@@ -50,7 +51,13 @@ describe('Postgres text search documents', () => {
 
     db.drizzle = {
       execute: (query: SQL) => {
-        statements.push(new PgDialect().sqlToQuery(query).sql);
+        const statement = new PgDialect().sqlToQuery(query).sql;
+
+        if (statement.includes('pg_attribute')) {
+          return Promise.resolve({ rows: migrated ? [{}] : [] });
+        }
+
+        statements.push(statement);
 
         return Promise.resolve({ rows: [] });
       },
@@ -72,6 +79,15 @@ describe('Postgres text search documents', () => {
 
     return statements.pop()?.match(/to_tsvector\(/g)?.length ?? 0;
   }
+
+  it('parses while the database has no stored document yet, and stops once it has', async () => {
+    expect(await countParses('content')).toBe(2);
+    expect(await countParses('content')).toBe(2);
+
+    migrated = true;
+
+    expect(await countParses('content')).toBe(0);
+  });
 
   it('ranks and matches on a stored document instead of parsing each match again', async () => {
     expect(await countParses('content')).toBe(0);
