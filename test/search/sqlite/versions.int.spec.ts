@@ -83,9 +83,12 @@ describe('SQLite version search', () => {
       };
 
       everySave[slug] = [false, true].flatMap((versions) =>
-        buildSearchObjects(getSearchTarget({ adapter: db, collection: slug, index, versions }), {
-          onEverySave: true,
-        })!
+        buildSearchObjects(
+          getSearchTarget({ adapter: db as never, collection: slug, index, versions }),
+          {
+            onEverySave: true,
+          },
+        )!
           .objects.filter(({ type }) => type === 'trigger')
           .flatMap(({ name, sql: text }) => [`DROP TRIGGER "${name}"`, text]),
       );
