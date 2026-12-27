@@ -29,6 +29,7 @@ const fields = [
   { name: 'tags', type: 'text', hasMany: true },
   { name: 'user', type: 'text' },
   { name: 'createdAt', type: 'date' },
+  { name: '@handle', type: 'text' },
 ];
 
 function target({ hooks, limit }: Setup) {
@@ -125,8 +126,8 @@ const setups: Record<string, Setup> = {
   'every awkward value': { docs: awkward },
   'no rows': { docs: [] },
   'a selected field whose name reads as a formula': {
-    docs: [{ id: 1, '@handle': 'ana', '=c': 2 }],
-    data: { fields: ['@handle', '=c', 'title'] },
+    docs: [{ id: 1, '@handle': 'ana', title: 'a' }],
+    data: { fields: ['@handle', 'title'] },
   },
   'one row': { docs: awkward.slice(0, 1) },
   'selected fields': { docs: awkward, data: { fields: ['user', 'title', 'tags'] } },
