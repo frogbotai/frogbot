@@ -1,9 +1,16 @@
 import { act, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { createContext, use, useRef } from 'react';
+import { createContext, use, useEffect, useMemo, useRef, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+type Nav = { label: string }[];
+
 const Doc = createContext({ id: '', title: '' });
+
+const StepNavState = createContext<{ setStepNav: (nav: Nav) => void; stepNav: Nav }>({
+  setStepNav: () => undefined,
+  stepNav: [],
+});
 
 const mocks = vi.hoisted(() => ({
   flush: () => Promise.resolve(true),
@@ -40,6 +47,7 @@ vi.mock('@payloadcms/ui', () => ({
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
   useServerFunctions: () => ({ serverFunction: mocks.serverFunction }),
+  useStepNav: () => use(StepNavState),
   useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k }, t: (k: string) => k }),
 }));
 
@@ -65,7 +73,7 @@ const { useRecordPanel } =
 const { RecordPanel } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanel.client.js');
 
-const { PanelBridge } =
+const { PanelBridge, ViewStepNav } =
   await import('../../../../../packages/ui/src/admin/views/panel/PanelSlots.client.js');
 
 const titles: Record<string, string> = {
@@ -147,5 +155,58 @@ describe('panel bridge', () => {
     await opened('2');
 
     expect(panel.parent?.title).toBe(titles['1']);
+  });
+
+  it("never draws the record's title in the view's breadcrumb while it is typed", () => {
+    const view: Nav = [{ label: 'Tasks' }];
+    const drawn: string[] = [];
+
+    function PayloadStepNav() {
+      const { title } = use(Doc);
+      const { setStepNav } = use(StepNavState);
+
+      useEffect(() => {
+        setStepNav([{ label: 'Tasks' }, { label: title }]);
+      }, [setStepNav, title]);
+
+      return null;
+    }
+
+    function Breadcrumb() {
+      const label = use(StepNavState)
+        .stepNav.map((item) => item.label)
+        .join('/');
+
+      useEffect(() => {
+        drawn.push(label);
+      });
+
+      return <nav>{label}</nav>;
+    }
+
+    function Page({ title }: { title: string }) {
+      const [stepNav, setStepNav] = useState(view);
+      const kept = useRef(view);
+      const value = useMemo(() => ({ setStepNav, stepNav }), [stepNav]);
+      const doc = useMemo(() => ({ id: '1', title }), [title]);
+
+      return (
+        <StepNavState value={value}>
+          <Breadcrumb />
+          <ViewStepNav value={kept}>
+            <Doc value={doc}>
+              <PayloadStepNav />
+              <PanelBridge />
+            </Doc>
+          </ViewStepNav>
+        </StepNavState>
+      );
+    }
+
+    const { rerender } = render(<Page title="S" />);
+
+    for (const title of ['Sp', 'Spe', 'Spec']) rerender(<Page title={title} />);
+
+    expect(new Set(drawn)).toEqual(new Set(['Tasks']));
   });
 });

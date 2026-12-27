@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type { JobsConfig, TaskConfig } from 'payload';
 
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import type { FrogBot } from '../frogbot.js';
 import { getFrogBotInstance } from '../instanceRegistry.js';
 import { pieceInstanceRuntime } from '../pieces/definePiece.js';

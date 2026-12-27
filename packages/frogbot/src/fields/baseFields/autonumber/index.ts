@@ -1,7 +1,7 @@
 import type { DocID } from '../../../collections/config/types.js';
 import type { AutonumberEntry } from '../../../config/sanitized.js';
 import { insertIfMissing } from '../../../database/insertIfMissing.js';
-import { isFrogBotError } from '../../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../../errors/isFrogBotError.js';
 import type { KV } from '../../../kv/types.js';
 import { toPayloadDatabase, toPayloadRequest } from '../../../seams/request.js';
 import type { PayloadRequest } from '../../../types/payload.js';

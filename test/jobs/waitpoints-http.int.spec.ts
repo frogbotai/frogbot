@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import type { WorkflowHandler } from '../../packages/frogbot/dist/jobs/types.js';
 import type { Waitpoint } from '../../packages/frogbot/dist/jobs/waitpoints/types.js';
-import { adapterName, bootJobsFixture, deferred, type FrogBotJob, timestamp } from './fixture.js';
+import { adapterName, bootJobsFixture, type FrogBotJob, timestamp } from './fixture.js';
 
 let fixture: Awaited<ReturnType<typeof bootJobsFixture>>;
 let handler: WorkflowHandler;
@@ -640,8 +640,8 @@ describe(`durable wait HTTP acceptance: ${adapterName}`, () => {
   });
 
   it('buffers concurrent HTTP/local responses until the real callback finishes', async () => {
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const finished = vi.fn();
     const notify = vi.fn(() => ({ output: { notified: true } }));
     let url = '';
@@ -722,8 +722,8 @@ describe(`durable wait HTTP acceptance: ${adapterName}`, () => {
   });
 
   it('a response accepted while the pausing run is writing returns its holder and is woken by the sweep', async () => {
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const finished = vi.fn();
     const now = Date.now();
 

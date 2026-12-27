@@ -17,6 +17,7 @@ export function toDriveEntry(
   doc: Record<string, unknown>,
   folderField: string,
 ): DriveEntry {
+  const image = doc.thumbnailURL || doc.url;
   const rawName = kind === 'artifact' ? doc.title : doc.name;
 
   return {
@@ -27,7 +28,7 @@ export function toDriveEntry(
       ? {
           mimeType: typeof doc.mimeType === 'string' ? doc.mimeType : null,
           filesize: typeof doc.filesize === 'number' ? doc.filesize : null,
-          ...(typeof doc.url === 'string' ? { url: doc.url } : {}),
+          ...(typeof image === 'string' ? { url: image } : {}),
         }
       : {}),
     ...(kind === 'artifact'
