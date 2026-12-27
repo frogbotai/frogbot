@@ -110,6 +110,7 @@ describe('aiPolicyPlugin', () => {
     expect(field(result, 'users', 'spendCounter')).toMatchObject({
       type: 'relationship',
       relationTo: 'plugin-ai-policy-spend',
+      maxDepth: 0,
       admin: { disabled: true },
     });
     expect(result.collections.find(({ slug }) => slug === 'plugin-ai-policy-spend')).toMatchObject({

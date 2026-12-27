@@ -1,6 +1,6 @@
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBotError } from '../errors/FrogBotError.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import type { SearchMode } from './types.js';
 
 /** Why a search index can't run on the current database. */

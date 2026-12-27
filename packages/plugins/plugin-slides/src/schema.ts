@@ -4,7 +4,7 @@ import { escapeText } from './html-entities.js';
 import { SLIDE_LIMITS } from './limits.js';
 import { findElements, parseSlide, readText, type SlideElement } from './parse-slide.js';
 
-/** Slide canvas dimensions matching Claude Desktop 19.39161.1 Slides. */
+/** Slide canvas dimensions, in pixels. */
 export const SLIDE_DIMENSIONS = {
   '16:9': { width: 1920, height: 1080, margin: 128 },
   '4:3': { width: 1440, height: 1080, margin: 128 },

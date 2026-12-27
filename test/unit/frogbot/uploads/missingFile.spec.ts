@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { PayloadRequest, UploadConfig } from 'payload';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { isFrogBotError } from '../../../../packages/frogbot/src/errors/FrogBotError.js';
+import { isFrogBotError } from '../../../../packages/frogbot/src/errors/isFrogBotError.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
 import {
   isMissingFileHandler,

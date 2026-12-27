@@ -9,6 +9,7 @@ export const Files: CollectionConfig = {
   slug: 'files',
   admin: { group: false, icon: 'file' },
   file: true,
+  upload: { adminThumbnail: 'thumbnail' },
   hooks: {
     beforeChange: [
       ({ data, operation }) =>

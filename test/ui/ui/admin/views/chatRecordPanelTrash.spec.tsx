@@ -1,6 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FakeEventSource, stubEventSource } from '../../../../__helpers/shared/fakeEventSource.js';
+
 const mocks = vi.hoisted(() => ({ getFormState: vi.fn(), serverFunction: vi.fn() }));
 
 vi.mock('@payloadcms/ui', () => ({
@@ -64,23 +66,6 @@ const { PanelRecordChanges } =
 const { SidePanelProvider } =
   await import('../../../../../packages/ui/src/components/side-panel-host.js');
 
-class FakeEventSource {
-  static all: FakeEventSource[] = [];
-  listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
-  constructor(public url: string) {
-    FakeEventSource.all.push(this);
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  close() {}
-  emit(type: string, data: string) {
-    this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
-  }
-}
-
 const Form = () => (
   <div>
     the form <PanelRecordChanges />
@@ -109,8 +94,7 @@ const savedElsewhere = async () => {
 
 describe('a record beside the chat that is trashed or restored elsewhere', () => {
   beforeEach(() => {
-    FakeEventSource.all = [];
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
     vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ docs: [] })));
     mocks.serverFunction.mockReset();
   });

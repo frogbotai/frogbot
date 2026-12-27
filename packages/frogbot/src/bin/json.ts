@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 
-import { isFrogBotError } from '../errors/FrogBotError.js';
-import { toProblem } from '../errors/toProblem.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import { cliErrorMessage } from './formatCliError.js';
 
 /** What a {@link CliError} carries besides its message. */
@@ -103,8 +102,9 @@ export function writeJson(value: unknown): void {
  * kept for older scripts. A `FrogBotError`'s `error` is its `Problem`, with `message` set to its
  * `detail`.
  */
-export function failureJson(command: string, error: unknown) {
+export async function failureJson(command: string, error: unknown) {
   if (isFrogBotError(error)) {
+    const { toProblem } = await import('../errors/toProblem.js');
     const problem = toProblem(error, { debug: true });
 
     return { command, ok: false, success: false, error: { ...problem, message: problem.detail } };

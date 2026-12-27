@@ -2,6 +2,7 @@ import type { ListToolsResult, MCPClient } from '@ai-sdk/mcp';
 import type { JSONValue, Tool, ToolExecutionOptions, ToolSet, UIMessage } from 'ai';
 import { dynamicTool, jsonSchema } from 'ai';
 
+import { sortKeys } from '../chat/modelInput/sortKeys.js';
 import type { Logger } from '../frogbot.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
 import { isRecord } from '../utilities/isRecord.js';
@@ -110,6 +111,7 @@ export async function resolveMCPTools({
       if (entry?.position === 'composer') composer.add(name);
 
       const execute = tool.execute!;
+      const toModelOutput = tool.toModelOutput;
 
       tools[name] = {
         ...tool,
@@ -122,6 +124,10 @@ export async function resolveMCPTools({
               AbortSignal.timeout(execution),
             ]),
           }),
+        ...(toModelOutput && {
+          toModelOutput: (options: { toolCallId: string; input: unknown; output: unknown }) =>
+            toModelOutput({ ...options, output: sortKeys(options.output) }),
+        }),
       } as Tool;
     }
   }
@@ -213,7 +219,7 @@ function mcpToModelOutput(output: unknown) {
         };
       }
 
-      return { type: 'text' as const, text: JSON.stringify(part) };
+      return { type: 'text' as const, text: JSON.stringify(sortKeys(part)) };
     }),
   };
 }
