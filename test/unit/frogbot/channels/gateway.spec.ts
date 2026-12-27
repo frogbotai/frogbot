@@ -8,15 +8,6 @@ import { ChannelHost } from '../../../../packages/frogbot/src/channels/host.js';
 import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import { runKVLock } from '../../../../packages/frogbot/src/kv/lock.js';
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 function gatewayFixture(adapters: object[]) {
   let held = false;
   const kv = {
@@ -89,7 +80,7 @@ function exclusiveLock() {
 
 describe('channel gateway listener', () => {
   it('elects one listener, forwards to canonical ingress, and permits takeover after drain', async () => {
-    const drained = deferred();
+    const drained = Promise.withResolvers<void>();
     const starts: Array<{ signal: AbortSignal; webhookUrl: string }> = [];
     const adapter = {
       name: 'gateway',
@@ -155,7 +146,7 @@ describe('channel gateway listener', () => {
     'aborts and drains sibling listeners on failure (sync: %s)',
     async (sync) => {
       const failure = new Error('listener failed');
-      const drain = deferred();
+      const drain = Promise.withResolvers<void>();
       let listenerSignal: AbortSignal | undefined;
       const { gateway, kv } = gatewayFixture([
         {
@@ -199,9 +190,9 @@ describe('channel gateway listener', () => {
   );
 
   it('drains work registered by other background work before releasing the lease', async () => {
-    const first = deferred();
-    const second = deferred();
-    const registered = deferred();
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    const registered = Promise.withResolvers<void>();
     const { gateway, kv } = gatewayFixture([
       {
         startGatewayListener: ({ waitUntil }: { waitUntil(task: Promise<void>): void }) => {
@@ -241,8 +232,8 @@ describe('channel gateway listener', () => {
   it('waits for listener cleanup after losing the lease', async () => {
     vi.useFakeTimers();
 
-    const started = deferred();
-    const drain = deferred();
+    const started = Promise.withResolvers<void>();
+    const drain = Promise.withResolvers<void>();
     let listenerSignal: AbortSignal | undefined;
     const { gateway, kv } = gatewayFixture([
       {
@@ -284,8 +275,8 @@ describe('channel gateway listener', () => {
   });
 
   it('aborts and drains a manually started listener before shutting down adapters', async () => {
-    const started = deferred();
-    const drain = deferred();
+    const started = Promise.withResolvers<void>();
+    const drain = Promise.withResolvers<void>();
     let listenerSignal: AbortSignal | undefined;
     const fixture = gatewayFixture([
       {
@@ -324,8 +315,8 @@ describe('channel gateway listener', () => {
   });
 
   it('waits for lease release before shutting down adapters', async () => {
-    const releasing = deferred();
-    const released = deferred();
+    const releasing = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
     const fixture = gatewayFixture([{ startGatewayListener: async () => {} }]);
 
     const { kv, shutdown } = fixture;

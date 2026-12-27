@@ -113,6 +113,26 @@ describe('aiPolicyPlugin key limits', () => {
     );
   });
 
+  it('limits only the keys that belong to its own auth collection', async () => {
+    const limited = async (authCollection?: string) => {
+      const keys = apiKeysPlugin({ authCollection });
+      const policy = aiPolicyPlugin({ authCollection: 'members' });
+      const config = base([keys, policy]);
+      const result = await policy(
+        await keys({
+          ...config,
+          admin: { user: 'members' },
+          collections: [...config.collections, { slug: 'members', auth: true, fields: [] }],
+        }),
+      );
+
+      return field(result, 'api-keys', 'monthlyBudget') !== undefined;
+    };
+
+    await expect(limited()).resolves.toBe(true);
+    await expect(limited('users')).resolves.toBe(false);
+  });
+
   it('adds no key fields without the API keys plugin', async () => {
     const policy = aiPolicyPlugin();
     const result = await policy({

@@ -12,7 +12,7 @@ import {
   IDP_ENTITY_ID,
   signedResponse,
   type TestKey,
-} from '../../../../saml/idp';
+} from '../../../../plugin-saml/idp';
 import { idp } from '../shared';
 
 const port = process.env.PORT || 3000;

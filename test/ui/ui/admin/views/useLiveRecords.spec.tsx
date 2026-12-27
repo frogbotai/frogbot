@@ -6,6 +6,7 @@ import {
   type LiveRecordsBatch,
   useLiveRecords,
 } from '../../../../../packages/ui/src/admin/views/records/useLiveRecords';
+import { FakeEventSource, stubEventSource } from '../../../../__helpers/shared/fakeEventSource.js';
 
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
@@ -13,25 +14,6 @@ vi.mock('@payloadcms/ui', () => ({
     getEntityConfig: () => ({ admin: { custom: { frogbot: { live: true } } } }),
   }),
 }));
-
-class FakeEventSource {
-  static all: FakeEventSource[] = [];
-  listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
-
-  constructor(public url: string) {
-    FakeEventSource.all.push(this);
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  close() {}
-
-  emit(type: string, data = '') {
-    this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
-  }
-}
 
 type Row = { id: string; title: string; updatedAt: string };
 
@@ -74,8 +56,7 @@ describe('useLiveRecords', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    FakeEventSource.all = [];
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
     server = [];
     fetches = [];
     batches = [];
