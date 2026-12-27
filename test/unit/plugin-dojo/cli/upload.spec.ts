@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 
 import { writeToken } from '../../../../packages/plugins/plugin-dojo/src/cli/auth.js';
 import {
-  formatBytes,
   snapshotKey,
   uploadData,
 } from '../../../../packages/plugins/plugin-dojo/src/cli/data/upload.js';
 import { createDojo } from '../../../../packages/plugins/plugin-dojo/src/cli/dojo.js';
+import { formatBytes } from '../../../../packages/plugins/plugin-dojo/src/cli/format.js';
 import { startFakeDojo } from './fakeDojo.js';
 import { tempDir, testIO, writeFiles } from './helpers.js';
 

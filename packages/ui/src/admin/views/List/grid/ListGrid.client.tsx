@@ -11,7 +11,9 @@ import {
   type ReactNode,
   type RefObject,
   use,
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -19,6 +21,9 @@ import { createPortal } from 'react-dom';
 
 import { rowRecordId } from '../../panel/recordSteps.js';
 import { patchPreference } from '../../preferences.js';
+import { LIST_TABLE } from '../tableSlot.js';
+import { useRowsChange } from '../useRowsChange.js';
+import { loadColumn, measureColumn } from './fitColumn.js';
 import {
   clampWidth,
   COLUMN_WIDTH,
@@ -26,6 +31,7 @@ import {
   columnWidthsCss,
   CONTROL_COLUMNS,
   fitTitleWidth,
+  fitWidth,
   type GridSettings,
   headerAccessor,
   type PhoneLayout,
@@ -137,10 +143,6 @@ export function ListGridProvider({
   return <Context value={context}>{children}</Context>;
 }
 
-const headerSelector = '.table:not(.table--drag-preview) thead th';
-
-const scrollerSelector = '.table:not(.table--drag-preview)';
-
 function markScrollEdges(scroller: HTMLElement) {
   scroller.toggleAttribute('data-scrolled', scroller.scrollLeft !== 0);
 
@@ -161,7 +163,10 @@ function useGridMeasure(ref: RefObject<HTMLElement | null>): GridMeasure {
     if (!container) return;
 
     const update = () => {
-      const headers = Array.from(container.querySelectorAll<HTMLTableCellElement>(headerSelector));
+      const headers = Array.from(
+        container.querySelectorAll<HTMLTableCellElement>(`${LIST_TABLE} thead th`),
+      );
+
       const cells = headers.filter((cell) => !CONTROL_COLUMNS.includes(headerAccessor(cell)));
       const firstRow = headers[0]?.parentElement;
       const controls = headers
@@ -169,9 +174,9 @@ function useGridMeasure(ref: RefObject<HTMLElement | null>): GridMeasure {
         .filter((cell) => CONTROL_COLUMNS.includes(headerAccessor(cell)))
         .reduce((sum, cell) => sum + cell.offsetWidth, 0);
 
-      const available = container.querySelector<HTMLElement>(scrollerSelector)?.clientWidth ?? 0;
+      const available = container.querySelector<HTMLElement>(LIST_TABLE)?.clientWidth ?? 0;
 
-      container.querySelectorAll<HTMLElement>(scrollerSelector).forEach(markScrollEdges);
+      container.querySelectorAll<HTMLElement>(LIST_TABLE).forEach(markScrollEdges);
 
       setMeasure((current) =>
         current.available === available &&
@@ -184,7 +189,7 @@ function useGridMeasure(ref: RefObject<HTMLElement | null>): GridMeasure {
     };
 
     const onScroll = (event: Event) => {
-      if (event.target instanceof HTMLElement && event.target.matches(scrollerSelector)) {
+      if (event.target instanceof HTMLElement && event.target.matches(LIST_TABLE)) {
         markScrollEdges(event.target);
       }
     };
@@ -217,39 +222,30 @@ function useRowMarks(
   title?: string,
 ) {
   const key = JSON.stringify(colors);
+  const byId = useMemo(() => JSON.parse(key) as Record<string, string>, [key]);
   const titleClass = title ? `cell-${title.replace(/\./g, '__')}` : undefined;
   const untitled = useTranslation().t('general:untitled');
 
-  useEffect(() => {
-    const container = ref.current;
+  useRowsChange(
+    ref,
+    useCallback(
+      (container) =>
+        container
+          .querySelectorAll<HTMLTableRowElement>(`${LIST_TABLE} tbody > tr`)
+          .forEach((row) => {
+            const id = rowRecordId(row);
+            const color = id === undefined ? undefined : byId[id];
 
-    if (!container) return;
+            markPhoneCells(Array.from(row.cells), titleClass);
+            markUntitled(row, untitled);
 
-    const byId = JSON.parse(key) as Record<string, string>;
-
-    const mark = () =>
-      container
-        .querySelectorAll<HTMLTableRowElement>(`${scrollerSelector} tbody > tr`)
-        .forEach((row) => {
-          const id = rowRecordId(row);
-          const color = id === undefined ? undefined : byId[id];
-
-          markPhoneCells(Array.from(row.cells), titleClass);
-          markUntitled(row, untitled);
-
-          if (row.dataset.rowColor === color) return;
-          if (color) row.dataset.rowColor = color;
-          else delete row.dataset.rowColor;
-        });
-
-    mark();
-
-    const observer = new MutationObserver(mark);
-
-    observer.observe(container, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [key, ref, titleClass, untitled]);
+            if (row.dataset.rowColor === color) return;
+            if (color) row.dataset.rowColor = color;
+            else delete row.dataset.rowColor;
+          }),
+      [byId, titleClass, untitled],
+    ),
+  );
 }
 
 const isDataCell = (cell: HTMLTableCellElement) =>
@@ -276,6 +272,7 @@ function markPhoneCells(cells: HTMLTableCellElement[], titleClass?: string) {
 
   for (const cell of cells) {
     cell.toggleAttribute('data-title-cell', cell === title);
+    cell.toggleAttribute('data-plain-link', title !== undefined && cell !== title);
     cell.toggleAttribute('data-phone-title', cell === lead);
     cell.toggleAttribute('data-phone-action', actions.includes(cell));
 
@@ -391,6 +388,22 @@ function ResizeHandle({ accessor, cell }: { accessor: string; cell: HTMLTableCel
     save();
   };
 
+  const fit = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    const grid = cell.closest<HTMLElement>(`.${baseClass}`);
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!grid) return;
+
+    void loadColumn(grid, accessor).then(() => {
+      if (!grid.isConnected) return;
+
+      resize(accessor, fitWidth(measureColumn(grid, accessor)));
+      save();
+    });
+  };
+
   /* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- a focusable separator is ARIA's window splitter widget */
   return (
     <div
@@ -402,8 +415,15 @@ function ResizeHandle({ accessor, cell }: { accessor: string; cell: HTMLTableCel
       className={`${baseClass}__resize`}
       data-active={active ? '' : undefined}
       onClick={(event) => event.stopPropagation()}
+      onDoubleClick={fit}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.key === 'Enter') {
+          fit(event);
+
+          return;
+        }
+
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
 
         event.preventDefault();

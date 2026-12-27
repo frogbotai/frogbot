@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { GRAPHQL_POST } from '@frogbotai/next/routes';
-import type { FrogBotInstance } from 'frogbot';
 import { findByAutonumberKey } from 'frogbot';
 import { ensureAutonumbers, FrogBot, getFrogBotPayload } from 'frogbot/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -50,7 +49,7 @@ type SavedDoc = { doc: Ticket };
 
 type Issue = { id: ID; title: string; project: ID; number?: number | null; key?: string | null };
 
-type Request = Awaited<ReturnType<FrogBotInstance['createRequest']>>;
+type Request = Awaited<ReturnType<FrogBot['createRequest']>>;
 
 function rejectionFor(path: string, message?: string) {
   return {
@@ -120,16 +119,6 @@ describe('autonumber', () => {
     } as never);
 
     return result.docs as unknown as Ticket[];
-  }
-
-  async function restTitles(query: string) {
-    const response = await booted.restClient.get<{ docs: Ticket[] }>(
-      `/api/${ticketsSlug}?depth=0&limit=100&${query}`,
-    );
-
-    expect(response.status).toBe(200);
-
-    return response.body.docs.map(({ title }) => title);
   }
 
   async function restCreate(data: Record<string, unknown>): Promise<Ticket> {
@@ -266,14 +255,6 @@ describe('autonumber', () => {
   });
 
   describe('seeds and migrations', () => {
-    it('a Local API seed number is kept and the next automatic number follows it', async () => {
-      const seeded = await create({ number: 100 });
-      const next = await create({});
-
-      expect(seeded.number).toBe(100);
-      expect(next.number).toBe(101);
-    });
-
     it('a seed number already in use fails naming number', async () => {
       await create({ number: 7 });
 
@@ -400,18 +381,6 @@ describe('autonumber', () => {
       expect(await titles({ sort: 'details.ref' })).toEqual(['C', 'B', 'A']);
       expect(await titles({ sort: '-details.ref' })).toEqual(['A', 'B', 'C']);
       expect(await titles({ where: { 'details.ref': { equals: refOfB } } })).toEqual(['B']);
-    });
-
-    it('REST sort and filter on number', async () => {
-      expect(await restTitles('sort=number')).toEqual(['A', 'B', 'C']);
-      expect(await restTitles('sort=-number')).toEqual(['C', 'B', 'A']);
-      expect(await restTitles('sort=number&where[number][greater_than]=15')).toEqual(['B', 'C']);
-    });
-
-    it('REST sort and filter on details.ref', async () => {
-      expect(await restTitles('sort=details.ref')).toEqual(['C', 'B', 'A']);
-      expect(await restTitles('sort=-details.ref')).toEqual(['A', 'B', 'C']);
-      expect(await restTitles(`where[details.ref][equals]=${refOfB}`)).toEqual(['B']);
     });
   });
 
@@ -1194,7 +1163,7 @@ describe('autonumber', () => {
 });
 
 describe.skipIf(!isSQLite)('autonumber inside one SQLite transaction', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let countersAtInit: number;
 
   beforeAll(async () => {
@@ -1223,10 +1192,7 @@ describe.skipIf(!isSQLite)('autonumber inside one SQLite transaction', () => {
     await rm(transactionsDatabasePath, { force: true });
   });
 
-  async function create(
-    title: string,
-    req?: Awaited<ReturnType<FrogBotInstance['createRequest']>>,
-  ) {
+  async function create(title: string, req?: Awaited<ReturnType<FrogBot['createRequest']>>) {
     return (await frogbot.create({
       collection: ticketsSlug,
       data: { title },

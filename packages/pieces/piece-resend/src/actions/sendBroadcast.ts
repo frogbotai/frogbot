@@ -3,9 +3,7 @@ import { z } from 'zod';
 import { defineAction } from '../define.js';
 import { compact } from '../format.js';
 
-const input = z.object({ broadcast_id: z.string() }).passthrough().extend({
-  scheduled_at: z.string().optional(),
-});
+const input = z.object({ broadcast_id: z.string(), scheduled_at: z.string().optional() });
 
 export const sendBroadcast = defineAction({
   slug: 'sendBroadcast',

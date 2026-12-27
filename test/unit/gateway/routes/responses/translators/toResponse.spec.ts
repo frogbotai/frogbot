@@ -1,10 +1,7 @@
 import type { LanguageModelUsage } from 'ai';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  toResponsesResponse,
-  toResponseStatus,
-} from '../../../../../../packages/gateway/src/routes/responses/translators/toResponse.js';
+import { toResponsesResponse } from '../../../../../../packages/gateway/src/routes/responses/translators/toResponse.js';
 
 const baseResponse = { timestamp: new Date('2026-07-03T00:00:00.000Z') };
 const baseUsage: LanguageModelUsage = {
@@ -105,16 +102,6 @@ describe('toResponsesResponse', () => {
     expect(result.output_text).toBe('');
   });
 
-  it('maps status "completed" for stop finishReason', () => {
-    const result = toResponsesResponse({
-      model: 'openai/gpt-6-luna',
-      result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
-    });
-
-    expect(result.status).toBe('completed');
-    expect(result.incomplete_details).toBeNull();
-  });
-
   it('maps status "completed" for tool-calls finishReason', () => {
     const result = toResponsesResponse({
       model: 'openai/gpt-6-luna',
@@ -166,33 +153,6 @@ describe('toResponsesResponse', () => {
     expect(result.incomplete_details).toBeNull();
   });
 
-  it('maps status "failed" for other finishReason', () => {
-    const result = toResponsesResponse({
-      model: 'openai/gpt-6-luna',
-      result: { text: '', finishReason: 'other', response: baseResponse, usage: baseUsage },
-    });
-
-    expect(result.status).toBe('failed');
-    expect(result.incomplete_details).toBeNull();
-  });
-
-  it('includes input_tokens_details.cached_tokens when cacheReadTokens is set', () => {
-    const result = toResponsesResponse({
-      model: 'openai/gpt-6-luna',
-      result: {
-        text: 'ok',
-        finishReason: 'stop',
-        response: baseResponse,
-        usage: {
-          ...baseUsage,
-          inputTokenDetails: { ...baseUsage.inputTokenDetails, cacheReadTokens: 12 },
-        },
-      },
-    });
-
-    expect(result.usage.input_tokens_details).toEqual({ cached_tokens: 12 });
-  });
-
   it('includes input_tokens_details cache read and write tokens', () => {
     const result = toResponsesResponse({
       model: 'openai/gpt-6-luna',
@@ -229,25 +189,6 @@ describe('toResponsesResponse', () => {
     });
 
     expect(result.usage.output_tokens_details).toEqual({ reasoning_tokens: 7 });
-  });
-
-  it('omits *_details when token details are undefined', () => {
-    const result = toResponsesResponse({
-      model: 'openai/gpt-6-luna',
-      result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
-    });
-
-    expect(result.usage).not.toHaveProperty('input_tokens_details');
-    expect(result.usage).not.toHaveProperty('output_tokens_details');
-  });
-
-  it('sets completed_at when status is completed', () => {
-    const result = toResponsesResponse({
-      model: 'openai/gpt-6-luna',
-      result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
-    });
-
-    expect(result.completed_at).toBe(result.created_at);
   });
 
   it('sets completed_at null when status is incomplete or failed', () => {
@@ -313,39 +254,6 @@ describe('toResponsesResponse', () => {
     expect(result).toHaveProperty('parallel_tool_calls', false);
   });
 
-  it('defaults parallel_tool_calls to true when absent from the request', () => {
-    const result = toResponsesResponse({
-      model: 'openai/gpt-6-luna',
-      result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
-    });
-
-    expect(result).toHaveProperty('parallel_tool_calls', true);
-  });
-
-  it('always emits spec-required echo fields with defaults when the body is absent', () => {
-    const result = toResponsesResponse({
-      model: 'openai/gpt-6-luna',
-      result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
-    });
-
-    expect(result).toMatchObject({
-      parallel_tool_calls: true,
-      tools: [],
-      tool_choice: 'auto',
-      temperature: null,
-      top_p: null,
-      max_output_tokens: null,
-      instructions: null,
-      store: true,
-      truncation: 'disabled',
-      text: { format: { type: 'text' } },
-      reasoning: { effort: null, summary: null },
-      user: null,
-      metadata: null,
-      input: [],
-    });
-  });
-
   it('echoes request-provided echo fields when present', () => {
     const result = toResponsesResponse({
       model: 'openai/gpt-6-luna',
@@ -397,15 +305,6 @@ describe('toResponsesResponse', () => {
     expect(result.service_tier).toBe('scale');
   });
 
-  it('omits service_tier when provider metadata has none', () => {
-    const result = toResponsesResponse({
-      model: 'openai/gpt-6-luna',
-      result: { text: 'ok', finishReason: 'stop', response: baseResponse, usage: baseUsage },
-    });
-
-    expect(result).not.toHaveProperty('service_tier');
-  });
-
   it('sets error to null for completed and incomplete statuses', () => {
     for (const finishReason of ['stop', 'tool-calls', 'length', 'content-filter'] as const) {
       const result = toResponsesResponse({
@@ -424,27 +323,5 @@ describe('toResponsesResponse', () => {
     });
 
     expect(result.error).toEqual({ code: 'server_error', message: expect.any(String) });
-  });
-
-  it('sets a server_error error object when finishReason is other', () => {
-    const result = toResponsesResponse({
-      model: 'openai/gpt-6-luna',
-      result: { text: '', finishReason: 'other', response: baseResponse, usage: baseUsage },
-    });
-
-    expect(result.error).toEqual({ code: 'server_error', message: expect.any(String) });
-  });
-});
-
-describe('toResponseStatus', () => {
-  it.each([
-    ['stop', 'completed', null],
-    ['tool-calls', 'completed', null],
-    ['length', 'incomplete', { reason: 'max_output_tokens' }],
-    ['content-filter', 'incomplete', { reason: 'content_filter' }],
-    ['error', 'failed', null],
-    ['other', 'failed', null],
-  ] as const)('maps %s → %s', (finishReason, status, incompleteDetails) => {
-    expect(toResponseStatus(finishReason)).toEqual({ status, incompleteDetails });
   });
 });

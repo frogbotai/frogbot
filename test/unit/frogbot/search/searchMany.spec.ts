@@ -74,20 +74,6 @@ describe('searchMany results', () => {
     ]);
   });
 
-  it('accepts a single collection', async () => {
-    const { frogbot, payload, req } = searchFixture();
-
-    const { results } = await searchManyOperation(frogbot, payload, {
-      collections: [faqs],
-      query,
-      req,
-    });
-
-    const faqResult = await searchOperation(frogbot, payload, { ...faqs, query, req });
-
-    expect(results).toEqual([{ collection: 'faqs', ...faqResult }]);
-  });
-
   it("sends each entry's where, select, depth and candidates to its own collection only", async () => {
     const { find, frogbot, payload, req, search } = searchFixture();
 

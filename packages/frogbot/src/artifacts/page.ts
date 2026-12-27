@@ -14,5 +14,7 @@ export const pageArtifact: ArtifactKind<z.ZodString> = {
   icon: 'browser',
   component: '@frogbotai/ui/chat/artifacts#PageArtifact',
   content: z.string().max(PAGE_MAX_CHARACTERS).describe('One self-contained HTML document'),
+  defaultContent: () =>
+    '<!doctype html>\n<html lang="en">\n  <body>\n    <h1>Untitled page</h1>\n  </body>\n</html>\n',
   instructions,
 };

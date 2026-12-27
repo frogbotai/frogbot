@@ -320,6 +320,7 @@ export interface Config {
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
       'send-email': TaskSendEmail;
       'drive-text': TaskDriveText;
+      'drive-adopt': TaskDriveAdopt;
       'drive-purge': TaskDrivePurge;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
@@ -533,6 +534,10 @@ export interface Media {
 export interface User {
   id: number;
   name?: string | null;
+  /**
+   * The user's profile photo: the ID of an image in the files collection
+   */
+  avatar?: (number | null) | File;
   jobTitle?: string | null;
   /**
    * Leave empty to allow all models.
@@ -567,6 +572,7 @@ export interface User {
         | 'openai/gpt-6.2-sol-healthcare'
         | 'openai/gpt-6.3-astra'
         | 'openai/gpt-6.3-astra-healthcare'
+        | 'openai/gpt-realtime-whisper'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -583,6 +589,7 @@ export interface User {
    */
   spendThisPeriodUSD?: number | null;
   roles?: ('admin' | 'manager' | 'member')[] | null;
+  avatarURL?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -617,6 +624,95 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "files".
+ */
+export interface File {
+  id: number;
+  name?: string | null;
+  sha256?: string | null;
+  text?: string | null;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
+  _h_folders?: (number | null) | Folder;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  _stored?: boolean | null;
+  _transforms?: UploadTransforms;
+  original?: {
+    filename?: string | null;
+    url?: string | null;
+    mimeType?: string | null;
+    filesize?: number | null;
+    width?: number | null;
+    height?: number | null;
+    prefix?: string | null;
+    _objectKey?: string | null;
+    _stored?: boolean | null;
+  };
+  focalX?: number | null;
+  focalY?: number | null;
+  variants?: {
+    thumbnail?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "folders".
+ */
+export interface Folder {
+  id: number;
+  _h_folders?: (number | null) | Folder;
+  name: string;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+  deletedAt?: string | null;
+  _h_slugPath?: string | null;
+  _h_titlePath?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -681,6 +777,7 @@ export interface ApiKey {
         | 'openai/gpt-6.2-sol-healthcare'
         | 'openai/gpt-6.3-astra'
         | 'openai/gpt-6.3-astra-healthcare'
+        | 'openai/gpt-realtime-whisper'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -893,80 +990,6 @@ export interface Task {
   updatedAt: string;
   createdAt: string;
   deletedAt?: string | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "files".
- */
-export interface File {
-  id: number;
-  name?: string | null;
-  sha256?: string | null;
-  text?: string | null;
-  owner?: (number | null) | User;
-  viewers?: (number | User)[] | null;
-  editors?: (number | User)[] | null;
-  everyone?: ('view' | 'edit') | null;
-  _h_folders?: (number | null) | Folder;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  _stored?: boolean | null;
-  _transforms?: UploadTransforms;
-  original?: {
-    filename?: string | null;
-    url?: string | null;
-    mimeType?: string | null;
-    filesize?: number | null;
-    width?: number | null;
-    height?: number | null;
-    prefix?: string | null;
-    _objectKey?: string | null;
-    _stored?: boolean | null;
-  };
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "folders".
- */
-export interface Folder {
-  id: number;
-  _h_folders?: (number | null) | Folder;
-  name: string;
-  owner?: (number | null) | User;
-  viewers?: (number | User)[] | null;
-  editors?: (number | User)[] | null;
-  everyone?: ('view' | 'edit') | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-  deletedAt?: string | null;
-  _h_slugPath?: string | null;
-  _h_titlePath?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1197,6 +1220,7 @@ export interface UsageLog {
   cacheWriteTokens?: number | null;
   reasoningTokens?: number | null;
   totalTokens: number;
+  audioSeconds?: number | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -1245,6 +1269,8 @@ export interface DeepResearchRun {
   folder?: string | null;
   user: number | User;
   chat?: string | null;
+  toolCallId?: string | null;
+  notePending?: boolean | null;
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   phase?: ('searching' | 'writing') | null;
   topics?:
@@ -1282,6 +1308,7 @@ export interface DeepResearchRun {
   file?: string | null;
   report?: (number | null) | File;
   markdown?: string | null;
+  summary?: string | null;
   error?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -1392,7 +1419,7 @@ export interface Comment {
 export interface DriveMark {
   id: number;
   user: number | User;
-  kind: 'file' | 'folder';
+  kind: 'file' | 'folder' | 'artifact';
   item: string;
   starred?: boolean | null;
   openedAt?: string | null;
@@ -1513,12 +1540,19 @@ export interface FrogBotChatArtifact {
     | number
     | boolean
     | null;
-  chat: number | Chat;
+  chat?: (number | null) | Chat;
   revision?: number | null;
   updatedBy?: ('agent' | 'person') | null;
   assets?: (number | FrogBotChatAsset)[] | null;
+  _h_folders?: (number | null) | Folder;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1545,8 +1579,6 @@ export interface FrogBotWaitpoint {
     | boolean
     | null;
   dispatched: boolean;
-  dispatchOwner?: string | null;
-  dispatchLeaseUntil?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1827,12 +1859,14 @@ export interface PlaybooksSelect {
  */
 export interface UsersSelect {
   name?: boolean;
+  avatar?: boolean;
   jobTitle?: boolean;
   models?: boolean;
   monthlyBudget?: boolean;
   spendCounter?: boolean;
   spendThisPeriodUSD?: boolean;
   roles?: boolean;
+  avatarURL?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -1870,6 +1904,7 @@ export interface FilesSelect {
   viewers?: boolean;
   editors?: boolean;
   everyone?: boolean;
+  driveStamped?: boolean;
   _h_folders?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -1900,6 +1935,23 @@ export interface FilesSelect {
       };
   focalX?: boolean;
   focalY?: boolean;
+  variants?:
+    | boolean
+    | {
+        thumbnail?:
+          | boolean
+          | {
+              url?: boolean;
+              width?: boolean;
+              height?: boolean;
+              mimeType?: boolean;
+              filesize?: boolean;
+              filename?: boolean;
+              prefix?: boolean;
+              _objectKey?: boolean;
+              _stored?: boolean;
+            };
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2070,6 +2122,7 @@ export interface UsageLogsSelect {
   cacheWriteTokens?: boolean;
   reasoningTokens?: boolean;
   totalTokens?: boolean;
+  audioSeconds?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
   clientUserId?: boolean;
@@ -2087,6 +2140,8 @@ export interface DeepResearchRunsSelect {
   folder?: boolean;
   user?: boolean;
   chat?: boolean;
+  toolCallId?: boolean;
+  notePending?: boolean;
   status?: boolean;
   phase?: boolean;
   topics?: boolean;
@@ -2100,6 +2155,7 @@ export interface DeepResearchRunsSelect {
   file?: boolean;
   report?: boolean;
   markdown?: boolean;
+  summary?: boolean;
   error?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -2182,6 +2238,7 @@ export interface FoldersSelect {
   viewers?: boolean;
   editors?: boolean;
   everyone?: boolean;
+  driveStamped?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -2324,8 +2381,15 @@ export interface FrogBotChatArtifactsSelect {
   revision?: boolean;
   updatedBy?: boolean;
   assets?: boolean;
+  _h_folders?: boolean;
+  owner?: boolean;
+  viewers?: boolean;
+  editors?: boolean;
+  everyone?: boolean;
+  driveStamped?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
+  deletedAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2343,8 +2407,6 @@ export interface FrogBotWaitpointsSelect {
   until?: boolean;
   data?: boolean;
   dispatched?: boolean;
-  dispatchOwner?: boolean;
-  dispatchLeaseUntil?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -2641,6 +2703,19 @@ export interface TaskDriveText {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskDrive-adopt".
+ */
+export interface TaskDriveAdopt {
+  input: {
+    collection: string;
+    owned?: number | null;
+    toFirstUser?: number | null;
+    named?: number | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TaskDrive-purge".
  */
 export interface TaskDrivePurge {
@@ -2871,6 +2946,7 @@ declare module 'frogbot' {
       | 'openai/gpt-6.2-sol-healthcare'
       | 'openai/gpt-6.3-astra'
       | 'openai/gpt-6.3-astra-healthcare'
+      | 'openai/gpt-realtime-whisper'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

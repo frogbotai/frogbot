@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { frogbotError } from '../../errors/catalog.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { parseSignInClaims, type SignInClaimsContext } from '../../pieces/claims.js';
 import { pieceInstanceRuntime } from '../../pieces/definePiece.js';
 import { urlRecipe } from '../../pieces/oauth.js';
@@ -329,7 +329,8 @@ export async function refreshOAuthTokens({
   if (recipe.refresh) {
     next = parseOAuthTokens(
       await timed(
-        (signal) => recipe.refresh!({ tokens, req: callbackRequest({ req, signal }) }),
+        (signal) =>
+          recipe.refresh!({ tokens, req: callbackRequest({ req, signal }), app: piece.oauth }),
         signal,
         req.signal,
       ),

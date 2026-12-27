@@ -2,8 +2,9 @@ import { type SQL, sql } from 'drizzle-orm';
 import type { PayloadRequest } from 'payload';
 
 import type { AdapterSearch } from '../../../database/types.js';
-import type { SearchComponentRanking, SearchRanking } from '../../types.js';
+import { buildSearchRanking } from '../../ranking.js';
 import { buildSearchQuery } from '../buildSearchQuery.js';
+import { type SearchRow, toSearchRows } from '../toSearchRows.js';
 import { assertSQLiteSearchAdapter, getSearchDatabase } from './guards.js';
 import { buildHybridQuery } from './queries/buildHybridQuery.js';
 import { buildLexicalQuery } from './queries/buildLexicalQuery.js';
@@ -12,15 +13,6 @@ import { buildSearchFilter } from './queries/buildSearchFilter.js';
 import { buildVectorQuery } from './queries/buildVectorQuery.js';
 import { getSearchTarget } from './schema/getSearchTarget.js';
 import type { SearchDatabase, SQLiteSearchAdapter } from './types.js';
-
-type SearchRow = {
-  id: number | string;
-  lexical_rank?: null | number;
-  lexical_score?: null | number;
-  score: number | string;
-  vector_rank?: null | number;
-  vector_score?: null | number;
-};
 
 async function getDatabase(
   adapter: SQLiteSearchAdapter,
@@ -31,12 +23,6 @@ async function getDatabase(
   return getSearchDatabase(
     (transactionID && adapter.sessions[transactionID]?.db) || adapter.drizzle,
   );
-}
-
-function getComponent(rank: null | number | undefined, score: null | number | undefined) {
-  return rank === null || rank === undefined || score === null || score === undefined
-    ? null
-    : { rank: Number(rank), score: Number(score) };
 }
 
 export const search: AdapterSearch = async ({
@@ -74,28 +60,12 @@ export const search: AdapterSearch = async ({
   const depth = Math.max(limit, candidates ?? limit);
   const match = query.text === undefined ? undefined : buildMatchQuery(query.text);
 
-  const lexicalRanking: SearchComponentRanking = {
-    method: 'sqlite-fts5',
-    higherIsBetter: true,
-    approximate: false,
-  };
-
-  const vectorRanking: SearchComponentRanking = {
-    method: approximate ? 'libsql-diskann' : 'libsql-exact',
-    higherIsBetter: index.vector?.metric !== 'euclidean',
+  const ranking = buildSearchRanking({
     approximate,
-  };
-
-  const ranking: SearchRanking = {
-    lexical: lexicalRanking,
-    vector: vectorRanking,
-    hybrid: {
-      method: 'rrf',
-      higherIsBetter: true,
-      approximate,
-      components: { lexical: lexicalRanking, vector: vectorRanking },
-    },
-  }[mode];
+    index,
+    methods: { lexical: 'sqlite-fts5', vector: approximate ? 'libsql-diskann' : 'libsql-exact' },
+    mode,
+  });
 
   const lexical = (size: number): SQL =>
     match
@@ -130,19 +100,5 @@ export const search: AdapterSearch = async ({
   const database = await getDatabase(adapter, req);
   const rows = await database.all<SearchRow>(statement);
 
-  return {
-    ranking,
-    rows: rows.map((row) => ({
-      id: row.id,
-      score: Number(row.score),
-      ...(mode === 'hybrid'
-        ? {
-            components: {
-              lexical: getComponent(row.lexical_rank, row.lexical_score),
-              vector: getComponent(row.vector_rank, row.vector_score),
-            },
-          }
-        : {}),
-    })),
-  };
+  return { ranking, rows: toSearchRows(rows, mode) };
 };

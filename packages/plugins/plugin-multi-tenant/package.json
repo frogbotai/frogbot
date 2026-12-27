@@ -55,16 +55,22 @@
     "node": ">=24.22.3"
   },
   "dependencies": {
+    "@floating-ui/dom": "catalog:",
     "@payloadcms/plugin-multi-tenant": "catalog:"
   },
   "peerDependencies": {
+    "@frogbotai/ui": "workspace:*",
+    "@payloadcms/translations": "catalog:",
     "frogbot": "workspace:*",
     "payload": "catalog:",
     "react": "^19.0.1 || ^19.1.2 || ^19.2.1",
     "react-dom": "^19.0.1 || ^19.1.2 || ^19.2.1"
   },
   "devDependencies": {
+    "@frogbotai/ui": "workspace:*",
+    "@payloadcms/translations": "catalog:",
     "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
     "frogbot": "workspace:*",
     "payload": "catalog:",
     "react": "catalog:",

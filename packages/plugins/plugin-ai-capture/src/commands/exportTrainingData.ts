@@ -1,5 +1,6 @@
 import { createWriteStream } from 'node:fs';
 import { Writable } from 'node:stream';
+import { parseArgs } from 'node:util';
 
 import type { CLICommand, Where } from 'frogbot';
 
@@ -11,38 +12,41 @@ type ParsedArgs = {
   pageSize?: number;
 };
 
-export function parseExportTrainingDataArgs(args: string[]): ParsedArgs {
-  const parsed: ParsedArgs = {};
+function parseWhere(value: string): Where {
+  try {
+    return JSON.parse(value) as Where;
+  } catch {
+    throw new Error('--where must be valid JSON');
+  }
+}
 
-  for (let index = 0; index < args.length; index += 1) {
-    const [flag, inlineValue] = args[index].split(/=(.*)/s);
-    const value = inlineValue ?? args[++index];
+function parsePageSize(value: string): number {
+  const pageSize = Number(value);
 
-    if (value === undefined) {
-      throw new Error(`missing value for ${flag}`);
-    }
-
-    if (flag === '--where') {
-      try {
-        parsed.where = JSON.parse(value) as Where;
-      } catch {
-        throw new Error('--where must be valid JSON');
-      }
-    } else if (flag === '--output') {
-      parsed.output = value;
-    } else if (flag === '--page-size') {
-      const pageSize = Number(value);
-      if (!Number.isInteger(pageSize) || pageSize < 1) {
-        throw new Error('--page-size must be a positive integer');
-      }
-
-      parsed.pageSize = pageSize;
-    } else {
-      throw new Error(`unknown option ${flag}`);
-    }
+  if (!Number.isInteger(pageSize) || pageSize < 1) {
+    throw new Error('--page-size must be a positive integer');
   }
 
-  return parsed;
+  return pageSize;
+}
+
+export function parseExportTrainingDataArgs(args: string[]): ParsedArgs {
+  const {
+    values: { output, where, 'page-size': pageSize },
+  } = parseArgs({
+    args,
+    options: {
+      output: { type: 'string' },
+      where: { type: 'string' },
+      'page-size': { type: 'string' },
+    },
+  });
+
+  return {
+    output,
+    where: where === undefined ? undefined : parseWhere(where),
+    pageSize: pageSize === undefined ? undefined : parsePageSize(pageSize),
+  };
 }
 
 const exportTrainingDataRun: CLICommand = async ({ args, getFrogBot }) => {

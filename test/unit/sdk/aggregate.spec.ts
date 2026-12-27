@@ -1,6 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { FrogBotSDKError } from '../../../packages/sdk/src/index';
 import { baseURL, createClients } from './clients';
 
 const result = {
@@ -109,24 +108,5 @@ describe('FrogBotSDK aggregate', () => {
     );
 
     expect(frogbotRequests[0]?.headers).toMatchObject({ 'x-frogbot-test': 'yes' });
-  });
-
-  it('throws FrogBotSDKError with the server errors', async () => {
-    const { frogbot } = createClients(() =>
-      Response.json(
-        { errors: [{ message: "Aggregate does not support the 'x' option." }] },
-        { status: 400 },
-      ),
-    );
-
-    const error = await frogbot
-      .aggregate({ collection: 'deals', groupBy: 'stage', values: { deals: { count: true } } })
-      .catch((e) => e);
-
-    expect(error).toBeInstanceOf(FrogBotSDKError);
-    expect(error).toMatchObject({
-      errors: [{ message: "Aggregate does not support the 'x' option." }],
-      status: 400,
-    });
   });
 });

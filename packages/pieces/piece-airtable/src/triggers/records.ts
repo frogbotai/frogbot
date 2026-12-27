@@ -1,7 +1,5 @@
-import type { PieceRunArgs } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import type { AirtableClient } from '../client.js';
 import { definePollingTrigger } from '../define.js';
 import { recordSchema } from '../schemas.js';
 
@@ -11,22 +9,6 @@ const newRecordInput = z.object({
   viewId: z.string().optional().meta({ label: 'View ID' }),
 });
 
-async function listRecords({
-  client,
-  input,
-  req,
-  query,
-}: Omit<PieceRunArgs<z.output<typeof newRecordInput>, object, AirtableClient>, 'overrideAccess'> & {
-  query?: Record<string, string | undefined>;
-}) {
-  return client.listAll<z.output<typeof recordSchema>>({
-    path: `/${input.baseId}/${input.tableId}`,
-    key: 'records',
-    query: { view: input.viewId, ...query },
-    signal: req.signal ?? undefined,
-  });
-}
-
 export const newRecord = definePollingTrigger({
   slug: 'newRecord',
   description: 'Emit records created since the previous poll.',
@@ -35,12 +17,12 @@ export const newRecord = definePollingTrigger({
   input: newRecordInput,
   output: recordSchema,
   sample: { id: 'recExample', fields: { Name: 'Example' } },
-  async run({ cursor, ...args }) {
+  async run({ client, input, cursor, signal }) {
     const now = Date.now();
 
     if (typeof cursor !== 'number') return { events: [], cursor: now };
 
-    const records = await listRecords(args);
+    const records = await client.listRecords({ ...input, signal });
     const events = records.filter(({ createdTime }) => {
       return createdTime !== undefined && Date.parse(createdTime) > cursor;
     });
@@ -61,20 +43,16 @@ export const newOrUpdatedRecord = definePollingTrigger({
   input: updatedRecordInput,
   output: recordSchema,
   sample: { id: 'recExample', fields: { Name: 'Example' } },
-  async run({ client, input, cursor, req }) {
+  async run({ client, input, cursor, signal }) {
     const now = Date.now();
 
     if (typeof cursor !== 'number') return { events: [], cursor: now };
 
     const since = new Date(cursor).toISOString();
-    const records = await listRecords({
-      client,
-      input,
-      options: {},
-      req,
-      query: {
-        filterByFormula: `IS_AFTER({${input.modifiedTimeField}},${JSON.stringify(since)})`,
-      },
+    const records = await client.listRecords({
+      ...input,
+      filterByFormula: `IS_AFTER({${input.modifiedTimeField}},${JSON.stringify(since)})`,
+      signal,
     });
 
     return { events: records, cursor: now };

@@ -1,9 +1,8 @@
-import {
-  convertLexicalToPlaintext,
-  MentionPlaintextConverter,
-} from '@frogbotai/richtext-lexical/plaintext';
+import { mentionText, type SerializedMentionNode } from '@frogbotai/richtext-lexical';
+import { convertLexicalToPlaintext } from '@frogbotai/richtext-lexical/plaintext';
 import type { CollectionAfterChangeHook, FrogBotRequest } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
+
+import { authorName } from './shared.js';
 
 type Id = number | string;
 
@@ -36,12 +35,18 @@ function idOf(value: unknown): Id | undefined {
   return undefined;
 }
 
-/** The comment's text, with mentions as `@Name`, clipped to `EXCERPT_LENGTH` characters. */
-export function excerptOf(body: unknown): string {
+/**
+ * The comment's text, clipped to `EXCERPT_LENGTH` characters. People and agents show as `@Name`; a
+ * mentioned record shows as `@…`, because the recipient may not be allowed to read its name.
+ */
+export function excerptOf(body: unknown, userSlug: string): string {
   if (!body || typeof body !== 'object') return '';
 
   const text = convertLexicalToPlaintext({
-    converters: MentionPlaintextConverter,
+    converters: {
+      mention: ({ node }: { node: SerializedMentionNode }) =>
+        node.kind === 'agent' || node.relationTo === userSlug ? mentionText(node) : '@…',
+    },
     data: body as Parameters<typeof convertLexicalToPlaintext>[0]['data'],
   })
     .replace(/\s+/g, ' ')
@@ -91,14 +96,6 @@ function asUser(req: FrogBotRequest, user: unknown): FrogBotRequest {
   });
 }
 
-function nameOf(user: Doc | undefined, titleField: string | undefined): string {
-  for (const value of [titleField && user?.[titleField], user?.email]) {
-    if (typeof value === 'string' && value) return value;
-  }
-
-  return 'Someone';
-}
-
 /**
  * With plugin-notifications installed, notifies the users this save added to `notified`, once per
  * comment. A user who can't read the commented record isn't notified, so the excerpt never
@@ -114,10 +111,7 @@ export function notifyMentions(userSlug: string): CollectionAfterChangeHook {
       notified: previousDoc?.notified,
     });
 
-    const payload = toPayloadRequest(req).payload;
-    const notifications = (payload.config.custom as Record<string, unknown> | undefined)?.[
-      NOTIFICATIONS_KEY
-    ] as Notifications | undefined;
+    const notifications = req.frogbot.config.custom[NOTIFICATIONS_KEY] as Notifications | undefined;
 
     if (!notifications?.notify || !fresh.length) return doc;
 
@@ -132,14 +126,14 @@ export function notifyMentions(userSlug: string): CollectionAfterChangeHook {
     });
 
     const byId = new Map(people.map((person) => [String(person.id), person]));
-    const titleField = payload.collections[userSlug]?.config.admin?.useAsTitle;
+    const titleField = req.frogbot.collections[userSlug]?.config.admin?.useAsTitle;
     const author = authorId === undefined ? undefined : byId.get(String(authorId));
     const collection = String(saved.collection);
     const documentId = String(saved.documentId);
-    const admin = payload.config.routes.admin;
+    const admin = req.frogbot.config.routes.admin;
     const link = `${admin === '/' ? '' : admin}/collections/${collection}/${documentId}`;
-    const excerpt = excerptOf(saved[saved.bodyField as string]);
-    const title = `${nameOf(author, titleField)} mentioned you in a comment`;
+    const excerpt = excerptOf(saved[saved.bodyField as string], userSlug);
+    const title = `${authorName(author, titleField)} mentioned you in a comment`;
 
     for (const id of fresh) {
       const person = byId.get(id);

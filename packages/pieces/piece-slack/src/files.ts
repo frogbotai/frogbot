@@ -1,15 +1,10 @@
 import type { FrogBotRequest } from 'frogbot';
-import { pieceFileId, readPieceFile } from 'frogbot/pieces';
-import { z } from 'zod';
-
-export const slackFile = z.object({
-  fileId: pieceFileId,
-  name: z.string().optional(),
-});
+import { type pieceFileInput, readPieceFile } from 'frogbot/pieces';
+import type { z } from 'zod';
 
 export async function loadSlackFile(
   req: FrogBotRequest,
-  value: z.output<typeof slackFile>,
+  value: z.output<typeof pieceFileInput>,
   overrideAccess: boolean,
 ) {
   const file = await readPieceFile(req, 'Slack', { id: value.fileId, overrideAccess });

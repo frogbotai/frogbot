@@ -29,10 +29,10 @@ export const createOrUpdateFile = defineAction({
   }),
   output: z.object({ file_path: z.string(), branch: z.string(), created: z.boolean() }),
   idempotent: false,
-  async run({ client, input }) {
+  async run({ client, input, signal }) {
     const path = `${projectPath(input.project)}/repository/files/${encodeURIComponent(input.filePath)}`;
     const ref = input.startBranch ?? input.branch;
-    const created = await client.request(path, z.unknown(), { query: { ref } }).then(
+    const created = await client.request(path, z.unknown(), { query: { ref }, signal }).then(
       () => false,
       (error: unknown) => {
         if (error instanceof GitlabError && error.status === 404) return true;
@@ -53,6 +53,7 @@ export const createOrUpdateFile = defineAction({
           commit_message: input.commitMessage,
           encoding: input.encoding,
         },
+        signal,
       },
     );
 

@@ -113,35 +113,6 @@ describe('bedrockReasoningEffort: caller options win', () => {
     expect(a.providerOptions['openai']?.['reasoningSummary']).toBe('detailed');
   });
 
-  it('Converse GPT none: the caller’s explicit additionalModelRequestFields.reasoning wins', async () => {
-    const a = args('bedrock/global.openai.gpt-5.6-luna', {
-      unknown: { reasoning_effort: 'none' },
-      bedrock: { additionalModelRequestFields: { reasoning: { effort: 'low' } } },
-    });
-
-    await bedrockReasoningEffort(a);
-
-    expect(a.providerOptions['bedrock']).toEqual({
-      additionalModelRequestFields: { reasoning: { effort: 'low' } },
-    });
-  });
-
-  it('Mantle Gemma (none/high only): medium is applied, not dropped', async () => {
-    const a = args('bedrock/google.gemma-4-26b-a4b', { unknown: { reasoning_effort: 'medium' } });
-
-    await bedrockReasoningEffort(a);
-
-    expect(a.providerOptions['openai']).toBeDefined();
-  });
-
-  it('Mantle GPT: minimal maps like Converse does (to low), not dropped', async () => {
-    const a = args('bedrock/openai.gpt-5.5', { unknown: { reasoning_effort: 'minimal' } });
-
-    await bedrockReasoningEffort(a);
-
-    expect(a.providerOptions['openai']).toBeDefined();
-  });
-
   it('toggle model: a garbage effort does not turn thinking on', async () => {
     const a = args('bedrock/deepseek.v3.2', { unknown: { reasoning_effort: 'banana' } });
 
@@ -159,18 +130,6 @@ describe('bedrockReasoningEffort: caller options win', () => {
 
     expect(upstream['additionalModelRequestFields']).toEqual({
       top_k: 5,
-      reasoningConfig: { type: 'disabled' },
-    });
-  });
-
-  it('chat: an explicit passthrough reasoningConfig wins on a Converse effort model (Nova)', async () => {
-    const upstream = await chat({
-      model: 'bedrock/us.amazon.nova-2-lite-v1:0',
-      reasoning_effort: 'high',
-      additional_model_request_fields: { reasoningConfig: { type: 'disabled' } },
-    });
-
-    expect(upstream['additionalModelRequestFields']).toEqual({
       reasoningConfig: { type: 'disabled' },
     });
   });

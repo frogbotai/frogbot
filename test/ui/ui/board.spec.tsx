@@ -672,9 +672,8 @@ describe('board drop targets', () => {
         <BoardColumn<Row>
           activeHeight={0}
           activeId={null}
-          columnKey="review"
+          column={{ key: 'review', label: 'In review' }}
           getId={(row) => row.id}
-          label="In review"
           renderCard={(row) => row.id}
           rows={[{ id: 'a' }]}
           {...props}
@@ -744,10 +743,9 @@ describe('board drop targets', () => {
           activeHeight={0}
           activeId={null}
           collapsed
-          columnKey="review"
+          column={{ key: 'review', label: 'In review' }}
           count={4}
           getId={(row) => row.id}
-          label="In review"
           placement={{ height: 60, index: 0, key: 'review' }}
           renderCard={(row) => row.id}
           rows={[]}
@@ -769,10 +767,9 @@ describe('collapsed strip pulse', () => {
           activeHeight={0}
           activeId={null}
           collapsed
-          columnKey="review"
+          column={{ key: 'review', label: 'In review' }}
           count={count}
           getId={(row) => row.id}
-          label="In review"
           placement={placed ? { height: 60, index: 0, key: 'review' } : undefined}
           renderCard={(row) => row.id}
           rows={[]}

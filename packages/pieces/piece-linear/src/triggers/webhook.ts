@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-
+import { payloadDedupeKey } from 'frogbot/pieces';
 import type { z } from 'zod';
 
 import { defineWebhookTrigger } from '../define.js';
@@ -16,7 +15,10 @@ type Delivery = {
   updatedFrom?: { statusId?: string };
 };
 
-export function webhookTrigger<const TSlug extends string, TInput extends z.ZodType>({
+export function webhookTrigger<
+  const TSlug extends string,
+  TInput extends z.ZodType<{ teamId?: string; teamIds?: string[] }>,
+>({
   slug,
   action,
   resourceType,
@@ -39,20 +41,12 @@ export function webhookTrigger<const TSlug extends string, TInput extends z.ZodT
         throw new Error(`Linear ${slug} webhook requires createLinear({ webhookSecret }).`);
       }
 
-      const team =
-        typeof input === 'object' &&
-        input !== null &&
-        'teamId' in input &&
-        typeof input.teamId === 'string'
-          ? input.teamId
-          : undefined;
-
       const response = await client.createWebhook({
         label: `FrogBot ${slug}`,
         url: webhookUrl,
         secret: options.webhookSecret,
         resourceTypes: [resourceType],
-        ...(team ? { teamId: team } : { allPublicTeams: true }),
+        ...(input.teamId ? { teamId: input.teamId } : { allPublicTeams: true }),
       });
 
       const webhook = response.success ? await response.webhook : undefined;
@@ -75,12 +69,7 @@ export function webhookTrigger<const TSlug extends string, TInput extends z.ZodT
         delivery?.type === resourceType &&
           delivery.action === action &&
           (!matches || matches(delivery, input))
-          ? [
-              {
-                dedupeKey: createHash('sha256').update(JSON.stringify(delivery)).digest('hex'),
-                data: delivery,
-              },
-            ]
+          ? [{ dedupeKey: payloadDedupeKey(delivery), data: delivery }]
           : [],
       );
     },

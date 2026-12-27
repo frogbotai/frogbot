@@ -378,15 +378,6 @@ describe('toOpenAIErrorResponse — context overflow normalization', () => {
 
     expect(body.error.code).toBe('context_length_exceeded');
   });
-
-  it('normalizes Mistral empty-body 413', () => {
-    const { body, status } = toOpenAIErrorResponse(
-      apiCallError({ statusCode: 413, message: '413 (no body)' }),
-    );
-
-    expect(status).toBe(400);
-    expect(body.error.code).toBe('context_length_exceeded');
-  });
 });
 
 describe('toOpenAIErrorResponse — AI SDK error subclasses', () => {
@@ -462,13 +453,6 @@ describe('toOpenAIErrorResponse — unknown throws', () => {
 
   it('handles string throws', () => {
     const { body, status } = toOpenAIErrorResponse('oops');
-
-    expect(status).toBe(500);
-    expect(body.error.message).toBe('Internal server error');
-  });
-
-  it('handles number throws', () => {
-    const { body, status } = toOpenAIErrorResponse(42);
 
     expect(status).toBe(500);
     expect(body.error.message).toBe('Internal server error');

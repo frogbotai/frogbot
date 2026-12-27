@@ -38,12 +38,13 @@ export const createDiffDiscussion = defineAction({
     }),
   output: discussion,
   idempotent: false,
-  async run({ client, input }) {
+  async run({ client, input, signal }) {
     const path = `${projectPath(input.project)}/merge_requests/${input.mergeRequestIid}`;
     const refs =
       input.baseSha && input.startSha && input.headSha
         ? { base_sha: input.baseSha, start_sha: input.startSha, head_sha: input.headSha }
-        : (await client.request(path, z.looseObject({ diff_refs: diffRefs.nullish() }))).diff_refs;
+        : (await client.request(path, z.looseObject({ diff_refs: diffRefs.nullish() }), { signal }))
+            .diff_refs;
 
     if (!refs) throw new Error('GitLab merge request has no diff yet.');
 
@@ -62,6 +63,7 @@ export const createDiffDiscussion = defineAction({
           old_line: input.oldLine,
         },
       },
+      signal,
     });
   },
 });

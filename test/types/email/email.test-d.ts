@@ -1,6 +1,5 @@
 import { createResend } from '@frogbotai/piece-resend';
-import { definePiece, type EmailPiece, type EmailPieceInstance, type FrogBotConfig } from 'frogbot';
-import type { EmailPiece as PiecesEmailPiece } from 'frogbot/pieces';
+import { definePiece, type EmailPieceInstance, type FrogBotConfig } from 'frogbot';
 import type { EmailAdapter } from 'payload';
 import { expectTypeOf } from 'vitest';
 import { z } from 'zod';
@@ -16,14 +15,11 @@ const createEmail = definePiece({
 const email = createEmail({ from: 'sender@example.com' });
 const quickbooks = definePiece({ slug: 'quickbooks', label: 'QuickBooks', actions: [] })();
 
-expectTypeOf<EmailPiece>().toEqualTypeOf<EmailPieceInstance>();
-expectTypeOf<PiecesEmailPiece>().toEqualTypeOf<EmailPiece>();
-
 expectTypeOf<FrogBotConfig['email']>().toEqualTypeOf<
-  EmailPiece | Promise<EmailPiece> | undefined
+  EmailPieceInstance | Promise<EmailPieceInstance> | undefined
 >();
 
-expectTypeOf(email).toMatchTypeOf<EmailPiece>();
+expectTypeOf(email).toMatchTypeOf<EmailPieceInstance>();
 expectTypeOf(email).toMatchTypeOf<NonNullable<FrogBotConfig['email']>>();
 expectTypeOf<Promise<typeof email>>().toMatchTypeOf<NonNullable<FrogBotConfig['email']>>();
 expectTypeOf(quickbooks).not.toMatchTypeOf<NonNullable<FrogBotConfig['email']>>();

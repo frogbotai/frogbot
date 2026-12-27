@@ -1,0 +1,41 @@
+'use client';
+
+import './SpeakerNotesPane.css';
+
+import { SLIDE_LIMITS } from '../limits.js';
+
+export type SpeakerNotesPaneProps = {
+  slideId: string;
+  slideIndex: number;
+  notes: string;
+  readOnly: boolean;
+  onChangeNotes: (next: string) => void;
+};
+
+export function SpeakerNotesPane({
+  slideId,
+  slideIndex,
+  notes,
+  readOnly,
+  onChangeNotes,
+}: SpeakerNotesPaneProps) {
+  return (
+    <div className="fb-slides-notes">
+      <div className="fb-slides-notes__header">
+        <label htmlFor={`fb-notes-${slideId}`}>Speaker notes for slide {slideIndex + 1}</label>
+        <span>
+          {notes.length} / {SLIDE_LIMITS.maxNotesLength}
+        </span>
+      </div>
+      <textarea
+        id={`fb-notes-${slideId}`}
+        maxLength={SLIDE_LIMITS.maxNotesLength}
+        onChange={(e) => onChangeNotes(e.target.value)}
+        placeholder="Add speaker notes…"
+        readOnly={readOnly}
+        rows={3}
+        value={notes}
+      />
+    </div>
+  );
+}

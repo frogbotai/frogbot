@@ -1,17 +1,15 @@
-import { lstat, open, rm } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import type { ReadableStream } from 'node:stream/web';
 
 import type { Verb } from '../command.js';
-import { formatBytes } from '../data/upload.js';
+import { download } from '../data/download.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { dojoStop, ShareError } from '../error.js';
+import { DojoStop, dojoStop } from '../error.js';
+import { count, formatBytes } from '../format.js';
 import { dojoProgram, done } from '../io.js';
 import { waitForPayment, whenPaid } from '../payment.js';
-import { count, findApp } from './resolve.js';
+import { findApp } from './resolve.js';
 
 const adminNeeded = 'owner access to the app';
 const editorNeeded = 'editor or owner access to the app';
@@ -77,25 +75,6 @@ async function listTrash(dojo: DojoClient): Promise<TrashedApp[]> {
   });
 
   return apps;
-}
-
-async function download(response: Response, path: string): Promise<number> {
-  const file = await open(path, 'wx', 0o600).catch((error: Error) => {
-    throw new ShareError(`Couldn't create ${path}: ${error.message}`);
-  });
-
-  try {
-    await pipeline(
-      Readable.fromWeb(response.body as ReadableStream<Uint8Array>),
-      file.createWriteStream(),
-    );
-  } catch (error) {
-    await rm(path, { force: true });
-
-    throw new ShareError(`The data download stopped: ${(error as Error).message}`);
-  }
-
-  return (await lstat(path)).size;
 }
 
 /** `apps` verbs beyond the basics: run, stop and keep an app, read its AI spend, Trash and data. */
@@ -185,7 +164,7 @@ export const appActions: Record<string, Verb> = {
         apps.find(({ slug }) => slug === ref) ?? apps.find(({ id }) => String(id) === ref);
 
       if (!app) {
-        throw new ShareError(
+        throw new DojoStop(
           `"${ref}" isn't in your Trash. ${dojoProgram(io.program)} apps trash lists it.`,
         );
       }
@@ -211,15 +190,12 @@ export const appActions: Record<string, Verb> = {
     flags: {
       out: { type: 'string', value: 'file', help: 'Where to save it. Default: ./<app>-data.zip.' },
     },
-    run: async ({ io, dojo, positionals: [ref = ''], values }) => {
+    run: async ({ io, dojo, positionals: [ref = ''], text }) => {
       const app = await findApp(dojo(), ref);
-      const out = resolve(
-        io.cwd,
-        typeof values.out === 'string' ? values.out : `${app.slug}-data.zip`,
-      );
+      const out = resolve(io.cwd, text('out') ?? `${app.slug}-data.zip`);
 
       if (await lstat(out).catch(() => undefined)) {
-        throw new ShareError(`${out} already exists. Choose another file with --out.`);
+        throw new DojoStop(`${out} already exists. Choose another file with --out.`);
       }
 
       const response = await dojo().request(`/api/apps/${segment(app.id)}/data`, () => ({

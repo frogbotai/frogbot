@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 
 import { agentSlug, usersSlug } from './harness.js';
 
@@ -21,7 +21,7 @@ const password = 'frogbot-test-password';
 export const text = (value: string) => [{ type: 'text', text: value }];
 
 /** Local API helpers for one chat search app; `app` returns the instance booted last. */
-export function chatSearchHelpers(app: () => FrogBotInstance) {
+export function chatSearchHelpers(app: () => FrogBot) {
   let sequence = 0;
 
   const local = () => app() as unknown as LocalAPI;

@@ -2,6 +2,7 @@ import type { ListToolsResult, MCPClient } from '@ai-sdk/mcp';
 import type { JSONValue, Tool, ToolExecutionOptions, ToolSet, UIMessage } from 'ai';
 import { dynamicTool, jsonSchema } from 'ai';
 
+import { sortKeys } from '../chat/modelInput/sortKeys.js';
 import type { Logger } from '../frogbot.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
 import { isRecord } from '../utilities/isRecord.js';
@@ -31,6 +32,8 @@ export type ResolvedMCPTools = {
   tools: ToolSet;
   /** Each tool's `approval` from its server's `tools` map, by prefixed name. */
   approvals: Map<string, ToolApprovalOption>;
+  /** The prefixed names of the tools whose waiting card shows in the composer's place. */
+  composer: Set<string>;
 };
 
 /** Lists each server's tools for one run. A server that fails is left out with a warning. */
@@ -72,6 +75,7 @@ export async function resolveMCPTools({
 
   const tools: ToolSet = {};
   const approvals = new Map<string, ToolApprovalOption>();
+  const composer = new Set<string>();
 
   for (const { server, tools: listed, failed } of catalogs) {
     const execution = server.timeout?.execution ?? DEFAULT_EXECUTION_TIMEOUT;
@@ -100,12 +104,13 @@ export async function resolveMCPTools({
         continue;
       }
 
-      const approval = (Object.hasOwn(options, toolName) ? options[toolName] : options['*'])
-        ?.approval;
+      const entry = Object.hasOwn(options, toolName) ? options[toolName] : options['*'];
 
-      if (approval !== undefined) approvals.set(name, approval);
+      if (entry?.approval !== undefined) approvals.set(name, entry.approval);
+      if (entry?.position === 'composer') composer.add(name);
 
       const execute = tool.execute!;
+      const toModelOutput = tool.toModelOutput;
 
       tools[name] = {
         ...tool,
@@ -118,11 +123,15 @@ export async function resolveMCPTools({
               AbortSignal.timeout(execution),
             ]),
           }),
+        ...(toModelOutput && {
+          toModelOutput: (options: { toolCallId: string; input: unknown; output: unknown }) =>
+            toModelOutput({ ...options, output: sortKeys(options.output) }),
+        }),
       } as Tool;
     }
   }
 
-  return { tools, approvals };
+  return { tools, approvals, composer };
 }
 
 async function listAll(
@@ -222,7 +231,7 @@ function mcpToModelOutput(output: unknown) {
         };
       }
 
-      return { type: 'text' as const, text: JSON.stringify(part) };
+      return { type: 'text' as const, text: JSON.stringify(sortKeys(part)) };
     }),
   };
 }

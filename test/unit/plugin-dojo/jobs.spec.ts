@@ -5,8 +5,6 @@ import { buildConfig } from '../../../packages/frogbot/src/config/build.js';
 import type { FrogBotConfig } from '../../../packages/frogbot/src/config/types.js';
 import { dojo } from '../../../packages/plugins/plugin-dojo/src/index.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const ENV = {
   DOJO: '1',
   DOJO_R2_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
@@ -55,6 +53,7 @@ describe('dojo() jobs endpoint', () => {
         headers: new Headers(authorization ? { authorization } : {}),
         user: null,
         query: { disableScheduling: 'true' },
+        frogbot: { config: { collections: [{ slug: 'users', auth: true }] } },
         i18n: { t: (key: string) => key },
         payload: {
           config: payloadConfig,

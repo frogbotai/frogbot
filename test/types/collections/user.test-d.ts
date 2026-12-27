@@ -4,7 +4,7 @@ import type {
   CollectionBeforeChangeHook,
   Endpoint,
   FieldHook,
-  FrogBotInstance,
+  FrogBot,
   FrogBotRequest,
   LivePreviewURLArgs,
   PieceChannel,
@@ -15,7 +15,7 @@ import { expectTypeOf } from 'vitest';
 
 import type { SelectUser } from '../../select/frogbot-types.js';
 
-declare const frogbot: FrogBotInstance;
+declare const frogbot: FrogBot;
 declare const headers: Headers;
 declare const selectUser: SelectUser;
 

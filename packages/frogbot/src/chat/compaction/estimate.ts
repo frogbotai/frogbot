@@ -72,9 +72,39 @@ function estimateModelPart(part: ModelPart): number {
 
   if (part.type === 'tool-call') return estimateTokens(`${part.toolName ?? ''}${json(part.input)}`);
 
-  if (part.type === 'tool-result') return estimateTokens(json(part.output));
+  if (part.type === 'tool-result') return estimateToolOutput(part.output);
 
   return 0;
+}
+
+function estimateToolOutput(output: unknown): number {
+  if (!isContentOutput(output)) return estimateTokens(json(output));
+
+  return output.value.reduce<number>(
+    (sum, item) =>
+      sum +
+      (item.type === 'text'
+        ? estimateTokens(item.text ?? '')
+        : typeof item.mediaType === 'string'
+          ? estimateMedia(item.mediaType)
+          : item.type.startsWith('image')
+            ? IMAGE_TOKENS
+            : estimateTokens(json(item))),
+    0,
+  );
+}
+
+function isContentOutput(
+  output: unknown,
+): output is { value: { type: string; text?: string; mediaType?: unknown }[] } {
+  return (
+    typeof output === 'object' &&
+    output !== null &&
+    'type' in output &&
+    output.type === 'content' &&
+    'value' in output &&
+    Array.isArray(output.value)
+  );
 }
 
 function estimateMedia(mediaType: string): number {

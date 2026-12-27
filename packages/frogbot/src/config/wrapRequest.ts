@@ -5,6 +5,7 @@ import type {
   Config as PayloadConfig,
   DocumentTabCondition as PayloadDocumentTabCondition,
   Endpoint as PayloadEndpoint,
+  Job,
   JobsConfig as PayloadJobsConfig,
   LivePreviewConfig as PayloadLivePreviewConfig,
   Payload,
@@ -13,13 +14,14 @@ import type {
   UploadConfig as PayloadUploadConfig,
 } from 'payload';
 
-import type { DocumentTabCondition } from '../admin/views/types.js';
+import type { DocumentTabCondition } from '../admin/componentProps.js';
 import { executeAuthStrategy } from '../auth/executeAuthStrategy.js';
 import { unwrapSessionPayload } from '../auth/operation.js';
 import type { AuthEmail, AuthStrategy } from '../auth/types.js';
 import type { CollectionAdminConfig } from '../collections/config/types.js';
 import type { Endpoint, Handler } from '../endpoints/types.js';
 import { problemAfterError } from '../errors/afterError.js';
+import { wrapRequestFunction } from '../fields/config/wrapRequestFunctions.js';
 import type { FrogBot } from '../frogbot.js';
 import { seedFrogBotCache } from '../getFrogBot.js';
 import { assertNotStopping, isStopping } from '../jobs/stop.js';
@@ -43,7 +45,7 @@ export function wrapAuthStrategies({
 }): PayloadAuthStrategy[] {
   return strategies.map((strategy) => ({
     name: strategy.name,
-    authenticate: async ({ payload, canSetHeaders, headers, isGraphQL, req, strategyName }) => {
+    authenticate: async ({ payload, req, ...args }) => {
       const frogbot = await resolveFrogBot(unwrapSessionPayload(payload));
 
       seedFrogBotCache(frogbot, frogbot.config);
@@ -51,14 +53,11 @@ export function wrapAuthStrategies({
       const frogbotReq = req ? attachFrogBotInstance(req, frogbot) : undefined;
 
       return executeAuthStrategy({
+        ...args,
         collection,
         strategy,
-        canSetHeaders,
         frogbot,
-        headers,
-        isGraphQL,
         req: frogbotReq,
-        strategyName,
       }) as Promise<PayloadAuthStrategyResult>;
     },
   }));
@@ -218,6 +217,26 @@ type PayloadTaskCallback = NonNullable<
   NonNullable<PayloadJobsConfig['tasks']>[number]['onSuccess']
 >;
 
+type JobEntry = { retries?: unknown; schedule?: { hooks?: Record<string, unknown> }[] };
+
+function wrapJobEntry<T extends JobEntry>(entry: T): T {
+  const { retries, schedule } = entry;
+
+  return {
+    ...entry,
+    ...(retries && typeof retries === 'object' && 'shouldRestore' in retries
+      ? { retries: { ...retries, shouldRestore: wrapRequestFunction(retries.shouldRestore) } }
+      : {}),
+    ...(schedule
+      ? {
+          schedule: schedule.map((item) =>
+            item.hooks ? { ...item, hooks: wrapEach(item.hooks) } : item,
+          ),
+        }
+      : {}),
+  };
+}
+
 export function wrapJobs(jobs: PayloadJobsConfig, attachFrogBot: AttachFrogBot): PayloadJobsConfig {
   const withFrogBot = async (req: PayloadRequest) => {
     await attachFrogBot(req);
@@ -233,39 +252,76 @@ export function wrapJobs(jobs: PayloadJobsConfig, attachFrogBot: AttachFrogBot):
     };
   };
 
+  const wrapHandler = <TArgs extends { job: Job; req: PayloadRequest }, TResult>(
+    handler: (args: TArgs) => Promise<TResult> | TResult,
+  ) => {
+    return async (args: TArgs) => {
+      assertNotStopping({ payload: args.req.payload, job: args.job });
+
+      return handler({ ...args, req: await withFrogBot(args.req) });
+    };
+  };
+
+  const { access, processingOrder } = jobs;
+
   return {
     ...jobs,
-    tasks: jobs.tasks?.map((task) => {
+    ...(access ? { access: wrapEach(access) } : {}),
+    ...(typeof processingOrder === 'function'
+      ? { processingOrder: wrapRequestFunction(processingOrder) as typeof processingOrder }
+      : {}),
+    tasks: jobs.tasks?.map((source) => {
+      const task = wrapJobEntry(source);
       const { handler, onFail, onSuccess } = task;
 
       return {
         ...task,
-        ...(typeof handler === 'function'
-          ? {
-              handler: async (args: Parameters<typeof handler>[0]) => {
-                assertNotStopping({ payload: args.req.payload, job: args.job });
-
-                return handler({ ...args, req: await withFrogBot(args.req) });
-              },
-            }
-          : {}),
+        ...(typeof handler === 'function' ? { handler: wrapHandler(handler) } : {}),
         ...(onFail ? { onFail: wrapCallback(onFail) } : {}),
         ...(onSuccess ? { onSuccess: wrapCallback(onSuccess) } : {}),
       };
     }),
-    workflows: jobs.workflows?.map((workflow) => {
+    workflows: jobs.workflows?.map((source) => {
+      const workflow = wrapJobEntry(source);
       const { handler } = workflow;
 
       return typeof handler === 'function'
-        ? {
-            ...workflow,
-            handler: async (args: Parameters<typeof handler>[0]) => {
-              assertNotStopping({ payload: args.req.payload, job: args.job });
-
-              return handler({ ...args, req: await withFrogBot(args.req) });
-            },
-          }
+        ? { ...workflow, handler: wrapHandler(handler) }
         : workflow;
     }),
   };
+}
+
+function wrapEach<T extends object>(functions: T | undefined): T | undefined {
+  if (!functions) return functions;
+
+  return Object.fromEntries(
+    Object.entries(functions).map(([name, fn]) => [name, wrapRequestFunction(fn)]),
+  ) as T;
+}
+
+/** Wraps the root `baseAccess`, `llmInstructions.access` and `queryPresets.access` functions. */
+export function wrapRootAccess(config: PayloadConfig): void {
+  if (config.baseAccess?.collections) {
+    config.baseAccess = {
+      ...config.baseAccess,
+      collections: wrapEach(config.baseAccess.collections),
+    };
+  }
+
+  if (config.llmInstructions && config.llmInstructions.access) {
+    config.llmInstructions = {
+      ...config.llmInstructions,
+      access: wrapRequestFunction(
+        config.llmInstructions.access,
+      ) as typeof config.llmInstructions.access,
+    };
+  }
+
+  if (config.queryPresets) {
+    config.queryPresets = {
+      ...config.queryPresets,
+      access: wrapEach(config.queryPresets.access) ?? {},
+    };
+  }
 }

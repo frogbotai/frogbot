@@ -9,10 +9,6 @@
     line-height: var(--fb-text-sm--line-height);
   }
 
-  .fb-code-block--user {
-    background-color: var(--color-bg-secondary);
-  }
-
   .fb-code-block__language {
     padding: 0.625rem 2.75rem 0 1rem;
     overflow: hidden;

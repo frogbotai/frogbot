@@ -14,12 +14,14 @@ import {
 } from '@payloadcms/ui';
 import type { SummaryOperation } from 'frogbot';
 import type { ClientField, Where } from 'payload';
-import { type RefObject, useEffect, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { patchPreference } from '../../preferences.js';
 import { headerAccessor } from '../grid/grid.js';
+import { LIST_TABLE } from '../tableSlot.js';
+import { useRowsChange } from '../useRowsChange.js';
 import { GroupSubtotals } from './GroupSubtotals.client.js';
 import {
   buildSummaryRequest,
@@ -31,7 +33,7 @@ import {
   type SummaryChoices,
   type SummaryColumn,
 } from './summary.js';
-import { useListSummary } from './useListSummary.js';
+import { useAggregateGroups } from './useAggregateGroups.js';
 
 const baseClass = 'fb-list-summary';
 
@@ -55,9 +57,7 @@ export type ListSummaryProps = {
 };
 
 function findTable(container: HTMLElement | null): HTMLTableElement | null {
-  const tables = container?.querySelectorAll<HTMLTableElement>(
-    '.table:not(.table--drag-preview) table',
-  );
+  const tables = container?.querySelectorAll<HTMLTableElement>(`${LIST_TABLE} table`);
 
   return tables?.length ? tables[tables.length - 1] : null;
 }
@@ -79,29 +79,21 @@ function readTarget(container: HTMLElement): TableTarget | null {
 function useTableTarget(containerRef: RefObject<HTMLElement | null>): TableTarget | null {
   const [target, setTarget] = useState<TableTarget | null>(null);
 
-  useEffect(() => {
-    const container = containerRef.current;
+  useRowsChange(
+    containerRef,
+    useCallback(
+      (container) =>
+        setTarget((current) => {
+          const next = readTarget(container);
 
-    if (!container) return;
-
-    const update = () =>
-      setTarget((current) => {
-        const next = readTarget(container);
-
-        return current?.table === next?.table &&
-          current?.accessors.join('\n') === next?.accessors.join('\n')
-          ? current
-          : next;
-      });
-
-    update();
-
-    const observer = new MutationObserver(update);
-
-    observer.observe(container, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [containerRef]);
+          return current?.table === next?.table &&
+            current?.accessors.join('\n') === next?.accessors.join('\n')
+            ? current
+            : next;
+        }),
+      [],
+    ),
+  );
 
   return target;
 }
@@ -152,7 +144,13 @@ export function ListSummary({
     where,
   });
 
-  const values = useListSummary({ api: config.routes.api, body, collectionSlug, page, version });
+  const totals = useAggregateGroups({
+    api: config.routes.api,
+    body,
+    collectionSlug,
+    page,
+    version,
+  })?.[0]?.values;
 
   const choose = async (path: string, choice: SummaryChoice) => {
     const next = { ...choices };
@@ -216,14 +214,14 @@ export function ListSummary({
                     operation={operation}
                     path={accessor}
                     value={
-                      operation && values
+                      operation && totals
                         ? formatSummary({
                             dates,
                             field,
                             i18n,
                             kind: column.kind,
                             operation,
-                            value: values[accessor],
+                            value: totals[accessor],
                           })
                         : ''
                     }

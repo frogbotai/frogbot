@@ -1,27 +1,22 @@
 import type { PieceActionDefinition } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import type { FrontClient } from './client.js';
-import type { FrontOptions } from './config.js';
+import { type FrontClient, toBody } from './client.js';
 import { defineAction } from './define.js';
-import {
-  accounts,
-  compact,
-  contacts,
-  conversations,
-  id,
-  links,
-  objectOutput,
-  success,
-  successOutput,
-} from './helpers.js';
+import { accounts, contacts, conversations, links } from './options.js';
+import { id, objectOutput, success, successOutput } from './schemas.js';
 
 function updateAction<const TSlug extends string, TInput extends z.ZodObject>(
   slug: TSlug,
   resource: 'accounts' | 'contacts' | 'conversations' | 'links',
   schema: TInput,
   idKey: keyof z.output<TInput> & string,
-  options: PieceActionDefinition<TInput, typeof objectOutput, FrontOptions, FrontClient>['options'],
+  options: PieceActionDefinition<
+    TInput,
+    typeof objectOutput,
+    Record<string, never>,
+    FrontClient
+  >['options'],
 ) {
   const noun = resource.slice(0, -1);
 
@@ -36,20 +31,11 @@ function updateAction<const TSlug extends string, TInput extends z.ZodObject>(
     idempotent: true,
     options,
     async run({ client, input }) {
-      const mapping: Record<string, string> = {
-        avatarUrl: 'avatar_url',
-        customFields: 'custom_fields',
-        externalUrl: 'external_url',
-        assigneeId: 'assignee_id',
-        inboxId: 'inbox_id',
-        tagIds: 'tag_ids',
-      };
-
-      const body = Object.fromEntries(
-        Object.entries(compact(input, [idKey])).map(([key, value]) => [mapping[key] ?? key, value]),
+      const response = await client.request(
+        'PATCH',
+        `/${resource}/${input[idKey]}`,
+        toBody(input, [idKey]),
       );
-
-      const response = await client.request('PATCH', `/${resource}/${input[idKey]}`, body);
 
       return resource === 'accounts'
         ? response

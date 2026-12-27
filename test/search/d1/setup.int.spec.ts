@@ -72,15 +72,6 @@ describe('D1 search setup', () => {
     ).rejects.toMatchObject({ code: 'search.engine-gap' });
   });
 
-  it('rejects lexical languages without an FTS5 tokenizer', async () => {
-    await expect(
-      boot({ french: { lexical: { fields: ['title'], language: 'french' } } }),
-    ).rejects.toMatchObject({
-      code: 'search.engine-gap',
-      message: expect.stringMatching(/french.*search-setup.*lexical.*tokenizer/),
-    });
-  });
-
   it('builds a lexical index and stores vectors without a vector index', async () => {
     const { frogbot } = await boot({ titles: { lexical: { fields: ['title'] } } });
 

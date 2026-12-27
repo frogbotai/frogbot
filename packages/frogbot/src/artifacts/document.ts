@@ -14,5 +14,6 @@ export const documentArtifact: ArtifactKind<z.ZodString> = {
   icon: 'note',
   component: '@frogbotai/ui/chat/artifacts#DocumentArtifact',
   content: z.string().max(DOCUMENT_MAX_CHARACTERS).describe('GitHub-flavored markdown'),
+  defaultContent: () => '',
   instructions,
 };

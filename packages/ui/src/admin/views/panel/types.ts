@@ -1,6 +1,10 @@
 import type { Data } from 'payload';
 
+import type { SidePanelGuardOptions } from '../../../components/side-panel-host.js';
 import type { PanelSettings } from './config.js';
+
+/** How `guard` treats a change over unsaved edits, and which record it guards. */
+export type RecordPanelGuardOptions = SidePanelGuardOptions & { record?: number | string };
 
 /**
  * A save or delete the panel made, so views can update the record behind it, or the panel closing
@@ -21,8 +25,6 @@ export type RecordPanelForm = {
   /** The form shows Live Preview. */
   previewing?: boolean;
   title?: string;
-  /** The saved record's `updatedAt`. */
-  updatedAt?: string;
 };
 
 /**
@@ -107,9 +109,11 @@ export type RecordPanelContextValue = {
    * Runs `action`, first saving an open cell edit and then asking with the leave-without-saving
    * confirm when the form has unsaved edits. A cell edit that fails to save keeps its error and
    * `action` never runs. With `record`, it asks only when that record is open, and leaving renders
-   * the record again without the edits, as before a cell edit on it.
+   * the record again without the edits, as before a cell edit on it. With `ask: false` it never
+   * asks: it saves an autosaved form first, and otherwise, or when an edit is still open or the
+   * save fails, runs `held` instead of `action`.
    */
-  guard: (action: () => void, record?: number | string) => void;
+  guard: (action: () => void, options?: RecordPanelGuardOptions) => void;
   /** Opens the open record's full edit page. */
   expand: () => void;
   /**
@@ -133,11 +137,10 @@ export type RecordPanelContextValue = {
   parent?: RecordPanelParent;
   /**
    * Renders the open record again after it changed elsewhere, as after a cell edit. Does nothing
-   * when another record is open or the panel's form has unsaved edits, or, given the change's
-   * `updatedAt`, when the open copy is that new already, as after the panel's own save. A record
-   * shown in Live Preview stays in it.
+   * when another record is open or the panel's form has unsaved edits. A record shown in Live
+   * Preview stays in it.
    */
-  reload: (id: number | string, updatedAt?: string) => void;
+  reload: (id: number | string) => void;
   /**
    * The `?record=` value that names a record of `collectionSlug`: its id, or `<slug>:<id>` when
    * the collection isn't the view's, as in `?record=projects:42`.

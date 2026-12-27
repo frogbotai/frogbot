@@ -49,4 +49,34 @@
     outline: 2px solid var(--color-text);
     outline-offset: 2px;
   }
+
+  .fb-source-list__item:has(.fb-source-part__held) {
+    flex-basis: 100%;
+  }
+
+  .fb-source-part__held {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .fb-source-part__reason {
+    min-width: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--fb-text-xs);
+    line-height: var(--fb-text-xs--line-height);
+    overflow-wrap: anywhere;
+  }
+
+  .fb-source-part__announce {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }

@@ -51,7 +51,7 @@ except for the options upstream drops (see Local modifications).
 - `DeepPartial` is a local type instead of `ts-essentials`.
 - Operations receive the client's private `#send` instead of the client. `#send` builds on the existing
   `request()`, so `FrogBotSDKError`, base headers, and per-request header merging apply to every method.
-- `PayloadSDKError` is replaced by the existing `FrogBotSDKError`.
+- `PayloadSDKError` is replaced by the existing `FrogBotSDKError` (`errors/FrogBotSDKError.ts`).
 - `buildSearchParams` sends `fallbackLocale: false` as `fallback-locale=false`, and sends `autosave`,
   `publishAllLocales` and `unpublishAllLocales`. Upstream drops all four, so the server never sees them.
 - `JoinQuery` has no top-level `false`: the REST server reads `joins` per field, so `joins=false` is ignored.

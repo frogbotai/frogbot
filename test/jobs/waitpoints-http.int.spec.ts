@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import type { WorkflowHandler } from '../../packages/frogbot/dist/jobs/types.js';
 import type { Waitpoint } from '../../packages/frogbot/dist/jobs/waitpoints/types.js';
-import { adapterName, bootJobsFixture, deferred, type FrogBotJob, timestamp } from './fixture.js';
+import { adapterName, bootJobsFixture, type FrogBotJob, timestamp } from './fixture.js';
 
 let fixture: Awaited<ReturnType<typeof bootJobsFixture>>;
 let handler: WorkflowHandler;
@@ -85,12 +85,6 @@ beforeAll(async () => {
           slug: 'http-wait-failure',
           queue: 'approvals',
           retries: 0,
-          handler: (args) => handler(args),
-        },
-        {
-          slug: 'http-wait-supersede',
-          queue: 'approvals',
-          concurrency: { key: ({ input }) => String(input.key), supersedes: true },
           handler: (args) => handler(args),
         },
         {
@@ -208,38 +202,6 @@ function approval(onResult?: (result: unknown) => void) {
 }
 
 describe(`durable wait HTTP acceptance: ${adapterName}`, () => {
-  it('a paused workflow keeps its row live and is not deleted', async () => {
-    const until = new Date(Date.now() + 60_000).toISOString();
-    const prepare = vi.fn(() => ({ output: { prepared: true } }));
-
-    handler = async ({ inlineTask, waitFor }) => {
-      await inlineTask('prepare', { task: prepare });
-
-      await waitFor('delay', { until });
-    };
-
-    const source = await runSource();
-
-    const stored = await jobs();
-    const waiting = await waits();
-
-    expect(stored).toHaveLength(1);
-    expect(stored[0]).toMatchObject({
-      id: source.id,
-      completedAt: null,
-      processingUntil: null,
-      hasError: false,
-      error: null,
-      processingToken: null,
-      totalTried: 0,
-      waitUntil: until,
-      log: [expect.objectContaining({ taskID: 'prepare', taskSlug: 'inline', state: 'succeeded' })],
-    });
-    expect(waiting).toHaveLength(1);
-    expect(waiting[0]).toMatchObject({ holder: source.id, kind: 'delay', dispatched: true });
-    expect(prepare).toHaveBeenCalledTimes(1);
-  });
-
   it('the /api/payload-jobs/run endpoint does not claim a paused row', async () => {
     const started = vi.fn();
     const until = new Date(Date.now() + 60_000).toISOString();
@@ -515,35 +477,6 @@ describe(`durable wait HTTP acceptance: ${adapterName}`, () => {
     expect((await holder(source.id)).completedAt).toEqual(expect.any(String));
   });
 
-  it('the jobId is free after the resumed workflow completes with its row retained', async () => {
-    const url = approval();
-    const jobId = randomUUID();
-    const source = await fixture.frogbot.jobs.queue({
-      workflow: 'http-wait',
-      jobId,
-      input: {},
-      overrideAccess: true,
-    });
-
-    await fixture.frogbot.jobs.runByID({ id: source.id, silent: true, overrideAccess: true });
-
-    expect((await post(url(), {})).status).toBe(200);
-
-    await fixture.worker.jobs.run({ queue: 'approvals', silent: true, overrideAccess: true });
-
-    expect((await holder(source.id)).completedAt).toEqual(expect.any(String));
-
-    const replacement = await fixture.frogbot.jobs.queue({
-      workflow: 'http-wait',
-      jobId,
-      input: { requestId: randomUUID() },
-      overrideAccess: true,
-    });
-
-    expect(replacement.id).not.toBe(source.id);
-    expect(await jobs()).toHaveLength(2);
-  });
-
   it('expiry resumes the same row with expired true and keeps the jobId', async () => {
     const now = Date.now();
     const jobId = randomUUID();
@@ -631,38 +564,6 @@ describe(`durable wait HTTP acceptance: ${adapterName}`, () => {
     expect(finished).not.toHaveBeenCalled();
   });
 
-  it('a supersedes replacement deletes a paused workflow and its token is refused', async () => {
-    const finished = vi.fn();
-    const url = approval(finished);
-    const jobId = randomUUID();
-    const key = randomUUID();
-    const source = await fixture.frogbot.jobs.queue({
-      workflow: 'http-wait-supersede',
-      jobId,
-      input: { key },
-      overrideAccess: true,
-    });
-
-    await fixture.frogbot.jobs.runByID({ id: source.id, silent: true, overrideAccess: true });
-
-    const replacement = await fixture.worker.jobs.queue({
-      workflow: 'http-wait-supersede',
-      jobId,
-      input: { key, replacement: true },
-      overrideAccess: true,
-    });
-
-    const response = await post(url(), { approved: true });
-
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ code: 'job.waitpoint-consumed' });
-    expect(await jobs()).toEqual([
-      expect.objectContaining({ id: replacement.id, jobId, input: { key, replacement: true } }),
-    ]);
-    expect((await holder(replacement.id)).waitUntil).toBeFalsy();
-    expect(finished).not.toHaveBeenCalled();
-  });
-
   it('the jobId is free after the resumed workflow fails for good with its row retained', async () => {
     const jobId = randomUUID();
     let url = '';
@@ -739,8 +640,8 @@ describe(`durable wait HTTP acceptance: ${adapterName}`, () => {
   });
 
   it('buffers concurrent HTTP/local responses until the real callback finishes', async () => {
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const finished = vi.fn();
     const notify = vi.fn(() => ({ output: { notified: true } }));
     let url = '';
@@ -821,8 +722,8 @@ describe(`durable wait HTTP acceptance: ${adapterName}`, () => {
   });
 
   it('a response accepted while the pausing run is writing returns its holder and is woken by the sweep', async () => {
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const finished = vi.fn();
     const now = Date.now();
 

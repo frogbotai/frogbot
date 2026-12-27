@@ -38,7 +38,7 @@ export const createCommit = defineAction({
   }),
   output: commit,
   idempotent: false,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(`${projectPath(input.project)}/repository/commits`, commit, {
       method: 'POST',
       body: {
@@ -56,5 +56,6 @@ export const createCommit = defineAction({
           execute_filemode: item.executable,
         })),
       },
+      signal,
     }),
 });

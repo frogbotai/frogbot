@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 
 import { renderNavIcon } from '../elements/Nav/renderNavIcon.js';
 import type { ViewTab } from '../elements/ViewTabs/index.client.js';
-import { nestValues } from './Board/newCard.js';
+import { mergePaths, setPath } from './cells.js';
 import type { RuntimeCollectionView } from './collectionViews.js';
 import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
 import { sortString, type ViewDefaults } from './controls/toolbarState.js';
@@ -55,9 +55,9 @@ export type FrameSlots = {
   AfterListTable?: ReactNode;
   BeforeList?: ReactNode;
   BeforeListTable?: ReactNode;
-  /** The view's own `Loading` component, when it sets one. */
+  /** The view's own `Loading` component, for client views to show in place of their skeleton. */
   CustomLoading?: ReactNode;
-  /** The view's own `NoResults` component, when it sets one. */
+  /** The view's own `NoResults` component, for client views that say why they're empty. */
   CustomNoResults?: ReactNode;
   /** The collection's own `CreateButton`, in place of the create button named for the record. */
   CreateButton?: ReactNode;
@@ -73,7 +73,10 @@ export type FrameSlots = {
   Toolbar?: ReactNode[];
   /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
   viewDefaults: ViewDefaults;
-  /** The active view's own actions, in the toolbar's `More options` menu: the view's `menuItems` and Reset to default. */
+  /**
+   * The active view's own actions, its `menuItems` and Reset to default, at the end of the toolbar's
+   * `More options` menu after the collection's actions.
+   */
   viewMenuItems?: ReactNode[];
 };
 
@@ -304,7 +307,14 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
     NoResults,
     tabs: buildViewTabs(args),
     ...(args.view?.group
-      ? { title: args.view.group, createDefaults: nestValues(pinnedValues(args.view.filter)) }
+      ? {
+          title: args.view.group,
+          createDefaults: mergePaths(
+            ...Object.entries(pinnedValues(args.view.filter)).map(([path, value]) =>
+              setPath(path, value),
+            ),
+          ),
+        }
       : {}),
     Toolbar: toolbar.length ? toolbar : undefined,
     viewDefaults,

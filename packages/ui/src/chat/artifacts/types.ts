@@ -41,7 +41,7 @@ export type ArtifactAction<TContent = unknown> = {
   disabled?: boolean;
 };
 
-/** What the open artifact sends with the next message, shown as the composer chip. */
+/** What the open artifact sends, out of sight, with the next message. */
 export type ArtifactPanelContext = { label?: string; selection?: string };
 
 /** Every field optional, at any depth: what a streaming write has sent so far. */
@@ -53,6 +53,8 @@ export type ArtifactPartial<T> = T extends readonly (infer Item)[]
 
 /** The view props that don't depend on whether the agent is streaming. */
 export type ArtifactViewBase<TContent> = {
+  /** When true the host permits viewing, but the editor must not offer mutations. */
+  readOnly?: boolean;
   artifact: Pick<StoredArtifact, 'id' | 'kind' | 'title' | 'revision' | 'updatedBy'>;
   setContent(content: TContent): void;
   /** Where the person's edits stand: `unsaved`, `saving`, `saved`, `error` (retrying) or `idle`. */

@@ -3,7 +3,7 @@
 import { Button } from '@payloadcms/ui';
 
 import PlusSignIcon from '../../../icons/icons/PlusSignIcon.js';
-import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 import { useReadCreateDefaults } from './createDefaults.client.js';
 
 /**

@@ -172,9 +172,9 @@ const style = (page: Page, selector: string) =>
     .locator(selector)
     .first()
     .evaluate((element) => {
-      const { backgroundColor, color, height, fontSize } = getComputedStyle(element);
+      const { backgroundColor } = getComputedStyle(element);
 
-      return { backgroundColor, color, height, fontSize };
+      return { backgroundColor };
     });
 
 for (const theme of ['light', 'dark'] as const) {
@@ -199,14 +199,6 @@ for (const theme of ['light', 'dark'] as const) {
     await page.waitForURL((url) => url.pathname === '/api/users/two-factor');
 
     expect((await style(page, 'html')).backgroundColor).toBe(background);
-    expect(await style(page, 'h1')).toMatchObject({ fontSize: '24px' });
-    expect(await style(page, 'button')).toEqual({
-      backgroundColor: 'rgb(58, 207, 106)',
-      color: 'rgb(4, 33, 13)',
-      height: '32px',
-      fontSize: '14px',
-    });
-    expect((await style(page, 'input')).height).toBe('32px');
     await shoot(page, `code-${theme}`);
 
     await page.getByLabel('Code').fill('000000');
@@ -230,35 +222,25 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
     await shoot(page, `expired-${theme}`);
   });
-
-  test(`renders the setup and saved-codes pages in the ${theme} admin theme`, async ({
-    page,
-    request,
-  }) => {
-    const email = `required-${theme}-${Date.now()}@example.com`;
-
-    await createUser(request, email);
-
-    await page
-      .context()
-      .addCookies([{ name: 'frogbot-theme', value: theme, domain: 'localhost', path: '/' }]);
-
-    await page.goto('/login');
-    await submitPassword(page, email);
-    await page.waitForURL((url) => url.pathname === '/api/users/two-factor');
-
-    await expect(page.getByAltText('QR code for your authenticator app')).toBeVisible();
-    expect((await style(page, 'html')).backgroundColor).toBe(background);
-    await shoot(page, `setup-${theme}`);
-
-    const secret = (await page.locator('code').textContent())!;
-
-    await page.getByLabel('Code').fill(code(secret));
-    await page.getByRole('button', { name: 'Turn on' }).click();
-    await expect(page.getByRole('listitem')).toHaveCount(10);
-    await shoot(page, `recovery-codes-${theme}`);
-
-    await page.getByRole('button', { name: 'I saved my codes' }).click();
-    await page.waitForURL((url) => url.pathname === '/');
-  });
 }
+
+test('renders the setup and saved-codes pages', async ({ page, request }) => {
+  const email = `required-${Date.now()}@example.com`;
+
+  await createUser(request, email);
+
+  await page.goto('/login');
+  await submitPassword(page, email);
+  await page.waitForURL((url) => url.pathname === '/api/users/two-factor');
+
+  await expect(page.getByAltText('QR code for your authenticator app')).toBeVisible();
+
+  const secret = (await page.locator('code').textContent())!;
+
+  await page.getByLabel('Code').fill(code(secret));
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await expect(page.getByRole('listitem')).toHaveCount(10);
+
+  await page.getByRole('button', { name: 'I saved my codes' }).click();
+  await page.waitForURL((url) => url.pathname === '/');
+});

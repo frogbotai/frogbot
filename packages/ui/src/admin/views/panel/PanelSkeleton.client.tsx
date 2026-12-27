@@ -1,5 +1,7 @@
 'use client';
 
+import './PanelSkeleton.css';
+
 import { useConfig } from '@payloadcms/ui';
 
 import { Skeleton } from '../../../components/skeleton.js';

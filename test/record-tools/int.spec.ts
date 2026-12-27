@@ -303,15 +303,18 @@ describe('recordTools', () => {
         await ctx(editor),
       );
 
+      const shown = { collection: postsSlug, id: live.id, status: 'shown' as const };
+
       expect(
-        await openPost.execute(
-          { collection: postsSlug, id: live.id, draft: true },
-          await ctx(editor),
-        ),
-      ).toEqual({ collection: postsSlug, id: live.id, title: 'Live, edited' });
+        await openPost.sources?.(shown, await ctx(editor), {
+          collection: postsSlug,
+          id: live.id,
+          draft: true,
+        }),
+      ).toEqual([{ collection: postsSlug, id: live.id, title: 'Live, edited' }]);
       expect(
-        await openPost.execute({ collection: postsSlug, id: live.id }, await ctx(editor)),
-      ).toEqual({ collection: postsSlug, id: live.id, title: 'Live' });
+        await openPost.sources?.(shown, await ctx(editor), { collection: postsSlug, id: live.id }),
+      ).toEqual([{ collection: postsSlug, id: live.id, title: 'Live' }]);
     });
 
     it('keeps read access: a published-only reader finds no record whose newest version is a draft, and still may not update', async () => {
@@ -329,14 +332,22 @@ describe('recordTools', () => {
         overrideAccess: true,
       });
 
-      for (const tool of [getPost, openPost]) {
-        await expect(
-          tool.execute(
-            { collection: postsSlug, id: unpublished.id, draft: true },
-            await ctx(viewer),
-          ),
-        ).rejects.toThrow();
-      }
+      await expect(
+        getPost.execute(
+          { collection: postsSlug, id: unpublished.id, draft: true },
+          await ctx(viewer),
+        ),
+      ).rejects.toThrow();
+
+      const answerShown = async (user: RecordUser) =>
+        openPost.client.validate?.({
+          req: (await ctx(user)).req,
+          input: { collection: postsSlug, id: unpublished.id, draft: true },
+          output: { collection: postsSlug, id: unpublished.id, status: 'shown' },
+        });
+
+      expect(await answerShown(viewer)).toContain("You can't read");
+      expect(await answerShown(editor)).toBe(true);
 
       await expect(
         getPost.execute(

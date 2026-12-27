@@ -104,6 +104,10 @@ export const Users: CollectionConfig = {
 };
 ```
 
+### Messages sent to a busy chat
+
+A chat message sent through a custom strategy is never queued. A queued message runs later as the user's record alone, without any limits your strategy added to `user`. While a turn runs, the message is refused with `409` instead ([Messages sent during a turn](/chat/turns#messages-sent-during-a-turn)).
+
 ### When a strategy throws
 
 If your strategy throws, FrogBot logs the error on the server with the collection and strategy names, then tries the next strategy. If no strategy authenticates a user, the request remains anonymous and normal access control applies. The authentication response never includes the reason the strategy failed.

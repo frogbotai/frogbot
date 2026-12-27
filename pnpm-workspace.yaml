@@ -15,6 +15,7 @@ packages:
   - 'examples/slides'
 
 catalog:
+  '@floating-ui/dom': '1.7.6'
   '@next/env': '16.4.6'
   # Payload: bump this one line, then run `pnpm vendored`.
   payload: &payload '4.0.0-beta.14'

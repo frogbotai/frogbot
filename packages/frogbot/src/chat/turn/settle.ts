@@ -13,7 +13,7 @@ import type { ChannelChatAccess } from '../channelAccess.js';
 import type { ChatDocument } from '../findChat.js';
 import { findChat } from '../findChat.js';
 import { actorFromRequest } from './actor.js';
-import type { ToolPart, TurnMessageDocument } from './messages.js';
+import type { ToolPart } from './messages.js';
 import {
   findTurnMessage,
   getPendingCalls,
@@ -112,7 +112,7 @@ export async function settleCall({
   const awaiting = (await findTurnState({ req, chatId })) === 'awaiting';
 
   for (let attempt = 0; attempt < MAX_SETTLE_ATTEMPTS; attempt++) {
-    const message = await findSettlementMessage({ req, chatId, toolCallId });
+    const message = await findTurnMessage({ req, chatId });
     const part = message?.parts.find(
       (candidate): candidate is ToolPart =>
         isToolPart(candidate) && candidate.toolCallId === toolCallId,
@@ -129,34 +129,28 @@ export async function settleCall({
 
     if (!awaiting) throw frogbotError('turn.not-awaiting', 'This chat is not awaiting input.');
 
-    const tool = (agent.config.tools ?? []).find(
-      (candidate): candidate is ClientTool =>
-        isClientTool(candidate) && candidate.slug === getToolName(part),
-    );
+    const tool = (agent.config.tools ?? []).find(({ slug }) => slug === getToolName(part));
+    const clientTool = tool && isClientTool(tool) ? tool : undefined;
 
-    if (tool?.client.access && !(await tool.client.access({ req, call }))) {
+    if (clientTool?.client.access && !(await clientTool.client.access({ req, call }))) {
       throw frogbotError('turn.forbidden', 'You cannot settle this call.');
     }
 
-    if (part.state === 'approval-requested') {
-      const serverTool = (agent.config.tools ?? []).find(
-        (candidate) => !isClientTool(candidate) && candidate.slug === getToolName(part),
-      );
-
-      if (
-        serverTool &&
-        !(await canUseTool({
-          tool: serverTool,
-          req,
-          agent: { slug: agentSlug, runId: generateId(), chatId },
-          logger: req.frogbot.logger,
-        }))
-      ) {
-        throw frogbotError('turn.forbidden', 'You cannot answer this approval.');
-      }
+    if (
+      part.state === 'approval-requested' &&
+      tool &&
+      !isClientTool(tool) &&
+      !(await canUseTool({
+        tool,
+        req,
+        agent: { slug: agentSlug, runId: generateId(), chatId },
+        logger: req.frogbot.logger,
+      }))
+    ) {
+      throw frogbotError('turn.forbidden', 'You cannot answer this approval.');
     }
 
-    const settledPart = await settledPartFor({ tool, part, outcome });
+    const settledPart = await settledPartFor({ req, tool: clientTool, part, outcome });
     const closes = settledPart.state === 'output-error' || settledPart.state === 'output-denied';
 
     const at = new Date().toISOString();
@@ -202,29 +196,13 @@ export async function settleCall({
   );
 }
 
-async function findSettlementMessage({
-  req,
-  chatId,
-  toolCallId,
-}: {
-  req: FrogBotRequest;
-  chatId: DocID;
-  toolCallId: string;
-}): Promise<TurnMessageDocument | undefined> {
-  const message = await findTurnMessage({ req, chatId });
-
-  if (message?.parts.some((part) => isToolPart(part) && part.toolCallId === toolCallId)) {
-    return message;
-  }
-
-  return undefined;
-}
-
 async function settledPartFor({
+  req,
   tool,
   part,
   outcome,
 }: {
+  req: FrogBotRequest;
   tool?: ClientTool;
   part: ToolPart;
   outcome: SettleOutcome;
@@ -260,7 +238,7 @@ async function settledPartFor({
   return {
     ...part,
     state: 'output-available',
-    output: await validateOutput({ tool, part, output: outcome.output }),
+    output: await validateOutput({ req, tool, part, output: outcome.output }),
   } as ToolPart;
 }
 
@@ -275,10 +253,12 @@ function settlementOutcome(part: ToolPart): ClientToolSettlement['outcome'] {
 }
 
 async function validateOutput({
+  req,
   tool,
   part,
   output,
 }: {
+  req: FrogBotRequest;
   tool?: ClientTool;
   part: ToolPart;
   output: unknown;
@@ -293,7 +273,8 @@ async function validateOutput({
     throw frogbotError('turn.invalid-output', `Invalid output for '${tool.slug}'.`);
   }
 
-  const valid = tool.client.validate?.({ input: part.input, output: parsed.data }) ?? true;
+  const valid =
+    (await tool.client.validate?.({ req, input: part.input, output: parsed.data })) ?? true;
 
   if (valid !== true) throw frogbotError('turn.invalid-output', valid);
 

@@ -26,7 +26,6 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-  Toggle,
 } from '../../../../packages/ui/src/index';
 
 function expectAnchor({
@@ -206,25 +205,19 @@ it('SelectTrigger asChild puts its class, state, and chevron on the anchor', () 
   expect(link.querySelector('.fb-select__trigger-icon')).not.toBeNull();
 });
 
-it('TabsTrigger and Toggle asChild put their class on the anchor', () => {
+it('TabsTrigger asChild puts its class on the anchor', () => {
   render(
-    <>
-      <Tabs defaultValue="one">
-        <TabsList>
-          <TabsTrigger value="one">One</TabsTrigger>
-          <TabsTrigger asChild value="two">
-            <a href="/two">Two</a>
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-      <Toggle asChild>
-        <a href="/toggle">Toggle</a>
-      </Toggle>
-    </>,
+    <Tabs defaultValue="one">
+      <TabsList>
+        <TabsTrigger value="one">One</TabsTrigger>
+        <TabsTrigger asChild value="two">
+          <a href="/two">Two</a>
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>,
   );
 
   expectAnchor({ className: 'fb-tabs__trigger', name: 'Two', role: 'tab' });
-  expectAnchor({ className: 'fb-toggle', name: 'Toggle' });
 });
 
 it('FilePart renders a non-image file as a download anchor', () => {

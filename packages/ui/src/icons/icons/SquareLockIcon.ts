@@ -2,13 +2,7 @@ import createLucideIcon from '../createLucideIcon.js';
 import type { IconNode } from '../types.js';
 
 export const squareLockIcon: IconNode = [
-  [
-    'path',
-    {
-      d: 'M8 11V9.66663',
-      strokeLinecap: 'round',
-    },
-  ],
+  ['path', { d: 'M8 11V9.66663' }],
   [
     'path',
     {
@@ -19,8 +13,6 @@ export const squareLockIcon: IconNode = [
     'path',
     {
       d: 'M5 6.00004V4.33337C5 2.67652 6.34315 1.33337 8 1.33337C9.65687 1.33337 11 2.67652 11 4.33337V6.00004',
-      strokeLinecap: 'round',
-      strokeLinejoin: 'round',
     },
   ],
 ];

@@ -73,12 +73,6 @@ test.describe('live preview', () => {
     slug = '';
   });
 
-  test('edit view shows the live preview toggle for a collection enabled at the root', async ({
-    page,
-  }) => {
-    await expect(page.locator('#live-preview-toggler')).toBeVisible();
-  });
-
   test('opening live preview loads the iframe at the configured URL', async ({ page }) => {
     await openPreview(page);
 

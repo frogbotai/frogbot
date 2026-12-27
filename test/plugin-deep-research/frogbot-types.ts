@@ -329,6 +329,8 @@ export interface DeepResearchRun {
   folder?: string | null;
   user: number | User;
   chat?: string | null;
+  toolCallId?: string | null;
+  notePending?: boolean | null;
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   phase?: ('searching' | 'writing') | null;
   topics?:
@@ -366,6 +368,7 @@ export interface DeepResearchRun {
   file?: string | null;
   report?: (number | null) | File;
   markdown?: string | null;
+  summary?: string | null;
   error?: string | null;
   createdBy?: {
     relationTo: 'users';
@@ -519,6 +522,7 @@ export interface UsageLog {
   cacheWriteTokens?: number | null;
   reasoningTokens?: number | null;
   totalTokens: number;
+  audioSeconds?: number | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -557,8 +561,6 @@ export interface FrogBotWaitpoint {
     | boolean
     | null;
   dispatched: boolean;
-  dispatchOwner?: string | null;
-  dispatchLeaseUntil?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -653,6 +655,8 @@ export interface DeepResearchRunsSelect {
   folder?: boolean;
   user?: boolean;
   chat?: boolean;
+  toolCallId?: boolean;
+  notePending?: boolean;
   status?: boolean;
   phase?: boolean;
   topics?: boolean;
@@ -666,6 +670,7 @@ export interface DeepResearchRunsSelect {
   file?: boolean;
   report?: boolean;
   markdown?: boolean;
+  summary?: boolean;
   error?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
@@ -796,6 +801,7 @@ export interface UsageLogsSelect {
   cacheWriteTokens?: boolean;
   reasoningTokens?: boolean;
   totalTokens?: boolean;
+  audioSeconds?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
   clientUserId?: boolean;
@@ -819,8 +825,6 @@ export interface FrogBotWaitpointsSelect {
   until?: boolean;
   data?: boolean;
   dispatched?: boolean;
-  dispatchOwner?: boolean;
-  dispatchLeaseUntil?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -928,6 +932,7 @@ declare module 'frogbot' {
   export interface GeneratedTypes extends Config {
     agents: {
       researcher: unknown;
+      racer: unknown;
     };
     models: 'test/chat';
   }

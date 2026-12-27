@@ -10,11 +10,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const plural: Record<string, string> = { tasks: 'Tasks', notes: 'Notes' };
+  const query: Record<string, unknown> = {};
   const stepNav = { listeners: new Set<() => void>(), nav: [] as unknown[] };
 
   return {
     panelMode: 'closed',
-    query: {} as Record<string, unknown>,
+    query,
     pathname: '/admin/collections/tasks/board',
     plural,
     push: vi.fn(),
@@ -102,6 +103,9 @@ vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanel.client.js'
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
   RecordPanelProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
+vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ enabled: true, openId: undefined, state: { mode: mocks.panelMode } }),
 }));
 
@@ -143,6 +147,7 @@ function frame({
       NoResults={<p>Nothing here</p>}
       tabs={tabs}
       type="board"
+      viewDefaults={{}}
       {...props}
     >
       {children}
@@ -365,20 +370,6 @@ describe('CollectionViewFrame', () => {
     rerender(frame({ collectionSlug: 'notes', title: 'My notes' }));
 
     expect(item().label.props.children).toBe('My notes');
-  });
-
-  it('lets a view that sets its own step nav keep it', () => {
-    function OwnTrail() {
-      useEffect(() => {
-        mocks.setStepNav([{ label: 'Roadmap' }]);
-      }, []);
-
-      return null;
-    }
-
-    render(frame({ children: <OwnTrail /> }));
-
-    expect(mocks.setStepNav).toHaveBeenLastCalledWith([{ label: 'Roadmap' }]);
   });
 
   it("keeps the view's own breadcrumb over an open record's, and after it closes", () => {

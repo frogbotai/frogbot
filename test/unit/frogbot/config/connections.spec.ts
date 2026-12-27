@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { COLLECTION_MARKERS } from '../../../../packages/frogbot/src/collections/config/types.js';
 import { sanitize } from '../../../../packages/frogbot/src/config/sanitize.js';
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
 import type { ConnectionEntry } from '../../../../packages/frogbot/src/connections/types.js';
@@ -66,7 +65,6 @@ describe('connection config boot', () => {
     expect(result.connections).not.toHaveProperty('sources');
     expect(result.connections).not.toHaveProperty('assignments');
     expect(payload).not.toHaveProperty('connections');
-    expect(payload).not.toHaveProperty('credentialSources');
     expect(payload.endpoints.some(({ path }) => path.startsWith('/connections'))).toBe(false);
 
     return { payload, result };
@@ -238,20 +236,6 @@ describe('connection config boot', () => {
         }),
       ),
     ).toThrow("Collection slug 'connections' is reserved");
-  });
-
-  it('rejects the removed adoption and source configuration', () => {
-    expect(COLLECTION_MARKERS).not.toContain('connections');
-    expect(() =>
-      sanitize(
-        config({
-          collections: [{ slug: 'accounts', connections: true, fields: [] } as never],
-        }),
-      ),
-    ).toThrow('marker is no longer supported');
-    expect(() => sanitize(config({ credentialSources: [] } as never))).toThrow(
-      '`credentialSources` is no longer supported',
-    );
   });
 
   it('rejects duplicate canonical pieces through the full config path', () => {

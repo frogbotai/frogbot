@@ -1,6 +1,6 @@
 import type {
-  EmbeddingModelV4,
   Experimental_EvaluationModelV4,
+  Experimental_TranscriptionModelV4StreamOptions,
   Experimental_VideoModelV4,
   ImageModelV4,
   LanguageModelV4,
@@ -8,7 +8,7 @@ import type {
   LanguageModelV4StreamPart,
 } from '@ai-sdk/provider';
 import { type Context as OtelContext, context as otelContext } from '@opentelemetry/api';
-import { wrapEmbeddingModel, wrapImageModel, wrapLanguageModel } from 'ai';
+import { wrapLanguageModel } from 'ai';
 
 import {
   type HookOperation,
@@ -28,6 +28,7 @@ import type {
   GatewaySpeechModel,
   GatewayTranscriptionModel,
 } from './providers/registry.js';
+import { streamTranscription } from './transcriptionStream.js';
 import {
   copyPromptProviderOptions,
   copyProviderOptions,
@@ -35,7 +36,7 @@ import {
   forwardMessageProviderOptions,
 } from './utils/params.js';
 
-type ModelHookOptions = {
+export type ModelHookOptions = {
   hooks?: Hooks;
   model: string;
   operation: HookOperation;
@@ -44,7 +45,7 @@ type ModelHookOptions = {
   logger?: GatewayLogger;
 };
 
-type CallOptions = {
+export type CallOptions = {
   headers?: Record<string, string | undefined>;
   providerOptions?: Record<string, Record<string, unknown>>;
 };
@@ -55,7 +56,7 @@ type CallResult = {
   warnings?: unknown[];
 };
 
-function createModelHooks(options: ModelHookOptions) {
+export function createModelHooks(options: ModelHookOptions) {
   const hooks = mergeHooks(getProviderHooks(options.provider), options.hooks ?? {});
   const logger = resolveLogger(options.logger);
   let base: OperationBase;
@@ -351,71 +352,20 @@ export function withLanguageModelHooks(
   });
 }
 
-export function withEmbeddingModelHooks(
-  model: GatewayEmbeddingModel,
-  options: ModelHookOptions,
-): EmbeddingModelV4 {
-  return wrapEmbeddingModel({
-    model,
-    middleware: {
-      specificationVersion: 'v4',
-      wrapEmbed: async ({ doEmbed, params }) => {
-        const hooks = createModelHooks(options);
-        await hooks.beforeUpstream(params);
-        try {
-          const result = await hooks.run(doEmbed);
-
-          await hooks.afterUpstream({
-            response: result.response,
-            usage: directUsage(result.usage),
-            warnings: result.warnings,
-          });
-
-          return result;
-        } catch (error) {
-          await hooks.afterError(error);
-          throw error;
-        }
-      },
-    },
-  });
-}
-
-export function withImageModelHooks(model: ImageModelV4, options: ModelHookOptions): ImageModelV4 {
-  return wrapImageModel({
-    model,
-    middleware: {
-      specificationVersion: 'v4',
-      wrapGenerate: async ({ doGenerate, params }) => {
-        const hooks = createModelHooks(options);
-        await hooks.beforeUpstream(params);
-        try {
-          const result = await hooks.run(doGenerate);
-
-          await hooks.afterUpstream({
-            response: result.response,
-            usage: directUsage(result.usage),
-            warnings: result.warnings,
-          });
-
-          return result;
-        } catch (error) {
-          await hooks.afterError(error);
-          throw error;
-        }
-      },
-    },
-  });
-}
+type HookedMethod = 'doDecide' | 'doEmbed' | 'doEvaluate' | 'doGenerate' | 'doRerank' | 'doStart';
 
 function withMethodHooks<T extends object>(args: {
-  method: 'doGenerate' | 'doRerank' | 'doDecide' | 'doEvaluate';
+  method: HookedMethod | readonly HookedMethod[];
   model: T;
   options: ModelHookOptions;
 }): T {
+  const methods: readonly unknown[] = Array.isArray(args.method) ? args.method : [args.method];
+
   return new Proxy(args.model, {
     get(target, property, receiver) {
-      if (property !== args.method) return Reflect.get(target, property, receiver);
+      const value: unknown = Reflect.get(target, property, receiver);
+
+      if (!methods.includes(property) || typeof value !== 'function') return value;
 
       return async (callOptions: CallOptions) => {
         const hooks = createModelHooks(args.options);
@@ -443,10 +393,19 @@ function withMethodHooks<T extends object>(args: {
   });
 }
 
+export const withEmbeddingModelHooks = (
+  model: GatewayEmbeddingModel,
+  options: ModelHookOptions,
+): GatewayEmbeddingModel => withMethodHooks({ method: 'doEmbed', model, options });
+
+export const withImageModelHooks = (model: ImageModelV4, options: ModelHookOptions): ImageModelV4 =>
+  withMethodHooks({ method: 'doGenerate', model, options });
+
 export const withVideoModelHooks = (
   model: Experimental_VideoModelV4,
   options: ModelHookOptions,
-): Experimental_VideoModelV4 => withMethodHooks({ method: 'doGenerate', model, options });
+): Experimental_VideoModelV4 =>
+  withMethodHooks({ method: ['doGenerate', 'doStart'], model, options });
 
 export const withSpeechModelHooks = (
   model: GatewaySpeechModel,
@@ -456,7 +415,22 @@ export const withSpeechModelHooks = (
 export const withTranscriptionModelHooks = (
   model: GatewayTranscriptionModel,
   options: ModelHookOptions,
-): GatewayTranscriptionModel => withMethodHooks({ method: 'doGenerate', model, options });
+): GatewayTranscriptionModel => {
+  const hooked = withMethodHooks({ method: 'doGenerate', model, options });
+
+  if (model.specificationVersion !== 'v4' || !model.doStream) return hooked;
+
+  const doStream = model.doStream.bind(model);
+
+  return new Proxy(hooked, {
+    get(target, property, receiver) {
+      if (property !== 'doStream') return Reflect.get(target, property, receiver);
+
+      return (callOptions: Experimental_TranscriptionModelV4StreamOptions) =>
+        streamTranscription({ doStream, callOptions, options });
+    },
+  });
+};
 
 export const withRerankingModelHooks = (
   model: GatewayRerankingModel,

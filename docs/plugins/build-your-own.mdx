@@ -228,6 +228,10 @@ For a better user experience, provide a way to disable the plugin without uninst
 
 A task your plugin schedules runs with no setup in the app when its `schedule` uses `queue: FROGBOT_QUEUE` (imported from `frogbot`): FrogBot's runner covers that queue. A schedule on `default` or another queue runs only if the app runs a worker or `jobs.autoRun` for it. See [FrogBot's runner](/jobs-queue/schedules#frogbots-runner).
 
+### Find the users collection
+
+An app can name its users collection anything. When your plugin relates a record to a person, pass the config it receives to `resolveUserSlug` (imported from `frogbot`) instead of writing `users`. It returns the app's only auth collection, or the one `admin.user` names when there are several.
+
 ### Include tests in your GitHub CI workflow
 
 If you've configured tests for your package, integrate them into your workflow to run the tests each time you commit to the plugin repository. Learn more about [how to configure tests into your GitHub CI workflow.](https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-nodejs)

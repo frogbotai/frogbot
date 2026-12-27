@@ -13,11 +13,9 @@ import {
   layoutProblems,
   lowerBaseline,
   mergeErrors,
-  parseShard,
   parseTsc,
   poolSize,
   reportLines,
-  shardPrograms,
   stableConfig,
   WRITE_LINE,
 } from '../../../scripts/check-test-types.mjs';
@@ -33,26 +31,6 @@ const output = [
 describe('check test-types', () => {
   it('runs only in pnpm check --full', () => {
     expect(fullOnlyChecks()).toContain('test-types');
-  });
-
-  it('gives every program to exactly one shard', () => {
-    const programs = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
-    const shards = [1, 2, 3].map((index) => shardPrograms(programs, { index, total: 3 }));
-
-    expect(shards).toEqual([
-      ['a', 'd', 'g'],
-      ['b', 'e'],
-      ['c', 'f'],
-    ]);
-    expect(shards.flat().sort()).toEqual(programs);
-  });
-
-  it('reads a shard as <k>/<n> with k from 1 to n', () => {
-    expect(parseShard('2/5')).toEqual({ index: 2, total: 5 });
-    expect(parseShard('0/5')).toBeNull();
-    expect(parseShard('6/5')).toBeNull();
-    expect(parseShard('two')).toBeNull();
-    expect(parseShard(undefined)).toBeNull();
   });
 
   it('counts tsc errors per file and code, skipping continuation lines', () => {
@@ -143,6 +121,8 @@ describe('check test-types', () => {
       'test/types/tsconfig.json': '{}',
       'test/chat/node_modules/x/tsconfig.json': '{}',
       'test/browser/fixtures/app/.next/tsconfig.json': '{}',
+      'templates/crm/tsconfig.json': '{}',
+      'templates/crm/src/frogbot.config.ts': '',
     };
 
     onTestFinished(() => rmSync(root, { recursive: true, force: true }));
@@ -153,7 +133,7 @@ describe('check test-types', () => {
     }
 
     expect(discoverPrograms(root)).toEqual({
-      programs: ['test/chat/tsconfig.json', 'test/tsconfig.json'],
+      programs: ['test/chat/tsconfig.json', 'templates/crm/tsconfig.json', 'test/tsconfig.json'],
       augmented: ['test/chat/frogbot-types.ts'],
     });
   });

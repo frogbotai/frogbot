@@ -99,23 +99,6 @@ async function selectText(page: Page, text: string) {
   return box;
 }
 
-test('caps the document at a readable measure when the panel is expanded', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-
-  const editor = await openDocument(page);
-
-  await page.getByRole('button', { name: 'Expand' }).click();
-
-  const width = await editor.evaluate((node) => node.getBoundingClientRect().width);
-  const panel = await page
-    .locator('.fb-artifact-panel')
-    .evaluate((node) => node.getBoundingClientRect().width);
-
-  expect(panel).toBeGreaterThan(800);
-  expect(width).toBe(576);
-  await page.screenshot({ path: test.info().outputPath('document-expanded-dark.png') });
-});
-
 test('a selection shows the toolbar above it, and Bold bolds it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -358,34 +341,27 @@ function center(box: { x: number; y: number; width: number; height: number }) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-for (const [name, cell] of [
-  ['Add row', 'Ship'],
-  ['Add column', 'Due'],
-] as const) {
-  test(`the ${name} button stays while the mouse moves to it`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+test('the Add row button stays while the mouse moves to it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
 
-    await openDocument(page, table);
+  await openDocument(page, table);
 
-    const from = await page.locator('.fb-document__cell', { hasText: cell }).first().boundingBox();
+  const from = await page.locator('.fb-document__cell', { hasText: 'Ship' }).first().boundingBox();
 
-    await page.mouse.move(center(from!).x, center(from!).y);
+  await page.mouse.move(center(from!).x, center(from!).y);
 
-    const button = page.getByRole('button', { name, exact: true });
+  const button = page.getByRole('button', { name: 'Add row', exact: true });
 
-    await expect(button).toBeVisible();
+  await expect(button).toBeVisible();
 
-    const box = await button.boundingBox();
+  const box = await button.boundingBox();
 
-    await page.mouse.move(center(box!).x, center(box!).y, { steps: 12 });
-    await expect(button).toBeVisible();
-    await page.mouse.click(center(box!).x, center(box!).y);
+  await page.mouse.move(center(box!).x, center(box!).y, { steps: 12 });
+  await expect(button).toBeVisible();
+  await page.mouse.click(center(box!).x, center(box!).y);
 
-    await expect
-      .poll(() => savedMarkdown(page))
-      .toContain(name === 'Add row' ? '| Ship | Ana | Fri |\n|  |  |  |' : '| Due |  |');
-  });
-}
+  await expect.poll(() => savedMarkdown(page)).toContain('| Ship | Ana | Fri |\n|  |  |  |');
+});
 
 test('Escape on the Shift+F10 cell menu returns focus to the editor', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });

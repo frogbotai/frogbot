@@ -237,30 +237,6 @@ function held() {
   return { hold, release };
 }
 
-test('opening a chat from a collection list replaces the collection label with the thread', async ({
-  page,
-}) => {
-  const chatId = await createChat(page, threadTitle);
-
-  await openFirstPage(page, `/collections/${usersSlug}`);
-  await expectViewTitle(page, 'Users');
-
-  await expectTabTitle(page, 'Users');
-  await recordTitles(page);
-
-  await recents(page).getByRole('link', { name: threadTitle, exact: true }).click();
-
-  await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/${chatId}$`));
-  await expect(composerInput(page)).toBeVisible();
-  await expect(stepNav(page)).not.toContainText('Users');
-  await expectChatLabel(page, threadTitle);
-
-  await expectNoReload(page);
-
-  await expectTabTitle(page, threadTitle);
-  expect.soft((await recordedTitles(page)).slice(1)).not.toContain('Users - FrogBot');
-});
-
 test('moving through chat, Settings, and a board labels each page without a reload', async ({
   page,
 }) => {
@@ -350,22 +326,6 @@ test('trash keeps its collection crumb and its own title row', async ({ page }) 
   await expect(page.locator('main .list-header__title-and-actions h1')).toHaveText('Tasks');
   await expect(page.locator('h1')).toHaveCount(1);
   await expectTabTitle(page, 'Trash');
-});
-
-test('a custom view that sets no label shows only the Dashboard crumb', async ({ page }) => {
-  await openFirstPage(page, `/collections/${usersSlug}`);
-  await expectViewTitle(page, 'Users');
-  await expectTabTitle(page, 'Users');
-  await recordTitles(page);
-
-  await sidebar(page).getByRole('link', { name: 'Reports', exact: true }).click();
-
-  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
-  await expectLabel(page);
-  await expectNoReload(page);
-
-  await expectExactTabTitle(page, 'FrogBot');
-  expect.soft((await recordedTitles(page)).slice(1)).not.toContain('Users - FrogBot');
 });
 
 test('a labelled custom view follows its label and clears it on an unlabelled view', async ({
@@ -557,20 +517,16 @@ test('a new chat is listed first under Today in Recents while its reply is held'
   await expect(page.getByText('Here is the summary.', { exact: true })).toBeVisible();
 });
 
-for (const title of ['', ' \n\t ']) {
-  test(`a chat with the blank title ${JSON.stringify(title)} uses Untitled in the tab`, async ({
-    page,
-  }) => {
-    const chatId = await createChat(page, title);
+test('a chat with a blank title uses Untitled in the tab', async ({ page }) => {
+  const chatId = await createChat(page, ' \n\t ');
 
-    await openFirstPage(page, `/collections/${chatsSlug}/${chatId}`);
-    await recordTitles(page);
+  await openFirstPage(page, `/collections/${chatsSlug}/${chatId}`);
+  await recordTitles(page);
 
-    await expectChatLabel(page, 'Untitled');
-    await expectTabTitle(page, 'Untitled');
-    expect(await recordedTitles(page)).not.toContain(' - FrogBot');
-  });
-}
+  await expectChatLabel(page, 'Untitled');
+  await expectTabTitle(page, 'Untitled');
+  expect(await recordedTitles(page)).not.toContain(' - FrogBot');
+});
 
 test('New Chat after a new thread clears the screen and sends the next message to another chat', async ({
   page,
@@ -962,7 +918,6 @@ test.describe('server titles', () => {
     { path: `/settings/${hiddenSettings.path}`, text: 'Settings', title: 'Settings - FrogBot' },
     { path: '/settings/does-not-exist', text: 'Settings', title: 'Settings - FrogBot' },
     { path: reportsPath, text: 'FrogBot', title: 'FrogBot' },
-    { path: insightsPath, text: 'FrogBot', title: 'FrogBot' },
   ];
 
   for (const { path, text, title } of pages) {
@@ -1013,12 +968,12 @@ test.describe('server titles', () => {
   });
 });
 
-for (const path of [`/settings/${hiddenSettings.path}`, '/settings/does-not-exist']) {
-  test(`opening ${path} shows Page not found under a Settings tab title`, async ({ page }) => {
-    await page.goto(path);
+test('opening a hidden Settings path shows Page not found under a Settings tab title', async ({
+  page,
+}) => {
+  await page.goto(`/settings/${hiddenSettings.path}`);
 
-    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-    await expect(stepNav(page)).toHaveText('Dashboard/Settings');
-    await expectTabTitle(page, 'Settings');
-  });
-}
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await expect(stepNav(page)).toHaveText('Dashboard/Settings');
+  await expectTabTitle(page, 'Settings');
+});

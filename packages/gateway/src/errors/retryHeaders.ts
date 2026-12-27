@@ -3,23 +3,17 @@ export function isRetryableStatus(status: number): boolean {
   return status === 408 || status === 429 || status >= 500;
 }
 
-/**
- * Build retry-hint headers for a response. `upstreamHeaders` may be
- * `undefined`, a plain object, a `Headers` instance, or a
- * `Record<string, string>` — normalized internally.
- */
+/** Retry-hint headers for a response. `upstreamHeaders` has lowercase names. */
 export function buildRetryHeaders(args: {
   status: number;
-  upstreamHeaders?: Headers | Record<string, string> | undefined;
+  upstreamHeaders?: Record<string, string>;
 }): Record<string, string> {
   const out: Record<string, string> = {};
   const retryable = isRetryableStatus(args.status);
   out['x-should-retry'] = retryable ? 'true' : 'false';
 
-  const upstream = normalizeHeaders(args.upstreamHeaders);
-
-  const upstreamRetryAfter = upstream.get('retry-after');
-  const upstreamRetryAfterMs = upstream.get('retry-after-ms');
+  const upstreamRetryAfter = args.upstreamHeaders?.['retry-after'];
+  const upstreamRetryAfterMs = args.upstreamHeaders?.['retry-after-ms'];
 
   if (upstreamRetryAfter) {
     out['retry-after'] = upstreamRetryAfter;
@@ -46,21 +40,4 @@ export function buildRetryHeaders(args: {
   }
 
   return out;
-}
-
-function normalizeHeaders(h: Headers | Record<string, string> | undefined): {
-  get: (name: string) => string | undefined;
-} {
-  if (!h) return { get: () => undefined };
-  if (h instanceof Headers) {
-    return { get: (name) => h.get(name) ?? undefined };
-  }
-
-  const lower: Record<string, string> = {};
-
-  for (const [k, v] of Object.entries(h)) {
-    lower[k.toLowerCase()] = v;
-  }
-
-  return { get: (name) => lower[name.toLowerCase()] };
 }

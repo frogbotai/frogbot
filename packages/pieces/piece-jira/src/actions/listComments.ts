@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { aboutIssue, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { listOutput, offsetPage, pageInput } from '../pagination.js';
@@ -12,11 +11,7 @@ export const listComments = defineAction({
   label: { en: 'List comments' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? aboutIssue(
-          calls[0].input.issueKey,
-          (key) => `listed comments on Jira issue ${key}`,
-          'listed comments on a Jira issue',
-        )
+      ? aboutIssue(calls[0].input.issueKey, 'listed comments on')
       : `listed Jira comments ${calls.length} times`,
   description: "List one page of a Jira issue's comments, with ADF and rendered HTML bodies.",
   input: z.object({
@@ -27,14 +22,14 @@ export const listComments = defineAction({
   output: listOutput(comment),
   idempotent: true,
   options: { issueKey: issueOptions },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return offsetPage(client, comment, {
       path: issuePath(input.issueKey, '/comment'),
       key: 'comments',
       query: { orderBy: input.orderBy, expand: 'renderedBody' },
       limit: input.limit,
       cursor: input.cursor,
-      signal: signal(req),
+      signal,
     });
   },
 });

@@ -919,10 +919,6 @@ describe.skipIf(!RUN_E2E)('create-frogbot-app CLI', () => {
       'Valid templates: blank, agency, asana, crm, gateway',
     ],
     [
-      ['renamed-template', '--yes', '--no-git', '--no-install', '--template', 'projects'],
-      'Unknown template "projects"',
-    ],
-    [
       ['invalid-database', '--yes', '--no-git', '--no-install', '--db', 'oracle'],
       'Valid values: sqlite, postgres, mongodb',
     ],

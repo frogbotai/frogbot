@@ -135,8 +135,8 @@ type ShutdownProvider = {
 };
 
 /**
- * Flush and shut down `provider` on SIGTERM/SIGINT, bounding `forceFlush` with
- * `timeoutMs` so a wedged exporter can't block process exit. Exported for tests.
+ * Flushes and shuts down `provider`. `forceFlush` gets at most `timeoutMs`, so a stuck exporter
+ * can't keep the process from exiting.
  */
 export async function gracefulShutdown(
   provider: ShutdownProvider,

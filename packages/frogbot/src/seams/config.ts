@@ -1,10 +1,21 @@
-import type { JobsConfig as PayloadJobsConfig } from 'payload';
+import type {
+  FlattenedBlock as PayloadFlattenedBlock,
+  JobsConfig as PayloadJobsConfig,
+  SanitizedCollectionConfig as PayloadSanitizedCollectionConfig,
+  traverseFields as payloadTraverseFields,
+  WorkflowConfig as PayloadWorkflowConfig,
+} from 'payload';
 import { flattenTopLevelFields as flattenPayloadFields } from 'payload/shared';
 
-import type { COLLECTION_MARKERS, CollectionConfig } from '../collections/config/types.js';
+import type {
+  COLLECTION_MARKERS,
+  CollectionConfig,
+  SanitizedCollectionConfig,
+} from '../collections/config/types.js';
 import type { FrogBotConfig } from '../config/types.js';
-import type { Field, TabAsField } from '../fields/config/types.js';
-import type { JobsCollectionConfig, JobsConfig } from '../jobs/types.js';
+import type { Field, FlattenedBlock, TabAsField } from '../fields/config/types.js';
+import type { TraverseFieldsProps } from '../fields/traverseFields.js';
+import type { JobsCollectionConfig, JobsConfig, WorkflowConfig } from '../jobs/types.js';
 import type { Plugin } from '../plugin.js';
 import type { PayloadCollectionConfig, PayloadConfig, PayloadField } from '../types/payload.js';
 import type { Check, Extends, Mutual } from './check.js';
@@ -13,6 +24,7 @@ type PayloadPlugin = NonNullable<PayloadConfig['plugins']>[number];
 
 type ReshapedConfigKeys =
   | 'admin'
+  | 'baseAccess'
   | 'blocks'
   | 'cli'
   | 'collections'
@@ -21,15 +33,21 @@ type ReshapedConfigKeys =
   | 'endpoints'
   | 'hooks'
   | 'jobs'
+  | 'llmInstructions'
   | 'localization'
   | 'onInit'
   | 'plugins'
+  | 'queryPresets'
   | 'storage';
 
 type ReshapedCollectionKeys =
-  'access' | 'admin' | 'auth' | 'endpoints' | 'fields' | 'hooks' | 'upload';
+  'access' | 'admin' | 'auth' | 'endpoints' | 'fields' | 'hooks' | 'select' | 'upload';
 
-type ReshapedJobsKeys = 'jobsCollectionOverrides' | 'tasks' | 'workflows';
+type ReshapedSanitizedCollectionKeys =
+  ReshapedCollectionKeys | 'flattenedFields' | 'joins' | 'polymorphicJoins';
+
+type ReshapedJobsKeys =
+  'access' | 'jobsCollectionOverrides' | 'processingOrder' | 'tasks' | 'workflows';
 
 type ReshapedFieldKeys =
   | 'access'
@@ -52,6 +70,13 @@ type Shared<TFrogBot, TPayload, TReshaped> = Mutual<
 export type _ConfigChecks = [
   Check<Shared<FrogBotConfig, PayloadConfig, ReshapedConfigKeys>>,
   Check<Shared<CollectionConfig, PayloadCollectionConfig, ReshapedCollectionKeys>>,
+  Check<
+    Shared<
+      SanitizedCollectionConfig,
+      PayloadSanitizedCollectionConfig,
+      ReshapedSanitizedCollectionKeys
+    >
+  >,
   Check<Shared<JobsConfig, NonNullable<PayloadConfig['jobs']>, ReshapedJobsKeys>>,
   Check<Mutual<Exclude<Field['type'], 'vector'>, PayloadField['type']>>,
   Check<
@@ -74,6 +99,11 @@ export function toPayloadJobs(jobs: JobsConfig): PayloadJobsConfig {
   return jobs as unknown as PayloadJobsConfig;
 }
 
+/** A FrogBot workflow as Payload's. `wrapJobs` wraps its request-taking functions. */
+export function toPayloadWorkflow(workflow: WorkflowConfig): PayloadWorkflowConfig {
+  return workflow as unknown as PayloadWorkflowConfig;
+}
+
 export function fromPayloadJobsCollection(
   collection: PayloadCollectionConfig,
 ): JobsCollectionConfig {
@@ -86,6 +116,25 @@ export function toPayloadJobsCollection(collection: JobsCollectionConfig): Paylo
 
 export function fromPayloadJobs(jobs: PayloadJobsConfig): JobsConfig {
   return jobs as unknown as JobsConfig;
+}
+
+/** Payload's sanitized collection config, typed as FrogBot's. The same object: nothing is copied. */
+export function fromPayloadCollectionConfig(
+  collection: PayloadSanitizedCollectionConfig,
+): SanitizedCollectionConfig {
+  return collection as unknown as SanitizedCollectionConfig;
+}
+
+/** Payload's sanitized blocks, typed as FrogBot's. The same objects: nothing is copied. */
+export function fromPayloadBlocks(blocks: readonly PayloadFlattenedBlock[]): FlattenedBlock[] {
+  return blocks as unknown as FlattenedBlock[];
+}
+
+/** FrogBot's walker arguments as Payload's: it reads only `config.blocks`, and calls back with the fields it was given. */
+export function toPayloadTraverseFieldsArgs(
+  props: TraverseFieldsProps,
+): Parameters<typeof payloadTraverseFields>[0] {
+  return props as unknown as Parameters<typeof payloadTraverseFields>[0];
 }
 
 export function fromPayloadConfig(config: PayloadConfig): FrogBotConfig {
@@ -120,7 +169,8 @@ export function fromPayloadField(field: PayloadField): Field {
 }
 
 /**
- * Payload's `flattenTopLevelFields` for FrogBot fields; named tabs come back as `type: 'tab'`.
+ * A collection's top-level fields as they are stored: rows, collapsibles, unnamed groups and
+ * unnamed tabs unwrapped. Named tabs come back as `type: 'tab'`.
  * `keepPresentationalFields` keeps `ui` fields, which store nothing but can be list columns.
  */
 export function flattenTopLevelFields(

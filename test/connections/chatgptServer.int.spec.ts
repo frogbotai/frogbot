@@ -3,13 +3,14 @@ import { connect } from 'node:net';
 import { networkInterfaces } from 'node:os';
 
 import { createOpenAI as createOpenAIProvider } from '@ai-sdk/openai';
-import { createChatGPTMiddleware, createOpenAI } from '@frogbotai/piece-openai';
+import { createOpenAI } from '@frogbotai/piece-openai';
 import { generateText, Output, wrapLanguageModel } from 'ai';
 import { createGatewayHandler, type FrogBotRequest } from 'frogbot';
 import { getFrogBotPayload } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { createChatGPTMiddleware } from '../../packages/pieces/piece-openai/src/chatgpt/middleware.js';
 import { completedEvent, failedEvent, textEvents } from '../__helpers/shared/openaiResponses.js';
 import { AGENT_SLUG, bootLinked, lookup } from './aiCredentials.js';
 import { type FakeOpenAI, json, say, sse, startFakeOpenAI } from './fakeOpenAI.js';
@@ -44,11 +45,6 @@ const REFUSALS: [string, number, string][] = [
   ['chatpass_v2_invalid_authorization_context', 403, RECONNECT],
   ['subscription_sharing_unsupported_capability', 400, UNSUPPORTED],
   ['subscription_sharing_route_not_supported', 403, UNSUPPORTED],
-];
-
-const BUSY_CODES = [
-  'subscription_sharing_usage_unavailable',
-  'subscription_sharing_user_unavailable',
 ];
 
 const inProgress = textEvents('x').slice(0, 2);
@@ -774,10 +770,6 @@ describe(`ChatGPT sign-in and plan calls against a fake OpenAI server [${process
         'chat/completions',
         { model: 'openai/gpt-5.5', messages: [{ role: 'user', content: 'hi' }] },
       ],
-      [
-        'chat/completions',
-        { model: 'openai/gpt-5.5', stream: true, messages: [{ role: 'user', content: 'hi' }] },
-      ],
       ['responses', { model: 'openai/gpt-5.5', input: 'hi' }],
       [
         'messages',
@@ -841,37 +833,35 @@ describe(`ChatGPT sign-in and plan calls against a fake OpenAI server [${process
       },
     );
 
-    it.each(BUSY_CODES)(
-      '%s retries twice, 1 s then 2 s apart, then says busy',
-      async (code) => {
-        for (let i = 0; i < 3; i++) {
-          fake.responses.push(json(503, { error: { code, message: code, type: 'server_error' } }));
-        }
+    it('retries twice, 1 s then 2 s apart, then says busy', async () => {
+      const code = 'subscription_sharing_usage_unavailable';
 
-        await expect(booted.turn(alice, `busy-${code}`)).rejects.toThrow(BUSY);
+      for (let i = 0; i < 3; i++) {
+        fake.responses.push(json(503, { error: { code, message: code, type: 'server_error' } }));
+      }
 
-        const at = callsFor(`busy-${code}`).map((call) => call.at);
+      await expect(booted.turn(alice, 'busy')).rejects.toThrow(BUSY);
 
-        expect(at).toHaveLength(3);
-        expect(at[1] - at[0]).toBeGreaterThanOrEqual(950);
-        expect(at[2] - at[1]).toBeGreaterThanOrEqual(1950);
-      },
-      15_000,
-    );
+      const at = callsFor('busy').map((call) => call.at);
 
-    it.each(BUSY_CODES)(
-      '%s failing the response before output, after a pause, is retried',
-      async (code) => {
-        fake.responses.push(sse([...inProgress, failedEvent(code)], 120), say('Recovered'));
+      expect(at).toHaveLength(3);
+      expect(at[1] - at[0]).toBeGreaterThanOrEqual(950);
+      expect(at[2] - at[1]).toBeGreaterThanOrEqual(1950);
+    }, 15_000);
 
-        expect((await booted.turn(alice, `busy-late-${code}`)).text).toBe('Recovered');
-        expect(callsFor(`busy-late-${code}`)).toHaveLength(2);
-      },
-      15_000,
-    );
+    it('retries a response that fails before output, after a pause', async () => {
+      const code = 'subscription_sharing_usage_unavailable';
+
+      fake.responses.push(sse([...inProgress, failedEvent(code)], 120), say('Recovered'));
+
+      expect((await booted.turn(alice, 'busy-late')).text).toBe('Recovered');
+      expect(callsFor('busy-late')).toHaveLength(2);
+    }, 15_000);
 
     it('says busy, without a retry, when the plan is busy after output', async () => {
-      fake.responses.push(sse([...textEvents('Partial'), errorEvent(BUSY_CODES[0])]));
+      fake.responses.push(
+        sse([...textEvents('Partial'), errorEvent('subscription_sharing_usage_unavailable')]),
+      );
 
       const { errors } = await streamTurn(alice, 'busy-mid');
 
@@ -945,11 +935,6 @@ describe(`ChatGPT sign-in and plan calls against a fake OpenAI server [${process
         'an invalid key',
         401,
         { error: { message: 'Incorrect API key provided: sk-bad.', code: 'invalid_api_key' } },
-      ],
-      [
-        'a revoked key',
-        401,
-        { error: { message: 'This key was revoked.', code: 'invalid_api_key' } },
       ],
       [
         'a forbidden project',

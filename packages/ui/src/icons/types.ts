@@ -1,9 +1,23 @@
 import type { ForwardRefExoticComponent, RefAttributes, SVGProps } from 'react';
 
 type SVGElementType =
-  'circle' | 'ellipse' | 'g' | 'line' | 'path' | 'polygon' | 'polyline' | 'rect';
+  | 'circle'
+  | 'defs'
+  | 'ellipse'
+  | 'g'
+  | 'line'
+  | 'path'
+  | 'polygon'
+  | 'polyline'
+  | 'radialGradient'
+  | 'rect'
+  | 'stop';
 
-export type IconNode = [elementName: SVGElementType, attrs: Record<string, string>][];
+export type IconNode = [
+  elementName: SVGElementType,
+  attrs: Record<string, string>,
+  children?: IconNode,
+][];
 
 export type SVGAttributes = Partial<SVGProps<SVGSVGElement>>;
 

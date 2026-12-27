@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-import { formatIssuePath } from '../chat/validateMessages.js';
+import { formatIssuePath } from '../utilities/formatIssuePath.js';
 
 type Issue = z.ZodError['issues'][number];
 

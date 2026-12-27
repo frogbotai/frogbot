@@ -1,5 +1,7 @@
 export type { ChatAsset, SaveChatAssetProps } from '../chat/saveAsset.js';
 export { saveChatAsset } from '../chat/saveAsset.js';
+export type { UpdateToolOutputProps } from '../chat/updateToolOutput.js';
+export { updateToolOutput } from '../chat/updateToolOutput.js';
 export { mcpServer } from '../mcp/server.js';
 export type {
   MCPServer,
@@ -20,6 +22,8 @@ export { question, QuestionInput, QuestionOutput } from '../tools/question.js';
 export type {
   DescribedCollection,
   DescribedField,
+  OpenRecordOptions,
+  OpenRecordOutput,
   RecordAggregate,
   RecordDoc,
   RecordPermission,

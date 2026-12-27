@@ -31,14 +31,12 @@ export function createNotionClient({ auth }: { auth: unknown }) {
     query,
     body,
     signal,
-    redirect,
   }: {
     method?: string;
     path: string;
     query?: Record<string, QueryValue>;
     body?: unknown;
     signal?: AbortSignal;
-    redirect?: RequestRedirect;
   }) {
     if (!path.startsWith('/') || path.split('/').includes('..')) {
       throw new Error('Notion request path must be API-relative without parent segments.');
@@ -59,22 +57,14 @@ export function createNotionClient({ auth }: { auth: unknown }) {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      redirect,
       signal,
     });
-
-    if (redirect === 'manual' && response.status >= 300 && response.status < 400) {
-      throw new Error(
-        `Notion API redirected (${response.status}) to ${response.headers.get('location')}.`,
-      );
-    }
 
     const value: unknown = await response.json();
 
     if (!response.ok) {
       const detail = z
-        .object({ message: z.string().optional(), code: z.string().optional() })
-        .passthrough()
+        .looseObject({ message: z.string().optional(), code: z.string().optional() })
         .safeParse(value);
 
       throw new NotionApiError(

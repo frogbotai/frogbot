@@ -11,7 +11,9 @@ import { formatDuration } from './core/gesture.js';
 import {
   type CalendarCellEvent,
   type CalendarEvent,
+  dayKey,
   segmentMinutes,
+  wallMinutes,
   wallTimeToInstant,
 } from './core/index.js';
 import { chipMetrics } from './core/layout/chipMetrics.js';
@@ -29,7 +31,6 @@ import {
 const MINUTES_PER_DAY = 1_440;
 const NARROW_CHIP_PX = 90;
 const SELECTED_LAYER = 40;
-const LINE: CalendarEventLayout = { variant: 'line' };
 const DURATION_LINE_PX = 36;
 const DRAFT_ID = '__draft';
 
@@ -80,7 +81,7 @@ export function DayColumn<T extends CalendarEvent>({
   workHours,
 }: {
   activeId: string | null;
-  /** Scrolls the grid while a create or resize rests near its top or bottom edge (115). */
+  /** Scrolls the grid while a create or resize rests near its top or bottom edge. */
   autoScroll?: ColumnAutoScroll;
   canCreate: boolean;
   canEdit: (event: T) => boolean;
@@ -89,7 +90,7 @@ export function DayColumn<T extends CalendarEvent>({
   /** Creates a record over a range, already snapped. */
   create: (range: CalendarDraft) => void;
   date: Date;
-  /** Minutes a click creates (113). */
+  /** Minutes a click creates. */
   defaultDuration: number;
   hourHeight: number;
   /** Whether the event is over: its chip is dimmed. */
@@ -99,7 +100,7 @@ export function DayColumn<T extends CalendarEvent>({
   now: number | null;
   /** The display zone, which says which day is today even when the grid floats on UTC days. */
   nowTimeZone: string;
-  /** Whether a panel or popover is open: a click on empty grid then only closes it (§7 test 6). */
+  /** Whether a panel or popover is open: a click on empty grid then only closes it. */
   overlayOpen: boolean;
   /** The range being created while its panel is open, drawn as a dashed chip. */
   pending: CalendarDraft | null;
@@ -124,9 +125,8 @@ export function DayColumn<T extends CalendarEvent>({
   const dayStart = startOfDay(new TZDate(date.getTime(), timeZone));
   const dayEnd = addDays(dayStart, 1);
   const key = format(dayStart, 'yyyy-MM-dd');
-  const zonedNow = now === null ? null : new TZDate(now, nowTimeZone);
-  const isToday = zonedNow !== null && format(zonedNow, 'yyyy-MM-dd') === key;
-  const nowMinute = zonedNow === null ? null : zonedNow.getHours() * 60 + zonedNow.getMinutes();
+  const isToday = now !== null && dayKey(now, nowTimeZone) === key;
+  const nowMinute = now === null ? null : wallMinutes(now, nowTimeZone);
   const minutesOf = (start: number, end: number) => segmentMinutes(start, end, key, timeZone);
 
   const box = (start: number, end: number) => {
@@ -352,7 +352,7 @@ export function DayColumn<T extends CalendarEvent>({
           heading={format(dayStart, 'EEE d')}
           key={run.ids.join(',')}
           label={`${run.ids.length} more`}
-          layout={LINE}
+          layout={{ variant: 'line' }}
           renderEvent={renderEvent}
           style={{
             ...across(run),

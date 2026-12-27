@@ -21,7 +21,7 @@ Plugins run by `order`, lowest first, then in list order. `rolesPlugin` has `ord
 
 ## Roles
 
-`rolesPlugin` adds a `roles` multi-select field to the `users` auth collection when roles are listed. Assignments store literal slugs. There is no role-definition collection, reserved role, implicit superuser, or automatic first-user promotion.
+`rolesPlugin` adds a `roles` multi-select field to the `users` auth collection when roles are listed. Assignments store literal slugs. There is no role-definition collection, reserved role, or implicit superuser. To make the first user an admin, so the person who sets up the app can manage it, list `firstUserIsAdmin` in the users collection's `hooks.beforeChange`.
 
 ```ts
 import { allow, rolesPlugin } from '@frogbotai/plugin-roles';
@@ -40,7 +40,7 @@ const access: NonNullable<CollectionConfig['access']> = {
 
 `allow` composes role strings, ownership clauses, and access functions. Every role must be named where it applies. Ownership clauses stamp the relationship on create and return a row filter for read, update, and delete. Boolean clauses also work for field, agent and tool access.
 
-Helpers exported by the package are `allow`, `getRoles`, `hasRole`, `isLoggedIn`, `ownRows`, `rolesOf`, and `viaApiKey`. `resolveRoles` may provide a custom role source, sync or async, such as a `memberships` collection read with `overrideAccess: true`. Check roles with `allow()` or `await getRoles(req)`, which work with every resolver; `hasRole` and `rolesOf` throw once the resolver is async. `rolesFieldAccess` replaces access on the injected field. An empty role list makes the plugin inert.
+Helpers exported by the package are `allow`, `firstUserIsAdmin`, `getRoles`, `hasRole`, `isLoggedIn`, `ownRows`, `rolesOf`, and `viaApiKey`. `resolveRoles` may provide a custom role source, sync or async, such as a `memberships` collection read with `overrideAccess: true`. Check roles with `allow()` or `await getRoles(req)`, which work with every resolver; `hasRole` and `rolesOf` throw once the resolver is async. `rolesFieldAccess` replaces access on the injected field. An empty role list makes the plugin inert.
 
 ## API keys plugin
 
@@ -49,10 +49,10 @@ Helpers exported by the package are `allow`, `getRoles`, `hasRole`, `isLoggedIn`
 ```ts
 apiKeysPlugin({
   authCollection: 'accounts',
-  collectionSlug: 'credentials',
   tokenPrefix: 'acme',
   headerNames: ['x-service-key'],
-  collection: {
+  overrides: {
+    slug: 'credentials',
     admin: { group: 'Security' },
   },
 });
@@ -61,11 +61,11 @@ apiKeysPlugin({
 | Option           | Default         |
 | ---------------- | --------------- |
 | `authCollection` | `users`         |
-| `collectionSlug` | `api-keys`      |
+| `overrides.slug` | `api-keys`      |
 | `tokenPrefix`    | `fb`            |
 | `headerNames`    | `['x-api-key']` |
 
-`collection` supplies collection overrides. `canRevokeAnyKey(req)` may authorize revoking another owner's key; rotating always stays with the owner. It widens only a signed-in session's reach. A request made with a key still reaches only that key and the keys it minted.
+`overrides` changes the keys collection: `access` and `admin` merge over the defaults, and `fields: ({ defaultFields }) => [...]` returns the fields to use. `canRevokeAnyKey(req)` may authorize revoking another owner's key; rotating always stays with the owner. It widens only a signed-in session's reach. A request made with a key still reaches only that key and the keys it minted.
 
 Authenticate with `Authorization: Bearer <token>` or an accepted API-key header. A successful request authenticates as the owning user. Plaintext is returned only when a key is minted or rotated; storage contains a SHA-256 hash and display prefix. Unknown, malformed, or revoked keys do not authenticate.
 

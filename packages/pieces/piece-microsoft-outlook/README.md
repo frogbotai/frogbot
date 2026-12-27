@@ -29,11 +29,11 @@ export const salesMailbox = createMicrosoftOutlook({
 });
 ```
 
-Linked accounts call `/me`; app-only access calls `/users/<mailbox>`. App-only tokens are reused until 5 minutes before they expire.
+Linked accounts call `/me`; app-only access calls `/users/<mailbox>`. App-only tokens are reused until 7 minutes before they expire, which outlasts the longest retry.
 
 `defineMicrosoftOutlook({ cloud, tenantId })` picks the Microsoft cloud (`commercial` or `usGovernment`) and the sign-in tenant; `createMicrosoftOutlook` uses commercial and `common`. Every request stays on that cloud's Graph origin.
 
-Graph errors keep Graph's code, message and status. A 429 or 503 waits for `Retry-After` and retries up to 3 times.
+Graph errors keep Graph's code, message and status. A 429, or a 503 with `Retry-After`, waits and retries up to 3 times.
 
 ## OAuth scopes
 

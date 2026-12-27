@@ -1,14 +1,4 @@
-export class ClientAbortError extends Error {
-  override readonly name = 'ClientAbortError';
-  readonly status = 499 as const;
-
-  constructor(message = 'Client closed request') {
-    super(message);
-  }
-}
-
 export function isClientAbort(err: unknown, requestSignal?: AbortSignal): boolean {
-  if (err instanceof ClientAbortError) return true;
   if ((err instanceof Error || err instanceof DOMException) && err.name === 'AbortError') {
     return requestSignal?.aborted === true;
   }

@@ -245,6 +245,19 @@ export function useAttachments({
     insert(drafts);
   };
 
+  const addReference = (reference: FileReference, preview?: string) => {
+    const draft: AttachmentDraft = {
+      name: reference.filename,
+      kind: reference.mediaType.startsWith('image/') ? 'image' : 'binary',
+      state: 'ready',
+      attachment: reference,
+      ...(preview ? { preview } : {}),
+    };
+
+    insert([draft]);
+    setStatus(attachedMessage(draft));
+  };
+
   const addPaste = (text: string) => {
     const filename = `pasted-${Date.now()}.txt`;
     const source = new File([text], filename, { type: 'text/plain' });
@@ -271,7 +284,9 @@ export function useAttachments({
     for (const key of keys) removed.current.add(key);
 
     for (const item of all) {
-      if (gone.has(item.key) && item.preview) URL.revokeObjectURL(item.preview);
+      if (gone.has(item.key) && item.preview?.startsWith('blob:')) {
+        URL.revokeObjectURL(item.preview);
+      }
     }
 
     setItems((current) => current.filter((item) => !gone.has(item.key)));
@@ -300,6 +315,7 @@ export function useAttachments({
   return {
     add,
     addPaste,
+    addReference,
     clear: discard,
     hold: (keys: number[]) => setHeld(keys, true),
     items,

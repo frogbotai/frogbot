@@ -66,6 +66,49 @@ function view(bytes: Uint8Array) {
   return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 
+function declareSmall(bytes: Uint8Array): Uint8Array {
+  const { start } = endRecord(bytes);
+
+  view(bytes).setUint32(22, 1000, true);
+  view(bytes).setUint32(start + 24, 1000, true);
+
+  return bytes;
+}
+
+function fillTo99MB(bytes: Uint8Array): Uint8Array {
+  const block = 512 * 1024;
+  const filler = zipSync({ '000': [new Uint8Array(block), { level: 0 }] });
+  const { end: fillerEnd, start: fillerStart } = endRecord(filler);
+  const { end, size, start } = endRecord(bytes);
+
+  const records = Array.from({ length: (99 * MB) / block }, (_, index) => {
+    const record = filler.slice(fillerStart, fillerEnd);
+
+    record.set(strToU8(String(index).padStart(3, '0')), 46);
+    view(record).setUint32(42, start, true);
+
+    return record;
+  });
+
+  const out = Buffer.concat([
+    bytes.subarray(0, start),
+    filler.subarray(0, fillerStart),
+    ...records,
+    bytes.subarray(start),
+  ]);
+
+  const added = records.length * (fillerEnd - fillerStart);
+  const at = end + fillerStart + added;
+  const count = view(bytes).getUint16(end + 10, true) + records.length;
+
+  view(out).setUint16(at + 8, count, true);
+  view(out).setUint16(at + 10, count, true);
+  view(out).setUint32(at + 12, size + added, true);
+  view(out).setUint32(at + 16, start + fillerStart, true);
+
+  return out;
+}
+
 function renameAll(bytes: Uint8Array, from: string, to: string): Uint8Array {
   const source = strToU8(from);
   const target = strToU8(to);
@@ -170,21 +213,18 @@ describe('readZip', () => {
     expect(await jszip.file('word/document.xml')?.async('string')).toBe('<w/>');
   });
 
-  it('refuses a 101 MB entry whose local header declares 0 bytes', () => {
-    const bomb = zeroLocalSizes(zipSync({ 'word/document.xml': new Uint8Array(101 * MB) }));
+  it.each([
+    ['declares 0 bytes in its local header', zeroLocalSizes],
+    ['declares 1,000 bytes in both headers', declareSmall],
+    ['sits inside a stored entry, listed only in the central directory', hideInsideStoredEntry],
+  ])('refuses an archive past 100 MB when the entry that crosses it %s', (_, disguise) => {
+    const archive = (size: number) =>
+      fillTo99MB(disguise(zipSync({ 'word/document.xml': new Uint8Array(size) })));
 
-    expect(bomb.length).toBeLessThan(1_000_000);
-    expect(unzipSync(bomb)['word/document.xml'].length).toBe(101 * MB);
-    expect(() => readZip(bomb, () => false)).toThrow('too-large');
-  }, 60_000);
-
-  it('refuses a 101 MB entry hidden inside a stored entry, listed only in the central directory', () => {
-    const bomb = hideInsideStoredEntry(zipSync({ 'word/document.xml': new Uint8Array(101 * MB) }));
-
-    expect(bomb.length).toBeLessThan(1_000_000);
-    expect(Object.keys(unzipSync(bomb))).toContain('word/document.xml');
-    expect(() => readZip(bomb, () => false)).toThrow('too-large');
-  }, 60_000);
+    expect(archive(MB + 1).length).toBeLessThan(1_000_000);
+    expect(() => readZip(archive(MB - 4096), () => false)).not.toThrow();
+    expect(() => readZip(archive(MB + 1), () => false)).toThrow('too-large');
+  });
 
   it('gives the viewers the same entries a central-directory reader sees', () => {
     const sheet = '<worksheet><c r="XFD1048576"/></worksheet>....';

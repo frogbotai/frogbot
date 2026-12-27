@@ -5,8 +5,6 @@ import { Readable, Writable } from 'node:stream';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { buildTriggerEndpoints } from '../../../packages/frogbot/src/triggers/endpoints.js';
 import { AGENT_TRIGGER_TASK_SLUG } from '../../../packages/frogbot/src/triggers/task.js';
 import { createMicrosoftTeams } from '../../../packages/pieces/piece-microsoft-teams/src/index.js';

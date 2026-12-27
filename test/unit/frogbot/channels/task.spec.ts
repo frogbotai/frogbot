@@ -1,3 +1,4 @@
+import type { JobsConfig } from 'payload';
 import { assert, describe, expect, it } from 'vitest';
 
 import {
@@ -9,7 +10,7 @@ import { registerFrogBotInstance } from '../../../../packages/frogbot/src/instan
 
 describe('channel jobs', () => {
   it('fails instead of completing work without its runtime or host', async () => {
-    const task = resolveChannelTask().tasks![0];
+    const task = resolveChannelTask<JobsConfig>({}).tasks![0];
     const payload = {};
 
     assert(typeof task.handler === 'function', 'Missing task handler');
@@ -26,7 +27,7 @@ describe('channel jobs', () => {
   });
 
   it('retries question updates with backoff and never retries channel messages', () => {
-    const tasks = resolveChannelTask().tasks!;
+    const tasks = resolveChannelTask<JobsConfig>({}).tasks!;
 
     expect(tasks.map(({ slug, retries }) => ({ slug, retries }))).toEqual([
       { slug: CHANNEL_TASK_SLUG, retries: undefined },

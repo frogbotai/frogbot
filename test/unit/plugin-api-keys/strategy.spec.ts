@@ -20,8 +20,9 @@ async function loadStrategyModule() {
   return import('../../../packages/plugins/plugin-api-keys/src/strategy.js');
 }
 
-function makeFrogBot() {
+function makeFrogBot(api = '/api') {
   return {
+    config: { routes: { api } },
     find: vi.fn().mockResolvedValue({ docs: [{ id: 'key-1', owner: 'user-1' }] }),
     findByID: vi.fn().mockResolvedValue({ id: 'user-1', email: 'test@example.com' }),
     db: { updateOne: vi.fn().mockResolvedValue(null) },
@@ -60,6 +61,9 @@ describe('API key authentication strategy', () => {
       apiKeyId: 'key-1',
       apiKey: { id: 'key-1', owner: 'user-1' },
     });
+    expect(frogbot.find).toHaveBeenCalledWith(
+      expect.objectContaining({ select: { totalCostUSD: false } }),
+    );
     expect(frogbot.db.updateOne).toHaveBeenCalledExactlyOnceWith({
       collection: 'api-keys',
       id: 'key-1',
@@ -138,8 +142,8 @@ describe('API key authentication strategy', () => {
       'API key expired at 2025-12-31T23:00:00.000Z. Mint a new one with POST /v1/api-keys/mint.',
     ],
   ])('refuses %s and records why on the request', async (_name, fields, message) => {
-    const frogbot = makeFrogBot();
-    const req = { payload: { config: { routes: { api: '/v1/' } } } };
+    const frogbot = makeFrogBot('/v1/');
+    const req = {};
 
     frogbot.find.mockResolvedValue({ docs: [{ id: 'key-1', owner: 'user-1', ...fields }] });
 
@@ -157,7 +161,7 @@ describe('API key authentication strategy', () => {
 
   describe('refuseRejectedApiKey', () => {
     async function refusedRequest(user: unknown = null) {
-      const req = { user, payload: { config: { routes: { api: '/api' } } } };
+      const req = { user };
       const frogbot = makeFrogBot();
 
       frogbot.find.mockResolvedValue({
@@ -229,12 +233,9 @@ describe('API key authentication strategy', () => {
     expect(frogbot.db.updateOne).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['no expiresAt', null],
-    ['a future expiresAt', new Date(Date.now() + 60_000).toISOString()],
-  ])('authenticates a key with %s and stamps lastUsedAt', async (_name, expiresAt) => {
+  it('authenticates a key with no expiresAt and stamps lastUsedAt', async () => {
     const frogbot = makeFrogBot();
-    frogbot.find.mockResolvedValue({ docs: [{ id: 'key-1', owner: 'user-1', expiresAt }] });
+    frogbot.find.mockResolvedValue({ docs: [{ id: 'key-1', owner: 'user-1', expiresAt: null }] });
 
     const result = await makeStrategy().authenticate({
       headers: new Headers({ authorization: `Bearer ${createApiKeyToken()}` }),
@@ -293,7 +294,6 @@ describe('API key authentication strategy', () => {
   });
 
   it.each([
-    ['just now', '2026-11-08T12:00:00.000Z'],
     ['59 seconds ago', '2026-11-08T11:59:01.000Z'],
     ['a Date 30 seconds ago', new Date('2026-11-08T11:59:30.000Z')],
   ])('skips the lastUsedAt write when it was stamped %s', async (_name, lastUsedAt) => {

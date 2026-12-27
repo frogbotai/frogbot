@@ -19,6 +19,17 @@ export function messageSummaries(messages: readonly Pick<MessageDocument, 'summa
   >;
 }
 
+/** A message's text parts, a blank line between them. */
+export function messageText(message: UIMessage) {
+  return message.parts
+    .filter(
+      (part): part is Extract<(typeof message.parts)[number], { type: 'text' }> =>
+        part.type === 'text',
+    )
+    .map((part) => part.text)
+    .join('\n\n');
+}
+
 function withCreatedAt(message: MessageDocument): unknown {
   if (!message.createdAt) return message.metadata;
 
@@ -35,18 +46,5 @@ export function messageDocumentToUIMessage(message: MessageDocument): UIMessage 
     role: message.role,
     parts: message.parts,
     ...(metadata == null ? {} : { metadata }),
-  };
-}
-
-export function uiMessageToDocument(
-  message: UIMessage,
-  chat: string | number,
-): MessageDocument & { chat: string | number } {
-  return {
-    id: String(message.id),
-    chat,
-    role: message.role,
-    parts: message.parts,
-    ...(message.metadata == null ? {} : { metadata: message.metadata }),
   };
 }

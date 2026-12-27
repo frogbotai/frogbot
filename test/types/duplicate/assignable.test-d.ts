@@ -5,7 +5,6 @@ import type {
   Connections,
   Field,
   FrogBot,
-  FrogBotInstance,
   FrogBotRequest,
   FrogBotSanitizedConfig,
   Jobs,
@@ -16,9 +15,6 @@ import { expectTypeOf } from 'vitest';
 
 expectTypeOf<Copy.FrogBot>().toExtend<FrogBot>();
 expectTypeOf<FrogBot>().toExtend<Copy.FrogBot>();
-
-expectTypeOf<Copy.FrogBotInstance>().toExtend<FrogBotInstance>();
-expectTypeOf<FrogBotInstance>().toExtend<Copy.FrogBotInstance>();
 
 expectTypeOf<Copy.FrogBotRequest>().toExtend<FrogBotRequest>();
 expectTypeOf<FrogBotRequest>().toExtend<Copy.FrogBotRequest>();

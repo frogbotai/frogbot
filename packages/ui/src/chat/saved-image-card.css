@@ -1,0 +1,8 @@
+@layer frogbot {
+  .fb-saved-image-card__files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: flex-start;
+  }
+}

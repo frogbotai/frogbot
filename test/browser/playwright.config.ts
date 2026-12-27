@@ -9,6 +9,10 @@ import { freeStalePorts } from './__helpers/freeStalePorts';
 import type { QuestionOptions } from './__helpers/questionTest';
 import { signedOut as signedOutState, type SignInOptions } from './__helpers/signIn';
 import { stopServersOnSignal } from './__helpers/stopServersOnSignal';
+import {
+  imagePort as aiMediaImagePort,
+  videoPort as aiMediaVideoPort,
+} from './fixtures/ai-media/shared';
 import { researchPort as deepResearchModelPort } from './fixtures/deep-research/shared';
 import { dojoBuildEnv, dojoEnv } from './fixtures/dojo/shared';
 import { firstUserFields, signInOnly } from './fixtures/sign-in/shared';
@@ -81,6 +85,11 @@ const fixtures = {
     dir: path.join(repoRoot, 'test', 'e2e', 'fixtures', 'rich-text'),
     cli: 'frogbot',
     env: { FROGBOT_SECRET: 'browser-test-secret' },
+  },
+  'ai-media': {
+    dir: path.join(dirname, 'fixtures', 'ai-media'),
+    cli: 'next',
+    env: { FROGBOT_SECRET: 'browser-ai-media-secret' },
   },
   'deep-research': {
     dir: path.join(dirname, 'fixtures', 'deep-research'),
@@ -225,6 +234,12 @@ const servers: Record<string, Server> = {
     env: { BROWSER_PROVIDER_URL: `http://localhost:${chatProviderPort}/v1` },
   },
   'live-preview': { fixture: 'live-preview', port: testPort(3114), database: 'frogbot.browser.db' },
+  'ai-media': {
+    fixture: 'ai-media',
+    port: testPort(3158),
+    database: 'frogbot.db',
+    modelPort: testPort(3159),
+  },
   'deep-research': {
     fixture: 'deep-research',
     port: testPort(3152),
@@ -330,6 +345,8 @@ if (!dev && process.env.TEST_WORKER_INDEX === undefined) {
     [
       chatProviderPort,
       deepResearchModelPort,
+      aiMediaImagePort,
+      aiMediaVideoPort,
       ...Object.values(servers).flatMap(({ port, modelPort }) =>
         modelPort ? [port, modelPort] : [port],
       ),
@@ -468,6 +485,14 @@ const testProjects = [
   }),
   project({ name: 'rich-text', testMatch: 'richText.browser.spec.ts' }),
   project({
+    name: 'ai-media',
+    testMatch: [
+      'aiMedia.browser.spec.ts',
+      'aiMediaGallery.browser.spec.ts',
+      'aiMediaVideo.browser.spec.ts',
+    ],
+  }),
+  project({
     name: 'deep-research',
     testMatch: ['deepResearch.browser.spec.ts', 'documentToolbar.browser.spec.ts'],
   }),
@@ -493,6 +518,7 @@ const testProjects = [
     testMatch: [
       'adminErrors.browser.spec.ts',
       'attachments.browser.spec.ts',
+      'avatarInitials.browser.spec.ts',
       'boxSizing.browser.spec.ts',
       'composerInsert.browser.spec.ts',
       'composerSize.browser.spec.ts',
@@ -513,7 +539,6 @@ const testProjects = [
       'slideMotion.browser.spec.ts',
       'toolLineTitle.browser.spec.ts',
       'uiParity.browser.spec.ts',
-      'uploadDropzone.browser.spec.ts',
     ],
   }),
   project({
@@ -590,8 +615,10 @@ const testProjects = [
       'cellMenus.browser.spec.ts',
       'comments.browser.spec.ts',
       'crm.browser.spec.ts',
+      'mentions.browser.spec.ts',
       'gallery.browser.spec.ts',
       'listGrid.browser.spec.ts',
+      'listGridFit.browser.spec.ts',
       'listBulkDelete.browser.spec.ts',
       'listGrouping.browser.spec.ts',
       'listInlineAdd.browser.spec.ts',
@@ -679,7 +706,9 @@ const webServer = (name: string) => {
   const { fixture: fixtureName, port, database, readyPath = '', env, seed } = servers[name];
   const fixture: Fixture = fixtures[fixtureName];
   const reset = dev ? [database] : [database, schemaDatabase(fixture)];
-  const serve = dev ? [nextBin(fixture), 'dev', '--webpack'] : [nextBin(fixture), 'start'];
+  const serve = dev
+    ? [nextBin(fixture), 'dev', '--webpack']
+    : [nextBin(fixture), 'start', '--keepAliveTimeout', '600000'];
 
   return {
     name,
@@ -755,7 +784,7 @@ export default defineConfig<{ signInOptions: SignInOptions; authFile: string }, 
   workers: dev ? 1 : 4,
   maxFailures: process.env.CI ? undefined : 3,
   retries: process.env.CI ? 2 : 0,
-  reporter: [['list', { printSteps: true }]],
+  reporter: [['list', { printSteps: true }], ['./shardByDuration.ts']],
   timeout: 30_000,
   expect: { timeout: 5_000 },
   use: {

@@ -1,7 +1,6 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { requestSignal } from '../client.js';
 import { defineAction } from '../define.js';
 import { metadata } from '../schemas.js';
 
@@ -37,32 +36,22 @@ export const listFolder = defineAction({
   input: listInput,
   output: listOutput,
   idempotent: true,
-  async run({ client, input, req }) {
-    const first = await client.rpc(
-      'files/list_folder',
-      { path: input.path, recursive: input.recursive, limit: input.limit },
-      listPage,
-      requestSignal(req),
-    );
+  async run({ client, input: { path, recursive, limit }, signal }) {
+    let page = await client.rpc('files/list_folder', { path, recursive, limit }, listPage, signal);
+    const entries = [...page.entries];
 
-    const entries = [...first.entries];
-    let cursor = first.cursor;
-    let hasMore = first.has_more;
-
-    while (hasMore) {
-      const page = await client.rpc(
+    while (page.has_more) {
+      page = await client.rpc(
         'files/list_folder/continue',
-        { cursor },
+        { cursor: page.cursor },
         listPage,
-        requestSignal(req),
+        signal,
       );
 
       entries.push(...page.entries);
-      cursor = page.cursor;
-      hasMore = page.has_more;
     }
 
-    return { entries, cursor };
+    return { entries, cursor: page.cursor };
   },
 });
 
@@ -106,7 +95,7 @@ export const searchFiles = defineAction({
   input: searchInput,
   output: searchOutput,
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return client.rpc(
       'files/search_v2',
       {
@@ -123,7 +112,7 @@ export const searchFiles = defineAction({
         },
       },
       searchOutput,
-      requestSignal(req),
+      signal,
     );
   },
 });

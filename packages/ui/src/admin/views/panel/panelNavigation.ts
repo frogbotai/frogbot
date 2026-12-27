@@ -1,10 +1,11 @@
 import type { ClientCollectionConfig, SanitizedPermissions } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
-import { shallowRouteState } from '../../utilities/shallowRoute.js';
+import { shallowPopEvent, shallowRouteState } from '../../utilities/shallowRoute.js';
 import { getPanelSettings, type PanelSettings } from './config.js';
 import type {
   RecordPanelContextValue,
+  RecordPanelGuardOptions,
   RecordPanelNav,
   RecordPanelOpenOptions,
   RecordPanelParent,
@@ -65,21 +66,28 @@ export function onSheetEntry(): boolean {
  * Closing a sheet that pushed its entry goes back over it instead, leaving no entry behind, even
  * a Create sheet, whose URL has no `?record=` to clear;
  * `keep` clears `?record=` but keeps that entry, for a sheet that stays open on a new record.
+ * Returns a promise of the move when it goes back, since the browser changes the URL later.
  */
 export function replaceRecordParam(
   param: string | undefined,
   { keep = false, push = false }: { keep?: boolean; push?: boolean } = {},
-) {
+): Promise<void> | undefined {
   const pushed = onSheetEntry();
 
   if (param === undefined && pushed && !keep && !push) {
+    const moved = new Promise<void>((resolve) => {
+      for (const event of ['popstate', shallowPopEvent]) {
+        window.addEventListener(event, () => resolve(), { once: true });
+      }
+    });
+
     window.history.back();
 
-    return;
+    return moved;
   }
 
   const url = new URL(window.location.href);
-  if ((url.searchParams.get('record') ?? undefined) === param && !push) return;
+  if ((url.searchParams.get('record') ?? undefined) === param && !push) return undefined;
 
   if (param === undefined) url.searchParams.delete('record');
   else url.searchParams.set('record', param);
@@ -93,6 +101,8 @@ export function replaceRecordParam(
 
   if (push) window.history.pushState(state, '', href);
   else window.history.replaceState(state, '', href);
+
+  return undefined;
 }
 
 export function isNewTabClick(event?: RecordPanelOpenOptions) {
@@ -130,8 +140,8 @@ export function scopeToCollection(
   panel: RecordPanelContextValue,
   collection: string,
   scoped: {
-    guard: (action: () => void, record: number | string | undefined, collection: string) => void;
-    reload: (id: number | string, collection: string, updatedAt?: string) => void;
+    guard: (action: () => void, collection: string, options?: RecordPanelGuardOptions) => void;
+    reload: (id: number | string, collection: string) => void;
     settings: PanelSettings;
   },
 ): RecordPanelContextValue {
@@ -142,12 +152,12 @@ export function scopeToCollection(
     collectionSlug: collection,
     create: (initialData, options) => panel.create(initialData, { collection, ...options }),
     enabled: true,
-    guard: (action, record) => scoped.guard(action, record, collection),
+    guard: (action, options) => scoped.guard(action, collection, options),
     notify: () => undefined,
     open: (id, options) => panel.open(id, { collection, ...options }),
     openId: state.mode === 'edit' ? state.id : undefined,
     recordParam: (id) => formatRecordParam(panel.collectionSlug, collection, String(id)),
-    reload: (id, updatedAt) => scoped.reload(id, collection, updatedAt),
+    reload: (id) => scoped.reload(id, collection),
     settings: scoped.settings,
   };
 }
@@ -194,31 +204,6 @@ export async function liveParent(
 
   return 'none';
 }
-
-const noop = () => undefined;
-
-/** The record panel outside a collection view, which does nothing. */
-export const CLOSED: RecordPanelContextValue = {
-  back: noop,
-  close: noop,
-  collectionSlug: '',
-  create: noop,
-  embedded: false,
-  enabled: false,
-  expand: noop,
-  guard: (action) => action(),
-  lastNav: 'switch',
-  notify: noop,
-  open: noop,
-  recordParam: String,
-  reload: noop,
-  reset: noop,
-  setForm: noop,
-  settings: false,
-  state: { mode: 'closed' },
-  subscribe: () => noop,
-  switchTo: noop,
-};
 
 const DOUBLE_CLICK_MS = 300;
 

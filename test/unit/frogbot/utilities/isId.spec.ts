@@ -7,7 +7,10 @@ describe('isId', () => {
     expect(isId(value)).toBe(true);
   });
 
-  it.each(['', 1.5, NaN, Infinity, null, undefined, true, {}, []])('rejects %j', (value) => {
-    expect(isId(value)).toBe(false);
-  });
+  it.each(['', '  ', 1.5, 2 ** 53, NaN, Infinity, null, undefined, true, {}, []])(
+    'rejects %j',
+    (value) => {
+      expect(isId(value)).toBe(false);
+    },
+  );
 });

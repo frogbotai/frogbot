@@ -1,10 +1,10 @@
 import type { PayloadRequest } from 'payload';
 
-import { attachRegisteredFrogBot } from '../../config/attachFrogBot.js';
-import { toPayloadRequest } from '../../seams/request.js';
+import { attachRegisteredFrogBotIfStarted } from '../../config/attachFrogBot.js';
 import type { Block, Field } from './types.js';
+import { rememberOriginal } from './wrappedOriginals.js';
 
-type RequestArgs = { req?: PayloadRequest } | undefined;
+type RequestArgs = { args?: { req?: PayloadRequest }; req?: PayloadRequest } | undefined;
 
 type RequestFunction = (args: RequestArgs) => unknown;
 
@@ -16,8 +16,10 @@ type FieldSlots = {
   access?: Partial<Record<AccessOperation, unknown>>;
   blocks?: (Block | string)[];
   defaultValue?: unknown;
+  editor?: unknown;
   fields?: Field[];
   filterOptions?: unknown;
+  hooks?: Record<string, unknown>;
   slugify?: unknown;
   tabs?: FieldSlots[];
   type?: string;
@@ -29,17 +31,24 @@ const accessOperations: AccessOperation[] = ['create', 'read', 'update'];
 const wrappedFunctions = new WeakSet<object>();
 
 function attachRequest(args: RequestArgs): RequestArgs {
-  if (!args?.req?.payload) return args;
+  if (args?.req?.payload) attachRegisteredFrogBotIfStarted(args.req);
 
-  return { ...args, req: toPayloadRequest(attachRegisteredFrogBot(args.req)) };
+  if (args?.args?.req?.payload) attachRegisteredFrogBotIfStarted(args.args.req);
+
+  return args;
 }
 
-function wrapRequestFunction(fn: unknown): unknown {
+/**
+ * Wraps a function Payload calls with `{ req }`, or with `{ args: { req } }` as the `me` and `refresh`
+ * hooks are, so `req.frogbot` is set before it runs.
+ */
+export function wrapRequestFunction(fn: unknown): unknown {
   if (typeof fn !== 'function' || wrappedFunctions.has(fn)) return fn;
 
   const wrapped: RequestFunction = (args) => (fn as RequestFunction)(attachRequest(args));
 
   wrappedFunctions.add(wrapped);
+  rememberOriginal(wrapped, fn);
 
   return wrapped;
 }
@@ -51,6 +60,7 @@ function wrapValidate(validate: unknown): unknown {
     (validate as ValidateFunction)(value, attachRequest(options));
 
   wrappedFunctions.add(wrapped);
+  rememberOriginal(wrapped, validate);
 
   return wrapped;
 }
@@ -65,6 +75,48 @@ function wrapAccess(access: FieldSlots['access']): FieldSlots['access'] {
       wrapped[operation] = wrapRequestFunction(access[operation]);
     }
   }
+
+  return wrapped;
+}
+
+function wrapHooks(hooks: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(hooks).map(([name, list]) => [
+      name,
+      Array.isArray(list) ? list.map(wrapRequestFunction) : list,
+    ]),
+  );
+}
+
+function wrapEditorAdapter(adapter: unknown): unknown {
+  if (!adapter || typeof adapter !== 'object') return adapter;
+
+  const { hooks } = adapter as { hooks?: unknown };
+
+  if (!hooks || typeof hooks !== 'object') return adapter;
+
+  return { ...adapter, hooks: wrapHooks(hooks as Record<string, unknown>) };
+}
+
+/**
+ * Wraps a rich text editor, or the provider Payload resolves it from, so its `hooks` get
+ * `req.frogbot` before they run, as field hooks do. Payload runs them on reads no operation starts,
+ * such as admin sign-in.
+ */
+export function wrapRichTextEditor(editor: unknown): unknown {
+  if (typeof editor !== 'function') return wrapEditorAdapter(editor);
+
+  if (wrappedFunctions.has(editor)) return editor;
+
+  const wrapped = (...args: unknown[]): unknown => {
+    const adapter: unknown = editor(...args);
+
+    return adapter instanceof Promise
+      ? adapter.then(wrapEditorAdapter)
+      : wrapEditorAdapter(adapter);
+  };
+
+  wrappedFunctions.add(wrapped);
 
   return wrapped;
 }
@@ -89,6 +141,10 @@ function wrapField<T extends FieldSlots>(field: T): T {
   if (typeof field.validate === 'function') patch.validate = wrapValidate(field.validate);
 
   if (field.access && typeof field.access === 'object') patch.access = wrapAccess(field.access);
+
+  if (field.hooks && typeof field.hooks === 'object') patch.hooks = wrapHooks(field.hooks);
+
+  if (field.type === 'richText' && field.editor) patch.editor = wrapRichTextEditor(field.editor);
 
   if (Array.isArray(field.fields)) patch.fields = wrapFieldRequestFunctions(field.fields);
 

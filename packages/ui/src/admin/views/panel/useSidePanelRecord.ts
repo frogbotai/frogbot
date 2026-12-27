@@ -24,7 +24,7 @@ export function useSidePanelRecord(collectionSlug: string): {
 
   const follow = useCallback(
     (id: string, label?: string, collection = collectionSlug) => {
-      ref.current?.open(recordEntry({ collection, id, label: label || `#${id}` }), {
+      void ref.current?.open(recordEntry({ collection, id, label: label || `#${id}` }), {
         replace: true,
       });
     },
@@ -36,7 +36,7 @@ export function useSidePanelRecord(collectionSlug: string): {
       const entry = ref.current?.entry;
       const shown = recordEntry({ collection: collectionSlug, id, label: title });
 
-      if (entry?.kind === shown.kind && entry.id === shown.id) ref.current?.open(shown);
+      if (entry?.kind === shown.kind && entry.id === shown.id) void ref.current?.open(shown);
     },
     [collectionSlug],
   );

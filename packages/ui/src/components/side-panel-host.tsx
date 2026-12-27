@@ -11,10 +11,10 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 
-import { useSidePanelEscape } from './side-panel-bar.js';
+import { useMediaQuery } from '../hooks/use-mobile.js';
+import { type SidePanelBarProps, useSidePanelEscape } from './side-panel-bar.js';
 import { clampSidePanelWidth, SIDE_PANEL_WIDTH, useResizeHandle } from './side-panel-resize.js';
 
 /** Something the side panel shows: a file, a record, an artifact or a tool's live screen. */
@@ -31,7 +31,8 @@ export type SidePanelEntry = {
   /** Content held in memory for an entry that can't be loaded again by id, such as pasted text. Such entries stay out of the URL. */
   data?: unknown;
   /**
-   * How its content shows it this time, for example `preview` for a record the agent saved. It
+   * How its content shows it this time, for example `preview` for a record the agent opened with
+   * `open_record`. It
    * stays out of the URL, so a reload shows the content's own default.
    */
   view?: string;
@@ -39,16 +40,28 @@ export type SidePanelEntry = {
 
 /** How an entry opens. */
 export type SidePanelOpenOptions = {
-  /** The agent opened it: the panel opens only when it's closed, so the agent never takes it from the person. */
+  /**
+   * The agent suggested it, as an artifact card does while it streams: the panel opens only when
+   * it's closed, so a suggestion never takes it from the person, and `open` resolves `'held'`
+   * otherwise.
+   */
   agent?: boolean;
-  /** It opened from inside the panel: the entry shown now becomes the back link's target. */
-  from?: 'panel';
+  /**
+   * Who asked for it, making the entry shown now the back link's target: `panel` for a link inside
+   * the panel, `agent` for an open someone asked the agent for, as through `open_record`. An
+   * `agent` open takes an open panel and never asks about unsaved edits: the guard saves them or
+   * holds the open, and `open` resolves `'held'`.
+   */
+  from?: 'agent' | 'panel';
   /**
    * The content shown now moved to it on its own, as a record panel does after Duplicate: it takes
    * the shown entry's place and keeps the back link, without asking the guard.
    */
   replace?: boolean;
 };
+
+/** Whether `open` showed the entry, or something kept the entry shown now. */
+export type SidePanelOpenResult = 'held' | 'shown';
 
 export type SidePanelContextValue = {
   /** The entry shown now, while the panel is open. */
@@ -58,8 +71,12 @@ export type SidePanelContextValue = {
   /** Every entry opened since the provider mounted, the latest first. */
   opened: readonly SidePanelEntry[];
   expanded: boolean;
-  /** Shows an entry. Returns false when `agent` is set and the panel already shows something. */
-  open: (entry: SidePanelEntry, options?: SidePanelOpenOptions) => boolean;
+  /**
+   * Shows an entry, resolving `'shown'` once it shows. It resolves `'held'` when a suggestion from
+   * the agent meets an open panel, an `agent` open meets unsaved edits, or the person chooses to stay
+   * when the leave dialog asks. Opening the entry shown now keeps its view.
+   */
+  open: (entry: SidePanelEntry, options?: SidePanelOpenOptions) => Promise<SidePanelOpenResult>;
   close: () => void;
   /** Returns to the parent entry. */
   back: () => void;
@@ -77,8 +94,16 @@ export type SidePanelContextValue = {
   holdEscape: () => () => void;
 };
 
+/** How a guard treats a change that unsaved edits would hold off. */
+export type SidePanelGuardOptions = {
+  /** `false` never opens a dialog: edits it can't save at once hold the change, and `held` runs. */
+  ask?: boolean;
+  /** Runs when the change won't run: held without asking, or the person chose to stay. */
+  held?: () => void;
+};
+
 /** Runs or holds off a change to what the panel shows. */
-export type SidePanelGuard = (proceed: () => void) => void;
+export type SidePanelGuard = (proceed: () => void, options?: SidePanelGuardOptions) => void;
 
 /** Below this width the panel covers the page as a sheet. */
 export const SIDE_PANEL_SHEET_QUERY = '(max-width: 63.99rem)';
@@ -155,12 +180,9 @@ export function SidePanelProvider({
   const [opened, setOpened] = useState<SidePanelEntry[]>([]);
   const [expanded, setExpanded] = useState(false);
   const entryRef = useRef(entry);
+  const parentsRef = useRef(parents);
   const guardRef = useRef<SidePanelGuard | undefined>(undefined);
   const layersRef = useRef(0);
-
-  useEffect(() => {
-    entryRef.current = entry;
-  });
 
   useEffect(() => {
     const initial = param ? readParam(param) : undefined;
@@ -175,6 +197,7 @@ export function SidePanelProvider({
   const show = useCallback(
     (next: SidePanelEntry | undefined, stack: SidePanelEntry[]) => {
       entryRef.current = next;
+      parentsRef.current = stack;
       setEntry(next);
       setParents(stack);
       if (!next) setExpanded(false);
@@ -187,47 +210,56 @@ export function SidePanelProvider({
     [param],
   );
 
-  const guarded = useCallback((change: () => void) => {
+  const guarded = useCallback((change: () => void, options?: SidePanelGuardOptions) => {
     const guard = guardRef.current;
 
-    if (guard) guard(change);
+    if (guard) guard(change, options);
     else change();
   }, []);
 
   const open = useCallback<SidePanelContextValue['open']>(
     (next, options) => {
       const current = entryRef.current;
+      const parents = parentsRef.current;
 
-      if (options?.agent && current) return false;
+      if (current && sameEntry(current, next)) {
+        if (next.label !== current.label) show({ ...current, ...withoutView(next) }, parents);
 
-      if (sameEntry(current, next)) {
-        if (current && next.label !== current.label) show({ ...current, ...next }, parents);
-
-        return true;
+        return Promise.resolve('shown');
       }
 
-      if (options?.replace && current) {
+      if (current && options?.agent) return Promise.resolve('held');
+
+      if (current && options?.replace) {
         show(next, parents);
 
-        return true;
+        return Promise.resolve('shown');
       }
 
-      const stack = options?.from === 'panel' && current ? [...parents, withoutView(current)] : [];
+      return new Promise((resolve) => {
+        const change = () => {
+          const shown = entryRef.current;
 
-      guarded(() => show(next, stack));
+          show(next, shown && options?.from ? [...parentsRef.current, withoutView(shown)] : []);
+          resolve('shown');
+        };
 
-      return true;
+        const held = () => resolve('held');
+
+        guarded(change, options?.from === 'agent' ? { ask: false, held } : { held });
+      });
     },
-    [guarded, parents, show],
+    [guarded, show],
   );
 
   const close = useCallback(() => guarded(() => show(undefined, [])), [guarded, show]);
 
   const back = useCallback(() => {
+    const parents = parentsRef.current;
     const parent = parents.at(-1);
 
     if (parent) guarded(() => show(parent, parents.slice(0, -1)));
-  }, [guarded, parents, show]);
+  }, [guarded, show]);
 
   const setGuard = useCallback((guard: SidePanelGuard | undefined) => {
     guardRef.current = guard;
@@ -296,28 +328,26 @@ export function EnsureSidePanel({ children }: { children: ReactNode }) {
   return <SidePanelProvider>{children}</SidePanelProvider>;
 }
 
-function subscribeSheet(callback: () => void) {
-  const media = window.matchMedia(SIDE_PANEL_SHEET_QUERY);
-
-  media.addEventListener('change', callback);
-
-  return () => media.removeEventListener('change', callback);
+function useSidePanelSheet(): boolean {
+  return useMediaQuery(SIDE_PANEL_SHEET_QUERY);
 }
 
-/** Whether the viewport is narrow enough for the panel to cover it as a sheet. */
-export function useSidePanelSheet(): boolean {
-  return useSyncExternalStore(
-    subscribeSheet,
-    () => window.matchMedia(SIDE_PANEL_SHEET_QUERY).matches,
-    () => false,
-  );
+/** The Expand or Collapse button for this panel's `SidePanelBar`; none on a sheet, which already covers the page. */
+export function useSidePanelExpand(): Pick<SidePanelBarProps, 'labels' | 'onExpand'> {
+  const panel = useSidePanel();
+  const sheet = useSidePanelSheet();
+
+  if (!panel || sheet) return {};
+
+  return {
+    labels: { expand: panel.expanded ? 'Collapse' : 'Expand' },
+    onExpand: () => panel.setExpanded(!panel.expanded),
+  };
 }
 
 function readWidth(key: string): number {
   try {
-    const saved = Number(window.localStorage.getItem(key));
-
-    return saved ? clampSidePanelWidth(saved) : SIDE_PANEL_WIDTH.default;
+    return Number(window.localStorage.getItem(key)) || SIDE_PANEL_WIDTH.default;
   } catch {
     return SIDE_PANEL_WIDTH.default;
   }
@@ -358,6 +388,10 @@ function maxWidth(panel: HTMLElement | null): number {
   if (!shell) return SIDE_PANEL_WIDTH.max;
 
   return Math.max(SIDE_PANEL_WIDTH.min, Math.min(SIDE_PANEL_WIDTH.max, Math.floor(shell * 0.7)));
+}
+
+function fitWidth(panel: HTMLElement | null, width: number): number {
+  return clampSidePanelWidth(width, { max: maxWidth(panel), min: SIDE_PANEL_WIDTH.min });
 }
 
 const LAYERS = '.payload__modal-container, .payload-toast-container, [data-sonner-toaster]';
@@ -423,16 +457,9 @@ function SidePanelHostInner({
   const sheet = useSidePanelSheet();
   const ref = useRef<HTMLElement>(null);
   const [width, setWidth] = useState<number>(SIDE_PANEL_WIDTH.default);
-  const clamp = (next: number) =>
-    clampSidePanelWidth(next, { max: maxWidth(ref.current), min: SIDE_PANEL_WIDTH.min });
 
   useEffect(() => {
-    setWidth(
-      clampSidePanelWidth(readWidth(storageKey), {
-        max: maxWidth(ref.current),
-        min: SIDE_PANEL_WIDTH.min,
-      }),
-    );
+    setWidth(fitWidth(ref.current, readWidth(storageKey)));
   }, [storageKey]);
 
   useSheetFocus(ref, sheet);
@@ -442,7 +469,7 @@ function SidePanelHostInner({
   useSidePanelEscape(panel.close, escapeHeld);
 
   const resize = useResizeHandle({
-    clamp,
+    clamp: (next) => fitWidth(ref.current, next),
     onCommit: (next) => saveWidth(storageKey, next),
     onResize: setWidth,
     panelRef: ref,

@@ -1,4 +1,4 @@
-import type { OpenAIErrorEnvelope, OpenAIErrorType } from './envelope.js';
+import { asOpenAIErrorType, type OpenAIErrorEnvelope, type OpenAIErrorType } from './envelope.js';
 import { redactKeyFragments } from './maskMessage.js';
 import { statusToOpenAIType } from './statusMaps.js';
 
@@ -119,11 +119,8 @@ function isHttpErrorStatus(n: number): boolean {
 /**
  * Translate a parsed stream-error frame to the OpenAI envelope.
  *
- * Returns `undefined` if the frame is not parseable as an error. Callers in
- * M1 are expected to use this both for the "early stream error" case (where
- * we abort the response with an HTTP status) and the "mid-stream error" case
- * (where we emit a final SSE event using the envelope body and ignore the
- * status field).
+ * Returns `undefined` if the frame is not an error. The status matters only when nothing has been
+ * sent yet; after that, the body goes out as the last event.
  */
 export function streamErrorFrameToEnvelope(
   frame: unknown,
@@ -149,22 +146,6 @@ export function streamErrorFrameToEnvelope(
 
 function inferOpenAIType(parsed: ParsedStreamErrorFrame, status: number): OpenAIErrorType {
   const mapped = statusToOpenAIType(status);
-  if (mapped !== 'invalid_request_error') return mapped;
 
-  const raw = parsed.type;
-  if (raw) {
-    if (
-      raw === 'invalid_request_error' ||
-      raw === 'authentication_error' ||
-      raw === 'permission_error' ||
-      raw === 'not_found_error' ||
-      raw === 'rate_limit_error' ||
-      raw === 'server_error' ||
-      raw === 'api_error'
-    ) {
-      return raw;
-    }
-  }
-
-  return 'invalid_request_error';
+  return mapped === 'invalid_request_error' ? asOpenAIErrorType(parsed.type, mapped) : mapped;
 }

@@ -1,35 +1,6 @@
-import type { ColumnPreference, OrderableEndpointBody } from 'payload';
+import type { OrderableEndpointBody } from 'payload';
 
-export { appendQuery, toCellData as getBoardColumnValue, getPath, setPath } from '../cells.js';
-export {
-  getViewCardColumns as getBoardCardColumns,
-  getViewPreferenceKey as getBoardPreferenceKey,
-  resolveViewColumnPreferences as resolveBoardColumnPreferences,
-} from '../preferences.js';
-import { getViewPreferenceKey } from '../preferences.js';
-
-export function getBoardGroupBy(groupBy?: string): string | undefined {
-  return groupBy?.replace(/^-/, '') || undefined;
-}
-
-export type SortRow = {
-  direction: 'asc' | 'desc';
-  field: string;
-};
-
-export function isBoardOrderField(field: string): boolean {
-  return field.startsWith('_order');
-}
-
-export function parseSort(sort?: string | string[]): SortRow[] {
-  return (Array.isArray(sort) ? sort.join(',') : (sort ?? ''))
-    .split(',')
-    .filter(Boolean)
-    .map((value) => ({
-      direction: value.startsWith('-') ? 'desc' : 'asc',
-      field: value.replace(/^-/, ''),
-    }));
-}
+import type { SortRow } from '../controls/sort.js';
 
 /**
  * What a sorted board says while a card is dragged: "Sorted by Due date ↑", or "Sorted by 2
@@ -46,46 +17,19 @@ export function describeBoardSort(
   return `Sorted by ${labelOf(first.field)} ${first.direction === 'desc' ? '↓' : '↑'}`;
 }
 
-export function serializeSort(rows: SortRow[]): string {
-  return rows.map(({ direction, field }) => `${direction === 'desc' ? '-' : ''}${field}`).join(',');
-}
-
-export function syncSortRows(rows: SortRow[], sort?: string | string[]): SortRow[] {
-  const nextRows = parseSort(sort);
-
-  return serializeSort(rows.filter(({ field }) => field)) === serializeSort(nextRows)
-    ? rows
-    : [...nextRows, ...rows.filter(({ field }) => !field)];
-}
-
+/** The board's sort: the query's, else the view's `defaultSort`, else its manual order. */
 export function resolveBoardSort({
   defaultSort,
   orderField,
-  preferenceSort,
   querySort,
-  viewSlug,
 }: {
   defaultSort?: string | string[];
   orderField?: string;
-  preferenceSort?: string;
   querySort?: string | string[];
-  /** Sorts saved on this view's old `_order_<view>` field read as `orderField`. */
-  viewSlug?: string;
 }): string | undefined {
-  const sort =
-    [querySort, preferenceSort, defaultSort].find((value) =>
-      Array.isArray(value) ? value.length > 0 : Boolean(value),
-    ) ?? orderField;
+  const sort = [querySort, defaultSort].find((value) => value?.length) ?? orderField;
 
-  const joined = Array.isArray(sort) ? sort.join(',') : sort;
-
-  if (!orderField || !viewSlug || !joined) return joined;
-
-  const legacy = `_order_${viewSlug.replaceAll('-', '_')}`;
-
-  return serializeSort(
-    parseSort(joined).map((row) => (row.field === legacy ? { ...row, field: orderField } : row)),
-  );
+  return Array.isArray(sort) ? sort.join(',') : sort;
 }
 
 export function buildBoardReorderBody({
@@ -122,32 +66,11 @@ export function placeAfter<T extends { id: number | string }>(
   return [...rest.slice(0, index + 1), row, ...rest.slice(index + 1)];
 }
 
-export function resolveBoardGroupBy({
-  configuredGroupBy,
-  hasQueryGroupBy,
-  preferenceGroupBy,
-  queryGroupBy,
-}: {
-  configuredGroupBy?: string;
-  hasQueryGroupBy: boolean;
-  preferenceGroupBy?: string;
-  queryGroupBy?: string;
-}): string {
-  if (hasQueryGroupBy) return queryGroupBy ?? '';
-  if (preferenceGroupBy !== undefined) return preferenceGroupBy;
-
-  return configuredGroupBy ?? '';
-}
-
 export type BoardPreferenceValue = {
   collapsed?: string[];
-  columns?: ColumnPreference[];
   hidden?: string[];
-  groupBy?: string;
-  sort?: string;
 };
 
-/** Reads collapsed and hidden column keys from a stored preference, dropping anything malformed. */
 /**
  * Which columns are collapsed and hidden: the person's own choice once they've made one, else the
  * board's `collapsed` column keys.
@@ -166,20 +89,6 @@ export function getBoardColumnState(
     collapsed: Array.isArray(value?.collapsed) ? keys(value.collapsed) : defaultCollapsed,
     hidden: keys(value?.hidden),
   };
-}
-
-export type BoardColumnsSource = ColumnPreference[] | string | string[] | undefined;
-
-export function getBoardPreferenceUpdate(
-  collectionSlug: string,
-  viewSlug: string,
-  value: string | BoardPreferenceValue,
-): [string, BoardPreferenceValue, true] {
-  return [
-    getViewPreferenceKey(collectionSlug, viewSlug),
-    typeof value === 'string' ? { groupBy: value } : value,
-    true,
-  ];
 }
 
 /**

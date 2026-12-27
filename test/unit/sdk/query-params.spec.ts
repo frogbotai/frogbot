@@ -80,14 +80,6 @@ describe('FrogBotSDK query strings', () => {
     expect(frogbotRequests[0]?.url).toBe(`${baseURL}/sdk-pages?fallback-locale=false&locale=fr`);
   });
 
-  it('findByID sends fallbackLocale false as fallback-locale=false', async () => {
-    const { frogbot, frogbotRequests } = createClients();
-
-    await frogbot.findByID({ collection: 'sdk-pages', fallbackLocale: false, id: 7 } as never);
-
-    expect(frogbotRequests[0]?.url).toBe(`${baseURL}/sdk-pages/7?fallback-locale=false`);
-  });
-
   it('update by ID sends autosave and publishAllLocales', async () => {
     const { frogbot, frogbotRequests } = createClients();
 

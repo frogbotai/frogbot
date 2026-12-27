@@ -1,15 +1,4 @@
 @layer frogbot {
-  .fb-clear-button {
-    background: none;
-    border: none;
-    box-shadow: none;
-    box-sizing: border-box;
-    cursor: pointer;
-    line-height: 1;
-    margin: 0;
-    outline: none;
-  }
-
   /*
    * Hover motion. Raw controls name a direction class, or fb-slide-none to stay still. Payload
    * renders its own buttons, so the lists below give them a direction by selector; :where() keeps
@@ -18,17 +7,9 @@
    * Payload often drops the field errors of a failed save (colorField.browser.spec.ts).
    */
   .fb-slide-right-1,
-  .fb-slide-right-2,
-  .fb-slide-right-3,
   .fb-slide-left-1,
-  .fb-slide-left-2,
-  .fb-slide-left-3,
   .fb-slide-down-1,
-  .fb-slide-down-2,
-  .fb-slide-down-3,
   .fb-slide-up-1,
-  .fb-slide-up-2,
-  .fb-slide-up-3,
   :where(
     .dialog__footer .btn,
     .oauth-login-buttons .btn,
@@ -56,17 +37,9 @@
 
   :where(
     .fb-slide-right-1,
-    .fb-slide-right-2,
-    .fb-slide-right-3,
     .fb-slide-left-1,
-    .fb-slide-left-2,
-    .fb-slide-left-3,
     .fb-slide-down-1,
-    .fb-slide-down-2,
-    .fb-slide-down-3,
     .fb-slide-up-1,
-    .fb-slide-up-2,
-    .fb-slide-up-3,
     .popup-button-list__button,
     .dialog__footer .btn,
     .oauth-login-buttons .btn,
@@ -82,17 +55,9 @@
 
   :where(
     .fb-slide-right-1,
-    .fb-slide-right-2,
-    .fb-slide-right-3,
     .fb-slide-left-1,
-    .fb-slide-left-2,
-    .fb-slide-left-3,
     .fb-slide-down-1,
-    .fb-slide-down-2,
-    .fb-slide-down-3,
     .fb-slide-up-1,
-    .fb-slide-up-2,
-    .fb-slide-up-3,
     .popup-button-list__button,
     .dialog__footer .btn,
     .oauth-login-buttons .btn,
@@ -118,20 +83,11 @@
      * While a control moves, ::after covers that band, so the hit area stays where the control
      * was. It sits inside the border, so it reaches 2px past the slide to cover borders up to 2px.
      */
-    :is(
-        .fb-slide-right-1,
-        .fb-slide-right-2,
-        .fb-slide-right-3,
-        .fb-slide-left-1,
-        .fb-slide-left-2,
-        .fb-slide-left-3,
-        .fb-slide-down-1,
-        .fb-slide-down-2,
-        .fb-slide-down-3,
-        .fb-slide-up-1,
-        .fb-slide-up-2,
-        .fb-slide-up-3
-      ):not(.fb-slide-none, :disabled, [aria-disabled="true"]):hover::after,
+    :is(.fb-slide-right-1, .fb-slide-left-1, .fb-slide-down-1, .fb-slide-up-1):not(
+        .fb-slide-none,
+        :disabled,
+        [aria-disabled="true"]
+      ):hover::after,
     :where(
         .dialog__footer .btn,
         .oauth-login-buttons .btn,
@@ -168,24 +124,8 @@
       inset-block-end: -6px;
     }
 
-    .fb-slide-up-2:hover::after {
-      inset-block-end: -10px;
-    }
-
-    .fb-slide-up-3:hover::after {
-      inset-block-end: -14px;
-    }
-
     .fb-slide-down-1:hover::after {
       inset-block-start: -6px;
-    }
-
-    .fb-slide-down-2:hover::after {
-      inset-block-start: -10px;
-    }
-
-    .fb-slide-down-3:hover::after {
-      inset-block-start: -14px;
     }
 
     .fb-slide-right-1:hover::after,
@@ -193,24 +133,8 @@
       inset-inline-start: -6px;
     }
 
-    .fb-slide-right-2:hover::after {
-      inset-inline-start: -10px;
-    }
-
-    .fb-slide-right-3:hover::after {
-      inset-inline-start: -14px;
-    }
-
     .fb-slide-left-1:hover::after {
       inset-inline-end: -6px;
-    }
-
-    .fb-slide-left-2:hover::after {
-      inset-inline-end: -10px;
-    }
-
-    .fb-slide-left-3:hover::after {
-      inset-inline-end: -14px;
     }
   }
 
@@ -228,36 +152,12 @@
       transform: translateX(calc(4px * var(--fb-slide-inline, 1)));
     }
 
-    .fb-slide-right-2:hover {
-      transform: translateX(calc(8px * var(--fb-slide-inline, 1)));
-    }
-
-    .fb-slide-right-3:hover {
-      transform: translateX(calc(12px * var(--fb-slide-inline, 1)));
-    }
-
     .fb-slide-left-1:hover {
       transform: translateX(calc(-4px * var(--fb-slide-inline, 1)));
     }
 
-    .fb-slide-left-2:hover {
-      transform: translateX(calc(-8px * var(--fb-slide-inline, 1)));
-    }
-
-    .fb-slide-left-3:hover {
-      transform: translateX(calc(-12px * var(--fb-slide-inline, 1)));
-    }
-
     .fb-slide-down-1:hover {
       transform: translateY(4px);
-    }
-
-    .fb-slide-down-2:hover {
-      transform: translateY(8px);
-    }
-
-    .fb-slide-down-3:hover {
-      transform: translateY(12px);
     }
 
     .fb-slide-up-1:hover,
@@ -280,14 +180,6 @@
         )
       ):hover {
       transform: translateY(-4px);
-    }
-
-    .fb-slide-up-2:hover {
-      transform: translateY(-8px);
-    }
-
-    .fb-slide-up-3:hover {
-      transform: translateY(-12px);
     }
   }
 
@@ -328,25 +220,11 @@
     }
   }
 
-  :is(
-      .fb-slide-right-1,
-      .fb-slide-right-2,
-      .fb-slide-right-3,
-      .fb-slide-left-1,
-      .fb-slide-left-2,
-      .fb-slide-left-3,
-      .fb-slide-down-1,
-      .fb-slide-down-2,
-      .fb-slide-down-3,
-      .fb-slide-up-1,
-      .fb-slide-up-2,
-      .fb-slide-up-3
-    ):is(.fb-slide-none, :disabled, [aria-disabled="true"]):is(
-      :hover,
-      .fb-slide-active,
-      [data-highlighted],
-      [data-state="open"]
-    ) {
+  :is(.fb-slide-right-1, .fb-slide-left-1, .fb-slide-down-1, .fb-slide-up-1):is(
+      .fb-slide-none,
+      :disabled,
+      [aria-disabled="true"]
+    ):is(:hover, .fb-slide-active, [data-highlighted], [data-state="open"]) {
     transform: none;
   }
 
@@ -355,17 +233,9 @@
     .fb-slide-right-1.fb-slide-active,
     .fb-slide-right-1[data-highlighted],
     .fb-command-menu__item--active.fb-slide-right-1,
-    .fb-slide-right-2:hover,
-    .fb-slide-right-3:hover,
     .fb-slide-left-1:hover,
-    .fb-slide-left-2:hover,
-    .fb-slide-left-3:hover,
     .fb-slide-down-1:hover,
-    .fb-slide-down-2:hover,
-    .fb-slide-down-3:hover,
     .fb-slide-up-1:hover,
-    .fb-slide-up-2:hover,
-    .fb-slide-up-3:hover,
     :is(
         .fb-slide-right-1,
         .fb-slide-left-1,

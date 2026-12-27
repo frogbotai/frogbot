@@ -1,4 +1,4 @@
-import type { FrogBotRequest, ModelId, PieceAction } from 'frogbot';
+import type { CollectionOverrides, FrogBotRequest, ModelId, PieceAction } from 'frogbot';
 
 /**
  * Your own search: any async function called with the query that returns `[{ url, title, text }]`, `{ results: [...] }`
@@ -24,8 +24,6 @@ export type DeepResearchPluginOptions = {
   depth?: number;
   /** The folder reports are saved in when the person names none. @default 'Research' */
   folder?: string;
-  /** The agents that get the tools, by slug. Defaults to every agent. */
-  agents?: string[];
   /** The most runs one person can have queued or running at once. @default 2 */
   maxActiveRuns?: number;
   /** The most searches one run can make, whatever `breadth` and `depth` allow. @default 40 */
@@ -34,7 +32,12 @@ export type DeepResearchPluginOptions = {
   timeoutMinutes?: number;
   /** Lets the page reader reach private addresses, passed to the HTTP piece. @default false */
   allowPrivateNetwork?: boolean;
+  /**
+   * Changes to the hidden `deep-research-runs` collection. By default people read and delete their
+   * own runs, and only the plugin creates and updates them.
+   */
+  overrides?: Omit<CollectionOverrides, 'slug'>;
 };
 
-/** A run's status, read by its chat card and by `deep_research_status`. */
+/** A run's status, read by its chat card and by `read_research`. */
 export type DeepResearchStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';

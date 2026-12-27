@@ -69,10 +69,6 @@ describe('resolveFrogBotAutoRun', () => {
     ).not.toHaveProperty('autoRun');
   });
 
-  it("adds no runner for the app's own scheduled queues", () => {
-    expect(resolve({ tasks: [scheduled('digest', 'default')] })).not.toHaveProperty('autoRun');
-  });
-
   it('moves housekeeping to the frogbot queue only when the runner turns on', () => {
     const sweep = scheduled('frogbot-sweep-waitpoints', 'default');
 
@@ -86,6 +82,18 @@ describe('resolveFrogBotAutoRun', () => {
     expect(resolve({ tasks: [scheduled('plugin-retention', FROGBOT_QUEUE)] }).autoRun).toEqual([
       frogbotAutoRun(FROGBOT_QUEUE),
     ]);
+  });
+
+  it('runs the FrogBot queue a workflow queues its jobs on', () => {
+    expect(
+      resolve({ workflows: [{ slug: 'video', handler: [], queue: 'frogbot-ai-media' }] }).autoRun,
+    ).toEqual([frogbotAutoRun(FROGBOT_QUEUE), frogbotAutoRun('frogbot-ai-media')]);
+  });
+
+  it("adds no runner for a workflow on the app's own queue", () => {
+    expect(
+      resolve({ workflows: [{ slug: 'video', handler: [], queue: 'default' }] }),
+    ).not.toHaveProperty('autoRun');
   });
 
   it('runs each FrogBot queue once, and frogbot with them', () => {

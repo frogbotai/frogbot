@@ -595,22 +595,50 @@ describe('frogbot dojo <noun> <verb>', () => {
     });
   });
 
-  it('treats a retired name as taken under --json', async () => {
+  it.each([
+    [
+      'a name held by an app in Trash',
+      ['Deal Flow'],
+      'POST /api/apps',
+      '"deal-flow" belongs to an app in Trash. Restore it from Trash in Dojo, or choose another name.',
+    ],
+    [
+      'a retired name',
+      ['Deal Flow'],
+      'POST /api/apps',
+      '"deal-flow" belonged to a deleted app, so no app can use it again. Choose another name.',
+    ],
+    [
+      'a template with no code',
+      ['Deal Flow', '--template', '9'],
+      'POST /api/templates/9/use',
+      'This template has no code yet.',
+    ],
+  ])("apps create prints Dojo's own words for %s", async (_, args, route, message) => {
     const { dojo, env, cwd } = await setup();
-    const result = testIO({ cwd, env });
-    const retired =
-      '"deal-flow" belonged to a deleted app, so no app can use it again. Choose another name.';
-
-    dojo.createReply = {
+    const conflict = {
       status: 409,
-      body: { errors: [{ name: 'APIError', message: retired, data: { code: 'conflict' } }] },
+      body: { errors: [{ name: 'APIError', message, data: { code: 'conflict' } }] },
     };
 
-    expect(await runDojo(['apps', 'create', 'Deal Flow', '--json'], result.io)).toBe(1);
+    dojo.replies.set('GET /api/templates', {
+      body: { docs: [{ id: 9, name: 'CRM', workspace: 1 }] },
+    });
+
+    dojo.replies.set(route, conflict);
+
+    const shown = testIO({ cwd, env });
+
+    expect(await runDojo(['apps', 'create', ...args], shown.io)).toBe(1);
+    expect(shown.stderr()).toEqual([`[frogbot] Dojo couldn't create the app: ${message}`]);
+
+    const result = testIO({ cwd, env });
+
+    expect(await runDojo(['apps', 'create', ...args, '--json'], result.io)).toBe(1);
     expect(JSON.parse(result.stdout().join('\n'))).toEqual({
       ok: false,
-      code: 'name_taken',
-      error: 'The name "deal-flow" is taken on Dojo. Choose another.',
+      code: 'conflict',
+      error: `Dojo couldn't create the app: ${message}`,
       status: 409,
     });
   });

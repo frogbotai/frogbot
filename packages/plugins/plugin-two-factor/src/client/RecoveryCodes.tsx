@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@frogbotai/ui';
+import { Button, copyText, downloadBlob } from '@frogbotai/ui';
 import { CopyIcon, DownloadIcon } from '@frogbotai/ui/icons';
 import { useState } from 'react';
 
@@ -10,18 +10,7 @@ export function RecoveryCodes({ codes }: { codes: string[] }) {
   const text = `${codes.join('\n')}\n`;
 
   async function copy() {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-  }
-
-  function download() {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = `${window.location.hostname}-recovery-codes.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
+    if (await copyText(text)) setCopied(true);
   }
 
   return (
@@ -38,7 +27,17 @@ export function RecoveryCodes({ codes }: { codes: string[] }) {
           <CopyIcon />
           {copied ? 'Copied' : 'Copy'}
         </Button>
-        <Button onClick={download} size="sm" type="button" variant="secondary">
+        <Button
+          onClick={() =>
+            downloadBlob(
+              new Blob([text], { type: 'text/plain' }),
+              `${window.location.hostname}-recovery-codes.txt`,
+            )
+          }
+          size="sm"
+          type="button"
+          variant="secondary"
+        >
           <DownloadIcon />
           Download
         </Button>

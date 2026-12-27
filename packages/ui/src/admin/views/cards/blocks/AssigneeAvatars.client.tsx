@@ -4,19 +4,16 @@ import { useConfig } from '@payloadcms/ui';
 
 import { Tooltip } from '../../../../components/tooltip.js';
 import { UserAvatar } from '../../../../components/user-avatar.js';
+import { text } from '../../../../lib/text.js';
 import { useUserAvatar } from '../../../utilities/useUserAvatar.js';
 import { getPath } from '../../cells.js';
+import { resolveFieldAtPath } from '../../fieldPath.js';
 import type { CardRow } from '../RecordCard.js';
 import { useCardContext } from './CardContext.client.js';
-import { findCardField } from './cardFields.js';
 
 const SHOWN = 3;
 
 type UserDoc = Record<string, unknown> & { id?: unknown };
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
 
 /** The populated users at a path, single or `hasMany`; ids that didn't populate are left out. */
 export function readUsers(value: unknown): UserDoc[] {
@@ -25,19 +22,8 @@ export function readUsers(value: unknown): UserDoc[] {
   );
 }
 
-function Person({
-  ownFile,
-  size,
-  user,
-  userTitle,
-}: {
-  ownFile: boolean;
-  size: number;
-  user: UserDoc;
-  userTitle: string;
-}) {
-  const fileURL = ownFile ? (text(user.thumbnailURL) ?? text(user.url)) : undefined;
-  const picture = useUserAvatar()({ ...user, avatarURL: text(user.avatarURL) ?? fileURL });
+function Person({ size, user, userTitle }: { size: number; user: UserDoc; userTitle: string }) {
+  const picture = useUserAvatar()(user);
   const name = text(user[userTitle]);
   const email = text(user.email);
   const label = name ?? email ?? String(user.id ?? '');
@@ -61,8 +47,8 @@ function Person({
 
 /**
  * The people in a relationship to the users collection, at 22px: their `avatarField()` photo,
- * else their own file when the users collection is an upload collection, else their colored
- * initials, with the name and email on hover. Several overlap, three at most, then "+2".
+ * else their colored initials, with the name and email on hover. Several overlap, three at most,
+ * then "+2".
  */
 export function AssigneeAvatars({
   field: path,
@@ -76,7 +62,7 @@ export function AssigneeAvatars({
 }) {
   const { collectionConfig, userSlug } = useCardContext();
   const { getEntityConfig } = useConfig();
-  const field = findCardField(collectionConfig.fields, path);
+  const field = resolveFieldAtPath(collectionConfig.fields, path)?.field;
 
   if (field?.type !== 'relationship' || field.relationTo !== userSlug) return null;
 
@@ -86,19 +72,12 @@ export function AssigneeAvatars({
 
   const usersConfig = getEntityConfig({ collectionSlug: userSlug });
   const userTitle = usersConfig?.admin?.useAsTitle || 'email';
-  const ownFile = Boolean(usersConfig?.upload);
   const rest = users.length - SHOWN;
 
   return (
     <span className="fb-card__avatars" data-field={path}>
       {users.slice(0, rest > 0 ? SHOWN : users.length).map((user, index) => (
-        <Person
-          key={String(user.id ?? index)}
-          ownFile={ownFile}
-          size={size}
-          user={user}
-          userTitle={userTitle}
-        />
+        <Person key={String(user.id ?? index)} size={size} user={user} userTitle={userTitle} />
       ))}
       {rest > 0 ? <span className="fb-card__avatars-more">+{rest}</span> : null}
     </span>

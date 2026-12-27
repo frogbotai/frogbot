@@ -1,3 +1,4 @@
+import { isRecord } from '../../../../lib/isRecord.js';
 import { getFieldKind } from '../../../fields/kind.js';
 
 /** A list's row height step, saved per user per view. */
@@ -120,12 +121,16 @@ export function fitTitleWidth({
   return Math.max(title, Math.min(TITLE_WIDTH.max, title + spare));
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
 export function clampWidth(width: number): number {
   return Math.round(Math.min(COLUMN_WIDTH.max, Math.max(COLUMN_WIDTH.min, width)));
+}
+
+/**
+ * The width that fits a column: its widest measured header or cell, rounded up and clamped like a
+ * resize. With nothing measured it is the narrowest width.
+ */
+export function fitWidth(measures: number[]): number {
+  return clampWidth(Math.ceil(Math.max(0, ...measures)));
 }
 
 function isRowHeight(value: unknown): value is RowHeight {
@@ -191,7 +196,8 @@ export function headerAccessor(cell: HTMLTableCellElement): string {
   return cell.dataset.column ?? cell.id.replace(/^heading-/, '').replace(/__/g, '.');
 }
 
-function columnSelector(accessor: string): string {
+/** Matches a column's header, body and summary cells by `data-column`, `heading-` id or `cell-` class. */
+export function columnSelector(accessor: string): string {
   const names = [...new Set([accessor, accessor.replace(/\./g, '__')])];
 
   return [

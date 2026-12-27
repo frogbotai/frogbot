@@ -3,9 +3,10 @@ import type { AIConfig } from '../../../ai/types.js';
 import type { CollectionConfig } from '../../../collections/config/types.js';
 import type { ValidationMode } from '../../../config/validationContext.js';
 import { flattenTopLevelFields } from '../../../seams/config.js';
-import type { Block, Field } from '../../config/types.js';
-import { getAIKind } from './hooks.js';
-import { aiFieldPaths, type AIKind } from './state.js';
+import type { Block } from '../../config/types.js';
+import { assertTopLevelOnly } from '../assertTopLevelOnly.js';
+import { getAIFields, getAIKind } from './hooks.js';
+import { aiFieldPaths } from './state.js';
 import { resolveAIFieldModel } from './task.js';
 
 export type SanitizeAIFieldsArgs = {
@@ -14,71 +15,6 @@ export type SanitizeAIFieldsArgs = {
   collections: CollectionConfig[];
   mode: ValidationMode;
 };
-
-type AIFieldEntry = { kind: AIKind; name: string };
-
-function fieldName(field: Field): string | undefined {
-  const name = 'name' in field ? field.name : undefined;
-
-  return typeof name === 'string' && name !== '' ? name : undefined;
-}
-
-function childFieldLists(field: Field): Field[][] {
-  if (field.type === 'tabs') return field.tabs.map((tab) => tab.fields);
-
-  if (field.type === 'blocks') {
-    return field.blocks.filter((block) => typeof block !== 'string').map((block) => block.fields);
-  }
-
-  return 'fields' in field && Array.isArray(field.fields) ? [field.fields] : [];
-}
-
-function rejectNested(fields: Field[], where: string): void {
-  for (const field of fields) {
-    const name = fieldName(field);
-
-    if (name && getAIKind(field)) {
-      throw new Error(
-        `[frogbot] aiField "${name}" must be a top-level field of a collection; found in ${where}`,
-      );
-    }
-
-    for (const children of childFieldLists(field)) rejectNested(children, where);
-  }
-}
-
-function collectAIFields({
-  fields,
-  found,
-  slug,
-}: {
-  fields: Field[];
-  found: AIFieldEntry[];
-  slug: string;
-}): void {
-  const nested = `an array, blocks, group or named tab in collection "${slug}"`;
-
-  for (const field of fields) {
-    const name = fieldName(field);
-    const kind = getAIKind(field);
-
-    if (name && kind) found.push({ kind, name });
-
-    const isLayout =
-      field.type === 'row' || field.type === 'collapsible' || (field.type === 'group' && !name);
-
-    if (isLayout) {
-      collectAIFields({ fields: field.fields, found, slug });
-    } else if (field.type === 'tabs') {
-      for (const tab of field.tabs) {
-        if ('name' in tab && tab.name) rejectNested(tab.fields, nested);
-        else collectAIFields({ fields: tab.fields, found, slug });
-      }
-    } else {
-      for (const children of childFieldLists(field)) rejectNested(children, nested);
-    }
-  }
-}
 
 function findCycle(graph: Map<string, string[]>): string[] | undefined {
   const done = new Set<string>();
@@ -110,13 +46,13 @@ function findCycle(graph: Map<string, string[]>): string[] | undefined {
   return undefined;
 }
 
-export function sanitizeAIFields({
-  ai,
-  blocks = [],
-  collections,
-  mode,
-}: SanitizeAIFieldsArgs): void {
-  for (const block of blocks) rejectNested(block.fields, `block "${block.slug}"`);
+export function sanitizeAIFields({ ai, blocks, collections, mode }: SanitizeAIFieldsArgs): void {
+  assertTopLevelOnly({
+    blocks,
+    collections,
+    factory: 'aiField',
+    isKind: (field) => Boolean(getAIKind(field)),
+  });
 
   const configuredModels = new Set(getConfiguredModelIds(ai));
   const chatModels = new Set(getConfiguredChatModelIds(ai));
@@ -132,9 +68,7 @@ export function sanitizeAIFields({
   };
 
   for (const collection of collections) {
-    const found: AIFieldEntry[] = [];
-
-    collectAIFields({ fields: collection.fields, found, slug: collection.slug });
+    const found = getAIFields(collection.fields);
 
     if (found.length === 0) continue;
 

@@ -2,14 +2,53 @@ import { ValidationError } from 'payload';
 
 import { canWriteChat } from '../chat/access/canWriteChat.js';
 import { CHAT_ASSETS_SLUG, readableChats, scopeWhere } from '../chat/collections/assets.js';
+import { keepDetachedAssets } from '../chat/deleteChatAssets.js';
 import type { ChatDocument } from '../chat/findChat.js';
-import type { Access, CollectionConfig, DocID } from '../collections/config/types.js';
+import type {
+  Access,
+  CollectionBeforeDeleteHook,
+  CollectionConfig,
+  DocID,
+} from '../collections/config/types.js';
+import type { FrogBotConfig } from '../config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { AnyArtifactKind, ArtifactAuthor, ArtifactDocument } from './types.js';
 
 export const CHAT_ARTIFACTS_SLUG = 'frogbot-chat-artifacts';
+
+/** Set on `req.context` when detaching an artifact from a deleted chat so `beforeChange` allows `chat: null`. */
+export const ARTIFACT_DETACH_CHAT_CONTEXT_KEY = 'frogbotArtifactDetachChat';
+
+/** What a plugin adds to the chat artifacts collection. */
+export type ChatArtifactsExtension = {
+  /** Returns the collection with the plugin's fields, access and hooks added. */
+  collection?: (
+    collection: CollectionConfig,
+    context: { chatsSlug: string; kinds: readonly AnyArtifactKind[] },
+  ) => CollectionConfig;
+  /** Runs before a chat is deleted for good, while its files still exist. */
+  beforeChatDelete?: CollectionBeforeDeleteHook;
+};
+
+/** What plugins added with `extendChatArtifacts`, in order. */
+export function chatArtifactsExtensions({ custom }: FrogBotConfig): ChatArtifactsExtension[] {
+  return custom?.frogbot?.chatArtifacts ?? [];
+}
+
+/** Adds a plugin's extension to the chat artifacts collection. */
+export function extendChatArtifacts(
+  config: FrogBotConfig,
+  extension: ChatArtifactsExtension,
+): FrogBotConfig {
+  const chatArtifacts = [...chatArtifactsExtensions(config), extension];
+
+  return {
+    ...config,
+    custom: { ...config.custom, frogbot: { ...config.custom?.frogbot, chatArtifacts } },
+  };
+}
 
 /**
  * Set on a write's `context`, to the run's chat id, to save it as the agent's. Only core's artifact
@@ -195,9 +234,11 @@ export function defaultChatArtifactsCollection({
   const read: Access = async ({ req }) => {
     const chats = await readableChats({ req, chatsSlug });
 
-    if (chats === true) return true;
+    if (!chats) return false;
 
-    return chats ? scopeWhere(chats, 'chat') : false;
+    const attached = { chat: { exists: true } };
+
+    return chats === true ? attached : { and: [attached, scopeWhere(chats, 'chat')] };
   };
 
   const create: Access = ({ req, data }) =>
@@ -257,8 +298,14 @@ export function defaultChatArtifactsCollection({
           const current = original?.revision ?? 0;
           const base = req.context.isRestoringVersion === true ? original?.revision : data.revision;
           const updatedBy = authorOf(req);
+          const detachingChat =
+            req.context[ARTIFACT_DETACH_CHAT_CONTEXT_KEY] === true && data.chat === null;
 
-          if (typeof base === 'number' && original) {
+          const metadataOnly =
+            detachingChat ||
+            (data.content === undefined && data.title === undefined && base === undefined);
+
+          if (!metadataOnly && typeof base === 'number' && original) {
             if (base !== original.revision) throw versionConflict(original);
 
             const claims = (req.context[ARTIFACT_CLAIM_CONTEXT_KEY] ??= []) as ArtifactClaim[];
@@ -277,16 +324,22 @@ export function defaultChatArtifactsCollection({
           return {
             ...data,
             kind: original?.kind,
-            chat: original?.chat,
+            chat: detachingChat ? null : original?.chat,
             content: parsed.data,
-            revision: current + 1,
-            updatedBy,
+            revision: metadataOnly ? current : current + 1,
+            updatedBy: metadataOnly ? (original?.updatedBy ?? updatedBy) : updatedBy,
           };
         },
       ],
       afterChange: [
-        async ({ doc, operation, req }) => {
+        async ({ doc, operation, previousDoc, req }) => {
           if (operation === 'update') {
+            const chat = relationId(previousDoc?.chat);
+
+            if (chat !== undefined && doc.chat == null) {
+              keepDetachedAssets(req, chat, doc);
+            }
+
             await mergePersonVersion({ req, id: (doc as ArtifactDocument).id });
           }
 
@@ -298,7 +351,7 @@ export function defaultChatArtifactsCollection({
       { name: 'kind', type: 'text', required: true, index: true },
       { name: 'title', type: 'text', maxLength: 200 },
       { name: 'content', type: 'json', validate: () => true },
-      { name: 'chat', type: 'relationship', relationTo: chatsSlug, required: true, index: true },
+      { name: 'chat', type: 'relationship', relationTo: chatsSlug, index: true },
       { name: 'revision', type: 'number', defaultValue: 1 },
       { name: 'updatedBy', type: 'select', options: ['agent', 'person'], defaultValue: 'person' },
       {

@@ -14,7 +14,7 @@ import type {
 import type { CollectionAccess } from '../collections/config/types.js';
 import type { FrogBotTypes } from '../types/generated.js';
 import type { PayloadCollectionConfig } from '../types/payload.js';
-import type { FrogBotRequest } from '../types/request.js';
+import type { FrogBotArgs, FrogBotCallback, FrogBotRequest } from '../types/request.js';
 import type {
   Foreach,
   Parallel,
@@ -28,10 +28,58 @@ export type JobsCollectionConfig = Omit<PayloadCollectionConfig, 'access'> & {
   access?: CollectionAccess;
 };
 
+type PayloadJobsAccess = NonNullable<PayloadJobsConfig['access']>;
+
+type PayloadProcessingOrder = NonNullable<PayloadJobsConfig['processingOrder']>;
+
+type PayloadSchedule = NonNullable<PayloadTaskConfig['schedule']>[number];
+
+type PayloadScheduleHooks = NonNullable<PayloadSchedule['hooks']>;
+
+type PayloadRetryConfig = Exclude<NonNullable<PayloadTaskConfig['retries']>, number>;
+
+type PayloadBeforeSchedule = NonNullable<PayloadScheduleHooks['beforeSchedule']>;
+
+type PayloadAfterSchedule = NonNullable<PayloadScheduleHooks['afterSchedule']>;
+
+/** Decides whether a schedule queues a job. `defaultBeforeSchedule` is Payload's rule, which takes the same args. */
+export type BeforeScheduleHook = (
+  args: Omit<FrogBotArgs<Parameters<PayloadBeforeSchedule>[0]>, 'defaultBeforeSchedule'> & {
+    defaultBeforeSchedule: BeforeScheduleHook;
+  },
+) => ReturnType<PayloadBeforeSchedule>;
+
+type AfterScheduleArgs<A> = A extends unknown
+  ? Omit<A, 'defaultAfterSchedule' | 'req'> & {
+      defaultAfterSchedule: AfterScheduleHook;
+      req: FrogBotRequest;
+    }
+  : never;
+
+/** Runs after a schedule queued a job, failed or skipped. `status` narrows `error` and `job`. */
+export type AfterScheduleHook = (
+  args: AfterScheduleArgs<Parameters<PayloadAfterSchedule>[0]>,
+) => ReturnType<PayloadAfterSchedule>;
+
+/** A task's or workflow's schedule entry. Its hooks get `FrogBotRequest`. */
+export type JobSchedule = Omit<PayloadSchedule, 'hooks'> & {
+  hooks?: { afterSchedule?: AfterScheduleHook; beforeSchedule?: BeforeScheduleHook };
+};
+
+/** How a task or workflow retries. `shouldRestore` gets `FrogBotRequest`. */
+export type JobRetries =
+  | number
+  | (Omit<PayloadRetryConfig, 'shouldRestore'> & {
+      shouldRestore?: FrogBotCallback<NonNullable<PayloadRetryConfig['shouldRestore']>>;
+    });
+
 export type JobsConfig = Omit<
   PayloadJobsConfig,
-  'jobsCollectionOverrides' | 'tasks' | 'workflows'
+  'access' | 'jobsCollectionOverrides' | 'processingOrder' | 'tasks' | 'workflows'
 > & {
+  /** Who may cancel, queue and run jobs. Each function gets `FrogBotRequest`. */
+  access?: { [K in keyof PayloadJobsAccess]?: FrogBotCallback<PayloadJobsAccess[K]> };
+  processingOrder?: FrogBotCallback<PayloadProcessingOrder>;
   jobsCollectionOverrides?: (args: {
     defaultJobsCollection: JobsCollectionConfig;
   }) => JobsCollectionConfig;
@@ -45,18 +93,19 @@ type WithoutExclusive<C> = C extends { key: unknown } ? Omit<C, 'exclusive'> : C
 
 export type TaskConfig<
   T extends keyof PayloadTypedJobs['tasks'] | { input: object; output: object } = TaskSlug,
-> = Omit<PayloadTaskConfig<T>, 'concurrency' | 'handler' | 'onFail' | 'onSuccess'> & {
+> = Omit<
+  PayloadTaskConfig<T>,
+  'concurrency' | 'handler' | 'onFail' | 'onSuccess' | 'retries' | 'schedule'
+> & {
   concurrency?: WithoutExclusive<PayloadTaskConfig<T>['concurrency']>;
   handler: string | TaskHandler<T>;
   onFail?: TaskCallback;
   onSuccess?: TaskCallback;
+  retries?: JobRetries;
+  schedule?: JobSchedule[];
 };
 
-type WithFrogBotRequest<A> = A extends { inlineTask: unknown; req: PayloadRequest }
-  ? Omit<A, 'inlineTask' | 'req'> & { inlineTask: RunInlineTaskFunction; req: FrogBotRequest }
-  : A extends { req: PayloadRequest }
-    ? Omit<A, 'req'> & { req: FrogBotRequest }
-    : A;
+type HandlerArgs<A> = Omit<FrogBotArgs<A>, 'inlineTask'> & { inlineTask: RunInlineTaskFunction };
 
 type PayloadTaskHandler<
   T extends keyof PayloadTypedJobs['tasks'] | { input: object; output: object },
@@ -64,13 +113,9 @@ type PayloadTaskHandler<
 
 export type TaskHandler<
   T extends keyof PayloadTypedJobs['tasks'] | { input: object; output: object } = TaskSlug,
-> = (
-  args: WithFrogBotRequest<Parameters<PayloadTaskHandler<T>>[0]>,
-) => ReturnType<PayloadTaskHandler<T>>;
+> = (args: HandlerArgs<Parameters<PayloadTaskHandler<T>>[0]>) => ReturnType<PayloadTaskHandler<T>>;
 
-export type TaskCallback = (
-  args: WithFrogBotRequest<Parameters<NonNullable<PayloadTaskConfig['onSuccess']>>[0]>,
-) => ReturnType<NonNullable<PayloadTaskConfig['onSuccess']>>;
+export type TaskCallback = FrogBotCallback<NonNullable<PayloadTaskConfig['onSuccess']>>;
 
 export type UntypedJobs = {
   tasks: Record<string, { input?: JsonObject; output?: JsonObject }>;
@@ -88,7 +133,7 @@ type WorkflowInput<T extends JobWorkflowSlug | object> = T extends JobWorkflowSl
   : T;
 
 export type WorkflowHandler<T extends JobWorkflowSlug | object = object> = (
-  args: WithFrogBotRequest<Parameters<PayloadWorkflowHandler<WorkflowInput<T>>>[0]> & {
+  args: HandlerArgs<Parameters<PayloadWorkflowHandler<WorkflowInput<T>>>[0]> & {
     waitFor: WaitFor;
     foreach: Foreach;
     parallel: Parallel;
@@ -97,8 +142,10 @@ export type WorkflowHandler<T extends JobWorkflowSlug | object = object> = (
 
 export type WorkflowConfig<T extends JobWorkflowSlug | object = object> = Omit<
   PayloadWorkflowConfig<WorkflowInput<T>>,
-  'concurrency' | 'handler' | 'slug'
+  'concurrency' | 'handler' | 'retries' | 'schedule' | 'slug'
 > & {
+  retries?: JobRetries;
+  schedule?: JobSchedule[];
   concurrency?: WithoutExclusive<PayloadWorkflowConfig<WorkflowInput<T>>['concurrency']>;
   handler:
     | WorkflowHandler<T>

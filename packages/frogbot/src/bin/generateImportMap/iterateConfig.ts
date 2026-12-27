@@ -4,7 +4,7 @@ import { isUserMenuSettingsGroup } from 'payload/shared';
 
 import { isIconComponent } from '../../admin/icons.js';
 import { isNavLink } from '../../admin/navItems.js';
-import type { RootAdminComponents, SettingsEntry } from '../../admin/types.js';
+import type { BuiltChatComponents, RootAdminComponents, SettingsEntry } from '../../admin/types.js';
 import { signInMethods } from '../../config/rewriteComponentPaths.js';
 import type { AddToImportMap, Imports, InternalImportMap } from './index.js';
 import { iterateCollections } from './iterateCollections.js';
@@ -98,48 +98,30 @@ export function iterateConfig({
   }
 
   addToImportMap(shellComponents.navSections);
-  const chatComponents = shellComponents as typeof shellComponents & {
-    chat?: {
-      AddMenu?: string;
-      afterAddMenu?: string[];
-      AgentPicker?: string;
-      AssistantMessageActions?: string;
-      artifactKinds?: Record<string, { Component?: string }>;
-      beforeModelPicker?: string[];
-      Chat?: string;
-      ChatTitle?: string;
-      composerMenuItems?: string[];
-      fileViewers?: Array<{ Component?: string }>;
-      Greeting?: string;
-      MicButton?: string;
-      ModelPicker?: string;
-      SendButton?: string;
-      toolComponents?: Record<string, Record<string, string>>;
-      UserMessageActions?: string;
-    };
-  };
 
-  addToImportMap(chatComponents.chat?.Chat);
-  addToImportMap(chatComponents.chat?.Greeting);
-  addToImportMap(chatComponents.chat?.UserMessageActions);
-  addToImportMap(chatComponents.chat?.AssistantMessageActions);
-  addToImportMap(chatComponents.chat?.ChatTitle);
-  addToImportMap(chatComponents.chat?.AgentPicker);
-  addToImportMap(chatComponents.chat?.AddMenu);
-  addToImportMap(chatComponents.chat?.composerMenuItems);
-  addToImportMap(chatComponents.chat?.afterAddMenu);
-  addToImportMap(chatComponents.chat?.beforeModelPicker);
-  addToImportMap(chatComponents.chat?.ModelPicker);
-  addToImportMap(chatComponents.chat?.MicButton);
-  addToImportMap(chatComponents.chat?.SendButton);
+  const chatComponents: BuiltChatComponents | undefined = shellComponents.chat;
 
-  for (const viewer of chatComponents.chat?.fileViewers ?? []) addToImportMap(viewer.Component);
+  addToImportMap(chatComponents?.Chat);
+  addToImportMap(chatComponents?.Greeting);
+  addToImportMap(chatComponents?.UserMessageActions);
+  addToImportMap(chatComponents?.AssistantMessageActions);
+  addToImportMap(chatComponents?.ChatTitle);
+  addToImportMap(chatComponents?.AgentPicker);
+  addToImportMap(chatComponents?.AddMenu);
+  addToImportMap(chatComponents?.composerMenuItems);
+  addToImportMap(chatComponents?.afterAddMenu);
+  addToImportMap(chatComponents?.beforeModelPicker);
+  addToImportMap(chatComponents?.ModelPicker);
+  addToImportMap(chatComponents?.MicButton);
+  addToImportMap(chatComponents?.SendButton);
 
-  for (const kind of Object.values(chatComponents.chat?.artifactKinds ?? {})) {
+  for (const viewer of chatComponents?.fileViewers ?? []) addToImportMap(viewer.Component);
+
+  for (const kind of Object.values(chatComponents?.artifactKinds ?? {})) {
     addToImportMap(kind.Component);
   }
 
-  for (const components of Object.values(chatComponents.chat?.toolComponents ?? {})) {
+  for (const components of Object.values(chatComponents?.toolComponents ?? {})) {
     for (const component of Object.values(components)) addToImportMap(component);
   }
 

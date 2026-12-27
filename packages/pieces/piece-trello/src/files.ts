@@ -1,9 +1,10 @@
 import type { FrogBotRequest } from 'frogbot';
-import { readPieceFile } from 'frogbot/pieces';
+import { type pieceFileInput, readPieceFile } from 'frogbot/pieces';
+import type { z } from 'zod';
 
 export async function loadAttachment(
   req: FrogBotRequest,
-  value: { fileId: number | string; name?: string },
+  value: z.output<typeof pieceFileInput>,
   overrideAccess: boolean,
 ) {
   const file = await readPieceFile(req, 'Trello', { id: value.fileId, overrideAccess });

@@ -29,6 +29,8 @@ export type ChatManifest<TModel extends string = string> = {
   defaultAgent: string;
   agents: (AgentManifestEntry<TModel> & { profile?: AgentProfile })[];
   transcribe: boolean;
+  /** Live dictation is available: the mic calls the adapter's `dictate`. Without it the mic records a clip for `transcribe`. */
+  dictate?: boolean;
   /** `false` hides the agent, model and reasoning pickers and opens `defaultAgent` with its default model. */
   pickers?: false;
   /** Read aloud is available: the adapter's `speak` may be called. */
@@ -51,4 +53,19 @@ export type PanelContextPartData = {
   label: string;
   /** Text the person selected in it, if any. */
   selection?: string;
+};
+
+/**
+ * What the person's browser answers an `open_record` call with: `shown` when the panel shows the
+ * record; `held` when unsaved edits kept the record it shows now, named by `showing`; `unavailable`
+ * when there's no record panel (`no-panel`), the call wasn't made while the person watched
+ * (`not-live`), or the panel couldn't load the record (`unreadable`).
+ */
+export type OpenRecordOutput = {
+  status: 'shown' | 'held' | 'unavailable';
+  collection: string;
+  id: number | string;
+  reason?: 'unsaved-changes' | 'not-live' | 'no-panel' | 'unreadable';
+  /** The record the panel kept showing, when the call was held. */
+  showing?: string;
 };

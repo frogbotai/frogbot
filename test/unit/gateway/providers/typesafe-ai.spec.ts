@@ -10,10 +10,12 @@ import { DEFAULT_MODEL_CATALOG } from '../../../../packages/gateway/src/provider
 import { calculateModelCostUSD } from '../../../../packages/gateway/src/providers/cost.js';
 import {
   buildProviderRegistry,
+  providers,
   requireEvaluationModel,
 } from '../../../../packages/gateway/src/providers/registry.js';
-import { typeSafeAiProvider } from '../../../../packages/gateway/src/providers/typesafe-ai/index.js';
 import { providerMap, testEnv } from '../config/fixtures.js';
+
+const typeSafeAiProvider = providers['typesafe-ai'];
 
 describe('TypeSafe AI provider', () => {
   it('discovers credentials only when TYPESAFE_AI_API_KEY is set', () => {
@@ -50,7 +52,7 @@ describe('TypeSafe AI provider', () => {
     expect(() => provider.imageModel('jev-latest')).toThrow(NoSuchModelError);
     expect(() =>
       requireEvaluationModel({
-        provider: otherProvider!,
+        instance: otherProvider!,
         providerName: 'groq',
         modelName: 'llama-3.3-70b-versatile',
       }),

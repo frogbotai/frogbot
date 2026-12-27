@@ -1,18 +1,12 @@
 import { z } from 'zod';
 
-import type { GithubClient } from './client.js';
+import { type GithubClient, repoPath } from './client.js';
 import { branchOutput, githubObject, issueOutput, repositoryInput, userOutput } from './schemas.js';
 
-type OptionArgs = { client: GithubClient; input: Record<string, unknown> };
+type OptionArgs = { client: GithubClient; input: Record<string, unknown>; signal?: AbortSignal };
 
-function repository(input: Record<string, unknown>) {
-  const parsed = repositoryInput.safeParse(input.repository);
-
-  return parsed.success ? parsed.data : undefined;
-}
-
-export async function repositories({ client }: OptionArgs) {
-  const values = await client.listAll('/user/repos', githubObject);
+export async function repositories({ client, signal }: OptionArgs) {
+  const values = await client.listAll('/user/repos', githubObject, { signal });
 
   return values.flatMap((value) => {
     const parsed = z.looseObject({ name: z.string(), owner: userOutput }).safeParse(value);
@@ -28,74 +22,42 @@ export async function repositories({ client }: OptionArgs) {
   });
 }
 
-export async function branches({ client, input }: OptionArgs) {
-  const repo = repository(input);
-  if (!repo) return [];
-
-  return (await client.listAll(`/repos/${repo.owner}/${repo.repo}/branches`, branchOutput)).map(
-    (branch) => ({
-      label: branch.name,
-      value: branch.name,
-    }),
-  );
-}
-
-export async function issues({ client, input }: OptionArgs) {
-  const repo = repository(input);
-  if (!repo) return [];
-
-  return (await client.listAll(`/repos/${repo.owner}/${repo.repo}/issues`, issueOutput)).map(
-    (issue) => ({
-      label: `#${issue.number} - ${issue.title}`,
-      value: String(issue.number),
-    }),
-  );
-}
-
-async function namedOptions(
-  client: GithubClient,
-  input: Record<string, unknown>,
+function repoOptions<TSchema extends z.ZodType>(
   resource: string,
+  schema: TSchema,
+  toOption: (value: z.output<TSchema>) => { label: string; value: string },
 ) {
-  const repo = repository(input);
-  if (!repo) return [];
+  return async ({ client, input, signal }: OptionArgs) => {
+    const repository = repositoryInput.safeParse(input.repository);
+    if (!repository.success) return [];
 
-  const schema = z.looseObject({ name: z.string() });
+    const path = `${repoPath(repository.data)}/${resource}`;
+    const values = await client.listAll(path, schema, { signal });
 
-  return (await client.listAll(`/repos/${repo.owner}/${repo.repo}/${resource}`, schema)).map(
-    (value) => ({
-      label: value.name,
-      value: value.name,
-    }),
-  );
+    return values.map(toOption);
+  };
 }
 
-export const labels = ({ client, input }: OptionArgs) => namedOptions(client, input, 'labels');
+const byName = ({ name }: { name: string }) => ({ label: name, value: name });
 
-export async function assignees({ client, input }: OptionArgs) {
-  const repo = repository(input);
-  if (!repo) return [];
+export const branches = repoOptions('branches', branchOutput, byName);
 
-  return (await client.listAll(`/repos/${repo.owner}/${repo.repo}/assignees`, userOutput)).map(
-    (user) => ({
-      label: user.login,
-      value: user.login,
-    }),
-  );
-}
+export const issues = repoOptions('issues', issueOutput, ({ number, title }) => ({
+  label: `#${number} - ${title}`,
+  value: String(number),
+}));
 
-export async function milestones({ client, input }: OptionArgs) {
-  const repo = repository(input);
-  if (!repo) return [];
+export const labels = repoOptions('labels', z.looseObject({ name: z.string() }), byName);
 
-  const schema = z.looseObject({ number: z.number().int(), title: z.string() });
+export const assignees = repoOptions('assignees', userOutput, ({ login }) => ({
+  label: login,
+  value: login,
+}));
 
-  return (await client.listAll(`/repos/${repo.owner}/${repo.repo}/milestones`, schema)).map(
-    (value) => ({
-      label: value.title,
-      value: String(value.number),
-    }),
-  );
-}
+export const milestones = repoOptions(
+  'milestones',
+  z.looseObject({ number: z.number().int(), title: z.string() }),
+  ({ number, title }) => ({ label: title, value: String(number) }),
+);
 
 export const repositoryOptions = { repository: repositories };

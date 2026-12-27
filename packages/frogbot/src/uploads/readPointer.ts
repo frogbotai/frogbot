@@ -1,7 +1,7 @@
 import { frogbotError } from '../errors/catalog.js';
 import type { TypeWithID } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { type FilePointer, parsePointer } from './pointer.js';
+import { type FilePointer, formatPointer, parsePointer } from './pointer.js';
 import { readStoredBytes } from './storedFile.js';
 
 export type ReadPointerProps = {
@@ -45,31 +45,87 @@ export function pointerCollection(req: FrogBotRequest, { role }: FilePointer): s
 }
 
 /** Loads a pointer's document and bytes with the request user's access, never skipping it. */
-export async function readPointer({
+export async function readPointer({ pointer, ...args }: ReadPointerProps): Promise<PointerFile> {
+  return readRunFile({
+    ...args,
+    pointer: typeof pointer === 'string' ? parsePointer(pointer) : pointer,
+    overrideAccess: false,
+  });
+}
+
+export type RunFileAccess = {
+  req: FrogBotRequest;
+  pointer: FilePointer;
+  overrideAccess: boolean;
+  /** The chat the run is in. A trusted run reads `asset:` pointers only from this chat. */
+  chatId?: string | number;
+};
+
+/**
+ * Finds a pointer's document for a run. With `overrideAccess: false` the person's access applies.
+ * A trusted run (`overrideAccess: true`) reads `asset:` pointers only from its own chat, and none
+ * outside a chat.
+ */
+export async function findRunFile({
   req,
   pointer,
-  maxBytes,
-  timeoutMs,
-}: ReadPointerProps): Promise<PointerFile> {
-  const parsed = typeof pointer === 'string' ? parsePointer(pointer) : pointer;
-  const collection = pointerCollection(req, parsed);
-  const label = `${parsed.role}:${parsed.id}`;
+  overrideAccess,
+  chatId,
+  depth,
+}: RunFileAccess & { depth?: number }): Promise<Pick<PointerFile, 'collection' | 'doc'>> {
+  const collection = pointerCollection(req, pointer);
+  const label = formatPointer(pointer);
+  const { id } = pointer;
 
-  let doc: PointerFile['doc'];
+  if (pointer.role === 'file' || !overrideAccess) {
+    try {
+      const doc = await req.frogbot.findByID({ collection, id, depth, req, overrideAccess });
 
-  try {
-    doc = await req.frogbot.findByID({
-      collection,
-      id: parsed.id,
-      depth: 0,
-      req,
-      overrideAccess: false,
-    });
-  } catch (error) {
-    throw fileReadError(error, label);
+      return { collection, doc };
+    } catch (error) {
+      throw fileReadError(error, label);
+    }
   }
 
-  const { filename, mimeType } = doc;
+  if (chatId === undefined) {
+    throw frogbotError(
+      'chat.file-forbidden',
+      `File '${label}' is a chat attachment, and a run outside a chat (such as a schedule) can't read one. Save it to the files collection and use its file: pointer.`,
+    );
+  }
+
+  const { docs } = await req.frogbot.find({
+    collection,
+    where: { and: [{ id: { equals: id } }, { chat: { equals: chatId } }] },
+    depth: depth ?? 0,
+    limit: 1,
+    pagination: false,
+    req,
+    overrideAccess: true,
+  });
+
+  const [doc] = docs;
+
+  if (!doc) throw frogbotError('chat.file-not-found', `File '${label}' not found in this chat.`);
+
+  return { collection, doc };
+}
+
+/** Reads a found document's bytes from storage and names its type. */
+export async function readRunFileBytes({
+  req,
+  pointer,
+  collection,
+  doc,
+  maxBytes,
+  timeoutMs,
+}: Pick<PointerFile, 'pointer' | 'collection' | 'doc'> & {
+  req: FrogBotRequest;
+  maxBytes?: number;
+  timeoutMs?: number;
+}): Promise<PointerFile> {
+  const { filename, mimeType, prefix } = doc;
+  const label = formatPointer(pointer);
 
   if (typeof filename !== 'string') {
     throw frogbotError('chat.file-unavailable', `File '${label}' is unavailable.`);
@@ -82,7 +138,7 @@ export async function readPointer({
       id: doc.id,
       filename,
       filesize: doc.filesize,
-      ...(typeof doc.prefix === 'string' ? { prefix: doc.prefix } : {}),
+      ...(typeof prefix === 'string' ? { prefix } : {}),
     },
     label,
     signal: req.signal,
@@ -91,13 +147,34 @@ export async function readPointer({
   });
 
   return {
-    pointer: parsed,
+    pointer,
     collection,
     doc,
     filename,
     mimeType: typeof mimeType === 'string' ? mimeType : 'application/octet-stream',
     data,
   };
+}
+
+/**
+ * Reads a pointer's document with `findRunFile`'s access rules, then its bytes from storage. The
+ * read stops with the run, gives up after `timeoutMs` (30 seconds by default) and refuses a file
+ * over `maxBytes`.
+ */
+export async function readRunFile({
+  maxBytes,
+  timeoutMs,
+  ...access
+}: RunFileAccess & { maxBytes?: number; timeoutMs?: number }): Promise<PointerFile> {
+  const { req, pointer } = access;
+
+  return readRunFileBytes({
+    req,
+    pointer,
+    ...(await findRunFile({ ...access, depth: 0 })),
+    maxBytes,
+    timeoutMs,
+  });
 }
 
 /** The catalog error for a failed file document read, naming the file: forbidden for a 403, else not found. */

@@ -16,13 +16,7 @@ describe('sanitizeCollection auth', () => {
     );
   });
 
-  it('never passes useAPIKey through to Payload', () => {
-    const collection = sanitize({ tokenExpiration: 60 });
-
-    expect(collection.auth).toEqual({ tokenExpiration: 60 });
-  });
-
-  it('keeps maxSessionAge in FrogBot and wraps the collection refresh hooks with the cap', () => {
+  it('keeps maxSessionAge in FrogBot and wraps the collection refresh hooks with the cap', async () => {
     const existingRefresh = vi.fn();
     const existingAfterRefresh = vi.fn();
     const collection = sanitize(
@@ -35,14 +29,20 @@ describe('sanitizeCollection auth', () => {
     const [check, existing, sign] = collection.hooks?.refresh ?? [];
 
     expect(collection.hooks?.refresh).toHaveLength(3);
-    expect(existing).toBe(existingRefresh);
     expect(check).not.toBe(sign);
+
+    await existing({ req: {} } as never);
+
+    expect(existingRefresh).toHaveBeenCalledOnce();
 
     const [guard, afterRefresh] = collection.hooks?.afterRefresh ?? [];
 
     expect(collection.hooks?.afterRefresh).toHaveLength(2);
-    expect(guard).not.toBe(existingAfterRefresh);
-    expect(afterRefresh).toBe(existingAfterRefresh);
+
+    await afterRefresh({ req: {} } as never);
+
+    expect(existingAfterRefresh).toHaveBeenCalledOnce();
+    expect(guard).not.toBe(afterRefresh);
   });
 });
 
@@ -115,20 +115,6 @@ describe('sanitizeCollection admin', () => {
 
     expect(() => sanitizeCollection(collection, vi.fn(), { resolveFrogBot: vi.fn() })).toThrow(
       "[frogbot] Collection 'posts' admin.defaultDocumentLayout isn't a FrogBot option: the first entry in admin.views is the default view, so list a gallery view first for a grid. See https://docs.frogbot.ai/admin/collection-gallery.",
-    );
-  });
-});
-
-describe('sanitizeCollection admin icon', () => {
-  it("rejects Payload's admin.components.Icon and points to admin.icon", () => {
-    const collection = {
-      slug: 'posts',
-      admin: { components: { Icon: './Icon#Icon' } },
-      fields: [],
-    } as unknown as CollectionConfig;
-
-    expect(() => sanitizeCollection(collection, vi.fn(), { resolveFrogBot: vi.fn() })).toThrow(
-      "[frogbot] Collection 'posts' admin.components.Icon isn't a FrogBot option: set admin.icon to a built-in icon name or a component path. See https://docs.frogbot.ai/admin/admin-navigation#collection-icons-and-placement.",
     );
   });
 });

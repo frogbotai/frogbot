@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import type { AgentModelId, FrogBotInstance } from 'frogbot';
+import type { AgentModelId } from 'frogbot';
 import { buildConfig } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { question, type QuestionInput } from 'frogbot/tools';
@@ -70,7 +70,7 @@ describe.skipIf(!RUN_E2E)(
   () => {
     let api: LinearApi;
     let dataDir: string;
-    let frogbot: FrogBotInstance;
+    let frogbot: FrogBot;
     let model: StubChatModel;
     let server: Awaited<ReturnType<typeof startPieceServer>>;
     const blockedRequests: string[] = [];

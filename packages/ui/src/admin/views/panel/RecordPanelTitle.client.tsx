@@ -1,5 +1,7 @@
 'use client';
 
+import './RecordPanelTitle.css';
+
 import { getTranslation } from '@payloadcms/translations';
 import { useDocumentInfo, useField, useFormInitializing, useTranslation } from '@payloadcms/ui';
 import type { ClientField } from 'payload';

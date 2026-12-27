@@ -1,13 +1,13 @@
-import { definePlugin, type FrogBotConfig, type Plugin } from 'frogbot';
+import { createFolderField, definePlugin, resolveUserSlug } from 'frogbot';
 import { question } from 'frogbot/tools';
 
 import { researchTask } from './job.js';
 import { runsCollection } from './runs.js';
-import { CARD, deepResearchStatusTool, deepResearchTool } from './tools.js';
+import { CARD } from './tools.js';
 import type { DeepResearchPluginOptions } from './types.js';
 
-export { type SearchResult, searchResults } from './search.js';
 export type { DeepResearchStarted } from './tools.js';
+export { deepResearch, readResearch } from './tools.js';
 export type { DeepResearchPluginOptions, DeepResearchSearch, DeepResearchStatus } from './types.js';
 
 declare module 'frogbot' {
@@ -16,24 +16,10 @@ declare module 'frogbot' {
   }
 }
 
-const FOLDER_FIELD = '_h_folders';
+const QUESTION_CARD = question.component as string;
 
 function fail(message: string): never {
   throw new Error(`[plugin-deep-research] ${message}`);
-}
-
-function userSlug(config: FrogBotConfig): string {
-  const auth = config.collections.filter((collection) => Boolean(collection.auth));
-  if (auth.length === 1) return auth[0].slug;
-  if (config.admin?.user && auth.some((collection) => collection.slug === config.admin?.user)) {
-    return config.admin.user;
-  }
-
-  return fail(
-    auth.length === 0
-      ? 'needs an auth collection.'
-      : 'set admin.user when several auth collections exist.',
-  );
 }
 
 function whole(name: string, value: number | undefined, fallback: number, max: number): number {
@@ -53,7 +39,11 @@ function atLeastOne(name: string, value: number | undefined): number | undefined
   return value;
 }
 
-const deepResearch = definePlugin<DeepResearchPluginOptions>({
+/**
+ * Deep research for agents: the runs collection and the background job that researches a question on the web and writes
+ * a cited markdown report. An agent gets it by listing `deepResearch`, and optionally `readResearch`, in its `tools`.
+ */
+export const deepResearchPlugin = definePlugin<DeepResearchPluginOptions>({
   slug: 'plugin-deep-research',
   plugin: ({ config, options }) => {
     if (typeof options.search !== 'function') {
@@ -74,44 +64,30 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
 
     const folders = config.collections.find((collection) => collection.folders)?.slug ?? 'folders';
     const folder = options.folder?.trim() || 'Research';
-    const agentSlugs = new Set(options.agents ?? (config.agents ?? []).map((agent) => agent.slug));
-
-    for (const slug of agentSlugs) {
-      if (!config.agents?.some((agent) => agent.slug === slug)) {
-        fail(`agents names "${slug}", which isn't an agent.`);
-      }
-    }
-
-    const users = userSlug(config);
-    const store = { files, folders, folderField: FOLDER_FIELD };
+    const users = resolveUserSlug(config);
+    const store = { files, folders, folderField: createFolderField({ relationTo: folders }).name };
     const maxActiveRuns = whole('maxActiveRuns', options.maxActiveRuns, 2, 100);
-    const tools = [
-      deepResearchTool({ defaultFolder: folder, maxActiveRuns, users }),
-      deepResearchStatusTool,
-    ];
-
-    for (const agent of config.agents ?? []) {
-      if (!agentSlugs.has(agent.slug)) continue;
-      const taken = (agent.tools ?? []).find(
-        (tool) => 'slug' in tool && tools.some((own) => own.slug === tool.slug),
-      );
-
-      if (taken && 'slug' in taken) {
-        fail(`agent "${agent.slug}" already has a tool named "${taken.slug}".`);
-      }
-    }
 
     return {
       ...config,
-      admin: withToolComponents(config.admin),
-      collections: [...config.collections, runsCollection({ folder, maxActiveRuns, store, users })],
-      agents: (config.agents ?? []).map((agent) => {
-        if (!agentSlugs.has(agent.slug)) return agent;
-        const own = agent.tools ?? [];
-        const has = (slug: string) => own.some((tool) => 'slug' in tool && tool.slug === slug);
-
-        return { ...agent, tools: [...own, ...tools, ...(has('question') ? [] : [question])] };
-      }),
+      admin: {
+        ...config.admin,
+        dependencies: {
+          ...config.admin?.dependencies,
+          [CARD]: { path: CARD, type: 'component' },
+          [QUESTION_CARD]: { path: QUESTION_CARD, type: 'component' },
+        },
+      },
+      collections: [
+        ...config.collections,
+        runsCollection({
+          folder,
+          maxActiveRuns,
+          overrides: options.overrides ?? {},
+          store,
+          users,
+        }),
+      ],
       jobs: {
         ...config.jobs,
         tasks: [
@@ -134,29 +110,3 @@ const deepResearch = definePlugin<DeepResearchPluginOptions>({
     };
   },
 });
-
-type Admin = NonNullable<FrogBotConfig['admin']> & {
-  dependencies?: Record<string, { path: string; type: 'component' }>;
-};
-
-function withToolComponents(admin: FrogBotConfig['admin']): Admin {
-  const current: Admin | undefined = admin;
-  const paths = [CARD, question.component].filter((path): path is string => Boolean(path));
-
-  return {
-    ...current,
-    dependencies: {
-      ...current?.dependencies,
-      ...Object.fromEntries(paths.map((path) => [path, { path, type: 'component' as const }])),
-    },
-  };
-}
-
-/**
- * Deep research for agents. Adds `deep_research`, which researches a question on the web in a background job and writes
- * a cited markdown report, kept as a file of the chat it started from, and `deep_research_status`, which reads a run and
- * its report.
- */
-export function deepResearchPlugin(options: DeepResearchPluginOptions): Plugin {
-  return deepResearch(options);
-}

@@ -2,7 +2,7 @@ import type { RootAdminConfig, SettingsEntry } from '../admin/types.js';
 import type { AgentConfig } from '../agents/types.js';
 import type { AIConfig } from '../ai/types.js';
 import type { DeployTarget } from '../bin/deploy/types.js';
-import type { CollectionConfig } from '../collections/config/types.js';
+import type { Access, CollectionAccess, CollectionConfig } from '../collections/config/types.js';
 import type { ConnectionsConfig } from '../connections/types.js';
 import type { DatabaseAdapter } from '../database/types.js';
 import type { Endpoint } from '../endpoints/types.js';
@@ -11,7 +11,7 @@ import type { FrogBot, InitOptions } from '../frogbot.js';
 import type { JobsConfig } from '../jobs/types.js';
 import type { MCPServer } from '../mcp/types.js';
 import type { MemoryAdapter } from '../memory/types.js';
-import type { EmailPiece } from '../pieces/email.js';
+import type { EmailPieceInstance } from '../pieces/types.js';
 import type { Plugin } from '../plugin.js';
 import type { AnyTool } from '../tools/types.js';
 import type {
@@ -76,7 +76,7 @@ type LocalizationConfig = PayloadLocalizationConfig extends infer TConfig
 type PayloadAfterErrorHook = NonNullable<NonNullable<PayloadConfig['hooks']>['afterError']>[number];
 
 export type AfterErrorHook = (
-  args: Omit<Parameters<PayloadAfterErrorHook>[0], 'req'> & { req: FrogBotRequest },
+  args: FrogBotArgs<Parameters<PayloadAfterErrorHook>[0]>,
 ) => ReturnType<PayloadAfterErrorHook>;
 
 export type RootHooks = {
@@ -110,6 +110,7 @@ export type CLICommand = ((context: CLICommandContext) => unknown | Promise<unkn
 
 type FrogBotOverridden =
   | 'admin'
+  | 'baseAccess'
   | 'blocks'
   | 'cli'
   | 'collections'
@@ -119,18 +120,32 @@ type FrogBotOverridden =
   | 'globals'
   | 'hooks'
   | 'jobs'
+  | 'llmInstructions'
   | 'localAPI'
   | 'localization'
   | 'onInit'
   | 'plugins'
+  | 'queryPresets'
   | 'secret'
   | 'storage'
   | 'telemetry';
 
+type PayloadLLMInstructions = Exclude<NonNullable<PayloadConfig['llmInstructions']>, false>;
+
+type PayloadQueryPresets = NonNullable<PayloadConfig['queryPresets']>;
+
 export type OnInit = (frogbot: FrogBot) => Promise<void> | void;
 
 export type FrogBotConfig = Omit<PayloadConfig, FrogBotOverridden> & {
+  /** Access every collection starts from. Each function gets `FrogBotRequest`. */
+  baseAccess?: { collections?: CollectionAccess };
   blocks?: Block[];
+  /** Who may edit saved LLM instructions. `access` gets `FrogBotRequest`. */
+  llmInstructions?: false | (Omit<PayloadLLMInstructions, 'access'> & { access?: Access });
+  /** Saved list queries. Each `access` function gets `FrogBotRequest`. */
+  queryPresets?: Omit<PayloadQueryPresets, 'access'> & {
+    access: { [K in keyof PayloadQueryPresets['access']]?: Access };
+  };
   /** Server-side secret used for tokens, cookies, and signing. */
   secret: string;
   /** Database adapter from a third-party package. */
@@ -139,7 +154,7 @@ export type FrogBotConfig = Omit<PayloadConfig, FrogBotOverridden> & {
   localization?: false | LocalizationConfig;
   /** Collections authored with FrogBot's `CollectionConfig`. */
   collections: CollectionConfig[];
-  email?: EmailPiece | Promise<EmailPiece>;
+  email?: EmailPieceInstance | Promise<EmailPieceInstance>;
   /** Agent configs registered at boot and exposed via frogbot.agents. */
   agents?: AgentConfig[];
   /** Standalone tools and MCP servers available to agents, outside of any piece. */

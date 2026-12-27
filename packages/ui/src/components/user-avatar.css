@@ -3,7 +3,24 @@
     color: var(--color-text-secondary);
     font-weight: 600;
     letter-spacing: 0.02em;
-    line-height: 1;
+  }
+
+  /*
+    SVG text, so the baseline is placed from the font's cap height rather than from line-box
+    metrics, which browsers round to whole pixels and which put the letters up to 2px off centre
+    when zoomed. The em fallback is Inter's half cap height, for browsers without the cap unit.
+  */
+  .fb-user-avatar__initials {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .fb-user-avatar__initials text {
+    fill: currentColor;
+    text-anchor: middle;
+    transform: translateY(0.36em);
+    transform: translateY(0.5cap);
   }
 }
 

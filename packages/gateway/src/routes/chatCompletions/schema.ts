@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-import { RequestValidationError } from '../../errors/gatewayError.js';
-import { formatZodPath } from '../../shared/formatZodPath.js';
+import { parseWithSchema } from '../../shared/parseWithSchema.js';
+
+export const KNOWN_ROLES = new Set(['system', 'developer', 'user', 'assistant', 'tool']);
 
 const textPartSchema = z
   .object({
@@ -112,21 +113,24 @@ const toolMessageSchema = z
   })
   .loose();
 
-export const knownMessageSchema = z.discriminatedUnion('role', [
+const knownMessageSchema = z.discriminatedUnion('role', [
   systemMessageSchema,
   userMessageSchema,
   assistantMessageSchema,
   toolMessageSchema,
 ]);
 
-export const unknownMessageSchema = z
-  .object({
-    role: z.string(),
-    content: z.unknown().nullish(),
-  })
-  .loose();
+const messageSchema = z
+  .object({ role: z.string() })
+  .loose()
+  .superRefine((message, ctx) => {
+    if (!KNOWN_ROLES.has(message.role)) return;
 
-const messageSchema = z.union([knownMessageSchema, unknownMessageSchema]);
+    const issue = knownMessageSchema.safeParse(message).error?.issues[0];
+    if (!issue) return;
+
+    ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+  });
 
 const toolDefinitionSchema = z
   .object({
@@ -188,64 +192,6 @@ export const chatCompletionRequestSchema = z
 
 export type ChatCompletionRequest = z.infer<typeof chatCompletionRequestSchema>;
 
-const KNOWN_ROLES = new Set(['system', 'developer', 'user', 'assistant', 'tool']);
-
-/**
- * Validate an unknown body against the chat-completions schema. Throws a
- * `RequestValidationError` for the FIRST issue (route-level error handler
- * emits a single error per response, matching OpenAI's behavior). The
- * additional issues are appended to the message for diagnostic context.
- *
- * Two-pass message validation:
- * 1. Try the strict discriminatedUnion for known roles — produces precise
- *    per-field errors (e.g. param=messages[0].tool_call_id).
- * 2. If the role is not in the known set, accept via the loose catch-all
- *    schema — unknown roles are forwarded by the translator as system.
- * This avoids z.union ambiguity in error reporting while preserving tolerance.
- */
 export function parseChatCompletionRequest(body: unknown): ChatCompletionRequest {
-  const outerResult = chatCompletionRequestSchema.safeParse(body);
-  if (!outerResult.success) {
-    const nonMessageIssues = outerResult.error.issues.filter(
-      (i) => i.path[0] !== 'messages' || i.path.length === 1,
-    );
-
-    if (nonMessageIssues.length > 0) {
-      const first = nonMessageIssues[0];
-      const path = formatZodPath(first.path);
-      const message =
-        nonMessageIssues.length === 1
-          ? first.message
-          : `${first.message} (and ${nonMessageIssues.length - 1} more validation issue${nonMessageIssues.length - 1 === 1 ? '' : 's'})`;
-
-      throw new RequestValidationError({ message, param: path });
-    }
-  }
-
-  const rawMessages = (body as Record<string, unknown>)?.messages;
-  if (Array.isArray(rawMessages)) {
-    for (let i = 0; i < rawMessages.length; i++) {
-      const msg = rawMessages[i];
-      const role = (msg as Record<string, unknown>)?.role;
-      if (typeof role === 'string' && !KNOWN_ROLES.has(role)) {
-        continue;
-      }
-
-      const r = knownMessageSchema.safeParse(msg);
-      if (!r.success) {
-        const first = r.error.issues[0];
-        const path = formatZodPath([...first.path.slice(0, 0), 'messages', i, ...first.path]);
-        const message = first.message;
-        throw new RequestValidationError({ message, param: path });
-      }
-    }
-  }
-
-  if (!outerResult.success) {
-    const first = outerResult.error.issues[0];
-    const path = formatZodPath(first.path);
-    throw new RequestValidationError({ message: first.message, param: path });
-  }
-
-  return outerResult.data;
+  return parseWithSchema(chatCompletionRequestSchema, body);
 }

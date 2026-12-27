@@ -1,4 +1,5 @@
 import { stringify } from 'csv-stringify/sync';
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -34,8 +35,7 @@ function flatten(value: Record<string, unknown>, prefix = ''): Record<string, un
 export const convertJsonToCsv = defineAction({
   slug: 'convertJsonToCsv',
   label: 'Convert JSON to CSV',
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'converted JSON to CSV' : `converted JSON to CSV ${calls.length} times`,
+  summary: times('converted JSON to CSV'),
   description: 'Flatten a JSON array and convert it into CSV text.',
   input: inputSchema,
   output: z.string(),

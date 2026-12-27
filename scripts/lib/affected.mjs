@@ -61,9 +61,19 @@ export const CHECK_INPUTS = {
   lexical: ['pnpm-lock.yaml', 'packages/ui/package.json'],
   messages: ['packages/**/src/**', 'docs/**'],
   'option-tables': ['docs/**'],
-  'package-boundaries': ['packages/**/src/**', 'packages/ui/package.json'],
+  'package-boundaries': [
+    'packages/**/src/**',
+    'packages/ui/package.json',
+    'templates/**',
+    'examples/**',
+  ],
   packages: ['pnpm-workspace.yaml', ...MANIFESTS],
   'peer-variants': ['pnpm-lock.yaml'],
+  'request-functions': [
+    'packages/frogbot/src/**/types.ts',
+    'test/req-frogbot/rows.json',
+    'pnpm-lock.yaml',
+  ],
   scripts: ['CONTRIBUTING.md', ...MANIFESTS],
   'single-frogbot': MANIFESTS,
   'skill-design': [
@@ -75,7 +85,11 @@ export const CHECK_INPUTS = {
   tests: ['test/**', 'packages/**/src/**', 'vitest.config.ts'],
   'ticket-docs': [],
   'typed-lint': ['**/*.{ts,tsx}', '.oxlintrc.json', '**/tsconfig*.json'],
-  'ui-architecture': ['packages/ui/src/**'],
+  'ui-architecture': [
+    'packages/ui/src/**',
+    'packages/plugins/*/src/**/*.css',
+    'scripts/lib/wideHasRules.mjs',
+  ],
 };
 
 const STRUCTURAL_CHECKS = [
@@ -103,7 +117,7 @@ const LEVELS = ['typecheck', 'unit', 'int'];
 
 const PROJECT_GROUPS = {
   unit: 'unit',
-  'gateway-unit': 'unit',
+  'unit-isolated': 'unit',
   ui: 'ui',
   int: 'int',
   'gateway-integration': 'int',

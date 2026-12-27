@@ -12,11 +12,10 @@ export const micIcon: IconNode = [
     'path',
     {
       d: 'M20 11C20 15.4183 16.4183 19 12 19M12 19C7.58172 19 4 15.4183 4 11M12 19V22M12 22H15M12 22H9',
-      strokeLinecap: 'round',
     },
   ],
 ];
 
-const MicIcon = createLucideIcon('Mic', micIcon);
+const MicIcon = createLucideIcon('MicIcon', micIcon);
 
 export default MicIcon;

@@ -24,6 +24,11 @@ import type { CompactionParts } from '../chat/compaction/stream.js';
 import { createCompactionParts } from '../chat/compaction/stream.js';
 import { generateMessage } from '../chat/generateMessage.js';
 import { persistAssistantMessage } from '../chat/messagePersistence.js';
+import { reasoningAuthor, stepReasoning } from '../chat/modelInput/foreignReasoning.js';
+import { sortToolKeys } from '../chat/modelInput/sortKeys.js';
+import { toAgentModelMessages } from '../chat/modelInput/toAgentModelMessages.js';
+import type { AttachmentHashes } from '../chat/modelInput/toModelInput.js';
+import { toModelInput } from '../chat/modelInput/toModelInput.js';
 import { actorFromRequest } from '../chat/turn/actor.js';
 import { messagesConfig, repairInterruptedParts } from '../chat/turn/messages.js';
 import { promoteQueuedMessage, promoteSteerMessages } from '../chat/turn/queue.js';
@@ -34,7 +39,7 @@ import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
-import type { MCPConnections } from '../mcp/connections.js';
+import { bindMCPConnections, type MCPConnections } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
 import type { CompactionInput } from '../memory/agent.js';
 import { startAfterTurn, startBeforeCompaction } from '../memory/agent.js';
@@ -46,10 +51,8 @@ import { resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
 import type { ToolCtx } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { reasoningAuthor, stepReasoning } from '../uploads/foreignReasoning.js';
-import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
-import type { AttachmentHashes } from '../uploads/toModelInput.js';
-import { toModelInput } from '../uploads/toModelInput.js';
+import type { ToolFileCache } from '../uploads/toolFiles.js';
+import { loadToolFiles, toolFilesToUser } from '../uploads/toolFiles.js';
 import { askDepthLimit, consultChain } from './askAgent/chain.js';
 import { usableAskTargets } from './askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from './askAgent/tool.js';
@@ -105,6 +108,7 @@ type AgentRun = {
   promptModel: string;
   models: string[];
   hashes: AttachmentHashes;
+  toolFiles: ToolFileCache;
   mcpTools: ToolSet;
   mcpApprovals: ReadonlyMap<string, ToolApprovalOption>;
   askTool?: ToolSet[string];
@@ -368,21 +372,48 @@ export function createAgentInstance(
                   model,
                   tools,
                   onUnavailable: 'marker',
+                  overrideAccess: ctx.overrideAccess,
+                  toolFiles: run.toolFiles,
                 });
 
           const { inputs, provider } = resolveModelInputs({ config, model });
-          const shape = (stepMessages: ModelMessage[]) =>
-            toModelInput({
-              messages: stepReasoning({
-                messages: stepMessages,
-                promptModel: run.promptModel,
-                model,
-                resolve: (name) => resolveModel(name, config),
-              }),
-              inputs,
-              provider,
-              hashes: run.hashes,
+          const chatModel = run.op.chatModel(model);
+          const shape = (stepMessages: ModelMessage[]) => {
+            const reasoned = stepReasoning({
+              messages: stepMessages,
+              promptModel: run.promptModel,
+              model,
+              resolve: (name) => resolveModel(name, config),
             });
+
+            return sortToolKeys(
+              toModelInput({
+                messages: toolFilesToUser({ messages: reasoned, provider: chatModel.provider }),
+                inputs,
+                provider,
+                hashes: run.hashes,
+              }),
+            );
+          };
+
+          const loaded = await loadToolFiles({
+            req,
+            messages,
+            overrideAccess: ctx.overrideAccess,
+            chatId,
+            cache: run.toolFiles,
+          });
+
+          const loadedInitial =
+            initialMessages === messages
+              ? loaded
+              : await loadToolFiles({
+                  req,
+                  messages: initialMessages,
+                  overrideAccess: ctx.overrideAccess,
+                  chatId,
+                  cache: run.toolFiles,
+                });
 
           if (memory && stepNumber === 0 && !run.baseline) {
             run.recalled = recallMemories(memory, messages);
@@ -391,8 +422,8 @@ export function createAgentInstance(
           const compacted = run.compaction
             ? await compactionStep({
                 run: run.compaction,
-                messages,
-                initialMessages,
+                messages: loaded,
+                initialMessages: loadedInitial,
                 steps,
                 stepNumber,
                 model,
@@ -400,8 +431,8 @@ export function createAgentInstance(
                 shape,
               })
             : steeredMessages.length === 0
-              ? messages
-              : [...messages, ...steeredMessages];
+              ? loaded
+              : [...loaded, ...steeredMessages];
 
           const compaction = run.compaction ? compactionEpoch(run.compaction.history) : undefined;
           if (
@@ -428,7 +459,7 @@ export function createAgentInstance(
           const fit = coreBreakpoints(shaped);
 
           return {
-            model: wrapLanguageModel({ model: run.op.chatModel(model), middleware }),
+            model: wrapLanguageModel({ model: chatModel, middleware }),
             ...callSettings,
             instructions: fit.system
               ? cachedInstructions(
@@ -480,6 +511,7 @@ export function createAgentInstance(
       model,
       tools,
       onUnavailable: 'marker' as const,
+      overrideAccess: opts.overrideAccess === true,
     };
 
     return {
@@ -566,12 +598,14 @@ export function createAgentInstance(
         : false);
 
     const cacheTtl = runCacheTtl(agentConfig.promptCache?.ttl, options.humanPaced === true);
+    const toolFiles: ToolFileCache = new Map();
     const run: AgentRun = {
       op,
       selection,
       promptModel: selection.model,
       models: [],
       hashes: new Map(),
+      toolFiles,
       mcpTools: mcp.tools,
       mcpApprovals: mcp.approvals,
       ...(askTool ? { askTool } : {}),
@@ -587,6 +621,8 @@ export function createAgentInstance(
               tools,
               options: options.compaction,
               abortSignal: call.abortSignal,
+              overrideAccess,
+              toolFiles,
               ...(agentConfig.memory
                 ? {
                     beforeCompaction: (input: CompactionInput) =>
@@ -999,6 +1035,8 @@ export function createAgentInstance(
     stream,
     streamMessage,
   };
+
+  bindMCPConnections(instance, deps.mcp);
 
   return instance;
 }

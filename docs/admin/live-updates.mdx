@@ -65,7 +65,7 @@ export function OverdueCount() {
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `collections` | `string[]` | required | The collections to hear about. Nothing subscribes while it is empty. |
+| `collections` | `string[]` | required | The collections to hear about. A collection that publishes nothing, such as usage logs, is skipped. Nothing subscribes while the list is empty. |
 | `onChange` | `({ changes, resync }) => void` | required | Gets each batch for these collections, or `{ changes: [], resync: true }` after the stream comes back. |
 
 A dropped stream reconnects after 1 second, doubling up to 2 minutes. A tab hidden for 60 seconds closes its stream so it holds no connection, and reopens it when shown again. Either way `onChange` then gets `resync: true`, because changes sent while it was away are gone.

@@ -2,9 +2,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { z } from 'zod';
 
-import { saveChatAsset } from '../chat/saveAsset.js';
+import { saveChatAsset, type SaveChatAssetProps } from '../chat/saveAsset.js';
 import type { DocID } from '../collections/config/types.js';
-import { frogbotError } from '../errors/catalog.js';
 import type { ToolCtx } from '../tools/types.js';
 import type { TypeWithID } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -14,20 +13,13 @@ import {
   looksLikePointer,
   parsePointer,
 } from '../uploads/pointer.js';
-import { fileReadError, pointerCollection } from '../uploads/readPointer.js';
-import { readStoredBytes } from '../uploads/storedFile.js';
+import { fileReadError, findRunFile, readRunFileBytes } from '../uploads/readPointer.js';
 
 /**
  * A document in the files collection. Its shape is the same whatever collections the app declares.
  * A file saved as a chat asset (in a chat with no files collection) has its pointer, `asset:<id>`, as `id`.
  */
 export type PieceFile = TypeWithID & Record<string, unknown>;
-
-export type PieceFileArgs = {
-  overrideAccess: boolean;
-  /** @deprecated The first argument is the request. This one is ignored. */
-  req?: FrogBotRequest;
-};
 
 /** A piece's file input: a pointer such as `asset:12` or `file:7`, or a bare files-collection ID. */
 export const pieceFileId = z
@@ -36,12 +28,23 @@ export const pieceFileId = z
     'The file to use: its pointer exactly as shown, such as asset:12 (a file attached in this chat) or file:7.',
   );
 
+/** A stored file a piece action takes, with an optional new name for it. */
+export const pieceFileInput = z.object({
+  fileId: pieceFileId,
+  name: z.string().optional().meta({ description: 'The file name; defaults to the stored one.' }),
+});
+
 /** What a piece returns for a file it saved. `id` is the pointer in a chat with no files collection. */
 export const savedPieceFile = z.object({
   id: z.union([z.string(), z.number()]),
   filename: z.string(),
+  mimeType: z.string(),
+  /** Bytes. */
+  size: z.number(),
   url: z.string().optional(),
 });
+
+export type SavedPieceFile = z.output<typeof savedPieceFile>;
 
 const pieceTool = new AsyncLocalStorage<ToolCtx>();
 
@@ -84,79 +87,28 @@ export function filesCollectionSlug(req: FrogBotRequest, piece: string): string 
 
 type StoredFile = { collection: string; doc: PieceFile; pointer: FilePointer };
 
-async function readDoc(label: string, read: () => Promise<PieceFile>): Promise<PieceFile> {
-  try {
-    return await read();
-  } catch (error) {
-    throw fileReadError(error, label);
-  }
-}
-
-async function findAsset(
-  req: FrogBotRequest,
-  collection: string,
-  id: string,
-  { overrideAccess, depth }: { overrideAccess: boolean; depth?: number },
-): Promise<PieceFile> {
-  const label = formatPointer({ role: 'asset', id });
-
-  if (!overrideAccess) {
-    return readDoc(label, () =>
-      req.frogbot.findByID({ collection, id, depth, req, overrideAccess: false }),
-    );
-  }
-
-  const chatId = chatTarget(req)?.agent.chatId;
-
-  if (chatId === undefined) {
-    throw frogbotError(
-      'chat.file-forbidden',
-      `File '${label}' is a chat attachment, and a run outside a chat (such as a schedule) can't read one. Save it to the files collection and use its file: pointer.`,
-    );
-  }
-
-  const { docs } = await req.frogbot.find({
-    collection,
-    where: { and: [{ id: { equals: id } }, { chat: { equals: chatId } }] },
-    depth: depth ?? 0,
-    limit: 1,
-    pagination: false,
-    req,
-    overrideAccess: true,
-  });
-
-  const [doc] = docs;
-
-  if (!doc) throw frogbotError('chat.file-not-found', `File '${label}' not found in this chat.`);
-
-  return doc;
-}
-
 async function findStoredFile(
   req: FrogBotRequest,
   piece: string,
   { id, overrideAccess, depth }: { id: DocID; overrideAccess: boolean; depth?: number },
 ): Promise<StoredFile> {
-  if (!looksLikePointer(id)) {
-    const collection = requireFilesSlug(req, piece);
-    const pointer: FilePointer = { role: 'file', id: String(id) };
-    const doc = await readDoc(formatPointer(pointer), () =>
-      req.frogbot.findByID({ collection, id, depth, req, overrideAccess }),
-    );
+  if (looksLikePointer(id)) {
+    const pointer = parsePointer(id);
+    const chatId = chatTarget(req)?.agent.chatId;
 
-    return { collection, doc, pointer };
+    return { ...(await findRunFile({ req, pointer, overrideAccess, chatId, depth })), pointer };
   }
 
-  const pointer = parsePointer(id);
-  const collection = pointerCollection(req, pointer);
-  const doc =
-    pointer.role === 'asset'
-      ? await findAsset(req, collection, pointer.id, { overrideAccess, depth })
-      : await readDoc(formatPointer(pointer), () =>
-          req.frogbot.findByID({ collection, id: pointer.id, depth, req, overrideAccess }),
-        );
+  const collection = requireFilesSlug(req, piece);
+  const pointer: FilePointer = { role: 'file', id: String(id) };
 
-  return { collection, doc, pointer };
+  try {
+    const doc = await req.frogbot.findByID({ collection, id, depth, req, overrideAccess });
+
+    return { collection, doc, pointer };
+  } catch (error) {
+    throw fileReadError(error, formatPointer(pointer));
+  }
 }
 
 function withPointerId({ doc, pointer }: StoredFile): PieceFile {
@@ -171,7 +123,7 @@ function withPointerId({ doc, pointer }: StoredFile): PieceFile {
 export async function findPieceFile(
   req: FrogBotRequest,
   piece: string,
-  args: PieceFileArgs & { id: DocID; depth?: number },
+  args: { overrideAccess: boolean; id: DocID; depth?: number },
 ): Promise<PieceFile> {
   return withPointerId(await findStoredFile(req, piece, args));
 }
@@ -194,49 +146,29 @@ export type PieceFileContent = {
 export async function readPieceFile(
   req: FrogBotRequest,
   piece: string,
-  args: PieceFileArgs & { id: DocID; maxBytes?: number; timeoutMs?: number },
+  args: { overrideAccess: boolean; id: DocID; maxBytes?: number; timeoutMs?: number },
 ): Promise<PieceFileContent> {
   const stored = await findStoredFile(req, piece, { ...args, depth: 0 });
-  const { doc, collection } = stored;
-  const pointer = formatPointer(stored.pointer);
-  const { filename, mimeType, prefix } = doc;
-
-  if (typeof filename !== 'string') {
-    throw frogbotError('chat.file-unavailable', `File '${pointer}' is unavailable.`);
-  }
-
-  const data = await readStoredBytes({
+  const file = await readRunFileBytes({
     req,
-    collection,
-    doc: {
-      id: doc.id,
-      filename,
-      filesize: doc.filesize,
-      ...(typeof prefix === 'string' ? { prefix } : {}),
-    },
-    label: pointer,
-    signal: req.signal,
+    collection: stored.collection,
+    doc: stored.doc,
+    pointer: stored.pointer,
     maxBytes: args.maxBytes,
     timeoutMs: args.timeoutMs,
   });
 
   return {
     doc: withPointerId(stored),
-    pointer,
-    data,
-    filename,
-    mimeType: typeof mimeType === 'string' ? mimeType : 'application/octet-stream',
+    pointer: formatPointer(stored.pointer),
+    data: file.data,
+    filename: file.filename,
+    mimeType: file.mimeType,
   };
 }
 
-/** A file a piece saves. Either type spelling works; `size` defaults to the data's length. */
-export type PieceFileInput = {
-  data: Uint8Array;
-  name: string;
-  mimeType?: string;
-  mimetype?: string;
-  size?: number;
-};
+/** A file a piece saves. */
+export type NewPieceFile = { data: Uint8Array; name: string; mimeType?: string };
 
 /**
  * Saves a piece's output file to the files collection, or inside a chat with none, as a chat asset
@@ -245,28 +177,39 @@ export type PieceFileInput = {
 export async function createPieceFile(
   req: FrogBotRequest,
   piece: string,
-  { overrideAccess, file }: PieceFileArgs & { file: PieceFileInput },
-): Promise<PieceFile> {
+  { overrideAccess, file }: { overrideAccess: boolean; file: NewPieceFile },
+): Promise<SavedPieceFile> {
   req.signal?.throwIfAborted();
 
   const data = Buffer.isBuffer(file.data)
     ? file.data
     : Buffer.from(file.data.buffer, file.data.byteOffset, file.data.byteLength);
 
-  const mimetype = file.mimeType ?? file.mimetype ?? 'application/octet-stream';
+  const mimeType = file.mimeType ?? 'application/octet-stream';
+  const size = data.byteLength;
   const ctx = req.frogbot.config?.files?.slug ? undefined : chatTarget(req);
 
-  if (!ctx) {
-    return req.frogbot.create({
-      collection: requireFilesSlug(req, piece),
-      data: {},
-      file: { data, mimetype, name: file.name, size: file.size ?? data.byteLength },
-      req,
-      overrideAccess,
-    });
-  }
+  const saved: PieceFile = ctx
+    ? await saveAssetFile({ ctx, filename: file.name, mimeType, data })
+    : await req.frogbot.create({
+        collection: requireFilesSlug(req, piece),
+        data: {},
+        file: { data, mimetype: mimeType, name: file.name, size },
+        req,
+        overrideAccess,
+      });
 
-  const asset = await saveChatAsset({ ctx, filename: file.name, mimeType: mimetype, data });
+  return {
+    id: saved.id,
+    filename: typeof saved.filename === 'string' ? saved.filename : file.name,
+    mimeType,
+    size,
+    ...(typeof saved.url === 'string' ? { url: saved.url } : {}),
+  };
+}
+
+async function saveAssetFile(args: SaveChatAssetProps): Promise<PieceFile> {
+  const asset = await saveChatAsset(args);
 
   return { ...asset, id: asset.pointer };
 }

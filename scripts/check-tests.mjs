@@ -18,10 +18,13 @@ export const READ_ONLY = {
     'counts the documents onInit seeded on a fresh database',
   'test/frogbot-instance/boot.int.spec.ts': 'checks the booted collections and a 404 route',
   'test/frogbot-instance/properties.int.spec.ts': 'checks instance properties',
+  'test/req-frogbot/entries.int.spec.ts':
+    'calls config functions with a bare request and writes nothing',
   'test/graphql/disabled/int.spec.ts': 'checks that GraphQL routes are off',
   'test/graphql/productionOptIn/int.spec.ts': 'checks the playground and introspection',
   'test/plugin-dojo/firstUser.int.spec.ts':
     'checks the first user startup seeds on a fresh database; its last test sets up its own users',
+  'test/plugin-seo/tabbed/int.spec.ts': 'checks the built collections, not documents',
   'test/search/mongodb/hybrid.int.spec.ts': 'searches articles seeded once in beforeAll',
   'test/search/mongodb/indexes.int.spec.ts': 'checks search index definitions, not documents',
   'test/search/mongodb/searchMany.int.spec.ts': 'searches articles seeded once in beforeAll',

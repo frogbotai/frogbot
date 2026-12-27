@@ -1,13 +1,15 @@
 import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage } from 'ai';
 import { getToolName, isToolUIPart } from 'ai';
+import type { Where } from 'payload';
 
 import { TURN_CONTEXT_FIELD } from '../../agents/context/store.js';
 import type { DocID } from '../../collections/config/types.js';
 import { updateIfVersion } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import type { StoredMessageUsage } from '../collections/messages.js';
-import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY } from '../collections/messages.js';
+import type { MessageUsage } from '../collections/messages.js';
+import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY, SENT_MESSAGES } from '../collections/messages.js';
+import { latestCompaction } from '../compaction/history.js';
 import { messagesToUIMessages, type PersistedMessage } from '../messagesToUIMessages.js';
 import { messageText } from '../messageText.js';
 import { validateChatMessages } from '../validateMessages.js';
@@ -28,11 +30,13 @@ export type TurnMessageDocument = {
   author?: TurnActor | null;
   settlements?: Record<string, ClientToolSettlement> | null;
   version?: number | null;
-  usage?: StoredMessageUsage | null;
+  usage?: MessageUsage | null;
   createdAt: string;
 };
 
 const MAX_WRITE_ATTEMPTS = 5;
+
+const HISTORY_PAGE = 50;
 
 /** The error the model reads for a call cut off by a stop or a crash. */
 export const INTERRUPTED_TOOL_ERROR = 'Interrupted before the tool call completed.';
@@ -131,7 +135,7 @@ export async function findTurnMessage({
 
   const result = await req.frogbot.find({
     collection: chat.messagesSlug,
-    where: { and: [{ chat: { equals: chatId } }, { status: { not_equals: 'queued' } }] },
+    where: { and: [{ chat: { equals: chatId } }, SENT_MESSAGES] },
     sort: ['-createdAt', '-id'],
     limit: 1,
     depth: 0,
@@ -144,6 +148,33 @@ export async function findTurnMessage({
   return message?.role === 'assistant' ? message : undefined;
 }
 
+/** A chat's messages, oldest first, without the ones still queued to send. */
+export async function findSentMessages({
+  req,
+  chatId,
+  overrideAccess,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  overrideAccess: boolean;
+}): Promise<TurnMessageDocument[]> {
+  const { docs } = await req.frogbot.find({
+    collection: messagesConfig(req).messagesSlug,
+    where: { and: [{ chat: { equals: chatId } }, SENT_MESSAGES] },
+    sort: ['createdAt', 'id'],
+    pagination: false,
+    depth: 0,
+    req,
+    overrideAccess,
+  });
+
+  return docs as TurnMessageDocument[];
+}
+
+/**
+ * A chat's messages, oldest first, back to at least the first one its latest compaction keeps, or
+ * all of them when it has none. Reads the newest first, in growing pages.
+ */
 export async function loadChatHistory({
   req,
   chatId,
@@ -151,24 +182,71 @@ export async function loadChatHistory({
 }: {
   req: FrogBotRequest;
   chatId: DocID;
-  tools: unknown;
+  tools: ToolSet;
 }): Promise<UIMessage[]> {
-  const chat = messagesConfig(req);
+  const newest: TurnMessageDocument[] = [];
 
-  const history = await req.frogbot.find({
-    collection: chat.messagesSlug,
-    where: { and: [{ chat: { equals: chatId } }, { status: { not_equals: 'queued' } }] },
-    sort: ['createdAt', 'id'],
-    pagination: false,
-    depth: 0,
+  for (;;) {
+    const limit = newest.length * 3 || HISTORY_PAGE;
+
+    const { docs } = await req.frogbot.find({
+      collection: messagesConfig(req).messagesSlug,
+      where: {
+        and: [{ chat: { equals: chatId } }, SENT_MESSAGES, ...olderThan(newest)],
+      },
+      sort: ['-createdAt', '-id'],
+      limit,
+      pagination: false,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    });
+
+    newest.push(...(docs as TurnMessageDocument[]));
+
+    const history = messagesToUIMessages(newest.map(withUsage).reverse());
+
+    if (docs.length < limit || (await holdsCompacted({ req, chatId, history }))) {
+      return validateChatMessages(history, tools);
+    }
+  }
+}
+
+function olderThan(newest: readonly TurnMessageDocument[]): Where[] {
+  const last = newest.at(-1);
+
+  if (!last) return [];
+
+  const sameTime = newest.filter(({ createdAt }) => createdAt === last.createdAt);
+
+  return [
+    { createdAt: { less_than_equal: last.createdAt } },
+    { id: { not_in: sameTime.map(({ id }) => id) } },
+  ];
+}
+
+async function holdsCompacted({
+  req,
+  chatId,
+  history,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  history: UIMessage[];
+}): Promise<boolean> {
+  const keepFrom = latestCompaction(history)?.part.data.keepFrom;
+
+  if (keepFrom === undefined) return false;
+  if (history.some(({ id }) => id === keepFrom)) return true;
+
+  const { totalDocs } = await req.frogbot.count({
+    collection: messagesConfig(req).messagesSlug,
+    where: { and: [{ id: { equals: keepFrom } }, { chat: { equals: chatId } }] },
     req,
     overrideAccess: true,
   });
 
-  return validateChatMessages(
-    messagesToUIMessages((history.docs as TurnMessageDocument[]).map(withUsage)),
-    toolSet(tools),
-  );
+  return totalDocs === 0;
 }
 
 function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage {
@@ -180,17 +258,6 @@ function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage
       : {};
 
   return { ...message, metadata: { ...metadata, usage: { model: usage.model } } };
-}
-
-function isToolSet(tools: object): tools is ToolSet {
-  return Object.values(tools).every((tool) => typeof tool === 'object' && tool !== null);
-}
-
-function toolSet(tools: unknown): ToolSet | undefined {
-  if (tools === undefined || tools === null) return undefined;
-  if (typeof tools === 'object' && isToolSet(tools)) return tools;
-
-  throw new TypeError('[frogbot] Chat tools must be an object of AI SDK tools.');
 }
 
 export async function persistTurnMessage({
@@ -316,7 +383,10 @@ function preserveSettledParts({
 
   const settled = new Map(
     stored.parts
-      .filter((part): part is ToolPart => isToolPart(part) && !!settlements[part.toolCallId])
+      .filter(
+        (part): part is ToolPart =>
+          isToolPart(part) && (!!settlements[part.toolCallId] || isOutputUpdated(part)),
+      )
       .map((part) => [part.toolCallId, part]),
   );
 
@@ -331,6 +401,13 @@ function preserveSettledParts({
   });
 }
 
+/** Marks a part whose output `updateToolOutput` replaced, so a later save of the turn keeps it. */
+export const OUTPUT_UPDATED = 'outputUpdated';
+
+function isOutputUpdated(part: ToolPart): boolean {
+  return part.toolMetadata?.[OUTPUT_UPDATED] === true;
+}
+
 function isFinished(part: ToolPart): boolean {
   return (
     part.state === 'output-available' ||
@@ -339,10 +416,10 @@ function isFinished(part: ToolPart): boolean {
   );
 }
 
-function splitMetadata(metadata: unknown): { metadata?: unknown; usage?: StoredMessageUsage } {
+function splitMetadata(metadata: unknown): { metadata?: unknown; usage?: MessageUsage } {
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return { metadata };
 
-  const { usage, ...rest } = metadata as Record<string, unknown> & { usage?: StoredMessageUsage };
+  const { usage, ...rest } = metadata as Record<string, unknown> & { usage?: MessageUsage };
 
   return {
     ...(Object.keys(rest).length === 0 ? {} : { metadata: rest }),

@@ -1,16 +1,9 @@
 'use client';
 
-import {
-  ConfirmationModal,
-  useAuth,
-  useConfig,
-  useModal,
-  useRouter,
-  useSearchParams,
-  useTranslation,
-} from '@payloadcms/ui';
+import { useAuth, useConfig, useRouter, useSearchParams, useTranslation } from '@payloadcms/ui';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { isMobile } from '../../../hooks/use-mobile.js';
 import { useNotify } from '../notify.js';
 import { useRefreshHold } from '../records/useLiveRefresh.js';
 import { getPanelSettings } from './config.js';
@@ -22,7 +15,6 @@ import {
   MAX_PANEL_PARENTS,
   opensInPanel,
   readLinkedRecord,
-  replaceRecordParam,
   scopeToCollection,
   stackOnto,
   wantsTitle,
@@ -43,9 +35,9 @@ import type {
   RecordPanelState,
   RecordPanelTitleFocus,
 } from './types.js';
-import { useCellEdit } from './useCellEdit.js';
+import { useLeaveGuard } from './useLeaveGuard.js';
 import { useLinkedRecord } from './useLinkedRecord.js';
-import { isPhone } from './usePhone.js';
+import { useRecordParam } from './useRecordParam.js';
 import { useSidePanelRecord } from './useSidePanelRecord.js';
 
 export {
@@ -70,8 +62,6 @@ export type {
   RecordPanelParent,
   RecordPanelTitleFocus,
 } from './types.js';
-
-const LEAVE_MODAL = 'fb-record-panel-leave';
 
 export function RecordPanelProvider({
   children,
@@ -98,7 +88,6 @@ export function RecordPanelProvider({
   const searchParams = useSearchParams();
   const { t } = useTranslation();
   const report = useNotify();
-  const { closeModal, openModal } = useModal();
   const adminRoute = config.routes.admin;
   const settings = getPanelSettings(getEntityConfig({ collectionSlug }));
   const embedded = onClose !== undefined;
@@ -130,12 +119,10 @@ export function RecordPanelProvider({
   const [titleFocus, setTitleFocus] = useState<RecordPanelTitleFocus>();
   const [lastNav, setLastNav] = useState<RecordPanelNav>('switch');
   const formRef = useRef<RecordPanelForm | undefined>(undefined);
-  const pendingRef = useRef<(() => void) | undefined>(undefined);
   const listenersRef = useRef(new Set<(event: RecordPanelEvent) => void>());
   const createKeyRef = useRef(0);
   const navigationRef = useRef(0);
-  const { afterCellEdit, slot: cellEdit } = useCellEdit();
-
+  const writeRecordParam = useRecordParam();
   const stateRef = useRef(state);
 
   useEffect(() => {
@@ -145,19 +132,29 @@ export function RecordPanelProvider({
 
   useRefreshHold(!embedded && state.mode === 'create');
 
-  const jump = useCallback((next: RecordPanelState) => {
-    const was = stateRef.current.mode;
-    navigationRef.current += 1;
-    formRef.current = undefined;
-    setLastNav('switch');
-    setStack([]);
-    setState(next);
-    stateRef.current = next;
+  const show = useCallback(
+    (
+      next: RecordPanelState,
+      parents: RecordPanelParent[] = [],
+      nav: RecordPanelNav = 'switch',
+      address?: (was: RecordPanelState['mode']) => void,
+    ) => {
+      const was = stateRef.current.mode;
 
-    if (next.mode === 'closed' && was !== 'closed') {
-      for (const listener of listenersRef.current) listener({ mode: was, type: 'closed' });
-    }
-  }, []);
+      navigationRef.current += 1;
+      formRef.current = undefined;
+      setLastNav(nav);
+      setStack(parents);
+      setState(next);
+      stateRef.current = next;
+      address?.(was);
+
+      if (next.mode === 'closed' && was !== 'closed') {
+        for (const listener of listenersRef.current) listener({ mode: was, type: 'closed' });
+      }
+    },
+    [],
+  );
 
   const go = useCallback(
     (
@@ -165,32 +162,22 @@ export function RecordPanelProvider({
       parents: RecordPanelParent[] = [],
       { label, nav = 'switch' }: { label?: string; nav?: RecordPanelNav } = {},
     ) => {
-      const was = stateRef.current.mode;
-      navigationRef.current += 1;
-      formRef.current = undefined;
-      setLastNav(nav);
-      setStack(parents);
-      setState(next);
-      stateRef.current = next;
-
-      if (!embedded) {
-        replaceRecordParam(
-          next.mode === 'edit'
-            ? formatRecordParam(collectionSlug, next.collection, next.id)
-            : undefined,
-          {
-            keep: next.mode === 'create',
-            push: next.mode !== 'closed' && was === 'closed' && isPhone(),
-          },
-        );
-      } else if (next.mode === 'closed') onCloseRef.current?.();
-      else if (next.mode === 'edit') follow(next.id, label, next.collection);
-
-      if (next.mode === 'closed' && was !== 'closed') {
-        for (const listener of listenersRef.current) listener({ mode: was, type: 'closed' });
-      }
+      show(next, parents, nav, (was) => {
+        if (!embedded) {
+          writeRecordParam(
+            next.mode === 'edit'
+              ? formatRecordParam(collectionSlug, next.collection, next.id)
+              : undefined,
+            {
+              keep: next.mode === 'create',
+              push: next.mode !== 'closed' && was === 'closed' && isMobile(),
+            },
+          );
+        } else if (next.mode === 'closed') onCloseRef.current?.();
+        else if (next.mode === 'edit') follow(next.id, label, next.collection);
+      });
     },
-    [collectionSlug, embedded, follow],
+    [collectionSlug, embedded, follow, show, writeRecordParam],
   );
 
   const rerender = useCallback((id: string, collection: string) => {
@@ -203,21 +190,11 @@ export function RecordPanelProvider({
     );
   }, []);
 
-  const askToLeave = useCallback(
-    (action: () => void, id: string | undefined, collection: string) => {
-      pendingRef.current =
-        id === undefined
-          ? action
-          : () => {
-              formRef.current = undefined;
-              rerender(id, collection);
-              action();
-            };
-
-      openModal(LEAVE_MODAL);
-    },
-    [openModal, rerender],
-  );
+  const { askToLeave, cellEdit, guardIn, leaveModal } = useLeaveGuard({
+    formRef,
+    rerender,
+    stateRef,
+  });
 
   useLinkedRecord({
     adminRoute,
@@ -227,45 +204,17 @@ export function RecordPanelProvider({
     embedded,
     enabled,
     formRef,
-    jump,
     linked,
+    livePreview: embedded && livePreview,
     record,
     recordParam,
+    show,
     stateRef,
+    writeRecordParam,
   });
 
-  const guardIn = useCallback(
-    (action: () => void, record: number | string | undefined, collection: string) =>
-      afterCellEdit(() => {
-        const id = record === undefined ? undefined : String(record);
-        const current = stateRef.current;
-        const isOpen =
-          id === undefined ||
-          (current.mode === 'edit' && current.id === id && current.collection === collection);
-
-        const form = formRef.current;
-
-        if (!form?.modified || !isOpen) {
-          action();
-
-          return;
-        }
-
-        if (form.autosave && form.flush) {
-          const ask = () => askToLeave(action, id, collection);
-
-          void form.flush().then((saved) => (saved ? action() : ask()), ask);
-
-          return;
-        }
-
-        askToLeave(action, id, collection);
-      }),
-    [afterCellEdit, askToLeave],
-  );
-
   const guard = useCallback<RecordPanelContextValue['guard']>(
-    (action, record) => guardIn(action, record, collectionSlug),
+    (action, options) => guardIn(action, collectionSlug, options),
     [collectionSlug, guardIn],
   );
 
@@ -409,10 +358,8 @@ export function RecordPanelProvider({
   const reset = useCallback(() => go({ mode: 'closed' }), [go]);
 
   const reloadIn = useCallback(
-    (id: number | string, collection: string, updatedAt?: string) => {
-      const form = formRef.current;
-
-      if (form?.modified || (updatedAt && form?.updatedAt && form.updatedAt >= updatedAt)) return;
+    (id: number | string, collection: string) => {
+      if (formRef.current?.modified) return;
 
       rerender(String(id), collection);
     },
@@ -420,7 +367,7 @@ export function RecordPanelProvider({
   );
 
   const reload = useCallback(
-    (id: number | string, updatedAt?: string) => reloadIn(id, collectionSlug, updatedAt),
+    (id: number | string) => reloadIn(id, collectionSlug),
     [collectionSlug, reloadIn],
   );
 
@@ -445,9 +392,9 @@ export function RecordPanelProvider({
       setLastNav('switch');
       setState({ collection, id, mode: 'edit' });
       if (embedded) follow(id, undefined, collection);
-      else replaceRecordParam(formatRecordParam(collectionSlug, collection, id));
+      else writeRecordParam(formatRecordParam(collectionSlug, collection, id));
     },
-    [collectionSlug, embedded, follow],
+    [collectionSlug, embedded, follow, writeRecordParam],
   );
 
   const expand = useCallback(() => {
@@ -560,23 +507,7 @@ export function RecordPanelProvider({
           <PanelOverlayProvider state={state}>{children}</PanelOverlayProvider>
         </CellEditContext>
       </RecordScopeContext>
-      <ConfirmationModal
-        body={t('general:changesNotSaved')}
-        cancelLabel={t('general:stayOnThisPage')}
-        confirmLabel={t('general:leaveAnyway')}
-        heading={t('general:leaveWithoutSaving')}
-        modalSlug={LEAVE_MODAL}
-        onCancel={() => {
-          pendingRef.current = undefined;
-          closeModal(LEAVE_MODAL);
-        }}
-        onConfirm={() => {
-          const action = pendingRef.current;
-          pendingRef.current = undefined;
-          closeModal(LEAVE_MODAL);
-          action?.();
-        }}
-      />
+      {leaveModal}
     </RecordPanelContext>
   );
 }
