@@ -63,12 +63,21 @@ function rateLimitedDiscord() {
   return { messages, request, counts: () => ({ early, refused }) };
 }
 
-async function* words(count: number) {
-  for (let index = 1; index <= count; index++) {
-    await vi.advanceTimersByTimeAsync(20);
+function words(count: number) {
+  return new ReadableStream<string>({
+    start(controller) {
+      let index = 0;
 
-    yield `w${index} `;
-  }
+      const timer = setInterval(() => {
+        controller.enqueue(`w${++index} `);
+
+        if (index < count) return;
+
+        clearInterval(timer);
+        controller.close();
+      }, 20);
+    },
+  });
 }
 
 async function settle<T>(work: Promise<T>) {
