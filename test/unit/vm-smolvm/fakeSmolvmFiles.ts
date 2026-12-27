@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { isFrogBotError } from '../../../packages/frogbot/src/errors/FrogBotError.js';
+import { isFrogBotError } from '../../../packages/frogbot/src/errors/isFrogBotError.js';
 import type { VMFiles, VMFileStat } from '../../../packages/frogbot/src/exports/vm.js';
 import { FILE_SCRIPTS } from '../../../packages/vm-smolvm/src/files.js';
 
