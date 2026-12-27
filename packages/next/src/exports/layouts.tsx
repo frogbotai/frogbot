@@ -1,7 +1,9 @@
 import {
   PATCH_PREFERENCE,
   patchPreferenceHandler,
+  RENDER_LIST_GROUPS,
   RENDER_RECORD_PANEL,
+  renderListGroupsHandler,
   renderRecordPanelHandler,
 } from '@frogbotai/ui/admin/rsc';
 import {
@@ -56,6 +58,7 @@ export function handleServerFunctions(
     config: getPayloadConfig(config),
     serverFunctions: {
       [PATCH_PREFERENCE]: patchPreferenceHandler,
+      [RENDER_LIST_GROUPS]: renderListGroupsHandler,
       [RENDER_RECORD_PANEL]: renderRecordPanelHandler,
       ...rest.serverFunctions,
     },

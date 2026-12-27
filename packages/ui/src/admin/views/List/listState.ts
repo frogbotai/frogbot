@@ -72,7 +72,6 @@ function withDefaultGroupBy(stored: ViewSetup, groupBy: string | undefined): Vie
 export async function resolveListState({
   access,
   inDrawer,
-  navigationLabel,
   props,
   req,
   view,
@@ -80,7 +79,6 @@ export async function resolveListState({
 }: {
   access: DeleteAccess;
   inDrawer: boolean;
-  navigationLabel?: string;
   props: ListViewServerProps;
   req: PayloadRequest;
   view: ListRuntimeView;
@@ -192,7 +190,6 @@ export async function resolveListState({
       groupBy,
       inlineAdd: addSetup,
       limit,
-      navigationLabel,
       preferenceKey: groupsKey,
       query,
       req,

@@ -39,53 +39,49 @@ import {
   useListGrid,
 } from './grid/ListGrid.client.js';
 import { RowHeightOptions } from './grid/RowHeightOptions.client.js';
+import { GroupRowsProvider, useGroupRows } from './GroupRows.client.js';
+import type { ListGroupsQuery } from './groupRows.js';
 import { InlineAddRows } from './InlineAdd.client.js';
 import type { InlineAddSetup } from './inlineAddFields.js';
 import type { ListEmpty } from './listEmpty.js';
 import { ListErrorBoundary } from './ListErrorBoundary.client.js';
 import { RecordRows } from './RecordRows.client.js';
+import type { RowProps } from './rowProps.js';
 import { ListSummary, type ListSummaryProps } from './summary/ListSummary.client.js';
 
 /** The footer totals' setup, resolved on the server for the collection's list view. */
 export type ListFrameSummary = Omit<ListSummaryProps, 'collectionSlug' | 'containerRef'>;
 
-export type ListFrameClientProps = FrameSlots & {
-  /** Whether the person's stored setup differs from the view's config, from the server. */
-  adjusted?: boolean;
-  /** The rows whose done field this person can update, when that depends on the record. */
-  doneEditable?: string[];
-  /** The done records among the rows, found on the server from `admin.useAsDone`. */
-  doneIds?: string[];
-  /** The label of a saved filter's field that no longer applies and was cleared. */
-  droppedFilter?: string;
-  /**
-   * Why the collection list is empty, when it is; the trash keeps Payload's empty state. So does a
-   * collection with its own `CreateButton` when it has no records, so it offers that button.
-   */
-  empty?: ListEmpty;
-  /** The collection list's column widths and row height; absent in the trash. */
-  grid?: ListGridSettings;
-  /** Each row's own values for the editable columns, by row id and path. */
-  cellValues?: Record<string, Record<string, unknown>>;
-  /** The columns each row can edit, by row id, when that depends on the record. */
-  editableCells?: Record<string, string[]>;
-  /** The columns this person can edit in place, from the list view's `editable`. */
-  editableColumns?: string[];
-  /** The ungrouped list's "+ Add" row; groups get theirs from the server-rendered table. */
-  inlineAdd?: InlineAddSetup;
-  isEmpty: boolean;
-  /** Payload's collection menu items, such as Export, which stay in the toolbar's menu. */
-  listMenuItems?: ReactNode[];
-  listProps: ListViewClientProps;
-  /** Set when the list's query failed: what the error block says under its title. */
-  loadError?: string;
-  /** False when a grouped list shows every group on one page, hiding the group page controls. */
-  pagedGroups?: boolean;
-  /** Each row's option color by record id, from the view's `color`. */
-  rowColors?: Record<string, string>;
-  summary?: ListFrameSummary;
-  viewSlug?: string;
-};
+export type ListFrameClientProps = FrameSlots &
+  RowProps & {
+    /** Whether the person's stored setup differs from the view's config, from the server. */
+    adjusted?: boolean;
+    /** The label of a saved filter's field that no longer applies and was cleared. */
+    droppedFilter?: string;
+    /**
+     * Why the collection list is empty, when it is; the trash keeps Payload's empty state. So does a
+     * collection with its own `CreateButton` when it has no records, so it offers that button.
+     */
+    empty?: ListEmpty;
+    /** The collection list's column widths and row height; absent in the trash. */
+    grid?: ListGridSettings;
+    /** The columns this person can edit in place, from the list view's `editable`. */
+    editableColumns?: string[];
+    /** The query the rows of a grouped list's later groups load with, when it is grouped. */
+    groupsQuery?: ListGroupsQuery;
+    /** The ungrouped list's "+ Add" row; groups get theirs from the server-rendered table. */
+    inlineAdd?: InlineAddSetup;
+    isEmpty: boolean;
+    /** Payload's collection menu items, such as Export, which stay in the toolbar's menu. */
+    listMenuItems?: ReactNode[];
+    listProps: ListViewClientProps;
+    /** Set when the list's query failed: what the error block says under its title. */
+    loadError?: string;
+    /** False when a grouped list shows every group on one page, hiding the group page controls. */
+    pagedGroups?: boolean;
+    summary?: ListFrameSummary;
+    viewSlug?: string;
+  };
 
 /**
  * Payload's list in the shared view frame: Payload's table, selection, bulk actions and page
@@ -207,6 +203,7 @@ function ListFrameInner({
   droppedFilter,
   empty,
   grid,
+  groupsQuery,
   editableCells,
   editableColumns,
   inlineAdd,
@@ -244,6 +241,12 @@ function ListFrameInner({
       : undefined;
 
   const ownStates = Boolean(ownEmpty || loadError);
+
+  const groups = useGroupRows({
+    query: groupsQuery,
+    render: Table,
+    rowProps: { cellValues, doneEditable, doneIds, editableCells, rowColors },
+  });
 
   useDroppedFilterNotice(droppedFilter, getViewPreferenceKey(collectionSlug, viewSlug ?? 'list'));
   const docs = data?.docs ?? [];
@@ -292,7 +295,14 @@ function ListFrameInner({
       onRetry={() => void refreshPage()}
       plural={plural}
     >
-      <RelationshipProvider>{Table}</RelationshipProvider>
+      <RelationshipProvider>
+        <GroupRowsProvider value={groups.context}>{Table}</GroupRowsProvider>
+      </RelationshipProvider>
+      {groups.failed ? (
+        <div className="fb-list-groups-failed">
+          <ViewError onRetry={groups.retry} plural={plural} variant="pill" />
+        </div>
+      ) : null}
       {ownEmpty ? (
         <ListEmptyState
           canCreate={listProps.hasCreatePermission}
@@ -352,12 +362,12 @@ function ListFrameInner({
           <ViewProgress active={pending} />
           {isGroupingBy ? null : <SelectionAnnouncer />}
           <RecordRows
-            cellValues={cellValues}
+            cellValues={groups.rowProps.cellValues}
             checks={viewType !== 'trash'}
             collectionSlug={collectionSlug}
-            doneEditable={doneEditable}
-            doneIds={doneIds}
-            editableCells={editableCells}
+            doneEditable={groups.rowProps.doneEditable}
+            doneIds={groups.rowProps.doneIds}
+            editableCells={groups.rowProps.editableCells}
             editableColumns={editableColumns}
             footer={(containerRef) => (
               <>
@@ -386,7 +396,7 @@ function ListFrameInner({
             )}
           >
             {grid ? (
-              <ListGrid pending={pending} rowColors={rowColors}>
+              <ListGrid pending={pending} rowColors={groups.rowProps.rowColors}>
                 {table}
               </ListGrid>
             ) : (

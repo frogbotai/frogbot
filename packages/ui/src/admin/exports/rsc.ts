@@ -32,7 +32,9 @@ export { ConnectionsView } from '../views/Connections/index.js';
 export { CreateFirstUserView } from '../views/CreateFirstUser/index.js';
 export { CustomCollectionView } from '../views/CustomCollectionView.js';
 export { GalleryView } from '../views/Gallery/index.js';
+export { RENDER_LIST_GROUPS } from '../views/List/groupRows.js';
 export { ListView } from '../views/List/ListView.js';
+export { renderListGroupsHandler } from '../views/List/renderListGroups.js';
 export { MemoryView } from '../views/Memory/index.js';
 export {
   RENDER_RECORD_PANEL,

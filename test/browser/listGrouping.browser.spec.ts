@@ -145,6 +145,7 @@ test('a search opens a collapsed group that has a match, and clearing it closes 
 
   await page.goto('/collections/deals');
   await waitForHydration(page);
+  await group(page, 'Won').scrollIntoViewIfNeeded();
   await expect(rows(page, 'Won').first()).toBeVisible();
 
   const saved = collapseSaved(page);
@@ -279,6 +280,60 @@ test('loads more rows in one group without moving the others, and keeps them on 
   await page.reload();
   await waitForHydration(page);
   await expect(rows(page, 'Lead')).toHaveCount(Math.min(20, leads));
+});
+
+test('loads a later group near the screen without moving the page, and a failure waits for Retry', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  let asked = 0;
+  let failing = true;
+
+  await page.route(/\/collections\/deals/, (route) => {
+    if (!route.request().postData()?.includes('frogbot-render-list-groups')) {
+      return route.fallback();
+    }
+
+    asked += 1;
+
+    return failing ? route.fulfill({ status: 500 }) : route.fallback();
+  });
+
+  await page.goto('/collections/deals?groupBy=stage');
+  await waitForHydration(page);
+
+  const height = () =>
+    page.evaluate(() => {
+      const all = [...document.querySelectorAll('main.collection-view .fb-list-group')];
+
+      return all.at(-1)!.getBoundingClientRect().bottom - all[0].getBoundingClientRect().top;
+    });
+
+  const reserved = await height();
+  const won = await total(page, 'where[stage][equals]=won');
+
+  await expect(rows(page, 'Lead')).toHaveCount(50);
+  await expect(rows(page, 'Won')).toHaveCount(0);
+  await expect(count(page, 'Won')).toHaveText(String(won));
+  expect(asked).toBe(0);
+
+  await group(page, 'Lost').scrollIntoViewIfNeeded();
+
+  const retry = page.locator('main.collection-view').getByRole('button', { name: 'Retry' });
+
+  await expect(retry).toBeVisible();
+  expect(asked).toBe(1);
+
+  failing = false;
+  await retry.click();
+
+  await expect(rows(page, 'Won')).toHaveCount(won);
+  await expect(retry).toBeHidden();
+  expect(asked).toBe(2);
+  expect(Math.abs((await height()) - reserved)).toBeLessThan(4);
+
+  errors = errors.filter((message) => !message.includes('500'));
 });
 
 test('adds a deal in a group with the stage filled in', async ({ page }) => {

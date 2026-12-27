@@ -9,6 +9,7 @@ import {
 import {
   getGroupLimit,
   layoutGroups,
+  pickFirstGroups,
   toggleCollapsed,
 } from '../../../../../packages/ui/src/admin/views/groups/layout.js';
 import {
@@ -336,6 +337,17 @@ describe('list groups', () => {
       ['No value', false],
     ]);
     expect(page(2).totalPages).toBe(2);
+  });
+
+  it('picks the first groups that fill a page of rows, and every pinned one', () => {
+    const groups = [30, 30, 30, 5].map((rows, index) => ({
+      key: String(index),
+      pinned: index === 3,
+      rows,
+    }));
+
+    expect([...pickFirstGroups(groups, 50)]).toEqual(['0', '1', '3']);
+    expect([...pickFirstGroups(groups, 100)]).toEqual(['0', '1', '2', '3']);
   });
 
   it('toggles collapsed keys, dropping anything malformed', () => {
