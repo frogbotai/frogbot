@@ -16,8 +16,16 @@ export type ReArm = {
   waitpoint: WaitpointReplay;
 };
 
+/** The log rows of one job that this run has read, up to `order`. */
+export type RecordedSteps = {
+  entries: NonNullable<Job['log']>;
+  order: number;
+  updatedAt: string;
+};
+
 export type JobRunContext = {
   payload: Payload;
+  recorded: Map<string, RecordedSteps>;
   rearm: Map<number | string, ReArm>;
   tokens: Set<string>;
 };
@@ -28,15 +36,17 @@ export function getJobRunContext(): JobRunContext | undefined {
   return runContext.getStore();
 }
 
-/** Runs `run` as one job run; the leases it claims are forgotten when it ends. */
+/** Runs `run` as one job run; the leases it claims and the logs it read are forgotten when it ends. */
 export function withJobRun<T>({ payload, run }: { payload: Payload; run: () => Promise<T> }) {
+  const recorded: JobRunContext['recorded'] = new Map();
   const tokens = new Set<string>();
 
-  return runContext.run({ payload, rearm: new Map(), tokens }, async () => {
+  return runContext.run({ payload, rearm: new Map(), recorded, tokens }, async () => {
     try {
       return await run();
     } finally {
       dropLeases({ payload, tokens });
+      recorded.clear();
     }
   });
 }

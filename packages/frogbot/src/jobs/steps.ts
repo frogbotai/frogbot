@@ -2,21 +2,17 @@ import { type DrizzleAdapter, find } from '@payloadcms/drizzle';
 import type { DatabaseAdapter, Job } from 'payload';
 
 import type { JobDatabase } from './drizzle.js';
-import { getJobRunContext, type JobRunContext, targetJob } from './run.js';
+import { getJobRunContext, targetJob } from './run.js';
 
 type UpdateJobs = DatabaseAdapter['updateJobs'];
 
 type StepEntry = NonNullable<Job['log']>[number];
-
-type RecordedSteps = { entries: StepEntry[]; order: number; updatedAt: string };
 
 type JobRows = { log?: { _order: number }[] }[];
 
 type JobRowsArgs = { with?: { log?: object } };
 
 type JobRowsQuery = { findMany(args: JobRowsArgs): Promise<JobRows> };
-
-const recorded = new WeakMap<JobRunContext, Map<string, RecordedSteps>>();
 
 function copyJSON<T>(value: T): T {
   if (Array.isArray(value)) return value.map(copyJSON) as T;
@@ -135,9 +131,8 @@ export async function recordStep({
 
   await updateJobs({ id, data: args.data, req: args.req, returning: false });
 
-  const logs = recorded.get(context) ?? new Map<string, RecordedSteps>();
   const key = `${processingToken}:${id}`;
-  const held = logs.get(key);
+  const held = context.recorded.get(key);
   const isEntry = (row: StepEntry) => row.id === entry.id;
   let earlier = held?.entries ?? [];
   let { job, orders } = await readJob({ adapter, db, id, after: held?.order });
@@ -153,9 +148,7 @@ export async function recordStep({
   const position = rows.findIndex(isEntry);
 
   if (position !== -1) {
-    recorded.set(context, logs);
-
-    logs.set(key, {
+    context.recorded.set(key, {
       entries: [...earlier, ...rows.slice(0, position)],
       order: orders[position] - 1,
       updatedAt: job.updatedAt,
