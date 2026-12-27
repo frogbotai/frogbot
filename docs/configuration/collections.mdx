@@ -251,7 +251,7 @@ Every view renders in one frame:
 - Below 640px the phone toolbar takes over: a search icon that opens a full-width search, **Filter**, **View options** and a square create button. **View options** opens a bottom sheet with Group, Sort, Display, the view's `toolbar` components and the toolbar menu's items. The toolbar's own words, such as **View options**, **Display**, **Row height** and **Clear filters**, are the `frogbot` translation keys (`viewOptions`, `display`, `rowHeight`, `clearFilters`), which an app can override per language in `i18n.translations`.
 - The view's slots and its empty state.
 
-The array order sets the tab order. The first view, of any type, is the collection's default: it opens at `/collections/<slug>`, and every other view opens at `/collections/<slug>/<viewSlug>`. A collection can have at most one list view, in any position, so a collection can open on a board and still have a List tab. Relationship drawers always show the list.
+The array order sets the tab order. The first view, of any type, is the collection's default: it opens at `/collections/<slug>`, and every other view opens at `/collections/<slug>/<viewSlug>`. Each view group can have one list in any position. Ungrouped views share one group. Give every view a unique slug across the collection, even if two groups both label their list “List”. Relationship drawers always show the list.
 
 Omit `views` to use one default list view. The tab row shows only when there are two tabs or more, so a collection with no `views` has none, unless Trash or the hierarchy view adds a tab: with Trash on it shows List and Trash.
 
@@ -307,6 +307,8 @@ export const Projects: CollectionConfig = {
 
 | Property | Type | Required / default | Behavior |
 | --- | --- | --- | --- |
+| `group` | `string` | No | Project title. Views with the same group appear together as tabs and carry the current search and filters between them. Reuse the same fixed `filter` on project views to scope their records. A group grants no access. New records in the panel start with the group's fixed equality values. |
+| `hideCreate` | `boolean` | No | Hide the toolbar and empty state create buttons and board or list add controls when records enter from another view. Collection access stays unchanged. |
 | `slug` | `string` | No; defaults to `type` | Unique route and saved-preference key after normalization to lowercase kebab case. Duplicate or empty normalized slugs produce a configuration error, and so do `edit` and, on a view that isn't a list, `list`, which the record view and the list use. The first view uses the collection's root route. |
 | `label` | `string` | No; defaults to the capitalized `type` | Label on the view's tab. |
 | `icon` | `AdminIcon` | No; the view type's icon | Icon on the view's tab: a built-in kebab-case icon name or a component path. Defaults: `list` for list, `kanban` for board, `tile` for gallery, `calendar` for calendar, `timeline` for timeline and `dashboard` for custom views. |

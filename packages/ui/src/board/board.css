@@ -565,10 +565,13 @@
 }
 
 @layer frogbot {
+  .frog-board__column-scroll > .frog-board__card {
+    margin-bottom: 8px;
+  }
+
   .frog-board__inline {
     cursor: text;
     gap: 6px;
-    margin-bottom: 8px;
     padding: 8px 10px;
   }
 
@@ -628,11 +631,6 @@
 
   .frog-board__picker--missing .frog-board__picker-input {
     border-color: var(--color-border-danger-strong);
-  }
-
-  .frog-board__inline-hint {
-    color: var(--color-text-tertiary);
-    font-size: 11px;
   }
 
   .frog-board__inline-error {

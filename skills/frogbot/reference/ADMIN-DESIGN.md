@@ -62,7 +62,7 @@ The first entry in `admin.views` is what people see first, so pick it from what 
 - Things that happen at a time: `calendar` first. Work that spans weeks: `timeline` first.
 - Records people scan, compare and total: `list` first, with 4 to 6 `defaultFields`.
 
-Any view can be first. Add a list view (at most one, anywhere in the order) when people also need to scan, sort or edit cells. For each shape of work and the view keys that tune it, see [DESIGN-JUDGMENT.md](DESIGN-JUDGMENT.md#1-name-the-shape-of-each-collections-work).
+Any view can be first. Add a list view (at most one per view group, in any position) when people also need to scan, sort or edit cells. For each shape of work and the view keys that tune it, see [DESIGN-JUDGMENT.md](DESIGN-JUDGMENT.md#1-name-the-shape-of-each-collections-work).
 
 ## Views and screens
 

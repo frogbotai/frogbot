@@ -7,6 +7,7 @@ import { getTranslation } from '@payloadcms/translations';
 import {
   PopupList,
   useConfig,
+  useListQuery,
   usePathname,
   useRouteTransition,
   useStepNav,
@@ -16,6 +17,7 @@ import type { ViewTypes } from 'payload';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type ViewTab, ViewTabs } from '../elements/ViewTabs/index.client.js';
+import { appendQuery } from './cells.js';
 import { CreateDefaultsProvider } from './controls/createDefaults.client.js';
 import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
 import type { ViewDefaults } from './controls/toolbarState.js';
@@ -73,6 +75,7 @@ export type CollectionViewFrameProps = {
   Selection?: ReactNode;
   tabs: ViewTab[];
   title?: string;
+  createDefaults?: Record<string, unknown>;
   /** At the end of the tabs row (beside the title in Trash), such as the list's Bulk upload. */
   TitleActions?: ReactNode[];
   Toolbar?: ReactNode[];
@@ -97,7 +100,7 @@ export type CollectionViewFrameProps = {
 export function CollectionViewFrame(props: CollectionViewFrameProps) {
   return (
     <RecordPanelProvider collectionSlug={props.collectionSlug}>
-      <CreateDefaultsProvider>
+      <CreateDefaultsProvider initial={props.createDefaults}>
         <Frame {...props} />
       </CreateDefaultsProvider>
     </RecordPanelProvider>
@@ -196,9 +199,19 @@ function Frame(props: CollectionViewFrameProps) {
   useRecordLinks({ collectionSlug: props.collectionSlug, disabled: isTrash, viewRef });
 
   const loading = useLoadingTab(pathname);
-  const tabs = loading.tab
-    ? props.tabs.map((tab) => ({ ...tab, active: tab.slug === loading.tab?.slug }))
-    : props.tabs;
+  const { query } = useListQuery();
+  const tabs = props.tabs.map((tab) => {
+    const active = loading.tab ? tab.slug === loading.tab.slug : tab.active;
+
+    if (!props.createDefaults || tab.placement === 'end') return { ...tab, active };
+
+    const params = new URLSearchParams();
+    appendQuery(params, 'where', query?.where);
+    params.set('viewFilters', '1');
+    appendQuery(params, 'search', query?.search);
+
+    return { ...tab, active, href: `${tab.href}?${params}` };
+  });
 
   const showView = !props.isEmpty || loading.skeleton;
   const hasTabs = props.tabs.length > 1;

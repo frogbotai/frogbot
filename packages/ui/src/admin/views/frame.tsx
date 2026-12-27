@@ -7,10 +7,12 @@ import type { ReactNode } from 'react';
 
 import { renderNavIcon } from '../elements/Nav/renderNavIcon.js';
 import type { ViewTab } from '../elements/ViewTabs/index.client.js';
+import { nestValues } from './Board/newCard.js';
 import type { RuntimeCollectionView } from './collectionViews.js';
 import { CreateRecordButton } from './controls/CreateRecordButton.client.js';
 import { sortString, type ViewDefaults } from './controls/toolbarState.js';
 import { createLabelFor } from './createLabel.js';
+import { pinnedValues } from './groups/keys.js';
 import { fieldLabelAt } from './List/listEmpty.js';
 import { ResetViewMenuItem } from './ResetViewMenuItem.client.js';
 import { BandsMenuItems } from './Timeline/BandsMenuItems.client.js';
@@ -66,6 +68,8 @@ export type FrameSlots = {
   newDocumentURL: string;
   NoResults: ReactNode;
   tabs: ViewTab[];
+  title?: string;
+  createDefaults?: Record<string, unknown>;
   Toolbar?: ReactNode[];
   /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
   viewDefaults: ViewDefaults;
@@ -98,7 +102,12 @@ export function buildViewTabs({
     });
 
   const isListPage = viewType !== 'trash' && viewType !== 'hierarchy';
-  const tabs: ViewTab[] = views.map((view) => {
+  const group = runtime.find((item) => item.slug === activeSlug)?.group;
+  const siblings = views.filter(
+    (view) => runtime.find((item) => item.slug === view.slug)?.group === group,
+  );
+
+  const tabs: ViewTab[] = siblings.map((view) => {
     const config = runtime.find(({ slug: key }) => key === view.slug);
     const columns =
       config?.type === 'list'
@@ -114,7 +123,7 @@ export function buildViewTabs({
       href: href(view.path),
       icon: icon(config?.icon ?? VIEW_TYPE_ICONS[view.type]),
       label: view.label,
-      remember: true,
+      remember: !group,
       slug: view.slug,
     };
   });
@@ -195,10 +204,11 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
 
   const slots = slotsFor(args.view);
   const isTrash = args.viewType === 'trash';
-  const CreateButton = isTrash
-    ? undefined
-    : (collectionConfig.admin.components as { CreateButton?: PayloadComponent } | undefined)
-        ?.CreateButton;
+  const CreateButton =
+    isTrash || args.view?.hideCreate
+      ? undefined
+      : (collectionConfig.admin.components as { CreateButton?: PayloadComponent } | undefined)
+          ?.CreateButton;
 
   const createButton = (key: string) =>
     CreateButton ? (
@@ -293,6 +303,9 @@ export function buildFrameSlots(args: FrameSlotsArgs & { skipLayoutSlots?: boole
     newDocumentURL,
     NoResults,
     tabs: buildViewTabs(args),
+    ...(args.view?.group
+      ? { title: args.view.group, createDefaults: nestValues(pinnedValues(args.view.filter)) }
+      : {}),
     Toolbar: toolbar.length ? toolbar : undefined,
     viewDefaults,
     viewMenuItems: [...menuItems, ...(bands ? [bands] : []), ...(reset ? [reset] : [])],

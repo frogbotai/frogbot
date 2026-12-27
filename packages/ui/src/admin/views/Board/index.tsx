@@ -12,7 +12,7 @@ import { getCardThumbnailPopulate, resolveCardThumbnail } from '../cards/thumbna
 import { getActiveViewSlug, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { canUpdateField } from '../fieldPermissions.js';
-import { getCollapsedKey } from '../groups/keys.js';
+import { filterBoardColumns, getCollapsedKey } from '../groups/keys.js';
 import { resolveGroupField, resolveGroups } from '../groups/resolve.js';
 import { resolveViewColumnPreferences, type ViewColumnsSource } from '../preferences.js';
 import { canTrash } from '../trashAccess.js';
@@ -187,7 +187,7 @@ export async function BoardView(input: AdminViewServerProps) {
             ? (board.collapsed ?? []).map((value) => getCollapsedKey(groupField, value))
             : [],
         )}
-        columns={columns}
+        columns={filterBoardColumns(columns, groupBy, board.filter)}
         filter={board.filter}
         groupBy={groupBy}
         limit={board.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT}
@@ -201,7 +201,7 @@ export async function BoardView(input: AdminViewServerProps) {
         searchIndex={pickLexicalIndex(collectionConfig)}
         thumbnail={thumbnail}
         viewSlug={board.slug}
-        canCreate={Boolean(permissions?.create)}
+        canCreate={!board.hideCreate && Boolean(permissions?.create)}
         canDelete={Boolean(permissions?.delete)}
         canTrash={trashable}
         canToggleDone={Boolean(

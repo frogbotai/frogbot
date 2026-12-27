@@ -78,7 +78,7 @@ export async function CollectionViewShell(props: CollectionViewShellProps) {
     activeSlug: view.slug,
     adminRoute: clientConfig.routes.admin,
     collectionConfig,
-    hasCreatePermission: Boolean(permissions?.create),
+    hasCreatePermission: !view.hideCreate && Boolean(permissions?.create),
     hasDeletePermission: Boolean(permissions?.delete),
     i18n: req.i18n,
     importMap,
@@ -95,7 +95,7 @@ export async function CollectionViewShell(props: CollectionViewShellProps) {
       columnState={props.columnState}
       data={props.data}
       enableSort={props.enableSort}
-      hasCreatePermission={Boolean(permissions?.create)}
+      hasCreatePermission={!view.hideCreate && Boolean(permissions?.create)}
       hasDeletePermission={Boolean(permissions?.delete)}
       isEmpty={totalDocs === 0}
       Footer={props.Footer}

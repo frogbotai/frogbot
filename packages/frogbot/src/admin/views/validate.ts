@@ -13,6 +13,8 @@ const SHARED_KEYS = [
   'defaultFields',
   'defaultSort',
   'filter',
+  'group',
+  'hideCreate',
   'icon',
   'label',
   'slug',
@@ -517,6 +519,14 @@ export function findViewConfigProblems(
 
     const opening =
       view.type === 'gallery' ? 25 : view.type === 'list' ? listDefaultLimit : defaultLimit;
+
+    if (view.group !== undefined && (typeof view.group !== 'string' || !view.group.trim())) {
+      problems.push(`${prefix} group must be a nonempty title.`);
+    }
+
+    if (view.hideCreate !== undefined && typeof view.hideCreate !== 'boolean') {
+      problems.push(`${prefix} hideCreate must be a boolean.`);
+    }
 
     checkKeys(view, problems, prefix);
     checkModes(view, problems, prefix);

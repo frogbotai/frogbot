@@ -48,7 +48,9 @@ Most of what makes an app feel built for its work is already a key on the view. 
 ## 3. Few views, each with a job
 
 - A view earns its tab when someone opens it for a different job. Seeing the same records grouped another way is not a new job: on a list and a board, people pick their own grouping, and it is saved for them.
-- First version: one or two views per collection. Three only when the records have a stage and dates people plan around. Not every collection gets a board; most reference collections need one list.
+- Start with one or two views per project. Use a gallery for a shortlist when people compare the work inside each record. Use one collection through a handoff so references and history travel with it.
+- To scan titles by stage, try `defaultFields: ['title']` and `useAsThumbnail: false` on a board. Put evidence and optional machine advice in the panel. Make human decisions explicit. Ask what lets someone move each card forward.
+- Try a real record in the narrow panel. Let long titles wrap beside a small reference image. Prefer compact rows for repeated short entries and a visible toolbar for longer writing. Customize only the field that needs it.
 - Don't give every collection the same list, board and calendar. The same set everywhere means you didn't decide.
 - Two views of the same type each need their own `slug` and `label`, such as a status board and a `people` board grouped by assignee.
 - A custom view is for what no built-in view draws: a chart, a map, a floor plan. Keep `shell` on so it keeps the tabs, toolbar and record panel.
@@ -97,4 +99,5 @@ Answer each in one line, to yourself or in your report:
 2. Why each first view is first.
 3. Each view key you added or changed, and whose saved setup it resets (section 4).
 4. Anything you changed that the request didn't mention. If there is any, undo it or say why it was needed.
-5. Open each changed view in the running app, beside its other views, at phone and desktop widths, in light and dark ([ADMIN-DESIGN.md](ADMIN-DESIGN.md#views-and-screens)).
+5. For projects, create a record, switch from board to list with a filter, clear it, then switch projects. Check which records appear and reopen the same record after a handoff.
+6. Open each changed view in the running app, beside its other views, at phone and desktop widths, in light and dark ([ADMIN-DESIGN.md](ADMIN-DESIGN.md#views-and-screens)).

@@ -1087,7 +1087,27 @@ describe('collection views', () => {
     ).toThrow('unsupported groupBy field "content"');
   });
 
-  it('rejects a second list view', () => {
+  it('gives each group an independent list route', () => {
+    const config = compileCollectionViews({
+      collection: {
+        slug: 'posts',
+        fields: [],
+        admin: {
+          views: [
+            { type: 'list', group: 'Writing' },
+            { type: 'list', group: 'Review', slug: 'review', filter: { id: { equals: 8 } } },
+          ],
+        },
+      },
+    });
+
+    expect(Object.values(config?.components?.views ?? {})).toContainEqual(
+      expect.objectContaining({ path: '/review', Component: '@frogbotai/ui/admin/rsc#ListView' }),
+    );
+    expect(config?.baseFilter).toBeUndefined();
+  });
+
+  it('rejects a second list view in the same group', () => {
     expect(() =>
       compileCollectionViews({
         collection: {
@@ -1096,7 +1116,7 @@ describe('collection views', () => {
           admin: { views: [{ type: 'list' }, { type: 'list', slug: 'archive' }] },
         },
       }),
-    ).toThrow('[frogbot] Collection "posts" supports only one list view.');
+    ).toThrow('[frogbot] Collection "posts" supports only one list view per group.');
 
     expect(() =>
       compileCollectionViews({
@@ -1106,7 +1126,7 @@ describe('collection views', () => {
           admin: { views: [{ type: 'board' }, { type: 'list' }, { type: 'list', slug: 'all' }] },
         },
       }),
-    ).toThrow('supports only one list view.');
+    ).toThrow('supports only one list view per group.');
   });
 
   it('rejects view slugs that take over Payload view keys', () => {

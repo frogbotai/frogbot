@@ -24,7 +24,11 @@ export async function CollectionViewActions(props: CollectionViewActionsProps) {
   const { runtime, views } = await resolveCollectionViews({ collectionConfig, req });
   const view = runtime
     .slice(1)
-    .find(({ slug, type }) => (type === 'list' ? viewType === LIST_ROUTE_KEY : slug === viewType));
+    .find(({ group, slug, type }) =>
+      type === 'list'
+        ? viewType === (group ? `${LIST_ROUTE_KEY}-${slug}` : LIST_ROUTE_KEY)
+        : slug === viewType,
+    );
 
   const actions = view?.components?.actions;
 

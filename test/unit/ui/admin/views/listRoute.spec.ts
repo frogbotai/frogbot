@@ -166,6 +166,53 @@ describe('ListView routing', () => {
     });
   });
 
+  it('scopes a named list to its own group without modifying the library', async () => {
+    const filter = { owner: { equals: 'second' } };
+    const base = collection(['list']);
+    const config = {
+      ...base,
+      custom: {
+        frogbot: {
+          collectionViews: [
+            { type: 'list', slug: 'library' },
+            { type: 'list', slug: 'first-list', group: 'First' },
+            {
+              type: 'list',
+              slug: 'second-list',
+              group: 'Second',
+              filter,
+              defaultFields: ['title', 'stage'],
+            },
+          ],
+        },
+      },
+    };
+
+    const props = {
+      initPageResult: {
+        collectionConfig: config,
+        permissions: { collections: { tickets: { read: true } } },
+        req: { query: {} },
+      },
+      params: { segments: [...ROOT, 'second-list'] },
+      server,
+    };
+
+    await ListView(props as never);
+    const [call] = mocks.renderListView.mock.calls.at(-1) as unknown as [typeof props];
+    const admin = call.initPageResult.collectionConfig.admin as unknown as {
+      baseFilter: () => unknown;
+      defaultColumns: string[];
+    };
+
+    expect(admin.baseFilter()).toEqual(filter);
+    expect(admin.defaultColumns).toEqual(['title', 'stage']);
+    expect(config.admin).not.toHaveProperty('baseFilter');
+    expect(mocks.resolveViewSetup).toHaveBeenLastCalledWith(
+      expect.objectContaining({ viewSlug: 'second-list' }),
+    );
+  });
+
   it("gives a later list its own query, so Payload's shared preference can't fill it", async () => {
     const initPageResult = {
       collectionConfig: { ...collection(['board', 'list']), defaultSort: '-createdAt' },
