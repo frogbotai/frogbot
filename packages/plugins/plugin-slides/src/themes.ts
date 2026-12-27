@@ -75,7 +75,7 @@ export function contrastRatio(foregroundHex: string, backgroundHex: string): num
 
 /**
  * Adjusts a foreground color toward darker or lighter shades until it reaches the target WCAG
- * contrast ratio against `backgroundHex` ("Use a readable shade" in Claude Slides).
+ * contrast ratio against `backgroundHex`.
  */
 export function suggestReadableShade(
   foregroundHex: string,

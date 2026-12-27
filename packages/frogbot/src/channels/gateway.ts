@@ -2,7 +2,7 @@ import { setTimeout } from 'node:timers/promises';
 
 import type { Adapter } from 'chat';
 
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import type { FrogBot } from '../frogbot.js';
 import type { ChannelBinding } from './types.js';
 import { withBackgroundTasks } from './withBackgroundTasks.js';

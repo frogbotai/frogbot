@@ -1,4 +1,4 @@
-import { FIELD_CELL_PATH } from './sanitizeOptionColors.js';
+import { FIELD_CELL_PATH } from './fieldCell.js';
 
 const BUILT_IN = new Map([
   ['createdAt', 'date'],

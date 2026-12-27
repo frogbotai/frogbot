@@ -57,16 +57,6 @@ type Doc = Record<string, unknown> & { id: number | string };
 
 type Job = Doc & { hasError?: boolean; input: Record<string, unknown> };
 
-function deferred() {
-  let resolve!: () => void;
-
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 function systemMessage(request: StubChatRequest | undefined): unknown {
   return request?.messages.find(({ role }) => role === 'system')?.content;
 }
@@ -202,7 +192,7 @@ describe('aiField runs', () => {
   }
 
   async function heldRun(text: string) {
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
 
     model.respondTitle({ text, hold: gate.promise });
 

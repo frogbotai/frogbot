@@ -1,6 +1,4 @@
-import { once } from 'node:events';
 import fs from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,65 +8,31 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
+import {
+  startStubImageProvider,
+  STUB_PNG,
+  type StubImageProvider,
+} from '../__helpers/shared/StubImageProvider.js';
 import type { User } from './frogbot-types.js';
 import { imagePort, mediaSlug, noMediaName, pdfSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const PNG =
-  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGNgaGAAIgADhwEBNuNewQAAAABJRU5ErkJggg==';
-
-type Call = { path: string; body: string };
-
 type Result = { files: MediaFile[]; warnings?: unknown[] };
 
 describe('ai media plugin: images', () => {
   let booted: BootedFrogBot;
-  let provider: Server;
-  const calls: Call[] = [];
-  let failing = false;
+  let provider: StubImageProvider;
   const users: Record<string, User> = {};
 
   beforeAll(async () => {
-    provider = createServer((req, res) => {
-      const chunks: Buffer[] = [];
-
-      req.on('data', (chunk: Buffer) => chunks.push(chunk));
-
-      req.on('end', () => {
-        const body = Buffer.concat(chunks).toString('utf8');
-        calls.push({ path: req.url ?? '', body });
-
-        if (failing) {
-          res.writeHead(500, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ error: { message: 'The image service is down.' } }));
-
-          return;
-        }
-
-        const n = req.url?.endsWith('/generations')
-          ? (JSON.parse(body) as { n?: number }).n
-          : Number(/name="n"\r\n\r\n(\d+)/.exec(body)?.[1]);
-
-        res.writeHead(200, { 'content-type': 'application/json' });
-
-        res.end(
-          JSON.stringify({
-            created: 1,
-            data: Array.from({ length: n || 1 }, () => ({ b64_json: PNG })),
-          }),
-        );
-      });
-    });
-
-    provider.listen(imagePort, '127.0.0.1');
-    await once(provider, 'listening');
+    provider = await startStubImageProvider(imagePort);
     booted = await bootFrogBot(dirname);
   });
 
   afterAll(async () => {
     await booted.shutdown();
-    await new Promise<void>((resolve) => provider.close(() => resolve()));
+    await provider.close();
 
     for (const slug of ['frogbot-chat-assets', mediaSlug]) {
       await fs.rm(path.resolve('files', slug), { recursive: true, force: true });
@@ -76,8 +40,7 @@ describe('ai media plugin: images', () => {
   });
 
   beforeEach(async () => {
-    calls.length = 0;
-    failing = false;
+    provider.reset();
     await clearAndSeed(booted.frogbot, 'empty');
 
     for (const name of ['ana', 'sam', noMediaName]) {
@@ -155,7 +118,7 @@ describe('ai media plugin: images', () => {
         chatId,
       ),
     ).rejects.toMatchObject({ issues: [{ path: ['model'] }] });
-    expect(calls).toHaveLength(0);
+    expect(provider.calls).toHaveLength(0);
   });
 
   it('saves two candidates as private files of the chat, with no image bytes in the result', async () => {
@@ -169,8 +132,11 @@ describe('ai media plugin: images', () => {
 
     const assets = chatConfig().assetsSlug;
 
-    expect(calls).toHaveLength(1);
-    expect(JSON.parse(calls[0].body)).toMatchObject({ n: 2, prompt: 'Two wide frog photos' });
+    expect(provider.calls).toHaveLength(1);
+    expect(JSON.parse(provider.calls[0].body)).toMatchObject({
+      n: 2,
+      prompt: 'Two wide frog photos',
+    });
     expect(output.files).toEqual([
       expect.objectContaining({
         collection: assets,
@@ -180,7 +146,7 @@ describe('ai media plugin: images', () => {
       }),
       expect.objectContaining({ collection: assets, filename: 'a-frog-on-a-leaf-2.png' }),
     ]);
-    expect(JSON.stringify(output)).not.toContain(PNG.slice(0, 24));
+    expect(JSON.stringify(output)).not.toContain(STUB_PNG.slice(0, 24));
     expect(output.warnings).toEqual([expect.objectContaining({ feature: 'aspectRatio' })]);
     expect(sources).toEqual([]);
 
@@ -198,7 +164,7 @@ describe('ai media plugin: images', () => {
     await expect(generate('designer', 'ana', { prompt: 'A frog', alt: 'A frog' })).rejects.toThrow(
       'There is no chat to save the file in.',
     );
-    expect(calls).toHaveLength(0);
+    expect(provider.calls).toHaveLength(0);
   });
 
   it('saves to the destination collection with its data, through the upload path', async () => {
@@ -232,14 +198,14 @@ describe('ai media plugin: images', () => {
     await expect(
       generate('filer', noMediaName, { prompt: 'A frog', alt: 'A frog' }),
     ).rejects.toThrow(`You can't create files in "${mediaSlug}".`);
-    expect(calls).toHaveLength(0);
+    expect(provider.calls).toHaveLength(0);
   });
 
   it('reads references as the user: the owner can edit an image, another user gets nothing', async () => {
     const { output } = await generate('filer', 'ana', { prompt: 'A frog', alt: 'A frog' });
     const reference = { collection: mediaSlug, id: output.files[0].id };
 
-    calls.length = 0;
+    provider.calls.length = 0;
 
     await expect(
       generate('filer', 'sam', {
@@ -248,7 +214,7 @@ describe('ai media plugin: images', () => {
         references: [reference],
       }),
     ).rejects.toThrow(`Reference ${mediaSlug}/${reference.id} isn't a file you can read.`);
-    expect(calls).toHaveLength(0);
+    expect(provider.calls).toHaveLength(0);
 
     await expect(
       generate('filer', 'ana', {
@@ -257,7 +223,7 @@ describe('ai media plugin: images', () => {
         references: [{ collection: mediaSlug, id: 999999 }],
       }),
     ).rejects.toThrow(`Reference ${mediaSlug}/999999 isn't a file you can read.`);
-    expect(calls).toHaveLength(0);
+    expect(provider.calls).toHaveLength(0);
 
     const edited = await generate('filer', 'ana', {
       prompt: 'Make it blue',
@@ -265,17 +231,17 @@ describe('ai media plugin: images', () => {
       references: [reference],
     });
 
-    expect(calls.map((call) => call.path)).toEqual(['/v1/images/edits']);
+    expect(provider.calls.map((call) => call.path)).toEqual(['/v1/images/edits']);
     expect(edited.output.files).toHaveLength(1);
   });
 
   it('sends a failed generation once: nothing retries by itself', async () => {
-    failing = true;
+    provider.failing = true;
 
     await expect(
       generate('designer', 'ana', { prompt: 'A frog', alt: 'A frog' }, await createChat('ana')),
     ).rejects.toThrow();
-    expect(calls).toHaveLength(1);
+    expect(provider.calls).toHaveLength(1);
   });
 
   it('keeps paid images the destination refuses as private files of the chat, and says so', async () => {
@@ -291,7 +257,7 @@ describe('ai media plugin: images', () => {
       await createChat('ana'),
     );
 
-    expect(calls).toHaveLength(1);
+    expect(provider.calls).toHaveLength(1);
     expect(output.files.map((file) => file.collection)).toEqual([
       'frogbot-chat-assets',
       'frogbot-chat-assets',
@@ -311,7 +277,7 @@ describe('ai media plugin: images', () => {
     await expect(
       generate(refusing as Found, 'ana', { prompt: 'A frog', alt: 'A frog' }),
     ).rejects.toThrow("The image was generated but couldn't be saved.");
-    expect(calls).toHaveLength(1);
+    expect(provider.calls).toHaveLength(1);
   });
 
   it('refuses before paying when the destination takes no images', async () => {
@@ -320,7 +286,7 @@ describe('ai media plugin: images', () => {
     await expect(
       generate(pdfs as Found, 'ana', { prompt: 'A frog', alt: 'A frog' }),
     ).rejects.toThrow(`"${pdfSlug}" doesn't take image files.`);
-    expect(calls).toHaveLength(0);
+    expect(provider.calls).toHaveLength(0);
   });
 
   it('checks a reference’s access even in a run that skips access', async () => {
@@ -333,7 +299,7 @@ describe('ai media plugin: images', () => {
 
     const [file] = anas.output.files;
 
-    calls.length = 0;
+    provider.calls.length = 0;
 
     await expect(
       generate(
@@ -344,7 +310,7 @@ describe('ai media plugin: images', () => {
         true,
       ),
     ).rejects.toThrow(`Reference ${file.collection}/${file.id} isn't a file you can read.`);
-    expect(calls).toHaveLength(0);
+    expect(provider.calls).toHaveLength(0);
   });
 
   it('takes an attached file as a reference by its pointer, for its owner only', async () => {
@@ -354,7 +320,7 @@ describe('ai media plugin: images', () => {
 
     expect(file.pointer).toBe(`asset:${file.id}`);
 
-    calls.length = 0;
+    provider.calls.length = 0;
 
     await expect(
       generate(
@@ -364,7 +330,7 @@ describe('ai media plugin: images', () => {
         await createChat('sam'),
       ),
     ).rejects.toThrow(`Reference ${file.pointer} isn't a file you can read.`);
-    expect(calls).toHaveLength(0);
+    expect(provider.calls).toHaveLength(0);
 
     const edited = await generate(
       'designer',
@@ -373,7 +339,7 @@ describe('ai media plugin: images', () => {
       chat,
     );
 
-    expect(calls.map((call) => call.path)).toEqual(['/v1/images/edits']);
+    expect(provider.calls.map((call) => call.path)).toEqual(['/v1/images/edits']);
     expect(edited.output.files).toHaveLength(1);
   });
 });
