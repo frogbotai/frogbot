@@ -2,7 +2,7 @@ import type { Access, CollectionConfig, Field, FrogBot, Where } from 'frogbot';
 
 type Id = number | string;
 
-type User = Record<string, unknown> & { id: Id };
+export type SeededUser = Record<string, unknown> & { id: Id };
 
 export type LimitedRecord = { id: Id; slug: string };
 
@@ -81,7 +81,7 @@ export type SeededRandom = ReturnType<typeof seededRandom>;
 
 /** Four users, the last with no records, and `each` records in every collection. */
 export async function seedLimited(frogbot: FrogBot, { pick }: SeededRandom, each: number) {
-  const users: User[] = [];
+  const users: SeededUser[] = [];
   const records: LimitedRecord[] = [];
 
   for (const [name, teams] of [
@@ -120,7 +120,7 @@ export async function seedLimited(frogbot: FrogBot, { pick }: SeededRandom, each
 export async function shakeLimited(
   frogbot: FrogBot,
   { int, pick }: SeededRandom,
-  { records, users }: { records: LimitedRecord[]; users: User[] },
+  { records, users }: { records: LimitedRecord[]; users: SeededUser[] },
 ) {
   const record = pick(records);
   const target = { collection: record.slug, id: record.id, overrideAccess: true, trash: true };

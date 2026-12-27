@@ -17,6 +17,7 @@ import {
   type LimitedRecord,
   limitedSlugs,
   seededRandom,
+  type SeededUser,
   seedLimited,
   shakeLimited,
 } from '../../__helpers/shared/limitedRecords.js';
@@ -73,8 +74,8 @@ describe('who can manage a form link', () => {
       }
     ).client;
 
-  const as = (user: null | Record<string, unknown>) =>
-    frogbot.createRequest(user ? { user: { ...user, collection: 'users' } } : {});
+  const as = (user: null | SeededUser) =>
+    frogbot.createRequest({ user: user && { ...user, collection: 'users' } });
 
   const link = ({ id, slug }: LimitedRecord) =>
     frogbot.db.create({
@@ -89,7 +90,7 @@ describe('who can manage a form link', () => {
       },
     });
 
-  const ask = async (old: boolean, user: null | Record<string, unknown>, where?: Where) => {
+  const ask = async (old: boolean, user: null | SeededUser, where?: Where) => {
     useOldRule = old;
 
     const args = { collection: FORM_LINKS_SLUG, overrideAccess: false, where } as const;
@@ -218,14 +219,14 @@ describe('who can manage a form link', () => {
 
       for (const user of seeded.users) {
         const req = await as(user);
-        const answer = await linksAccess(slugs)({ req });
+        const answer = await linksAccess(slugs)({ req, slug: FORM_LINKS_SLUG });
         const may = await Promise.all(
           slugs.map(async (slug) => {
             const rule = await req.frogbot.collections[slug].config.access.update({ req, slug });
             const { totalDocs } = await frogbot.count({
               collection: slug,
               overrideAccess: true,
-              where: rule || { id: { in: [] } },
+              where: typeof rule === 'object' ? rule : { id: { exists: rule } },
             });
 
             return totalDocs > 0;

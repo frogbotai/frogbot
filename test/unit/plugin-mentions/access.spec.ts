@@ -18,6 +18,7 @@ import {
   type LimitedRecord,
   limitedSlugs,
   seededRandom,
+  type SeededUser,
   seedLimited,
   shakeLimited,
 } from '../../__helpers/shared/limitedRecords.js';
@@ -79,8 +80,8 @@ describe('who can read a mention', () => {
       }
     ).client.execute(sql);
 
-  const as = (user: null | Record<string, unknown>) =>
-    frogbot.createRequest(user ? { user: { ...user, collection: 'users' } } : {});
+  const as = (user: null | SeededUser) =>
+    frogbot.createRequest({ user: user && { ...user, collection: 'users' } });
 
   const mention = async (source: LimitedRecord, data: Record<string, unknown> = {}) => {
     const target = pick(seeded.records);
@@ -102,7 +103,7 @@ describe('who can read a mention', () => {
     });
   };
 
-  const ask = async (old: boolean, user: null | Record<string, unknown>, where?: Where) => {
+  const ask = async (old: boolean, user: null | SeededUser, where?: Where) => {
     useOldRule = old;
 
     const args = { collection: slug, overrideAccess: false, where } as const;
@@ -183,7 +184,7 @@ describe('who can read a mention', () => {
     const loner = seeded.users[3];
 
     expect(await ask(false, loner)).toEqual({ ids: [], totalDocs: 0 });
-    expect(JSON.stringify(await quick({ req: await as(loner) }))).not.toContain(
+    expect(JSON.stringify(await quick({ req: await as(loner), slug }))).not.toContain(
       '"source.value":{"in":[]}',
     );
   });
@@ -219,7 +220,7 @@ describe('who can read a mention', () => {
   }, 120_000);
 
   it('lists the same "Mentioned in" rows, for a record that limits its readers too', async () => {
-    const list = async (old: boolean, user: Record<string, unknown>) => {
+    const list = async (old: boolean, user: SeededUser) => {
       useOldRule = old;
 
       const lists: unknown[] = [];
