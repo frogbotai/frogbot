@@ -19,7 +19,7 @@ import { promisify } from 'node:util';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { isFrogBotError } from '../../../packages/frogbot/src/errors/FrogBotError.js';
+import { isFrogBotError } from '../../../packages/frogbot/src/errors/isFrogBotError.js';
 import { checkFiles } from '../../../packages/frogbot/src/vm/testing-files.js';
 import type { SmolvmMachineClient } from '../../../packages/vm-smolvm/src/client.js';
 import { smolvmFiles } from '../../../packages/vm-smolvm/src/files.js';
