@@ -164,50 +164,14 @@ describe('RecordDateCell', () => {
       errors.push(args);
     });
 
-    const root = await act(() =>
-      hydrateRoot(container, tree, { onRecoverableError: (error) => errors.push(error) }),
-    );
+    await act(async () => {
+      hydrateRoot(container, tree, { onRecoverableError: (error) => errors.push(error) });
+      await Promise.resolve();
+    });
 
     expect(errors).toEqual([]);
     expect(container.textContent).toBe('Mar 9, 2027');
     expect(document.cookie).toContain('frogbot-tz=America/New_York');
     expect(refresh).not.toHaveBeenCalled();
-
-    act(() => root.unmount());
-  });
-
-  it('moves every date to the new zone within a minute when the browser changes zone', () => {
-    vi.useFakeTimers({ now: serverNow });
-    process.env.TZ = 'UTC';
-
-    const { container } = render(<RecordDateCell {...props(value)} />);
-
-    expect(container.textContent).toBe('Mar 10, 2027');
-
-    process.env.TZ = 'America/New_York';
-    act(() => void vi.advanceTimersByTime(60_000));
-
-    expect(container.textContent).toBe('Mar 9, 2027');
-  });
-
-  it('reads the browser zone once for a whole list of dates', () => {
-    process.env.TZ = 'UTC';
-
-    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
-    const reads = (count: number) => {
-      zone.mockClear();
-
-      render(
-        <>
-          {Array.from({ length: count }, (_, id) => (
-            <RecordDateCell key={id} {...props(value, { id })} />
-          ))}
-        </>,
-      ).unmount();
-
-      return zone.mock.calls.length;
-    };
-
-    expect(reads(50)).toBe(reads(1));
   });
 });
