@@ -66,7 +66,11 @@ function getVectorComponent({ vector }: SearchTarget): Component | undefined {
   };
 }
 
-function buildSync(component: Component, target: SearchTarget): Sync | undefined {
+function buildSync(
+  component: Component,
+  target: SearchTarget,
+  onEverySave: boolean,
+): Sync | undefined {
   const latest = target.latest ? quote(target.latest) : undefined;
   const into = `INSERT INTO ${quote(component.table)} (${component.keyColumn}, ${component.columns.join(', ')})`;
   const source = quote(target.table);
@@ -86,9 +90,10 @@ function buildSync(component: Component, target: SearchTarget): Sync | undefined
   const remove = (key: string, clauses: string[] = []) =>
     `DELETE FROM ${quote(component.table)} WHERE ${[`${component.keyColumn} = ${key}`, ...clauses].join(' AND ')};`;
 
-  const changed = (names: string[]) => [
-    `(${names.map((name) => `old.${quote(name)} IS NOT new.${quote(name)}`).join(' OR ')})`,
-  ];
+  const changed = (names: string[]) =>
+    onEverySave
+      ? []
+      : [`(${names.map((name) => `old.${quote(name)} IS NOT new.${quote(name)}`).join(' OR ')})`];
 
   const getWatch = (localized: boolean) => [
     ...component.watch.filter((item) => item.localized === localized).map(({ name }) => name),
@@ -225,9 +230,18 @@ function buildTableObjects(target: SearchTarget): SearchObject[] {
   return objects;
 }
 
-export function buildSearchObjects(target: SearchTarget): SearchObjectGroup | undefined {
+/**
+ * With `onEverySave`, builds the triggers a database keeps until its next migration: they fill the same
+ * tables, but rewrite a row on every save and index every version.
+ */
+export function buildSearchObjects(
+  { latest, ...rest }: SearchTarget,
+  { onEverySave = false }: { onEverySave?: boolean } = {},
+): SearchObjectGroup | undefined {
+  const target: SearchTarget = onEverySave || !latest ? rest : { ...rest, latest };
+
   const syncs = [getLexicalComponent(target), getVectorComponent(target)].flatMap((component) => {
-    const sync = component && buildSync(component, target);
+    const sync = component && buildSync(component, target, onEverySave);
 
     return sync ? [sync] : [];
   });

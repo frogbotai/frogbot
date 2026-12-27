@@ -118,6 +118,8 @@ Search tables, indexes, and triggers are part of your schema.
 
 Changing a field list, metric, dimensions, or `approximate` produces a rebuild. Embeddings are never regenerated.
 
+An upgrade can also change the triggers. If you turn push off, search keeps working with the triggers your last migration created, and the next migration you generate replaces them.
+
 ### Limits
 
 - Localized fields are ranked on the requested locale's stored value. Fallback-locale values are not ranked.

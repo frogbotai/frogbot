@@ -45,6 +45,26 @@ function buildTarget(key: SearchRowKey, latest: boolean): SearchTarget {
   };
 }
 
+const everySaveTriggers: Record<SearchRowKey, string[]> = {
+  table: [
+    `CREATE TRIGGER "search_insert" AFTER INSERT ON "docs" BEGIN INSERT INTO "search_fts" (rowid, "title", "summary") SELECT new."id", new."title", new."summary"; INSERT INTO "search_vectors" ("id", "embedding") SELECT new."id", vector32(new."embedding") WHERE new."embedding" IS NOT NULL AND json_array_length(new."embedding") = 2; END`,
+    `CREATE TRIGGER "search_update" AFTER UPDATE OF "title", "summary", "embedding" ON "docs" BEGIN DELETE FROM "search_fts" WHERE rowid = old."id"; INSERT INTO "search_fts" (rowid, "title", "summary") SELECT new."id", new."title", new."summary"; DELETE FROM "search_vectors" WHERE "id" = old."id"; INSERT INTO "search_vectors" ("id", "embedding") SELECT new."id", vector32(new."embedding") WHERE new."embedding" IS NOT NULL AND json_array_length(new."embedding") = 2; END`,
+    `CREATE TRIGGER "search_delete" AFTER DELETE ON "docs" BEGIN DELETE FROM "search_fts" WHERE rowid = old."id"; DELETE FROM "search_vectors" WHERE "id" = old."id"; END`,
+  ],
+  keys: [
+    `CREATE TRIGGER "search_insert" AFTER INSERT ON "docs" BEGIN INSERT INTO "search_keys" ("parent") VALUES (new."id"); INSERT INTO "search_fts" (rowid, "title", "summary") SELECT k."id", new."title", new."summary" FROM "search_keys" k WHERE k."parent" = new."id"; INSERT INTO "search_vectors" ("id", "embedding") SELECT k."id", vector32(new."embedding") FROM "search_keys" k WHERE k."parent" = new."id" AND new."embedding" IS NOT NULL AND json_array_length(new."embedding") = 2; END`,
+    `CREATE TRIGGER "search_update" AFTER UPDATE OF "title", "summary", "embedding" ON "docs" BEGIN DELETE FROM "search_fts" WHERE rowid = (SELECT "id" FROM "search_keys" WHERE "parent" = old."id"); INSERT INTO "search_fts" (rowid, "title", "summary") SELECT k."id", new."title", new."summary" FROM "search_keys" k WHERE k."parent" = new."id"; DELETE FROM "search_vectors" WHERE "id" = (SELECT "id" FROM "search_keys" WHERE "parent" = old."id"); INSERT INTO "search_vectors" ("id", "embedding") SELECT k."id", vector32(new."embedding") FROM "search_keys" k WHERE k."parent" = new."id" AND new."embedding" IS NOT NULL AND json_array_length(new."embedding") = 2; END`,
+    `CREATE TRIGGER "search_delete" AFTER DELETE ON "docs" BEGIN DELETE FROM "search_fts" WHERE rowid = (SELECT "id" FROM "search_keys" WHERE "parent" = old."id"); DELETE FROM "search_vectors" WHERE "id" = (SELECT "id" FROM "search_keys" WHERE "parent" = old."id"); DELETE FROM "search_keys" WHERE "parent" = old."id"; END`,
+  ],
+  locales: [
+    `CREATE TRIGGER "search_update" AFTER UPDATE OF "summary" ON "docs" BEGIN DELETE FROM "search_fts" WHERE rowid IN (SELECT "id" FROM "locales" WHERE "_parent_id" = old."id"); INSERT INTO "search_fts" (rowid, "title", "summary") SELECT l."id", l."title", new."summary" FROM "locales" l WHERE l."_parent_id" = new."id"; END`,
+    `CREATE TRIGGER "search_delete" AFTER DELETE ON "docs" BEGIN DELETE FROM "search_fts" WHERE rowid IN (SELECT "id" FROM "locales" WHERE "_parent_id" = old."id"); DELETE FROM "search_vectors" WHERE "id" IN (SELECT "id" FROM "locales" WHERE "_parent_id" = old."id"); END`,
+    `CREATE TRIGGER "search_locales_insert" AFTER INSERT ON "locales" BEGIN INSERT INTO "search_fts" (rowid, "title", "summary") SELECT new."id", new."title", s."summary" FROM "docs" s WHERE s."id" = new."_parent_id"; INSERT INTO "search_vectors" ("id", "embedding") SELECT new."id", vector32(new."embedding") FROM "docs" s WHERE s."id" = new."_parent_id" AND new."embedding" IS NOT NULL AND json_array_length(new."embedding") = 2; END`,
+    `CREATE TRIGGER "search_locales_update" AFTER UPDATE OF "title", "embedding" ON "locales" BEGIN DELETE FROM "search_fts" WHERE rowid = old."id"; INSERT INTO "search_fts" (rowid, "title", "summary") SELECT new."id", new."title", s."summary" FROM "docs" s WHERE s."id" = new."_parent_id"; DELETE FROM "search_vectors" WHERE "id" = old."id"; INSERT INTO "search_vectors" ("id", "embedding") SELECT new."id", vector32(new."embedding") FROM "docs" s WHERE s."id" = new."_parent_id" AND new."embedding" IS NOT NULL AND json_array_length(new."embedding") = 2; END`,
+    `CREATE TRIGGER "search_locales_delete" AFTER DELETE ON "locales" BEGIN DELETE FROM "search_fts" WHERE rowid = old."id"; DELETE FROM "search_vectors" WHERE "id" = old."id"; END`,
+  ],
+};
+
 describe.each(['table', 'keys', 'locales'] as const)('SQLite search triggers, %s rows', (key) => {
   const content = key === 'locales' ? 'locales' : 'docs';
   let db: Database.Database;
@@ -89,6 +109,14 @@ describe.each(['table', 'keys', 'locales'] as const)('SQLite search triggers, %s
 
     return total() - before;
   };
+
+  it.each([false, true])('recognizes the triggers of a database not yet migrated', (latest) => {
+    const { objects } = buildSearchObjects(buildTarget(key, latest), { onEverySave: true })!;
+
+    expect(objects.filter(({ type }) => type === 'trigger').map(({ sql }) => sql)).toEqual(
+      everySaveTriggers[key],
+    );
+  });
 
   describe('records', () => {
     beforeEach(() => {

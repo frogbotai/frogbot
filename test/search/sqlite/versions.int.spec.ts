@@ -8,6 +8,8 @@ import { FrogBot, getFrogBotPayload } from 'frogbot/test';
 import type { Payload } from 'payload';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { buildSearchObjects } from '../../../packages/frogbot/src/search/drizzle/sqlite/schema/buildSearchObjects.js';
+import { getSearchTarget } from '../../../packages/frogbot/src/search/drizzle/sqlite/schema/getSearchTarget.js';
 import { buildSearchConfig, sqliteAdapterOf } from './shared.js';
 
 const databasePath = fileURLToPath(new URL('./search-versions.db', import.meta.url));
@@ -56,6 +58,96 @@ describe('SQLite version search', () => {
 
   it('leaves current vector indexes alone on a repeated push', async () => {
     const kit = await db.requireDrizzleKit();
+
+    expect(await kit.pushSchema(db.schema, db.drizzle as never)).toMatchObject({ rebuild: false });
+  });
+
+  it('searches with the triggers a database keeps until its next migration', async () => {
+    const run = (statement: string) => db.drizzle.run(sql.raw(statement));
+    const everySave: Record<string, string[]> = {};
+
+    for (const { slug } of collections) {
+      const localized = slug === 'local-docs';
+
+      const index = {
+        name: 'content',
+        filterFields: {},
+        lexical: { fields: [{ path: 'title', localized }] },
+        vector: {
+          path: 'embedding',
+          localized,
+          approximate: true,
+          dimensions: 2,
+          metric: 'cosine' as const,
+        },
+      };
+
+      everySave[slug] = [false, true].flatMap((versions) =>
+        buildSearchObjects(getSearchTarget({ adapter: db, collection: slug, index, versions }), {
+          onEverySave: true,
+        })!
+          .objects.filter(({ type }) => type === 'trigger')
+          .flatMap(({ name, sql: text }) => [`DROP TRIGGER "${name}"`, text]),
+      );
+
+      for (const statement of everySave[slug]) await run(statement);
+
+      const { id } = (await frogbot.create({
+        collection: slug,
+        data: {
+          ...(slug === 'keyed-docs' ? { id: 'kept' } : {}),
+          _status: 'published',
+          embedding: [1, 0],
+          title: 'kept',
+        },
+        overrideAccess: true,
+      })) as Doc;
+
+      for (const title of ['draft', 'final']) {
+        await frogbot.update({
+          collection: slug,
+          data: { _status: 'draft', embedding: [0, 1], title },
+          draft: true,
+          id,
+          overrideAccess: true,
+        } as never);
+      }
+
+      const find = async (query: object, draft: boolean) =>
+        (
+          await frogbot.search({
+            collection: slug,
+            draft,
+            index: 'content',
+            overrideAccess: true,
+            query,
+          })
+        ).hits.map(({ doc }) => doc.id);
+
+      expect(await find({ text: 'kept' }, false)).toEqual([id]);
+      expect(await find({ text: 'draft' }, true)).toEqual([]);
+      expect(await find({ text: 'final' }, true)).toEqual([id]);
+      expect(await find({ vector: [0, 1] }, true)).toEqual([id]);
+
+      const text = everySave[slug].find((statement) => statement.includes('"title"'))!;
+      const name = /TRIGGER "([^"]+)"/.exec(text)![1];
+
+      await run(`DROP TRIGGER "${name}"`);
+      await run(text.replaceAll('title', 'rating'));
+
+      await expect(find({ text: 'kept' }, false)).rejects.toMatchObject({
+        code: 'search.not-ready',
+      });
+
+      await frogbot.delete({ collection: slug, id, overrideAccess: true } as never);
+    }
+
+    const kit = await db.requireDrizzleKit();
+    const push = await kit.pushSchema(db.schema, db.drizzle as never);
+
+    expect(push).toMatchObject({ rebuild: true });
+
+    await push.apply();
 
     expect(await kit.pushSchema(db.schema, db.drizzle as never)).toMatchObject({ rebuild: false });
   });
