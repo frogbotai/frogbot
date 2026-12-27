@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { frogbotError } from '../../errors/catalog.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { parseSignInClaims, type SignInClaimsContext } from '../../pieces/claims.js';
 import { pieceInstanceRuntime } from '../../pieces/definePiece.js';
 import { urlRecipe } from '../../pieces/oauth.js';

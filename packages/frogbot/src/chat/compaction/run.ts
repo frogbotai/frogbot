@@ -16,7 +16,7 @@ import { resolveModelInputs } from '../../ai/modelInputs.js';
 import type { SanitizedAIConfig } from '../../ai/types.js';
 import type { DocID } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { CompactionInput } from '../../memory/agent.js';
 import type { MemoryCompactionTurn } from '../../memory/types.js';
 import type { FrogBotRequest } from '../../types/request.js';

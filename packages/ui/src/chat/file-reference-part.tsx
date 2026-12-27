@@ -20,7 +20,7 @@ type FileReferencePartProps = {
 
 type LoadedAttachment = { size?: number } & (
   | { kind: 'text'; filename: string; mediaType: string; text: string }
-  | { kind: 'file'; part: FileUIPart }
+  | { kind: 'file'; part: Omit<FileUIPart, 'url'> & { url?: string } }
 );
 
 function AttachmentStatus({ filename, loading }: { filename?: string; loading: boolean }) {
@@ -51,6 +51,8 @@ function FileReferencePartInner({
   role,
   adapter,
 }: FileReferencePartProps & { adapter: ChatPlatformAdapter }) {
+  const panel = useSidePanel();
+  const opens = Boolean(panel);
   const [state, setState] = useState<{
     adapter: ChatPlatformAdapter;
     attachment?: LoadedAttachment;
@@ -64,7 +66,14 @@ function FileReferencePartInner({
     setState({ adapter });
 
     const load = async () => {
-      const stored = await adapter.readAttachment?.(id, { signal: controller.signal });
+      const { signal } = controller;
+      let stored = await adapter.readAttachment?.(id, { signal });
+
+      const needsBytes = !opens || stored?.mediaType.startsWith('image/');
+
+      if (stored && needsBytes && !('text' in stored) && !('blob' in stored)) {
+        stored = await adapter.readAttachment?.(id, { as: 'blob', signal });
+      }
 
       if (controller.signal.aborted) return;
 
@@ -76,6 +85,21 @@ function FileReferencePartInner({
         setState({
           adapter,
           attachment: { kind: 'text', filename: storedName, mediaType, size, text: stored.text },
+        });
+
+        return;
+      }
+
+      if (!('blob' in stored)) {
+        if (needsBytes) throw new Error('Attachment unavailable');
+
+        setState({
+          adapter,
+          attachment: {
+            kind: 'file',
+            size,
+            part: { type: 'file', filename: storedName, mediaType },
+          },
         });
 
         return;
@@ -121,9 +145,8 @@ function FileReferencePartInner({
 
       if (objectURL) URL.revokeObjectURL(objectURL);
     };
-  }, [adapter, id]);
+  }, [adapter, id, opens]);
 
-  const panel = useSidePanel();
   const attachment = state.adapter === adapter ? state.attachment : undefined;
   const open = (name: string) => (panel ? () => panel.open(fileEntry({ id, name })) : undefined);
 

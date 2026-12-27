@@ -44,7 +44,8 @@
     background-color: transparent;
   }
 
-  .fb-message__content--user:has(> .fb-message__attachments) > :not(:last-child) {
+  .fb-message__content--user > .fb-message__attachments:not(:last-child),
+  .fb-message__content--user > .fb-message__attachments ~ :not(:last-child) {
     margin-bottom: 0;
   }
 
