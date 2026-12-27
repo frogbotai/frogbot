@@ -112,6 +112,8 @@ function fakeCatalog(agent: AgentInstance, catalog: Record<string, string[]>) {
   );
 
   bindMCPConnections(agent, connections);
+
+  return connections;
 }
 
 async function composerTools(agent: AgentInstance) {
@@ -483,6 +485,26 @@ describe('agent endpoints', () => {
     fakeCatalog(agent, { crm: ['delete_contact', 'search'] });
 
     expect(await composerTools(agent)).toEqual(['crm_delete_contact']);
+  });
+
+  it("doesn't ask a server that recently failed", async () => {
+    const agent = makeAgent();
+
+    const crm = mcpServer({
+      name: 'crm',
+      type: 'remote',
+      url: 'https://mcp.example.com',
+      tools: { '*': { approval: 'ask', position: 'composer' } },
+    });
+
+    agent.config.mcp = [crm];
+
+    const connections = fakeCatalog(agent, { crm: ['delete_contact'] });
+
+    connections.settled(agent.slug, crm, Date.now() - 30_000, 'timed out');
+
+    expect(await composerTools(agent)).toBeUndefined();
+    expect(connections.get).not.toHaveBeenCalled();
   });
 
   it('leaves composerTools out when no tool sets position', async () => {

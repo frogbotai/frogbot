@@ -21,6 +21,7 @@ let status: number;
 let tools: string[];
 let calls: string[];
 let fixture: Scratch;
+let offset: number;
 const logger = { warn: vi.fn() };
 
 beforeEach(async () => {
@@ -28,6 +29,7 @@ beforeEach(async () => {
   status = 200;
   tools = ['echo'];
   calls = [];
+  offset = 0;
   logger.warn.mockReset();
   connections = new MCPConnections(logger);
   fixture = await scratch();
@@ -78,9 +80,9 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  await connections.closeAll();
   http.closeAllConnections();
   http.close();
-  await connections.closeAll();
   await fixture.cleanup();
 });
 
@@ -111,10 +113,38 @@ async function answersAtOnce() {
   return logger.warn.mock.calls.length > warnings;
 }
 
-function later(ms: number) {
-  const now = Date.now;
+const now = Date.now;
 
-  vi.spyOn(Date, 'now').mockImplementation(() => now() + ms);
+function later(ms: number) {
+  offset += ms;
+  vi.spyOn(Date, 'now').mockImplementation(() => now() + offset);
+}
+
+type Listing = () => Promise<{ tools: { name: string }[] }>;
+
+const lists: Listing = () => Promise.resolve({ tools: [{ name: 'echo' }] });
+
+function failsAfter(ms: number): Listing {
+  return () => {
+    later(ms);
+
+    return Promise.reject(new Error('too slow'));
+  };
+}
+
+function answerWith(...listings: Listing[]) {
+  let tries = 0;
+
+  vi.spyOn(connections, 'get').mockImplementation(() =>
+    Promise.resolve({
+      listTools: () => listings[Math.min(tries++, listings.length - 1)](),
+      close: () => Promise.resolve(),
+      toolsFromDefinitions: ({ tools }: Awaited<ReturnType<Listing>>) =>
+        Object.fromEntries(tools.map(({ name }) => [name, { execute: () => 'ok' }])),
+    } as never),
+  );
+
+  return () => tries;
 }
 
 describe('a server that hangs', () => {
@@ -246,6 +276,102 @@ describe('a server that hangs', () => {
     await run();
 
     expect(count('initialize')).toBe(2);
+  });
+});
+
+describe('the latest try decides', () => {
+  it('lets the next run ask once a retry fails at once, with its reason', async () => {
+    hung.add('initialize');
+    await run();
+    await vi.waitFor(() => expect(count('dropped')).toBe(2), { timeout: 3_000 });
+
+    hung.clear();
+    status = 500;
+
+    await vi.waitFor(async () => {
+      logger.warn.mockClear();
+      await run();
+
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('500'));
+    });
+
+    status = 200;
+
+    expect(await run()).toEqual(['remote_echo']);
+  });
+
+  it('counts 5 minutes from when the try failed, however long it took', async () => {
+    remote = { ...remote, timeout: { catalog: 6 * 60_000 } };
+
+    const tries = answerWith(failsAfter(6 * 60_000), () => new Promise(() => {}));
+
+    await run();
+    later(4 * 60_000);
+
+    expect(await answersAtOnce()).toBe(true);
+    expect(tries()).toBe(2);
+  });
+
+  it('forgets a try the host paused for longer than 5 minutes', async () => {
+    answerWith(failsAfter(10 * 60_000), lists);
+
+    expect(await run()).toEqual([]);
+    expect(await run()).toEqual(['remote_echo']);
+  });
+
+  it('ignores the failure of a retry that began before a success', async () => {
+    vi.spyOn(connections, 'discard');
+
+    let failRetry: (error: Error) => void = () => {};
+
+    const tries = answerWith(
+      failsAfter(2_000),
+      () => new Promise((_resolve, reject) => (failRetry = reject)),
+      lists,
+    );
+
+    expect(await run()).toEqual([]);
+    expect(tries()).toBe(2);
+
+    later(5 * 60_000);
+
+    expect(await run()).toEqual(['remote_echo']);
+
+    failRetry(new Error('too slow'));
+    await vi.waitFor(() => expect(connections.discard).toHaveBeenCalledTimes(2));
+
+    expect(await run()).toEqual(['remote_echo']);
+    expect(logger.warn).toHaveBeenCalledOnce();
+  });
+});
+
+describe('closing', () => {
+  it('waits a short time for goodbyes no server answers, and leaves none open', async () => {
+    hung = new Set(['tools/list', 'DELETE']);
+    await run();
+    await vi.waitFor(() => expect(count('tools/list')).toBe(2), { timeout: 3_000 });
+
+    const started = performance.now();
+
+    await connections.closeAll();
+
+    expect(performance.now() - started).toBeLessThan(5_000);
+
+    await vi.waitFor(() => expect(count('dropped')).toBe(4));
+
+    expect(count('DELETE')).toBe(2);
+  });
+
+  it('ends a run that waits on its first try', async () => {
+    hung.add('initialize');
+
+    const first = run();
+
+    await vi.waitFor(() => expect(count('initialize')).toBe(1));
+    await connections.closeAll();
+
+    expect(await first).toEqual([]);
+    expect(count('initialize')).toBe(1);
   });
 });
 

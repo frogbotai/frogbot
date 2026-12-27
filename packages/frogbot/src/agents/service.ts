@@ -291,7 +291,7 @@ async function agentComposerTools(agent: AgentInstance, req: FrogBotRequest): Pr
 
   const { composer } = await resolveMCPTools({
     agent: agent.slug,
-    servers,
+    servers: servers.filter((server) => connections.failure(agent.slug, server) === undefined),
     connections,
     reserved: new Set((agent.config.tools ?? []).map(({ slug }) => slug)),
     abortSignal: AbortSignal.timeout(MANIFEST_CATALOG_TIMEOUT),

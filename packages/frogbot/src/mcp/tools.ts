@@ -7,10 +7,9 @@ import type { Logger } from '../frogbot.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
 import { isRecord } from '../utilities/isRecord.js';
 import type { MCPConnections } from './connections.js';
-import { errorMessage } from './connections.js';
+import { DEFAULT_CATALOG_TIMEOUT, errorMessage } from './connections.js';
 import type { MCPServer } from './types.js';
 
-export const DEFAULT_CATALOG_TIMEOUT = 30_000;
 export const DEFAULT_EXECUTION_TIMEOUT = 12 * 60 * 60 * 1000;
 
 /** OpenCode's rule: `<server>_<tool>`, with anything outside `[A-Za-z0-9_-]` as `_`. */
@@ -157,7 +156,7 @@ async function list({ agent, server, connections }: CatalogProps): Promise<Catal
     try {
       const tools = client.toolsFromDefinitions(await listAll(client, server));
 
-      connections.recovered(agent, server);
+      connections.settled(agent, server, startedAt);
 
       return { tools };
     } catch (error) {
@@ -168,7 +167,7 @@ async function list({ agent, server, connections }: CatalogProps): Promise<Catal
   } catch (error) {
     const failure = errorMessage(error);
 
-    connections.failed(agent, server, { reason: failure, startedAt });
+    connections.settled(agent, server, startedAt, failure);
 
     return { tools: {}, failure };
   }

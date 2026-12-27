@@ -104,8 +104,8 @@ export const config = buildConfig({
 
 - Local servers (`command`, `cwd`, `environment`) run over stdio and get FrogBot's environment plus `environment`; remote servers (`url`, `headers`) use Streamable HTTP. `timeout`: `startup` and `catalog` default to 30 s, `execution` to 12 h.
 - Tools reach the model as `<name>_<tool>`, for example `sidekick_navigate`. An agent's own tool with that name wins, with a warning.
-- Each agent opens its own connection on its first run, never at init, and keeps it; `destroy()` and a config reload close them. Each run lists the tools again.
-- A server that fails is left out of that run with one warning; the run goes on. After a failure that took over a second, later runs skip the server at once and FrogBot retries it behind them; the first run after a retry succeeds has its tools again. A local server that exits mid-run fails its call, logs one warning and starts again next run; one that ignores `SIGTERM` on close gets `SIGKILL` after 2 s.
+- Each agent opens its own connection on its first run, never at init, and keeps it; `destroy()` and a config reload close them. Each run lists the tools again, unless the server recently failed. Stop cancels the tool call in flight, but a connect or tool listing finishes behind the stopped turn.
+- A server that fails is left out of that run with one warning; the run goes on. After a failure that took over a second, later runs skip the server at once and FrogBot retries it behind them; the first run after a retry succeeds has its tools again. 5 minutes after the latest failure, the next run waits for the server itself. A local server that exits mid-run fails its call, logs one warning and starts again next run; one that ignores `SIGTERM` on close gets `SIGKILL` after 2 s.
 - Images in results reach the model as images, also when a chat replays.
 - No approval step: who may run the agent (`access`) may use its servers.
 - Sidekick: in its settings, Connected agents → Other, name it `FrogBot`, and copy `SIDEKICK_TOKEN` from the command it shows. Each agent gets its own tab group, `FrogBot · <agent slug>`.
