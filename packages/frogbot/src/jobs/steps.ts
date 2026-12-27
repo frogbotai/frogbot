@@ -136,7 +136,8 @@ export async function recordStep({
   await updateJobs({ id, data: args.data, req: args.req, returning: false });
 
   const logs = recorded.get(context) ?? new Map<string, RecordedSteps>();
-  const held = logs.get(processingToken);
+  const key = `${processingToken}:${id}`;
+  const held = logs.get(key);
   const isEntry = (row: StepEntry) => row.id === entry.id;
   let earlier = held?.entries ?? [];
   let { job, orders } = await readJob({ adapter, db, id, after: held?.order });
@@ -154,7 +155,7 @@ export async function recordStep({
   if (position !== -1) {
     recorded.set(context, logs);
 
-    logs.set(processingToken, {
+    logs.set(key, {
       entries: [...earlier, ...rows.slice(0, position)],
       order: orders[position] - 1,
       updatedAt: job.updatedAt,
