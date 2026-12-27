@@ -1,0 +1,46 @@
+{
+  "name": "frogbot-example-coding-agent",
+  "version": "0.46.2",
+  "private": true,
+  "description": "FrogBot example: a coding agent with its own small VM, live changes and preview, and tasks it hands to other agents.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "demo": "node demo.mjs",
+    "dev": "frogbot dev",
+    "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=8000\" next build",
+    "start": "frogbot start",
+    "generate:types": "frogbot generate:types",
+    "generate:importmap": "frogbot generate:importmap",
+    "migrate": "frogbot migrate",
+    "migrate:create": "frogbot migrate:create",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@frogbotai/db-sqlite": "workspace:*",
+    "@frogbotai/next": "workspace:*",
+    "@frogbotai/plugin-environments": "workspace:*",
+    "@frogbotai/ui": "workspace:*",
+    "@frogbotai/vm-smolvm": "workspace:*",
+    "cross-env": "^7.0.3",
+    "drizzle-kit": "^0.31.7",
+    "frogbot": "workspace:*",
+    "graphql": "^16.8.1",
+    "json-schema-to-typescript": "^15.0.3",
+    "libsql": "^0.4.7",
+    "next": "catalog:",
+    "pino": "^9.14.0",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "prettier": "^3.2.5",
+    "typescript": "catalog:"
+  }
+}
