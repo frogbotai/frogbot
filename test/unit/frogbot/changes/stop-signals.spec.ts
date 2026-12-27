@@ -29,6 +29,7 @@ import { Readable } from 'node:stream';
 import { buildChangesEndpoint } from ${dist('changes/endpoint.js')};
 import { installChangesRuntime } from ${dist('changes/runtime.js')};
 import { holdLease, trackJobs } from ${dist('jobs/stop.js')};
+import { onStopSignal } from ${dist('utilities/stopSignal.js')};
 
 function createPayload() {
   const payload = { collections: {}, crons: [{ stop() {} }], logger: console };
@@ -162,4 +163,17 @@ console.log('listeners ' + process.listenerCount('SIGTERM'));`,
   expect(code).toBe(143);
   expect(stdout).toContain('listeners 2');
   expect(stdout).toContain('released a');
+});
+
+it('a stop handler that throws does not keep the others from running', async () => {
+  const { code, stdout } = await serve({
+    body: `${DRAIN}
+onStopSignal(() => { throw new Error('boom'); });
+trackJobs({ payload: payloads[0], release: async () => console.log('released') });
+holdLease({ payload: payloads[0], token: 'a' });`,
+    tabs: 1,
+  });
+
+  expect(code).toBe(143);
+  expect(stdout).toContain('released');
 });

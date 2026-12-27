@@ -40,7 +40,7 @@ const ids = batch.map((change) => change.id)
 const res = await fetch(`/api/tasks?where[id][in]=${ids.join(',')}&depth=0`)
 ```
 
-An anonymous request gets `401`. The stream sends a `: keep-alive` comment every 30 seconds so proxies don't close it. A server that gets `SIGTERM` or `SIGINT` ends its streams, so it can stop, and `EventSource` reconnects to the next server. When a stream drops, events sent in the meantime are gone: after reconnecting, fetch again whatever the page shows.
+An anonymous request gets `401`. The stream sends a `: keep-alive` comment every 30 seconds so proxies don't close it. A server that gets `SIGTERM` or `SIGINT` drops its streams, so it can stop, and `EventSource` reconnects to the next server. When a stream drops, events sent in the meantime are gone: after reconnecting, fetch again whatever the page shows.
 
 ### From a React component
 
