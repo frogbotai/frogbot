@@ -37,6 +37,7 @@
     "node": ">=24.22.3"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
     "@payloadcms/plugin-mcp": "catalog:",
     "zod": "^4.3.6"
   },
