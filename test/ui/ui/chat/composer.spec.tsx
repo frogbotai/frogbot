@@ -55,15 +55,6 @@ const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingm
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 function settle(resolve: () => void): Promise<void> {
   return act(() => {
     resolve();
@@ -609,7 +600,7 @@ describe('Composer', () => {
 
   it('uploads a Word document as itself and previews the text the server read', async () => {
     const { drop, onSubmit, server } = renderComposer({ modelInputs: ['text'] });
-    const upload = deferred<Response>();
+    const upload = Promise.withResolvers<Response>();
     const file = binary('report.docx', DOCX_TYPE);
     const read = vi.spyOn(file, 'text');
     const slice = vi.spyOn(file, 'slice');
@@ -648,7 +639,7 @@ describe('Composer', () => {
   it('uploads a PowerPoint deck as itself and previews the slide text the server read', async () => {
     const { drop, onSubmit, server } = renderComposer({ modelInputs: ['text'] });
     const type = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
-    const upload = deferred<Response>();
+    const upload = Promise.withResolvers<Response>();
 
     server.fetch.mockImplementationOnce(() => upload.promise);
 
@@ -985,7 +976,7 @@ describe('Composer', () => {
 
   it('waits for an upload before Send and forgets a file removed while uploading', async () => {
     const { drop, onSubmit, server } = renderComposer();
-    const upload = deferred<Response>();
+    const upload = Promise.withResolvers<Response>();
 
     server.fetch.mockImplementationOnce(() => upload.promise);
 
@@ -1020,7 +1011,7 @@ describe('Composer', () => {
   });
 
   it('sends once when Enter is pressed twice before the submit settles', async () => {
-    const submitted = deferred<void>();
+    const submitted = Promise.withResolvers<void>();
     const { drop, onSubmit } = renderComposer();
 
     onSubmit.mockReturnValue(submitted.promise);

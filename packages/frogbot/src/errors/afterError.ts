@@ -5,7 +5,7 @@ import type { Config as PayloadConfig } from 'payload';
 
 import type { Logger } from '../frogbot.js';
 import { frogbotError } from './catalog.js';
-import { isFrogBotError } from './FrogBotError.js';
+import { isFrogBotError } from './isFrogBotError.js';
 import { toProblem } from './toProblem.js';
 
 type PayloadAfterErrorHook = NonNullable<NonNullable<PayloadConfig['hooks']>['afterError']>[number];

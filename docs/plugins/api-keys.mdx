@@ -78,7 +78,7 @@ apiKeysPlugin({
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `authCollection` | `string` | `'users'` | Auth-enabled collection whose users own the keys. The plugin throws at startup if the collection is missing or doesn't have auth enabled. |
+| `authCollection` | `string` | Your only auth collection, or `admin.user` when there are several | Auth-enabled collection whose users own the keys. The plugin throws at startup if the collection is missing or doesn't have auth enabled. |
 | `tokenPrefix` | `string` | `'fb'` | Prefix placed before generated key values, joined with `_`. Only tokens with this prefix authenticate. |
 | `headerNames` | `string[]` | `['x-api-key']` | Request headers checked for a key when `Authorization` doesn't carry one. Replaces the default list. |
 | `overrides` | `CollectionOverrides` | — | Changes the API-key collection: `slug` (default `'api-keys'`), `access`, `admin`, `hooks`, `endpoints`, `fields` and any other collection key. |

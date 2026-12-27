@@ -2,6 +2,7 @@ import { assertAgentAccess, assertChattable, getAgent } from '../../agents/servi
 import type { Access, CollectionAccess } from '../../collections/config/types.js';
 import type { CollectionConfig } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
+import { FIELD_CELL_PATH } from '../../fields/config/fieldCell.js';
 import type { FieldHook } from '../../fields/config/types.js';
 import type { Where } from '../../types/payload.js';
 import { resolveChannelLabel } from '../channelLabel.js';
@@ -118,7 +119,7 @@ export function defaultChatsCollection({
         index: true,
         access: readOnly,
         admin: {
-          components: { Cell: '@frogbotai/ui/admin#FieldCell' },
+          components: { Cell: FIELD_CELL_PATH },
           custom: { frogbot: { kind: { type: 'channel' } } },
         },
       },

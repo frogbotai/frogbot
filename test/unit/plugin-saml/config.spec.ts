@@ -5,7 +5,7 @@ import {
   samlPlugin,
   type SamlPluginOptions,
 } from '../../../packages/plugins/plugin-saml/src/index.js';
-import { createTestKey, IDP_ENTITY_ID } from '../../saml/idp.js';
+import { createTestKey, IDP_ENTITY_ID } from '../../plugin-saml/idp.js';
 
 let certificate = '';
 
