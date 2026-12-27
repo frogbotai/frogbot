@@ -48,15 +48,15 @@ describe('updateColumnWidths', () => {
         Object.fromEntries(accessors.map((name) => [name, Math.round(60 + Math.random() * 740)]));
 
       const next = random();
-      const { rules, sheet } = sheetFrom(columnWidthsCss(random(), run));
+      const { rules, sheet } = sheetFrom(columnWidthsCss(random(), run, 'a'));
 
       expect(updateColumnWidths(sheet, next, run + 1)).toBe(true);
-      expect(sizesOf(rules)).toEqual(sizesOf(sheetFrom(columnWidthsCss(next, run + 1)).rules));
+      expect(sizesOf(rules)).toEqual(sizesOf(sheetFrom(columnWidthsCss(next, run + 1, 'a')).rules));
     }
   });
 
   it('writes only the column that changed', () => {
-    const { rules, sheet } = sheetFrom(columnWidthsCss({ name: 320, status: 140 }, 48));
+    const { rules, sheet } = sheetFrom(columnWidthsCss({ name: 320, status: 140 }, 48, 'a'));
 
     updateColumnWidths(sheet, { name: 480, status: 140 }, 48);
 
@@ -68,7 +68,7 @@ describe('updateColumnWidths', () => {
   });
 
   it('refuses a sheet without a rule for each column, so the text is written instead', () => {
-    const { sheet } = sheetFrom(columnWidthsCss({ name: 320 }, 48));
+    const { sheet } = sheetFrom(columnWidthsCss({ name: 320 }, 48, 'a'));
 
     expect(updateColumnWidths(sheet, { name: 320, status: 140 }, 48)).toBe(false);
     expect(updateColumnWidths(null, { name: 320 }, 48)).toBe(false);

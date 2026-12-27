@@ -214,15 +214,17 @@ export function columnSelector(accessor: string): string {
  * in the list share one rule, in `@layer frogbot` so app CSS wins. Cells are matched by Payload's
  * `data-column`, `heading-` id and `cell-` class, so the plain and the orderable table both work.
  * The first rule keeps a cell scrolled into view by focus or a click beside the sticky title, not
- * under it, `sticky` pixels in.
+ * under it, `sticky` pixels in, for the list whose `data-list-grid` is `grid`.
  */
-export function columnWidthsCss(widths: ColumnWidths, sticky: number): string {
+export function columnWidthsCss(widths: ColumnWidths, sticky: number, grid: string): string {
   const rules = Object.entries(widths).map(
     ([accessor, width]) =>
       `.fb-list-grid :is(${columnSelector(accessor)}){width:${width}px;min-width:${width}px;max-width:${width}px}`,
   );
 
-  return `@layer frogbot{.fb-list-grid .table{scroll-padding-inline-start:${sticky}px}${rules.join('')}}`;
+  const scroller = `[data-list-grid=${cssString(grid)}] .table{scroll-padding-inline-start:${sticky}px}`;
+
+  return `@layer frogbot{${scroller}${rules.join('')}}`;
 }
 
 function setRuleSize(rule: CSSRule | undefined, properties: string[], size: number): boolean {

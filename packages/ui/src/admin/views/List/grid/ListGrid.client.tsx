@@ -13,6 +13,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -303,10 +304,18 @@ function tabToHandle(event: KeyboardEvent<HTMLDivElement>) {
   handle.focus();
 }
 
-function ColumnWidthsStyle({ sticky, widths }: { sticky: number; widths: ColumnWidths }) {
+function ColumnWidthsStyle({
+  grid,
+  sticky,
+  widths,
+}: {
+  grid: string;
+  sticky: number;
+  widths: ColumnWidths;
+}) {
   const ref = useRef<HTMLStyleElement>(null);
   const columns = JSON.stringify(Object.keys(widths));
-  const css = columnWidthsCss(widths, sticky);
+  const css = columnWidthsCss(widths, sticky, grid);
   const rendered = useRef({ columns, css });
 
   if (rendered.current.columns !== columns) rendered.current = { columns, css };
@@ -339,6 +348,7 @@ export function ListGrid({
 }) {
   const { phoneLayout, rowHeight, settings, widths } = useListGrid();
   const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
   const { available, cells, controls } = useGridMeasure(ref);
   const resolved: ColumnWidths = { ...settings.defaultWidths, ...widths };
   const columns = [...new Set(cells.map(headerAccessor))];
@@ -363,6 +373,7 @@ export function ListGrid({
   return (
     <div
       className={baseClass}
+      data-list-grid={id}
       data-pending={pending ? '' : undefined}
       data-phone-rows={phoneLayout === 'rows' ? '' : undefined}
       data-row-height={custom ? 'custom' : rowHeight}
@@ -372,7 +383,7 @@ export function ListGrid({
       ref={ref}
       style={custom ? ({ '--fb-row-height': `${rowHeight}px` } as CSSProperties) : undefined}
     >
-      <ColumnWidthsStyle sticky={sticky} widths={resolved} />
+      <ColumnWidthsStyle grid={id} sticky={sticky} widths={resolved} />
       {children}
       {cells.map((cell) =>
         createPortal(
