@@ -10,15 +10,6 @@ const job = { id: 1, workflowSlug: 'steps' } as unknown as Job;
 const req = {} as PayloadRequest;
 const stepReq = {} as FrogBotRequest;
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 function runner(saved = new Map<string, object>()) {
   const log: { id: string; state: 'started' | 'succeeded' | 'failed' }[] = [];
   let active = 0;
@@ -66,7 +57,12 @@ const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
 describe('foreach', () => {
   it('returns outputs in input order and restores saved items by key', async () => {
     const first = runner();
-    const gates = [deferred(), deferred(), deferred()];
+    const gates = [
+      Promise.withResolvers<void>(),
+      Promise.withResolvers<void>(),
+      Promise.withResolvers<void>(),
+    ];
+
     const done = first.foreach('double', [1, 2, 3], {
       key: (n) => n,
       concurrency: 3,
@@ -109,7 +105,7 @@ describe('foreach', () => {
 
   it('keeps at most concurrency items running and refills as each finishes', async () => {
     const steps = runner();
-    const gates = Object.fromEntries(ids.map((id) => [id, deferred()]));
+    const gates = Object.fromEntries(ids.map((id) => [id, Promise.withResolvers<void>()]));
     const done = steps.foreach('slow', ids, {
       key: (id) => id,
       concurrency: 2,
@@ -136,7 +132,7 @@ describe('foreach', () => {
 
   it('stops starting items on failure, settles running ones, then rethrows the first error', async () => {
     const steps = runner();
-    const gates = Object.fromEntries(ids.map((id) => [id, deferred()]));
+    const gates = Object.fromEntries(ids.map((id) => [id, Promise.withResolvers<void>()]));
     const done = steps.foreach('fail', ids, {
       key: (id) => id,
       concurrency: 3,
@@ -220,7 +216,7 @@ describe('foreach', () => {
 describe('parallel', () => {
   it('starts every branch at once and returns outputs by branch name', async () => {
     const steps = runner();
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     const done = steps.parallel('fetch', {
       crm: async () => {
         await gate.promise;
@@ -239,7 +235,7 @@ describe('parallel', () => {
 
   it('settles running branches before rethrowing', async () => {
     const steps = runner();
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     const done = steps.parallel('fetch', {
       crm: async () => {
         await gate.promise;

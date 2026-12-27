@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Adapter } from '../../../../packages/frogbot/node_modules/chat/dist/index.js';
 import { isAgentAccessChecked } from '../../../../packages/frogbot/src/agents/service.js';
 import { hasChannelChatAccess } from '../../../../packages/frogbot/src/chat/channelAccess.js';
-import { asyncChunks, channelFixture, deferred } from './helpers.js';
+import { asyncChunks, channelFixture } from './helpers.js';
 
 const { claimTurn, releaseTurn, streamTurn, updateIfVersion } = vi.hoisted(() => ({
   claimTurn: vi.fn(),
@@ -74,7 +74,7 @@ describe('ChannelHost initialization cleanup', () => {
     'drains both adapters and preserves the boot error (%j)',
     async ({ lifecycle, cleanupFails }) => {
       const failure = new Error('second adapter initialization failed');
-      const cleanup = deferred();
+      const cleanup = Promise.withResolvers<void>();
       const connected = new Set<string>();
       const startGatewayListener = vi.fn();
       const adapters = ['first', 'second'].map((name) => ({
@@ -155,7 +155,7 @@ describe('ChannelHost conversation loop', () => {
 
   it('waits for durable enqueue and retains every concurrent turn', async () => {
     const fixture = channelFixture();
-    const held = deferred();
+    const held = Promise.withResolvers<void>();
 
     fixture.queue.mockImplementation(async ({ input }) => {
       await held.promise;
@@ -421,7 +421,7 @@ describe('ChannelHost conversation loop', () => {
 
   it('aborts and drains persistence after posting fails without retrying the turn', async () => {
     const fixture = channelFixture();
-    const persisted = deferred();
+    const persisted = Promise.withResolvers<void>();
 
     fixture.adapter.stream.mockRejectedValue(new Error('post failed'));
 

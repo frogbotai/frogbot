@@ -17,15 +17,6 @@ import type { KV, KVLock } from '../../../../packages/frogbot/src/kv/types.js';
 import { definePiece } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
 
-export function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 export function asyncChunks<T>(...chunks: T[]): AsyncIterableIterator<T> {
   const iterator = chunks[Symbol.iterator]();
 

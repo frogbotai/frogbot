@@ -224,7 +224,7 @@ describe('createRestChatAdapter', () => {
       'POST /frogbot/chat/compact': () => Response.json({ message: { id: 'compaction-1' } }),
       'POST /frogbot/chat/suggest-title': () => Response.json({ suggestion: 'Night frogs' }),
       'GET /agents/support agent/chats/chat 1/pending': () => Response.json({ state: 'awaiting' }),
-      'GET /turns?depth=0&limit=0&sort=createdAt&where[chat][equals]=chat+1': () =>
+      'GET /turns?depth=0&limit=0&sort=createdAt,id&where[chat][equals]=chat+1': () =>
         Response.json({
           docs: [
             {
@@ -262,7 +262,7 @@ describe('createRestChatAdapter', () => {
         undefined,
       ],
       ['GET', '/conversations/chat 1?depth=0', undefined],
-      ['GET', '/turns?depth=0&limit=0&sort=createdAt&where[chat][equals]=chat+1', undefined],
+      ['GET', '/turns?depth=0&limit=0&sort=createdAt,id&where[chat][equals]=chat+1', undefined],
       ['PATCH', '/conversations/chat 1', { title: 'New' }],
       ['PATCH', '/conversations/chat 1', { agent: 'sales' }],
       ['POST', '/frogbot/chat/branch', { chatId: 'chat 1', messageId: 'message-1' }],
