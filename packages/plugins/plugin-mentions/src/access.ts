@@ -27,7 +27,10 @@ async function readableIds({ mentionsSlug, req, slug }: Records): Promise<Id[]> 
     return docs.map((doc) => doc.id);
   };
 
-  if (req.frogbot.collections[mentionsSlug].config.versions) return read();
+  const { flattenedFields, versions } = req.frogbot.collections[mentionsSlug].config;
+  const field = flattenedFields.find(({ name }) => name === 'source');
+
+  if (versions || field?.hidden || field?.access?.read) return read();
 
   const mentions = (limit: number) =>
     req.frogbot.find({
@@ -86,7 +89,7 @@ async function readableWhere({ mentionsSlug, req, slug }: Records): Promise<null
  * removed chip or a trashed record never show. When a rule gives the user only some records, it
  * checks the records with mentions in them, or lists every record the user may read when those are
  * fewer. It always lists them when mentions have versions, because an older version can be in
- * another record than its mention.
+ * another record than its mention, and when the app hides `source` or limits who may read it.
  */
 export function readAccess(sources: readonly string[], mentionsSlug: string): Access {
   return async ({ req }) => {

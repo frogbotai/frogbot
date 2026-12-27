@@ -250,6 +250,26 @@ describe('who can read a mention', () => {
     }
   }, 60_000);
 
+  it.each([{ hidden: true }, { access: { read: () => false } }])(
+    'answers the same when the app keeps `source` from its readers, with %j',
+    async (change) => {
+      const { flattenedFields } = frogbot.collections[slug].config;
+      const source = flattenedFields.find(({ name }) => name === 'source')!;
+      const { access, hidden } = source;
+      const [ana] = seeded.users;
+
+      Object.assign(source, change);
+
+      const [old, now] = [await ask(true, ana), await ask(false, ana)];
+
+      Object.assign(source, { access, hidden });
+
+      expect(now).toEqual(old);
+      expect(old.totalDocs).toBeGreaterThan(0);
+    },
+    30_000,
+  );
+
   it('reads few rows for a person with 40,000 records, and few mentions', async () => {
     const loner = seeded.users[3];
 
