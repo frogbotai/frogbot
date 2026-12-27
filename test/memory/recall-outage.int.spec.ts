@@ -103,7 +103,9 @@ describe.skipIf(database === 'mongodb')('agent memory while the embedding provid
     expect(sent()).toContain('Call me Sam.');
     expect(sent()).not.toContain(fact);
     expect(failures()).toHaveLength(1);
-    expect((failures()[0][0] as { err: Error }).err.message).toContain(embeddingModel);
+    expect(failures()[0]?.[0]).toMatchObject({
+      err: { message: expect.stringContaining(embeddingModel) as string },
+    });
 
     embedder.reset();
 
