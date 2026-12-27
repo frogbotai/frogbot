@@ -1,5 +1,5 @@
 import type { VMErrorCode } from '../errors/catalog.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 
 export function fail(name: string, message: string): never {
   throw new Error(`[testVMAdapter] ${name}: ${message}`);
