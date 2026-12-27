@@ -39,7 +39,10 @@ async function handler(request: Request, { params }: Args): Promise<Response> {
   }).catch(() => undefined);
 
   if (!answer) {
-    return text(502, `Nothing answers on port ${preview.port} in the VM.`);
+    return text(
+      502,
+      `Nothing answers on port ${preview.port} in the VM. Ask the agent to start the app again.`,
+    );
   }
 
   return new Response(answer.body, {
