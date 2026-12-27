@@ -9,6 +9,8 @@ const visible = (): Where[] => [
 
 type Id = number | string;
 
+type Mention = { id: Id; source: { value: Id } };
+
 type Records = { mentionsSlug: string; req: FrogBotRequest; slug: string };
 
 async function readableIds({ mentionsSlug, req, slug }: Records): Promise<Id[]> {
@@ -28,20 +30,18 @@ async function readableIds({ mentionsSlug, req, slug }: Records): Promise<Id[]> 
   };
 
   const { flattenedFields, versions } = req.frogbot.collections[mentionsSlug].config;
-  const field = flattenedFields.find(({ name }) => name === 'source');
+  const source = flattenedFields.find(({ name }) => name === 'source');
 
-  if (versions || field?.hidden || field?.access?.read) return read();
+  if (versions || source?.type !== 'relationship' || source.hasMany || source.localized) {
+    return read();
+  }
 
   const mentions = (limit: number) =>
-    req.frogbot.find({
+    req.frogbot.db.find<Mention>({
       collection: mentionsSlug,
-      depth: 0,
-      joins: false,
       limit,
-      overrideAccess: true,
       req,
       select: { source: true },
-      trash: true,
       where: { and: [{ 'source.relationTo': { equals: slug } }, ...visible()] },
     });
 
@@ -54,7 +54,7 @@ async function readableIds({ mentionsSlug, req, slug }: Records): Promise<Id[]> 
   }
 
   const { docs } = first.hasNextPage ? await mentions(0) : first;
-  const ids = [...new Set(docs.map(({ source }) => (source as { value: Id }).value))];
+  const ids = [...new Set(docs.map(({ source }) => source.value))];
   const found: Id[] = [];
 
   for (let start = 0; start < ids.length; start += PAGE) {
@@ -89,7 +89,8 @@ async function readableWhere({ mentionsSlug, req, slug }: Records): Promise<null
  * removed chip or a trashed record never show. When a rule gives the user only some records, it
  * checks the records with mentions in them, or lists every record the user may read when those are
  * fewer. It always lists them when mentions have versions, because an older version can be in
- * another record than its mention, and when the app hides `source` or limits who may read it.
+ * another record than its mention, and when the app gives a mention several sources or one for each
+ * locale. The lookup asks the database itself, so no app hook or field access changes its answer.
  */
 export function readAccess(sources: readonly string[], mentionsSlug: string): Access {
   return async ({ req }) => {

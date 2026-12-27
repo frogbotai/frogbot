@@ -21,6 +21,7 @@ import {
   type SeededUser,
   seedLimited,
   shakeLimited,
+  shakeRule,
 } from '../../__helpers/shared/limitedRecords.js';
 
 const slug = 'chips';
@@ -80,8 +81,8 @@ describe('who can read a mention', () => {
       }
     ).client.execute(sql);
 
-  const as = (user: null | SeededUser) =>
-    frogbot.createRequest({ user: user && { ...user, collection: 'users' } });
+  const as = (user: null | SeededUser, locale = 'en') =>
+    frogbot.createRequest({ locale, user: user && { ...user, collection: 'users' } });
 
   const mention = async (source: LimitedRecord, data: Record<string, unknown> = {}) => {
     const target = pick(seeded.records);
@@ -103,7 +104,7 @@ describe('who can read a mention', () => {
     });
   };
 
-  const ask = async (old: boolean, user: null | SeededUser, where?: Where) => {
+  const ask = async (old: boolean, user: null | SeededUser, where?: Where, locale?: string) => {
     useOldRule = old;
 
     const args = { collection: slug, overrideAccess: false, where } as const;
@@ -113,11 +114,11 @@ describe('who can read a mention', () => {
         ...args,
         depth: 0,
         pagination: false,
-        req: await as(user),
+        req: await as(user, locale),
         sort: 'id',
       });
 
-      const { totalDocs } = await frogbot.count({ ...args, req: await as(user) });
+      const { totalDocs } = await frogbot.count({ ...args, req: await as(user, locale) });
 
       return { ids: docs.map(({ id }) => id), totalDocs };
     } catch (error) {
@@ -164,6 +165,7 @@ describe('who can read a mention', () => {
       db: sqliteAdapter({ client: { url: `file:${join(dir, 'test.db')}` } }),
       editor: lexicalEditor(),
       plugins: [mentionsPlugin({ overrides: { slug, access: { read } } })],
+      localization: { defaultLocale: 'en', locales: ['en', 'de'] },
       typescript: { autoGenerate: false },
     });
 
@@ -269,6 +271,46 @@ describe('who can read a mention', () => {
     },
     30_000,
   );
+
+  it('answers the same when an app hook changes what mentions look like', async () => {
+    const { hooks } = frogbot.collections[slug].config;
+    const { afterRead } = hooks;
+    const [ana] = seeded.users;
+
+    hooks.afterRead = [({ doc }) => ({ id: (doc as { id: number }).id })];
+
+    const [old, now] = [await ask(true, ana), await ask(false, ana)];
+
+    hooks.afterRead = afterRead;
+
+    expect(now).toEqual(old);
+    expect(old.totalDocs).toBeGreaterThan(0);
+  }, 30_000);
+
+  it('answers the same under random rules, over nested, localized and related fields', async () => {
+    const mixed = seeded.records.filter((record) => record.slug === 'mixed');
+    const where: Where = { 'source.relationTo': { equals: 'mixed' } };
+    const sizes = new Set<number | undefined>();
+
+    for (const record of mixed.slice(1)) await mention(record);
+
+    for (let round = 0; round < 150; round++) {
+      if (round % 5 === 0) await shakeLimited(frogbot, random, { ...seeded, records: mixed });
+
+      const rule = shakeRule({ random, ...seeded });
+      const user = pick(seeded.users);
+      const locale = pick(['en', 'de', 'all']);
+      const old = await ask(true, user, where, locale);
+      const now = await ask(false, user, where, locale);
+
+      expect(old.error).toBeUndefined();
+      expect({ locale, rule, round, ...now }).toEqual({ locale, rule, round, ...old });
+
+      sizes.add(old.totalDocs);
+    }
+
+    expect(sizes.size).toBeGreaterThan(4);
+  }, 120_000);
 
   it('reads few rows for a person with 40,000 records, and few mentions', async () => {
     const loner = seeded.users[3];

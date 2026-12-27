@@ -81,17 +81,16 @@ async function linkedIds(req: FrogBotRequest, slug: string, where: Where): Promi
   const { flattenedFields, versions } = req.frogbot.collections[FORM_LINKS_SLUG].config;
   const recordId = flattenedFields.find(({ name }) => name === 'recordId');
 
-  if (versions || recordId?.access?.read) return matchingIds(req, slug, where);
+  if (versions || recordId?.type !== 'text' || recordId.hasMany || recordId.localized) {
+    return matchingIds(req, slug, where);
+  }
 
   const linked = (limit?: number) =>
-    req.frogbot.findDistinct({
+    req.frogbot.db.findDistinct({
       collection: FORM_LINKS_SLUG,
       field: 'recordId',
       limit,
-      overrideAccess: true,
       req,
-      showHiddenFields: true,
-      trash: true,
       where: { collection: { equals: slug } },
     });
 
@@ -129,9 +128,10 @@ async function linkedIds(req: FrogBotRequest, slug: string, where: Where): Promi
  * The records of each collection whose update rule the request's user passes. When a rule gives the
  * user only some records, it checks the records with links, or lists every record the user may
  * update when those are fewer. It always lists them when links have versions, because an older
- * version can be for another record than its link, and when the app limits who may read `recordId`,
- * because listing its values then fails. When none of the user's records has a link, the grant names
- * one without: they may manage links, and there are none yet.
+ * version can be for another record than its link, and when the app changes `recordId` to hold a
+ * list or a value for each locale. The lookup asks the database itself, so no app hook or field
+ * access changes its answer. When none of the user's records has a link, the grant names one without:
+ * they may manage links, and there are none yet.
  */
 export async function recordGrants(req: FrogBotRequest, slugs: string[]): Promise<RecordGrant[]> {
   const grants: RecordGrant[] = [];

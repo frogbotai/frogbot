@@ -20,6 +20,7 @@ import {
   type SeededUser,
   seedLimited,
   shakeLimited,
+  shakeRule,
 } from '../../__helpers/shared/limitedRecords.js';
 
 const ownNotes: Where = { collection: { equals: 'own-notes' } };
@@ -74,8 +75,8 @@ describe('who can manage a form link', () => {
       }
     ).client;
 
-  const as = (user: null | SeededUser) =>
-    frogbot.createRequest({ user: user && { ...user, collection: 'users' } });
+  const as = (user: null | SeededUser, locale = 'en') =>
+    frogbot.createRequest({ locale, user: user && { ...user, collection: 'users' } });
 
   const link = ({ id, slug }: LimitedRecord) =>
     frogbot.db.create({
@@ -90,7 +91,7 @@ describe('who can manage a form link', () => {
       },
     });
 
-  const ask = async (old: boolean, user: null | SeededUser, where?: Where) => {
+  const ask = async (old: boolean, user: null | SeededUser, where?: Where, locale?: string) => {
     useOldRule = old;
 
     const args = { collection: FORM_LINKS_SLUG, overrideAccess: false, where } as const;
@@ -100,11 +101,11 @@ describe('who can manage a form link', () => {
         ...args,
         depth: 0,
         pagination: false,
-        req: await as(user),
+        req: await as(user, locale),
         sort: 'id',
       });
 
-      const { totalDocs } = await frogbot.count({ ...args, req: await as(user) });
+      const { totalDocs } = await frogbot.count({ ...args, req: await as(user, locale) });
 
       return { ids: docs.map(({ id }) => id), totalDocs };
     } catch (error) {
@@ -149,6 +150,7 @@ describe('who can manage a form link', () => {
           formLinkOverrides: { access: { read: manage, update: manage, delete: manage } },
         }),
       ],
+      localization: { defaultLocale: 'en', locales: ['en', 'de'] },
       typescript: { autoGenerate: false },
     });
 
@@ -253,6 +255,31 @@ describe('who can manage a form link', () => {
 
     recordId.access = access;
   });
+
+  it('answers the same under random rules, over nested, localized and related fields', async () => {
+    const mixed = seeded.records.filter((record) => record.slug === 'mixed');
+    const where: Where = { collection: { equals: 'mixed' } };
+    const sizes = new Set<number | undefined>();
+
+    for (const record of mixed.slice(1)) await link(record);
+
+    for (let round = 0; round < 150; round++) {
+      if (round % 5 === 0) await shakeLimited(frogbot, random, { ...seeded, records: mixed });
+
+      const rule = shakeRule({ random, ...seeded });
+      const user = pick(seeded.users);
+      const locale = pick(['en', 'de', 'all']);
+      const old = await ask(true, user, where, locale);
+      const now = await ask(false, user, where, locale);
+
+      expect(old.error).toBeUndefined();
+      expect({ locale, rule, round, ...now }).toEqual({ locale, rule, round, ...old });
+
+      sizes.add(old.totalDocs);
+    }
+
+    expect(sizes.size).toBeGreaterThan(4);
+  }, 120_000);
 
   it('reads few rows for a person with 40,000 records, and few links', async () => {
     const loner = seeded.users[3];
