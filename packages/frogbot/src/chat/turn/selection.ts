@@ -4,7 +4,7 @@ import type { AgentInstance, AgentModelId, AgentSelection } from '../../agents/t
 import type { SanitizedAIConfig } from '../../ai/types.js';
 import type { DocID } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { SENT_MESSAGES } from '../collections/messages.js';
 import type { TurnMessageDocument } from './messages.js';

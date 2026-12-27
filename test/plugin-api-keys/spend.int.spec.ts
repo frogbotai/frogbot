@@ -182,6 +182,25 @@ describe('recording spend under parallel gateway calls', () => {
     });
   };
 
+  it('answers reads of an account and its keys at any depth', async () => {
+    const { id, session } = await createAccount('deep@frogbot.test');
+    const key = await mint(session, { monthlyBudget: 1_000 });
+
+    expect((await complete(key.token)).status).toBe(200);
+
+    for (const depth of [1, 2, 3, 4, 10]) {
+      for (const path of [`accounts/${id}`, `credentials/${key.id}`]) {
+        const { status, body } = await booted.restClient.get<Record<string, unknown>>(
+          `/api/${path}?depth=${depth}`,
+          { headers: session },
+        );
+
+        expect({ path, depth, status }).toEqual({ path, depth, status: 200 });
+        expect(body.spendThisPeriodUSD).toBe(callCost);
+      }
+    }
+  }, 20_000);
+
   it('keeps roles and model lists and adds up every call exactly', async () => {
     const owner = await createAccount('spend-owner@frogbot.local', {
       roles: ['admin'],

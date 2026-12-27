@@ -196,7 +196,7 @@ export function MobileViewControls({
         <SheetTrigger asChild>
           <button className={`${baseClass}__button fb-slide-none`} id="view-options" type="button">
             <SettingIcon aria-hidden size={16} />
-            <span>{t('frogbot:viewOptions')}</span>
+            <span className={`${baseClass}__label`}>{t('frogbot:viewOptions')}</span>
           </button>
         </SheetTrigger>
         <SheetContent aria-describedby={undefined} className={`${baseClass}__sheet`} side="bottom">

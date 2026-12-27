@@ -573,7 +573,7 @@ describe('FrogBot admin views', () => {
       depth: 0,
       limit: 500,
       overrideAccess: false,
-      sort: ['createdAt', 'id'],
+      sort: ['-createdAt', '-id'],
       user,
       where: { chat: { equals: 'chat-1' } },
     });
