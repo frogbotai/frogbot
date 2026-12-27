@@ -83,16 +83,18 @@ console.log('ready');
   return new Promise((done) => {
     const child = spawn(process.execPath, [file], { stdio: ['ignore', 'pipe', 'inherit'] });
     let stdout = '';
+    let hung: NodeJS.Timeout | undefined;
 
     child.stdout.on('data', (chunk: Buffer) => {
       const ready = !stdout.includes('ready');
 
       stdout += chunk.toString();
 
-      if (ready && stdout.includes('ready')) child.kill(signal);
-    });
+      if (!ready || !stdout.includes('ready')) return;
 
-    const hung = setTimeout(() => child.kill('SIGKILL'), 4000);
+      child.kill(signal);
+      hung = setTimeout(() => child.kill('SIGKILL'), 4000);
+    });
 
     child.on('exit', (code, exitSignal) => {
       clearTimeout(hung);
