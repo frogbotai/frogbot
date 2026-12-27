@@ -7,6 +7,8 @@ export type StubEmbeddingRequest = {
 
 export type StubEmbeddingResponse = {
   dimensions?: number;
+  /** The reply waits for this. */
+  hold?: Promise<void>;
   error?: { status: number; body: unknown };
 };
 
@@ -83,6 +85,8 @@ export async function startStubEmbeddingModel({
     requests.push({ model: body.model, input });
 
     const response = responses.shift() ?? {};
+
+    await response.hold;
 
     if (response.error) {
       res.writeHead(response.error.status, { 'content-type': 'application/json' });
