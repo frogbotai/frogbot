@@ -26,7 +26,8 @@ function addSlug(input: StandardInput): StandardInput {
 /**
  * Gives a collection tool whose input lacks `slug`, such as `getUploadInstructions`, the input Payload
  * would build for it. Payload builds a new one on every request, and the MCP SDK's shared validator
- * keeps each one it compiles.
+ * keeps each one it compiles. Inputs written as plain JSON Schema still take that path. Delete this once
+ * Payload adds `slug` a single time.
  */
 export function withSlugInput(item: McpItem): McpItem {
   if (item.type !== 'collectionTool') return item;

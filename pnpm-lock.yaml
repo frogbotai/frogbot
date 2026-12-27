@@ -9,6 +9,9 @@ catalogs:
     '@floating-ui/dom':
       specifier: 1.7.6
       version: 1.7.6
+    '@modelcontextprotocol/server':
+      specifier: 2.4.0
+      version: 2.4.0
     '@next/env':
       specifier: 16.4.6
       version: 16.4.6
@@ -2157,7 +2160,7 @@ importers:
   packages/plugins/plugin-mcp:
     dependencies:
       '@modelcontextprotocol/server':
-        specifier: 2.4.0
+        specifier: 'catalog:'
         version: 2.4.0
       '@payloadcms/plugin-mcp':
         specifier: 'catalog:'
@@ -3562,7 +3565,7 @@ importers:
         specifier: 0.53.0
         version: 0.53.0(typescript@6.0.3)
       '@modelcontextprotocol/server':
-        specifier: 2.4.0
+        specifier: 'catalog:'
         version: 2.4.0
       '@payloadcms/db-mongodb':
         specifier: 'catalog:'
