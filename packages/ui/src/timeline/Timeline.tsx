@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import { CalendarHeader } from '../calendar/CalendarHeader.js';
+import { useIsMobile } from '../hooks/use-mobile.js';
 import { useNow } from '../hooks/use-now.js';
 import { BAND_WIDTH, clampBandWidth } from './bandWidth.js';
 import {
@@ -173,6 +174,7 @@ export function Timeline<T extends TimelineItem>({
 
   const drop = useTimelineDrop({ dateOnly, dropping, mode, onDropTarget, range, tracks });
 
+  const isMobile = useIsMobile();
   const viewport = useTimelineViewport(scroller, labelled ? width : 0, card.close);
 
   const hovered = card.hover
@@ -244,6 +246,7 @@ export function Timeline<T extends TimelineItem>({
   const marked = dragged ?? drawn ?? hoveredBar;
 
   const area = visibleWindow(viewport);
+  const viewWidth = viewport.width ? `${viewport.width}px` : undefined;
   let bandTop = HEADER_HEIGHT;
 
   const rows = bands.map((band) => {
@@ -305,7 +308,7 @@ export function Timeline<T extends TimelineItem>({
                   '--frog-timeline-day-width': `${MODE_SPEC[mode].minDayWidth}px`,
                   '--frog-timeline-minor-offset': ticks.minor?.offset,
                   '--frog-timeline-minor-period': ticks.minor?.period,
-                  '--frog-timeline-view-width': viewport.width ? `${viewport.width}px` : undefined,
+                  '--frog-timeline-view-width': isMobile ? viewWidth : undefined,
                   ...weekendStripe(range, weekend),
                 } as CSSProperties
               }
@@ -408,7 +411,15 @@ export function Timeline<T extends TimelineItem>({
                 );
               })}
               {empty && !loading ? (
-                <div className="frog-timeline__empty" style={{ gridRow: bands.length * 2 + 2 }}>
+                <div
+                  className="frog-timeline__empty"
+                  style={
+                    {
+                      '--frog-timeline-view-width': viewWidth,
+                      gridRow: bands.length * 2 + 2,
+                    } as CSSProperties
+                  }
+                >
                   {empty}
                 </div>
               ) : null}
