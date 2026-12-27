@@ -7,6 +7,7 @@ type Event = { doc: Record<string, unknown>; operation: string; type: string };
 const mocks = vi.hoisted(() => ({
   handler: undefined as undefined | ((event: Event) => void),
   columns: [] as Array<{ accessor: string; active: boolean }>,
+  drawn: [] as string[],
   found: [] as Array<Record<string, unknown>>,
   liveFetch: undefined as undefined | ((ids: string[]) => Promise<unknown>),
   liveRefresh: vi.fn(),
@@ -61,12 +62,16 @@ vi.mock('../../../../../packages/ui/src/admin/views/Gallery/GalleryDocumentCard.
   }: {
     cardColumns: Array<{ accessor: string }>;
     row: Record<string, unknown>;
-  }) => (
-    <span
-      data-columns={cardColumns.map(({ accessor }) => accessor).join()}
-      data-testid={`card-${String(row.id)}`}
-    >{`${String(row.title)}|${String(row.status)}`}</span>
-  ),
+  }) => {
+    mocks.drawn.push(...cardColumns.map(({ accessor }) => `${accessor}:${String(row[accessor])}`));
+
+    return (
+      <span
+        data-columns={cardColumns.map(({ accessor }) => accessor).join()}
+        data-testid={`card-${String(row.id)}`}
+      >{`${String(row.title)}|${String(row.status)}`}</span>
+    );
+  },
 }));
 
 vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
@@ -125,6 +130,7 @@ const update = (doc: Record<string, unknown>): Event => ({
 
 beforeEach(() => {
   mocks.columns = [];
+  mocks.drawn = [];
   mocks.found = [];
   mocks.liveRefresh.mockClear();
   mocks.query.mockClear();
@@ -212,11 +218,11 @@ describe('gallery after a panel save', () => {
 });
 
 describe('gallery that loads only the fields its cards show', () => {
-  const gallery = (select?: Record<string, true>) => (
+  const gallery = (select?: Record<string, true>, rows = docs) => (
     <GalleryViewClient
       canToggleDone={false}
       collectionSlug="tasks"
-      docs={docs}
+      docs={rows}
       select={select}
       thumbnail={{} as never}
     />
@@ -242,9 +248,13 @@ describe('gallery that loads only the fields its cards show', () => {
 
     expect(screen.getByTestId('card-1').dataset.columns).toBe('status');
 
-    rerender(gallery({ owner: true, status: true, title: true }));
+    rerender(
+      gallery({ owner: true, status: true, title: true }, [{ ...docs[0], owner: 'Sam' } as never]),
+    );
 
     expect(screen.getByTestId('card-1').dataset.columns).toBe('status,owner');
+
+    expect(new Set(mocks.drawn)).toEqual(new Set(['owner:Sam', 'status:active']));
 
     rerender(gallery());
 

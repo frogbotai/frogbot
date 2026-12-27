@@ -64,14 +64,17 @@ export function GalleryViewClient({
   const { columns: columnState } = useTableColumns();
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsTitle = collectionConfig.admin?.useAsTitle;
+  const [rows, setRows] = useState(docs);
+  const [rowsSelect, setRowsSelect] = useState(select);
   const cardColumns = useMemo(
-    () => getLoadedColumns(getViewCardColumns(columnState, useAsTitle), select),
-    [columnState, select, useAsTitle],
+    () => getLoadedColumns(getViewCardColumns(columnState, useAsTitle), rowsSelect),
+    [columnState, rowsSelect, useAsTitle],
   );
 
-  const [rows, setRows] = useState(docs);
-
-  useEffect(() => setRows(docs), [docs]);
+  useEffect(() => {
+    setRows(docs);
+    setRowsSelect(select);
+  }, [docs, select]);
 
   const savedDoc = useSavedDoc({ collectionSlug, populate, select });
   const shownRows = useOverlaidRows(collectionSlug, rows);
