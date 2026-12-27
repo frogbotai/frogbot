@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { z } from 'zod';
 
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { VMTargetArgs } from '../../vm/types.js';
 import type { Tool, ToolCtx } from '../types.js';
 import { oneAtATime, plainFileErrors, readBytes, refuse, refuseLinks } from './files.js';

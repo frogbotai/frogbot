@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 
 import { frogbotError } from '../../errors/catalog.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { VMTargetArgs } from '../../vm/types.js';
 import type { ToolCtx } from '../types.js';
 

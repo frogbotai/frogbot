@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { logSkipped } from '../../agents/repo/files.js';
 import { deliveryKey, formatNested, nestedInstructions } from '../../agents/repo/nested.js';
 import { saveChatAsset } from '../../chat/saveAsset.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { VMDirEntry, VMTargetArgs } from '../../vm/types.js';
 import { bare } from '../summary.js';
 import type { Tool, ToolCtx } from '../types.js';

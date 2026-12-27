@@ -2,7 +2,7 @@ import { chatOwnerId } from '../../chat/access/canWriteChat.js';
 import type { ChatDocument } from '../../chat/findChat.js';
 import { messagesConfig } from '../../chat/turn/messages.js';
 import { frogbotError } from '../../errors/catalog.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { userKey } from '../../vm/access.js';
 import type { VM, VMContextRef, VMTargetArgs } from '../../vm/types.js';
