@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Todo</title>
+    <style>
+      body {
+        font: 16px/1.5 system-ui;
+        margin: 3rem auto;
+        max-width: 26rem;
+        padding: 0 1rem;
+      }
+      form {
+        display: flex;
+        gap: 0.5rem;
+      }
+      input {
+        flex: 1;
+        font: inherit;
+        padding: 0.4rem 0.6rem;
+      }
+      button {
+        font: inherit;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+      }
+      li {
+        cursor: pointer;
+        padding: 0.4rem 0;
+      }
+      .done {
+        opacity: 0.5;
+        text-decoration: line-through;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Todo</h1>
+    <form>
+      <input name="text" placeholder="What needs doing?" required />
+      <button>Add</button>
+    </form>
+    <ul></ul>
+    <p></p>
+    <script>
+      const listElement = document.querySelector('ul');
+
+      function show({ todos, summary }) {
+        listElement.replaceChildren(
+          ...todos.map((todo) => {
+            const item = document.createElement('li');
+
+            item.textContent = todo.text;
+            item.className = todo.done ? 'done' : '';
+            item.onclick = () => send('api/toggle', { id: todo.id });
+
+            return item;
+          }),
+        );
+
+        document.querySelector('p').textContent = summary;
+      }
+
+      async function send(path, body) {
+        const response = await fetch(
+          path,
+          body && { method: 'POST', body: JSON.stringify(body) },
+        );
+
+        show(await response.json());
+      }
+
+      document.querySelector('form').onsubmit = (event) => {
+        event.preventDefault();
+        send('api/todos', { text: event.target.text.value });
+        event.target.reset();
+      };
+
+      send('api/todos');
+    </script>
+  </body>
+</html>

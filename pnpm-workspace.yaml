@@ -13,6 +13,7 @@ packages:
   - 'test/browser/fixtures/custom-field'
   - 'examples/tailwind'
   - 'examples/slides'
+  - 'examples/coding-agent'
 
 catalog:
   '@floating-ui/dom': '1.7.6'
