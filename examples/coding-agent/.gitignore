@@ -7,3 +7,4 @@ dist
 .next
 next-env.d.ts
 *.tsbuildinfo
+.frogbot
