@@ -117,10 +117,10 @@ export function RelationshipCell(props: RelationshipCellProps) {
 
   const { t } = useTranslation();
   const [intersectionRef, entry] = useIntersect();
-  const { documents, getRelationships } = useRelationshipDocuments();
-  const titleOf = useRelatedTitle();
   const all = toRelatedValues(field, cellData);
   const values = all.slice(0, TOTAL_TO_SHOW);
+  const { documents, getRelationships } = useRelationshipDocuments(values);
+  const titleOf = useRelatedTitle(documents);
   const key = JSON.stringify(values);
   const requested = useRef<string>(undefined);
   const rendered = all.length > 0;

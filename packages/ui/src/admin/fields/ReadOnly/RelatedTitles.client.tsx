@@ -22,9 +22,9 @@ function Titles({ field, value }: RelatedTitlesProps) {
     },
   } = useConfig();
 
-  const { documents, getRelationships } = useRelationshipDocuments();
-  const titleOf = useRelatedTitle();
   const values = toRelatedValues(field, value);
+  const { documents, getRelationships } = useRelationshipDocuments(values);
+  const titleOf = useRelatedTitle(documents);
   const key = JSON.stringify(values);
 
   useEffect(() => {

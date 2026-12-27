@@ -17,8 +17,12 @@ import {
   use,
   useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useReducer,
   useRef,
+  useState,
+  useSyncExternalStore,
 } from 'react';
 
 /** Related documents by collection and ID: `null` while requested, `false` when none came back. */
@@ -27,8 +31,13 @@ export type RelationshipDocuments = Record<string, Record<string, false | null |
 /** A related value to load. */
 export type RelatedValue = { relationTo: string; value: number | string };
 
-type RelationshipContext = {
-  documents: RelationshipDocuments;
+type RelationshipStore = {
+  get: () => RelationshipDocuments;
+  set: (documents: RelationshipDocuments) => void;
+  subscribe: (onChange: () => void) => () => void;
+};
+
+type RelationshipContext = RelationshipStore & {
   getRelationships: (docs: RelatedValue[]) => void;
 };
 
@@ -37,6 +46,29 @@ type Action =
   | { docs: TypeWithID[]; idsToLoad: string[]; relationTo: string; type: 'ADD_LOADED' };
 
 const Context = createContext<RelationshipContext | undefined>(undefined);
+
+function createStore(): RelationshipStore {
+  const listeners = new Set<() => void>();
+  let current: RelationshipDocuments = {};
+
+  return {
+    get: () => current,
+    set: (documents) => {
+      if (documents === current) return;
+      current = documents;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+
+      return () => listeners.delete(onChange);
+    },
+  };
+}
+
+const nothingLoaded: RelationshipDocuments = {};
+
+const subscribeToNothing = () => () => undefined;
 
 /**
  * Payload's list reducer, except that IDs are compared as strings: SQL adapters return numeric
@@ -75,9 +107,12 @@ export function relationshipReducer(
 /**
  * Loads related documents for list, card and board cells in one request per collection, like
  * Payload's `RelationshipProvider`, which it also renders for cells that read Payload's context.
+ * Its context never changes: a cell follows only its own documents, so one answer redraws the cells
+ * it is for and not the whole list.
  */
 export function RelationshipProvider({ children }: { children?: ReactNode }) {
   const [documents, dispatch] = useReducer(relationshipReducer, {});
+  const [store] = useState(createStore);
   const debounced = useDebounce(documents, 100);
   const {
     config: {
@@ -131,17 +166,53 @@ export function RelationshipProvider({ children }: { children?: ReactNode }) {
     [],
   );
 
-  return (
-    <Context value={{ documents, getRelationships }}>
-      <PayloadRelationshipProvider>{children}</PayloadRelationshipProvider>
-    </Context>
+  const context = useMemo(() => ({ ...store, getRelationships }), [getRelationships, store]);
+
+  useLayoutEffect(() => store.set(documents), [documents, store]);
+
+  return useMemo(
+    () => (
+      <Context value={context}>
+        <PayloadRelationshipProvider>{children}</PayloadRelationshipProvider>
+      </Context>
+    ),
+    [children, context],
   );
 }
 
-/** The nearest FrogBot relationship loader, or Payload's in tables Payload renders itself. */
-export function useRelationshipDocuments(): RelationshipContext {
+/**
+ * The nearest FrogBot relationship loader, or Payload's in tables Payload renders itself.
+ * `documents` answers for `values` alone, and changes only when one of them does.
+ */
+export function useRelationshipDocuments(values: RelatedValue[]): {
+  documents: RelationshipDocuments;
+  getRelationships: (docs: RelatedValue[]) => void;
+} {
   const frogbot = use(Context);
   const payload = useListRelationships();
+  const key = JSON.stringify(values);
 
-  return frogbot ?? payload;
+  const read = useMemo(() => {
+    const followed = JSON.parse(key) as RelatedValue[];
+    let last = nothingLoaded;
+
+    return () => {
+      const next = frogbot?.get() ?? nothingLoaded;
+      const changed = followed.some(
+        ({ relationTo, value }) => next[relationTo]?.[value] !== last[relationTo]?.[value],
+      );
+
+      if (changed) last = next;
+
+      return last;
+    };
+  }, [frogbot, key]);
+
+  const documents = useSyncExternalStore(
+    frogbot?.subscribe ?? subscribeToNothing,
+    read,
+    () => nothingLoaded,
+  );
+
+  return frogbot ? { documents, getRelationships: frogbot.getRelationships } : payload;
 }
