@@ -227,22 +227,10 @@ export function columnWidthsCss(widths: ColumnWidths, sticky: number, grid: stri
   return `@layer frogbot{${scroller}${rules.join('')}}`;
 }
 
-function setRuleSize(rule: CSSRule | undefined, properties: string[], size: number): boolean {
-  if (!rule || !('style' in rule)) return false;
-
-  const style = rule.style as CSSStyleDeclaration;
-
-  for (const property of properties) {
-    if (style.getPropertyValue(property) !== `${size}px`) style.setProperty(property, `${size}px`);
-  }
-
-  return true;
-}
-
 /**
  * Changes the sizes in a `columnWidthsCss` stylesheet that already has a rule for each column of
  * `widths`, in the same order. New text makes the browser restyle the whole page; a changed rule
- * restyles only its column. False when the sheet doesn't hold those rules.
+ * restyles only its column. False, with nothing changed, when the sheet doesn't hold those rules.
  */
 export function updateColumnWidths(
   sheet: CSSStyleSheet | null | undefined,
@@ -250,12 +238,28 @@ export function updateColumnWidths(
   sticky: number,
 ): boolean {
   const layer = sheet?.cssRules[0];
-  const rules = layer && 'cssRules' in layer ? Array.from(layer.cssRules as CSSRuleList) : [];
-  const sizes = Object.values(widths);
+  const rules =
+    layer && 'cssRules' in layer
+      ? Array.from(layer.cssRules as Iterable<{ style?: CSSStyleDeclaration }>)
+      : [];
 
-  return (
-    rules.length === sizes.length + 1 &&
-    setRuleSize(rules[0], ['scroll-padding-inline-start'], sticky) &&
-    sizes.every((width, i) => setRuleSize(rules[i + 1], ['width', 'min-width', 'max-width'], width))
+  const edits = [sticky, ...Object.values(widths)].map((size, i) => ({
+    properties: i === 0 ? ['scroll-padding-inline-start'] : ['width', 'min-width', 'max-width'],
+    size: `${size}px`,
+    style: rules[i]?.style,
+  }));
+
+  const matches = edits.every(({ properties, style }) =>
+    properties.every((property) => style?.getPropertyValue(property)),
   );
+
+  if (!matches || rules.length !== edits.length) return false;
+
+  for (const { properties, size, style } of edits) {
+    for (const property of properties) {
+      if (style?.getPropertyValue(property) !== size) style?.setProperty(property, size);
+    }
+  }
+
+  return true;
 }

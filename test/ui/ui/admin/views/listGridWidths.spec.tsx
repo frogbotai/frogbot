@@ -74,4 +74,13 @@ describe('updateColumnWidths', () => {
     expect(updateColumnWidths(null, { name: 320 }, 48)).toBe(false);
     expect(updateColumnWidths({ cssRules: [] } as unknown as CSSStyleSheet, {}, 0)).toBe(false);
   });
+
+  it('changes nothing when a name splits the sheet into the right number of wrong rules', () => {
+    const { rules, sheet } = sheetFrom(
+      '@layer frogbot{a{scroll-padding-inline-start:48px}b{width:1px;min-width:1px;max-width:1px}.z{color:red}}',
+    );
+
+    expect(updateColumnWidths(sheet, { name: 320, status: 140 }, 50)).toBe(false);
+    expect(rules.flatMap(({ writes }) => writes)).toEqual([]);
+  });
 });
