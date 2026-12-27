@@ -1,7 +1,7 @@
 import type { SanitizedChatConfig } from '../chat/types.js';
 import type { CollectionConfig, DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { vmsOf, vmsUnder } from './chatVMs.js';
 import type { VMAdapter } from './types.js';
