@@ -11,13 +11,15 @@ import type { MCPServer } from './types.js';
 export const DEFAULT_STARTUP_TIMEOUT = 30_000;
 export const DEFAULT_CATALOG_TIMEOUT = 30_000;
 
-const SLOW_FAILURE = 1_000;
+const SHORT_WAIT = 1_000;
 
 const FAILURE_KEPT = 5 * 60_000;
 
 const GOODBYE_LIMIT = 1_000;
 
 type MCPOutcome = { at: number; reason?: string };
+
+type Retry<T> = { result: Promise<T>; tooLong: AbortSignal };
 
 const byAgent = new WeakMap<object, MCPConnections>();
 
@@ -35,7 +37,7 @@ export class MCPConnections {
   readonly #clients = new Map<string, Promise<MCPClient>>();
   readonly #outcomes = new Map<string, MCPOutcome>();
   readonly #goodbyes = new Set<Promise<void>>();
-  readonly #retrying = new Set<string>();
+  readonly #retrying = new Map<string, Retry<unknown>>();
   readonly #logger: Pick<Logger, 'warn'>;
   readonly #warned = new Set<string>();
   readonly #closing = new AbortController();
@@ -113,28 +115,27 @@ export class MCPConnections {
       (server.timeout?.startup ?? DEFAULT_STARTUP_TIMEOUT) +
       (server.timeout?.catalog ?? DEFAULT_CATALOG_TIMEOUT);
 
-    const kept = took >= SLOW_FAILURE && took < limit + FAILURE_KEPT;
+    const kept = took >= SHORT_WAIT && took < limit + FAILURE_KEPT;
 
     this.#outcomes.set(key, { at, reason: kept ? reason : undefined });
   }
 
-  /** Runs `attempt` unless one is already running for this server. */
-  async retryOnce(
-    agent: string,
-    server: MCPServer,
-    attempt: () => Promise<unknown>,
-  ): Promise<void> {
+  /**
+   * The try running for this server, or a new one from `attempt`. `tooLong` aborts a second after it
+   * started: no run waits longer for a server that failed.
+   */
+  retryOnce<T>(agent: string, server: MCPServer, attempt: () => Promise<T>): Retry<T> {
     const key = keyOf(agent, server);
+    const running = this.#retrying.get(key) as Retry<T> | undefined;
 
-    if (this.#retrying.has(key)) return;
+    if (running) return running;
 
-    this.#retrying.add(key);
+    const result = attempt().finally(() => this.#retrying.delete(key));
+    const retry = { result, tooLong: AbortSignal.timeout(SHORT_WAIT) };
 
-    try {
-      await attempt();
-    } finally {
-      this.#retrying.delete(key);
-    }
+    this.#retrying.set(key, retry);
+
+    return retry;
   }
 
   async closeAll(): Promise<void> {

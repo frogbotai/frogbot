@@ -114,7 +114,7 @@ A server that fails to start, or to list its tools within its timeouts, is left 
 What happens next depends on how long the latest failure took:
 
 - **Under a second**, such as a refused connection: the next run tries again.
-- **Longer**, such as a server that accepts the connection and never answers: later runs go ahead without the server at once and log the same warning. FrogBot tries the server again behind the run that failed and behind each later one, one try at a time. The first run after a try succeeds has the tools again. 5 minutes after the latest failure, the next run waits for the server itself.
+- **Longer**, such as a server that accepts the connection and never answers: each later run tries the server again and waits for it at most one second. If the server answers in that second, the run has its tools. If not, the run goes ahead without them, logs the same warning, and leaves the try running behind it. There is one try at a time, and a run doesn't wait for one that already took over a second. 5 minutes after the latest failure, the next run waits for the server itself.
 
 A local server that exits while connected fails the call in flight, and FrogBot logs `[frogbot] MCP server '<name>' for agent '<slug>' exited (<code or signal>); it starts again on the next run.`
 

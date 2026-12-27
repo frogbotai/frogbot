@@ -10,7 +10,8 @@ import { resolveMCPTools } from '../../../../packages/frogbot/src/mcp/tools.js';
 import type { MCPServer } from '../../../../packages/frogbot/src/mcp/types.js';
 import { isRunning, type Scratch, scratch } from './fixture.js';
 
-const TIMEOUT = 1_200;
+const TIMEOUT = 2_000;
+const SHORT = 1_500;
 const UNAVAILABLE = `[frogbot] MCP server 'remote' for agent 'researcher' is unavailable: `;
 const STARTUP = `${UNAVAILABLE}MCP client initialization timed out after ${TIMEOUT}ms`;
 
@@ -106,10 +107,10 @@ async function run({
 
 const count = (method: string) => calls.filter((call) => call === method).length;
 
-async function answersAtOnce() {
+async function answersSoon() {
   const warnings = logger.warn.mock.calls.length;
 
-  await run({ abortSignal: AbortSignal.timeout(TIMEOUT / 2) });
+  await run({ abortSignal: AbortSignal.timeout(SHORT) });
 
   return logger.warn.mock.calls.length > warnings;
 }
@@ -154,7 +155,7 @@ describe('a server that hangs', () => {
 
     expect(await run()).toEqual([]);
 
-    for (let i = 0; i < 3; i++) expect(await answersAtOnce()).toBe(true);
+    for (let i = 0; i < 3; i++) expect(await answersSoon()).toBe(true);
 
     expect(logger.warn.mock.calls).toEqual(Array.from({ length: 4 }, () => [STARTUP]));
   });
@@ -176,7 +177,7 @@ describe('a server that hangs', () => {
 
     await vi.waitFor(() => expect(count('initialize')).toBe(2));
 
-    expect(await answersAtOnce()).toBe(true);
+    expect(await answersSoon()).toBe(true);
     expect(count('initialize')).toBe(2);
   });
 
@@ -210,7 +211,7 @@ describe('a server that hangs', () => {
 
     await vi.waitFor(() => expect(count('DELETE')).toBe(1));
 
-    expect(await answersAtOnce()).toBe(true);
+    expect(await answersSoon()).toBe(true);
     expect(logger.warn).toHaveBeenLastCalledWith(
       `${UNAVAILABLE}listing tools timed out after ${TIMEOUT}ms`,
     );
@@ -222,9 +223,9 @@ describe('a server that hangs', () => {
     expect(await run({ abortSignal: AbortSignal.timeout(100) })).toEqual([]);
     expect(logger.warn).not.toHaveBeenCalled();
 
-    await vi.waitFor(() => expect(count('dropped')).toBe(1), { timeout: 3_000 });
+    await vi.waitFor(() => expect(count('dropped')).toBe(1), { timeout: 5_000 });
 
-    expect(await answersAtOnce()).toBe(true);
+    expect(await answersSoon()).toBe(true);
   });
 
   it('delays both of two runs that start together, and no later one', async () => {
@@ -235,7 +236,7 @@ describe('a server that hangs', () => {
     await run({ abortSignal: AbortSignal.timeout(TIMEOUT - 200) });
 
     expect(await Promise.all([first, run()])).toEqual([[], []]);
-    expect(await answersAtOnce()).toBe(true);
+    expect(await answersSoon()).toBe(true);
   });
 
   it('is remembered for its own agent only', async () => {
@@ -252,7 +253,7 @@ describe('a server that hangs', () => {
     hung.clear();
     later(5 * 60_000);
 
-    await vi.waitFor(async () => expect(await run()).toEqual(['remote_echo']), { timeout: 3_000 });
+    await vi.waitFor(async () => expect(await run()).toEqual(['remote_echo']), { timeout: 5_000 });
   });
 
   it('is asked by the run itself when the host paused the retry past 5 minutes', async () => {
@@ -260,7 +261,7 @@ describe('a server that hangs', () => {
     await run();
     later(10 * 60_000);
 
-    await vi.waitFor(() => expect(count('dropped')).toBe(2), { timeout: 3_000 });
+    await vi.waitFor(() => expect(count('dropped')).toBe(2), { timeout: 5_000 });
 
     hung.clear();
 
@@ -280,11 +281,70 @@ describe('a server that hangs', () => {
   });
 });
 
+describe('a run after a failure', { timeout: 15_000 }, () => {
+  const failedBefore = async () => {
+    hung.add('initialize');
+    await run();
+    await vi.waitFor(() => expect(count('dropped')).toBe(2), { timeout: 5_000 });
+  };
+
+  it('has the tools again when the server is back and no try is running', async () => {
+    await failedBefore();
+    hung.clear();
+
+    expect(await run()).toEqual(['remote_echo']);
+    expect(logger.warn).toHaveBeenCalledOnce();
+  });
+
+  it('waits a second for its own try, and not at all for one that runs longer', async () => {
+    await failedBefore();
+
+    const started = performance.now();
+
+    expect(await run()).toEqual([]);
+
+    const waited = performance.now();
+
+    expect(await run()).toEqual([]);
+
+    const answered = performance.now();
+
+    expect(waited - started).toBeGreaterThan(900);
+    expect(waited - started).toBeLessThan(TIMEOUT - 100);
+    expect(answered - waited).toBeLessThan(300);
+    expect(count('initialize')).toBe(3);
+  });
+
+  it('ends at once when it stops, and leaves the try to the other runs', async () => {
+    let answer = () => {};
+
+    const waits: Listing = () =>
+      new Promise((resolve) => (answer = () => resolve({ tools: [{ name: 'echo' }] })));
+
+    const tries = answerWith(failsAfter(2_000), failsAfter(2_000), waits);
+
+    await run();
+    await vi.waitFor(() => expect(tries()).toBe(2));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const stopped = run({ abortSignal: AbortSignal.timeout(50) });
+    const other = run();
+
+    expect(await run({ abortSignal: AbortSignal.abort() })).toEqual([]);
+    expect(await stopped).toEqual([]);
+
+    answer();
+
+    expect(await other).toEqual(['remote_echo']);
+    expect(tries()).toBe(3);
+  });
+});
+
 describe('the latest try decides', () => {
   it('lets the next run ask once a retry fails at once, with its reason', async () => {
     hung.add('initialize');
     await run();
-    await vi.waitFor(() => expect(count('dropped')).toBe(2), { timeout: 3_000 });
+    await vi.waitFor(() => expect(count('dropped')).toBe(2), { timeout: 5_000 });
 
     hung.clear();
     status = 500;
@@ -309,7 +369,7 @@ describe('the latest try decides', () => {
     await run();
     later(4 * 60_000);
 
-    expect(await answersAtOnce()).toBe(true);
+    expect(await answersSoon()).toBe(true);
     expect(tries()).toBe(2);
   });
 
@@ -350,7 +410,7 @@ describe('closing', () => {
   it('waits a short time for goodbyes no server answers, and leaves none open', async () => {
     hung = new Set(['tools/list', 'DELETE']);
     await run();
-    await vi.waitFor(() => expect(count('tools/list')).toBe(2), { timeout: 3_000 });
+    await vi.waitFor(() => expect(count('tools/list')).toBe(2), { timeout: 5_000 });
 
     const started = performance.now();
 
@@ -420,13 +480,13 @@ describe('a local server that hangs', () => {
     const server = fixture.server({
       hang: ['tools/list'],
       environment: { MCP_FIXTURE_IGNORE_TERM: '1' },
-      timeout: { startup: 10_000, catalog: 2_000 },
+      timeout: { startup: 10_000, catalog: 3_000 },
     });
 
     const first = run({ servers: [server] });
 
     await vi.waitFor(() => expect(fixture.methods()).toContain('tools/list'), { timeout: 5_000 });
-    await run({ servers: [server], abortSignal: AbortSignal.timeout(1_500) });
+    await run({ servers: [server], abortSignal: AbortSignal.timeout(2_500) });
 
     const joined = run({ servers: [server] });
 
@@ -434,11 +494,11 @@ describe('a local server that hangs', () => {
 
     logger.warn.mockClear();
 
-    expect(await run({ servers: [server], abortSignal: AbortSignal.timeout(300) })).toEqual([]);
+    expect(await run({ servers: [server], abortSignal: AbortSignal.timeout(SHORT) })).toEqual([]);
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining('listing tools timed out after 2000ms'),
+      expect.stringContaining('listing tools timed out after 3000ms'),
     );
-  });
+  }, 15_000);
 
   it('leaves no process behind from its retries', async () => {
     const server = fixture.server({

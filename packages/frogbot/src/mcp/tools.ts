@@ -126,13 +126,14 @@ type CatalogProps = Pick<ResolveMCPToolsProps, 'agent' | 'connections' | 'abortS
 };
 
 async function catalogOf(props: CatalogProps): Promise<Catalog> {
-  const { agent, server, connections } = props;
+  const { agent, server, connections, abortSignal } = props;
   const remembered = connections.failure(agent, server);
 
   if (remembered !== undefined) {
-    retry(props);
+    const { result, tooLong } = retry(props);
+    const signal = abortSignal ? AbortSignal.any([tooLong, abortSignal]) : tooLong;
 
-    return { tools: {}, failure: remembered };
+    return untilAborted(result, signal).catch(() => ({ tools: {}, failure: remembered }));
   }
 
   const catalog = await list(props);
@@ -142,8 +143,8 @@ async function catalogOf(props: CatalogProps): Promise<Catalog> {
   return catalog;
 }
 
-function retry(props: CatalogProps): void {
-  void props.connections.retryOnce(props.agent, props.server, () =>
+function retry(props: CatalogProps) {
+  return props.connections.retryOnce(props.agent, props.server, () =>
     list({ ...props, abortSignal: undefined }),
   );
 }
@@ -201,7 +202,7 @@ async function listAll(
   }
 }
 
-function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+async function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
   if (!signal) return promise;
 
   signal.throwIfAborted();

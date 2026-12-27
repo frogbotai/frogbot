@@ -487,7 +487,7 @@ describe('agent endpoints', () => {
     expect(await composerTools(agent)).toEqual(['crm_delete_contact']);
   });
 
-  it("doesn't ask a server that recently failed", async () => {
+  it('asks a server that recently failed, so its tools dock once it is back', async () => {
     const agent = makeAgent();
 
     const crm = mcpServer({
@@ -503,8 +503,8 @@ describe('agent endpoints', () => {
 
     connections.settled(agent.slug, crm, Date.now() - 30_000, 'timed out');
 
-    expect(await composerTools(agent)).toBeUndefined();
-    expect(connections.get).not.toHaveBeenCalled();
+    expect(await composerTools(agent)).toEqual(['crm_delete_contact']);
+    expect(connections.failure(agent.slug, crm)).toBeUndefined();
   });
 
   it('leaves composerTools out when no tool sets position', async () => {
