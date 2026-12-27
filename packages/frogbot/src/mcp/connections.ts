@@ -54,10 +54,15 @@ export class MCPConnections {
 
     if (existing) return existing;
 
+    const startedAt = Date.now();
     const opening = this.#open(agent, server, () => this.#drop(key, opening));
 
     this.#clients.set(key, opening);
-    opening.catch(() => this.#drop(key, opening));
+
+    opening.catch((error: unknown) => {
+      this.#drop(key, opening);
+      this.settled(agent, server, startedAt, errorMessage(error));
+    });
 
     return opening;
   }

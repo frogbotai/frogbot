@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import type { ToolExecutionOptions } from 'ai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MCPConnections } from '../../../../packages/frogbot/src/mcp/connections.js';
@@ -215,13 +216,13 @@ describe('a server that hangs', () => {
     );
   });
 
-  it('is remembered when the first run stops before the timeout', async () => {
+  it('is remembered when the first run stops while it connects', async () => {
     hung.add('initialize');
 
     expect(await run({ abortSignal: AbortSignal.timeout(100) })).toEqual([]);
     expect(logger.warn).not.toHaveBeenCalled();
 
-    await vi.waitFor(() => expect(count('initialize')).toBe(2), { timeout: 3_000 });
+    await vi.waitFor(() => expect(count('dropped')).toBe(1), { timeout: 3_000 });
 
     expect(await answersAtOnce()).toBe(true);
   });
@@ -394,6 +395,51 @@ describe('a server that fails at once', () => {
 });
 
 describe('a local server that hangs', () => {
+  it("keeps another chat's call alive when a run stops while the server is busy", async () => {
+    const server = fixture.server({ timeout: { startup: 10_000, catalog: 500 } });
+
+    const { tools } = await resolveMCPTools({
+      agent: 'researcher',
+      servers: [server],
+      connections,
+      reserved: new Set(),
+      logger,
+    });
+
+    const call = tools.fixture_look_up.execute!({ ms: 1_500 }, {
+      toolCallId: 'call-1',
+      messages: [],
+    } as unknown as ToolExecutionOptions<never>);
+
+    await run({ servers: [server], abortSignal: AbortSignal.timeout(200) });
+
+    await expect(call).resolves.toMatchObject({ content: [{ text: 'unblocked' }] });
+  });
+
+  it('is remembered when a run joins its listing just before the timeout', async () => {
+    const server = fixture.server({
+      hang: ['tools/list'],
+      environment: { MCP_FIXTURE_IGNORE_TERM: '1' },
+      timeout: { startup: 10_000, catalog: 2_000 },
+    });
+
+    const first = run({ servers: [server] });
+
+    await vi.waitFor(() => expect(fixture.methods()).toContain('tools/list'), { timeout: 5_000 });
+    await run({ servers: [server], abortSignal: AbortSignal.timeout(1_500) });
+
+    const joined = run({ servers: [server] });
+
+    expect(await Promise.all([first, joined])).toEqual([[], []]);
+
+    logger.warn.mockClear();
+
+    expect(await run({ servers: [server], abortSignal: AbortSignal.timeout(300) })).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('listing tools timed out after 2000ms'),
+    );
+  });
+
   it('leaves no process behind from its retries', async () => {
     const server = fixture.server({
       hang: ['tools/list'],

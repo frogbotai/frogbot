@@ -102,7 +102,7 @@ Text results reach the model as text and images as images, so a screenshot is so
 - **First run:** FrogBot connects when an agent's run first needs the server, never at startup, so `next build`, type generation and jobs start nothing.
 - **One connection per agent:** each agent gets its own connection to each server and keeps it across runs. Two agents that list one local server start two processes.
 - **Each run:** FrogBot lists the server's tools from the open connection, unless the server [recently failed](#when-a-server-fails), so tools the server adds or removes show up on the next run.
-- **Stop:** stopping a turn cancels the tool call in flight. If the turn is still waiting for a server to connect or list its tools, the turn ends at once and that work finishes behind it, within the server's timeouts.
+- **Stop:** stopping a turn cancels the tool call in flight.
 - **Shutdown:** `frogbot.destroy()` and a config reload close every connection and end local processes. A local server still running 2 seconds after `SIGTERM` gets `SIGKILL`.
 
 FrogBot sends the plain `initialize` handshake with the agent's slug as the client name, and never probes with `server/discover`.
