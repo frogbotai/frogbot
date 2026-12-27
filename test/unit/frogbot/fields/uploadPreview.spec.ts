@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sanitizeVectorFields } from '../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
+import { sanitizeFields } from '../../../../packages/frogbot/src/fields/config/sanitize.js';
 import type { Field, UploadField } from '../../../../packages/frogbot/src/fields/config/types.js';
 
 function upload(extra: Partial<UploadField> = {}): Field {
@@ -9,7 +9,7 @@ function upload(extra: Partial<UploadField> = {}): Field {
 
 describe('upload preview', () => {
   it("adds the large preview class for preview: 'large' and drops the key", () => {
-    const [field] = sanitizeVectorFields({
+    const [field] = sanitizeFields({
       collection: 'products',
       fields: [upload({ preview: 'large', admin: { className: 'mine' } })],
     });
@@ -19,7 +19,7 @@ describe('upload preview', () => {
   });
 
   it("leaves preview: 'small' as the default thumbnail", () => {
-    const [field] = sanitizeVectorFields({
+    const [field] = sanitizeFields({
       collection: 'products',
       fields: [upload({ preview: 'small' })],
     });
@@ -29,7 +29,7 @@ describe('upload preview', () => {
   });
 
   it('reaches upload fields inside tabs and arrays', () => {
-    const [tabs] = sanitizeVectorFields({
+    const [tabs] = sanitizeFields({
       collection: 'products',
       fields: [
         {

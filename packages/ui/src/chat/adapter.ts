@@ -63,11 +63,17 @@ export type UploadedAttachment = {
   text?: string;
 };
 
-export type StoredAttachment = {
+type StoredAttachmentDetails = {
   filename: string;
   mediaType: string;
   filesize?: number;
-} & ({ text: string } | { blob: Blob });
+};
+
+/** A file's text, its bytes, or only its details when its tile draws neither, as for a PDF. */
+export type StoredAttachment =
+  | StoredAttachmentDetails
+  | (StoredAttachmentDetails & { text: string })
+  | (StoredAttachmentDetails & { blob: Blob });
 
 /**
  * The chat UI's only route to a backend. Optional members are capabilities: the UI hides the
@@ -115,6 +121,8 @@ export type ChatPlatformAdapter = {
       /**
        * `'blob'` asks for the stored bytes even when the asset also has extracted `text`, as Word,
        * Excel and PowerPoint files do: the side panel's viewers and Download need the real file.
+       * Without it, the adapter may return only a file's details, and the UI asks again with
+       * `'blob'` when it needs the bytes.
        */
       as?: 'blob';
     },

@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import type { DocID, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
@@ -11,18 +13,14 @@ const ALL_CONTEXT_KEY = 'driveAccessToAll';
 /** The folders a person can see, and those of them they can edit, trash included. */
 export type DriveVisible = { read: DocID[]; edit: DocID[] };
 
-type Cached<T> = { who: string; value: T };
+type Remembered = { who: string; value: Promise<DriveVisible>; settled?: true; stale?: true };
+
+const insideWalk = new AsyncLocalStorage<true>();
 
 function who(req: FrogBotRequest): string | undefined {
   const user = req.user as { id?: DocID; collection?: string } | null | undefined;
 
   return user && user.id !== undefined ? `${user.collection ?? ''}:${String(user.id)}` : undefined;
-}
-
-function cached<T>(req: FrogBotRequest, key: string, person: string): T | undefined {
-  const entry = req.context[key] as Cached<T> | undefined;
-
-  return entry?.who === person ? entry.value : undefined;
 }
 
 /** Whether the request's user skips Drive's rule, asked once per request. */
@@ -31,20 +29,22 @@ export async function hasAccessToAll(runtime: DriveRuntime, req: FrogBotRequest)
 
   if (!runtime.userHasAccessToAll || person === undefined) return false;
 
-  const known = cached<boolean>(req, ALL_CONTEXT_KEY, person);
+  const known = req.context[ALL_CONTEXT_KEY] as { who: string; value: boolean } | undefined;
 
-  if (known !== undefined) return known;
+  if (known?.who === person) return known.value;
 
   const value = (await runtime.userHasAccessToAll({ req })) === true;
 
-  req.context[ALL_CONTEXT_KEY] = { who: person, value } satisfies Cached<boolean>;
+  req.context[ALL_CONTEXT_KEY] = { who: person, value };
 
   return value;
 }
 
 /** Forget the folders worked out for this request, after it created a folder or changed one's sharing. */
 export function forgetVisible(req: FrogBotRequest): void {
-  delete req.context[VISIBLE_CONTEXT_KEY];
+  const known = req.context[VISIBLE_CONTEXT_KEY] as Remembered | undefined;
+
+  if (known) known.stale = true;
 }
 
 function sharedDirectly(runtime: DriveRuntime, me: DocID | undefined): Where {
@@ -142,13 +142,27 @@ export async function visibleFolders(
 
   if (person === undefined) return { read: [], edit: [] };
 
-  const known = cached<DriveVisible>(req, VISIBLE_CONTEXT_KEY, person);
+  const known = req.context[VISIBLE_CONTEXT_KEY] as Remembered | undefined;
 
-  if (known) return known;
+  if (known?.who === person && !known.stale) {
+    return known.settled || !insideWalk.getStore() ? known.value : walk(runtime, req);
+  }
 
-  const value = await walk(runtime, req);
+  const entry: Remembered = {
+    who: person,
+    value: insideWalk.run(true, () => walk(runtime, req)),
+  };
 
-  req.context[VISIBLE_CONTEXT_KEY] = { who: person, value } satisfies Cached<DriveVisible>;
+  entry.value.then(
+    () => {
+      entry.settled = true;
+    },
+    () => {
+      entry.stale = true;
+    },
+  );
 
-  return value;
+  req.context[VISIBLE_CONTEXT_KEY] = entry;
+
+  return entry.value;
 }

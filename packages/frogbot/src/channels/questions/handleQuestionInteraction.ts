@@ -6,7 +6,7 @@ import { actorFromRequest } from '../../chat/turn/actor.js';
 import type { ToolPart } from '../../chat/turn/messages.js';
 import { settleClientToolCall } from '../../chat/turn/settle.js';
 import type { TurnActor } from '../../chat/turn/types.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { FrogBot } from '../../frogbot.js';
 import type { QuestionOutput } from '../../tools/question.js';
 import { createChannelThreadAccess } from '../conversation.js';
