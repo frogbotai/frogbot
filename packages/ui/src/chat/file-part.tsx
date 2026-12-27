@@ -12,7 +12,8 @@ export function FilePart({
 }: {
   /** Opens the file, as in the chat's side panel; without it, images show inline and other files download. */
   onOpen?: () => void;
-  part: FileUIPart | ReasoningFileUIPart;
+  /** The file. A part without a `url` needs `onOpen`. */
+  part: (Omit<FileUIPart, 'url'> & { url?: string }) | ReasoningFileUIPart;
   /** The file's size in bytes, for the tile's large-file tag. */
   size?: number;
   /** How non-image files render: `'tile'` matches sent attachment cards, `'inline'` keeps a compact pill/link. */
