@@ -213,12 +213,47 @@ export function columnSelector(accessor: string): string {
  * The stylesheet that sizes every resized column: header, body and summary cells of each table
  * in the list share one rule, in `@layer frogbot` so app CSS wins. Cells are matched by Payload's
  * `data-column`, `heading-` id and `cell-` class, so the plain and the orderable table both work.
+ * The first rule keeps a cell scrolled into view by focus or a click beside the sticky title, not
+ * under it, `sticky` pixels in.
  */
-export function columnWidthsCss(widths: ColumnWidths): string {
+export function columnWidthsCss(widths: ColumnWidths, sticky: number): string {
   const rules = Object.entries(widths).map(
     ([accessor, width]) =>
       `.fb-list-grid :is(${columnSelector(accessor)}){width:${width}px;min-width:${width}px;max-width:${width}px}`,
   );
 
-  return rules.length ? `@layer frogbot{${rules.join('')}}` : '';
+  return `@layer frogbot{.fb-list-grid .table{scroll-padding-inline-start:${sticky}px}${rules.join('')}}`;
+}
+
+function setRuleSize(rule: CSSRule | undefined, properties: string[], size: number): boolean {
+  if (!rule || !('style' in rule)) return false;
+
+  const style = rule.style as CSSStyleDeclaration;
+
+  for (const property of properties) {
+    if (style.getPropertyValue(property) !== `${size}px`) style.setProperty(property, `${size}px`);
+  }
+
+  return true;
+}
+
+/**
+ * Changes the sizes in a `columnWidthsCss` stylesheet that already has a rule for each column of
+ * `widths`, in the same order. New text makes the browser restyle the whole page; a changed rule
+ * restyles only its column. False when the sheet doesn't hold those rules.
+ */
+export function updateColumnWidths(
+  sheet: CSSStyleSheet | null | undefined,
+  widths: ColumnWidths,
+  sticky: number,
+): boolean {
+  const layer = sheet?.cssRules[0];
+  const rules = layer && 'cssRules' in layer ? Array.from(layer.cssRules as CSSRuleList) : [];
+  const sizes = Object.values(widths);
+
+  return (
+    rules.length === sizes.length + 1 &&
+    setRuleSize(rules[0], ['scroll-padding-inline-start'], sticky) &&
+    sizes.every((width, i) => setRuleSize(rules[i + 1], ['width', 'min-width', 'max-width'], width))
+  );
 }

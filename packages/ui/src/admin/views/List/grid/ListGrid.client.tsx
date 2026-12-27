@@ -13,6 +13,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -37,6 +38,7 @@ import {
   type PhoneLayout,
   rowHeightPx,
   type RowHeightValue,
+  updateColumnWidths,
 } from './grid.js';
 import { markUntitled } from './untitledLink.js';
 import { usePhoneSelect } from './usePhoneSelect.js';
@@ -301,6 +303,23 @@ function tabToHandle(event: KeyboardEvent<HTMLDivElement>) {
   handle.focus();
 }
 
+function ColumnWidthsStyle({ sticky, widths }: { sticky: number; widths: ColumnWidths }) {
+  const ref = useRef<HTMLStyleElement>(null);
+  const columns = JSON.stringify(Object.keys(widths));
+  const css = columnWidthsCss(widths, sticky);
+  const rendered = useRef({ columns, css });
+
+  if (rendered.current.columns !== columns) rendered.current = { columns, css };
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+
+    if (element && !updateColumnWidths(element.sheet, widths, sticky)) element.textContent = css;
+  }, [css, sticky, widths]);
+
+  return <style ref={ref}>{rendered.current.css}</style>;
+}
+
 /**
  * Payload's list table with FrogBot's grid on top: every column at its type's width or the width
  * someone resized it to, in grouped and plain lists alike, with the title taking the spare room up
@@ -338,7 +357,6 @@ export function ListGrid({
   }
 
   const sticky = controls + (columns[0] ? (resolved[columns[0]] ?? 0) : 0);
-  const css = columnWidthsCss(resolved);
   const custom = typeof rowHeight === 'number';
   const lines = Math.max(1, Math.floor((rowHeightPx(rowHeight) - 28) / 28) + 1);
 
@@ -352,14 +370,9 @@ export function ListGrid({
       data-row-wrap={lines > 1 ? '' : undefined}
       onKeyDownCapture={tabToHandle}
       ref={ref}
-      style={
-        {
-          '--fb-list-grid-sticky': `${sticky}px`,
-          ...(custom ? { '--fb-row-height': `${rowHeight}px` } : {}),
-        } as CSSProperties
-      }
+      style={custom ? ({ '--fb-row-height': `${rowHeight}px` } as CSSProperties) : undefined}
     >
-      {css ? <style>{css}</style> : null}
+      <ColumnWidthsStyle sticky={sticky} widths={resolved} />
       {children}
       {cells.map((cell) =>
         createPortal(

@@ -166,7 +166,11 @@ export function RelationshipCell(props: RelationshipCellProps) {
 
     const content =
       title === undefined ? (
-        <ShimmerEffect className="fb-relationship-cell__shimmer" />
+        visible ? (
+          <ShimmerEffect className="fb-relationship-cell__shimmer" />
+        ) : (
+          <div className="fb-shimmer fb-relationship-cell__shimmer" />
+        )
       ) : field.type === 'upload' && previewAllowed && relatedCollection && doc ? (
         <FilePreview collectionConfig={relatedCollection} doc={doc} label={title} />
       ) : (

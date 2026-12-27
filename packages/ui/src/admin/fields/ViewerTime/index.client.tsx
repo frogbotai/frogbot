@@ -12,20 +12,21 @@ const ViewerTimeContext = createContext<ViewerTime>({});
 
 const YEAR = 365 * 24 * 60 * 60;
 
-const subscribeZone = () => () => {};
-
 const browserZone = () => validTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 let clientNow = Date.now();
+let clientZone = browserZone();
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | undefined;
 
-function subscribeNow(listener: () => void) {
+function subscribe(listener: () => void) {
   if (listeners.size === 0) {
     clientNow = Date.now();
+    clientZone = browserZone();
 
     timer = setInterval(() => {
       clientNow = Date.now();
+      clientZone = browserZone();
 
       for (const notify of listeners) notify();
     }, 60_000);
@@ -47,7 +48,11 @@ function subscribeNow(listener: () => void) {
 export function useViewerZone(): string | undefined {
   const { timeZone } = use(ViewerTimeContext);
 
-  return useSyncExternalStore(subscribeZone, browserZone, () => timeZone);
+  return useSyncExternalStore(
+    subscribe,
+    () => clientZone,
+    () => timeZone,
+  );
 }
 
 /** The current time, as the server saw it during hydration, then the browser's clock, each minute. */
@@ -55,7 +60,7 @@ export function useViewerNow(): number {
   const { now } = use(ViewerTimeContext);
 
   return useSyncExternalStore(
-    subscribeNow,
+    subscribe,
     () => clientNow,
     () => now ?? clientNow,
   );
