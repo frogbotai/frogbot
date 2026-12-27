@@ -3,15 +3,30 @@ import { rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import type { MongooseAdapter } from '@frogbotai/db-mongodb';
-import type { PostgresAdapter } from '@frogbotai/db-postgres';
 import type { FrogBotConfig } from 'frogbot';
 import type { MemoryAdapter } from 'frogbot/memory';
 import { FrogBot, resetFrogBotCache } from 'frogbot/test';
+import { vi } from 'vitest';
 
 import { buildTestConfig } from '../__helpers/shared/buildTestConfig.js';
+import { createPostgresClient, defaultPostgresURL } from '../__helpers/shared/db/postgres.js';
 import { chatPort, embedderModel, modelPort, usersSlug } from './shared.js';
 
 export const database = process.env.FROGBOT_DATABASE || 'sqlite';
+
+const postgresURL = process.env.POSTGRES_URL || defaultPostgresURL;
+
+async function dropPostgresSchema(name: string): Promise<void> {
+  const client = createPostgresClient(postgresURL);
+
+  await client.connect();
+
+  try {
+    await client.query(`DROP SCHEMA IF EXISTS "${name}" CASCADE`);
+  } finally {
+    await client.end();
+  }
+}
 
 async function databaseAdapter(name: string, sqlitePath: string): Promise<FrogBotConfig['db']> {
   if (database === 'sqlite') {
@@ -24,10 +39,7 @@ async function databaseAdapter(name: string, sqlitePath: string): Promise<FrogBo
     const { postgresAdapter } = await import('@frogbotai/db-postgres');
 
     return postgresAdapter({
-      pool: {
-        connectionString:
-          process.env.POSTGRES_URL || 'postgres://frogbot:frogbot@localhost:5433/frogbot',
-      },
+      pool: { connectionString: postgresURL },
       schemaName: name,
     });
   }
@@ -96,15 +108,13 @@ export function createMemoryHarness({
     cache?.delete('default');
     resetFrogBotCache();
 
-    const drop = process.env.PAYLOAD_DROP_DATABASE;
-
-    process.env.PAYLOAD_DROP_DATABASE = 'true';
+    vi.stubEnv('PAYLOAD_DROP_DATABASE', 'true');
+    vi.stubEnv('PAYLOAD_FORCE_DRIZZLE_PUSH', 'true');
 
     try {
       frogbot = await new FrogBot().init({ config });
     } finally {
-      if (drop === undefined) delete process.env.PAYLOAD_DROP_DATABASE;
-      else process.env.PAYLOAD_DROP_DATABASE = drop;
+      vi.unstubAllEnvs();
     }
 
     return frogbot;
@@ -114,13 +124,11 @@ export function createMemoryHarness({
     try {
       if (frogbot && database === 'mongodb') {
         await (frogbot.db as unknown as MongooseAdapter).connection.dropDatabase();
-      } else if (frogbot && database === 'postgres') {
-        await (frogbot.db as unknown as PostgresAdapter).pool.query(
-          `DROP SCHEMA "${name}" CASCADE`,
-        );
       }
     } finally {
       await frogbot?.destroy();
+
+      if (database === 'postgres') await dropPostgresSchema(name);
 
       (globalThis as { _payload?: Map<string, unknown> })._payload?.delete('default');
       resetFrogBotCache();

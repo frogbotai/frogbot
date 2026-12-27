@@ -39,7 +39,7 @@ import { deriveChatTitle } from './chat-history.js';
 import { ChatMessage } from './chat-message.js';
 import { ChatShell } from './chat-shell.js';
 import { ChatStatus } from './chat-status.js';
-import { todoCards, todoList } from './chat-todos.js';
+import { todoList } from './chat-todos.js';
 import { Composer, type ComposerAttachInput, type ComposerHandle } from './composer/composer.js';
 import type { ComposerCommand, ComposerSubmission } from './composer/context.js';
 import { composerParts, type ComposerPrompt } from './composer/prompt.js';
@@ -48,7 +48,7 @@ import type { ChatContextPart } from './context-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { CUT_OFF_REPLY_ERROR, interruptCalls, watchStreamEnd } from './interrupted.js';
 import { MessageList, type MessageListProps } from './message-list.js';
-import { ChatDetailContext } from './message-parts.js';
+import { ChatDetailContext, type ChatDetailState } from './message-parts.js';
 import { ChatPanel } from './panel/chat-panel.js';
 import { usePanelContextParts } from './panel/entries.js';
 import { useToolViews } from './panel/tool-views.js';
@@ -56,7 +56,7 @@ import { hasOwnRow } from './part-runs.js';
 import { useChatProvider } from './provider.js';
 import { QueuedMessages } from './queued-messages.js';
 import { PinnedTodos, TodoViewContext, useTodoViews } from './todo-list.js';
-import { TodoCardsContext } from './todo-tool-render.js';
+import { TodoCardsContext, useTodoCards } from './todo-tool-render.js';
 import { type ToolActions, ToolActionsContext } from './tool-actions.js';
 import { ToolPartCard } from './tool-part.js';
 import type { ToolPartValue, ToolRenderer } from './tool-registry.js';
@@ -309,6 +309,11 @@ function ChatInner({
   const [editingMessageId, setEditingMessageId] = useState<string>();
   const [queued, setQueued] = useState<UIMessage[]>([]);
   const [filled, setFilled] = useState(false);
+  const loadedSummaries = useMemo(
+    () => ({ ...initialSummaries, ...history.summaries }),
+    [history.summaries, initialSummaries],
+  );
+
   const stopped = useRef(false);
   const composerHandle = useRef<ComposerHandle>(null);
   const queuedRequest = useRef(false);
@@ -319,7 +324,7 @@ function ChatInner({
     detail: detailProp,
     providerDetail,
     agentDefault: agents.find(({ slug }) => slug === agent)?.detail,
-    loaded: { ...initialSummaries, ...history.summaries },
+    loaded: loadedSummaries,
   });
 
   const request = useRef({ chatId: activeChatId, model, reasoning });
@@ -912,30 +917,59 @@ function ChatInner({
     );
   };
 
-  const dockActions: ToolActions = {
-    addToolOutput,
-    dismissToolCall: adapter.dismissToolCall ? dismissPendingToolCall : undefined,
-    answerApproval: answerPendingApproval,
-    denyWithoutReason: Boolean(adapter.answerApproval),
-    pendingToolCallIds: waiting.pendingToolCallIds,
-    isReadonly,
-    channelLabel,
-    toolLabels: agentEntry?.toolLabels,
-    toolIcons: agentEntry?.toolIcons,
-  };
+  const handlers = useRef({ addToolOutput, answerPendingApproval, dismissPendingToolCall, submit });
+  handlers.current = { addToolOutput, answerPendingApproval, dismissPendingToolCall, submit };
 
-  const toolActions: ToolActions = {
-    ...dockActions,
-    aborted,
-    ...(busy ? {} : { ask: (text: string) => void submit({ text, mentions: [] }, []) }),
-    ...(isReadonly
-      ? {}
-      : {
-          focusComposer: () => composerHandle.current?.focus(),
-          attachFiles: (items: readonly ComposerAttachInput[]) =>
-            composerHandle.current?.attach(items) ?? false,
-        }),
-  };
+  const canDismiss = Boolean(adapter.dismissToolCall);
+  const denyWithoutReason = Boolean(adapter.answerApproval);
+  const toolLabels = agentEntry?.toolLabels;
+  const toolIcons = agentEntry?.toolIcons;
+  const ownRowTools = agentEntry?.ownRowTools;
+  const { approvalToolCallIds, pendingToolCallIds } = waiting;
+
+  const dockActions = useMemo<ToolActions>(
+    () => ({
+      addToolOutput: (options) => handlers.current.addToolOutput(options),
+      dismissToolCall: canDismiss
+        ? (toolCallId) => handlers.current.dismissPendingToolCall(toolCallId)
+        : undefined,
+      answerApproval: (toolCallId, answer) =>
+        handlers.current.answerPendingApproval(toolCallId, answer),
+      denyWithoutReason,
+      pendingToolCallIds,
+      isReadonly,
+      channelLabel,
+      toolLabels,
+      toolIcons,
+    }),
+    [
+      canDismiss,
+      channelLabel,
+      denyWithoutReason,
+      isReadonly,
+      pendingToolCallIds,
+      toolIcons,
+      toolLabels,
+    ],
+  );
+
+  const toolActions = useMemo<ToolActions>(
+    () => ({
+      ...dockActions,
+      aborted,
+      ...(busy
+        ? {}
+        : { ask: (text: string) => void handlers.current.submit({ text, mentions: [] }, []) }),
+      ...(isReadonly
+        ? {}
+        : {
+            focusComposer: () => composerHandle.current?.focus(),
+            attachFiles: (items: readonly ComposerAttachInput[]) =>
+              composerHandle.current?.attach(items) ?? false,
+          }),
+    }),
+    [aborted, busy, dockActions, isReadonly],
+  );
 
   const escapeWaitingCard = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -947,19 +981,31 @@ function ChatInner({
 
   const todos = todoList(chat.messages);
 
-  const cards = useMemo(() => todoCards(chat.messages), [chat.messages]);
-  const detailState = {
-    level: detail.level,
-    summaries: detail.summaries,
-    toolLabels: agentEntry?.toolLabels,
-    ownRow: (part: ToolPartValue) =>
-      hasOwnRow(part) ||
-      cards.has(part.toolCallId) ||
-      (aborted && (part.state === 'input-streaming' || part.state === 'input-available')) ||
-      waiting.pendingToolCallIds.has(part.toolCallId) ||
-      waiting.approvalToolCallIds.has(part.toolCallId) ||
-      (agentEntry?.ownRowTools?.includes(getToolName(part)) ?? false),
-  };
+  const cards = useTodoCards(chat.messages);
+  const detailState = useMemo<ChatDetailState>(
+    () => ({
+      level: detail.level,
+      summaries: detail.summaries,
+      toolLabels,
+      ownRow: (part) =>
+        hasOwnRow(part) ||
+        cards.has(part.toolCallId) ||
+        (aborted && (part.state === 'input-streaming' || part.state === 'input-available')) ||
+        pendingToolCallIds.has(part.toolCallId) ||
+        approvalToolCallIds.has(part.toolCallId) ||
+        (ownRowTools?.includes(getToolName(part)) ?? false),
+    }),
+    [
+      aborted,
+      approvalToolCallIds,
+      cards,
+      detail.level,
+      detail.summaries,
+      ownRowTools,
+      pendingToolCallIds,
+      toolLabels,
+    ],
+  );
 
   const displayedChats = (chats.docs ?? []).map((chatDocument) =>
     String(chatDocument.id) === String(activeChatId) && !chatDocument.title
@@ -982,6 +1028,7 @@ function ChatInner({
   };
 
   const defaultRenderMessage: MessageListProps['renderMessage'] = (message) => {
+    const editing = editingMessageId === message.id;
     const streaming = pending && message.role === 'assistant' && message.id === lastMessage?.id;
 
     const branchable =
@@ -999,14 +1046,14 @@ function ChatInner({
         streaming={streaming}
         timestamp={streaming ? undefined : timestampFor(message)}
         readAloud={message.role === 'assistant' && !pending && speak ? readAloud : undefined}
-        editing={editingMessageId === message.id}
+        editing={editing}
         onEdit={
           message.role === 'user' && !pending && !isReadonly
             ? () => setEditingMessageId(message.id)
             : undefined
         }
-        onEditCancel={() => setEditingMessageId(undefined)}
-        onEditSubmit={(prompt) => editMessage(message, prompt)}
+        onEditCancel={editing ? () => setEditingMessageId(undefined) : undefined}
+        onEditSubmit={editing ? (prompt) => editMessage(message, prompt) : undefined}
         onBranch={branchable ? () => branchMessage(message) : undefined}
         UserMessageActions={UserMessageActions}
         AssistantMessageActions={AssistantMessageActions}

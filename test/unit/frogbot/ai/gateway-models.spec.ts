@@ -27,10 +27,16 @@ function makeFrogBot({
   response?: () => Response;
 } = {}) {
   const ai = { access };
-  const req = { user: null as object | null, frogbot: { config: { ai } } };
+  const authenticate = vi.fn(() => Promise.resolve({ user }));
+  const req = {
+    user: null as object | null,
+    frogbot: { config: { ai } },
+    payload: { authStrategies: [{ name: 'test', authenticate }] },
+  };
+
   const handler = vi.fn(() => Promise.resolve(response()));
 
-  const auth = vi.fn(() => Promise.resolve({ user }));
+  const auth = vi.fn(() => Promise.resolve({ permissions: {}, user }));
   const createRequest = vi.fn(() => Promise.resolve(req));
   const frogbot = {
     gateway: { handler },
@@ -39,7 +45,7 @@ function makeFrogBot({
     auth,
   } as unknown as FrogBot;
 
-  return { frogbot, handler };
+  return { auth, authenticate, frogbot, handler, req };
 }
 
 async function listedIds(response: Response) {
@@ -199,6 +205,20 @@ describe('FrogBot gateway model discovery', () => {
 
     expect(await listedIds(embedResponse)).toEqual(['openai/text-embedding-3-small']);
     expect(await listedIds(generateResponse)).toEqual(['openai/gpt-6.1-sol', 'openai/gpt-6-sol']);
+  });
+
+  it('signs in with the auth strategies alone, without working out permissions', async () => {
+    const { auth, authenticate, frogbot, req } = makeFrogBot();
+    const request = makeRequest();
+
+    const response = await createGatewayHandler(frogbot)(request);
+
+    expect(response.status).toBe(200);
+    expect(authenticate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ canSetHeaders: false, headers: request.headers, req }),
+    );
+    expect(req.user).toEqual({ id: 'user-1', _strategy: 'test' });
+    expect(auth).not.toHaveBeenCalled();
   });
 
   it('rejects unauthenticated requests without calling the gateway', async () => {

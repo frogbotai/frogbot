@@ -112,6 +112,65 @@ describe('markdown to ADF', () => {
     ]);
   });
 
+  it('keeps the details under a step in its list item', () => {
+    expect(doc('1. First\n\n   Details\n\n2. Second')).toEqual([
+      {
+        type: 'orderedList',
+        attrs: { order: 1 },
+        content: [
+          { type: 'listItem', content: [p(t('First')), p(t('Details'))] },
+          { type: 'listItem', content: [p(t('Second'))] },
+        ],
+      },
+    ]);
+  });
+
+  it('gives an empty list item a paragraph', () => {
+    expect(doc('- one\n-')).toEqual([
+      {
+        type: 'bulletList',
+        content: [
+          { type: 'listItem', content: [p(t('one'))] },
+          { type: 'listItem', content: [p()] },
+        ],
+      },
+    ]);
+  });
+
+  it('reads bold italic, and links with a title or brackets', () => {
+    const link = (href: string) => ({ type: 'link', attrs: { href } });
+
+    expect(
+      doc(
+        '***both*** [a](https://x.test/a "title") [b](https://x.test/A_(b)) [`c`](https://x.test/c)',
+      ),
+    ).toEqual([
+      p(
+        t('both', { type: 'em' }, { type: 'strong' }),
+        t(' '),
+        t('a', link('https://x.test/a')),
+        t(' '),
+        t('b', link('https://x.test/A_(b)')),
+        t(' '),
+        t('c', link('https://x.test/c'), { type: 'code' }),
+      ),
+    ]);
+  });
+
+  it('gives a text each mark once, and no link without an address', () => {
+    expect(doc('**a **b** c** [<https://a.test>](https://b.test) [x]()')).toEqual([
+      p(
+        t('a ', { type: 'strong' }),
+        t('b', { type: 'strong' }),
+        t(' c', { type: 'strong' }),
+        t(' '),
+        t('https://a.test', { type: 'link', attrs: { href: 'https://b.test' } }),
+        t(' '),
+        t('x'),
+      ),
+    ]);
+  });
+
   it('reads quotes and rules', () => {
     expect(doc('> quoted **text**\n> more\n\n---')).toEqual([
       {

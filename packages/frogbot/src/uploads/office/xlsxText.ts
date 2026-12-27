@@ -1,5 +1,6 @@
 import { formatCount } from './limitText.js';
 import { checkSheetSize } from './sheetGuard.js';
+import { MAX_SHEET_ROWS } from './sheetRows.js';
 import { OfficeFileError } from './zipGuard.js';
 
 type XlsxCell = string | boolean | Date | null;
@@ -13,8 +14,6 @@ type XlsxResult = {
   sheet: string;
   data?: XlsxCell[][];
 };
-
-const MAX_ROWS = 1_000;
 
 const CSV_SPECIAL = /[",\r\n]/;
 
@@ -67,12 +66,12 @@ function worksheets(results: XlsxResult[]): XlsxSheet[] {
 
 function sheetText({ filename, sheet, data }: XlsxSheet & { filename: string }): string {
   const lines = data
-    .slice(0, MAX_ROWS)
+    .slice(0, MAX_SHEET_ROWS)
     .map((row) => row.map((cell) => csvField(formatCell(cell))).join(','));
 
-  if (data.length > MAX_ROWS) {
+  if (data.length > MAX_SHEET_ROWS) {
     lines.push(
-      `[${filename}: showing the first ${formatCount(MAX_ROWS)} of ${formatCount(data.length)} rows of sheet ${sheet}]`,
+      `[${filename}: showing the first ${formatCount(MAX_SHEET_ROWS)} of ${formatCount(data.length)} rows of sheet ${sheet}]`,
     );
   }
 
