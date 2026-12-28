@@ -118,6 +118,45 @@ describe('Drive trash, restore and delete of many items', () => {
     expect(await restoring(many)).toBe(await restoring(few));
   });
 
+  it('previews moving 12 files with as many reads as 3, and refuses for the first that fails', async () => {
+    const box = await folder(booted, ana, 'Box');
+    const target = await folder(booted, sam, 'Target');
+
+    await share(booted, ana, { kind: 'folder', id: box.id }, { editors: [sam.id] });
+
+    const few = asFiles(await makeFiles(3, 'few', box.id));
+    const many = asFiles(await makeFiles(12, 'many', box.id));
+    const [viewed, hidden] = asFiles(await makeFiles(2, 'other'));
+
+    await share(booted, ana, { kind: 'file', id: viewed.id }, { viewers: [sam.id] });
+
+    const preview = (items: DriveItem[]) =>
+      booted.restClient.post(
+        '/api/drive/move-preview',
+        { items, to: target.id },
+        { headers: sam.headers },
+      );
+
+    const previewing = (items: DriveItem[]) =>
+      readsDuring(async () =>
+        expect((await preview(items)).body).toEqual({
+          gains: [],
+          loses: [],
+          everyone: { before: null, after: null },
+        }),
+      );
+
+    expect(await previewing(many)).toBe(await previewing(few));
+
+    for (const [items, code] of [
+      [[...few, viewed, hidden], 'drive.forbidden'],
+      [[...few, hidden, viewed], 'drive.not-found'],
+      [[...few, viewed], 'drive.forbidden'],
+    ] as const) {
+      expect((await preview([...items])).body).toMatchObject({ code });
+    }
+  });
+
   it('counts a folder and what is inside it once, with repeated, number and string ids', async () => {
     const box = await folder(booted, ana, 'Box');
     const inner = await folder(booted, ana, 'Inner', box.id);

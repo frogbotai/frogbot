@@ -1,14 +1,25 @@
-import type { DocID, Endpoint, FrogBotRequest } from 'frogbot';
+import {
+  type DocID,
+  type Endpoint,
+  executeAccess,
+  type FrogBotRequest,
+  toStoredID,
+  type Where,
+} from 'frogbot';
 
 import { canEditFolder } from '../access.js';
 import { relationId } from '../entry.js';
 import { driveError } from '../errors.js';
 import {
+  activeKinds,
+  allowsAll,
   ancestors,
   assertAllowed,
   collectionOf,
   type DriveItemDoc,
   type DriveRuntime,
+  idIn,
+  idLists,
   loadItem,
   parentOf,
   sharingOf,
@@ -42,6 +53,79 @@ async function readable(
   if (!doc) throw driveError('drive.not-found');
 
   return doc;
+}
+
+async function movable(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  item: DriveItem,
+): Promise<DriveItemDoc> {
+  const doc = await readable(runtime, req, item);
+
+  await assertAllowed(runtime, req, item.kind, 'update', [item.id]);
+
+  return doc;
+}
+
+async function movableTogether(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  moving: readonly DriveItem[],
+): Promise<DriveItemDoc[] | undefined> {
+  const found = new Map<string, DriveItemDoc>();
+
+  for (const kind of activeKinds(runtime)) {
+    const collection = collectionOf(runtime, kind);
+    const { read } = req.frogbot.collections[collection].config.access;
+    const rules = new Map<string, { rule: Where; ids: Set<DocID> }>();
+
+    const stored = moving
+      .filter((item) => item.kind === kind)
+      .map(({ id }) => toStoredID({ collection, id, req }))
+      .filter((id) => id !== null);
+
+    if (!(await allowsAll(runtime, req, kind, 'update', stored))) return undefined;
+
+    for (const id of stored) {
+      const allowed = await executeAccess({ id, disableErrors: true, req, slug: collection }, read);
+
+      if (allowed === false) return undefined;
+
+      const rule = allowed === true ? {} : allowed;
+      const key = JSON.stringify(rule);
+      const same = rules.get(key) ?? { rule, ids: new Set() };
+
+      rules.set(key, same);
+      same.ids.add(id);
+    }
+
+    for (const { rule, ids } of rules.values()) {
+      for (const list of idLists([...ids])) {
+        const { docs } = await req.frogbot.find({
+          collection,
+          where: { and: [rule, idIn(list)] },
+          select: {
+            owner: true,
+            viewers: true,
+            editors: true,
+            everyone: true,
+            [runtime.folderField]: true,
+          },
+          depth: 0,
+          pagination: false,
+          showHiddenFields: true,
+          overrideAccess: true,
+          req,
+        });
+
+        for (const doc of docs) found.set(`${kind}:${String(doc.id)}`, doc);
+      }
+    }
+  }
+
+  const docs = moving.map(({ kind, id }) => found.get(`${kind}:${String(id)}`));
+
+  return docs.every((doc) => doc !== undefined) ? docs : undefined;
 }
 
 type Reach = { people: Map<string, DocID>; everyone: DriveLevel | null };
@@ -129,10 +213,10 @@ export function movePreviewEndpoint(runtime: DriveRuntime): Endpoint {
       const loses = new Map<string, DocID>();
       const everyone: DriveMovePreview['everyone'] = { before: null, after: null };
 
-      for (const item of moving) {
-        const doc = await readable(runtime, req, item);
+      const docs = await movableTogether(runtime, req, moving);
 
-        await assertAllowed(runtime, req, item.kind, 'update', [item.id]);
+      for (const [index, item] of moving.entries()) {
+        const doc = docs?.[index] ?? (await movable(runtime, req, item));
 
         const from = await ancestors(runtime, req, parentOf(runtime, doc), cache);
         const now = reach([doc, ...from]);

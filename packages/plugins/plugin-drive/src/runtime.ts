@@ -361,6 +361,32 @@ export async function editableItems(
   return editable;
 }
 
+/** Whether the collection's access rule for `operation` allows it on every one of `ids`. */
+export async function allowsAll(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  kind: DriveItemKind,
+  operation: DriveOperation,
+  ids: DocID[],
+): Promise<boolean> {
+  if (ids.length === 0) return true;
+
+  const slug = collectionOf(runtime, kind);
+  const allowed = await operationAccess(req, slug, operation);
+
+  if (typeof allowed === 'boolean') return allowed;
+
+  const { totalDocs } = await req.frogbot.count({
+    collection: slug,
+    where: { and: [allowed, { id: { in: ids } }] },
+    trash: true,
+    overrideAccess: true,
+    req,
+  });
+
+  return totalDocs >= new Set(ids.map(String)).size;
+}
+
 /**
  * Refuses unless the collection's own access, Drive's joined with the app's, allows `operation` on
  * every one of `ids`, so a bulk write never quietly skips or overrides a single item.
@@ -372,27 +398,7 @@ export async function assertAllowed(
   operation: DriveOperation,
   ids: DocID[],
 ): Promise<void> {
-  if (ids.length === 0) return;
-
-  const slug = collectionOf(runtime, kind);
-  const allowed = await operationAccess(req, slug, operation);
-
-  if (allowed === true) return;
-
-  const matched =
-    allowed === false
-      ? 0
-      : (
-          await req.frogbot.count({
-            collection: slug,
-            where: { and: [allowed, { id: { in: ids } }] },
-            trash: true,
-            overrideAccess: true,
-            req,
-          })
-        ).totalDocs;
-
-  if (matched < new Set(ids.map(String)).size) throw driveError('drive.forbidden');
+  if (!(await allowsAll(runtime, req, kind, operation, ids))) throw driveError('drive.forbidden');
 }
 
 const PERSON_FIELDS = ['id', 'name', 'email'];
