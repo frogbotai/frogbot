@@ -205,7 +205,7 @@ Each file has a `name`, set from its filename on upload. Renaming a file changes
 
 Drive stores each upload's sha256 in `sha256`. When the person can already read a file with the same bytes, the upload's response names it in `duplicateOf: { id, filename }`.
 
-After each upload, the `drive-text` job extracts the file's text into its `text` field: Word and Excel with FrogBot's `officeText`, up to 60,000 characters, then PowerPoint slides, PDF, and any `text/*`, JSON, XML, YAML or CSV file, up to 200,000 characters. A PowerPoint deck whose slides inflate past 50 MB gets no text. Neither does a damaged or password-protected file, and the server logs a warning that names it. Add `text` to a [search index](/search/overview) or an [`embedFrom`](/fields/vector#embed-on-save) on the files collection to search it. Search returns only files the person can read. A write can't set `sha256`, `text` or `owner`.
+After each upload, the `drive-text` job extracts the file's text into its `text` field: Word and Excel with FrogBot's `officeText`, up to 60,000 characters, then PowerPoint slides, PDF, and any `text/*`, JSON, XML, YAML or CSV file, up to 200,000 characters. A PowerPoint deck whose slides inflate past 50 MB gets no text. Neither does a damaged or password-protected file, and the server logs a warning with its ID. Add `text` to a [search index](/search/overview) or an [`embedFrom`](/fields/vector#embed-on-save) on the files collection to search it. Search returns only files the person can read. A write can't set `sha256`, `text` or `owner`.
 
 <Warning>
 A storage adapter that serves files from public bucket URLs, or with `disablePayloadAccessControl`, skips Drive's read rule for the bytes. Keep the files behind FrogBot's file route.

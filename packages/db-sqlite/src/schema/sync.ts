@@ -181,14 +181,6 @@ export async function pushAdditive(adapter: SchemaAdapter, kept: Kept[]): Promis
   await convertRowIDs(adapter);
 
   const { pushSchema } = await adapter.requireDrizzleKit();
-
-  // Workaround: https://github.com/drizzle-team/drizzle-orm/issues/4484, remove when drizzle-kit adds no array methods
-  Object.defineProperty(Array.prototype, 'random', {
-    configurable: true,
-    enumerable: false,
-    writable: true,
-  });
-
   const building = newColumns(adapter.schema);
   const applied: string[] = [];
   const keptTables = new Set(kept.flatMap((item) => (item.kind === 'table' ? [item.table] : [])));

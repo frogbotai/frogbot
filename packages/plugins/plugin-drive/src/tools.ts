@@ -123,12 +123,23 @@ const driveRead: Tool<typeof readInput> = {
       stored ??
       (canExtractText({ filename: String(doc.filename ?? name), mimeType })
         ? await readPointer({ req, pointer: parsed, maxBytes: READ_MAX_BYTES }).then((file) =>
-            extractText({ bytes: file.data, filename: file.filename, mimeType: file.mimeType }),
+            extractText({
+              bytes: file.data,
+              filename: file.filename,
+              mimeType: file.mimeType,
+            }).catch((error: unknown) => {
+              req.frogbot.logger.warn(
+                { err: error, file: label },
+                "[plugin-drive] Could not read a file's text",
+              );
+
+              return undefined;
+            }),
           )
         : undefined);
 
     if (text === undefined) {
-      return { pointer: label, name, mimeType, error: "This file type can't be read as text." };
+      return { pointer: label, name, mimeType, error: "This file can't be read as text." };
     }
 
     const end = Math.min(text.length, offset + READ_CHARS);

@@ -67,7 +67,35 @@ describe('Drive text extraction', () => {
     );
 
     let turns = 0;
-    const timer = setInterval(() => (turns += 1), 0);
+    let reading = true;
+
+    const count = () => {
+      turns += 1;
+      if (reading) setImmediate(count);
+    };
+
+    setImmediate(count);
+
+    const text = await extractText({
+      bytes: pdf(pages),
+      filename: 'long.pdf',
+      limit: 200_000,
+      mimeType: 'application/pdf',
+    });
+
+    reading = false;
+
+    expect(text).toMatch(/^Page1 word .*word Page2 word/);
+    expect(text).toContain('Page40 ');
+    expect(text).not.toContain('Page41 ');
+    expect(turns).toBeGreaterThan(30);
+  });
+
+  it('reads every page of a PDF without a limit', async () => {
+    const pages = Array.from(
+      { length: 60 },
+      (_, index) => `Page${index + 1} ${'word '.repeat(1000)}`,
+    );
 
     const text = await extractText({
       bytes: pdf(pages),
@@ -75,12 +103,7 @@ describe('Drive text extraction', () => {
       mimeType: 'application/pdf',
     });
 
-    clearInterval(timer);
-
-    expect(text).toMatch(/^Page1 word .*word Page2 word/);
-    expect(text).toContain('Page40 ');
-    expect(text).not.toContain('Page41 ');
-    expect(turns).toBeGreaterThan(10);
+    expect(text).toContain('Page60 ');
   });
 
   it("reads a PowerPoint deck through core's reader, in slide order, with entities decoded", async () => {

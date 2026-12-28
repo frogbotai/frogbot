@@ -14,13 +14,13 @@ const MAX_BYTES = 50 * 1024 * 1024;
 
 const PLAIN = /^(text\/|application\/(json|xml|x-yaml|yaml|csv)\b)/;
 
-async function pdfText(bytes: Uint8Array): Promise<string> {
+async function pdfText(bytes: Uint8Array, limit: number): Promise<string> {
   const { getDocumentProxy } = await import('unpdf');
   const pdf = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 });
   let text = '';
 
   try {
-    for (let number = 1; number <= pdf.numPages && text.length < MAX_TEXT; number += 1) {
+    for (let number = 1; number <= pdf.numPages && text.length < limit; number += 1) {
       const page = await pdf.getPage(number);
       const { items } = await page.getTextContent();
       const words = items.map((item) =>
@@ -50,15 +50,17 @@ export function canExtractText({ filename, mimeType }: { filename: string; mimeT
 
 /**
  * A file's text: Word, Excel and PowerPoint through core's `officeText`, which runs core's Office zip
- * guard first, then PDF and plain text.
+ * guard first, then PDF and plain text. A PDF is read up to the page that reaches `limit` characters.
  */
 export async function extractText({
   bytes,
   filename,
+  limit = Infinity,
   mimeType,
 }: {
   bytes: Uint8Array;
   filename: string;
+  limit?: number;
   mimeType: string;
 }): Promise<string | undefined> {
   const kind = officeKind({ filename, mediaType: mimeType });
@@ -66,7 +68,7 @@ export async function extractText({
   if (kind) return officeText({ bytes, filename, kind });
 
   if (mimeType === 'application/pdf' || filename.toLowerCase().endsWith('.pdf')) {
-    return pdfText(bytes);
+    return pdfText(bytes, limit);
   }
 
   if (PLAIN.test(mimeType)) return new TextDecoder().decode(bytes);
@@ -94,6 +96,7 @@ export async function runText(
   const text = await extractText({
     bytes: file.data,
     filename: file.filename,
+    limit: MAX_TEXT,
     mimeType: file.mimeType,
   }).catch((error: unknown) => {
     req.frogbot.logger.warn(
