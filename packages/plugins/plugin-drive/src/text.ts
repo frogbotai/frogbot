@@ -16,7 +16,14 @@ const PLAIN = /^(text\/|application\/(json|xml|x-yaml|yaml|csv)\b)/;
 
 async function pdfText(bytes: Uint8Array, limit: number): Promise<string> {
   const { getDocumentProxy } = await import('unpdf');
-  const pdf = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 });
+  const pdf = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 }).catch(
+    (error: unknown) => {
+      throw new Error("The PDF can't be opened. It may be damaged or password-protected.", {
+        cause: error,
+      });
+    },
+  );
+
   let text = '';
 
   try {

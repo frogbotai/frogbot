@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { relationId } from './entry.js';
 import { CUSTOM_KEY, type DriveRuntime } from './runtime.js';
-import { canExtractText, extractText } from './text.js';
+import { canExtractText, extractText, MAX_TEXT } from './text.js';
 
 const READ_CHARS = 40_000;
 
@@ -119,27 +119,17 @@ const driveRead: Tool<typeof readInput> = {
     const name = String(doc.name ?? doc.filename ?? '');
     const mimeType = typeof doc.mimeType === 'string' ? doc.mimeType : 'application/octet-stream';
     const stored = typeof doc.text === 'string' && doc.text ? doc.text : undefined;
+    const whole = stored && stored.length < MAX_TEXT ? stored : undefined;
     const text =
-      stored ??
+      whole ??
       (canExtractText({ filename: String(doc.filename ?? name), mimeType })
         ? await readPointer({ req, pointer: parsed, maxBytes: READ_MAX_BYTES }).then((file) =>
-            extractText({
-              bytes: file.data,
-              filename: file.filename,
-              mimeType: file.mimeType,
-            }).catch((error: unknown) => {
-              req.frogbot.logger.warn(
-                { err: error, file: label },
-                "[plugin-drive] Could not read a file's text",
-              );
-
-              return undefined;
-            }),
+            extractText({ bytes: file.data, filename: file.filename, mimeType: file.mimeType }),
           )
-        : undefined);
+        : stored);
 
     if (text === undefined) {
-      return { pointer: label, name, mimeType, error: "This file can't be read as text." };
+      return { pointer: label, name, mimeType, error: "This file type can't be read as text." };
     }
 
     const end = Math.min(text.length, offset + READ_CHARS);

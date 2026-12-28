@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Tool, ToolCtx } from 'frogbot';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -107,23 +107,30 @@ describe('Drive agent tools', () => {
     expect(read.text).toContain('Lily Pad Hosting Agreement');
   });
 
-  it('answers with an error for a damaged PDF, and logs it', async () => {
-    const warn = vi.spyOn(booted.frogbot.logger, 'warn');
+  it('says why a damaged PDF cannot be read', async () => {
     const doc = await file(booted, ana, {
       name: 'damaged.pdf',
       mimetype: 'application/pdf',
       text: '%PDF-1.4 cut off here',
     });
 
-    const read = await call('drive_read', { pointer: `file:${doc.id}` }, ana);
-
-    expect(read.error).toBe("This file can't be read as text.");
-    expect(warn).toHaveBeenCalledWith(
-      expect.objectContaining({ file: `file:${doc.id}` }),
-      "[plugin-drive] Could not read a file's text",
+    await expect(call('drive_read', { pointer: `file:${doc.id}` }, ana)).rejects.toThrow(
+      "The PDF can't be opened. It may be damaged or password-protected.",
     );
+  });
 
-    warn.mockRestore();
+  it('reads past the end of the stored text of a long file', async () => {
+    const doc = await file(booted, ana, {
+      name: 'long.txt',
+      mimetype: 'text/plain',
+      text: `${'word '.repeat(50_000)}the end`,
+    });
+
+    await runJobs(booted);
+
+    const read = await call('drive_read', { pointer: `file:${doc.id}`, offset: 240_000 }, ana);
+
+    expect(read.text).toMatch(/the end$/);
   });
 
   it('saves text as a file the person owns, only into folders they can edit', async () => {
@@ -166,7 +173,7 @@ describe('Drive agent tools', () => {
       'stored words',
     );
     expect((await call('drive_read', { pointer: `file:${video.id}` }, ana)).error).toBe(
-      "This file can't be read as text.",
+      "This file type can't be read as text.",
     );
   });
 });

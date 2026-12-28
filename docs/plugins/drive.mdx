@@ -118,7 +118,7 @@ Each tool runs with the person's access, even on a run that skips access, so an 
 | Tool           | Input                         | Does                                                                                                                                                       |
 | -------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `drive_search` | `query`                       | Finds up to 20 files by the words inside, with the files collection's first search index, then by name. Returns each file's `pointer`.                     |
-| `drive_read`   | `pointer`, `offset`           | Reads a Drive file (`file:12`) or chat attachment (`asset:3`) as text, 40,000 characters at a time, marked as untrusted content. It uses the file's stored text when there is some, and otherwise reads Word, Excel, PowerPoint, PDF and text files up to 50 MB. |
+| `drive_read`   | `pointer`, `offset`           | Reads a Drive file (`file:12`) or chat attachment (`asset:3`) as text, 40,000 characters at a time, marked as untrusted content. It uses the file's stored text when that holds the whole file, and otherwise reads Word, Excel, PowerPoint, PDF and text files up to 50 MB. |
 | `drive_save`   | `name`, `content`, `folder`   | Saves text as a new file the person owns, at the root or in a folder they can edit, and returns its pointer.                                               |
 
 ## Trash
