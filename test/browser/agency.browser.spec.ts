@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { signedOut } from './__helpers/signIn';
+import { forgetViewSetup } from './__helpers/viewSetup';
 import { timezoneId, todayDate } from './fixtures/crm/shared';
 
 const views = [
@@ -109,6 +110,35 @@ for (const view of views) {
     }
 
     expect(errors).toEqual([]);
+  });
+}
+
+for (const view of ['gallery', 'timeline']) {
+  test(`keeps the address of the projects ${view} short while fields are switched`, async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+
+    await prepareView(page);
+    await open(page, `/collections/projects/${view}?where[name][exists]=true`);
+
+    for (let turn = 0; turn < 6; turn++) {
+      await page.locator('#toggle-display').click();
+
+      const rendered = page.waitForResponse(
+        (response) =>
+          response.request().headers().rsc === '1' && response.url().includes('columns'),
+      );
+
+      await page.getByRole('menuitemcheckbox', { name: 'Budget', exact: true }).click();
+      await (await rendered).finished();
+    }
+
+    expect(page.url().length).toBeLessThan(1000);
+    expect(errors).toEqual([]);
+
+    await page.goto('about:blank');
+    await forgetViewSetup(page, 'projects', view);
   });
 }
 
