@@ -29,9 +29,16 @@ async function editable(
   const seen = new Map<string, DriveItemDoc>();
   const edits = new Set<string>();
 
-  for (const kind of new Set(items.map((item) => item.kind))) {
+  const stored = ({ kind, id }: DriveItem) => {
     const collection = collectionOf(runtime, kind);
-    const ids = byKind(items, kind).flatMap((id) => toStoredID({ collection, id, req }) ?? []);
+
+    return (
+      toStoredID({ collection, id, req }) ?? toStoredID({ collection, id: Number(id), req }) ?? []
+    );
+  };
+
+  for (const kind of new Set(items.map((item) => item.kind))) {
+    const ids = items.filter((item) => item.kind === kind).flatMap(stored);
 
     for (const doc of await accessibleItems(runtime, req, kind, ids, 'view')) {
       seen.set(keyOf({ kind, id: doc.id }), doc);
@@ -43,11 +50,12 @@ async function editable(
   }
 
   return (item) => {
-    const doc = seen.get(keyOf(item));
+    const key = `${item.kind}:${String(stored(item))}`;
+    const doc = seen.get(key);
 
     if (!doc) throw driveError('drive.not-found');
 
-    if (!edits.has(keyOf(item))) throw driveError('drive.forbidden');
+    if (!edits.has(key)) throw driveError('drive.forbidden');
 
     return doc;
   };
@@ -165,8 +173,8 @@ export async function deleteItems(
   req.context[PURGE_CONTEXT_KEY] = true;
 
   try {
-    for (const level of byDepth(trees).reverse()) {
-      count += await deleteLevel(runtime, req, level);
+    for (const { item, levels } of trees) {
+      count += await deleteTree(runtime, req, item, levels);
     }
   } finally {
     delete req.context[PURGE_CONTEXT_KEY];
@@ -175,26 +183,21 @@ export async function deleteItems(
   return count;
 }
 
-function byDepth(trees: readonly { item: DriveItem; levels: DriveItem[][] }[]): DriveItem[][] {
-  const merged = [trees.map(({ item }) => item)];
-
-  for (const { levels } of trees) {
-    levels.forEach((level, index) => (merged[index + 1] ??= []).push(...level));
-  }
-
-  return merged;
-}
-
-async function deleteLevel(
+async function deleteTree(
   runtime: DriveRuntime,
   req: FrogBotRequest,
-  level: readonly DriveItem[],
+  item: DriveItem,
+  levels: DriveItem[][],
 ): Promise<number> {
   const contentsFirst = activeKinds(runtime).reverse();
   let count = 0;
 
-  for (const kind of contentsFirst) {
-    for (const ids of chunks(byKind(level, kind))) {
+  for (const level of [...levels.reverse(), [item]]) {
+    for (const kind of contentsFirst) {
+      const ids = byKind(level, kind);
+
+      if (ids.length === 0) continue;
+
       const { docs, errors } = await req.frogbot.delete({
         collection: collectionOf(runtime, kind),
         where: { id: { in: ids } },
@@ -208,9 +211,9 @@ async function deleteLevel(
 
       count += docs.length;
     }
-  }
 
-  await forgetMarks(req, level);
+    await forgetMarks(req, level);
+  }
 
   return count;
 }

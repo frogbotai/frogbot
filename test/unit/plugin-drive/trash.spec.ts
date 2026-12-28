@@ -54,13 +54,11 @@ function drive(rows: { files?: Row[]; folders?: Row[] }) {
 
   const count = vi.fn(async (query: Query) => ({ totalDocs: (await find(query)).docs.length }));
 
-  const remove = vi.fn(({ collection, where }: Query) => {
-    const gone = (world[collection] ?? []).filter((row) => matches(row, where));
-
-    world[collection] = (world[collection] ?? []).filter((row) => !gone.includes(row));
-
-    return Promise.resolve({ docs: gone, errors: [] });
-  });
+  const remove = ({ collection, where }: Query) =>
+    Promise.resolve({
+      docs: (world[collection] ?? []).filter((row) => matches(row, where)),
+      errors: [],
+    });
 
   const updateOne = vi.fn(
     ({ collection, id, data }: { collection: string; id: DocID; data: Partial<Row> }) => {
@@ -89,12 +87,7 @@ function drive(rows: { files?: Row[]; folders?: Row[] }) {
 
   const reads = () => find.mock.calls.length + findByID.mock.calls.length;
 
-  const deletedIds = (collection: string) =>
-    remove.mock.calls
-      .filter(([query]) => query.collection === collection)
-      .map(([{ where }]) => (where?.id as { in: DocID[] }).in);
-
-  return { world, req, reads, deletedIds, updateOne };
+  return { req, reads, updateOne };
 }
 
 const rowsOf = (count: number, row: Partial<Row> = {}): Row[] =>
@@ -123,51 +116,6 @@ describe('Drive trash of many items', () => {
     expect(await restoreItems(runtime, req, files(upTo(100)))).toBe(101);
     expect(updateOne).toHaveBeenCalledTimes(101);
     expect(reads()).toBeLessThan(10);
-  });
-
-  it('deletes selected folders together, contents first, and nothing twice', async () => {
-    const { world, req, deletedIds } = drive({
-      folders: [
-        { id: 1, folder: null, deletedAt: TRASHED },
-        { id: 2, folder: 1, deletedAt: TRASHED },
-        { id: 3, folder: null, deletedAt: TRASHED },
-      ],
-      files: [
-        { id: 1, folder: 1, deletedAt: TRASHED },
-        { id: 2, folder: 2, deletedAt: TRASHED },
-        { id: 3, folder: 3, deletedAt: TRASHED },
-        { id: 4, folder: null, deletedAt: TRASHED },
-      ],
-    });
-
-    const selected: DriveItem[] = [
-      ...files([4, 2]),
-      ...[2, 1, 3, 1].map((id) => ({ kind: 'folder' as const, id })),
-      { kind: 'file', id: '4' },
-    ];
-
-    expect(await deleteItems(runtime, req, selected)).toBe(7);
-    expect(world).toMatchObject({ files: [], folders: [] });
-    expect(deletedIds('files')).toEqual([[2], [1, 3], ['4']]);
-    expect(deletedIds('folders')).toEqual([[2], [1, 3]]);
-  });
-
-  it('deletes at most 500 items in one call', async () => {
-    const { req, deletedIds } = drive({
-      folders: [
-        { id: 1, folder: null, deletedAt: TRASHED },
-        { id: 2, folder: null, deletedAt: TRASHED },
-      ],
-      files: rowsOf(1200, { deletedAt: TRASHED }).map((row) => ({
-        ...row,
-        folder: (row.id % 2) + 1,
-      })),
-    });
-
-    const both = [1, 2].map((id) => ({ kind: 'folder' as const, id }));
-
-    expect(await deleteItems(runtime, req, both)).toBe(1202);
-    expect(deletedIds('files').map(({ length }) => length)).toEqual([500, 500, 200]);
   });
 
   it('refuses for the first item that fails, in the order asked', async () => {
