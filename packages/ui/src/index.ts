@@ -280,6 +280,7 @@ export {
 export { useControlledState } from './hooks/use-controlled-state.js';
 export { useHotkey } from './hooks/use-hotkey.js';
 export { useIsMobile } from './hooks/use-mobile.js';
+export { useNearView } from './hooks/use-near-view.js';
 export { copyText } from './lib/copy-text.js';
 export { downloadBlob } from './lib/download-blob.js';
 export { composeRefs } from './lib/utils.js';

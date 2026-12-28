@@ -10,11 +10,11 @@ import {
   DropdownMenuTrigger,
 } from '@frogbotai/ui';
 import { MoreHorizontalIcon, PlusSignIcon } from '@frogbotai/ui/icons';
-import type { DragEvent } from 'react';
+import { type DragEvent, useState } from 'react';
 
 import type { SlideLayoutId } from '../layouts.js';
 import { extractSlideTitle, isSlideSkipped, type SlideRecord, type SlidesDeck } from '../schema.js';
-import { SlideCanvas } from './SlideCanvas.js';
+import { SlideThumbnail } from './SlideThumbnail.js';
 
 export type SlideGridProps = {
   deck: SlidesDeck;
@@ -42,9 +42,10 @@ export function SlideGrid({
   onDrop,
 }: SlideGridProps) {
   const slideCount = deck.slides.length;
+  const [root, setRoot] = useState<Element | null>(null);
 
   return (
-    <div aria-label="Slide grid" className="fb-slides-grid" role="region">
+    <div aria-label="Slide grid" className="fb-slides-grid" ref={setRoot} role="region">
       {deck.slides.map((slide, idx) => (
         <div
           className={`fb-slides-grid__card ${idx === activeIndex ? 'is-active' : ''} ${isSlideSkipped(slide) ? 'is-skipped' : ''}`}
@@ -62,13 +63,7 @@ export function SlideGrid({
             type="button"
           >
             <span className="fb-slides-grid__thumb" inert>
-              <SlideCanvas
-                css={deck.css}
-                faces={deck.faces}
-                mode="thumbnail"
-                size={deck.size}
-                slide={slide}
-              />
+              <SlideThumbnail deck={deck} root={root} slide={slide} />
               {isSlideSkipped(slide) ? <span className="fb-slides-badge">Skipped</span> : null}
               {deck.cover === slide.id ? (
                 <span className="fb-slides-badge is-cover">Cover</span>
