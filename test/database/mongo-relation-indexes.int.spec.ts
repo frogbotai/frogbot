@@ -6,8 +6,7 @@ import { testDatabaseName } from '../__helpers/shared/testPorts.js';
 
 const url = `mongodb://localhost:27018/${testDatabaseName('frogbot-test-relation')}?directConnection=true&replicaSet=rs0`;
 
-const OURS = 'frogbot_relation_project';
-const UNIQUE = { sparse: true, unique: true };
+const OURS = 'project_1__id_1';
 
 const project = (options: { index?: true; name?: string; unique?: true } = {}) => ({
   name: 'project',
@@ -149,46 +148,30 @@ describe.skipIf(process.env.FROGBOT_DATABASE !== 'mongodb')('MongoDB relationshi
     expect(most).toBeLessThanOrEqual(4);
   });
 
-  it.each<[string, Partial<CollectionConfig>, string, object]>([
-    ['indexed', { fields: [project({ index: true })] }, 'project_1', {}],
-    ['unique', { fields: [project({ unique: true })] }, 'project_1', UNIQUE],
-    [
-      'a one-field unique index',
-      { indexes: [{ fields: ['project'], unique: true }] },
-      'project_1',
-      {},
-    ],
+  it.each<[string, Partial<CollectionConfig>, string]>([
+    ['indexed', { fields: [project({ index: true })] }, 'project_1'],
+    ['unique', { fields: [project({ unique: true })] }, 'project_1'],
+    ['a one-field unique index', { indexes: [{ fields: ['project'], unique: true }] }, 'project_1'],
     [
       'the start of a compound index',
       { indexes: [{ fields: ['project', 'createdAt'] }] },
       'project_1_createdAt_1',
-      {},
     ],
-  ])(
-    'give way when the app declares it as %s, now or later',
-    async (_, collection, name, options) => {
-      const fields = [project()];
+  ])('never stop the app from declaring it as %s, now or later', async (_, collection, name) => {
+    const fields = [project()];
+    const declared = await start({}, { fields, ...collection });
 
-      for (const step of [{}, collection, collection, {}]) {
-        const { records } = await start({}, { fields, ...step });
+    expect(await indexNames(declared)).toContain(name);
+    expect(await indexNames(declared)).not.toContain(OURS);
 
-        const found = (await records.indexes()).filter(({ key }) => 'project' in key);
+    await declared.records.dropIndex(name);
 
-        if (found.some((index) => index.name === name)) {
-          expect(found).toEqual([expect.objectContaining({ name, ...options })]);
-        } else {
-          expect(found.map((index) => index.name)).toEqual([OURS]);
-          expect(step).toEqual({});
-        }
-      }
+    expect(await indexNames(await start({}, { fields }))).toContain(OURS);
 
-      const last = await start({}, { fields });
+    const names = await indexNames(await start({}, { fields, ...collection }));
 
-      await last.records.dropIndex(name);
-
-      expect(await indexNames(await start({}, { fields }))).toContain(OURS);
-    },
-  );
+    expect(names).toEqual(expect.arrayContaining([name, OURS]));
+  });
 
   it('leave an index made by hand and still start', async () => {
     const before = await start({ connectOptions: { autoIndex: false } });
@@ -199,7 +182,7 @@ describe.skipIf(process.env.FROGBOT_DATABASE !== 'mongodb')('MongoDB relationshi
 
     expect(names).toContain('by_hand');
     expect(names).not.toContain(OURS);
-    expect(names).toContain('frogbot_relation_about.value');
+    expect(names).toContain('about.value_1__id_1');
   });
 
   it('never take the room of indexes the app declares later', async () => {
@@ -212,11 +195,10 @@ describe.skipIf(process.env.FROGBOT_DATABASE !== 'mongodb')('MongoDB relationshi
         index: true,
       }));
 
-    for (const count of [0, 8, 16, 24]) {
+    for (const count of [0, 32]) {
       const names = await indexNames(await start({}, { fields: [...links, ...texts(count)] }));
 
-      expect(names).toHaveLength(56);
-      expect(names.filter((name) => name?.startsWith('text'))).toHaveLength(count);
+      expect(names).toHaveLength(32 + count);
     }
   });
 

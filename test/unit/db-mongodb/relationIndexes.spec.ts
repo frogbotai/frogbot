@@ -28,10 +28,8 @@ async function connect({
   const warn = vi.fn();
   const createVersionsIndex = vi.fn().mockResolvedValue('created');
 
-  const dropIndex = vi.fn().mockResolvedValue({});
-
   const model = (name: string, create: ReturnType<typeof vi.fn>, found: ExistingIndex[]) => ({
-    collection: { createIndex: create, dropIndex, indexes: () => Promise.resolve(found), name },
+    collection: { createIndex: create, indexes: () => Promise.resolve(found), name },
     schema: { get: () => schemaAutoIndex },
   });
 
@@ -59,7 +57,6 @@ async function connect({
 
   return {
     createIndex,
-    dropped: dropIndex.mock.calls.flat(),
     keys: keys(createIndex),
     versionKeys: keys(createVersionsIndex),
     warn,
@@ -102,25 +99,17 @@ describe('relationship indexes on MongoDB', () => {
     expect(keys).toEqual([]);
   });
 
-  it('have keys and a name that no declared index has', async () => {
-    expect((await connect()).createIndex.mock.calls).toEqual([
-      [{ project: 1, _id: 1 }, { name: 'frogbot_relation_project' }],
-    ]);
+  it('end in _id, so an index declared for the same field later has other keys', async () => {
+    expect((await connect()).createIndex.mock.calls).toEqual([[{ project: 1, _id: 1 }]]);
   });
 
   it.each<[string, ExistingIndex]>([
     ['single', { key: { project: 1 }, name: 'project_1' }],
     ['unique and sparse', { key: { project: 1 }, name: 'project_1', sparse: true, unique: true }],
     ['compound', { key: { project: 1, status: 1 }, name: 'project_1_status_1' }],
-  ])('give way to another index that starts with the field: %s', async (_, index) => {
+    ['added on an earlier start', { key: { project: 1, _id: 1 }, name: 'project_1__id_1' }],
+  ])('are not added beside an index that serves the field: %s', async (_, index) => {
     expect((await connect({ existing: [index] })).keys).toEqual([]);
-
-    const later = await connect({
-      existing: [index, { key: { project: 1, _id: 1 }, name: 'frogbot_relation_project' }],
-    });
-
-    expect(later.keys).toEqual([]);
-    expect(later.dropped).toEqual(['frogbot_relation_project']);
   });
 
   it.each<[string, ExistingIndex]>([
@@ -129,39 +118,20 @@ describe('relationship indexes on MongoDB', () => {
       'is partial',
       { key: { project: 1, number: 1 }, name: 'project_1_number_1', partialFilterExpression: {} },
     ],
+    ['is hidden', { hidden: true, key: { project: 1 }, name: 'project_1' }],
   ])('are added beside an index that %s', async (_, index) => {
     expect((await connect({ existing: [index] })).keys).toEqual(['project']);
   });
 
-  it('stay as they are on the next start', async () => {
-    const { dropped, keys } = await connect({
-      existing: [{ key: { project: 1, _id: 1 }, name: 'frogbot_relation_project' }],
-    });
-
-    expect([...keys, ...dropped]).toEqual([]);
-  });
-
-  it('leave eight of the 64 indexes free for the app, and give back what it took', async () => {
-    const others = Array.from({ length: 55 }, (_, index) => ({
+  it('leave half of the 64 indexes free for the app', async () => {
+    const existing = Array.from({ length: 31 }, (_, index) => ({
       key: { [`text${index}`]: 1 },
       name: `text${index}_1`,
     }));
 
     const fields = [project, { ...project, name: 'parent' }];
 
-    expect((await connect({ existing: others, fields })).keys).toEqual(['project']);
-
-    const full = await connect({
-      existing: [
-        ...others,
-        { key: { more: 1 }, name: 'more_1' },
-        { key: { project: 1, _id: 1 }, name: 'frogbot_relation_project' },
-      ],
-      fields,
-    });
-
-    expect(full.keys).toEqual([]);
-    expect(full.dropped).toEqual(['frogbot_relation_project']);
+    expect((await connect({ existing, fields })).keys).toEqual(['project']);
   });
 
   it('cover the versions a list of drafts reads, and no other versions', async () => {
