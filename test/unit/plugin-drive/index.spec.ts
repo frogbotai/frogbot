@@ -52,6 +52,12 @@ describe('drivePlugin', () => {
           { name: 'reports', type: 'join', collection: 'users', on: 'manager' },
           { name: 'anything', type: 'join', collection: ['files', 'users'], on: 'manager' },
           { name: 'group', type: 'group', flattenedFields: [upload] },
+          {
+            name: 'translated',
+            type: 'group',
+            localized: true,
+            flattenedFields: [{ ...upload, localized: true }],
+          },
           { name: 'tab', type: 'tab', flattenedFields: [upload] },
           { name: 'rows', type: 'array', localized: true, flattenedFields: [upload] },
           { name: 'blocks', type: 'blocks', blocks: [block, 'shared'] },
@@ -157,6 +163,19 @@ describe('drivePlugin', () => {
       expect(await respond(users, { docs: [version] }, { operation: 'findVersions' })).toEqual({
         docs: [{ id: 1, version: { file: bare } }],
       });
+    });
+
+    it('is left out below a localized group, and leaves dates in rich text alone', async () => {
+      const users = (await collectionsOf()).find(({ slug }) => slug === 'users')!;
+      const seenAt = new Date(0);
+
+      const record = (value: object) => ({
+        id: 7,
+        translated: { en: { file: value }, es: { file: value } },
+        body: { root: { seenAt, link: { relationTo: 'files', value } } },
+      });
+
+      expect(await respond(users, record(file), { locale: 'all' })).toEqual(record(bare));
     });
 
     it('stays for server code, GraphQL, a file read directly and a request that asks', async () => {

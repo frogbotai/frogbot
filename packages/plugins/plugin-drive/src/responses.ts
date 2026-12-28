@@ -2,7 +2,11 @@ import type { Collection, CollectionConfig, FlattenedField, FrogBotRequest } fro
 
 type Data = Record<string, unknown>;
 
-type Scope = { filesSlug: string; req: FrogBotRequest };
+type Scope = {
+  filesSlug: string;
+  inLocale?: boolean;
+  req: FrogBotRequest;
+};
 
 const LIST_OPERATIONS = ['find', 'findVersions', 'update', 'delete'];
 
@@ -21,12 +25,21 @@ const RECORD_OPERATIONS = [
 const isData = (value: unknown): value is Data =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const isPlain = (value: Data) => {
+  const prototype: unknown = Object.getPrototypeOf(value);
+
+  return prototype === Object.prototype || prototype === null;
+};
+
 function related(slug: string, value: unknown, scope: Scope): unknown {
   const collection = scope.req.frogbot.collections[slug] as Collection | undefined;
 
   if (!collection || !isData(value)) return value;
 
-  const record = withoutFileText(collection.config.flattenedFields, value, scope);
+  const record = withoutFileText(collection.config.flattenedFields, value, {
+    ...scope,
+    inLocale: false,
+  });
 
   if (slug !== scope.filesSlug) return record;
 
@@ -46,7 +59,7 @@ function reference(slugs: string | string[], value: unknown, scope: Scope): unkn
 function richText(value: unknown, scope: Scope): unknown {
   if (Array.isArray(value)) return value.map((item) => richText(item, scope));
 
-  if (!isData(value)) return value;
+  if (!isData(value) || !isPlain(value)) return value;
 
   if (typeof value.relationTo === 'string' && isData(value.value)) {
     return reference([value.relationTo], value, scope);
@@ -99,10 +112,16 @@ function withoutFileText(fields: FlattenedField[], record: Data, scope: Scope): 
 
     if (typeof value !== 'object' || value === null) continue;
 
+    const byLocale =
+      scope.req.locale === 'all' && !scope.inLocale && 'localized' in field && field.localized;
+
     copy[field.name] =
-      scope.req.locale === 'all' && 'localized' in field && field.localized && isData(value)
+      byLocale && isData(value)
         ? Object.fromEntries(
-            Object.entries(value).map(([locale, item]) => [locale, fieldValue(field, item, scope)]),
+            Object.entries(value).map(([locale, item]) => [
+              locale,
+              fieldValue(field, item, { ...scope, inLocale: true }),
+            ]),
           )
         : fieldValue(field, value, scope);
   }
