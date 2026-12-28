@@ -123,15 +123,11 @@ for (const view of ['gallery', 'timeline']) {
     await open(page, `/collections/projects/${view}?where[name][exists]=true`);
 
     for (let turn = 0; turn < 6; turn++) {
+      const address = page.url();
+
       await page.locator('#toggle-display').click();
-
-      const rendered = page.waitForResponse(
-        (response) =>
-          response.request().headers().rsc === '1' && response.url().includes('columns'),
-      );
-
       await page.getByRole('menuitemcheckbox', { name: 'Budget', exact: true }).click();
-      await (await rendered).finished();
+      await expect(page).not.toHaveURL(address);
     }
 
     expect(page.url().length).toBeLessThan(1000);
