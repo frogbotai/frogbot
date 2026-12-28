@@ -8,6 +8,7 @@ import {
   type DriveItemDoc,
   type DriveRuntime,
   driveUser,
+  idIn,
 } from './runtime.js';
 import type { DriveItem, DriveItemKind, DriveLevel } from './types.js';
 import { type DriveTarget, hasAccessToAll, visibleAbove, visibleFolders } from './visible.js';
@@ -192,7 +193,7 @@ export async function accessibleItems(
 
   if (filter === false) return [];
 
-  const listed: Where = { id: { in: ids } };
+  const listed = idIn(ids);
   const { docs } = await req.frogbot.find({
     collection: collectionOf(runtime, kind),
     where: filter === true ? listed : { and: [filter, listed] },

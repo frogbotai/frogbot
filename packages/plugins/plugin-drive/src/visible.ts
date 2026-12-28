@@ -10,6 +10,7 @@ import {
   type DriveItemDoc,
   type DriveRuntime,
   driveUser,
+  idIn,
   parentOf,
 } from './runtime.js';
 import type { DriveItemKind } from './types.js';
@@ -249,7 +250,7 @@ async function foldersHolding(
       'id' in target
         ? { id: { equals: target.id } }
         : 'ids' in target
-          ? { id: { in: target.ids } }
+          ? idIn(target.ids)
           : filenameWhere({ filename: target.filename, upload: upload || undefined }),
     select,
     pagination: false,

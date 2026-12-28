@@ -9,7 +9,7 @@ import {
 } from '../../../packages/plugins/plugin-drive/src/trash.js';
 import type { DriveItem } from '../../../packages/plugins/plugin-drive/src/types.js';
 
-type Row = { id: number; folder: number | null; deletedAt: string | null };
+type Row = { id: DocID; folder: number | null; deletedAt: string | null };
 
 type Query = { collection: string; where?: Where };
 
@@ -23,7 +23,7 @@ const runtime = {
   userHasAccessToAll: () => true,
 } as unknown as DriveRuntime;
 
-const files = (ids: number[]): DriveItem[] => ids.map((id) => ({ kind: 'file', id }));
+const files = (ids: DocID[]): DriveItem[] => ids.map((id) => ({ kind: 'file', id }));
 
 const upTo = (count: number) => Array.from({ length: count }, (_, index) => index + 1);
 
@@ -42,7 +42,7 @@ function matches(row: Row, where: Where = {}): boolean {
   });
 }
 
-function drive(rows: { files?: Row[]; folders?: Row[] }) {
+function drive(rows: { files?: Row[]; folders?: Row[] }, defaultIDType = 'number') {
   const world: Record<string, Row[]> = { files: [], folders: [], ...rows };
   const find = vi.fn(({ collection, where }: Query) =>
     Promise.resolve({ docs: (world[collection] ?? []).filter((row) => matches(row, where)) }),
@@ -80,14 +80,14 @@ function drive(rows: { files?: Row[]; folders?: Row[] }) {
       findByID,
       count,
       delete: remove,
-      db: { updateOne, defaultIDType: 'number' },
+      db: { updateOne, defaultIDType },
       collections: { files: allowed, folders: allowed },
     },
   } as unknown as FrogBotRequest;
 
   const reads = () => find.mock.calls.length + findByID.mock.calls.length;
 
-  return { req, reads, updateOne };
+  return { req, reads, find, updateOne };
 }
 
 const rowsOf = (count: number, row: Partial<Row> = {}): Row[] =>
@@ -116,6 +116,19 @@ describe('Drive trash of many items', () => {
     expect(await restoreItems(runtime, req, files(upTo(100)))).toBe(101);
     expect(updateOne).toHaveBeenCalledTimes(101);
     expect(reads()).toBeLessThan(10);
+  });
+
+  it('looks up an id D1 refuses in a list on its own', async () => {
+    const ids = ['one', 'two', 'a.b', 'it is'];
+    const { req, find } = drive({ files: ids.map((id) => ({ ...rowsOf(1)[0], id })) }, 'text');
+
+    expect(await trashItems(runtime, req, [...files(ids), ...files(['a.b'])])).toBe(4);
+
+    const looked = find.mock.calls.map(([{ where }]) => where);
+
+    expect(looked).toContainEqual({ id: { in: ['one', 'two'] } });
+    expect(looked).toContainEqual({ id: { equals: 'a.b' } });
+    expect(looked).toContainEqual({ id: { equals: 'it is' } });
   });
 
   it('refuses for the first item that fails, in the order asked', async () => {
