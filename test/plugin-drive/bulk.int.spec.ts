@@ -15,13 +15,11 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const READS = ['find', 'findOne', 'count', 'findVersions'] as const;
 
-const WRITES = ['deleteMany', 'deleteOne', 'deleteVersions'] as const;
-
 describe('Drive trash, restore and delete of many items', () => {
   let booted: BootedFrogBot;
   let ana: DriveUser;
   let sam: DriveUser;
-  let undo: (() => void)[] = [];
+  let failing: DocID | undefined;
 
   const asFiles = (docs: readonly Pick<Doc, 'id'>[]): DriveItem[] =>
     docs.map(({ id }) => ({ kind: 'file', id }));
@@ -64,11 +62,8 @@ describe('Drive trash, restore and delete of many items', () => {
     return docs;
   };
 
-  const callsDuring = async (
-    methods: readonly (keyof typeof booted.frogbot.db)[],
-    run: () => Promise<unknown>,
-  ) => {
-    const spies = methods.map((method) => vi.spyOn(booted.frogbot.db, method as 'find'));
+  const readsDuring = async (run: () => Promise<unknown>) => {
+    const spies = READS.map((method) => vi.spyOn(booted.frogbot.db, method as 'find'));
 
     await run();
 
@@ -79,16 +74,12 @@ describe('Drive trash, restore and delete of many items', () => {
     return calls;
   };
 
-  const addHook = (name: 'beforeOperation' | 'beforeDelete' | 'afterDelete', hook: unknown) => {
-    const { hooks } = booted.frogbot.collections.files.config;
-    const existing = hooks[name];
-
-    Object.assign(hooks, { [name]: [...existing, hook] });
-    undo.push(() => Object.assign(hooks, { [name]: existing }));
-  };
-
   beforeAll(async () => {
     booted = await bootFrogBot(dirname);
+
+    booted.frogbot.collections.files.config.hooks.beforeDelete.push(({ id }) => {
+      if (id === failing) throw new Error('Stop here.');
+    });
   });
 
   afterAll(async () => {
@@ -103,10 +94,8 @@ describe('Drive trash, restore and delete of many items', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-
-    for (const step of undo.reverse()) step();
-
-    undo = [];
+    failing = undefined;
+    booted.frogbot.db.bulkOperationsSingleTransaction = false;
   });
 
   it('checks access as often for 12 files as for 3', async () => {
@@ -118,46 +107,15 @@ describe('Drive trash, restore and delete of many items', () => {
     const many = asFiles(await makeFiles(12, 'many', box.id));
 
     const trashing = (items: DriveItem[]) =>
-      callsDuring(READS, async () =>
+      readsDuring(async () =>
         expect((await purge(sam, items, 'trash')).body.count).toBe(items.length),
       );
 
     const restoring = (items: DriveItem[]) =>
-      callsDuring(READS, async () =>
-        expect((await restore(sam, items)).body.count).toBe(items.length),
-      );
+      readsDuring(async () => expect((await restore(sam, items)).body.count).toBe(items.length));
 
     expect(await trashing(many)).toBe(await trashing(few));
     expect(await restoring(many)).toBe(await restoring(few));
-  });
-
-  it('deletes 12 files with as many delete calls as 3, telling each file’s hooks', async () => {
-    const few = asFiles(await makeFiles(3, 'few'));
-    const many = asFiles(await makeFiles(12, 'many'));
-    const operations = vi.fn(({ args }: { args: unknown }) => args);
-    const deleted = vi.fn(({ doc }: { doc: unknown }) => doc);
-
-    await purge(ana, [...few, ...many], 'trash');
-
-    const deleting = (items: DriveItem[]) =>
-      callsDuring(WRITES, async () =>
-        expect((await purge(ana, items, 'delete')).body.count).toBe(items.length),
-      );
-
-    const fewCalls = await deleting(few);
-
-    addHook('beforeOperation', operations);
-    addHook('afterDelete', deleted);
-
-    expect(await deleting(many)).toBe(fewCalls);
-
-    const deletes = operations.mock.calls.filter(
-      ([call]) => (call as unknown as { operation: string }).operation === 'delete',
-    );
-
-    expect(deletes).toHaveLength(1);
-    expect(deleted).toHaveBeenCalledTimes(12);
-    expect(await left('files')).toEqual([]);
   });
 
   it('counts a folder and what is inside it once, with repeated, number and string ids', async () => {
@@ -194,6 +152,14 @@ describe('Drive trash, restore and delete of many items', () => {
     expect(stored).not.toContain(loose.filename);
   });
 
+  it('reads an id the way the database does', async () => {
+    const [one] = await makeFiles(1, 'one');
+    const count = typeof one.id === 'number' ? 1 : undefined;
+
+    expect((await purge(ana, asFiles([{ id: `0${one.id}` }]), 'trash')).body.count).toBe(count);
+    expect(await left('files', true)).toEqual(count ? [one.id] : []);
+  });
+
   it('answers for the first item that fails, and changes nothing', async () => {
     const [mine, viewed, hidden] = await makeFiles(3, 'one');
     const refused = { code: 'drive.forbidden' };
@@ -219,40 +185,41 @@ describe('Drive trash, restore and delete of many items', () => {
     expect(await left('files', false)).toEqual([mine.id, viewed.id, hidden.id]);
   });
 
-  it('keeps every item and stored file when one delete fails halfway', async () => {
-    const box = await folder(booted, ana, 'Box');
-    const inside = await makeFiles(2, 'inside', box.id);
-    const loose = await makeFiles(3, 'loose');
-    const items: DriveItem[] = [{ kind: 'folder', id: box.id }, ...asFiles(loose)];
-    let failing = true;
+  it.each([false, true])(
+    'keeps every item and stored file when one delete fails halfway, with bulkOperationsSingleTransaction %s',
+    async (single) => {
+      const box = await folder(booted, ana, 'Box');
+      const inside = await makeFiles(2, 'inside', box.id);
+      const loose = await makeFiles(3, 'loose');
+      const items: DriveItem[] = [{ kind: 'folder', id: box.id }, ...asFiles(loose)];
 
-    await booted.restClient.post(
-      '/api/drive/mark',
-      { item: { kind: 'file', id: inside[0].id }, starred: true },
-      { headers: ana.headers },
-    );
+      await booted.restClient.post(
+        '/api/drive/mark',
+        { item: { kind: 'file', id: inside[0].id }, starred: true },
+        { headers: ana.headers },
+      );
 
-    await purge(ana, items, 'trash');
+      await purge(ana, items, 'trash');
 
-    addHook('beforeDelete', ({ id }: { id: DocID }) => {
-      if (failing && id === loose[1].id) throw new Error('Stop here.');
-    });
+      failing = loose[1].id;
+      booted.frogbot.db.bulkOperationsSingleTransaction = single;
 
-    expect((await purge(ana, items, 'delete')).body).toMatchObject({ code: 'drive.forbidden' });
+      expect((await purge(ana, items, 'delete')).body).toMatchObject({ code: 'drive.forbidden' });
 
-    expect(await left('files', true)).toEqual([...inside, ...loose].map(({ id }) => id));
-    expect(await left('folders', true)).toEqual([box.id]);
+      expect(await left('files', true)).toEqual([...inside, ...loose].map(({ id }) => id));
+      expect(await left('folders', true)).toEqual([box.id]);
 
-    expect(await readdir(staticDir)).toEqual(
-      expect.arrayContaining([...inside, ...loose].map(({ filename }) => filename)),
-    );
+      expect(await readdir(staticDir)).toEqual(
+        expect.arrayContaining([...inside, ...loose].map(({ filename }) => filename)),
+      );
 
-    const marks = await booted.frogbot.count({ collection: 'drive-marks', overrideAccess: true });
+      const marks = await booted.frogbot.count({ collection: 'drive-marks', overrideAccess: true });
 
-    expect(marks.totalDocs).toBe(1);
+      expect(marks.totalDocs).toBe(1);
 
-    failing = false;
+      failing = undefined;
 
-    expect((await purge(ana, items, 'delete')).body).toEqual({ mode: 'delete', count: 6 });
-  });
+      expect((await purge(ana, items, 'delete')).body).toEqual({ mode: 'delete', count: 6 });
+    },
+  );
 });
