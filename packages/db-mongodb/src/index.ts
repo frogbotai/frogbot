@@ -15,6 +15,7 @@ import { installPartialCompoundIndexes } from './compoundIndexes.js';
 import { installJobIndexes } from './jobIndexes.js';
 import { pruneJobLogs } from './jobLogs.js';
 import { installOrderIndexes } from './orderIndexes.js';
+import { installRelationIndexes } from './relationIndexes.js';
 import { mongooseSearchAdapter } from './search/index.js';
 import { createUpdateJobs } from './updateJobs.js';
 
@@ -86,6 +87,7 @@ export const mongooseAdapter = (
       installJobIndexes(database);
       installPartialCompoundIndexes(database);
       installOrderIndexes(database);
+      installRelationIndexes(database);
 
       database.updateJobs = createUpdateJobs(database);
 

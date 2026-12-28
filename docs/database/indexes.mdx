@@ -30,7 +30,9 @@ export const MyCollection: CollectionConfig = {
 
 <Banner type="info">
   **Note:** The `id`, `createdAt`, and `updatedAt` fields are indexed by
-  default.
+  default, and so are `relationship` and `upload` fields that point at one
+  collection and hold one record. On MongoDB, that leaves out localized fields
+  and fields inside arrays and blocks: set `index: true` on those you filter by.
 </Banner>
 
 <Banner type="success">
