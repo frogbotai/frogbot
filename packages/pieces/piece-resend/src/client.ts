@@ -33,6 +33,7 @@ export const createResendClient = ({ apiKey }: { apiKey: string }) => ({
         ...headers,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(30_000),
     });
 
     const result: unknown = await response.json().catch(() => null);
