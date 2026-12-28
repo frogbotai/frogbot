@@ -185,21 +185,34 @@ describe.skipIf(process.env.FROGBOT_DATABASE !== 'mongodb')('MongoDB relationshi
     expect(names).toContain('about.value_1__id_1');
   });
 
-  it('never take the room of indexes the app declares later', async () => {
-    const links = Array.from({ length: 70 }, (_, index) => project({ name: `link${index}` }));
+  it('fill a collection up to what MongoDB allows, log the rest and still start', async () => {
+    const texts = Array.from({ length: 60 }, (_, index) => ({
+      name: `text${index}`,
+      type: 'text' as const,
+      index: true,
+    }));
 
-    const texts = (length: number) =>
-      Array.from({ length }, (_, index) => ({
-        name: `text${index}`,
-        type: 'text' as const,
-        index: true,
-      }));
+    const app = await start(
+      {},
+      { fields: [...texts, project(), project({ name: 'parent' })], versions: false },
+    );
 
-    for (const count of [0, 32]) {
-      const names = await indexNames(await start({}, { fields: [...links, ...texts(count)] }));
+    const names = await indexNames(app);
 
-      expect(names).toHaveLength(32 + count);
-    }
+    expect(names).toHaveLength(64);
+    expect(names.filter((name) => name?.endsWith('__id_1'))).toHaveLength(1);
+
+    const refused = names.includes(OURS) ? 'parent' : 'project';
+    const warn = vi.spyOn(app.payload.logger, 'warn').mockImplementation(() => {});
+
+    await app.payload.db.connect!();
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: expect.stringContaining(`Could not index "${refused}" in "tasks"`),
+      }),
+    );
   });
 
   it('add nothing when autoIndex is off', async () => {

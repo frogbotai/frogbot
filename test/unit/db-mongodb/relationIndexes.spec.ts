@@ -21,15 +21,23 @@ async function connect({
   autoIndex?: boolean;
   createIndex?: ReturnType<typeof vi.fn>;
   drafts?: boolean;
-  existing?: ExistingIndex[];
+  existing?: ExistingIndex[] | Error;
   fields?: object[];
   schemaAutoIndex?: boolean;
 } = {}) {
   const warn = vi.fn();
   const createVersionsIndex = vi.fn().mockResolvedValue('created');
 
-  const model = (name: string, create: ReturnType<typeof vi.fn>, found: ExistingIndex[]) => ({
-    collection: { createIndex: create, indexes: () => Promise.resolve(found), name },
+  const model = (
+    name: string,
+    create: ReturnType<typeof vi.fn>,
+    found: ExistingIndex[] | Error,
+  ) => ({
+    collection: {
+      createIndex: create,
+      indexes: () => (found instanceof Error ? Promise.reject(found) : Promise.resolve(found)),
+      name,
+    },
     schema: { get: () => schemaAutoIndex },
   });
 
@@ -89,6 +97,7 @@ describe('relationship indexes on MongoDB', () => {
     const { keys } = await connect({
       fields: [
         { ...project, hasMany: true },
+        { ...project, hasMany: true, index: true, relationTo: ['projects', 'teams'] },
         { ...project, localized: true },
         { ...project, virtual: 'parent.project' },
         { name: 'rows', type: 'array', flattenedFields: [project] },
@@ -123,17 +132,6 @@ describe('relationship indexes on MongoDB', () => {
     expect((await connect({ existing: [index] })).keys).toEqual(['project']);
   });
 
-  it('leave half of the 64 indexes free for the app', async () => {
-    const existing = Array.from({ length: 31 }, (_, index) => ({
-      key: { [`text${index}`]: 1 },
-      name: `text${index}_1`,
-    }));
-
-    const fields = [project, { ...project, name: 'parent' }];
-
-    expect((await connect({ existing, fields })).keys).toEqual(['project']);
-  });
-
   it('cover the versions a list of drafts reads, and no other versions', async () => {
     expect((await connect({ drafts: true })).versionKeys).toEqual(['version.project']);
     expect((await connect()).versionKeys).toEqual([]);
@@ -149,12 +147,22 @@ describe('relationship indexes on MongoDB', () => {
     ]);
   });
 
-  it('log a failure instead of stopping startup', async () => {
-    const { warn } = await connect({
-      createIndex: vi.fn().mockRejectedValue(new Error('too many indexes')),
+  it('log the ones MongoDB refuses, once, and still add the others', async () => {
+    const createIndex = vi.fn((spec: object) =>
+      'project' in spec ? Promise.reject(new Error('refused')) : Promise.resolve('created'),
+    );
+
+    const { keys, warn } = await connect({
+      createIndex,
+      fields: [project, { ...project, name: 'parent' }],
     });
 
+    expect(keys).toEqual(['project', 'parent']);
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0].msg).toContain('"tasks"');
+    expect(warn.mock.calls[0][0].msg).toContain('Could not index "project" in "tasks"');
+  });
+
+  it('still start and add them when the existing ones cannot be read', async () => {
+    expect((await connect({ existing: new Error('ns does not exist') })).keys).toEqual(['project']);
   });
 });

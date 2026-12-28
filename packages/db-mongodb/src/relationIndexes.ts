@@ -2,16 +2,15 @@ import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import type { FlattenedField } from 'payload';
 import { hasDraftsEnabled } from 'payload';
 
-const MAX_INDEXES = 32;
-
 /**
  * Indexes single relationships and uploads, as the SQL adapters do, so a list filtered by one doesn't
  * read the whole collection. A field with `index: true` that points at several collections gets one on
- * its `value`, which its own index on the whole `{ relationTo, value }` can't serve. Fields in arrays
- * and blocks are left out: they would add an index entry per row to every save.
+ * its `value`, which its own index on the whole `{ relationTo, value }` can't serve. Fields that hold
+ * many records or sit in arrays and blocks are left out: they would add an index entry per value to
+ * every save.
  *
  * They end in `_id`, so an index the app declares for the same field later has other keys and another
- * name. They only add speed, so a failure is logged and never stops startup.
+ * name. They only add speed, so those MongoDB refuses are logged and never stop startup.
  */
 export function installRelationIndexes(database: MongooseAdapter) {
   const connect = database.connect!;
@@ -39,12 +38,14 @@ export function installRelationIndexes(database: MongooseAdapter) {
 
         if (!Model || (!autoIndex && !database.ensureIndexes)) return;
 
-        await addIndexes(Model.collection, paths).catch((err: unknown) =>
-          logger.warn({
-            err,
-            msg: `Could not index every relationship in "${Model.collection.name}". Lists filtered by one may be slower.`,
-          }),
-        );
+        const failed = await addIndexes(Model.collection, paths);
+
+        if (!failed.length) return;
+
+        logger.warn({
+          err: failed[0].err,
+          msg: `Could not index ${failed.map(({ path }) => `"${path}"`).join(', ')} in "${Model.collection.name}". Lists filtered by them may be slower.`,
+        });
       }),
     );
   };
@@ -53,15 +54,22 @@ export function installRelationIndexes(database: MongooseAdapter) {
 async function addIndexes(
   collection: MongooseAdapter['collections'][string]['collection'],
   paths: string[],
-): Promise<void> {
-  if (!paths.length) return;
+): Promise<{ err: unknown; path: string }[]> {
+  if (!paths.length) return [];
 
-  const existing = await collection.indexes();
-  const missing = paths
-    .filter((path) => !existing.some((index) => serves(index, path)))
-    .slice(0, Math.max(0, MAX_INDEXES - existing.length));
+  const existing = await collection.indexes().catch(() => []);
+  const missing = paths.filter((path) => !existing.some((index) => serves(index, path)));
 
-  await Promise.all(missing.map((path) => collection.createIndex({ [path]: 1, _id: 1 })));
+  const results = await Promise.all(
+    missing.map((path) =>
+      collection.createIndex({ [path]: 1, _id: 1 }).then(
+        () => [],
+        (err: unknown) => [{ err, path }],
+      ),
+    ),
+  );
+
+  return results.flat();
 }
 
 function serves(
@@ -87,9 +95,9 @@ function relationPaths(fields: FlattenedField[], parent = ''): string[] {
       return relationPaths(field.flattenedFields, `${path}.`);
     }
 
-    if (field.type !== 'relationship' && field.type !== 'upload') return [];
+    if ((field.type !== 'relationship' && field.type !== 'upload') || field.hasMany) return [];
     if (Array.isArray(field.relationTo)) return field.index ? [`${path}.value`] : [];
 
-    return field.hasMany ? [] : [path];
+    return [path];
   });
 }
