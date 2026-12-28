@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { installRelationIndexes } from '../../../packages/db-mongodb/src/relationIndexes.js';
 
-type DeclaredIndex = [Record<string, number>, Record<string, unknown>];
+type ExistingIndex = { key: Record<string, number>; name: string; [option: string]: unknown };
 
 const project = { name: 'project', type: 'relationship', relationTo: 'projects' };
 
@@ -12,25 +12,27 @@ async function connect({
   adapter = {},
   autoIndex = true,
   createIndex = vi.fn().mockResolvedValue('created'),
-  declared = [],
   drafts = false,
+  existing = [],
   fields = [project],
   schemaAutoIndex,
 }: {
   adapter?: Partial<MongooseAdapter>;
   autoIndex?: boolean;
   createIndex?: ReturnType<typeof vi.fn>;
-  declared?: DeclaredIndex[];
   drafts?: boolean;
+  existing?: ExistingIndex[];
   fields?: object[];
   schemaAutoIndex?: boolean;
 } = {}) {
   const warn = vi.fn();
   const createVersionsIndex = vi.fn().mockResolvedValue('created');
 
-  const model = (name: string, create: ReturnType<typeof vi.fn>, indexes: DeclaredIndex[]) => ({
-    collection: { createIndex: create, name },
-    schema: { get: () => schemaAutoIndex, indexes: () => indexes },
+  const dropIndex = vi.fn().mockResolvedValue({});
+
+  const model = (name: string, create: ReturnType<typeof vi.fn>, found: ExistingIndex[]) => ({
+    collection: { createIndex: create, dropIndex, indexes: () => Promise.resolve(found), name },
+    schema: { get: () => schemaAutoIndex },
   });
 
   const database = {
@@ -44,7 +46,7 @@ async function connect({
       },
       logger: { warn },
     },
-    collections: { tasks: model('tasks', createIndex, declared) },
+    collections: { tasks: model('tasks', createIndex, existing) },
     versions: { tasks: model('_tasks_versions', createVersionsIndex, []) },
     ...adapter,
   } as unknown as MongooseAdapter;
@@ -53,9 +55,15 @@ async function connect({
   await database.connect!();
 
   const keys = (create: ReturnType<typeof vi.fn>) =>
-    create.mock.calls.flatMap(([spec]) => Object.keys(spec));
+    create.mock.calls.map(([spec]) => Object.keys(spec)[0]);
 
-  return { keys: keys(createIndex), versionKeys: keys(createVersionsIndex), warn };
+  return {
+    createIndex,
+    dropped: dropIndex.mock.calls.flat(),
+    keys: keys(createIndex),
+    versionKeys: keys(createVersionsIndex),
+    warn,
+  };
 }
 
 describe('relationship indexes on MongoDB', () => {
@@ -94,21 +102,66 @@ describe('relationship indexes on MongoDB', () => {
     expect(keys).toEqual([]);
   });
 
-  it.each<[string, DeclaredIndex]>([
-    ['single', [{ project: 1 }, {}]],
-    ['descending', [{ project: -1 }, {}]],
-    ['unique and sparse', [{ project: 1 }, { sparse: true, unique: true }]],
-    ['partial on the same field', [{ project: 1 }, { partialFilterExpression: {} }]],
-    ['compound that starts with it', [{ project: 1, status: 1 }, {}]],
-  ])('leave a field alone when the app declares an index: %s', async (_, index) => {
-    expect((await connect({ declared: [index] })).keys).toEqual([]);
+  it('have keys and a name that no declared index has', async () => {
+    expect((await connect()).createIndex.mock.calls).toEqual([
+      [{ project: 1, _id: 1 }, { name: 'frogbot_relation_project' }],
+    ]);
   });
 
-  it.each<[string, DeclaredIndex]>([
-    ['compound where it comes later', [{ status: 1, project: 1 }, {}]],
-    ['partial compound', [{ project: 1, number: 1 }, { partialFilterExpression: {} }]],
-  ])('are added when the declared index cannot serve the filter: %s', async (_, index) => {
-    expect((await connect({ declared: [index] })).keys).toEqual(['project']);
+  it.each<[string, ExistingIndex]>([
+    ['single', { key: { project: 1 }, name: 'project_1' }],
+    ['unique and sparse', { key: { project: 1 }, name: 'project_1', sparse: true, unique: true }],
+    ['compound', { key: { project: 1, status: 1 }, name: 'project_1_status_1' }],
+  ])('give way to another index that starts with the field: %s', async (_, index) => {
+    expect((await connect({ existing: [index] })).keys).toEqual([]);
+
+    const later = await connect({
+      existing: [index, { key: { project: 1, _id: 1 }, name: 'frogbot_relation_project' }],
+    });
+
+    expect(later.keys).toEqual([]);
+    expect(later.dropped).toEqual(['frogbot_relation_project']);
+  });
+
+  it.each<[string, ExistingIndex]>([
+    ['starts with another field', { key: { status: 1, project: 1 }, name: 'status_1_project_1' }],
+    [
+      'is partial',
+      { key: { project: 1, number: 1 }, name: 'project_1_number_1', partialFilterExpression: {} },
+    ],
+  ])('are added beside an index that %s', async (_, index) => {
+    expect((await connect({ existing: [index] })).keys).toEqual(['project']);
+  });
+
+  it('stay as they are on the next start', async () => {
+    const { dropped, keys } = await connect({
+      existing: [{ key: { project: 1, _id: 1 }, name: 'frogbot_relation_project' }],
+    });
+
+    expect([...keys, ...dropped]).toEqual([]);
+  });
+
+  it('leave eight of the 64 indexes free for the app, and give back what it took', async () => {
+    const others = Array.from({ length: 55 }, (_, index) => ({
+      key: { [`text${index}`]: 1 },
+      name: `text${index}_1`,
+    }));
+
+    const fields = [project, { ...project, name: 'parent' }];
+
+    expect((await connect({ existing: others, fields })).keys).toEqual(['project']);
+
+    const full = await connect({
+      existing: [
+        ...others,
+        { key: { more: 1 }, name: 'more_1' },
+        { key: { project: 1, _id: 1 }, name: 'frogbot_relation_project' },
+      ],
+      fields,
+    });
+
+    expect(full.keys).toEqual([]);
+    expect(full.dropped).toEqual(['frogbot_relation_project']);
   });
 
   it('cover the versions a list of drafts reads, and no other versions', async () => {
@@ -132,6 +185,6 @@ describe('relationship indexes on MongoDB', () => {
     });
 
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0].msg).toContain('"project" in "tasks"');
+    expect(warn.mock.calls[0][0].msg).toContain('"tasks"');
   });
 });
