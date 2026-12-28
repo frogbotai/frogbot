@@ -178,13 +178,13 @@ function watchTabs(api: string, stream: Stream): BroadcastChannel {
 function announce(stream: Stream): void {
   if (document.visibilityState === 'hidden') return;
 
-  stream.others.clear();
   stream.shown?.postMessage(tabId);
 }
 
 function onVisibility(api: string, stream: Stream): () => void {
   return () => {
     clearTimeout(stream.hiddenTimer);
+    stream.others.clear();
     announce(stream);
 
     if (document.visibilityState === 'hidden') {

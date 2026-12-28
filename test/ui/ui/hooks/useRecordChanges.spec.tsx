@@ -250,6 +250,20 @@ describe('useRecordChanges', () => {
     expect(FakeBroadcastChannel.open.size).toBe(0);
   });
 
+  it('counts only the tabs shown since it was hidden', () => {
+    const { unmount } = renderHook(() =>
+      useRecordChanges({ collections: ['tasks'], onChange: () => undefined }),
+    );
+
+    [1, 2, 3, 4].forEach(showOtherTab);
+    act(() => setVisibility('hidden'));
+    showOtherTab(5);
+
+    expect(openSources()).toHaveLength(1);
+
+    unmount();
+  });
+
   it('keeps its stream while someone flips between it and other tabs', () => {
     const { unmount } = renderHook(() =>
       useRecordChanges({ collections: ['tasks'], onChange: () => undefined }),
