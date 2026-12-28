@@ -182,6 +182,23 @@ describe('Drive trash, restore and delete of many items', () => {
       expect((await purge(sam, asFiles(docs), 'delete')).body).toMatchObject(remove);
     }
 
+    const box = await folder(booted, ana, 'Box');
+
+    await share(booted, ana, { kind: 'folder', id: box.id }, { viewers: [sam.id] });
+
+    const boxed: DriveItem = { kind: 'folder', id: box.id };
+    const artifact: DriveItem = { kind: 'artifact', id: 1 };
+
+    for (const [items, first] of [
+      [[boxed, ...asFiles([hidden])], refused],
+      [[...asFiles([hidden]), boxed], missing],
+      [[...asFiles([hidden]), artifact], missing],
+      [[artifact, ...asFiles([hidden])], live],
+    ] as const) {
+      expect((await purge(sam, [...items], 'trash')).body).toMatchObject(first);
+      expect((await restore(sam, [...items])).body).toMatchObject(first);
+    }
+
     expect(await left('files', false)).toEqual([mine.id, viewed.id, hidden.id]);
   });
 

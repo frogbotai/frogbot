@@ -13,6 +13,7 @@ import {
   collectionOf,
   type DriveItemDoc,
   type DriveRuntime,
+  idLists,
   parentOf,
   subtree,
   writeEach,
@@ -37,15 +38,15 @@ async function editable(
     );
   };
 
-  for (const kind of new Set(items.map((item) => item.kind))) {
-    const ids = items.filter((item) => item.kind === kind).flatMap(stored);
+  for (const kind of activeKinds(runtime)) {
+    for (const ids of idLists(items.filter((item) => item.kind === kind).flatMap(stored))) {
+      for (const doc of await accessibleItems(runtime, req, kind, ids, 'view')) {
+        seen.set(keyOf({ kind, id: doc.id }), doc);
+      }
 
-    for (const doc of await accessibleItems(runtime, req, kind, ids, 'view')) {
-      seen.set(keyOf({ kind, id: doc.id }), doc);
-    }
-
-    for (const { id } of await accessibleItems(runtime, req, kind, ids, 'edit')) {
-      edits.add(keyOf({ kind, id }));
+      for (const { id } of await accessibleItems(runtime, req, kind, ids, 'edit')) {
+        edits.add(keyOf({ kind, id }));
+      }
     }
   }
 
