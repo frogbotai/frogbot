@@ -1,6 +1,6 @@
-import type { DocID, Endpoint, FrogBotRequest, Where } from 'frogbot';
+import { type DocID, type Endpoint, type FrogBotRequest, toStoredID, type Where } from 'frogbot';
 
-import { canAccess } from './access.js';
+import { accessibleItems } from './access.js';
 import { PURGE_CONTEXT_KEY } from './collections.js';
 import { asItems, driveEndpoint, isDocID } from './endpoints/shared.js';
 import { driveError } from './errors.js';
@@ -13,7 +13,6 @@ import {
   collectionOf,
   type DriveItemDoc,
   type DriveRuntime,
-  loadItem,
   parentOf,
   subtree,
   writeEach,
@@ -25,19 +24,33 @@ const TRASH_DAYS = 30;
 async function editable(
   runtime: DriveRuntime,
   req: FrogBotRequest,
-  item: DriveItem,
-): Promise<DriveItemDoc> {
-  const doc = await loadItem(runtime, req, item);
+  items: readonly DriveItem[],
+): Promise<(item: DriveItem) => DriveItemDoc> {
+  const seen = new Map<string, DriveItemDoc>();
+  const edits = new Set<string>();
 
-  if (!doc || !(await canAccess(runtime, req, item, 'view', { trash: true }))) {
-    throw driveError('drive.not-found');
+  for (const kind of new Set(items.map((item) => item.kind))) {
+    const collection = collectionOf(runtime, kind);
+    const ids = byKind(items, kind).flatMap((id) => toStoredID({ collection, id, req }) ?? []);
+
+    for (const doc of await accessibleItems(runtime, req, kind, ids, 'view')) {
+      seen.set(keyOf({ kind, id: doc.id }), doc);
+    }
+
+    for (const { id } of await accessibleItems(runtime, req, kind, ids, 'edit')) {
+      edits.add(keyOf({ kind, id }));
+    }
   }
 
-  if (!(await canAccess(runtime, req, item, 'edit', { trash: true }))) {
-    throw driveError('drive.forbidden');
-  }
+  return (item) => {
+    const doc = seen.get(keyOf(item));
 
-  return doc;
+    if (!doc) throw driveError('drive.not-found');
+
+    if (!edits.has(keyOf(item))) throw driveError('drive.forbidden');
+
+    return doc;
+  };
 }
 
 function keyOf(item: DriveItem): string {
@@ -104,12 +117,8 @@ export async function trashItems(
   req: FrogBotRequest,
   items: readonly DriveItem[],
 ): Promise<number> {
-  const live: DriveItem[] = [];
-
-  for (const item of items) {
-    if (!(await editable(runtime, req, item)).deletedAt) live.push(item);
-  }
-
+  const docOf = await editable(runtime, req, items);
+  const live = items.filter((item) => !docOf(item).deletedAt);
   const inside: DriveItem[] = [];
 
   for (const folder of byKind(live, 'folder')) {
@@ -130,10 +139,10 @@ export async function deleteItems(
   req: FrogBotRequest,
   items: readonly DriveItem[],
 ): Promise<number> {
-  for (const item of items) {
-    if (!(await editable(runtime, req, item)).deletedAt) {
-      throw driveError('drive.invalid', 'Move it to the trash first.');
-    }
+  const docOf = await editable(runtime, req, items);
+
+  if (items.some((item) => !docOf(item).deletedAt)) {
+    throw driveError('drive.invalid', 'Move it to the trash first.');
   }
 
   const selected = await Promise.all(
@@ -156,8 +165,8 @@ export async function deleteItems(
   req.context[PURGE_CONTEXT_KEY] = true;
 
   try {
-    for (const { item, levels } of trees) {
-      count += await deleteTree(runtime, req, item, levels);
+    for (const level of byDepth(trees).reverse()) {
+      count += await deleteLevel(runtime, req, level);
     }
   } finally {
     delete req.context[PURGE_CONTEXT_KEY];
@@ -166,21 +175,26 @@ export async function deleteItems(
   return count;
 }
 
-async function deleteTree(
+function byDepth(trees: readonly { item: DriveItem; levels: DriveItem[][] }[]): DriveItem[][] {
+  const merged = [trees.map(({ item }) => item)];
+
+  for (const { levels } of trees) {
+    levels.forEach((level, index) => (merged[index + 1] ??= []).push(...level));
+  }
+
+  return merged;
+}
+
+async function deleteLevel(
   runtime: DriveRuntime,
   req: FrogBotRequest,
-  item: DriveItem,
-  levels: DriveItem[][],
+  level: readonly DriveItem[],
 ): Promise<number> {
   const contentsFirst = activeKinds(runtime).reverse();
   let count = 0;
 
-  for (const level of [...levels.reverse(), [item]]) {
-    for (const kind of contentsFirst) {
-      const ids = byKind(level, kind);
-
-      if (ids.length === 0) continue;
-
+  for (const kind of contentsFirst) {
+    for (const ids of chunks(byKind(level, kind))) {
       const { docs, errors } = await req.frogbot.delete({
         collection: collectionOf(runtime, kind),
         where: { id: { in: ids } },
@@ -194,9 +208,9 @@ async function deleteTree(
 
       count += docs.length;
     }
-
-    await forgetMarks(req, level);
   }
+
+  await forgetMarks(req, level);
 
   return count;
 }
@@ -211,10 +225,12 @@ export async function restoreItems(
   req: FrogBotRequest,
   items: readonly DriveItem[],
 ): Promise<number> {
+  const docOf = await editable(runtime, req, items);
+  const folders = new Map<string, DriveItemDoc | null>();
   const restored: DriveItem[] = [];
 
   for (const item of items) {
-    const doc = await editable(runtime, req, item);
+    const doc = docOf(item);
 
     if (!doc.deletedAt) continue;
 
@@ -228,7 +244,7 @@ export async function restoreItems(
       );
     }
 
-    for (const folder of await ancestors(runtime, req, parentOf(runtime, doc))) {
+    for (const folder of await ancestors(runtime, req, parentOf(runtime, doc), folders)) {
       if (folder.deletedAt) restored.push({ kind: 'folder', id: folder.id });
     }
   }
