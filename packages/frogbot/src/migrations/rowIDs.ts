@@ -261,7 +261,11 @@ export function installRowIDConversion(database: object): void {
     await pushDevSchema(this);
 
     // Workaround: https://github.com/drizzle-team/drizzle-orm/issues/4484, remove when drizzle-kit adds no array methods
-    Object.defineProperty(Array.prototype, 'random', { enumerable: false });
+    Object.defineProperty(Array.prototype, 'random', {
+      configurable: true,
+      enumerable: false,
+      writable: true,
+    });
   };
 }
 

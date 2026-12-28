@@ -1,3 +1,5 @@
+import { setImmediate } from 'node:timers/promises';
+
 import type { DocID, FrogBotRequest } from 'frogbot';
 import { formatPointer, officeKind, officeText } from 'frogbot';
 import { embedFromText, getEmbedFromOptions, updateColumns } from 'frogbot/internal';
@@ -13,12 +15,27 @@ const MAX_BYTES = 50 * 1024 * 1024;
 const PLAIN = /^(text\/|application\/(json|xml|x-yaml|yaml|csv)\b)/;
 
 async function pdfText(bytes: Uint8Array): Promise<string> {
-  const { extractText, getDocumentProxy } = await import('unpdf');
-  const { text } = await extractText(await getDocumentProxy(new Uint8Array(bytes)), {
-    mergePages: true,
-  });
+  const { getDocumentProxy } = await import('unpdf');
+  const pdf = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 });
+  let text = '';
 
-  return text;
+  try {
+    for (let number = 1; number <= pdf.numPages && text.length < MAX_TEXT; number += 1) {
+      const page = await pdf.getPage(number);
+      const { items } = await page.getTextContent();
+      const words = items.map((item) =>
+        'str' in item ? item.str + (item.hasEOL ? '\n' : '') : '',
+      );
+
+      text += `${words.join('')}\n`.replace(/\s+/g, ' ');
+      page.cleanup();
+      await setImmediate();
+    }
+  } finally {
+    await pdf.destroy();
+  }
+
+  return text.trim();
 }
 
 /** Whether `extractText` reads a file of this name and media type. */

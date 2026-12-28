@@ -7,6 +7,38 @@ import { extractText } from '../../../packages/plugins/plugin-drive/src/text.js'
 
 const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
+function pdf(pages: string[]): Uint8Array {
+  const kids = pages.map((_, index) => `${index * 2 + 4} 0 R`).join(' ');
+  const objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    `<</Type/Pages/Kids[${kids}]/Count ${pages.length}>>`,
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>',
+    ...pages.flatMap((text, index) => {
+      const content = `BT /F1 12 Tf 20 700 Td (${text}) Tj ET`;
+
+      return [
+        `<</Type/Page/Parent 2 0 R/MediaBox[0 0 60000 800]/Resources<</Font<</F1 3 0 R>>>>/Contents ${index * 2 + 5} 0 R>>`,
+        `<</Length ${content.length}>>\nstream\n${content}\nendstream`,
+      ];
+    }),
+  ];
+
+  const offsets: string[] = [];
+  let file = '%PDF-1.4\n';
+
+  for (const object of objects) {
+    offsets.push(`${String(file.length).padStart(10, '0')} 00000 n \n`);
+    file += `${offsets.length} 0 obj\n${object}\nendobj\n`;
+  }
+
+  const size = objects.length + 1;
+  const xref = `xref\n0 ${size}\n0000000000 65535 f \n${offsets.join('')}`;
+
+  return strToU8(
+    `${file}${xref}trailer\n<</Root 1 0 R/Size ${size}>>\nstartxref\n${file.length}\n%%EOF`,
+  );
+}
+
 function slide(...runs: string[]): Uint8Array {
   return strToU8(
     `<p:sld><p:cSld><p:spTree><p:sp><p:txBody><a:p>${runs.map((run) => `<a:r><a:t>${run}</a:t></a:r>`).join('')}</a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`,
@@ -26,6 +58,29 @@ describe('Drive text extraction', () => {
 
     expect(text).toContain('Lily Pad Hosting Agreement');
     expect(bytes.equals(before)).toBe(true);
+  });
+
+  it('reads a PDF page by page, lets other work run between pages, and stops at the limit', async () => {
+    const pages = Array.from(
+      { length: 60 },
+      (_, index) => `Page${index + 1} ${'word '.repeat(1000)}`,
+    );
+
+    let turns = 0;
+    const timer = setInterval(() => (turns += 1), 0);
+
+    const text = await extractText({
+      bytes: pdf(pages),
+      filename: 'long.pdf',
+      mimeType: 'application/pdf',
+    });
+
+    clearInterval(timer);
+
+    expect(text).toMatch(/^Page1 word .*word Page2 word/);
+    expect(text).toContain('Page40 ');
+    expect(text).not.toContain('Page41 ');
+    expect(turns).toBeGreaterThan(10);
   });
 
   it("reads a PowerPoint deck through core's reader, in slide order, with entities decoded", async () => {
