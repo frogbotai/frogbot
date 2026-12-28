@@ -21,8 +21,14 @@ export type UseRecordChangesProps = {
 /** The first wait before reconnecting a dropped stream; it doubles up to `RECONNECT_MAX`. */
 export const RECONNECT_FIRST = 1000;
 export const RECONNECT_MAX = 120_000;
-/** How long a tab stays hidden before it closes its stream. */
+/**
+ * How long a tab stays hidden before it closes its stream. It closes sooner once a fourth other tab
+ * is shown, since browsers allow six connections per site over HTTP/1.1.
+ */
 export const HIDDEN_CLOSE = 60_000;
+
+const OTHER_TABS = 3;
+const tabId = Math.random();
 
 type Subscriber = { collections: Set<string>; onChange: (event: RecordChangesEvent) => void };
 
@@ -31,9 +37,11 @@ type Stream = {
   delay: number;
   hiddenTimer?: ReturnType<typeof setTimeout>;
   live?: EventSource;
+  others: Set<number>;
   parked: boolean;
   retryAt?: number;
   retryTimer?: ReturnType<typeof setTimeout>;
+  shown?: BroadcastChannel;
   source?: EventSource;
   sources: Set<EventSource>;
   subscribers: Set<Subscriber>;
@@ -147,17 +155,40 @@ function connect(api: string, stream: Stream): void {
   });
 }
 
+function park(stream: Stream): void {
+  stream.parked = true;
+  stream.away = true;
+  clearTimeout(stream.hiddenTimer);
+  clearTimeout(stream.retryTimer);
+  close(stream);
+}
+
+function watchTabs(api: string, stream: Stream): BroadcastChannel {
+  const shown = new BroadcastChannel(`frogbot-changes:${api}`);
+
+  shown.onmessage = ({ data }: MessageEvent<number>) => {
+    stream.others.add(data);
+
+    if (document.visibilityState === 'hidden' && stream.others.size > OTHER_TABS) park(stream);
+  };
+
+  return shown;
+}
+
+function announce(stream: Stream): void {
+  if (document.visibilityState === 'hidden') return;
+
+  stream.others.clear();
+  stream.shown?.postMessage(tabId);
+}
+
 function onVisibility(api: string, stream: Stream): () => void {
   return () => {
     clearTimeout(stream.hiddenTimer);
+    announce(stream);
 
     if (document.visibilityState === 'hidden') {
-      stream.hiddenTimer = setTimeout(() => {
-        stream.parked = true;
-        stream.away = true;
-        clearTimeout(stream.retryTimer);
-        close(stream);
-      }, HIDDEN_CLOSE);
+      stream.hiddenTimer = setTimeout(() => park(stream), HIDDEN_CLOSE);
 
       return;
     }
@@ -192,12 +223,15 @@ function subscribe(api: string, subscriber: Subscriber): () => void {
   const stream: Stream = streams.get(api) ?? {
     away: hidden,
     delay: RECONNECT_FIRST,
+    others: new Set(),
     parked: hidden,
     sources: new Set(),
     subscribers: new Set(),
   };
 
   streams.set(api, stream);
+  stream.shown ??= watchTabs(api, stream);
+  announce(stream);
 
   stream.unlisten ??= listen(api, stream);
   stream.subscribers.add(subscriber);
@@ -215,6 +249,7 @@ function subscribe(api: string, subscriber: Subscriber): () => void {
     stream.unlisten?.();
     clearTimeout(stream.retryTimer);
     clearTimeout(stream.hiddenTimer);
+    stream.shown?.close();
     close(stream);
     streams.delete(api);
   };

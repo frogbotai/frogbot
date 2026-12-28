@@ -36,11 +36,42 @@ const setVisibility = (state: DocumentVisibilityState) => {
   document.dispatchEvent(new Event('visibilitychange'));
 };
 
+class FakeBroadcastChannel {
+  static open = new Set<FakeBroadcastChannel>();
+
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+
+  constructor(readonly name: string) {
+    FakeBroadcastChannel.open.add(this);
+  }
+
+  close() {
+    FakeBroadcastChannel.open.delete(this);
+  }
+
+  postMessage(data: unknown) {
+    FakeBroadcastChannel.open.forEach((channel) => {
+      if (channel !== this && channel.name === this.name) channel.onmessage?.({ data });
+    });
+  }
+}
+
+const showOtherTab = (id: number) =>
+  act(() => {
+    const [{ name }] = [...FakeBroadcastChannel.open];
+    const other = new FakeBroadcastChannel(name);
+
+    other.postMessage(id);
+    other.close();
+  });
+
 describe('useRecordChanges', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     visibility = 'visible';
     stubEventSource();
+    FakeBroadcastChannel.open.clear();
+    vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
   });
 
@@ -185,6 +216,79 @@ describe('useRecordChanges', () => {
     act(() => openSources()[0]?.emit('open'));
 
     expect(events).toEqual([{ changes: [], resync: true }]);
+
+    unmount();
+  });
+
+  it('closes at once when a fourth other tab is shown, then resyncs when it comes back', () => {
+    const events: RecordChangesEvent[] = [];
+    const { unmount } = renderHook(() =>
+      useRecordChanges({ collections: ['tasks'], onChange: (event) => events.push(event) }),
+    );
+
+    act(() => openSources()[0]?.emit('open'));
+    act(() => setVisibility('hidden'));
+
+    [1, 2, 3, 1, 3].forEach(showOtherTab);
+
+    expect(openSources()).toHaveLength(1);
+
+    showOtherTab(4);
+
+    expect(openSources()).toHaveLength(0);
+
+    act(() => setVisibility('visible'));
+
+    expect(openSources()).toHaveLength(1);
+
+    act(() => openSources()[0]?.emit('open'));
+
+    expect(events).toEqual([{ changes: [], resync: true }]);
+
+    unmount();
+
+    expect(FakeBroadcastChannel.open.size).toBe(0);
+  });
+
+  it('keeps its stream while someone flips between it and other tabs', () => {
+    const { unmount } = renderHook(() =>
+      useRecordChanges({ collections: ['tasks'], onChange: () => undefined }),
+    );
+
+    act(() => openSources()[0]?.emit('open'));
+
+    for (let other = 1; other <= 10; other++) {
+      act(() => setVisibility('hidden'));
+      showOtherTab(other);
+      act(() => setVisibility('visible'));
+    }
+
+    expect(FakeEventSource.all).toHaveLength(1);
+    expect(openSources()).toHaveLength(1);
+
+    unmount();
+  });
+
+  it('tells the other tabs when it opens in front and each time it is shown', () => {
+    const heard: unknown[] = [];
+    const other = new FakeBroadcastChannel('frogbot-changes:/api');
+
+    other.onmessage = ({ data }) => heard.push(data);
+
+    const { unmount } = renderHook(() =>
+      useRecordChanges({ collections: ['tasks'], onChange: () => undefined }),
+    );
+
+    expect(heard).toHaveLength(1);
+
+    act(() => setVisibility('hidden'));
+
+    expect(heard).toHaveLength(1);
+
+    act(() => setVisibility('visible'));
+
+    expect(heard).toHaveLength(2);
+    expect(new Set(heard).size).toBe(1);
 
     unmount();
   });
