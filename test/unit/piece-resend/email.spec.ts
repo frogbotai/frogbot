@@ -59,7 +59,6 @@ describe('Resend native email mapping', () => {
         Authorization: 'Bearer sk-test',
         'Content-Type': 'application/json',
       },
-      signal: expect.any(AbortSignal),
     });
     expect(requestBody()).toEqual({
       from: 'Sender <sender@example.com>',

@@ -10,7 +10,6 @@ export type S3StorageOptions = StorageAdapterOptions<PayloadS3StorageOptions>;
 const agent = { keepAlive: true, maxSockets: 100 };
 
 const requestHandler = {
-  connectionTimeout: 5_000,
   httpAgent: agent,
   httpsAgent: agent,
   socketTimeout: 30_000,

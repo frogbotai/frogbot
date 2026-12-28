@@ -52,7 +52,7 @@ s3Storage({
 
 Storage adapters run after every plugin, so an adapter also covers collections that plugins add.
 
-An S3 request fails when storage takes over 5 seconds to connect or sends nothing for 30 seconds. To change these limits, set `config.requestHandler`, which replaces them.
+An S3 request that gets no answer for 30 seconds is tried again, and fails after three tries. To change the limit, set `config.requestHandler`, which replaces FrogBot's connection settings.
 
 ### Multiple adapters
 

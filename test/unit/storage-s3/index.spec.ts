@@ -30,7 +30,6 @@ describe('s3Storage', () => {
     expect(clientConfig({ region: 'auto' })).toEqual({
       region: 'auto',
       requestHandler: {
-        connectionTimeout: 5_000,
         httpAgent: agent,
         httpsAgent: agent,
         socketTimeout: 30_000,
