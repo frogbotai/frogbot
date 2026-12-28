@@ -26,7 +26,7 @@ describe('drivePlugin', () => {
     expect(people).toEqual(Array(6).fill('members'));
   });
 
-  it('leaves the stored text out of files populated in REST responses only, unless asked for', async () => {
+  describe('stored text in REST responses', () => {
     const collectionsOf = async (files: object[] = []) => {
       const { collections } = await drivePlugin()({
         secret: 'test',
@@ -37,55 +37,161 @@ describe('drivePlugin', () => {
       return collections;
     };
 
-    const run = async (
-      { hooks }: { hooks?: { beforeOperation?: unknown[] } },
-      incoming: { overrideAccess?: boolean; populate?: object; select?: object },
-      payloadAPI = 'REST',
-    ) => {
-      let args: unknown = incoming;
+    const upload = { name: 'file', type: 'upload', relationTo: 'files' };
+    const block = { slug: 'gallery', flattenedFields: [upload] };
 
-      for (const hook of (hooks?.beforeOperation ?? []) as ((input: object) => unknown)[]) {
-        const { overrideAccess } = incoming;
-
-        args =
-          (await hook({ args, overrideAccess, operation: 'read', req: { payloadAPI } })) ?? args;
-      }
-
-      return args;
+    const shapes = {
+      files: { flattenedFields: [{ name: 'text', type: 'textarea' }] },
+      users: {
+        flattenedFields: [
+          upload,
+          { ...upload, name: 'files', hasMany: true },
+          { ...upload, name: 'photo', localized: true },
+          { ...upload, name: 'mixed', relationTo: ['files', 'users'], hasMany: true },
+          { name: 'manager', type: 'relationship', relationTo: 'users' },
+          { name: 'reports', type: 'join', collection: 'users', on: 'manager' },
+          { name: 'anything', type: 'join', collection: ['files', 'users'], on: 'manager' },
+          { name: 'group', type: 'group', flattenedFields: [upload] },
+          { name: 'tab', type: 'tab', flattenedFields: [upload] },
+          { name: 'rows', type: 'array', localized: true, flattenedFields: [upload] },
+          { name: 'blocks', type: 'blocks', blocks: [block, 'shared'] },
+          { name: 'body', type: 'richText' },
+          { name: 'data', type: 'json' },
+          { name: 'text', type: 'text' },
+        ],
+      },
     };
 
-    const collections = await collectionsOf();
-    const users = collections.find(({ slug }) => slug === 'users')!;
-    const files = collections.find(({ slug }) => slug === 'files')!;
-
-    expect(await run(users, {})).toEqual({ populate: { files: { text: false } } });
-    expect(await run(users, { populate: { files: { text: true }, tags: { name: true } } })).toEqual(
+    const respond = async (
+      { slug, hooks }: { slug: string; hooks?: { afterOperation?: unknown[] } },
+      result: unknown,
       {
-        populate: { files: { text: true }, tags: { name: true } },
-      },
-    );
-    expect(await run(users, { overrideAccess: false })).toEqual({ overrideAccess: false });
-    expect(await run(users, { overrideAccess: true })).toEqual({ overrideAccess: true });
-    expect(await run(users, {}, 'GraphQL')).toEqual({});
-    expect(await run(users, {}, 'local')).toEqual({});
+        args = {},
+        locale = 'en',
+        operation = 'findByID',
+        payloadAPI = 'REST',
+      }: { args?: object; locale?: string; operation?: string; payloadAPI?: string } = {},
+    ) => {
+      const req = {
+        frogbot: {
+          collections: Object.fromEntries(
+            Object.entries(shapes).map(([name, config]) => [name, { config }]),
+          ),
+          config: { blocks: [{ ...block, slug: 'shared' }] },
+        },
+        locale,
+        payloadAPI,
+      };
 
-    const local = { overrideAccess: false };
+      let answer = result;
 
-    expect(await run(files, { ...local, select: { text: false, deletedAt: true } })).toEqual({
-      ...local,
-      select: { text: false },
+      for (const hook of (hooks?.afterOperation ?? []) as ((input: object) => unknown)[]) {
+        answer =
+          (await hook({ args, collection: { slug }, operation, req, result: answer })) ?? answer;
+      }
+
+      return answer;
+    };
+
+    const file = { id: 1, text: 'pineapple', filename: 'a.txt' };
+    const bare = { id: 1, filename: 'a.txt' };
+
+    it('is left out of files at every depth, in every kind of field, and nowhere else', async () => {
+      const users = (await collectionsOf()).find(({ slug }) => slug === 'users')!;
+
+      const record = (value: object) => ({
+        id: 7,
+        text: 'kept',
+        file: value,
+        files: [value, 3],
+        photo: value,
+        mixed: [
+          { relationTo: 'files', value },
+          { relationTo: 'files', value: 3 },
+          { relationTo: 'users', value: { id: 8, text: 'kept', file: value } },
+        ],
+        manager: { id: 9, text: 'kept', manager: { id: 10, files: [value] } },
+        reports: { docs: [{ id: 11, file: value }, 12], hasNextPage: false },
+        anything: { docs: [{ relationTo: 'files', value }] },
+        group: { file: value },
+        tab: { file: value },
+        rows: [{ id: 'a', file: value }],
+        blocks: [
+          { blockType: 'gallery', file: value },
+          { blockType: 'shared', file: value },
+        ],
+        body: {
+          root: { children: [{ text: 'kept' }, { type: 'upload', relationTo: 'files', value }] },
+        },
+        data: { file },
+        addedByAHook: file,
+      });
+
+      const whole = record(file);
+      const before = structuredClone(whole);
+
+      expect(await respond(users, whole)).toEqual(record(bare));
+      expect(whole).toEqual(before);
+
+      expect(
+        await respond(
+          users,
+          { photo: { en: file, de: null }, rows: { en: [{ file }], de: [] } },
+          { locale: 'all' },
+        ),
+      ).toEqual({ photo: { en: bare, de: null }, rows: { en: [{ file: bare }], de: [] } });
+
+      for (const operation of ['find', 'update', 'delete']) {
+        expect(await respond(users, { docs: [{ file }], totalDocs: 1 }, { operation })).toEqual({
+          docs: [{ file: bare }],
+          totalDocs: 1,
+        });
+      }
+
+      const version = { id: 1, version: { file } };
+
+      expect(await respond(users, version, { operation: 'findVersionByID' })).toEqual({
+        id: 1,
+        version: { file: bare },
+      });
+      expect(await respond(users, { docs: [version] }, { operation: 'findVersions' })).toEqual({
+        docs: [{ id: 1, version: { file: bare } }],
+      });
     });
-    expect(await run(files, { ...local, select: { text: true, deletedAt: true } })).toEqual({
-      ...local,
-      select: { text: true, deletedAt: true },
+
+    it('stays for server code, GraphQL, a file read directly and a request that asks', async () => {
+      const collections = await collectionsOf();
+      const users = collections.find(({ slug }) => slug === 'users')!;
+      const files = collections.find(({ slug }) => slug === 'files')!;
+      const record = { id: 7, file };
+
+      expect(await respond(files, file)).toEqual(file);
+      expect(await respond(users, { totalDocs: 3 }, { operation: 'count' })).toEqual({
+        totalDocs: 3,
+      });
+
+      for (const options of [
+        { payloadAPI: 'GraphQL' },
+        { payloadAPI: 'local' },
+        { args: { overrideAccess: false } },
+        { args: { overrideAccess: true } },
+        { args: { populate: { files: { text: true } } } },
+      ]) {
+        expect(await respond(users, record, options)).toEqual(record);
+      }
+
+      for (const own of [{ select: () => ({}) }, { defaultPopulate: { filename: true } }]) {
+        const custom = await collectionsOf([
+          { slug: 'files', file: true, upload: true, fields: [], ...own },
+        ]);
+
+        expect(
+          await respond(
+            custom.find(({ slug }) => slug === 'users')!,
+            record,
+          ),
+        ).toEqual(record);
+      }
     });
-
-    for (const own of [{ select: () => ({}) }, { defaultPopulate: { filename: true } }]) {
-      const [custom] = await collectionsOf([
-        { slug: 'files', file: true, upload: true, fields: [], ...own },
-      ]);
-
-      expect(await run(custom, {})).toEqual({});
-    }
   });
 });

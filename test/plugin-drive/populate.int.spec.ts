@@ -18,6 +18,8 @@ type Report = Doc & {
   fileTexts: string[];
   mixed: { relationTo: string; value: Doc }[];
   parent: Report;
+  replies: { docs: Report[] };
+  sections: { file: Doc }[];
 };
 
 describe('Files populated in other records', () => {
@@ -56,6 +58,11 @@ describe('Files populated in other records', () => {
         { relationTo: 'files', value: kept.id },
         { relationTo: 'files', value: trashed.id },
         { relationTo: 'users', value: ana.id },
+      ],
+      sections: [{ file: kept.id }],
+      panels: [
+        { blockType: 'shared', file: kept.id },
+        { blockType: 'own', file: kept.id },
       ],
     };
 
@@ -101,6 +108,56 @@ describe('Files populated in other records', () => {
       { value: { id: kept.id } },
       { relationTo: 'users', value: { email: ana.email } },
     ]);
+  });
+
+  it('leaves the text out of every place a record holds a file', async () => {
+    const { docs } = (
+      await booted.restClient.get<{ docs: Report[] }>('/api/reports?depth=2&sort=id', {
+        headers: ana.headers,
+      })
+    ).body;
+
+    expect(docs).toMatchObject([
+      {
+        replies: { docs: [{ id: report.id }] },
+        sections: [{ file: { id: kept.id } }],
+      },
+      {
+        id: report.id,
+        panels: [{ file: { id: kept.id } }, { file: { id: kept.id } }],
+        sections: [{ file: { id: kept.id } }],
+      },
+    ]);
+    expect(
+      JSON.stringify(docs, (key, value) => (key === 'fileTexts' ? undefined : value)),
+    ).not.toContain('pineapple');
+  });
+
+  it('shows the text to the hooks behind a REST request', async () => {
+    const found = await read('depth=1&trace=true');
+
+    expect(found).toMatchObject({
+      afterOperation: 'pineapple forecast',
+      afterRead: 'pineapple forecast',
+      files: [{ id: kept.id, words: 2 }],
+    });
+    expect(found.files[0]).not.toHaveProperty('text');
+
+    for (const query of ['trace=true', 'trace=true&depth=1']) {
+      const { body: saved } = await booted.restClient.patch<{ doc: Report }>(
+        `/api/reports/${report.id}?${query}`,
+        { sections: [] },
+        { headers: ana.headers },
+      );
+
+      expect(saved.doc).toMatchObject({
+        afterChange: 'pineapple forecast',
+        afterOperation: 'pineapple forecast',
+        afterRead: 'pineapple forecast',
+        files: [{ id: kept.id, words: 2 }],
+      });
+      expect(saved.doc.files[0]).not.toHaveProperty('text');
+    }
   });
 
   it('returns the text when a read asks for it', async () => {

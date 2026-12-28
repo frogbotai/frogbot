@@ -16,7 +16,7 @@ import {
 } from 'frogbot';
 
 import { adoptKey, queueAdopt, runAdopt } from './adopt.js';
-import { withDrive, withoutTextInResponses } from './collections.js';
+import { withDrive } from './collections.js';
 import { withDriveArtifacts } from './driveArtifacts.js';
 import { createArtifactEndpoint } from './endpoints/artifacts.js';
 import { browseEndpoint } from './endpoints/browse.js';
@@ -24,6 +24,7 @@ import { configEndpoint } from './endpoints/config.js';
 import { renameEndpoint, restoreVersionEndpoint, shareEndpoint } from './endpoints/manage.js';
 import { moveEndpoint, movePreviewEndpoint } from './endpoints/move.js';
 import { markEndpoint, marksCollection } from './marks.js';
+import { withoutTextInResponses } from './responses.js';
 import {
   ADOPT_TASK,
   CUSTOM_KEY,

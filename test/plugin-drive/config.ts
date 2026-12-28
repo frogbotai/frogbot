@@ -1,10 +1,10 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { drivePlugin, driveTools } from '@frogbotai/plugin-drive';
-import type { CollectionConfig } from 'frogbot';
+import type { CollectionConfig, FrogBotRequest } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
 import { getCurrentDatabaseAdapter } from '../__helpers/shared/db/dbAdapters.js';
-import { staticDir } from './shared.js';
+import { type Doc, staticDir } from './shared.js';
 
 const Users: CollectionConfig = {
   slug: 'users',
@@ -25,7 +25,18 @@ const Files: CollectionConfig = {
   },
   fields: [],
   search: { content: { lexical: { fields: ['text'] } } },
+  hooks: {
+    afterRead: [
+      ({ doc }) =>
+        typeof doc.text === 'string' ? { ...doc, words: doc.text.split(' ').length } : doc,
+    ],
+  },
 };
+
+const firstText = (report: Record<string, unknown>) =>
+  (report.files as { text?: string }[] | undefined)?.[0]?.text;
+
+const traced = (req: FrogBotRequest) => req.searchParams.get('trace') === 'true';
 
 const Reports: CollectionConfig = {
   slug: 'reports',
@@ -35,10 +46,32 @@ const Reports: CollectionConfig = {
     { name: 'files', type: 'upload', relationTo: 'files', hasMany: true },
     { name: 'mixed', type: 'relationship', relationTo: ['files', 'users'], hasMany: true },
     { name: 'parent', type: 'relationship', relationTo: 'reports' },
+    { name: 'replies', type: 'join', collection: 'reports', on: 'parent' },
+    {
+      name: 'sections',
+      type: 'array',
+      fields: [{ name: 'file', type: 'upload', relationTo: 'files' }],
+    },
+    {
+      name: 'panels',
+      type: 'blocks',
+      blocks: [
+        'shared',
+        { slug: 'own', fields: [{ name: 'file', type: 'upload', relationTo: 'files' }] },
+      ],
+    },
     { name: 'fileTexts', type: 'text', hasMany: true, virtual: 'files.text' },
   ],
   hooks: {
+    afterChange: [({ doc, req }) => (traced(req) ? { ...doc, afterChange: firstText(doc) } : doc)],
+    afterOperation: [
+      ({ req, result }) =>
+        traced(req)
+          ? ({ ...(result as Doc), afterOperation: firstText(result as Doc) } as typeof result)
+          : result,
+    ],
     afterRead: [
+      ({ doc, req }) => (traced(req) ? { ...doc, afterRead: firstText(doc) } : doc),
       async ({ doc, req }) => {
         const asked = req.searchParams.get('digest') === String(doc.id);
 
@@ -82,6 +115,7 @@ export default await buildTestConfig({
       access: () => true,
     },
   ],
+  blocks: [{ slug: 'shared', fields: [{ name: 'file', type: 'upload', relationTo: 'files' }] }],
   collections: [Users, Files, Reports],
   plugins: [
     drivePlugin({
