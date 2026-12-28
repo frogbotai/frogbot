@@ -1,7 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -69,6 +70,45 @@ describe('Drive search', () => {
     await share(booted, ana, { kind: 'folder', id: box.id }, { viewers: [sam.id] });
 
     expect(await search(sam, 'pineapple')).toEqual([doc.filename]);
+  });
+
+  it('finds a PDF by a word inside it', async () => {
+    const doc = await file(booted, ana, {
+      name: 'agreement.pdf',
+      mimetype: 'application/pdf',
+      bytes: await readFile(path.join(dirname, '../live/fixtures/agreement.pdf')),
+    });
+
+    await runJobs(booted);
+
+    expect(await search(ana, 'Hosting')).toEqual([doc.filename]);
+    expect(await search(sam, 'Hosting')).toEqual([]);
+  });
+
+  it('logs a damaged PDF and leaves it without text', async () => {
+    const warn = vi.spyOn(booted.frogbot.logger, 'warn');
+    const doc = await file(booted, ana, {
+      name: 'damaged.pdf',
+      mimetype: 'application/pdf',
+      text: '%PDF-1.4 cut off here',
+    });
+
+    await runJobs(booted);
+
+    const stored = await booted.frogbot.findByID({
+      collection: 'files',
+      id: doc.id,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(stored.text ?? null).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ file: doc.id }),
+      "[plugin-drive] Could not read a file's text",
+    );
+
+    warn.mockRestore();
   });
 
   it('extracts plain text files too, and leaves files it cannot read without text', async () => {

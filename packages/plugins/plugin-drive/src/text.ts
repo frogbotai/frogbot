@@ -14,7 +14,9 @@ const PLAIN = /^(text\/|application\/(json|xml|x-yaml|yaml|csv)\b)/;
 
 async function pdfText(bytes: Uint8Array): Promise<string> {
   const { extractText, getDocumentProxy } = await import('unpdf');
-  const { text } = await extractText(await getDocumentProxy(bytes), { mergePages: true });
+  const { text } = await extractText(await getDocumentProxy(new Uint8Array(bytes)), {
+    mergePages: true,
+  });
 
   return text;
 }
@@ -76,7 +78,14 @@ export async function runText(
     bytes: file.data,
     filename: file.filename,
     mimeType: file.mimeType,
-  }).catch(() => undefined);
+  }).catch((error: unknown) => {
+    req.frogbot.logger.warn(
+      { err: error, file: id },
+      "[plugin-drive] Could not read a file's text",
+    );
+
+    return undefined;
+  });
 
   const stored = text ? text.slice(0, MAX_TEXT) : null;
   const sha256 = typeof file.doc.sha256 === 'string' ? file.doc.sha256 : null;

@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
@@ -12,6 +14,20 @@ function slide(...runs: string[]): Uint8Array {
 }
 
 describe('Drive text extraction', () => {
+  it('reads a PDF from the Buffer file storage returns, and leaves the Buffer as it was', async () => {
+    const bytes = await readFile(new URL('../../live/fixtures/agreement.pdf', import.meta.url));
+    const before = Buffer.from(bytes);
+
+    const text = await extractText({
+      bytes,
+      filename: 'agreement.pdf',
+      mimeType: 'application/pdf',
+    });
+
+    expect(text).toContain('Lily Pad Hosting Agreement');
+    expect(bytes.equals(before)).toBe(true);
+  });
+
   it("reads a PowerPoint deck through core's reader, in slide order, with entities decoded", async () => {
     const deck = zipSync({
       'ppt/slides/slide10.xml': slide('Ten'),

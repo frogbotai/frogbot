@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -93,6 +93,18 @@ describe('Drive agent tools', () => {
     expect(String(rest.text)).toHaveLength(10_000);
     expect(rest.nextOffset).toBeUndefined();
     await expect(call('drive_read', { pointer: `file:${doc.id}` }, sam)).rejects.toThrow();
+  });
+
+  it('reads a PDF whose text is not stored yet', async () => {
+    const pdf = await file(booted, ana, {
+      name: 'agreement.pdf',
+      mimetype: 'application/pdf',
+      bytes: await readFile(path.join(dirname, '../live/fixtures/agreement.pdf')),
+    });
+
+    const read = await call('drive_read', { pointer: `file:${pdf.id}` }, ana);
+
+    expect(read.text).toContain('Lily Pad Hosting Agreement');
   });
 
   it('saves text as a file the person owns, only into folders they can edit', async () => {
