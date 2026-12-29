@@ -91,6 +91,7 @@ describe('board columns keep their loaded length', () => {
         columns,
         groupBy: 'status',
         limit: 10,
+        near: () => columns.map(({ key }) => key),
       }),
     );
 

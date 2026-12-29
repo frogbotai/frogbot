@@ -156,15 +156,19 @@ export function groupBoardRows<T>({
 }) {
   return [...columns, { key: '', label: uncategorizedLabel }].map((column) => {
     const order = orderOverrides[column.key];
+    const rank = (row: T) => {
+      const at = order?.indexOf(getId(row)) ?? -1;
+
+      return at < 0 ? rows.length : at;
+    };
+
     const grouped = rows.filter(
       (row) => columnOf(row, { getId, groupBy, groupOverrides }) === column.key,
     );
 
     return {
       ...column,
-      rows: order
-        ? [...grouped].sort((a, b) => order.indexOf(getId(a)) - order.indexOf(getId(b)))
-        : grouped,
+      rows: order ? [...grouped].sort((a, b) => rank(a) - rank(b)) : grouped,
     };
   });
 }

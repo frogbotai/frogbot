@@ -112,11 +112,14 @@ export function Board<T>(props: BoardProps<T>) {
   const countOf = (column: (typeof columns)[number]) =>
     props.totals?.[column.key] ?? column.rows.length;
 
+  const isLoaded = (key: string) =>
+    !['loading', 'pending'].includes(props.columnStatus?.[key] ?? '');
+
   const collapseEmpty = () =>
     onChange?.({
       ...state,
       collapsed: columns
-        .filter((column) => countOf(column) === 0)
+        .filter((column) => countOf(column) === 0 && (props.totals || isLoaded(column.key)))
         .reduce((current, { key }) => toggle(current, key, true), state.collapsed),
     });
 

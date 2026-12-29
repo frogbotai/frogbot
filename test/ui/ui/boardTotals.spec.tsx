@@ -145,6 +145,26 @@ describe('useBoardTotals filters', () => {
     vi.unstubAllGlobals();
   });
 
+  it("says its totals are stale until the new load's arrive", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(todo(1))),
+    );
+
+    const { result } = renderTotals();
+    let loading: Promise<void> | undefined;
+
+    act(() => {
+      loading = result.current.refresh({ where: { b: 2 } });
+    });
+
+    expect(result.current.stale).toBe(true);
+
+    await act(() => loading);
+
+    expect(result.current.stale).toBe(false);
+  });
+
   it("sends the latest load's filter on later refreshes, including none once it is cleared", async () => {
     const fetch = vi.fn().mockImplementation(() => Promise.resolve(todo(1)));
 

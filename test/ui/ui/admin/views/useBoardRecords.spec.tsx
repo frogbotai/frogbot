@@ -51,6 +51,7 @@ const renderBoard = (filter?: Record<string, unknown>) =>
         filter: props.filter,
         groupBy: 'status',
         limit: 10,
+        near: () => columns.map(({ key }) => key),
       }),
     { initialProps: { filter } },
   );
@@ -198,6 +199,7 @@ describe('useBoardRecords with live changes', () => {
           filter: props.filter,
           groupBy: 'status',
           limit: 10,
+          near: () => liveColumns.map(({ key }) => key),
         }),
       { initialProps: {} },
     );

@@ -30,6 +30,7 @@ import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { BoardDocumentCard, type BoardRow } from './BoardDocumentCard.js';
 import { ColumnTotalsProvider } from './ColumnTotals.client.js';
 import type { BoardInlineAdd } from './inlineAdd.js';
+import { findNearColumns, useNearColumns } from './nearColumns.js';
 import { boardSortLabel, groupLabels } from './newCard.js';
 import { useBoardAdd } from './useBoardAdd.js';
 import { useBoardColumnState } from './useBoardColumnState.js';
@@ -77,6 +78,8 @@ export type BoardViewClientProps = {
   viewSlug: string;
 };
 
+const SMALL_BOARD = 20;
+
 export function BoardViewClient(props: BoardViewClientProps) {
   const Card = props.Card;
   const ColumnHeader = props.ColumnHeader;
@@ -108,16 +111,28 @@ export function BoardViewClient(props: BoardViewClientProps) {
       ? META_CARD_HEIGHT
       : TITLE_CARD_HEIGHT) + (hasCardImage(props.thumbnail) ? CARD_IMAGE_HEIGHT : 0);
 
+  const view = useRef<HTMLDivElement>(null);
+  const totals = useBoardTotals({
+    api: config.routes.api,
+    collectionSlug: props.collectionSlug,
+    groupBy: props.groupBy,
+  });
+
   const records = useBoardRecords({
     collectionSlug: props.collectionSlug,
     columns: props.columns,
     filter: props.filter,
     groupBy: props.groupBy,
     limit: props.limit,
+    near: () =>
+      props.columns.length > SMALL_BOARD
+        ? findNearColumns(view.current)
+        : props.columns.map(({ key }) => key),
     onLiveChange: () => void refreshTotals().catch(() => undefined),
     onLoad: (where) => void totals.refresh({ where }).catch(() => undefined),
     populate: props.populate,
     searchIndex: props.searchIndex,
+    totals: totals.stale ? undefined : totals.totals,
   });
 
   const { fetchColumn } = records;
@@ -129,12 +144,6 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const undo = useUndoableChange();
   const { i18n } = useTranslation();
   const t = useTranslate();
-  const totals = useBoardTotals({
-    api: config.routes.api,
-    collectionSlug: props.collectionSlug,
-    groupBy: props.groupBy,
-  });
-
   const { groupLabel, noValueLabel } = groupLabels(collectionConfig.fields, props.groupBy, i18n);
 
   const sortLabel = isManual
@@ -154,12 +163,17 @@ export function BoardViewClient(props: BoardViewClientProps) {
     viewSlug: props.viewSlug,
   });
 
+  useNearColumns(view, records.openColumns, [boardColumns, props.columns, states.covering]);
+
   const groupKey = (row: BoardRow) => getGroupValueKey(getPath(row, props.groupBy));
 
-  const { reorder, request } = useBoardRequest({
+  const reportError = (error: unknown) =>
+    notify.error(error, { object: labels(props.collectionSlug).singular });
+
+  const { findPlace, reorder, request } = useBoardRequest({
     api: config.routes.api,
     collectionSlug: props.collectionSlug,
-    onError: (error) => notify.error(error, { object: labels(props.collectionSlug).singular }),
+    onError: reportError,
     orderField: props.orderField,
   });
 
@@ -170,6 +184,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
     formatDocTitle({ collectionConfig, data: row, dateFormat: config.admin.dateFormat, i18n });
 
   const moving = useRef(0);
+  const placing = useRef<Promise<void>>(undefined);
 
   const refreshTotals = async (): Promise<void> => {
     if (moving.current === 0) await totals.refresh();
@@ -178,6 +193,25 @@ export function BoardViewClient(props: BoardViewClientProps) {
   const refreshAndThrow = (error: unknown): never => {
     void refreshTotals().catch(() => undefined);
     throw error;
+  };
+
+  const findFirst = (key: string, exceptId: number | string) =>
+    records.findFirst(key, exceptId).catch((error: unknown) => {
+      reportError(error);
+      throw error;
+    });
+
+  const inTurn = async (run: (earlier?: Promise<void>) => Promise<void>): Promise<void> => {
+    const placed = run(placing.current);
+    const settled = placed.catch(() => undefined);
+
+    placing.current = settled;
+
+    void settled.then(() => {
+      if (placing.current === settled) placing.current = undefined;
+    });
+
+    return placed;
   };
 
   const move = async (change: {
@@ -192,31 +226,43 @@ export function BoardViewClient(props: BoardViewClientProps) {
     const index = source.findIndex((item) => item.id === row.id);
     const [previous, next] = [source[index - 1], source[index + 1]];
 
-    if (from !== to) {
-      const value = props.columns.find((column) => column.key === to)?.value ?? null;
+    await inTurn(async (earlier) => {
+      if (from !== to) {
+        const value = props.columns.find((column) => column.key === to)?.value ?? null;
 
-      totals.adjust(from ?? '', -1, row);
-      totals.adjust(to ?? '', 1, row);
-      moving.current += 1;
+        totals.adjust(from ?? '', -1, row);
+        totals.adjust(to ?? '', 1, row);
+        moving.current += 1;
 
-      const doc = await saveRecord({
-        collectionSlug: props.collectionSlug,
-        depth: 1,
-        extraQuery: { populate: props.populate },
-        id: row.id,
-        patch: setPath(props.groupBy, value),
-        retry: () => void move(change).catch(() => undefined),
-      })
-        .finally(() => {
-          moving.current -= 1;
+        const doc = await saveRecord({
+          collectionSlug: props.collectionSlug,
+          depth: 1,
+          extraQuery: { populate: props.populate },
+          id: row.id,
+          patch: setPath(props.groupBy, value),
+          retry: () => void move(change).catch(() => undefined),
         })
-        .catch(refreshAndThrow);
+          .finally(() => {
+            moving.current -= 1;
+          })
+          .catch(refreshAndThrow);
 
-      records.upsertRow(doc);
-    }
+        records.upsertRow(doc);
+      }
 
-    const target = before ?? after;
-    if (isManual && target) await reorder(row, target, Boolean(before)).catch(refreshAndThrow);
+      let target = before ?? after;
+
+      if (isManual && earlier) {
+        await earlier;
+        if (target) target = await findPlace(target).catch(refreshAndThrow);
+      }
+
+      if (isManual && from !== to) {
+        target ??= await findFirst(to ?? '', row.id).catch(refreshAndThrow);
+      }
+
+      if (isManual && target) await reorder(row, target, Boolean(before)).catch(refreshAndThrow);
+    });
 
     await Promise.all([
       records.refetchColumns(isManual ? [to ?? ''] : [from ?? '', to ?? ''], row.id),
@@ -266,6 +312,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
 
   const adding = useBoardAdd({
     board: props,
+    findFirst,
     isManual,
     records,
     refreshTotals,
@@ -335,7 +382,7 @@ export function BoardViewClient(props: BoardViewClientProps) {
         populate={props.populate}
       >
         <ColumnTotalsProvider value={{ register: totals.register, values: totals.values }}>
-          <div className="collection-board">
+          <div className="collection-board" ref={view}>
             {states.status}
             {states.overlay}
             {states.covering ? null : (

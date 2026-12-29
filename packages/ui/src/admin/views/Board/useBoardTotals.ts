@@ -65,8 +65,9 @@ function toColumnValues(
 /**
  * Every column's true total from one aggregate query, with optimistic adjustments, plus the
  * totals `ColumnTotal`s `register`. Totals registered before the first load join its request; later
- * ones refetch once loaded. Each load passes its query to `refresh`, and later refreshes reuse it. `adjust` moves `delta` cards into a
- * column, so its count, and its sums by the row's values, change at once.
+ * ones refetch once loaded. Each load passes its query to `refresh`, and later refreshes reuse it;
+ * `stale` is true until that load's totals arrive. `adjust` moves `delta` cards into a column, so
+ * its count, and its sums by the row's values, change at once.
  */
 export function useBoardTotals({
   api,
@@ -78,6 +79,7 @@ export function useBoardTotals({
   groupBy: string;
 }) {
   const [summaryKey, setSummaryKey] = useState('');
+  const [stale, setStale] = useState(false);
   const [totals, setTotals] = useState<Record<string, number>>();
   const [values, setValues] = useState<BoardColumnValues>();
   const latest = useRef(0);
@@ -92,6 +94,7 @@ export function useBoardTotals({
       if (scope) {
         whereRef.current = scope.where;
         loaded.current = true;
+        setStale(true);
       }
 
       const request = ++latest.current;
@@ -114,6 +117,7 @@ export function useBoardTotals({
 
       if (request !== latest.current) return;
 
+      setStale(false);
       setTotals(result && toGroupCounts(result.groups, groupBy));
       setValues(result && toColumnValues(result.groups, groupBy, keys));
     },
@@ -168,5 +172,5 @@ export function useBoardTotals({
     }
   }, [refresh, summaryKey]);
 
-  return { adjust, refresh, register, totals, values };
+  return { adjust, refresh, register, stale, totals, values };
 }
