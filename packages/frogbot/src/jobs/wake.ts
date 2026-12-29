@@ -135,7 +135,9 @@ export function installJobsWake({
       ) {
         runner.waiting = false;
 
-        const claimed = await new Promise<boolean>((resolve) => void runNext(name, resolve));
+        const claimed = await new Promise<boolean>(
+          (resolve) => void detached(() => runNext(name, resolve)),
+        );
 
         runner.waiting ||= claimed;
         if (!runner.waiting) runner.tickedAt = undefined;
@@ -211,13 +213,12 @@ export function installJobsWake({
   jobs.run = (args) => {
     if (!args?.queue || !isFrogBotRunner(args)) return runAll(args);
 
-    const { limit = DEFAULT_LIMIT, queue: name } = args;
-    const runner = getRunner(name);
+    const runner = getRunner(args.queue);
 
-    runner.limit = limit;
+    runner.limit = args.limit ?? DEFAULT_LIMIT;
     runner.tickedAt = new Date().toISOString();
 
-    return detached(() => fill(name)).then<JobsRunResult>(() =>
+    return fill(args.queue).then<JobsRunResult>(() =>
       Promise.resolve({ remainingJobsFromQueried: 0 }),
     );
   };

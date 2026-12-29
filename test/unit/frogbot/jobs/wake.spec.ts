@@ -151,6 +151,37 @@ describe("queueing on FrogBot's queue", () => {
     http.close();
   });
 
+  it('leaves the first render once a second request arrives, even mid-backlog', async () => {
+    const http = createServer((_, res) => res.end()).listen(0);
+
+    await once(http, 'listening');
+
+    const render = new AsyncLocalStorage<string>();
+    const seen: (string | undefined)[] = [];
+    const { gates, queue, rows, ran } = await render.run('first page', () =>
+      server({ onRun: () => seen.push(render.getStore()) }),
+    );
+
+    const names = Array.from({ length: 10 }, (_, i) => `job${i}`);
+
+    for (const name of names) gates.set(name, Promise.withResolvers<void>());
+
+    for (const name of names) await queue(name);
+
+    await vi.waitFor(() => expect(ran).toHaveLength(10));
+
+    await fetch(`http://localhost:${(http.address() as AddressInfo).port}`);
+    await queue('after');
+
+    for (const name of names) gates.get(name)?.resolve();
+
+    await vi.waitFor(() => expect(rows.at(-1)?.completedAt).toBeTruthy());
+
+    expect(seen.at(-1)).toBeUndefined();
+
+    http.close();
+  });
+
   it('runs a job another job queues', async () => {
     const { gates, queue, ran } = await server();
 
