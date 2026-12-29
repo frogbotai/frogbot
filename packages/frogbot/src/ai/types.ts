@@ -264,6 +264,19 @@ export type AIConfig = {
   telemetry?: AITelemetryConfig;
   /** What New chat opens, and whether people can pick the agent and model. */
   chat?: AIChatConfig;
+  /** How agent turns run, app-wide. An agent's own `turn` overrides it. */
+  turn?: AITurnConfig;
+};
+
+/** How agent turns run, app-wide. */
+export type AITurnConfig = {
+  /**
+   * Runs each agent turn as a `frogbot-run-turn` job, started at once in the same process, so a
+   * turn can outlive the server it started on. Needs a long-running server or an external job
+   * runner. An agent's `turn.job` overrides it either way.
+   * @default false
+   */
+  job?: boolean;
 };
 
 export type SanitizedAITelemetryConfig = {
@@ -287,6 +300,7 @@ export type SanitizedAIConfig = {
   access: Required<AIAccessConfig>;
   telemetry: SanitizedAITelemetryConfig;
   chat?: AIChatConfig;
+  turn?: AITurnConfig;
   usage: {
     slug: string;
   };

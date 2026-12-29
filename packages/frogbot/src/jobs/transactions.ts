@@ -1,5 +1,8 @@
 import type { Payload } from 'payload';
 
+import { toPayloadRequest } from '../seams/request.js';
+import type { FrogBotRequest } from '../types/request.js';
+
 type End = (committed: boolean) => void;
 
 const waiting = new WeakMap<Payload, Map<number | string, End[]>>();
@@ -46,4 +49,18 @@ export function onTransactionEnd({
   const ends = waiting.get(payload);
 
   ends?.set(transactionID, [...(ends.get(transactionID) ?? []), run]);
+}
+
+/**
+ * Settles once the transaction `req` is in ends: `true` when it committed, `false` when it rolled
+ * back. Work that must see the transaction's rows from outside it, such as a turn started inside a
+ * collection hook that outlives the hook, waits for it.
+ */
+export async function transactionEnded(req: FrogBotRequest): Promise<boolean> {
+  const { payload, transactionID: id } = toPayloadRequest(req);
+  const transactionID = await id;
+
+  if (transactionID === undefined || !waiting.has(payload)) return true;
+
+  return new Promise((run) => onTransactionEnd({ payload, run, transactionID }));
 }

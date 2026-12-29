@@ -995,6 +995,16 @@ The search index couldn't be set up.
 
 **Read more:** [Collection search › Setup checks](/search/overview#setup-checks)
 
+### <code id="turn.actor-not-found">turn.actor-not-found</code>
+
+`404` · Not retryable
+
+The user this turn runs as no longer exists.
+
+**What to do:** Send the message again as an existing user.
+
+**Read more:** [Turns and queued messages › Run turns as jobs](/chat/turns#run-turns-as-jobs)
+
 ### <code id="turn.already-settled">turn.already-settled</code>
 
 `409` · Not retryable
@@ -1034,6 +1044,16 @@ The chat couldn't be compacted.
 **What to do:** Retry, or pick another model for compaction.
 
 **Read more:** [Turns and queued messages › Compaction](/chat/turns#compaction)
+
+### <code id="turn.context-not-serializable">turn.context-not-serializable</code>
+
+`500` · Not retryable
+
+The server can't run this turn as a job.
+
+**What to do:** Server code put a value in `req.context` that JSON can't carry, and job turns save it as JSON. Keep only JSON values in it, or turn off `turn.job` for this agent.
+
+**Read more:** [Turns and queued messages › Run turns as jobs](/chat/turns#run-turns-as-jobs)
 
 ### <code id="turn.forbidden">turn.forbidden</code>
 
@@ -1105,6 +1125,16 @@ That turn is no longer running.
 
 **Read more:** [Turns and queued messages › Stop a turn](/chat/turns#stop-a-turn)
 
+### <code id="turn.not-started">turn.not-started</code>
+
+`503` · Retryable
+
+The turn's job could not start on this server.
+
+**What to do:** The server may be shutting down. Send the message again.
+
+**Read more:** [Turns and queued messages › Run turns as jobs](/chat/turns#run-turns-as-jobs)
+
 ### <code id="turn.nothing-to-compact">turn.nothing-to-compact</code>
 
 `409` · Not retryable
@@ -1124,6 +1154,16 @@ Tool calls are waiting for input.
 **What to do:** Settle the calls listed by `GET /api/agents/<slug>/chats/<chatId>/pending` first.
 
 **Read more:** [Ask the user questions › Answer over HTTP](/chat/questions#answer-over-http)
+
+### <code id="turn.running-elsewhere">turn.running-elsewhere</code>
+
+`409` · Not retryable
+
+The turn runs on another server.
+
+**What to do:** Read the reply from the chat's stream, `GET /api/agents/<slug>/chats/<chatId>/stream`.
+
+**Read more:** [Turns and queued messages › Run turns as jobs](/chat/turns#run-turns-as-jobs)
 
 ### <code id="turn.selection-unavailable">turn.selection-unavailable</code>
 

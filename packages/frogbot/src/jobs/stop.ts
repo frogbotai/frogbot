@@ -58,6 +58,11 @@ export function holdLease({ payload, token }: { payload: Payload; token: string 
   onStopSignal(stopServers);
 }
 
+/** Whether this process holds the job lease `token`: one of its own runners claimed that job. */
+export function holdsLease({ payload, token }: { payload: Payload; token: string }): boolean {
+  return states.get(payload)?.held.has(token) === true;
+}
+
 /**
  * Makes {@link stopJobs} wait for a claim until `settled`, when its transaction has committed or
  * rolled back, so the release never misses a claim it can't see yet.

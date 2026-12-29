@@ -254,6 +254,10 @@ function sanitizeAgentList({
       }
     }
 
+    if (agent.turn?.job !== undefined && typeof agent.turn.job !== 'boolean') {
+      throw new Error(`[frogbot] Agent '${agent.slug}' turn.job must be a boolean.`);
+    }
+
     if (agent.access !== undefined && typeof agent.access !== 'function') {
       throw new Error(`[frogbot] Agent '${agent.slug}' access must be a function.`);
     }

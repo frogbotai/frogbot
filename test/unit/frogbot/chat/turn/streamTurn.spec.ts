@@ -7,7 +7,7 @@ import type { StreamTurnProps } from '../../../../../packages/frogbot/src/chat/t
 const saved = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../../../packages/frogbot/src/chat/turn/state.js', () => ({
-  holdTurn: () => ({ signal: new AbortController().signal, stop: () => {} }),
+  holdTurn: () => ({ signal: new AbortController().signal, stop: () => {}, stopped: () => false }),
   findStopRequestedAt: () => Promise.resolve(null),
   releaseTurn: () => Promise.resolve(false),
 }));

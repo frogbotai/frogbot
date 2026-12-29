@@ -7,13 +7,16 @@ import type { TurnStart } from '../chat/chatContext.js';
 import { resolveChatContext } from '../chat/chatContext.js';
 import { sendOnce } from '../chat/sendOnce.js';
 import { buildTurnEndpoints, replayResponse } from '../chat/turn/endpoints.js';
+import { hostTurn, isRunningElsewhere, runsAsJob } from '../chat/turn/hostTurn.js';
 import type { TurnMessageDocument } from '../chat/turn/messages.js';
 import { messagesConfig } from '../chat/turn/messages.js';
 import { steerCreatedAt } from '../chat/turn/queue.js';
 import { listPendingCalls } from '../chat/turn/settle.js';
 import { findTurnState } from '../chat/turn/state.js';
-import { allClientTools, streamTurn } from '../chat/turn/streamTurn.js';
+import type { TurnStream } from '../chat/turn/streamTurn.js';
+import { allClientTools } from '../chat/turn/streamTurn.js';
 import { describeMessagesError, validateChatMessages } from '../chat/validateMessages.js';
+import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { formatIssuePath } from '../utilities/formatIssuePath.js';
@@ -120,7 +123,9 @@ export function buildAgentEndpoints() {
 
           if (context.status === 'queued') return queuedResponse({ context, eventStream });
 
-          const detached = eventStream && agent.config.stopOnDisconnect !== true;
+          const wait = req.searchParams?.get('wait') !== 'false';
+          const job = await runsAsJob({ agent, req });
+          const detached = !wait || (eventStream && agent.config.stopOnDisconnect !== true);
 
           const unanswered = new AbortController();
           const abortUnanswered = () => unanswered.abort(req.signal?.reason);
@@ -128,35 +133,56 @@ export function buildAgentEndpoints() {
           if (detached && req.signal?.aborted) abortUnanswered();
           else if (detached) req.signal?.addEventListener('abort', abortUnanswered, { once: true });
 
-          const turn = await streamTurn({
-            req,
-            agent,
-            claim: context.claim,
-            uiMessages: context.uiMessages,
-            strictAttachments: true,
-            selection: context.selection,
-            clientTools: allClientTools(agent),
-            abortSignal: detached ? unanswered.signal : (req.signal ?? undefined),
-            detached,
-            ...(eventStream
-              ? {}
-              : {
-                  onError: (error: unknown) => {
-                    throw error;
-                  },
-                }),
-          });
+          const disconnect = !job && detached ? unanswered.signal : (req.signal ?? undefined);
+          const stopsOnDisconnect = wait && (!job || agent.config.stopOnDisconnect === true);
+
+          const headers = {
+            'X-FrogBot-Chat-Id': String(context.chatId),
+            'X-FrogBot-Turn-Id': context.claim.attempt,
+          };
+
+          let turn: TurnStream;
+
+          try {
+            turn = await hostTurn({
+              req,
+              agent,
+              claim: context.claim,
+              uiMessages: context.uiMessages,
+              strictAttachments: true,
+              selection: context.selection,
+              clientTools: allClientTools(agent),
+              abortSignal: stopsOnDisconnect ? disconnect : undefined,
+              detached,
+              ...(eventStream || !wait
+                ? {}
+                : {
+                    onError: (error: unknown) => {
+                      throw error;
+                    },
+                  }),
+            });
+          } catch (error) {
+            if (!isRunningElsewhere(error)) throw error;
+
+            req.signal?.removeEventListener('abort', abortUnanswered);
+
+            if (!wait) return startedResponse({ chatId: context.chatId, headers });
+
+            if (eventStream) return followResponse({ req, chatId: context.chatId, headers });
+
+            return Response.json(
+              { status: 'running', chatId: context.chatId, turnId: context.claim.attempt },
+              { status: 202, headers },
+            );
+          }
 
           req.signal?.removeEventListener('abort', abortUnanswered);
 
+          if (!wait) return startedResponse({ chatId: context.chatId, headers });
+
           if (eventStream) {
-            return createUIMessageStreamResponse({
-              stream: turn.uiMessageStream,
-              headers: {
-                'X-FrogBot-Chat-Id': String(context.chatId),
-                'X-FrogBot-Turn-Id': context.claim.attempt,
-              },
-            });
+            return createUIMessageStreamResponse({ stream: turn.uiMessageStream, headers });
           }
 
           await turn.persistence;
@@ -190,6 +216,38 @@ export function buildAgentEndpoints() {
       },
     },
   ];
+}
+
+async function followResponse({
+  req,
+  chatId,
+  headers,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  headers: Record<string, string>;
+}): Promise<Response> {
+  const replay = await replayResponse({ req, chatId, headers });
+
+  if (replay.status !== 204) return replay;
+
+  return createUIMessageStreamResponse({
+    stream: createUIMessageStream({ execute: () => {} }),
+    headers,
+  });
+}
+
+function startedResponse({
+  chatId,
+  headers,
+}: {
+  chatId: string | number;
+  headers: Record<string, string>;
+}): Response {
+  return Response.json(
+    { status: 'started', chatId, turnId: headers['X-FrogBot-Turn-Id'] },
+    { status: 202, headers },
+  );
 }
 
 function invalidBody(issues: z.ZodError['issues']) {

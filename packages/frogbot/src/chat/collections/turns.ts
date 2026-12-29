@@ -2,7 +2,13 @@ import type { CollectionConfig } from '../../collections/config/types.js';
 
 export const CHAT_TURNS_SLUG = 'frogbot-chat-turns';
 
-export function defaultChatTurnsCollection(): CollectionConfig {
+/**
+ * The chat turn rows. With `jobs`, set when some turn can run as a job, each row also names the
+ * job running its turn.
+ */
+export function defaultChatTurnsCollection({
+  jobs = false,
+}: { jobs?: boolean } = {}): CollectionConfig {
   return {
     slug: CHAT_TURNS_SLUG,
     versions: false,
@@ -29,6 +35,7 @@ export function defaultChatTurnsCollection(): CollectionConfig {
       { name: 'attempt', type: 'text' },
       { name: 'leaseUntil', type: 'date' },
       { name: 'stopRequestedAt', type: 'date' },
+      ...(jobs ? [{ name: 'job', type: 'text' } as const] : []),
     ],
   };
 }

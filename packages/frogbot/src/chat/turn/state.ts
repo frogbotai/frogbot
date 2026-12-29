@@ -248,6 +248,46 @@ export async function requestStop({
   };
 }
 
+/**
+ * Records the job running `claim`'s turn. It fails when `claim` no longer holds the chat, or when
+ * this job already runs the turn, so a second claim of the same job never runs the turn again.
+ */
+export async function markTurnJob({
+  req,
+  claim,
+  job,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  job: DocID;
+}): Promise<boolean> {
+  return compareAndSet({
+    req,
+    collection: CHAT_TURNS_SLUG,
+    where: {
+      and: [
+        runningWhere(claim),
+        { leaseUntil: { greater_than: new Date().toISOString() } },
+        { or: [{ job: { exists: false } }, { job: { not_equals: String(job) } }] },
+      ],
+    },
+    data: { job: String(job) },
+  });
+}
+
+/** Whether `claim` is still the chat's running turn, so its runner may write. */
+export async function isCurrentClaim({
+  req,
+  claim,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+}): Promise<boolean> {
+  const turn = await findTurn({ req, chatId: claim.chatId });
+
+  return turn?.state === 'running' && turn.attempt === claim.attempt && !isExpired(turn.leaseUntil);
+}
+
 /** When someone stopped `claim`'s turn with `requestStop`, or `undefined` if nobody did. */
 export async function findStopRequestedAt({
   req,

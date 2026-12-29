@@ -337,6 +337,18 @@ const turnErrors = {
     hint: 'Send a new message instead of settling a call.',
     docs: '/chat/questions#answer-over-http',
   },
+  'turn.actor-not-found': {
+    status: 404,
+    title: 'The user this turn runs as no longer exists.',
+    hint: 'Send the message again as an existing user.',
+    docs: '/chat/turns#run-turns-as-jobs',
+  },
+  'turn.context-not-serializable': {
+    status: 500,
+    title: "The server can't run this turn as a job.",
+    hint: "Server code put a value in `req.context` that JSON can't carry, and job turns save it as JSON. Keep only JSON values in it, or turn off `turn.job` for this agent.",
+    docs: '/chat/turns#run-turns-as-jobs',
+  },
   'turn.not-found': {
     status: 404,
     title: 'Chat or message not found.',
@@ -354,6 +366,19 @@ const turnErrors = {
     title: 'That turn is no longer running.',
     hint: 'It already ended, or another turn replaced it. `data.currentTurnId` names the turn running now, if any.',
     docs: '/chat/turns#stop-a-turn',
+  },
+  'turn.running-elsewhere': {
+    status: 409,
+    title: 'The turn runs on another server.',
+    hint: "Read the reply from the chat's stream, `GET /api/agents/<slug>/chats/<chatId>/stream`.",
+    docs: '/chat/turns#run-turns-as-jobs',
+  },
+  'turn.not-started': {
+    status: 503,
+    title: "The turn's job could not start on this server.",
+    hint: 'The server may be shutting down. Send the message again.',
+    retryable: true,
+    docs: '/chat/turns#run-turns-as-jobs',
   },
   'turn.nothing-to-compact': {
     status: 409,

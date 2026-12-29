@@ -21,6 +21,7 @@ import {
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
 import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
+import { usesJobTurns } from './turn/usesJobTurns.js';
 import type { SanitizedChatConfig } from './types.js';
 
 export const DEFAULT_CHATS_SLUG = 'chats';
@@ -209,7 +210,7 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
   const collections = [
     ...searched,
     defaultChatAssetsCollection({ chatsSlug, userSlug }),
-    defaultChatTurnsCollection(),
+    defaultChatTurnsCollection({ jobs: usesJobTurns(config) }),
     defaultChatTurnEventsCollection(),
     ...artifacts,
   ];

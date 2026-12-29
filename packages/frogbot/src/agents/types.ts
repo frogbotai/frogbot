@@ -103,10 +103,15 @@ export type AgentChatOptions = {
 };
 
 /**
- * When a chat turn that outlives its request stops on its own. Each is in milliseconds, or `false`
- * for no limit.
+ * How the agent's chat turns run, and when a turn that outlives its request stops on its own.
+ * Each timeout is in milliseconds, or `false` for no limit.
  */
 export type AgentTurnOptions = {
+  /**
+   * Runs the agent's turns as `frogbot-run-turn` jobs (`true`) or inside the request (`false`).
+   * @default the app's `ai.turn.job`, which defaults to `false`
+   */
+  job?: boolean;
   /**
    * Stops the turn when the model sends nothing for this long while no tool runs.
    * @default 300000 (5 min)
@@ -240,6 +245,12 @@ export type AgentStreamMessageOpts = AgentRunOpts & {
   channelAccess?: ChannelChatAccess;
   clientTools?: ClientToolsOption;
   delivery?: MessageDelivery;
+  /**
+   * Waits for the reply. `false` starts the turn and resolves at once with its `turnId`, without
+   * the reply: read it from the chat's stream, `GET /api/agents/<slug>/chats/<chatId>/stream`.
+   * @default true
+   */
+  wait?: boolean;
 };
 
 export type AgentGenerateResult<O extends AIOutput = never> = GenerateTextResult<
@@ -266,6 +277,32 @@ export type AgentStreamMessageQueuedResult = {
   messageId: string;
   delivery: MessageDelivery;
 };
+
+/** What `streamMessage` resolves with under `wait: false`, once the turn has started. */
+export type AgentStreamMessageStartedResult = {
+  status: 'started';
+  chatId: DocID;
+  turnId: string;
+};
+
+/**
+ * What `streamMessage` resolves with when another runner took the turn's job, so the reply streams
+ * there. Read it from the chat's stream, `GET /api/agents/<slug>/chats/<chatId>/stream`.
+ */
+export type AgentStreamMessageRunningResult = {
+  status: 'running';
+  chatId: DocID;
+  turnId: string;
+};
+
+/** `streamMessage`, typed by `wait`: `false` never resolves with the reply. */
+export type AgentStreamMessage = <TWait extends boolean | undefined = undefined>(
+  opts: AgentStreamMessageOpts & { wait?: TWait },
+) => Promise<
+  TWait extends false
+    ? AgentStreamMessageQueuedResult | AgentStreamMessageStartedResult
+    : AgentStreamMessageResult | AgentStreamMessageQueuedResult | AgentStreamMessageRunningResult
+>;
 
 export type AgentCallOptions = {
   req?: FrogBotRequest;
@@ -294,9 +331,7 @@ export type AgentInstance = {
     opts: AgentGenerateOpts<O>,
   ) => Promise<AgentGenerateResult<O>>;
   stream: <O extends AIOutput = never>(opts: AgentStreamOpts<O>) => Promise<AgentStreamResult<O>>;
-  streamMessage: (
-    opts: AgentStreamMessageOpts,
-  ) => Promise<AgentStreamMessageResult | AgentStreamMessageQueuedResult>;
+  streamMessage: AgentStreamMessage;
 };
 
 export type AgentRegistry = Record<AgentSlug, AgentInstance>;

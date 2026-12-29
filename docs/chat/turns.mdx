@@ -222,13 +222,31 @@ defineAgent({
 })
 ```
 
-| Option | Default | Stops the turn when |
+| Option | Default | What it does |
 | --- | --- | --- |
-| `idleTimeoutMs` | 5 minutes | the model sends nothing for this long while no tool runs |
-| `toolIdleTimeoutMs` | 10 minutes | a running tool calls neither [`ctx.output`](/agents/overview#show-output-while-a-tool-runs) nor `ctx.heartbeat()` for this long |
-| `maxDurationMs` | `false` | the turn has run this long, however busy it is |
+| `job` | the app's `ai.turn.job`, else `false` | Runs the agent's turns as jobs. See [Run turns as jobs](#run-turns-as-jobs) |
+| `idleTimeoutMs` | 5 minutes | Stops the turn when the model sends nothing for this long while no tool runs |
+| `toolIdleTimeoutMs` | 10 minutes | Stops the turn when a running tool calls neither [`ctx.output`](/agents/overview#show-output-while-a-tool-runs) nor `ctx.heartbeat()` for this long |
+| `maxDurationMs` | `false` | Stops the turn once it has run this long, however busy it is |
 
-A tool that works quietly for longer than `toolIdleTimeoutMs`, such as a long download, calls `ctx.heartbeat()` now and then. A JSON request to the agent endpoint, and any turn of an agent with `stopOnDisconnect: true`, ends with its request, so these timeouts don't apply to it. A `settle` continuation outlives its request, so they do.
+A tool that works quietly for longer than `toolIdleTimeoutMs`, such as a long download, calls `ctx.heartbeat()` now and then. A JSON request to the agent endpoint, unless it runs as a [job](#run-turns-as-jobs), and any turn of an agent with `stopOnDisconnect: true`, ends with its request, so these timeouts don't apply to it. A `settle` continuation outlives its request, so they do.
+
+## Run turns as jobs
+
+By default a turn runs in the process that took its request. With `job: true`, each turn runs as a `frogbot-run-turn` [job](/jobs-queue/overview) instead, started at once in the same process, so callers see the same replies and response shapes:
+
+```ts
+export default buildConfig({
+  ai: { turn: { job: true } }, // every agent's turns
+  agents: [{ slug: 'quick-answers', turn: { job: false } }], // this one stays in the request
+});
+```
+
+Every way into a chat runs on the agent's host: the agent endpoint, `/settle`, a queued message's turn, `streamMessage`, and `generate` with a `chatId`. `generate` with an `output` schema, `generate` without a `chatId`, and consulted agents stay in their caller's process.
+
+The job saves only what rebuilds the turn: the chat, agent, turn id, the user's collection and id, `overrideAccess`, the locale, `req.context`, the model selection and the run options. It loads the user again by id, so the turn sees what that user can read now. Two kinds of request keep their turn in the request, where it ends with the request as any in-request turn does: one signed in by a custom auth strategy, such as an API key, because the user's record would lose the strategy's limits, and one inside a database transaction, such as a call from a collection hook, because a job can't see rows the transaction hasn't committed. A `req.context` value JSON can't carry exactly, such as a function or a `Date`, fails the send with `turn.context-not-serializable` before the turn starts. If this server can't start the job, for example while it shuts down, the job is cancelled, so it stays in the jobs collection marked cancelled, and the send fails with `turn.not-started`. If another runner took the job first, the turn runs there, and every caller gets the same answer with the turn's id: the agent endpoint and `/settle` answer `202` with `{ "status": "running", "chatId": "CHAT_ID", "turnId": "TURN_ID" }`, or the reply's replay on an event stream, `streamMessage` resolves with `{ status: 'running', chatId, turnId }`, and `generate`, which has no such result, fails with `turn.running-elsewhere`, whose `data.turnId` names the turn. A job runs its turn once: a second claim of the same job, for example after a server gave its lease back while the turn still ran, writes nothing. A user that no longer exists ends the turn with a `turn.actor-not-found` error part.
+
+`?wait=false` on the agent endpoint, or `wait: false` on `streamMessage`, answers as soon as the turn starts, with `202` and `{ "status": "started", "chatId": "CHAT_ID", "turnId": "TURN_ID" }`. Read the reply from the chat's [stream](#pick-up-a-reply-in-another-tab). A job turn ends with its request only when the agent sets `stopOnDisconnect: true`. The task's output, `output.outcome` on the job's `log` entry, records how the turn ended: `finished`, `awaiting`, `stopped`, `error`, `interrupted`, or `superseded` when another turn, or another run of the same job, held the chat. A job is deleted when it completes unless `jobs.deleteJobOnComplete` is `false`, so set that to keep each turn's job as its history.
 
 ## Crash recovery
 

@@ -21,7 +21,7 @@ function makeAgent(
     aiAgent: {} as AgentInstance['aiAgent'],
     generate: vi.fn<AgentInstance['generate']>(),
     stream: vi.fn<AgentInstance['stream']>(),
-    streamMessage: vi.fn<AgentInstance['streamMessage']>(),
+    streamMessage: () => Promise.reject(new Error('Not used by the manifest.')),
   };
 }
 
