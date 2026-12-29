@@ -38,7 +38,7 @@ export type TurnContext = {
    * The chat repo's root instructions and skill list, fenced. It is sent only while its baseline is the chat's, so a new
    * baseline, after a compaction or any other rebuild, reads the repo again.
    */
-  repo?: { text: string };
+  repo?: { text: string; checkouts?: { path: string; sha256: string }[] };
 };
 
 /** What decides which parts of a stored turn context are sent. */

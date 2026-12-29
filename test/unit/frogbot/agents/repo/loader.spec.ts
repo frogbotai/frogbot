@@ -501,6 +501,15 @@ describe('withRepoSkills', () => {
 });
 
 describe('repoContextOn', () => {
+  it('recognizes tools created by another copy of the server module after a reload', async () => {
+    const tools = codingTools();
+    vi.resetModules();
+    const reloaded = await import('../../../../../packages/frogbot/src/agents/repo/option.js');
+
+    expect(reloaded.repoContextOn({ tools })).toBe(true);
+    expect(reloaded.repoContextOn({ tools, repoContext: false })).toBe(false);
+  });
+
   it('is on for an agent with a coding tool, unless repoContext is false', () => {
     expect(repoContextOn({ tools: codingTools() })).toBe(true);
     expect(repoContextOn({ tools: [...codingTools()].map((tool) => ({ ...tool })) })).toBe(true);

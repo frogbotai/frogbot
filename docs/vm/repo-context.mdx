@@ -24,10 +24,15 @@ Everything is read from the VM's files as they are when it reads them, relative 
 | What | From | When |
 | --- | --- | --- |
 | Root instructions | `AGENTS.md`, else `CLAUDE.md`, in the working directory | The first turn whose VM is running, and the first turn after each rebuild of the system prompt |
+| Other checkouts | Each immediate child folder with a `.git` directory or file, using its own `AGENTS.md` or `CLAUDE.md` | With the root instructions, labeled with the folder they apply to |
 | Skill list | `.agents/skills/<id>/SKILL.md`, then `.claude/skills/<id>/SKILL.md` | With the root instructions |
 | A folder's own instructions | `AGENTS.md`, else `CLAUDE.md`, in each folder from the one `read` went into up to the working directory | After a `read` there, once per file and version until the next compaction |
 
 A chat's first turn doesn't start a VM. When a tool call creates the VM partway through a turn, the root instructions arrive on the next turn.
+
+For example, when setup clones into `api/` and `web/`, the first turn with a running VM sees the workspace rules and each checkout's rules. A later `read` sends a checkout's instructions again only if the file changed. Ordinary folders stay on demand.
+
+FrogBot checks up to 32 immediate folders in name order, skipping `.git` and symbolic links. Child instructions have a combined limit of 1 MiB. FrogBot logs omissions, and `read` still checks the folder it enters.
 
 Files are sent whole. A large `AGENTS.md` costs context on every turn of the chat, so keep it to what the agent needs. To protect the server's memory, a repo file over 1 MiB is never read: it is logged and left out, and a resource that large can't be loaded.
 

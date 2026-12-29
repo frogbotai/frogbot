@@ -1,8 +1,11 @@
 import type { SkillConfig } from '../../skills/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { untilAborted } from '../../utilities/untilAborted.js';
 import type { TurnContext } from '../context/store.js';
 import { REPO_TEXT_RULE, repoTag } from './fence.js';
 import { instructionsIn, logSkipped, type RepoFile } from './files.js';
+import { formatNested } from './nested.js';
+import { checkoutInstructions } from './roots.js';
 import { offeredSkills, repoSkills } from './skills.js';
 import { runningChatVM } from './vm.js';
 
@@ -38,34 +41,55 @@ export function formatRepoBlock({
   ].join('\n');
 }
 
-/**
- * The chat's repo context: its root `AGENTS.md`, else `CLAUDE.md`, and its skills, read from the files of the chat's
- * VM when it is running. `undefined` when there is no running VM or nothing to show; a failed read is logged, never thrown.
- */
+/** Reads workspace and checkout instructions and skills from a running chat VM. Skips missing or unreadable files. */
 export async function loadRepoContext({
   req,
   chatId,
   overrideAccess,
   appSkills,
+  signal,
 }: {
   req: FrogBotRequest;
   chatId: number | string;
   overrideAccess: boolean;
   appSkills: readonly SkillConfig[];
+  signal?: AbortSignal;
 }): Promise<TurnContext['repo']> {
+  signal?.throwIfAborted();
+
   try {
-    const target = await runningChatVM({ req, agent: { chatId }, overrideAccess });
+    const target = await untilAborted(
+      runningChatVM({ req, agent: { chatId }, overrideAccess }),
+      signal,
+    );
 
     if (!target) return undefined;
 
-    const [root, skills] = await Promise.all([instructionsIn(target, ''), repoSkills(target)]);
-    const text = formatRepoBlock({
+    signal?.throwIfAborted();
+
+    const [root, skills, checkouts] = await untilAborted(
+      Promise.all([
+        instructionsIn(target, ''),
+        repoSkills(target),
+        checkoutInstructions(target, signal),
+      ]),
+      signal,
+    );
+
+    const workspace = formatRepoBlock({
       ...(root ? { root } : {}),
       skills: offeredSkills(skills, appSkills),
     });
 
-    return text === undefined ? undefined : { text };
+    const text = [workspace, ...checkouts.map(formatNested)].filter(Boolean).join('\n\n');
+
+    if (!text) return undefined;
+
+    return checkouts.length === 0
+      ? { text }
+      : { text, checkouts: checkouts.map(({ path, sha256 }) => ({ path, sha256 })) };
   } catch (error) {
+    signal?.throwIfAborted();
     logSkipped(req, 'instructions', error);
 
     return undefined;

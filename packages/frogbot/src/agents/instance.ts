@@ -78,7 +78,7 @@ import {
   withoutAnyCacheControl,
 } from './promptCache.js';
 import { loadRepoContext } from './repo/block.js';
-import { deliveredIn } from './repo/nested.js';
+import { deliveredIn, deliveryKey } from './repo/nested.js';
 import { repoContextOn } from './repo/option.js';
 import type { ResolvedAgentSelection } from './service.js';
 import {
@@ -139,7 +139,6 @@ export function createAgentInstance(
   const clientTools = (agentConfig.tools ?? []).filter(isClientTool);
   const clientToolSlugs = new Set(clientTools.map(({ slug }) => slug));
   const clientSteps = new WeakSet<ModelMessage[]>();
-  const repoContext = repoContextOn(agentConfig);
   const tools = toAISDKTools(agentConfig.tools, {
     skip: (messages) => clientSteps.has(messages),
   });
@@ -205,6 +204,14 @@ export function createAgentInstance(
     ...(output === undefined ? {} : { output }),
     prepareCall: async ({ options, ...call }) => {
       const history = options.chatId === undefined ? undefined : options.compaction?.history;
+      const run = runs.get(options)!;
+      const repoContext =
+        Boolean(history && frogbot.config.vm) &&
+        repoContextOn({
+          ...agentConfig,
+          tools: (agentConfig.tools ?? []).filter((tool) => !run.denied.has(tool.slug)),
+        });
+
       const repo =
         repoContext && history
           ? { sent: deliveredIn(compactedHistory(history).messages) }
@@ -226,8 +233,6 @@ export function createAgentInstance(
       const kinds = new Set(options.clientTools?.kinds ?? []);
       const req = options.req!;
       const chatId = options.chatId;
-      const run = runs.get(options)!;
-
       const mcpToolNames = Object.keys(run.mcpTools);
       const memory = agentConfig.memory ? { req, agent: ctx.agent } : undefined;
       const build: BuildSections = (section) =>
@@ -283,10 +288,19 @@ export function createAgentInstance(
                     chatId,
                     overrideAccess: ctx.overrideAccess,
                     appSkills: agentConfig.skills ?? [],
+                    ...(run.abortSignal ? { signal: run.abortSignal } : {}),
                   }),
               }
             : {}),
         });
+
+        if (repo) {
+          const current = [chat.saved?.[1], ...contexts.values()].find(
+            (context) => context?.baseline === chat.baseline.id && context.repo,
+          )?.repo;
+
+          for (const file of current?.checkouts ?? []) repo.sent.add(deliveryKey(file));
+        }
 
         run.baseline = chat.baseline;
         run.turnContext = chat.turn;
