@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { AgentStreamMessageResult } from 'frogbot';
-import { claimTurn, findTurnState, queueTurn, TURN_TASK_SLUG } from 'frogbot/test';
+import { claimTurn, findTurnState, TURN_TASK_SLUG } from 'frogbot/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot';
@@ -28,6 +28,8 @@ const password = 'frogbot-int-password';
 type TurnJob = {
   id: number | string;
   taskSlug: string;
+  hasError?: boolean | null;
+  error?: unknown;
   input: Record<string, unknown>;
   log?: Array<{ output?: { outcome?: string } | null }> | null;
   completedAt?: string | null;
@@ -424,14 +426,8 @@ describe('chat turns as jobs', () => {
 
   it('ends a queued turn whose user was deleted with an error, and frees the chat', async () => {
     const chatId = await newChat();
-    const queued = await queueTurn({
-      frogbot: booted.frogbot,
-      chatId,
-      agent: booted.frogbot.agents[agentSlug],
-      actor: { user: { collection: usersSlug, id: await deletedUserId() } },
-    });
 
-    expect(queued).toMatchObject({ turnId: expect.any(String) });
+    await runAsDeletedUser(chatId);
 
     const [done] = await finishedJobs(1);
 
@@ -478,13 +474,7 @@ describe('chat turns as jobs', () => {
   it('logs an error part for a turn whose user was deleted, so followers see why it ended', async () => {
     const chatId = await newChat();
 
-    await queueTurn({
-      frogbot: booted.frogbot,
-      chatId,
-      agent: booted.frogbot.agents[agentSlug],
-      actor: { user: { collection: usersSlug, id: await deletedUserId() } },
-    });
-
+    await runAsDeletedUser(chatId);
     await finishedJobs(1);
 
     const { docs } = await booted.frogbot.find({
@@ -518,15 +508,19 @@ describe('chat turns as jobs', () => {
     });
 
     const response = await post(`/agents/${agentSlug}`, { prompt: 'Hi' });
-    const body = (await response.json()) as { status: string; chatId: string };
+    const body = (await response.json()) as { status: string; chatId: string; turnId: string };
 
     expect(response.status).toBe(202);
-    expect(body.status).toBe('running');
+    expect(body).toEqual({
+      status: 'running',
+      chatId: body.chatId,
+      turnId: response.headers.get('x-frogbot-turn-id'),
+    });
     await expect(turnState(body.chatId)).resolves.toBe('running');
     expect(await turnJobs()).toHaveLength(1);
   });
 
-  it('cancels a job this server could not start, frees the chat and answers 503', async () => {
+  it('cancels a job this server could not start, keeps it in the history, frees the chat and answers 503', async () => {
     vi.spyOn(booted.frogbot.jobs, 'runByID').mockResolvedValue(undefined as never);
 
     const response = await post(`/agents/${agentSlug}`, { prompt: 'Hi' });
@@ -539,7 +533,9 @@ describe('chat turns as jobs', () => {
 
     expect(response.status).toBe(503);
     expect(body.code).toBe('turn.not-started');
-    expect(await turnJobs()).toEqual([]);
+    expect(await turnJobs()).toEqual([
+      expect.objectContaining({ hasError: true, error: { cancelled: true } }),
+    ]);
     await expect(turnState(chats[0].id)).resolves.toBe('idle');
   });
 
@@ -575,7 +571,7 @@ describe('chat turns as jobs', () => {
     const response = await post(`/agents/${agentSlug}`, { prompt: 'Hi' });
 
     expect(response.status).toBe(202);
-    expect(await response.json()).toMatchObject({ status: 'running' });
+    expect(await response.json()).toMatchObject({ status: 'running', turnId: expect.any(String) });
   });
 
   function takeJobFirst() {
@@ -594,6 +590,30 @@ describe('chat turns as jobs', () => {
 
       return runByID(args) as never;
     });
+  }
+
+  async function runAsDeletedUser(chatId: number | string) {
+    const claim = await claimTurn({
+      req: await booted.frogbot.createRequest({}),
+      chatId,
+      from: 'idle',
+    });
+
+    const job = await booted.frogbot.jobs.queue({
+      task: TURN_TASK_SLUG as never,
+      input: {
+        chatId,
+        agent: agentSlug,
+        turnId: claim!.attempt,
+        user: { collection: usersSlug, id: await deletedUserId() },
+        overrideAccess: false,
+        context: {},
+        selection: {},
+      },
+      overrideAccess: true,
+    });
+
+    await booted.frogbot.jobs.runByID({ id: job.id, overrideAccess: true });
   }
 
   async function deletedUserId() {

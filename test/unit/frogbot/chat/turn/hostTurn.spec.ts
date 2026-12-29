@@ -10,9 +10,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../../../packages/frogbot/src/chat/turn/state.js', () => ({
-  claimTurn: vi.fn(),
   releaseTurn: mocks.releaseTurn,
   requestStop: vi.fn(),
+  TURN_LEASE_DURATION: 60_000,
 }));
 
 vi.mock('../../../../../packages/frogbot/src/chat/turn/streamTurn.js', () => ({
@@ -131,6 +131,17 @@ describe('hostTurn', () => {
     const stream = { ended: Promise.resolve('finished') };
 
     Object.assign(turn.req, { user: { id: 7, collection: 'users', _strategy: 'api-key' } });
+    mocks.streamTurn.mockResolvedValue(stream);
+
+    await expect(hostTurn(turn)).resolves.toBe(stream);
+    expect(queue).not.toHaveBeenCalled();
+  });
+
+  it('keeps a turn inline when its request is inside a database transaction', async () => {
+    const { props: turn, queue } = props({ appJob: true });
+    const stream = { ended: Promise.resolve('finished') };
+
+    Object.assign(turn.req, { transactionID: Promise.resolve('tx-1') });
     mocks.streamTurn.mockResolvedValue(stream);
 
     await expect(hostTurn(turn)).resolves.toBe(stream);

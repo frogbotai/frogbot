@@ -1047,11 +1047,11 @@ The chat couldn't be compacted.
 
 ### <code id="turn.context-not-serializable">turn.context-not-serializable</code>
 
-`400` · Not retryable
+`500` · Not retryable
 
-A job turn can't carry this request's context.
+The server can't run this turn as a job.
 
-**What to do:** Job turns save `req.context` as JSON. Keep only JSON values in it, or turn off `turn.job` for this agent.
+**What to do:** Server code put a value in `req.context` that JSON can't carry, and job turns save it as JSON. Keep only JSON values in it, or turn off `turn.job` for this agent.
 
 **Read more:** [Turns and queued messages › Run turns as jobs](/chat/turns#run-turns-as-jobs)
 

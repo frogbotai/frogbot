@@ -11,7 +11,7 @@ import { openTurnEventLog } from './events.js';
 import type { TurnJobInput, TurnJobOutcome } from './hostTurn.js';
 import { takeTurnWaiter, TURN_TASK_SLUG } from './hostTurn.js';
 import { loadChatHistory } from './messages.js';
-import { isCurrentClaim, releaseTurn } from './state.js';
+import { isCurrentClaim, markTurnJob, releaseTurn } from './state.js';
 import { streamTurn, TURN_ERROR_MESSAGE } from './streamTurn.js';
 import type { TurnClaim } from './types.js';
 
@@ -26,17 +26,27 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
     throw new Error(`[frogbot] Job task slug '${TURN_TASK_SLUG}' is reserved for job turns.`);
   }
 
-  const handler: TaskConfig<TurnTask>['handler'] = async ({ input, req: jobReq }) => {
+  const handler: TaskConfig<TurnTask>['handler'] = async ({ input, job, req: jobReq }) => {
+    const waiter = takeTurnWaiter(input.turnId);
     const frogbot = getFrogBotInstance(jobReq.payload);
 
     if (!frogbot) throw new Error('[frogbot] The turn task requires an initialized FrogBot.');
 
     const claim = { chatId: input.chatId, attempt: input.turnId };
     const base = await frogbot.createRequest({});
-    const waiter = takeTurnWaiter(input.turnId);
 
     if (!(await isCurrentClaim({ req: base, claim }))) {
       waiter?.reject(frogbotError('turn.in-progress', 'Another turn now holds this chat.'));
+
+      return { output: { outcome: 'superseded' } };
+    }
+
+    if (!(await markTurnJob({ req: base, claim, job: job.id }))) {
+      waiter?.reject(
+        frogbotError('turn.running-elsewhere', {
+          data: { chatId: claim.chatId, turnId: claim.attempt, jobId: job.id },
+        }),
+      );
 
       return { output: { outcome: 'superseded' } };
     }

@@ -344,9 +344,9 @@ const turnErrors = {
     docs: '/chat/turns#run-turns-as-jobs',
   },
   'turn.context-not-serializable': {
-    status: 400,
-    title: "A job turn can't carry this request's context.",
-    hint: 'Job turns save `req.context` as JSON. Keep only JSON values in it, or turn off `turn.job` for this agent.',
+    status: 500,
+    title: "The server can't run this turn as a job.",
+    hint: "Server code put a value in `req.context` that JSON can't carry, and job turns save it as JSON. Keep only JSON values in it, or turn off `turn.job` for this agent.",
     docs: '/chat/turns#run-turns-as-jobs',
   },
   'turn.not-found': {

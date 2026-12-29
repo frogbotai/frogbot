@@ -246,10 +246,11 @@ export type AgentStreamMessageOpts = AgentRunOpts & {
   clientTools?: ClientToolsOption;
   delivery?: MessageDelivery;
   /**
-   * `false` starts the turn and resolves at once with its `turnId`, without the reply. Read the
-   * reply from the chat's stream, `GET /api/agents/<slug>/chats/<chatId>/stream`.
+   * Waits for the reply. `false` starts the turn and resolves at once with its `turnId`, without
+   * the reply: read it from the chat's stream, `GET /api/agents/<slug>/chats/<chatId>/stream`.
+   * @default true
    */
-  wait?: false;
+  wait?: boolean;
 };
 
 export type AgentGenerateResult<O extends AIOutput = never> = GenerateTextResult<
@@ -277,14 +278,41 @@ export type AgentStreamMessageQueuedResult = {
   delivery: MessageDelivery;
 };
 
-/**
- * What `streamMessage` resolves with once the turn has started without waiting for it: with
- * `wait: false`, or when another runner took the turn's job.
- */
+/** What `streamMessage` resolves with under `wait: false`, once the turn has started. */
 export type AgentStreamMessageStartedResult = {
   status: 'started';
   chatId: DocID;
   turnId: string;
+};
+
+/**
+ * What `streamMessage` resolves with when another runner took the turn's job, so the reply streams
+ * there. Read it from the chat's stream, `GET /api/agents/<slug>/chats/<chatId>/stream`.
+ */
+export type AgentStreamMessageRunningResult = {
+  status: 'running';
+  chatId: DocID;
+  turnId: string;
+};
+
+/** `streamMessage`, typed by `wait`: `false` never resolves with the reply. */
+export type AgentStreamMessage = {
+  (
+    opts: AgentStreamMessageOpts & { wait: false },
+  ): Promise<AgentStreamMessageQueuedResult | AgentStreamMessageStartedResult>;
+  (
+    opts: AgentStreamMessageOpts & { wait?: true },
+  ): Promise<
+    AgentStreamMessageResult | AgentStreamMessageQueuedResult | AgentStreamMessageRunningResult
+  >;
+  (
+    opts: AgentStreamMessageOpts,
+  ): Promise<
+    | AgentStreamMessageResult
+    | AgentStreamMessageQueuedResult
+    | AgentStreamMessageStartedResult
+    | AgentStreamMessageRunningResult
+  >;
 };
 
 export type AgentCallOptions = {
@@ -314,11 +342,7 @@ export type AgentInstance = {
     opts: AgentGenerateOpts<O>,
   ) => Promise<AgentGenerateResult<O>>;
   stream: <O extends AIOutput = never>(opts: AgentStreamOpts<O>) => Promise<AgentStreamResult<O>>;
-  streamMessage: (
-    opts: AgentStreamMessageOpts,
-  ) => Promise<
-    AgentStreamMessageResult | AgentStreamMessageQueuedResult | AgentStreamMessageStartedResult
-  >;
+  streamMessage: AgentStreamMessage;
 };
 
 export type AgentRegistry = Record<AgentSlug, AgentInstance>;

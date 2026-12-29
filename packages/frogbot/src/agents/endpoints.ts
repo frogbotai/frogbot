@@ -6,7 +6,7 @@ import { aiError } from '../ai/aiError.js';
 import type { TurnStart } from '../chat/chatContext.js';
 import { findSentMessage, resolveChatContext } from '../chat/chatContext.js';
 import { buildTurnEndpoints, replayResponse } from '../chat/turn/endpoints.js';
-import { hostTurn, isJobTurn, isRunningElsewhere } from '../chat/turn/hostTurn.js';
+import { hostTurn, isRunningElsewhere, runsAsJob } from '../chat/turn/hostTurn.js';
 import type { TurnMessageDocument } from '../chat/turn/messages.js';
 import { messagesConfig } from '../chat/turn/messages.js';
 import { steerCreatedAt } from '../chat/turn/queue.js';
@@ -120,7 +120,7 @@ export function buildAgentEndpoints() {
           if (context.status === 'queued') return queuedResponse({ context, eventStream });
 
           const wait = req.searchParams?.get('wait') !== 'false';
-          const job = isJobTurn({ agent, config: req.frogbot.config });
+          const job = await runsAsJob({ agent, req });
           const detached = !wait || (eventStream && agent.config.stopOnDisconnect !== true);
 
           const unanswered = new AbortController();
@@ -168,7 +168,7 @@ export function buildAgentEndpoints() {
             if (eventStream) return followResponse({ req, chatId: context.chatId, headers });
 
             return Response.json(
-              { status: 'running', chatId: context.chatId },
+              { status: 'running', chatId: context.chatId, turnId: context.claim.attempt },
               { status: 202, headers },
             );
           }

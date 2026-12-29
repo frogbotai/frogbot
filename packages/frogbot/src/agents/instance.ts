@@ -30,7 +30,7 @@ import { toAgentModelMessages } from '../chat/modelInput/toAgentModelMessages.js
 import type { AttachmentHashes } from '../chat/modelInput/toModelInput.js';
 import { toModelInput } from '../chat/modelInput/toModelInput.js';
 import { actorFromRequest } from '../chat/turn/actor.js';
-import { hostTurn, isJobTurn, isRunningElsewhere } from '../chat/turn/hostTurn.js';
+import { hostTurn, isRunningElsewhere, runsAsJob } from '../chat/turn/hostTurn.js';
 import { messagesConfig, repairInterruptedParts } from '../chat/turn/messages.js';
 import { promoteSteerMessages } from '../chat/turn/queue.js';
 import { releaseIdleTurn } from '../chat/turn/releaseIdleTurn.js';
@@ -89,9 +89,11 @@ import type {
   AgentGenerateResult,
   AgentInstance,
   AgentSelection,
+  AgentStreamMessage,
   AgentStreamMessageOpts,
   AgentStreamMessageQueuedResult,
   AgentStreamMessageResult,
+  AgentStreamMessageRunningResult,
   AgentStreamMessageStartedResult,
   AgentStreamOpts,
   AgentStreamResult,
@@ -902,7 +904,7 @@ export function createAgentInstance(
     if (
       chatId !== undefined &&
       output === undefined &&
-      isJobTurn({ agent: instance, config: frogbot.config })
+      (await runsAsJob({ agent: instance, req }))
     ) {
       const turn = await hostTurn({
         req,
@@ -1003,10 +1005,13 @@ export function createAgentInstance(
     return runStream(await buildCall(selection ? { ...opts, selection } : opts), output);
   };
 
-  const streamMessage = async (
+  const streamMessage = (async (
     opts: AgentStreamMessageOpts,
   ): Promise<
-    AgentStreamMessageResult | AgentStreamMessageQueuedResult | AgentStreamMessageStartedResult
+    | AgentStreamMessageResult
+    | AgentStreamMessageQueuedResult
+    | AgentStreamMessageStartedResult
+    | AgentStreamMessageRunningResult
   > => {
     const { chatId, channelAccess, clientTools, delivery, wait, ...runOpts } = opts;
     const req = await frogbot.createRequest(runOpts.req);
@@ -1056,16 +1061,18 @@ export function createAgentInstance(
       throw error;
     });
 
-    if (!turn || wait === false) {
-      return { status: 'started', chatId: context.chatId, turnId: context.claim.attempt };
-    }
+    const started = { chatId: context.chatId, turnId: context.claim.attempt };
+
+    if (wait === false) return { status: 'started', ...started };
+
+    if (!turn) return { status: 'running', ...started };
 
     return Object.assign(turn.result, {
       chatId: context.chatId,
       uiMessageStream: turn.uiMessageStream,
       persistence: turn.persistence,
     });
-  };
+  }) as AgentStreamMessage;
 
   instance = {
     slug: agentConfig.slug,
