@@ -191,6 +191,116 @@ describe('smolvmAdapter', () => {
     await adapter.destroy(ref);
   });
 
+  it('sends an empty update to revoke values on a machine with credential bindings', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const vmId = 'policy-revoke';
+    const saved: VMMachineSpec = {
+      network: ['git.example.com'],
+      credentials: { TOKEN: { hosts: ['git.example.com'] } },
+    };
+
+    const { binding } = await adapter.create({
+      vmId,
+      labels: { 'frogbot-vm': vmId },
+      machine: saved,
+    });
+
+    const ref = { vmId, binding, machine: saved };
+
+    await adapter.start({ ...ref, credentials: { TOKEN: 'value' } });
+
+    expect(smolvm.simulate.credentials(binding)).toEqual({ TOKEN: 'value' });
+
+    await adapter.start({ ...ref, credentials: {} });
+
+    expect(smolvm.simulate.credentials(binding)).toEqual({});
+
+    await adapter.destroy(ref);
+  });
+
+  async function policyMachine(state: string) {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const vmId = 'policy-failure-' + state;
+    const { binding } = await adapter.create({ vmId, labels: { 'frogbot-vm': vmId }, machine });
+    const ref = { vmId, binding, machine };
+
+    if (state === 'running') await adapter.start({ ...ref, credentials: {} });
+
+    return { adapter, vmId, ref };
+  }
+
+  it.each(['stopped', 'running'])(
+    'restores the saved network after a failed change on a %s machine',
+    async (state) => {
+      const { adapter, vmId, ref } = await policyMachine(state);
+
+      await expect(
+        adapter.start({
+          ...ref,
+          network: ['docs.example.invalid'],
+          credentials: { UNDECLARED: 'value' },
+        }),
+      ).rejects.toThrow();
+
+      expect(smolvm.networks.get('frogbot-' + vmId)).toEqual({ mode: 'blocked' });
+      expect(await adapter.inspect(ref)).toMatchObject({ state: 'stopped' });
+
+      await adapter.destroy(ref);
+    },
+  );
+
+  it('reconciles an interrupted change on a fresh adapter without rewriting a live policy', async () => {
+    const vmId = 'policy-retry';
+    const { binding } = await smolvmAdapter({ url: smolvm.url }).create({
+      vmId,
+      labels: { 'frogbot-vm': vmId },
+      machine,
+    });
+
+    smolvm.networks.set('frogbot-' + vmId, { mode: 'allowCidrs', hosts: ['docs.example.invalid'] });
+
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const ref = { vmId, binding, machine, credentials: {} };
+
+    await adapter.start(ref);
+
+    expect(smolvm.networks.get('frogbot-' + vmId)).toEqual({ mode: 'blocked' });
+
+    smolvm.requests.length = 0;
+    await adapter.start(ref);
+    await adapter.pause!(ref);
+    await adapter.start(ref);
+
+    expect(await adapter.inspect(ref)).toMatchObject({ state: 'running' });
+    expect(smolvm.requests.some((line) => line.endsWith('/network'))).toBe(false);
+    expect(smolvm.requests.some((line) => line.endsWith('/credential-values'))).toBe(false);
+
+    await adapter.destroy(ref);
+  });
+
+  it('refuses to boot with a stale policy if the host requires a stop to restore it', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const vmId = 'policy-running';
+    const { binding } = await adapter.create({ vmId, labels: { 'frogbot-vm': vmId }, machine });
+    const ref = { vmId, binding, credentials: {} };
+
+    await adapter.start({ ...ref, network: ['docs.example.invalid'] });
+    smolvm.requests.length = 0;
+
+    await expect(adapter.start({ ...ref, machine })).rejects.toMatchObject({
+      code: 'vm.running',
+    });
+    expect(smolvm.requests.some((line) => line.endsWith('/start'))).toBe(false);
+    expect(smolvm.requests.some((line) => line.endsWith('/credential-values'))).toBe(false);
+
+    await adapter.stop(ref);
+    await adapter.start({ ...ref, machine });
+
+    expect(smolvm.networks.get('frogbot-' + vmId)).toEqual({ mode: 'blocked' });
+
+    await adapter.destroy(ref);
+  });
+
   it('signs in with the URL password, and never stores or prints it', async () => {
     const url = proxied.url.replace('://', '://app:p%40ss@');
     const { binding } = await smolvmAdapter({ url }).create({
