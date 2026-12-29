@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import type { Access, CollectionConfig, FrogBotInstance, ToolCtx } from 'frogbot';
+import type { Access, CollectionConfig, ToolCtx } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { recordTools } from 'frogbot/tools';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -86,7 +86,7 @@ const updateDeals = recordTools({ collections: [dealsSlug] })[7];
 const updateUsers = recordTools({ collections: [usersSlug] })[7];
 
 describe('update_records changes at the edges', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let editor: User;
   let count = 0;
 
@@ -223,7 +223,7 @@ describe('update_records changes at the edges', () => {
 
     const stored = parts.map((data) => ({ type: 'data-record-change', id: 'change-1', data }));
     const viewer = toPayloadRequest((await ctx(editor)).req);
-    const [open] = (await viewableParts(viewer, stored)) as typeof stored;
+    const [open] = await viewableParts(viewer, stored);
 
     expect(open?.data?.fields).toMatchObject([{ path: 'company', after: 'Acme Confidential' }]);
 
@@ -235,7 +235,7 @@ describe('update_records changes at the edges', () => {
     });
 
     const later = toPayloadRequest((await ctx(editor)).req);
-    const [reopened] = (await viewableParts(later, stored)) as typeof stored;
+    const [reopened] = await viewableParts(later, stored);
 
     expect(JSON.stringify(reopened)).not.toContain('Acme Confidential');
     expect(reopened?.data?.fields).toMatchObject([

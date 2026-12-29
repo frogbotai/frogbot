@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import type { CollectionConfig, FrogBotInstance, ToolCtx } from 'frogbot';
+import type { CollectionConfig, ToolCtx } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { recordTools } from 'frogbot/tools';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,7 +33,7 @@ const Deals: CollectionConfig = {
 const updateDeals = recordTools({ collections: ['locale-deals'] })[7];
 
 describe('update_records changes in a second locale', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     await rm(databasePath, { force: true });
