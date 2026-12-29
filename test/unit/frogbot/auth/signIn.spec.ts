@@ -286,10 +286,11 @@ describe('sign-in callback address', () => {
       frogbot: {
         logger: { error: vi.fn(), warn: vi.fn() },
         config: {
+          serverURL: 'not a url',
+          routes: { api: '/api' },
           _internal: {
             payloadConfig: Promise.resolve({
-              serverURL: 'not a url',
-              routes: { api: '/api', admin: '/admin' },
+              routes: { admin: '/admin' },
               admin: { user: 'users' },
               cookiePrefix: 'payload',
             }),

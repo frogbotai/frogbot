@@ -92,7 +92,7 @@ describe('linear', () => {
             req: {
               frogbot: {
                 config: {
-                  _internal: { payloadConfig: Promise.resolve({ admin: { user: 'users' } }) },
+                  admin: { user: 'users' },
                 },
                 find: vi.fn().mockResolvedValue({ docs: [] }),
               },
@@ -181,7 +181,7 @@ describe('linear', () => {
     const req = {
       frogbot: {
         config: {
-          _internal: { payloadConfig: Promise.resolve({ admin: { user: 'members' } }) },
+          admin: { user: 'members' },
         },
         find,
       },
