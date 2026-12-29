@@ -60,6 +60,33 @@ function part(message: UIMessage | undefined, toolCallId: string) {
 }
 
 describe('resumeMessage', () => {
+  it('rebuilds a finished step the log has and the stored reply lacks, whole', async () => {
+    const secondStep: UIMessageChunk[] = [
+      { type: 'start-step' },
+      { type: 'tool-input-start', toolCallId: 'call-3', toolName: 'read_notes' },
+      { type: 'tool-input-available', toolCallId: 'call-3', toolName: 'read_notes', input: {} },
+      { type: 'tool-output-available', toolCallId: 'call-3', output: 'Staff only' },
+      { type: 'finish-step' },
+    ];
+
+    for (const message of [saved, undefined]) {
+      const resumed = await resumeMessage({
+        message,
+        messageId,
+        chunks: [...firstStep, ...secondStep],
+        toolKind,
+      });
+
+      expect(resumed.repairs).toEqual([]);
+      expect(resumed.message?.parts.filter(({ type }) => type === 'step-start')).toHaveLength(2);
+      expect(part(resumed.message, 'call-1')).toMatchObject({ state: 'output-available' });
+      expect(part(resumed.message, 'call-3')).toMatchObject({
+        state: 'output-available',
+        output: 'Staff only',
+      });
+    }
+  });
+
   it('drops a step cut off mid model call, so the call runs again', async () => {
     const resumed = await resumeMessage({
       message: saved,

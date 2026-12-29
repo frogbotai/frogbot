@@ -25,10 +25,12 @@ export type ResumedMessage = {
 };
 
 /**
- * The reply a cut-off job turn resumes from. A step cut off before it called a tool is dropped, so
- * the model call runs again. One that called a tool is rebuilt from the log and kept, because the
- * call may have run: a resumable call is approved to run again with the same `toolCallId`, any
- * other unfinished call reads as interrupted, and the step is closed.
+ * The reply a cut-off job turn resumes from. Steps the log shows finished but the stored reply
+ * lacks, because the turn was cut off while saving them, are rebuilt from the log whole. A step cut
+ * off before it called a tool is dropped, so the model call runs again. One that called a tool is
+ * rebuilt from the log and kept, because the call may have run: a resumable call is approved to run
+ * again with the same `toolCallId`, any other unfinished call reads as interrupted, and the step is
+ * closed.
  */
 export async function resumeMessage({
   message,
@@ -38,9 +40,12 @@ export async function resumeMessage({
   interruptAll = false,
 }: ResumeMessageProps): Promise<ResumedMessage> {
   const base: UIMessage = message ?? { id: messageId, role: 'assistant', parts: [] };
-  const cut = chunks.slice(lastIndexOf(chunks, 'finish-step') + 1);
+  const lastFinish = lastIndexOf(chunks, 'finish-step');
+  const unsaved = unsavedSteps({ chunks, lastFinish, saved: savedSteps(base) });
+  const cut = chunks.slice(lastFinish + 1);
   const keepsCut = cut.some(({ type }) => type === 'tool-input-available');
-  const kept = keepsCut ? [...cut, ...closeOpenParts(cut)] : [];
+  const closing = keepsCut ? closeOpenParts(cut) : [];
+  const kept = [...unsaved, ...(keepsCut ? [...cut, ...closing] : [])];
   const rebuilt = await applyChunks(base, kept);
 
   const calls = rebuilt.parts.filter(isToolPart).filter((part) => part.providerExecuted !== true);
@@ -55,10 +60,36 @@ export async function resumeMessage({
   if (keepsCut) repairs.push({ type: 'finish-step' });
 
   return {
-    message: message || keepsCut ? await applyChunks(base, [...kept, ...repairs]) : undefined,
+    message:
+      message || kept.length > 0 ? await applyChunks(base, [...kept, ...repairs]) : undefined,
     keepsCut,
-    repairs: [...kept.slice(cut.length), ...repairs],
+    repairs: [...closing, ...repairs],
   };
+}
+
+function savedSteps(message: UIMessage): number {
+  return message.parts.filter(({ type }) => type === 'step-start').length;
+}
+
+function unsavedSteps({
+  chunks,
+  lastFinish,
+  saved,
+}: {
+  chunks: readonly UIMessageChunk[];
+  lastFinish: number;
+  saved: number;
+}): UIMessageChunk[] {
+  if (saved === 0) return chunks.slice(0, lastFinish + 1);
+
+  let steps = 0;
+
+  for (let index = 0; index < lastFinish; index++) {
+    if (chunks[index]?.type !== 'start-step') continue;
+    if (steps++ === saved) return chunks.slice(index, lastFinish + 1);
+  }
+
+  return [];
 }
 
 function repairCall({
