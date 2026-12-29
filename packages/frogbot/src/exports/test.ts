@@ -8,7 +8,7 @@ export { continueTurn } from '../chat/turn/continueTurn.js';
 export { TURN_EVENT_TIMING } from '../chat/turn/events.js';
 export { TURN_TASK_SLUG } from '../chat/turn/hostTurn.js';
 export { runQueuedTurn } from '../chat/turn/queue.js';
-export { MAX_TURN_RESUMES, RESUME_TASK_SLUG, resumeExpiredTurns } from '../chat/turn/resume.js';
+export { MAX_TURN_RESUMES, resumeExpiredTurns } from '../chat/turn/resume.js';
 export { listPendingCalls, settleClientToolCall } from '../chat/turn/settle.js';
 export { claimTurn, findTurnState, releaseTurn } from '../chat/turn/state.js';
 export type { FrogBotSanitizedConfig } from '../config/sanitized.js';
