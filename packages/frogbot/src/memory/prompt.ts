@@ -9,6 +9,8 @@ import type { Memory, MemoryResolvedScope } from './types.js';
 /** How many memories that aren't pinned are recalled for a turn. */
 export const RECALL_LIMIT = 5;
 
+const RECALL_TIMEOUT_MS = 5_000;
+
 const PINNED_PAGE = 1_000;
 
 /** The line inside `<saved-memories>` that tells the model what the memories are. */
@@ -148,34 +150,79 @@ export function textOf(message: ModelMessage): string {
   return message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
 }
 
+async function untilStopped<T>(
+  lookup: Promise<T>,
+  abortSignal: AbortSignal | undefined,
+): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stop: (() => void) | undefined;
+
+  try {
+    return await Promise.race([
+      lookup,
+      new Promise<undefined>((resolve) => {
+        stop = () => resolve(undefined);
+        abortSignal?.addEventListener('abort', stop, { once: true });
+      }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`Memory search took longer than ${RECALL_TIMEOUT_MS}ms.`)),
+          RECALL_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    if (stop) abortSignal?.removeEventListener('abort', stop);
+  }
+}
+
 /**
  * Memories that aren't pinned and match `query`, best first. A memory whose line `exclude` already holds under its ID
  * is left out, so a memory whose text changed is recalled again. A query with nothing to search for, such as "thanks",
  * recalls nothing.
+ *
+ * Recall never holds up or fails a turn: a search that throws or takes longer than 5 seconds is logged and recalls
+ * nothing, and so does one whose `abortSignal` aborts, without a log line.
  */
 export async function recallHits(
   source: MemoryRunSource,
   query: string,
-  exclude: ReadonlyMap<string, string> = new Map(),
+  {
+    exclude = new Map(),
+    abortSignal,
+  }: { exclude?: ReadonlyMap<string, string>; abortSignal?: AbortSignal } = {},
 ): Promise<Memory[]> {
-  if (memoryQueryWords(query).length === 0) return [];
+  if (abortSignal?.aborted || memoryQueryWords(query).length === 0) return [];
 
-  const run = await memoryRun(source);
-  const hits = await run.search({ query, limit: RECALL_LIMIT * 2 });
+  try {
+    const hits = await untilStopped(
+      memoryRun(source).then((run) => run.search({ query, limit: RECALL_LIMIT * 2 })),
+      abortSignal,
+    );
 
-  return hits
-    .filter(({ memory }) => !memory.pinned && exclude.get(memory.id) !== memoryLine(memory))
-    .slice(0, RECALL_LIMIT)
-    .map(({ memory }) => memory);
+    return (hits ?? [])
+      .filter(({ memory }) => !memory.pinned && exclude.get(memory.id) !== memoryLine(memory))
+      .slice(0, RECALL_LIMIT)
+      .map(({ memory }) => memory);
+  } catch (error) {
+    source.req.frogbot.logger.error(
+      { err: error, agent: source.agent.slug },
+      '[frogbot] Memory recall failed; answering without recalled memories.',
+    );
+
+    return [];
+  }
 }
 
 /** Memories that aren't pinned and match the last user message, as one `<saved-memories>` message. */
 export async function recallMemories(
   source: MemoryRunSource,
   messages: readonly ModelMessage[],
+  abortSignal?: AbortSignal,
 ): Promise<ModelMessage | undefined> {
   const last = messages[lastUserIndex(messages)];
-  const hits = await recallHits(source, last ? textOf(last).trim() : '');
+  const hits = await recallHits(source, last ? textOf(last).trim() : '', { abortSignal });
 
   if (hits.length === 0) return undefined;
 

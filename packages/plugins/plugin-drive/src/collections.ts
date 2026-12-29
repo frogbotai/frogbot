@@ -24,6 +24,7 @@ import {
   TEXT_TASK,
   trimPeople,
 } from './runtime.js';
+import { MAX_TEXT } from './text.js';
 import type { DriveItemKind } from './types.js';
 import { forgetVisible } from './visible.js';
 
@@ -129,7 +130,12 @@ function fileFields(): Field[] {
   return [
     { name: 'name', type: 'text', index: true, admin: { position: 'sidebar' } },
     { name: 'sha256', type: 'text', index: true, admin: { readOnly: true, hidden: true } },
-    { name: 'text', type: 'textarea', admin: { hidden: true, readOnly: true } },
+    {
+      name: 'text',
+      type: 'textarea',
+      maxLength: MAX_TEXT,
+      admin: { hidden: true, readOnly: true },
+    },
   ];
 }
 
@@ -278,7 +284,7 @@ export function withDrive(
       : {}),
     trash: true,
     ...(kind === 'file' ? { versions: collection.versions ?? true } : {}),
-    access: { ...collection.access, ...driveAccess(runtime, collection.access) },
+    access: { ...collection.access, ...driveAccess(runtime, kind, collection.access) },
     fields: [
       ...collection.fields,
       ...(kind === 'file' ? fileFields() : []),

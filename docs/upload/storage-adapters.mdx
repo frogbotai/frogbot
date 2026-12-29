@@ -52,6 +52,8 @@ s3Storage({
 
 Storage adapters run after every plugin, so an adapter also covers collections that plugins add.
 
+An S3 request that gets no answer for 30 seconds is tried again, and fails after up to three tries. To change the limit, set `config.requestHandler`, which replaces FrogBot's connection settings.
+
 ### Multiple adapters
 
 FrogBot's collections go to the first storage adapter in `storage`. To store one of them with a different adapter, list it in that adapter's `collections`. Setting one to `false` only takes effect in the first adapter. Listing the same collection in two adapters stops FrogBot at startup with an error.

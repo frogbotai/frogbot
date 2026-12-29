@@ -23,11 +23,11 @@ import { formatEventTime, hourCycleFor, plainSpaces } from './core/locale.js';
 import { DayColumn } from './DayColumn.js';
 import type { CalendarEventLayout } from './EventChip.js';
 import { SKELETON_HOURS } from './skeleton.js';
+import { useAllDay } from './useAllDay.js';
 import { useBarResize } from './useBarResize.js';
 import {
   type CalendarCreate,
   hasEnded,
-  isAllDayEvent,
   placementDays,
   useCalendar,
   type UseCalendarProps,
@@ -94,8 +94,10 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
   const days = getRangeDays(calendar.range, dayCount);
   const locale = props.locale ?? 'en-US';
   const displayZone = props.timeZone ?? 'UTC';
-  const isAllDay = (event: T) =>
-    isAllDayEvent(event, { dateOnly: props.dateOnly, timeZone: calendar.range.timeZone });
+  const isAllDay = useAllDay<T>({
+    dateOnly: props.dateOnly,
+    timeZone: calendar.range.timeZone,
+  });
 
   const timed = calendar.cells.filter(({ event }) => !isAllDay(event));
   const pending = props.pending

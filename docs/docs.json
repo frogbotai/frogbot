@@ -76,6 +76,11 @@
                 "pages": ["memory/overview"]
               },
               {
+                "group": "VMs",
+                "expanded": false,
+                "pages": ["vm/overview"]
+              },
+              {
                 "group": "Access Control",
                 "expanded": false,
                 "pages": [

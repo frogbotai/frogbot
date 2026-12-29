@@ -13,6 +13,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -23,12 +24,12 @@ import { rowRecordId } from '../../panel/recordSteps.js';
 import { patchPreference } from '../../preferences.js';
 import { LIST_TABLE } from '../tableSlot.js';
 import { useRowsChange } from '../useRowsChange.js';
+import { ColumnWidthsStyle } from './ColumnWidthsStyle.client.js';
 import { loadColumn, measureColumn } from './fitColumn.js';
 import {
   clampWidth,
   COLUMN_WIDTH,
   type ColumnWidths,
-  columnWidthsCss,
   CONTROL_COLUMNS,
   fitTitleWidth,
   fitWidth,
@@ -320,6 +321,8 @@ export function ListGrid({
 }) {
   const { phoneLayout, rowHeight, settings, widths } = useListGrid();
   const ref = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const [dragging, setDragging] = useState(false);
   const { available, cells, controls } = useGridMeasure(ref);
   const resolved: ColumnWidths = { ...settings.defaultWidths, ...widths };
   const columns = [...new Set(cells.map(headerAccessor))];
@@ -338,13 +341,13 @@ export function ListGrid({
   }
 
   const sticky = controls + (columns[0] ? (resolved[columns[0]] ?? 0) : 0);
-  const css = columnWidthsCss(resolved);
   const custom = typeof rowHeight === 'number';
   const lines = Math.max(1, Math.floor((rowHeightPx(rowHeight) - 28) / 28) + 1);
 
   return (
     <div
       className={baseClass}
+      data-list-grid={id}
       data-pending={pending ? '' : undefined}
       data-phone-rows={phoneLayout === 'rows' ? '' : undefined}
       data-row-height={custom ? 'custom' : rowHeight}
@@ -352,18 +355,13 @@ export function ListGrid({
       data-row-wrap={lines > 1 ? '' : undefined}
       onKeyDownCapture={tabToHandle}
       ref={ref}
-      style={
-        {
-          '--fb-list-grid-sticky': `${sticky}px`,
-          ...(custom ? { '--fb-row-height': `${rowHeight}px` } : {}),
-        } as CSSProperties
-      }
+      style={custom ? ({ '--fb-row-height': `${rowHeight}px` } as CSSProperties) : undefined}
     >
-      {css ? <style>{css}</style> : null}
+      <ColumnWidthsStyle dragging={dragging} grid={id} sticky={sticky} widths={resolved} />
       {children}
       {cells.map((cell) =>
         createPortal(
-          <ResizeHandle accessor={headerAccessor(cell)} cell={cell} />,
+          <ResizeHandle accessor={headerAccessor(cell)} cell={cell} onDrag={setDragging} />,
           cell,
           `${cell.closest('table')?.id ?? ''}:${headerAccessor(cell)}`,
         ),
@@ -372,7 +370,15 @@ export function ListGrid({
   );
 }
 
-function ResizeHandle({ accessor, cell }: { accessor: string; cell: HTMLTableCellElement }) {
+function ResizeHandle({
+  accessor,
+  cell,
+  onDrag,
+}: {
+  accessor: string;
+  cell: HTMLTableCellElement;
+  onDrag: (dragging: boolean) => void;
+}) {
   const { getWidth, resize, save, widths } = useListGrid();
   const drag = useRef<{ width: number; x: number } | null>(null);
   const [active, setActive] = useState(false);
@@ -380,11 +386,14 @@ function ResizeHandle({ accessor, cell }: { accessor: string; cell: HTMLTableCel
   const width = () => getWidth(accessor) ?? cell.getBoundingClientRect().width;
   const direction = () => (getComputedStyle(cell).direction === 'rtl' ? -1 : 1);
 
+  useEffect(() => () => onDrag(false), [onDrag]);
+
   const end = () => {
     if (!drag.current) return;
 
     drag.current = null;
     setActive(false);
+    onDrag(false);
     save();
   };
 
@@ -437,6 +446,7 @@ function ResizeHandle({ accessor, cell }: { accessor: string; cell: HTMLTableCel
       onKeyUp={(event) => {
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') save();
       }}
+      onLostPointerCapture={end}
       onPointerCancel={end}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -450,6 +460,7 @@ function ResizeHandle({ accessor, cell }: { accessor: string; cell: HTMLTableCel
       onPointerMove={(event) => {
         if (!drag.current) return;
 
+        onDrag(true);
         resize(accessor, drag.current.width + (event.clientX - drag.current.x) * direction());
       }}
       onPointerUp={end}

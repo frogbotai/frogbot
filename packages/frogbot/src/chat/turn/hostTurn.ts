@@ -9,6 +9,7 @@ import type { FrogBotError } from '../../errors/FrogBotError.js';
 import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { FROGBOT_QUEUE } from '../../jobs/autoRun.js';
 import { holdsLease } from '../../jobs/stop.js';
+import { withoutWake } from '../../jobs/wake.js';
 import { toPayloadRequest } from '../../seams/request.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { isRecord } from '../../utilities/isRecord.js';
@@ -201,13 +202,15 @@ export async function startTurnJob({
 
   try {
     jobId = (
-      await req.frogbot.jobs.queue({
-        task: TURN_TASK_SLUG,
-        queue: FROGBOT_QUEUE,
-        input,
-        overrideAccess: true,
-        req,
-      })
+      await withoutWake(() =>
+        req.frogbot.jobs.queue({
+          task: TURN_TASK_SLUG,
+          queue: FROGBOT_QUEUE,
+          input,
+          overrideAccess: true,
+          req,
+        }),
+      )
     ).id;
   } catch (error) {
     await notStarted(error);

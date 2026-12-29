@@ -243,14 +243,6 @@ export function RecordPanelProvider({
     [collectionSlug],
   );
 
-  const hasPanel = useCallback(
-    (collection: string) =>
-      collection === collectionSlug
-        ? enabled
-        : opensInPanel(getEntityConfig({ collectionSlug: collection }), permissions, embedded),
-    [collectionSlug, embedded, enabled, getEntityConfig, permissions],
-  );
-
   const open = useCallback<RecordPanelContextValue['open']>(
     (rawId, options) => {
       const id = String(rawId);
@@ -263,7 +255,12 @@ export function RecordPanelProvider({
         return;
       }
 
-      if (!hasPanel(collection)) {
+      const inPanel =
+        collection === collectionSlug
+          ? enabled
+          : opensInPanel(getEntityConfig({ collectionSlug: collection }), permissions, embedded);
+
+      if (!inPanel) {
         guard(() => router.push(url));
 
         return;
@@ -295,7 +292,19 @@ export function RecordPanelProvider({
         focus();
       });
     },
-    [adminRoute, go, guard, hasPanel, parentsFor, router, targetCollection],
+    [
+      adminRoute,
+      collectionSlug,
+      embedded,
+      enabled,
+      getEntityConfig,
+      go,
+      guard,
+      parentsFor,
+      permissions,
+      router,
+      targetCollection,
+    ],
   );
 
   const back = useCallback(() => {
@@ -331,7 +340,12 @@ export function RecordPanelProvider({
     (initialData, options) => {
       const collection = targetCollection(options);
 
-      if (!hasPanel(collection)) {
+      const inPanel =
+        collection === collectionSlug
+          ? enabled
+          : opensInPanel(getEntityConfig({ collectionSlug: collection }), permissions, embedded);
+
+      if (!inPanel) {
         guard(() => router.push(editURL(adminRoute, collection)));
 
         return;
@@ -347,7 +361,19 @@ export function RecordPanelProvider({
         );
       });
     },
-    [adminRoute, go, guard, hasPanel, parentsFor, router, targetCollection],
+    [
+      adminRoute,
+      collectionSlug,
+      embedded,
+      enabled,
+      getEntityConfig,
+      go,
+      guard,
+      parentsFor,
+      permissions,
+      router,
+      targetCollection,
+    ],
   );
 
   const close = useCallback(() => {
