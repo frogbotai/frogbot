@@ -285,14 +285,12 @@ export function buildCatalogs({ overlays, source }) {
 
   gateway.sort((a, b) => a.id.localeCompare(b.id));
 
-  const catalog = gateway
-    .map((entry) => ({
-      id: entry.id,
-      provider: entry.id.slice(0, entry.id.indexOf('/')),
-      mode: modeFor(entry.operations, entry.modalities),
-      ...(entry.status === undefined ? {} : { status: entry.status }),
-    }))
-    .sort((a, b) => a.id.localeCompare(b.id));
+  const catalog = gateway.map((entry) => ({
+    id: entry.id,
+    provider: entry.id.slice(0, entry.id.indexOf('/')),
+    mode: modeFor(entry.operations, entry.modalities),
+    ...(entry.status === undefined ? {} : { status: entry.status }),
+  }));
 
   for (const entry of catalog) {
     const embeddingName = /embed/i.test(entry.id) || /embed/i.test(families.get(entry.id) ?? '');

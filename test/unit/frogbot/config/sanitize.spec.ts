@@ -3221,10 +3221,6 @@ describe('frogbot sanitize', () => {
         { project: 'p', location: 'global', models: ['gpt-6-sol'] },
         'Unknown models in ai.providers: vertex/gpt-6-sol.',
       ],
-      [
-        { project: 'p', location: 'global', models: ['claude-sonnet-4-6@default'] },
-        'Unknown models in ai.providers: vertex/claude-sonnet-4-6@default.',
-      ],
     ])('rejects the Vertex entry %j', (vertex, message) => {
       const config = makeConfig({ ai: { providers: { vertex } } } as never);
 

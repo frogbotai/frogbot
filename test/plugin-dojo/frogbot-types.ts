@@ -938,6 +938,7 @@ declare module 'frogbot' {
       | 'openai/gpt-daybreak-blue-latest'
       | 'openai/gpt-daybreak-red-latest'
       | 'openai/gpt-image-2'
+      | 'openai/gpt-realtime-whisper'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'
