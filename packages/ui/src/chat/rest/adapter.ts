@@ -196,11 +196,12 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         ...(server.files ? { files: true } : {}),
       };
     },
-    createTransport: ({ agent, request, onChatId }) =>
+    createTransport: ({ agent, request, onChatId, onTurnId }) =>
       new FrogBotChatTransport({
         agentSlug: agent,
         sdk,
         onChatId,
+        onTurnId,
         prepareSendMessagesRequest: prepareChatRequest(request),
       }),
     listChats: async ({ agent, page, limit }) => {

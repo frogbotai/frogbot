@@ -42,6 +42,8 @@ export type ChatTransportOptions = {
   agent: string;
   request: () => ChatRequestState;
   onChatId: (chatId: ChatId) => void;
+  /** Call it when the backend names the turn, before its first part, so Stop can reach it. */
+  onTurnId?: (turnId: string) => void;
 };
 
 export type ToolCallSettlement = {

@@ -15,6 +15,7 @@ export type FrogBotChatTransportOptions<UI_MESSAGE extends UIMessage> = Omit<
   agentSlug: string;
   sdk: FrogBotSDK;
   onChatId?: (chatId: string) => void;
+  onTurnId?: (turnId: string) => void;
 };
 
 export function prepareChatRequest<UI_MESSAGE extends UIMessage>(
@@ -41,7 +42,13 @@ export class FrogBotChatTransport<
 > extends DefaultChatTransport<UI_MESSAGE> {
   chatId?: string;
 
-  constructor({ agentSlug, sdk, onChatId, ...options }: FrogBotChatTransportOptions<UI_MESSAGE>) {
+  constructor({
+    agentSlug,
+    sdk,
+    onChatId,
+    onTurnId,
+    ...options
+  }: FrogBotChatTransportOptions<UI_MESSAGE>) {
     const configuredHeaders = options.headers;
 
     super({
@@ -66,6 +73,10 @@ export class FrogBotChatTransport<
           this.chatId = chatId;
           onChatId?.(chatId);
         }
+
+        const turnId = response.headers.get('X-FrogBot-Turn-Id');
+
+        if (turnId) onTurnId?.(turnId);
 
         if (response.status === 499) {
           return new Response(new ReadableStream({ start: (controller) => controller.close() }), {
