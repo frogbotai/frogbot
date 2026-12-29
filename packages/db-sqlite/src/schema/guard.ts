@@ -5,21 +5,36 @@ export type Loss =
   | { kind: 'table'; table: string }
   | { kind: 'rows'; table: string };
 
-const name = String.raw`[\`"]?([^\`"\s;(]+)[\`"]?`;
+/** A table, column or index name, quoted or bare, captured without its quotes. */
+export const quotedName = String.raw`[\`"]?([^\`"\s;(]+)[\`"]?`;
+
+/** drizzle-kit's `__new_<t>`, the table a rebuild copies into, captured as `<t>`. */
+export const newTable = String.raw`[\`"]?__new_([^\`"\s;(]+)[\`"]?`;
+
 const dropColumn = new RegExp(
-  String.raw`^\s*ALTER\s+TABLE\s+${name}\s+DROP\s+(?:COLUMN\s+)?${name}`,
+  String.raw`^\s*ALTER\s+TABLE\s+${quotedName}\s+DROP\s+(?:COLUMN\s+)?${quotedName}`,
   'i',
 );
 
-const dropTable = new RegExp(String.raw`^\s*DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?${name}`, 'i');
-const deleteFrom = new RegExp(String.raw`^\s*DELETE\s+FROM\s+${name}`, 'i');
+export const dropTable = new RegExp(
+  String.raw`^\s*DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?${quotedName}`,
+  'i',
+);
+
+/** A rebuild's `CREATE TABLE __new_<t>`, with its column definitions in the second group. */
+export const createNew = new RegExp(
+  String.raw`^\s*CREATE\s+TABLE\s+${newTable}\s*\(([\s\S]*)\)\s*;?\s*$`,
+  'i',
+);
+
+const deleteFrom = new RegExp(String.raw`^\s*DELETE\s+FROM\s+${quotedName}`, 'i');
 const insertNew = new RegExp(
-  String.raw`^\s*INSERT\s+INTO\s+[\`"]?__new_([^\`"\s;(]+)[\`"]?\s*\(([^)]*)\)\s*SELECT\b`,
+  String.raw`^\s*INSERT\s+INTO\s+${newTable}\s*\(([^)]*)\)\s*SELECT\b`,
   'i',
 );
 
 const renameNew = new RegExp(
-  String.raw`^\s*ALTER\s+TABLE\s+[\`"]?__new_([^\`"\s;(]+)[\`"]?\s+RENAME\s+TO\s+${name}`,
+  String.raw`^\s*ALTER\s+TABLE\s+${newTable}\s+RENAME\s+TO\s+${quotedName}`,
   'i',
 );
 
@@ -76,16 +91,16 @@ export function findLosses(statements: string[], live: LiveSchema): Loss[] {
 }
 
 export const dropIndex = new RegExp(
-  String.raw`^\s*DROP\s+INDEX\s+(?:IF\s+EXISTS\s+)?${name}\s*;?\s*$`,
+  String.raw`^\s*DROP\s+INDEX\s+(?:IF\s+EXISTS\s+)?${quotedName}\s*;?\s*$`,
   'i',
 );
 
 export const createIndex = new RegExp(
-  String.raw`^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?${name}`,
+  String.raw`^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?${quotedName}`,
   'i',
 );
 
-const indexTable = new RegExp(String.raw`\sON\s+${name}`, 'i');
+const indexTable = new RegExp(String.raw`\sON\s+${quotedName}`, 'i');
 
 /**
  * Drops `DROP INDEX x` when the same push recreates `x` exactly as it is: drizzle-kit can't compare a partial
@@ -118,11 +133,6 @@ export function withoutNoOps(statements: string[], live: LiveSchema): string[] {
 }
 
 export type TypeChange = { table: string; column: string; from: string; to: string };
-
-const createNew = new RegExp(
-  String.raw`^\s*CREATE\s+TABLE\s+[\`"]?__new_([^\`"\s;(]+)[\`"]?\s*\(([\s\S]*)\)\s*;?\s*$`,
-  'i',
-);
 
 const columnDefinition = /(?:^|[(,])\s*[`"]([^`"]+)[`"]\s+([a-z]+(?:\s*\(\s*\d+\s*\))?)/gi;
 
@@ -178,12 +188,13 @@ const statementTable = [
   /^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?\S+\s+ON\s+[`"]?([^`"\s;(]+)/i,
 ];
 
+const tableOf = (statement: string) =>
+  statementTable.map((pattern) => pattern.exec(statement)?.[1]).find(Boolean);
+
 /** Every table a push would create, change or empty, each once, in the order the push first touches it. */
 export function changedTables(statements: string[]): string[] {
   const touched = statements.flatMap((statement) => {
-    const table =
-      deleteFrom.exec(statement)?.[1] ??
-      statementTable.map((pattern) => pattern.exec(statement)?.[1]).find(Boolean);
+    const table = deleteFrom.exec(statement)?.[1] ?? tableOf(statement);
 
     return table ? [table] : [];
   });
@@ -196,7 +207,7 @@ const isPragma = (statement: string) => /^\s*PRAGMA\b/i.test(statement);
 /**
  * Drops every statement that would touch a kept table (one the code no longer has), so it stays exactly
  * as it is: drizzle-kit would otherwise rebuild it, copying every row, to match the loosened schema the
- * reconcile gave it, and recreate its indexes.
+ * sync gave it, and recreate its indexes.
  */
 export function withoutKeptTables(
   statements: string[],
@@ -214,7 +225,7 @@ export function withoutKeptTables(
 
     if (index) return keptIndexes.has(index);
 
-    const table = statementTable.map((pattern) => pattern.exec(statement)?.[1]).find(Boolean);
+    const table = tableOf(statement);
 
     return table !== undefined && kept.has(table);
   };

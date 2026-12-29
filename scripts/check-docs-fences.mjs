@@ -3,15 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const root = path.resolve(process.argv[2] ?? 'docs');
+import { docsFences } from './lib/markdown.mjs';
 
-function* walk(dir) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const file = path.join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(file);
-    else if (entry.name.endsWith('.mdx')) yield file;
-  }
-}
+const root = path.resolve(process.argv[2] ?? 'docs');
 
 const failures = [];
 const plainTextLanguages = new Set(['text', 'txt', 'plaintext']);
@@ -37,52 +31,32 @@ const commandPrefixes = [
   'fish ',
 ];
 
-let files = 0;
-let fences = 0;
+const files = fs
+  .readdirSync(root, { recursive: true })
+  .filter((file) => file.endsWith('.mdx'))
+  .sort();
 
-for (const file of walk(root)) {
-  files++;
-  let open;
-  const lines = fs.readFileSync(file, 'utf8').split('\n');
+let count = 0;
 
-  lines.forEach((line, index) => {
-    const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (!match) {
-      if (open && !open.hasContent && line.trim() !== '') {
-        open.hasContent = true;
-        const content = line.trimStart();
-        if (
-          plainTextLanguages.has(open.language) &&
-          commandPrefixes.some((prefix) => content.startsWith(prefix))
-        ) {
-          failures.push(`${path.relative(process.cwd(), file)}:${index + 1}`);
-        }
-      }
+for (const file of files) {
+  const source = path.join(root, file);
+  const { fences } = docsFences(fs.readFileSync(source, 'utf8'));
+  const fail = (line) => failures.push(`${path.relative(process.cwd(), source)}:${line}`);
 
-      return;
+  count += fences.length;
+
+  for (const { language, line, content } of fences) {
+    if (language === '') fail(line - 1);
+
+    if (!plainTextLanguages.has(language)) continue;
+
+    const lines = content.split('\n');
+    const first = lines.findIndex((text) => text.trim() !== '');
+
+    if (commandPrefixes.some((prefix) => lines[first]?.trimStart().startsWith(prefix))) {
+      fail(line + first);
     }
-
-    const marker = match[1];
-    if (open) {
-      if (marker[0] === open.char && marker.length >= open.length && match[2].trim() === '') {
-        open = undefined;
-      }
-
-      return;
-    }
-
-    const info = match[2].trim();
-
-    open = {
-      char: marker[0],
-      length: marker.length,
-      language: info.split(/\s+/, 1)[0],
-      hasContent: false,
-    };
-
-    fences++;
-    if (info === '') failures.push(`${path.relative(process.cwd(), file)}:${index + 1}`);
-  });
+  }
 }
 
 if (failures.length > 0) {
@@ -92,4 +66,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`[check-docs-fences] OK - ${files} files and ${fences} fences scanned.`);
+console.log(`[check-docs-fences] OK - ${files.length} files and ${count} fences scanned.`);

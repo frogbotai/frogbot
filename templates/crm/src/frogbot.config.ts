@@ -4,8 +4,10 @@ import { auditLogPlugin } from '@frogbotai/plugin-audit-log';
 import { commentsPlugin } from '@frogbotai/plugin-comments';
 import { dojo } from '@frogbotai/plugin-dojo';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
+import { mentionsPlugin } from '@frogbotai/plugin-mentions';
 import { notificationsPlugin } from '@frogbotai/plugin-notifications';
-import { lexicalEditor } from '@frogbotai/richtext-lexical';
+import { allow } from '@frogbotai/plugin-roles';
+import { lexicalEditor, MentionFeature } from '@frogbotai/richtext-lexical';
 import { sharpTransformer } from '@frogbotai/transformer-sharp';
 import type { FrogBotConfig } from 'frogbot';
 import { buildConfig } from 'frogbot';
@@ -29,7 +31,15 @@ const config: FrogBotConfig = {
   db: sqliteAdapter({
     client: { url: process.env.DATABASE_URL || '' },
   }),
-  editor: lexicalEditor(),
+  editor: lexicalEditor({
+    features: ({ defaultFeatures }) => [
+      ...defaultFeatures,
+      MentionFeature({
+        agents: ['assistant'],
+        relationTo: ['users', 'companies', 'deals'],
+      }),
+    ],
+  }),
   collections: [Companies, Contacts, Deals, Activities, Tasks, Users, Media],
   endpoints: [seedEndpoint()],
   tools: [...todoTools],
@@ -83,6 +93,9 @@ const config: FrogBotConfig = {
     auditLogPlugin({ overrides: { access: auditLogAccess } }),
     commentsPlugin(),
     notificationsPlugin(),
+    mentionsPlugin({
+      overrides: { access: { delete: allow('admin'), update: allow('admin') } },
+    }),
     importExportPlugin(importExport),
   ],
   upload: { transformers: [sharpTransformer()] },

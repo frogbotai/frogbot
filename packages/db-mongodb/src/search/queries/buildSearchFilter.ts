@@ -2,7 +2,7 @@ import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import type { Where } from 'payload';
 import { appendVersionToQueryKey, combineQueries } from 'payload';
 
-import { getSearchModel } from '../getSearchModel.js';
+import { getModel } from '../../collection.js';
 import type { SearchFilter, SearchIndex } from '../types.js';
 import { parseSearchFilter } from './parseSearchFilter.js';
 
@@ -17,7 +17,7 @@ export async function buildSearchFilter({
   searchIndex: SearchIndex;
   where: Where;
 }): Promise<SearchFilter> {
-  const Model = getSearchModel({
+  const Model = getModel({
     adapter,
     collection: searchIndex.collection,
     versions: searchIndex.versions,

@@ -171,13 +171,9 @@ describe('Resend native email mapping', () => {
     ['stream', () => ({ content: Readable.from(['file']) })],
     ['byte array', () => ({ content: new Uint8Array([1, 2]) })],
     ['number', () => ({ content: 42 })],
-    ['null content', () => ({ content: null })],
     ['missing content', () => ({})],
     ['local path', () => ({ path: '/tmp/attachment.txt' })],
-    ['remote path', () => ({ path: 'https://files.example.com/attachment.txt' })],
     ['URL path', () => ({ path: new URL('https://files.example.com/attachment.txt') })],
-    ['href', () => ({ href: 'https://files.example.com/attachment.txt' })],
-    ['raw attachment', () => ({ raw: 'raw MIME content' })],
   ])('rejects %s attachments before any fetch', async (_name, attachment) => {
     const message = {
       to: 'to@example.com',

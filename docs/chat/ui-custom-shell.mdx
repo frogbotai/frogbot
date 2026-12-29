@@ -25,8 +25,6 @@ export function CustomShell() {
         pending={pending}
         onStop={() => chat.stop()}
         onSubmit={({ text }) => chat.sendMessage({ text })}
-        submitContent="Send"
-        stopContent="Stop"
       />
     </main>
   )
@@ -46,8 +44,6 @@ Its `/` commands, `@` mention sources, features, and prompt history come from [`
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `onSubmit` | `(prompt: ComposerPrompt, attachments: ComposerAttachment[]) => void \| Promise<void>` | Required | Called with the prompt and its [attachments](#composer-attachments) when the user sends. `prompt` is `{ text, mentions }`; see [Composer prompt](#composer-prompt). Only ready and text attachments are included; refused, failed, and too-large files never are. Enter sends; Shift+Enter adds a line; Enter while an input method is composing never sends. Nothing is sent while `pending` (unless `onQueue` takes it), `disabled`, or uploading. Attachments clear when the returned promise resolves. |
-| `submitContent` | `ReactNode` | Required | Accessible label for the send button. |
-| `stopContent` | `ReactNode` | Required | Accessible label for the stop button. |
 | `onBeforeSubmit` | `(prompt: ComposerSubmission) => boolean \| Promise<boolean>` | — | Called before each send with `{ text, mentions, attachments }`, also while `pending` without `onQueue`. Return `true` to handle it yourself: the text clears and attachments stay. See [Typed commands](/chat/ui-chat#typed-commands). |
 | `onError` | `(error: Error, source: 'command' \| 'dictation' \| 'message') => void` | — | Called when a send, `onBeforeSubmit`, a command or the microphone fails. `source` is `'message'` for a send, `'dictation'` for the microphone and `'command'` for the others. |
 | `commands` | `readonly ComposerCommand[]` | The `ChatProvider`'s [`commands`](/chat/ui-registries#composer-commands) | The `/` commands the menu offers and a send runs. `<Chat>` passes the provider's, plus [`/compact`](/chat/ui-chat#typed-commands) when it applies. |

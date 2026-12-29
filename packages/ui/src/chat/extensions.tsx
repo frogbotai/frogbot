@@ -47,13 +47,3 @@ export function ChatExtensionsProvider({
 export function useChatExtensions(): ChatExtensions {
   return use(ChatExtensionsContext);
 }
-
-/** The label for saving a file to the app's files. */
-export function saveFileLabel(extensions: ChatExtensions): string {
-  return extensions.saveFileLabel ?? 'Save to Files';
-}
-
-/** Whether a `saveFile` failure means the person cancelled, such as closing its folder picker. */
-export function isAbort(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError';
-}

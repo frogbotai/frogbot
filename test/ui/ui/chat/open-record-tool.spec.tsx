@@ -73,11 +73,7 @@ function setup({
   function Harness({ calls }: { calls: ToolPartValue[] }) {
     return (
       <SidePanelProvider param={false}>
-        <ChatProvider
-          adapter={adapter}
-          recordPreview={({ collection }) => collection === 'pages'}
-          {...(recordPanel ? { recordPanel: () => null } : {})}
-        >
+        <ChatProvider adapter={adapter} {...(recordPanel ? { recordPanel: () => null } : {})}>
           <Probe />
           {calls.map((part) => (
             <OpenRecordToolRender key={part.toolCallId} addToolOutput={addToolOutput} part={part} />

@@ -5,6 +5,7 @@ import { describeSearchIndex, searchInvalid } from '../search/errors.js';
 import type { SearchOptions, SearchQuery } from '../search/types.js';
 import type { CollectionSlug } from '../types/generated.js';
 import { isRecord } from '../utilities/isRecord.js';
+import { type RecordDoc, recordSource } from './records/shared.js';
 import type { Tool, ToolCtx, ToolSource } from './types.js';
 
 export type SearchToolOptions<T extends CollectionSlug = CollectionSlug> = {
@@ -81,10 +82,6 @@ function checkOptions(options: unknown): asserts options is SearchToolOptions {
   }
 }
 
-function isTitle(value: unknown): value is number | string {
-  return isText(value) || (typeof value === 'number' && Number.isFinite(value));
-}
-
 async function hitSources(
   collection: CollectionSlug,
   hits: readonly SearchToolHit[],
@@ -105,18 +102,12 @@ async function hitSources(
     overrideAccess: ctx.overrideAccess,
   });
 
-  const readable = new Map(
-    (docs as Record<string, unknown>[]).map((doc) => [String(doc.id), doc[field]]),
-  );
+  const readable = new Map((docs as RecordDoc[]).map((doc) => [String(doc.id), doc]));
 
-  return hits.flatMap((hit) => {
-    if (!readable.has(String(hit.id))) return [];
+  return hits.flatMap(({ id }) => {
+    const doc = readable.get(String(id));
 
-    const title = [field === 'id' ? hit.id : hit[field], readable.get(String(hit.id))].find(
-      isTitle,
-    );
-
-    return [{ collection, id: hit.id, title: String(title ?? hit.id) }];
+    return doc ? [recordSource(ctx, collection, doc)] : [];
   });
 }
 

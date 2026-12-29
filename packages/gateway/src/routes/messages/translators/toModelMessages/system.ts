@@ -1,5 +1,6 @@
 import type { SystemModelMessage } from '@ai-sdk/provider-utils';
 
+import { cacheOptions } from '../../../../shared/cacheOptions.js';
 import type { AnthropicSystemParam } from '../types.js';
 
 /**
@@ -21,12 +22,9 @@ export function parseSystemParam(
     return [{ role: 'system', content: system }];
   }
 
-  return system.map((block) => {
-    const msg: SystemModelMessage = { role: 'system', content: block.text };
-    if (block.cache_control) {
-      msg.providerOptions = { unknown: { cache_control: block.cache_control } };
-    }
-
-    return msg;
-  });
+  return system.map((block) => ({
+    role: 'system',
+    content: block.text,
+    providerOptions: cacheOptions(block.cache_control),
+  }));
 }

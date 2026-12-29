@@ -15,16 +15,19 @@ import {
 import type { RelationshipFieldClient } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 import * as qs from 'qs-esm';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { UserAvatar } from '../../../components/user-avatar.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import { useUserAvatar } from '../../utilities/useUserAvatar.js';
-import type { Translate } from '../notify.js';
+import { useTranslate } from '../notify.js';
 import { emptyText } from './emptyText.js';
 import { PanelFieldLabel } from './PanelFieldLabel.client.js';
+import { useDocsById } from './useDocsById.js';
 
 type Id = number | string;
+
+type PersonDoc = Record<string, unknown> & { id: Id };
 
 /**
  * A person as the picker shows them: a name, an email when the collection has one, their photo
@@ -69,7 +72,7 @@ function PersonLabel({ person, name }: { name?: string; person: Person }) {
  */
 export function PanelPersonField({ field, path, readOnly = false }: PanelPersonFieldProps) {
   const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const { user } = useAuth();
   const { config, getEntityConfig } = useConfig();
   const { filterOptions, setValue, showError, value } = useField<unknown>({ path });
@@ -85,12 +88,10 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
   const id = path.replace(/\./g, '__');
   const inputId = `field-${id}-input`;
   const selectedId = toId(value);
-  const [people, setPeople] = useState<Record<string, Person>>({});
   const [found, setFound] = useState<Id[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const latest = useRef(0);
-  const requested = useRef(new Set<string>());
   const emailQueryable = useRef(true);
   const viewer = user && user.collection === relationTo ? (user as { id: Id }).id : undefined;
   const [allowed, setAllowed] = useState<{ id: Id; scope: string; yes: boolean }>();
@@ -102,45 +103,10 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
         ? viewer
         : undefined;
 
-  const toPerson = useMemo(
-    () =>
-      (doc: Record<string, unknown>): Person => ({
-        avatarURL: text(doc.avatarURL),
-        email: text(doc.email),
-        id: doc.id as Id,
-        name: titleField && titleField !== 'id' ? text(doc[titleField]) : undefined,
-      }),
-    [titleField],
+  const { add, docs: people } = useDocsById<PersonDoc>(
+    relationTo,
+    [selectedId, me].filter((one) => one !== undefined),
   );
-
-  useEffect(() => {
-    const missing = [selectedId, me].filter(
-      (one): one is Id =>
-        one !== undefined && !people[String(one)] && !requested.current.has(String(one)),
-    );
-
-    if (!missing.length) return;
-
-    for (const one of missing) requested.current.add(String(one));
-
-    const query = qs.stringify(
-      { depth: 0, limit: missing.length, where: { id: { in: missing } } },
-      { addQueryPrefix: true },
-    );
-
-    void fetch(formatAdminURL({ apiRoute: api, path: `/${relationTo}${query}` }), {
-      credentials: 'include',
-    })
-      .then((response) => (response.ok ? response.json() : undefined))
-      .then((result?: { docs: Record<string, unknown>[] }) => {
-        if (!result) return;
-
-        setPeople((known) => ({
-          ...known,
-          ...Object.fromEntries(result.docs.map((doc) => [String(doc.id), toPerson(doc)])),
-        }));
-      });
-  }, [api, me, people, relationTo, selectedId, toPerson]);
 
   useEffect(() => {
     if (viewer === undefined || scopeKey === 'null') return;
@@ -191,35 +157,41 @@ export function PanelPersonField({ field, path, readOnly = false }: PanelPersonF
     void fetch(formatAdminURL({ apiRoute: api, path: `/${relationTo}${query}` }), {
       credentials: 'include',
     })
-      .then(
-        async (response): Promise<'retry' | undefined | { docs: Record<string, unknown>[] }> => {
-          if (response.status === 400 && withEmail && match) {
-            emailQueryable.current = false;
+      .then(async (response): Promise<'retry' | undefined | { docs: PersonDoc[] }> => {
+        if (response.status === 400 && withEmail && match) {
+          emailQueryable.current = false;
 
-            return 'retry';
-          }
+          return 'retry';
+        }
 
-          return response.ok ? response.json() : undefined;
-        },
-      )
+        return response.ok ? response.json() : undefined;
+      })
       .then((result) => {
         if (request !== latest.current) return;
         if (result === 'retry') return load(term);
         const docs = result?.docs ?? [];
 
-        setPeople((known) => ({
-          ...known,
-          ...Object.fromEntries(docs.map((doc) => [String(doc.id), toPerson(doc)])),
-        }));
-
-        setFound(docs.map((doc) => doc.id as Id));
+        add(docs);
+        setFound(docs.map((doc) => doc.id));
       })
       .finally(() => {
         if (request === latest.current) setLoading(false);
       });
   };
 
-  const person = (one: Id): Person => people[String(one)] ?? { id: one };
+  const person = (one: Id): Person => {
+    const doc = people[String(one)];
+
+    if (!doc) return { id: one };
+
+    return {
+      avatarURL: text(doc.avatarURL),
+      email: text(doc.email),
+      id: doc.id,
+      name: titleField && titleField !== 'id' ? text(doc[titleField]) : undefined,
+    };
+  };
+
   const pinned = me !== undefined && (!search || found.includes(me)) ? [me] : [];
   const ids = [...pinned, ...found.filter((one) => one !== me)];
   const options: ReactSelectOption[] = ids.map((one) => ({

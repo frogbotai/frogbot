@@ -1,3 +1,5 @@
+import type { LanguageModelUsage } from 'ai';
+
 import { normalizeToolName } from '../../../shared/normalizeToolName.js';
 import { stripEmptyKeys } from '../../../shared/stripEmptyKeys.js';
 import type {
@@ -8,18 +10,10 @@ import type {
   OpenAIUsage,
 } from './types.js';
 
-export type UsageInput = {
-  promptTokens: number;
-  completionTokens: number;
-  totalTokens: number;
-  inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number };
-  outputTokenDetails?: { reasoningTokens?: number };
-};
-
 export function toOpenAIResponse(args: {
   text: string;
   finishReason: string;
-  usage: UsageInput;
+  usage: LanguageModelUsage;
   response: { id?: string; modelId?: string; timestamp?: Date; body?: unknown };
   toolCalls?: Array<{ toolCallId: string; toolName: string; args: unknown }>;
   reasoningDetails?: OpenAIReasoningDetail[];
@@ -50,11 +44,11 @@ export function toOpenAIResponse(args: {
   }
 
   if (reasoningContent) {
-    (message as Record<string, unknown>).reasoning_content = reasoningContent;
+    message.reasoning_content = reasoningContent;
   }
 
   if (reasoningDetails && reasoningDetails.length > 0) {
-    (message as Record<string, unknown>).reasoning_details = reasoningDetails;
+    message.reasoning_details = reasoningDetails;
   }
 
   if (toolCalls && toolCalls.length > 0) {
@@ -82,7 +76,7 @@ export function toOpenAIResponse(args: {
         finish_reason: mapFinishReason(finishReason),
       },
     ],
-    usage: buildUsage(usage),
+    usage: toOpenAIUsage(usage),
     ...(serviceTier ? { service_tier: serviceTier } : {}),
   };
 }
@@ -100,35 +94,26 @@ function extractRefusal(body: unknown): string | undefined {
   return typeof refusal === 'string' && refusal.length > 0 ? refusal : undefined;
 }
 
-function buildUsage(usage: UsageInput): OpenAIUsage {
-  const out: OpenAIUsage = {
-    prompt_tokens: usage.promptTokens,
-    completion_tokens: usage.completionTokens,
-    total_tokens: usage.totalTokens,
-  };
-
+export function toOpenAIUsage(usage: LanguageModelUsage): OpenAIUsage {
   const cached = usage.inputTokenDetails?.cacheReadTokens;
   const cacheWrite = usage.inputTokenDetails?.cacheWriteTokens;
-  if (cached !== undefined || cacheWrite !== undefined) {
-    out.prompt_tokens_details = {};
-    if (cached !== undefined) {
-      out.prompt_tokens_details.cached_tokens = cached;
-    }
-
-    if (cacheWrite !== undefined) {
-      out.prompt_tokens_details.cache_write_tokens = cacheWrite;
-    }
-  }
-
   const reasoning = usage.outputTokenDetails?.reasoningTokens;
-  if (reasoning !== undefined) {
-    out.completion_tokens_details = { reasoning_tokens: reasoning };
-  }
 
-  return out;
+  return {
+    prompt_tokens: usage.inputTokens ?? 0,
+    completion_tokens: usage.outputTokens ?? 0,
+    total_tokens: usage.totalTokens ?? 0,
+    ...((cached !== undefined || cacheWrite !== undefined) && {
+      prompt_tokens_details: {
+        ...(cached !== undefined && { cached_tokens: cached }),
+        ...(cacheWrite !== undefined && { cache_write_tokens: cacheWrite }),
+      },
+    }),
+    ...(reasoning !== undefined && { completion_tokens_details: { reasoning_tokens: reasoning } }),
+  };
 }
 
-function mapFinishReason(reason: string): string {
+export function mapFinishReason(reason: string): string {
   switch (reason) {
     case 'stop':
       return 'stop';

@@ -1,14 +1,15 @@
-import { nameTaken, toSlug } from '../appSlug.js';
+import { createRefusal, toSlug } from '../appSlug.js';
 import type { Noun } from '../command.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
-import { dojoError, dojoStop, ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
+import { count } from '../format.js';
 import { dojoProgram, done } from '../io.js';
-import { whenPaid } from '../payment.js';
-import { findWorkspace } from '../workspaces.js';
+import { whenPaid, withPayLink } from '../payment.js';
+import { findWorkspace, inWorkspace, workspaceFlag } from '../workspaces.js';
 import { appActions } from './appActions.js';
-import { intoFlag, recipient, sendHandover, toFlag, withPayLink } from './handovers.js';
+import { intoFlag, recipient, sendHandover, toFlag } from './handovers.js';
 import { resolveProject } from './projects.js';
-import { appAddress, count, findApp, relationId, whereEquals } from './resolve.js';
+import { appAddress, findApp, relationId, whereEquals } from './resolve.js';
 import { findTemplate } from './templates.js';
 
 type App = {
@@ -50,20 +51,20 @@ export const apps: Noun = {
           help: "Owners only: bring the live database, files and the app's secret too.",
         },
       },
-      raw: async (args, io) => (await import('../pull.js')).runPull(args, io),
+      run: async (input) => (await import('../pull.js')).pull(input),
     },
     logs: {
       summary: "Print an app's runtime logs.",
       args: '[app]',
       flags: { follow: { type: 'boolean', help: 'Keep printing new lines. Not with --json.' } },
-      raw: async (args, io) => (await import('../logs.js')).runLogs(args, io),
+      run: async (input) => (await import('../logs.js')).printLogs(input),
     },
     list: {
       summary: 'List the apps you can see.',
       flags: { workspace: { type: 'string', value: 'slug', help: 'Only apps in this workspace.' } },
-      run: async ({ io, dojo, values }) => {
-        const slug = typeof values.workspace === 'string' ? values.workspace : undefined;
-        const workspace = slug ? await findWorkspace({ dojo: dojo(), io, slug }) : undefined;
+      run: async (input) => {
+        const { io, dojo, text } = input;
+        const workspace = text('workspace') ? await inWorkspace(input) : undefined;
         const filter = workspace ? `&${whereEquals('workspace', workspace.id)}` : '';
 
         const docs = await dojoList<App>(dojo(), `/api/apps?depth=0&limit=100&sort=name${filter}`, {
@@ -84,10 +85,9 @@ export const apps: Noun = {
       args: '[app]',
       run: async ({ io, dojo, positionals: [ref = ''] }) => {
         const app = await findApp(dojo(), ref);
-        const shownApp = { ...app, url: appAddress(app.slug) };
 
-        done(io, shownApp, [
-          `${app.slug}  ${shownApp.url}`,
+        done(io, app, [
+          `${app.slug}  ${app.url}`,
           `Started: ${app.started ? 'yes' : 'not yet'}`,
           ...(app.level ? [`Your access: ${app.level}`] : []),
         ]);
@@ -97,26 +97,24 @@ export const apps: Noun = {
       summary: 'Create an empty app to deploy to later, or one built from a template.',
       args: '<name>',
       flags: {
-        workspace: { type: 'string', value: 'slug', help: 'Needed when you are in more than one.' },
+        workspace: workspaceFlag,
         template: {
           type: 'string',
           value: 'template',
           help: 'Build it from this template, by id or name. templates list shows them.',
         },
       },
-      run: async ({ io, dojo, positionals: [name = ''], values }) => {
+      run: async ({ io, dojo, positionals: [name = ''], text }) => {
         const appSlug = toSlug(name);
-        const slug = typeof values.workspace === 'string' ? values.workspace : undefined;
+        const templateRef = text('template');
         const template =
-          typeof values.template === 'string'
-            ? await findTemplate(dojo(), values.template)
-            : undefined;
+          templateRef === undefined ? undefined : await findTemplate(dojo(), templateRef);
 
         const home = relationId(template?.workspace);
         const workspace = await findWorkspace({
           dojo: dojo(),
           io,
-          slug,
+          slug: text('workspace'),
           ...(template &&
             home !== undefined && {
               home: {
@@ -138,21 +136,7 @@ export const apps: Noun = {
           ),
         );
 
-        if (!created.ok) {
-          const stop = await dojoStop(created.clone(), "Dojo couldn't create the app");
-
-          if (
-            created.status === 409 ||
-            nameTaken(created.status, (await dojoError(created)).body)
-          ) {
-            throw new ShareError(`The name "${appSlug}" is taken on Dojo. Choose another.`, 1, {
-              code: 'name_taken',
-              status: created.status,
-            });
-          }
-
-          throw stop;
-        }
+        if (!created.ok) throw await createRefusal(created, appSlug, 'Choose another.');
 
         if (template) {
           const { app, deploymentId } = (await created.json()) as {
@@ -231,12 +215,12 @@ export const apps: Noun = {
         },
       },
       confirm: true,
-      run: async ({ io, dojo, confirm, values, positionals: [ref = ''] }) => {
-        const slug = typeof values.workspace === 'string' ? values.workspace.trim() : '';
-        const named = typeof values.project === 'string' ? values.project.trim() : '';
+      run: async ({ io, dojo, confirm, text, positionals: [ref = ''] }) => {
+        const slug = text('workspace')?.trim();
+        const named = text('project')?.trim();
 
         if (Boolean(slug) === Boolean(named)) {
-          throw new ShareError('Pass --workspace <slug> or --project <project>, one of them.', 2);
+          throw new DojoStop('Pass --workspace <slug> or --project <project>, one of them.', 2);
         }
 
         const app = await findApp(dojo(), ref);
@@ -294,8 +278,8 @@ export const apps: Noun = {
       args: '[app]',
       flags: { to: toFlag },
       confirm: true,
-      run: async ({ io, dojo, confirm, values, positionals: [ref = ''] }) => {
-        const email = recipient(values.to);
+      run: async ({ io, dojo, confirm, text, positionals: [ref = ''] }) => {
+        const email = recipient(text('to'));
         const app = await findApp(dojo(), ref);
 
         await confirm(

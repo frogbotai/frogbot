@@ -15,8 +15,8 @@ expectTypeOf<Parameters<typeof qrcode.createQrCode>[0]['input']>().toEqualTypeOf
 expectTypeOf(image).toEqualTypeOf<
   Promise<{
     id: string | number;
-    name: 'qr-code.png';
-    mimeType: 'image/png';
+    filename: string;
+    mimeType: string;
     size: number;
     url?: string | undefined;
   }>

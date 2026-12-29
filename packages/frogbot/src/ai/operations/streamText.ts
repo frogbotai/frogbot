@@ -30,7 +30,6 @@ export async function streamTextOperation<
     req,
     overrideAccess,
     tools,
-    onFinish,
     onEnd,
     onError,
     onAbort,
@@ -57,7 +56,6 @@ export async function streamTextOperation<
     context: { req: req as FrogBotRequest | undefined },
   });
 
-  const userEnd = onEnd ?? onFinish;
   const aiTools = toAISDKTools(tools);
   const toolReq = tools?.length ? await frogbot.createRequest(req) : undefined;
   const toolsContext = toolReq
@@ -82,9 +80,7 @@ export async function streamTextOperation<
           usage: toHookUsage(event.usage),
         });
 
-        if (userEnd) {
-          await userEnd(event);
-        }
+        await onEnd?.(event);
       },
       onError: async (event: { error: unknown }) => {
         await op.finish({ error: event.error });

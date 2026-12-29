@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
+import { headingAnchors } from './lib/markdown.mjs';
 import { ROOT } from './lib/workspace.mjs';
 
 const UPSTREAM = /payloadcms\.com|\bPayload\b/;
@@ -66,15 +67,6 @@ export function upstreamStrings(file, source) {
   return found;
 }
 
-function slug(heading) {
-  return heading
-    .replace(/`([^`]*)`/g, '$1')
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N} _-]/gu, '')
-    .replace(/ /g, '-');
-}
-
 /** FrogBot docs pages, `page` or `page#anchor`, that `toFrogBotMessage` links to but the docs lack. */
 export function missingDocs({ pages, root = ROOT }) {
   return pages.filter((page) => {
@@ -84,9 +76,7 @@ export function missingDocs({ pages, root = ROOT }) {
     if (!existsSync(mdx)) return true;
     if (!anchor) return false;
 
-    return !readFileSync(mdx, 'utf8')
-      .split('\n')
-      .some((line) => /^#{1,6}\s/.test(line) && slug(line.replace(/^#+\s*/, '')) === anchor);
+    return !headingAnchors(readFileSync(mdx, 'utf8')).has(anchor);
   });
 }
 

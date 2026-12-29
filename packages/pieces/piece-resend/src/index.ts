@@ -27,36 +27,10 @@ import { resendAuth, resendOptions } from './config.js';
 import { resendEmail } from './email.js';
 import type { ResendTypes } from './piece-types.js';
 
-export const resendActions = [
-  'send',
-  'sendBatchEmails',
-  'getEmailStatus',
-  'listEmails',
-  'cancelScheduledEmail',
-  'rescheduleEmail',
-  'createContact',
-  'updateContact',
-  'deleteContact',
-  'listContacts',
-  'listDomains',
-  'createDomain',
-  'deleteDomain',
-  'verifyDomain',
-  'listAudiences',
-  'createAudience',
-  'deleteAudience',
-  'listBroadcasts',
-  'createBroadcast',
-  'sendBroadcast',
-  'deleteBroadcast',
-  'customApiCall',
-] as const;
-
-export const resendScopes = [] as const;
-
 export const createResend = definePiece({
   slug: 'resend',
   label: 'Resend',
+  icon: 'brand-resend',
   admin: { description: 'Send email and manage Resend resources', group: 'Communication' },
   auth: resendAuth,
   options: resendOptions,

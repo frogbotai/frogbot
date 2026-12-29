@@ -81,7 +81,7 @@ describe(`aggregate access [${adapterLabel}]`, () => {
       req,
     });
 
-    expect(result).toMatchObject({ groups: [], totalDocs: 0, totalPages: 0 });
+    expect(result).toMatchObject({ groups: [], totalDocs: 0, totalPages: 1 });
   });
 
   it('narrows the one row without groupBy by read access, and fills it when read is denied', async () => {

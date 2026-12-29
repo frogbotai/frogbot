@@ -13,7 +13,6 @@ export type AnthropicAwsConfig = Omit<
 >;
 
 export const anthropicAwsProvider = {
-  name: 'anthropic-aws',
   envVars: [
     'ANTHROPIC_AWS_API_KEY',
     'AWS_ACCESS_KEY_ID',
@@ -52,4 +51,4 @@ export const anthropicAwsProvider = {
 
     return Object.assign(provider, { countTokens: anthropicTokenCounter(provider) });
   },
-} satisfies ProviderDefinition<'anthropic-aws', AnthropicAwsConfig, AnthropicAwsProvider>;
+} satisfies ProviderDefinition<AnthropicAwsConfig, AnthropicAwsProvider>;

@@ -1,7 +1,13 @@
 import type { PostgresAdapter } from '@payloadcms/db-postgres';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { FrogBotSanitizedConfig, SchemaSyncResult } from 'frogbot';
-import { convertRowIDs } from 'frogbot/internal';
+import {
+  convertRowIDs,
+  keepLiveSchema,
+  type Kept,
+  keptSummary,
+  type RawTable,
+} from 'frogbot/internal';
 import { BasePayload } from 'payload';
 
 import { addedEnumValue, splitNewEnumDefaults } from './enumDefaults.js';
@@ -14,6 +20,7 @@ import {
   withoutKept,
   withoutNoOps,
 } from './guard.js';
+import { keptColumn } from './keptColumn.js';
 import {
   clientQuery,
   countDuplicates,
@@ -22,7 +29,6 @@ import {
   type Query,
   readLiveSchema,
 } from './live.js';
-import { type Kept, type RawTable, reconcile } from './reconcile.js';
 
 type Row = Record<string, unknown>;
 
@@ -36,7 +42,6 @@ export type SchemaAdapter = {
   pg: { Client: new (options: unknown) => Client };
   pool?: PostgresAdapter['pool'];
   poolOptions?: unknown;
-  prodMigrations?: unknown;
   push?: boolean;
   rawTables: Record<string, RawTable>;
   beforeSchemaInit: SchemaHook[];
@@ -57,11 +62,6 @@ export type SchemaAdapter = {
 
 type SchemaHook = (args: { adapter: SchemaAdapter; schema: unknown }) => unknown;
 
-/** What the reconcile saw before the drizzle tables were built: the live schema and what it kept. */
-export type Reconciled = { live: LiveSchema; kept: Kept[] };
-
-class SchemaRefusal extends Error {}
-
 export function isPostgresAdapter(db: object): db is SchemaAdapter {
   return 'rawTables' in db && 'requireDrizzleKit' in db && 'pg' in db && 'poolOptions' in db;
 }
@@ -69,48 +69,12 @@ export function isPostgresAdapter(db: object): db is SchemaAdapter {
 function postgresAdapterOf(db: object): SchemaAdapter {
   if (isPostgresAdapter(db)) return db;
 
-  throw new SchemaRefusal('the schema sync needs a Postgres database adapter');
+  throw new Error('the schema sync needs a Postgres database adapter');
 }
 
 const schemaNameOf = (adapter: SchemaAdapter) => adapter.schemaName || 'public';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-function shown(item: Kept, kept: Kept[]): boolean {
-  if (/^(payload|frogbot)_|^_.+_v(_|$)/.test(item.table)) return false;
-
-  return !kept.some(
-    (other) =>
-      other.kind === 'table' &&
-      other.table !== item.table &&
-      item.table.startsWith(`${other.table}_`),
-  );
-}
-
-/**
- * One line naming every kept table and column a user would recognize, or none. Version and internal
- * tables stay quiet. It carries no counts, so it changes only when the kept set does.
- */
-export function keptSummary({ kept }: Reconciled): string[] {
-  const items = kept.filter((item) => shown(item, kept));
-
-  if (!items.length) return [];
-
-  const columns = items.filter((item) => item.kind === 'column').length;
-  const tables = items.length - columns;
-  const counts = [
-    ...(columns ? [plural(columns, 'removed column', 'removed columns')] : []),
-    ...(tables ? [plural(tables, 'removed table', 'removed tables')] : []),
-  ];
-
-  const names = items.map((item) =>
-    item.kind === 'table' ? item.table : `${item.table}.${item.column}`,
-  );
-
-  return [
-    `Schema sync kept ${counts.join(' and ')} with their data, hidden: ${names.join(', ')}. Nothing is deleted; a field or collection added back shows its data again.`,
-  ];
-}
 
 async function lossText(loss: Loss, live: LiveSchema, query: Query, schemaName: string) {
   if (loss.kind === 'column') {
@@ -180,12 +144,19 @@ async function refusals(
  * `PAYLOAD_DROP_DATABASE` is about to empty it, or the database doesn't exist yet) and adds what the code
  * lacks to the raw schema, so the drizzle tables built from it keep every live table and column.
  */
-export function keepLive(adapter: SchemaAdapter, onReconciled: (state: Reconciled) => void) {
+export function keepLive(adapter: SchemaAdapter, onKept: (kept: Kept[]) => void) {
   const hook: SchemaHook = async ({ adapter: built, schema }) => {
-    const live =
+    const live: LiveSchema =
       process.env.PAYLOAD_DROP_DATABASE === 'true' ? new Map() : await readBeforeConnect(adapter);
 
-    onReconciled({ live, kept: reconcile(built.rawTables, live) });
+    onKept(
+      keepLiveSchema({
+        tables: built.rawTables,
+        live,
+        keptColumn,
+        canRequire: (table) => table.rows === 0,
+      }),
+    );
 
     return schema;
   };
@@ -235,7 +206,7 @@ function queued(execute: (query: unknown) => Promise<unknown>) {
  */
 export async function pushAdditive(
   adapter: SchemaAdapter,
-  reconciled: Reconciled,
+  kept: Kept[],
 ): Promise<{ ok: true; applied: string[] } | { ok: false; error: string; applied: string[] }> {
   if (!adapter.pool) throw new Error('the schema sync needs a connected Postgres adapter');
 
@@ -250,14 +221,10 @@ export async function pushAdditive(
     connection.execute(query as Parameters<typeof connection.execute>[0]),
   );
 
-  const keptTables = new Set(
-    reconciled.kept.flatMap((item) => (item.kind === 'table' ? [item.table] : [])),
-  );
+  const keptTables = new Set(kept.flatMap((item) => (item.kind === 'table' ? [item.table] : [])));
 
   const keptColumns = new Set(
-    reconciled.kept.flatMap((item) =>
-      item.kind === 'column' ? [`${item.table}.${item.column}`] : [],
-    ),
+    kept.flatMap((item) => (item.kind === 'column' ? [`${item.table}.${item.column}`] : [])),
   );
 
   const applied: string[] = [];
@@ -371,7 +338,7 @@ export async function syncSchema({
 }): Promise<SchemaSyncResult> {
   const payloadConfig = await config._internal.payloadConfig;
   const db = payloadConfig.db;
-  let reconciled: Reconciled = { live: new Map(), kept: [] };
+  let kept: Kept[] = [];
 
   payloadConfig.db = {
     ...db,
@@ -379,14 +346,8 @@ export async function syncSchema({
       const database = db.init(args);
       const adapter = postgresAdapterOf(database);
 
-      if (adapter.prodMigrations !== undefined) {
-        throw new SchemaRefusal(
-          'prodMigrations is set, so migrations change the schema; run `frogbot migrate:create`.',
-        );
-      }
-
       adapter.push = false;
-      keepLive(adapter, (state) => (reconciled = state));
+      keepLive(adapter, (found) => (kept = found));
 
       return database;
     },
@@ -397,21 +358,13 @@ export async function syncSchema({
   const payload = new BasePayload();
 
   try {
-    try {
-      await payload.init({ config: payloadConfig, cron: false, disableOnInit: true });
-    } catch (error) {
-      if (error instanceof SchemaRefusal) {
-        return { ok: false, error: error.message, applied: [], kept: [] };
-      }
-
-      throw error;
-    }
+    await payload.init({ config: payloadConfig, cron: false, disableOnInit: true });
 
     const adapter = postgresAdapterOf(payload.db);
-    const kept = keptSummary(reconciled);
-    const result = await pushAdditive(adapter, reconciled);
+    const summary = keptSummary(kept);
+    const result = await pushAdditive(adapter, kept);
 
-    return { ...result, kept };
+    return { ...result, kept: summary };
   } finally {
     const pool = payload.db && isPostgresAdapter(payload.db) ? payload.db.pool : undefined;
 

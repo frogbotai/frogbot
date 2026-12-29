@@ -1,7 +1,7 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { calendarPath, event } from '../calendar.js';
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 import { listOutput, listPage, pageInput } from '../pagination.js';
@@ -9,8 +9,7 @@ import { listOutput, listPage, pageInput } from '../pagination.js';
 export const listEvents = defineAction({
   slug: 'listEvents',
   label: { en: 'List events' },
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'listed Outlook events' : `listed Outlook events ${calls.length} times`,
+  summary: times('listed Outlook events'),
   description:
     'List one page of events between start and end, earliest first, with each recurring occurrence as its own event.',
   input: z.object({
@@ -21,7 +20,7 @@ export const listEvents = defineAction({
   }),
   output: listOutput(event),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return listPage(client, event, {
       path: `${calendarPath(client.mailbox, input.calendarId)}/calendarView`,
       query: {
@@ -32,7 +31,7 @@ export const listEvents = defineAction({
       headers: { Prefer: 'outlook.timezone="UTC"' },
       limit: input.limit,
       cursor: input.cursor,
-      signal: signal(req),
+      signal,
     });
   },
 });

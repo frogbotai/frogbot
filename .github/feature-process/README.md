@@ -49,7 +49,7 @@ Stage is read from these files and git, never stored. For small edits the owner 
 ## The guardrails
 
 - **Git hooks** format and lint staged files, refuse `.idea/`, and require Conventional Commit messages.
-- **`pnpm check`** is the one static check. It builds what is out of date, then runs format, lint, typecheck of changed workspaces and the repo checks; `--full` covers everything. In the main checkout, `pnpm check ticket-docs [<n>]` checks ticket folders against the templates, `.idea/_process/decisions.md` and PLAN's ticket table, and that every cited `path:line` exists.
+- **`pnpm check`** is the one static check. It builds what is out of date, then runs format, lint, typecheck of changed workspaces and the repo checks; `--full` covers everything. In the main checkout, `pnpm check ticket-docs [<n>]` checks ticket folders against the templates and `.idea/_process/decisions.md`, and that every cited `path:line` exists.
 - **`pnpm ticket`**:
   - `next` gives a ticket number;
   - `new` creates the worktree and branch;
@@ -70,7 +70,6 @@ Stage is read from these files and git, never stored. For small edits the owner 
 | `.idea/_process/tickets/`                                              | ticket folders                                                                                                                    |
 | `.idea/_process/archive/`                                              | archived tickets (`archive/tickets/`), retired rulings and findings                                                               |
 | `.idea/_process/decisions.md`                                          | rulings still in force                                                                                                            |
-| `.idea/_process/found.md`                                              | problems found along the way                                                                                                      |
 | `.idea/_process/ledger.tsv`                                            | what each verify and land checked                                                                                                 |
 | `.github/feature-process/`                                             | a how-to and template for each step: [1](step1_research.md), [2](step2_spec.md), [3](step3_plan.md), [4](step4_implementation.md) |
 | [CLAUDE.md](../../CLAUDE.md), [CONTRIBUTING.md](../../CONTRIBUTING.md) | code and agent rules                                                                                                              |
@@ -95,7 +94,7 @@ The process itself is committed code:
 2. Answer its questions in chat; ask for more on any you need.
 3. Say **Go**, then watch `pnpm ticket status --batch <n>`.
 4. Skim each commit on `main`; push when happy.
-5. Close the batch: turn `found.md` into tickets, run the retro.
+5. Close the batch: run the retro.
 
 ## Owner gates
 

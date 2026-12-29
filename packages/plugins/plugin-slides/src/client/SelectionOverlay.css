@@ -1,0 +1,107 @@
+/* Keep the outline and target sizes in screen pixels as the slide scales. */
+.fb-slides-hover-box,
+.fb-slides-selection-box {
+  position: absolute;
+  pointer-events: none;
+  border: var(--canvas-pixel) solid var(--slides-accent);
+  border-radius: calc(2 * var(--canvas-pixel));
+  z-index: 20;
+}
+
+.fb-slides-hover-box {
+  opacity: 0.55;
+  z-index: 15;
+}
+
+.fb-slides-selection-box {
+  box-shadow: 0 0 0 var(--canvas-pixel) var(--slides-bg);
+}
+
+.fb-slides-selection-box.is-editing {
+  outline: var(--canvas-pixel) solid var(--slides-accent);
+}
+
+.fb-slides-handle,
+.fb-slides-rotate-handle {
+  pointer-events: auto;
+  background: var(--slides-bg);
+  border: calc(1.5 * var(--canvas-pixel)) solid var(--slides-accent);
+  border-radius: 50%;
+  width: calc(8 * var(--canvas-pixel));
+  height: calc(8 * var(--canvas-pixel));
+  transform: translate(-50%, -50%);
+  padding: 0;
+  position: absolute;
+}
+
+.fb-slides-selection-box[data-short="true"] :is(.fb-slides-handle--e, .fb-slides-handle--w),
+.fb-slides-selection-box[data-narrow="true"] :is(.fb-slides-handle--n, .fb-slides-handle--s) {
+  display: none;
+}
+
+.fb-slides-handle--nw {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+
+.fb-slides-handle--n {
+  left: 50%;
+  top: 0;
+  cursor: ns-resize;
+}
+
+.fb-slides-handle--ne {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+
+.fb-slides-handle--e {
+  left: 100%;
+  top: 50%;
+  cursor: ew-resize;
+}
+
+.fb-slides-handle--se {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+
+.fb-slides-handle--s {
+  left: 50%;
+  top: 100%;
+  cursor: ns-resize;
+}
+
+.fb-slides-handle--sw {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+
+.fb-slides-handle--w {
+  left: 0;
+  top: 50%;
+  cursor: ew-resize;
+}
+
+.fb-slides-rotate-handle {
+  cursor: grab;
+  height: calc(10 * var(--canvas-pixel));
+  width: calc(10 * var(--canvas-pixel));
+  left: 50%;
+  top: calc(-19 * var(--canvas-pixel));
+}
+
+.fb-slides-rotate-handle::after {
+  background: var(--slides-accent);
+  content: "";
+  height: calc(15 * var(--canvas-pixel));
+  left: 50%;
+  transform: translateX(-50%);
+  position: absolute;
+  top: 100%;
+  width: var(--canvas-pixel);
+}

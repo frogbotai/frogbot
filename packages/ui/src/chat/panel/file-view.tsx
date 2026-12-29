@@ -3,7 +3,7 @@
 import { Component, type ReactNode, Suspense, useEffect, useState } from 'react';
 
 import { type FileViewer, matchFileViewer, type PanelFile } from './file-viewers.js';
-import { ViewerDownload, ViewerLoading, ViewerNotice } from './viewers/notice.js';
+import { ViewerDownloadNotice, ViewerLoading } from './viewers/notice.js';
 
 const HEAD_BYTES = 4096;
 
@@ -18,7 +18,7 @@ class ViewerBoundary extends Component<{ children: ReactNode; file: PanelFile }>
 
   override render() {
     return this.state.failed ? (
-      <ViewerNotice action={<ViewerDownload file={this.props.file} />}>{CANT_SHOW}</ViewerNotice>
+      <ViewerDownloadNotice file={this.props.file}>{CANT_SHOW}</ViewerDownloadNotice>
     ) : (
       this.props.children
     );
@@ -65,16 +65,16 @@ export function FileView({ file, viewers }: { file: PanelFile; viewers: readonly
 
   if (!viewer) {
     return (
-      <ViewerNotice action={<ViewerDownload file={file} />}>
+      <ViewerDownloadNotice file={file}>
         There&apos;s no preview for this file type. Download it to open it.
-      </ViewerNotice>
+      </ViewerDownloadNotice>
     );
   }
 
   if (!checked) return <ViewerLoading />;
 
   if (problem) {
-    return <ViewerNotice action={<ViewerDownload file={file} />}>{problem}</ViewerNotice>;
+    return <ViewerDownloadNotice file={file}>{problem}</ViewerDownloadNotice>;
   }
 
   const View = viewer.component;

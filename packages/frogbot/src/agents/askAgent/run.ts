@@ -1,11 +1,12 @@
 import type { UIMessage } from 'ai';
-import { generateId, readUIMessageStream } from 'ai';
+import { createUIMessageStream, generateId } from 'ai';
 
 import { resolveChatContext } from '../../chat/chatContext.js';
 import { messagesConfig } from '../../chat/turn/messages.js';
+import { isToolSource } from '../../chat/turn/sources.js';
 import { streamTurn } from '../../chat/turn/streamTurn.js';
 import type { DocID } from '../../collections/config/types.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { ToolCtx, ToolSource } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { assertAgentAccess } from '../service.js';
@@ -66,10 +67,6 @@ async function consult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResu
     };
   }
 
-  if (target.config.mode === 'primary') {
-    return { error: `Agent '${target.slug}' is mode 'primary': people chat with it directly.` };
-  }
-
   const parentChat = ctx.agent.chatId;
 
   if (parentChat === undefined) return { error: 'ask_agent needs a chat to consult from.' };
@@ -128,11 +125,15 @@ async function consult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResu
   const errors: string[] = [];
   let reply: UIMessage | undefined;
 
-  for await (const message of readUIMessageStream({
-    stream: turn.uiMessageStream,
-    onError: (error) => errors.push(error instanceof Error ? error.message : String(error)),
-  })) {
-    reply = message;
+  const stream = createUIMessageStream({
+    execute: ({ writer }) => writer.merge(turn.uiMessageStream),
+    onEnd: ({ responseMessage }) => {
+      reply = responseMessage;
+    },
+  });
+
+  for await (const chunk of stream) {
+    if (chunk.type === 'error') errors.push(chunk.errorText);
   }
 
   await turn.persistence;
@@ -219,14 +220,11 @@ function replySources(reply: UIMessage | undefined): ToolSource[] {
   return (reply?.parts ?? []).flatMap((part) => {
     if (part.type !== 'source-document') return [];
 
-    const frogbot = part.providerMetadata?.frogbot as
-      { collection?: unknown; id?: unknown } | undefined;
+    const source: unknown = part.providerMetadata?.frogbot;
 
-    if (typeof frogbot?.collection !== 'string') return [];
-
-    if (typeof frogbot.id !== 'string' && typeof frogbot.id !== 'number') return [];
-
-    return [{ collection: frogbot.collection, id: frogbot.id, title: part.title }];
+    return isToolSource(source)
+      ? [{ collection: source.collection, id: source.id, title: part.title }]
+      : [];
   });
 }
 

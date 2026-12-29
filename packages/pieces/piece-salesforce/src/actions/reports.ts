@@ -1,7 +1,6 @@
-import { createPieceFile } from 'frogbot/pieces';
+import { createPieceFile, savedPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { dataRoot, recordId } from '../config.js';
 import { defineAction } from '../define.js';
 import { recordOptions } from './options.js';
@@ -13,7 +12,9 @@ const columnInfo = z.record(z.string(), z.object({ label: z.string() })).optiona
 
 const cell = z.object({ label: z.unknown().optional(), value: z.unknown().optional() });
 
-const grouping: z.ZodType<{ key: string; label: string; groupings?: unknown[] }> = z.lazy(() =>
+type Grouping = { key: string; label: string; groupings?: Grouping[] };
+
+const grouping: z.ZodType<Grouping> = z.lazy(() =>
   z.object({ key: z.string(), label: z.string(), groupings: z.array(grouping).optional() }),
 );
 
@@ -38,15 +39,13 @@ const reportResult = z.object({
 
 type ReportResult = z.output<typeof reportResult>;
 
-function groupLabels(groupings: { key: string; label: string; groupings?: unknown[] }[]) {
+function groupLabels(groupings: Grouping[]): Map<string, string> {
   const labels = new Map<string, string>();
 
   for (const entry of groupings) {
     labels.set(entry.key, entry.label);
 
-    for (const [key, label] of groupLabels(
-      (entry.groupings ?? []) as { key: string; label: string }[],
-    )) {
+    for (const [key, label] of groupLabels(entry.groupings ?? [])) {
       labels.set(key, label);
     }
   }
@@ -122,14 +121,14 @@ export const runReport = defineAction({
   }),
   idempotent: true,
   options: { reportId: reports },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const filtered = input.filters?.length;
     const report = await client.request(reportResult, {
       method: filtered ? 'POST' : 'GET',
       path: `${dataRoot}/analytics/reports/${input.reportId}`,
       query: { includeDetails: true },
       body: filtered ? { reportMetadata: { reportFilters: input.filters } } : undefined,
-      signal: signal(req),
+      signal,
     });
 
     return reportRows(report);
@@ -147,41 +146,27 @@ export const exportReport = defineAction({
       : `exported ${calls.length} Salesforce reports`,
   description: 'Run a report and save it as an Excel file in the files collection.',
   input: z.object({ reportId }),
-  output: z.object({
-    fileId: z.union([z.string(), z.number()]),
-    name: z.string(),
-    size: z.number(),
-    url: z.string().nullable(),
-  }),
+  output: savedPieceFile,
   idempotent: false,
   options: { reportId: reports },
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     const described = await client.request(
       z.object({ reportMetadata: z.object({ name: z.string().optional() }) }),
-      { path: `${dataRoot}/analytics/reports/${input.reportId}/describe`, signal: signal(req) },
+      { path: `${dataRoot}/analytics/reports/${input.reportId}/describe`, signal },
     );
 
     const response = await client.send({
       path: `${dataRoot}/analytics/reports/${input.reportId}`,
       headers: { accept: xlsx },
-      signal: signal(req),
+      signal,
     });
 
     const data = Buffer.from(await response.arrayBuffer());
     const name = `${(described.reportMetadata.name ?? input.reportId).replace(/[\\/:*?"<>|]/g, '_')}.xlsx`;
 
-    req.signal?.throwIfAborted();
-
-    const doc = await createPieceFile(req, 'Salesforce', {
-      file: { data, mimetype: xlsx, name, size: data.length },
+    return createPieceFile(req, 'Salesforce', {
+      file: { data, mimeType: xlsx, name },
       overrideAccess,
     });
-
-    return {
-      fileId: doc.id,
-      name,
-      size: data.length,
-      url: typeof doc.url === 'string' ? doc.url : null,
-    };
   },
 });

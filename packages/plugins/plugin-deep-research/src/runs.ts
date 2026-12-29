@@ -1,21 +1,23 @@
 import {
   type CollectionAfterReadHook,
   type CollectionConfig,
+  type CollectionOverrides,
   type Endpoint,
+  type Field,
   formatPointer,
   frogbotError,
   type FrogBotRequest,
   type Where,
 } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 import { retryNote, settleNote } from './note.js';
 import { type FileStore, saveReport } from './report.js';
-import { checkActiveRuns, startRun } from './start.js';
+import { activeRunsRefusal, startRun } from './start.js';
 
 export const RUNS_SLUG = 'deep-research-runs';
 
-/** The key of the plugin's settings in the runs collection's `custom`, which the tools read at call time. */
-export const CUSTOM_KEY = 'plugin-deep-research';
+const CUSTOM_KEY = 'plugin-deep-research';
 
 /** What the plugin keeps in the runs collection's `custom`. */
 export type DeepResearchSettings = { folder: string; maxActiveRuns: number; users: string };
@@ -35,8 +37,12 @@ const own =
   ({ req }: Viewer): Where =>
     req.user?.collection === users ? { user: { equals: req.user.id } } : { id: { exists: false } };
 
+function isGoing(status: unknown): boolean {
+  return status === 'queued' || status === 'running';
+}
+
 function stale(doc: { status?: unknown; updatedAt?: unknown }, now = Date.now()): boolean {
-  if (doc.status !== 'queued' && doc.status !== 'running') return false;
+  if (!isGoing(doc.status)) return false;
   const updated = typeof doc.updatedAt === 'string' ? Date.parse(doc.updatedAt) : Number.NaN;
 
   return Number.isFinite(updated) && now - updated > STALE_MS;
@@ -57,6 +63,28 @@ const failStale: CollectionAfterReadHook = ({ doc, req }) => {
   return { ...doc, status: 'failed', error: STALE_ERROR, topics: [] };
 };
 
+/** The plugin's settings, or undefined when the plugin isn't installed. */
+export function runSettings(req: FrogBotRequest) {
+  return req.frogbot.collections[RUNS_SLUG]?.config.custom[CUSTOM_KEY] as
+    DeepResearchSettings | undefined;
+}
+
+/** A run at depth 0, or null when it's gone or this request can't read it. */
+export async function findRun(
+  req: FrogBotRequest,
+  id: number | string,
+  { overrideAccess }: { overrideAccess: boolean },
+) {
+  return req.frogbot.findByID({
+    collection: RUNS_SLUG,
+    id,
+    depth: 0,
+    disableErrors: true,
+    overrideAccess,
+    req,
+  });
+}
+
 async function ownRun(req: FrogBotRequest, action: string) {
   if (!req.user) throw frogbotError('auth.unauthenticated', `Sign in to ${action} a research run.`);
   const id = req.routeParams?.id;
@@ -64,18 +92,16 @@ async function ownRun(req: FrogBotRequest, action: string) {
     throw frogbotError('request.invalid', 'The run id is missing.');
   }
 
-  const found = await req.frogbot.find({
-    collection: RUNS_SLUG,
-    where: { id: { equals: id } },
-    limit: 1,
-    depth: 0,
-    overrideAccess: false,
-    req,
-  });
-
-  const run = found.docs[0];
+  const run = await findRun(req, id, { overrideAccess: false });
   if (!run) {
     throw frogbotError('doc.not-found', `No deep research run "${id}" that you can read.`);
+  }
+
+  if (req.user.collection !== runSettings(req)?.users || relationID(run.user) !== req.user.id) {
+    throw frogbotError(
+      'auth.forbidden',
+      `Only the person who started a research run can ${action} it.`,
+    );
   }
 
   return run;
@@ -147,48 +173,28 @@ function saveToFiles(settings: { folder: string; store: FileStore }): Endpoint {
   };
 }
 
-const cancel: Endpoint = {
-  method: 'post',
-  path: '/:id/cancel',
-  handler: async (req) => {
-    const run = await ownRun(req, 'stop');
+function changeWhileGoing(name: string, action: string, data: Record<string, unknown>): Endpoint {
+  return {
+    method: 'post',
+    path: `/:id/${name}`,
+    handler: async (req) => {
+      const run = await ownRun(req, action);
 
-    if (run.status !== 'queued' && run.status !== 'running') {
-      return Response.json({ id: run.id, status: run.status });
-    }
+      const { status } = isGoing(run.status)
+        ? await req.frogbot.update({
+            collection: RUNS_SLUG,
+            id: run.id,
+            data,
+            depth: 0,
+            overrideAccess: true,
+            req,
+          })
+        : run;
 
-    await req.frogbot.update({
-      collection: RUNS_SLUG,
-      id: run.id,
-      data: { status: 'cancelled', topics: [] },
-      overrideAccess: true,
-      req,
-    });
-
-    return Response.json({ id: run.id, status: 'cancelled' });
-  },
-};
-
-const finish: Endpoint = {
-  method: 'post',
-  path: '/:id/finish',
-  handler: async (req) => {
-    const run = await ownRun(req, 'finish');
-    if (run.status !== 'queued' && run.status !== 'running') {
-      return Response.json({ id: run.id, status: run.status });
-    }
-
-    await req.frogbot.update({
-      collection: RUNS_SLUG,
-      id: run.id,
-      data: { finishNow: true },
-      overrideAccess: true,
-      req,
-    });
-
-    return Response.json({ id: run.id, status: run.status });
-  },
-};
+      return Response.json({ id: run.id, status });
+    },
+  };
+}
 
 const FRESH = {
   status: 'queued',
@@ -217,14 +223,8 @@ function retry(maxActiveRuns: number): Endpoint {
       const user = relationID(run.user);
       if (user === undefined) throw frogbotError('request.invalid', 'The run has no owner.');
 
-      try {
-        await checkActiveRuns(req, user, maxActiveRuns);
-      } catch (error) {
-        throw frogbotError(
-          'request.invalid',
-          error instanceof Error ? error.message : String(error),
-        );
-      }
+      const refusal = await activeRunsRefusal(req, user, maxActiveRuns);
+      if (refusal) throw frogbotError('request.invalid', refusal);
 
       await req.frogbot.update({
         collection: RUNS_SLUG,
@@ -241,6 +241,40 @@ function retry(maxActiveRuns: number): Endpoint {
   };
 }
 
+function defaultFields({ files, users }: { files: string; users: string }): Field[] {
+  return [
+    { name: 'title', type: 'text', required: true },
+    { name: 'question', type: 'textarea', required: true },
+    { name: 'folder', type: 'text' },
+    { name: 'user', type: 'relationship', relationTo: users, required: true, index: true },
+    { name: 'chat', type: 'text', index: true },
+    { name: 'toolCallId', type: 'text' },
+    { name: 'notePending', type: 'checkbox', defaultValue: false },
+    {
+      name: 'status',
+      type: 'select',
+      required: true,
+      defaultValue: 'queued',
+      index: true,
+      options: ['queued', 'running', 'done', 'failed', 'cancelled'],
+    },
+    { name: 'phase', type: 'select', options: ['searching', 'writing'] },
+    { name: 'topics', type: 'json' },
+    { name: 'recent', type: 'json' },
+    { name: 'finishNow', type: 'checkbox', defaultValue: false },
+    { name: 'attempt', type: 'number', defaultValue: 0 },
+    { name: 'sources', type: 'number', defaultValue: 0 },
+    { name: 'failedSearches', type: 'number', defaultValue: 0 },
+    { name: 'cutOff', type: 'checkbox', defaultValue: false },
+    { name: 'cited', type: 'json' },
+    { name: 'file', type: 'text' },
+    { name: 'report', type: 'relationship', relationTo: files },
+    { name: 'markdown', type: 'textarea' },
+    { name: 'summary', type: 'textarea' },
+    { name: 'error', type: 'text' },
+  ];
+}
+
 /**
  * One deep research run: what was asked, where it is, and the report once it's written: `file` is its pointer
  * (`asset:<id>` in the chat it started from, `file:<id>` once it's in Files), and `report` is its copy in the files collection.
@@ -248,51 +282,47 @@ function retry(maxActiveRuns: number): Endpoint {
 export function runsCollection({
   folder,
   maxActiveRuns,
+  overrides: { fields, ...overrides },
   store,
   users,
 }: {
   folder: string;
   maxActiveRuns: number;
+  overrides: Omit<CollectionOverrides, 'slug'>;
   store: FileStore;
   users: string;
 }): CollectionConfig {
   return {
+    ...overrides,
     slug: RUNS_SLUG,
-    admin: { hidden: true, useAsTitle: 'title' },
-    custom: { [CUSTOM_KEY]: { folder, maxActiveRuns, users } satisfies DeepResearchSettings },
-    access: { create: () => false, read: own(users), update: () => false, delete: own(users) },
-    endpoints: [cancel, finish, retry(maxActiveRuns), saveToFiles({ folder, store })],
-    hooks: { afterRead: [failStale, retryNote], afterChange: [settleNote] },
-    fields: [
-      { name: 'title', type: 'text', required: true },
-      { name: 'question', type: 'textarea', required: true },
-      { name: 'folder', type: 'text' },
-      { name: 'user', type: 'relationship', relationTo: users, required: true, index: true },
-      { name: 'chat', type: 'text', index: true },
-      { name: 'toolCallId', type: 'text' },
-      { name: 'notePending', type: 'checkbox', defaultValue: false },
-      {
-        name: 'status',
-        type: 'select',
-        required: true,
-        defaultValue: 'queued',
-        index: true,
-        options: ['queued', 'running', 'done', 'failed', 'cancelled'],
-      },
-      { name: 'phase', type: 'select', options: ['searching', 'writing'] },
-      { name: 'topics', type: 'json' },
-      { name: 'recent', type: 'json' },
-      { name: 'finishNow', type: 'checkbox', defaultValue: false },
-      { name: 'attempt', type: 'number', defaultValue: 0 },
-      { name: 'sources', type: 'number', defaultValue: 0 },
-      { name: 'failedSearches', type: 'number', defaultValue: 0 },
-      { name: 'cutOff', type: 'checkbox', defaultValue: false },
-      { name: 'cited', type: 'json' },
-      { name: 'file', type: 'text' },
-      { name: 'report', type: 'relationship', relationTo: store.files },
-      { name: 'markdown', type: 'textarea' },
-      { name: 'summary', type: 'textarea' },
-      { name: 'error', type: 'text' },
+    admin: { hidden: true, useAsTitle: 'title', ...overrides.admin },
+    custom: {
+      ...overrides.custom,
+      [CUSTOM_KEY]: { folder, maxActiveRuns, users } satisfies DeepResearchSettings,
+    },
+    access: {
+      create: () => false,
+      read: own(users),
+      update: () => false,
+      delete: own(users),
+      ...overrides.access,
+    },
+    endpoints: [
+      changeWhileGoing('cancel', 'stop', { status: 'cancelled', topics: [] }),
+      changeWhileGoing('finish', 'finish', { finishNow: true }),
+      retry(maxActiveRuns),
+      saveToFiles({ folder, store }),
+      ...(overrides.endpoints ?? []),
     ],
+    hooks: {
+      ...overrides.hooks,
+      afterRead: [failStale, retryNote, ...(overrides.hooks?.afterRead ?? [])],
+      afterChange: [settleNote, ...(overrides.hooks?.afterChange ?? [])],
+    },
+    fields: overrideFields({
+      option: '[plugin-deep-research] overrides',
+      defaultFields: defaultFields({ files: store.files, users }),
+      fields,
+    }),
   };
 }

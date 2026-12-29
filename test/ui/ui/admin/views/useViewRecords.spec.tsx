@@ -4,24 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   isRetryable,
   readViewLoadError,
-  useDelayedFlag,
   useViewRecords,
   VIEW_RETRY_DELAY,
   ViewLoadError,
 } from '../../../../../packages/ui/src/admin/views/records/useViewRecords';
 
 type Props = { key: string; load: (signal: AbortSignal) => Promise<string[]> };
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-
-  return { promise, reject, resolve };
-}
 
 const renderRecords = (initialProps: Props) =>
   renderHook(
@@ -35,7 +23,7 @@ describe('useViewRecords', () => {
   });
 
   it('loads, then keeps the old records on screen while a new key refetches', async () => {
-    const second = deferred<string[]>();
+    const second = Promise.withResolvers<string[]>();
     const { rerender, result } = renderRecords({
       key: 'a',
       load: () => Promise.resolve(['one']),
@@ -72,7 +60,7 @@ describe('useViewRecords', () => {
   });
 
   it('never reports an aborted load, so a stale request leaves no error', async () => {
-    const first = deferred<string[]>();
+    const first = Promise.withResolvers<string[]>();
     const { rerender, result } = renderRecords({
       key: 'a',
       load: (signal) => {
@@ -175,54 +163,5 @@ describe('isRetryable and readViewLoadError', () => {
     );
 
     expect(error).toMatchObject({ message: 'Not allowed.', status: 403 });
-  });
-});
-
-describe('useDelayedFlag', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('shows nothing for a fast load and holds a shown skeleton', () => {
-    vi.useFakeTimers();
-
-    const { rerender, result } = renderHook(
-      ({ active }: { active: boolean }) => useDelayedFlag(active, 200, 300),
-      { initialProps: { active: true } },
-    );
-
-    act(() => {
-      vi.advanceTimersByTime(150);
-    });
-
-    rerender({ active: false });
-
-    act(() => {
-      vi.advanceTimersByTime(500);
-    });
-
-    expect(result.current).toBe(false);
-
-    rerender({ active: true });
-
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-
-    expect(result.current).toBe(true);
-
-    rerender({ active: false });
-
-    act(() => {
-      vi.advanceTimersByTime(100);
-    });
-
-    expect(result.current).toBe(true);
-
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-
-    expect(result.current).toBe(false);
   });
 });

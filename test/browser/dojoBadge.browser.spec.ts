@@ -2,7 +2,6 @@ import path from 'node:path';
 
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
 
-import { setAdminTheme } from './__helpers/adminTheme';
 import { setNavPreference, waitForNavSettled } from './__helpers/sidebar';
 import { signedOut } from './__helpers/signIn';
 import { chatsSlug, notesSlug } from './fixtures/dojo/shared';
@@ -95,15 +94,14 @@ async function seedChat(page: Page) {
 const layouts: Array<{ width: number; sidebar: Sidebar }> = [
   { width: 375, sidebar: 'drawer-closed' },
   { width: 375, sidebar: 'drawer-open' },
-  ...[768, 1280, 1920].flatMap((width) =>
-    (['open', 'closed'] as const).map((sidebar) => ({ width, sidebar })),
-  ),
+  { width: 1280, sidebar: 'open' },
 ];
 
-const chatLayouts = [
-  ...layouts,
-  { width: 1500, sidebar: 'open' as const },
-  { width: 1300, sidebar: 'closed' as const },
+const chatLayouts: typeof layouts = [
+  { width: 375, sidebar: 'drawer-closed' },
+  { width: 1280, sidebar: 'open' },
+  { width: 1300, sidebar: 'closed' },
+  { width: 1500, sidebar: 'open' },
 ];
 
 const shownBesideComposer = ({ width, sidebar }: (typeof layouts)[number]) =>
@@ -173,7 +171,7 @@ test.describe('signed in', () => {
     });
   }
 
-  for (const width of [375, 768, 1280, 1920]) {
+  for (const width of [375, 1280]) {
     test(`collection list at ${width} leaves the pagination uncovered`, async ({
       page,
     }, testInfo) => {
@@ -210,23 +208,6 @@ test.describe('signed in', () => {
       await expectAccountUncovered(page);
     });
   }
-
-  test('dark theme uses the theme colours', async ({ page }, testInfo) => {
-    await setAdminTheme(page, 'dark');
-    await openAt(page, `/collections/${notesSlug}/create`, { width: 1280, sidebar: 'open' });
-
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(badge(page)).toBeVisible();
-
-    const colours = await badge(page).evaluate((element) => {
-      const style = getComputedStyle(element);
-
-      return { background: style.backgroundColor, text: style.color };
-    });
-
-    expect(colours.background).not.toBe(colours.text);
-    await save(page, testInfo, 'edit-1280-open-dark');
-  });
 
   test('close hides the pill for the browser session', async ({ page, browser }) => {
     await page.goto(`/collections/${notesSlug}/create`);

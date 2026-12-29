@@ -21,6 +21,7 @@
   "dependencies": {
     "@chat-adapter/teams": "4.45.0",
     "@frogbotai/piece-microsoft": "workspace:*",
+    "chat": "^4.45.0",
     "zod": "^4.3.6"
   },
   "scripts": {

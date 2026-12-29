@@ -38,6 +38,12 @@ const HEADER_SUFFIX = ':header';
 /** The droppable id of a column's header: a drop there puts the card at the top. */
 export const boardHeaderId = (key: string) => `${key}${HEADER_SUFFIX}`;
 
+export const isBoardHeaderId = (id: string) => id.endsWith(HEADER_SUFFIX);
+
+/** The column a droppable id belongs to: the column's own, or its header's. */
+export const boardColumnKey = (id: string) =>
+  isBoardHeaderId(id) ? id.slice(0, -HEADER_SUFFIX.length) : id;
+
 /** How long the pointer rests in a sorted card's own column before the "switch to Manual" hint. */
 export const BOARD_SORTED_HINT_DELAY = 600;
 
@@ -121,6 +127,21 @@ export type UseBoardProps<T> = {
   uncategorizedLabel?: string;
 };
 
+function columnOf<T>(
+  row: T,
+  {
+    getId,
+    groupBy,
+    groupOverrides,
+  }: Pick<UseBoardProps<T>, 'getId' | 'groupBy'> & {
+    groupOverrides: Record<string, string | null>;
+  },
+): string {
+  const id = getId(row);
+
+  return (Object.hasOwn(groupOverrides, id) ? groupOverrides[id] : groupBy(row)) ?? '';
+}
+
 export function groupBoardRows<T>({
   columns,
   getId,
@@ -135,14 +156,9 @@ export function groupBoardRows<T>({
 }) {
   return [...columns, { key: '', label: uncategorizedLabel }].map((column) => {
     const order = orderOverrides[column.key];
-    const grouped = rows.filter((row) => {
-      const id = getId(row);
-      const group = Object.prototype.hasOwnProperty.call(groupOverrides, id)
-        ? groupOverrides[id]
-        : groupBy(row);
-
-      return (group ?? '') === column.key;
-    });
+    const grouped = rows.filter(
+      (row) => columnOf(row, { getId, groupBy, groupOverrides }) === column.key,
+    );
 
     return {
       ...column,
@@ -173,16 +189,8 @@ export function resolveBoardTarget<T>({
 }): string | null {
   if (overId === null) return null;
   const overRow = rows.find((candidate) => getId(candidate) === overId);
-  if (!overRow) {
-    return overId.endsWith(HEADER_SUFFIX) ? overId.slice(0, -HEADER_SUFFIX.length) : overId;
-  }
 
-  const id = getId(overRow);
-  const group = Object.prototype.hasOwnProperty.call(groupOverrides, id)
-    ? groupOverrides[id]
-    : groupBy(overRow);
-
-  return group ?? '';
+  return overRow ? columnOf(overRow, { getId, groupBy, groupOverrides }) : boardColumnKey(overId);
 }
 
 type Point = { clientX: number; clientY: number };

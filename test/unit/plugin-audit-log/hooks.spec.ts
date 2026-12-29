@@ -17,10 +17,12 @@ async function apply(options: Parameters<typeof auditLogPlugin>[0] = {}, fields:
 }
 
 async function hook(options: Parameters<typeof auditLogPlugin>[0] = {}, fields: Field[] = []) {
-  const result = await apply(options, fields);
+  const { collections } = await apply(options, fields);
+  const posts = collections.find((item) => item.slug === 'posts');
+  const afterChange = posts?.hooks?.afterChange?.[0] as CollectionAfterChangeHook;
 
-  return result.collections.find((item) => item.slug === 'posts')?.hooks
-    ?.afterChange?.[0] as CollectionAfterChangeHook;
+  return (args: Parameters<CollectionAfterChangeHook>[0]) =>
+    afterChange({ ...args, collection: args.collection ?? posts });
 }
 
 function request(user: Record<string, unknown> | null = null) {
@@ -125,11 +127,14 @@ describe('audit hooks', () => {
       collections: [{ slug: 'posts', fields: [] }],
     } as never);
 
-    const afterDelete = result.collections.find((item) => item.slug === 'posts')?.hooks
-      ?.afterDelete?.[0];
-
+    const posts = result.collections.find((item) => item.slug === 'posts');
     const write = request();
-    await afterDelete?.({ doc: { id: 'post-1', title: 'Deleted' }, req: write.req } as never);
+
+    await posts?.hooks?.afterDelete?.[0]?.({
+      collection: posts,
+      doc: { id: 'post-1', title: 'Deleted' },
+      req: write.req,
+    } as never);
 
     expect(write.create.mock.calls[0][0].data).toEqual(
       expect.objectContaining({

@@ -112,7 +112,7 @@ const config: FrogBotConfig = {
       // keys. Only keys with this prefix sign in: changing it locks out every key already made.
       tokenPrefix: 'gate',
       canRevokeAnyKey,
-      collection: { access: apiKeyAccess },
+      overrides: { access: apiKeyAccess },
     }),
     dojo(),
     roles,

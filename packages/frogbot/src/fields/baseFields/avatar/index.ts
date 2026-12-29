@@ -10,8 +10,7 @@ export type AvatarFieldArgs = Partial<
   Omit<SingleUploadField, 'type' | 'relationTo' | 'hasMany' | 'minRows' | 'maxRows' | 'virtual'>
 >;
 
-/** Stands in for the files collection's slug until `resolveAvatarFields` sets it at build time. */
-export const AVATAR_FILES_PLACEHOLDER = '[frogbot] files collection';
+const AVATAR_FILES_PLACEHOLDER = '[frogbot] files collection';
 
 export function avatarField(args: AvatarFieldArgs = {}): SingleUploadField {
   const { name = 'avatar', ...rest } = args;

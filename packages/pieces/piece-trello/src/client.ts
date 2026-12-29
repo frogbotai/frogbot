@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { hmacMatches } from 'frogbot/pieces';
 
 import { trelloAuth } from './config.js';
 
@@ -36,12 +36,6 @@ export function createTrelloClient({ auth }: { auth: unknown }) {
 
     const response = await fetch(url, init);
 
-    if (init.redirect === 'manual' && response.status >= 300 && response.status < 400) {
-      throw new Error(
-        `Trello API redirected (${response.status}) to ${response.headers.get('location')}.`,
-      );
-    }
-
     const text = await response.text();
 
     if (!response.ok) {
@@ -59,16 +53,13 @@ export function createTrelloClient({ auth }: { auth: unknown }) {
       url.searchParams.set('token', credential.password);
     },
     verifyWebhook(body: Buffer, signature: string | null, webhookUrl: string) {
-      if (!signature || !/^[A-Za-z\d+/]{27}=$/.test(signature)) return false;
-
-      const expected = createHmac('sha1', credential.applicationSecret)
-        .update(body)
-        .update(webhookUrl)
-        .digest();
-
-      const actual = Buffer.from(signature, 'base64');
-
-      return actual.length === expected.length && timingSafeEqual(actual, expected);
+      return hmacMatches({
+        algorithm: 'sha1',
+        secret: credential.applicationSecret,
+        body: Buffer.concat([body, Buffer.from(webhookUrl)]),
+        signature,
+        encoding: 'base64',
+      });
     },
     async listAll<T extends { id: string }>(path: string) {
       const items: T[] = [];

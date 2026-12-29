@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   citeUsed,
@@ -11,6 +11,7 @@ import {
   writeReport,
 } from '../../../packages/plugins/plugin-deep-research/src/research.js';
 import {
+  RUNS_SLUG,
   runsCollection,
   STALE_ERROR,
   STALE_MS,
@@ -76,9 +77,11 @@ function loop(script: Script) {
 
 const store = { files: 'files', folders: 'folders', folderField: '_h_folders' };
 
+const runs = (overrides: Parameters<typeof runsCollection>[0]['overrides'] = {}) =>
+  runsCollection({ folder: 'Research', maxActiveRuns: 2, overrides, store, users: 'users' });
+
 function afterRead(doc: Record<string, unknown>) {
-  const hook = runsCollection({ folder: 'Research', maxActiveRuns: 2, store, users: 'users' }).hooks
-    ?.afterRead?.[0];
+  const hook = runs().hooks?.afterRead?.[0];
 
   if (!hook) throw new Error('afterRead is missing.');
   const updates: unknown[] = [];
@@ -95,8 +98,7 @@ function afterRead(doc: Record<string, unknown>) {
 }
 
 function readAccess(collection: string) {
-  const read = runsCollection({ folder: 'Research', maxActiveRuns: 2, store, users: 'users' })
-    .access?.read;
+  const read = runs().access?.read;
 
   if (!read) throw new Error('read access is missing.');
 
@@ -410,4 +412,31 @@ describe('deep research loop', () => {
     expect(fresh.doc.status).toBe('running');
     expect(fresh.updates).toHaveLength(0);
   });
+});
+
+describe('deep research run endpoints', () => {
+  const collection = runs({ access: { read: () => true } });
+
+  it.each(['cancel', 'finish', 'retry', 'save'])(
+    'lets only the person who started a run %s it, also when others may read it',
+    async (action) => {
+      const endpoint = (collection.endpoints || []).find(({ path }) => path === `/:id/${action}`);
+      const update = vi.fn();
+
+      const call = async (user: { collection: string; id: number }) =>
+        endpoint?.handler({
+          frogbot: {
+            collections: { [RUNS_SLUG]: { config: collection } },
+            findByID: () => Promise.resolve({ id: 7, status: 'queued', user: 1 }),
+            update,
+          },
+          routeParams: { id: '7' },
+          user,
+        } as never);
+
+      await expect(call({ collection: 'users', id: 2 })).rejects.toThrow('Only the person');
+      await expect(call({ collection: 'customers', id: 1 })).rejects.toThrow('Only the person');
+      expect(update).not.toHaveBeenCalled();
+    },
+  );
 });

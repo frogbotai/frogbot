@@ -1,4 +1,4 @@
-import type { FrogBotRequest, ModelId, PieceAction } from 'frogbot';
+import type { CollectionOverrides, FrogBotRequest, ModelId, PieceAction } from 'frogbot';
 
 /**
  * Your own search: any async function called with the query that returns `[{ url, title, text }]`, `{ results: [...] }`
@@ -32,6 +32,11 @@ export type DeepResearchPluginOptions = {
   timeoutMinutes?: number;
   /** Lets the page reader reach private addresses, passed to the HTTP piece. @default false */
   allowPrivateNetwork?: boolean;
+  /**
+   * Changes to the hidden `deep-research-runs` collection. By default people read and delete their
+   * own runs, and only the plugin creates and updates them.
+   */
+  overrides?: Omit<CollectionOverrides, 'slug'>;
 };
 
 /** A run's status, read by its chat card and by `read_research`. */

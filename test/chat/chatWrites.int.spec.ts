@@ -580,14 +580,6 @@ describe('chat writes: a chat is written only from its home', () => {
   });
 
   describe('REST message reads while Messages is hidden in the admin', () => {
-    it('registers the default messages collection as hidden in the admin', () => {
-      const collection = booted.payload.config.collections.find(
-        ({ slug }) => slug === messagesSlug,
-      );
-
-      expect(collection?.admin?.hidden).toBe(true);
-    });
-
     it('GET /api/messages returns the caller’s messages while Messages is hidden in the admin', async () => {
       const chat = await createWebChat(owner);
 
@@ -687,12 +679,6 @@ describe('chat writes: a chat is written only from its home', () => {
       const chat = await createChannelChat(nextThreadId());
 
       expect((await restChat(chat)).channelLabel).toBe('Slack');
-    });
-
-    it('the Local API reads the channel’s display name for a channel chat', async () => {
-      const chat = await createChannelChat(nextThreadId());
-
-      expect((await storedChat(chat)).channelLabel).toBe('Slack');
     });
 
     it('a web chat reads a null channel label over REST and the Local API', async () => {

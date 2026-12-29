@@ -8,24 +8,17 @@ const THRESHOLD = 4;
 export type TrayDrag = { id: string; title: string; x: number; y: number };
 
 /**
- * A pointer drag out of the Unscheduled tray. A mouse or pen press that travels 4px starts it;
- * `onMove` follows the pointer, release calls `onDrop` and Escape cancels. A touch never drags,
- * so a swipe scrolls the tray and a tap opens the record. `clicked` swallows the click that ends a
- * drag released over its own row, so the row doesn't also open; a drop elsewhere sends the row no
- * click, so nothing is swallowed.
+ * A pointer drag out of the Unscheduled tray. A mouse or pen press that travels 4px starts it,
+ * release calls `onDrop` and Escape cancels. A touch never drags, so a swipe scrolls the tray and a
+ * tap opens the record. `clicked` swallows the click that ends a drag released over its own row, so
+ * the row doesn't also open; a drop elsewhere sends the row no click, so nothing is swallowed.
  */
-export function useTrayDrag({
-  onDrop,
-  onMove,
-}: {
-  onDrop: (drag: TrayDrag) => void;
-  onMove?: (drag: TrayDrag | undefined) => void;
-}) {
+export function useTrayDrag({ onDrop }: { onDrop: (drag: TrayDrag) => void }) {
   const [drag, setDrag] = useState<TrayDrag>();
   const dropped = useRef(false);
   const stop = useRef<() => void>(undefined);
-  const handlers = useRef({ onDrop, onMove });
-  handlers.current = { onDrop, onMove };
+  const drop = useRef(onDrop);
+  drop.current = onDrop;
 
   useEffect(() => () => stop.current?.(), []);
 
@@ -38,7 +31,6 @@ export function useTrayDrag({
     const update = (next: TrayDrag | undefined) => {
       current = next;
       setDrag(next);
-      handlers.current.onMove?.(next);
     };
 
     const end = () => {
@@ -64,7 +56,7 @@ export function useTrayDrag({
       dropped.current = event.target instanceof Node && row.contains(event.target);
       const last = { ...current, x: event.clientX, y: event.clientY };
       update(undefined);
-      handlers.current.onDrop(last);
+      drop.current(last);
     };
 
     const cancel = () => {

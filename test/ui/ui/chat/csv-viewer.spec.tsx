@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import CsvViewer, { CSV_ROW_HEIGHT } from '../../../../packages/ui/src/chat/panel/viewers/csv';
+import CsvViewer from '../../../../packages/ui/src/chat/panel/viewers/csv';
 import { parseCsv, sniffDelimiter } from '../../../../packages/ui/src/chat/panel/viewers/csv-parse';
 import { utf8Boundary } from '../../../../packages/ui/src/chat/panel/viewers/notice';
+import { ROW_HEIGHT } from '../../../../packages/ui/src/chat/panel/viewers/virtual-table';
 
 function csvFile(text: BlobPart, mediaType = 'text/csv') {
   return { blob: new Blob([text]), mediaType, name: 'data.csv', url: 'blob:data' };
@@ -23,9 +24,8 @@ describe('CSV viewer', () => {
     const parsed = parseCsv(','.repeat(4_999), ',', 10, true, 200);
 
     expect(parsed.rows[0]).toHaveLength(200);
-    expect(parsed.wide).toBe(true);
     expect(parsed.width).toBe(5_000);
-    expect(parseCsv('a,b\n1,2', ',', 10, true, 200)).toMatchObject({ wide: false, width: 2 });
+    expect(parseCsv('a,b\n1,2', ',', 10, true, 200)).toMatchObject({ width: 2 });
   });
 
   it('shows the first 200 columns of a wide file and says how many there are', async () => {
@@ -87,6 +87,7 @@ describe('CSV viewer', () => {
     const table = container.querySelector('table')!;
     const drawn = container.querySelectorAll('tbody tr:not(.fb-file-view__spacer)');
 
+    expect(screen.getByRole('region', { name: 'data.csv' }).tabIndex).toBe(0);
     expect(table.getAttribute('aria-rowcount')).toBe('10001');
     expect(drawn.length).toBeGreaterThan(0);
     expect(drawn.length).toBeLessThan(100);
@@ -103,7 +104,7 @@ describe('CSV viewer', () => {
 
     Object.defineProperty(scroller, 'scrollTop', {
       configurable: true,
-      value: 3_000 * CSV_ROW_HEIGHT,
+      value: 3_000 * ROW_HEIGHT,
     });
 
     fireEvent.scroll(scroller);

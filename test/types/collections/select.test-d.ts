@@ -8,7 +8,7 @@ import type {
   FindByIDArgs,
   FindVersionByIDArgs,
   FindVersionsArgs,
-  FrogBotInstance,
+  FrogBot,
   FrogBotTypes,
   PaginatedDocs,
   RestoreVersionArgs,
@@ -24,7 +24,7 @@ import { postsSlug } from '../../select/shared.js';
 
 type Slug = typeof postsSlug;
 
-declare const frogbot: FrogBotInstance;
+declare const frogbot: FrogBot;
 
 expectTypeOf<FrogBotTypes['collections']>().toEqualTypeOf<Config['collections']>();
 expectTypeOf<SelectPost['title']>().toEqualTypeOf<string>();

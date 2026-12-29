@@ -20,50 +20,46 @@ test.beforeAll(async () => {
   ]);
 });
 
-for (const theme of ['light', 'dark'] as const) {
-  test(`a step line keeps its tool name on one line beside a long input (${theme})`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await renderGallery(page, { css, js, theme, admin: false });
+test('a step line keeps its tool name on one line beside a long input', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await renderGallery(page, { css, js, theme: 'light', admin: false });
 
-    const rows = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('[data-row]')].map((row) => {
-        const header = row.querySelector('.fb-tool-card__header')!.getBoundingClientRect();
-        const title = row.querySelector<HTMLElement>('.fb-tool-card__title')!;
-        const subtitle = row.querySelector('.fb-tool-card__subtitle')?.getBoundingClientRect();
-        const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);
+  const rows = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-row]')].map((row) => {
+      const header = row.querySelector('.fb-tool-card__header')!.getBoundingClientRect();
+      const title = row.querySelector<HTMLElement>('.fb-tool-card__title')!;
+      const subtitle = row.querySelector('.fb-tool-card__subtitle')?.getBoundingClientRect();
+      const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);
 
-        return {
-          row: row.dataset.row,
-          width: row.getBoundingClientRect().width,
-          headerHeight: header.height,
-          headerRight: header.right,
-          rowRight: row.getBoundingClientRect().right,
-          titleLines: Math.round(title.getBoundingClientRect().height / lineHeight),
-          titleWidth: title.getBoundingClientRect().width,
-          titleFits: title.scrollWidth <= title.clientWidth,
-          subtitleWidth: subtitle?.width,
-        };
-      }),
-    );
+      return {
+        row: row.dataset.row,
+        width: row.getBoundingClientRect().width,
+        headerHeight: header.height,
+        headerRight: header.right,
+        rowRight: row.getBoundingClientRect().right,
+        titleLines: Math.round(title.getBoundingClientRect().height / lineHeight),
+        titleWidth: title.getBoundingClientRect().width,
+        titleFits: title.scrollWidth <= title.clientWidth,
+        subtitleWidth: subtitle?.width,
+      };
+    }),
+  );
 
-    expect(rows).toHaveLength(18);
+  expect(rows).toHaveLength(18);
 
-    for (const row of rows) {
-      expect.soft(row.titleLines, row.row).toBe(1);
-      expect.soft(row.headerHeight, row.row).toBeLessThanOrEqual(24);
-      expect.soft(row.headerRight, row.row).toBeLessThanOrEqual(row.rowRight + 0.5);
-    }
+  for (const row of rows) {
+    expect.soft(row.titleLines, row.row).toBe(1);
+    expect.soft(row.headerHeight, row.row).toBeLessThanOrEqual(24);
+    expect.soft(row.headerRight, row.row).toBeLessThanOrEqual(row.rowRight + 0.5);
+  }
 
-    const generate = rows.filter((row) => row.row!.endsWith('-0'));
+  const generate = rows.filter((row) => row.row!.endsWith('-0'));
 
-    for (const row of generate) {
-      expect.soft(row.titleFits, `${row.row} shows the whole name`).toBe(true);
-      expect.soft(row.subtitleWidth, `${row.row} keeps room for the input`).toBeGreaterThan(0);
-    }
-  });
-}
+  for (const row of generate) {
+    expect.soft(row.titleFits, `${row.row} shows the whole name`).toBe(true);
+    expect.soft(row.subtitleWidth, `${row.row} keeps room for the input`).toBeGreaterThan(0);
+  }
+});
 
 test('a right-to-left input runs and cuts off in its own direction, after the name', async ({
   page,

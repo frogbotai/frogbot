@@ -1,4 +1,4 @@
-import { resolveUserSlug } from '../../chat/resolveUserSlug.js';
+import { resolveUserSlug } from '../../auth/resolveUserSlug.js';
 import { resolveMarkedCollection } from '../../collections/config/resolveMarkedCollection.js';
 import type { CollectionAccess } from '../../collections/config/types.js';
 import type { CollectionConfig } from '../../collections/config/types.js';
@@ -77,6 +77,7 @@ export function defaultUsageCollection({
       { name: 'cacheWriteTokens', type: 'number' },
       { name: 'reasoningTokens', type: 'number' },
       { name: 'totalTokens', type: 'number', defaultValue: 0, required: true },
+      { name: 'audioSeconds', type: 'number' },
       moneyField({ name: 'costUSD', label: 'Cost (USD)', defaultValue: 0, required: true }),
       { name: 'finishReason', type: 'text' },
       {

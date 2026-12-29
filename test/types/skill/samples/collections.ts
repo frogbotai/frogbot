@@ -1,4 +1,4 @@
-import type { CollectionConfig, FrogBotInstance } from 'frogbot';
+import type { CollectionConfig, FrogBot } from 'frogbot';
 import { buildConfig } from 'frogbot';
 
 import { createCoreConfig } from './core-context.js';
@@ -70,7 +70,7 @@ export const DraftPosts: CollectionConfig = {
   fields: [{ name: 'title', type: 'text', required: true }],
 };
 
-export async function createDraft(frogbot: FrogBotInstance) {
+export async function createDraft(frogbot: FrogBot) {
   const post = await frogbot.create({
     collection: 'posts',
     overrideAccess: true,

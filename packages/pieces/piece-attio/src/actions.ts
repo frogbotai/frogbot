@@ -1,4 +1,4 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { AttioClient } from './client.js';
@@ -156,10 +156,7 @@ export const attioActions = [
   defineAction({
     slug: 'findRecords',
     label: { en: 'Find records' },
-    summary: ({ calls }) =>
-      calls.length === 1
-        ? 'searched Attio records'
-        : `searched Attio records ${calls.length} times`,
+    summary: times('searched Attio records'),
     description: 'Find Attio records by ID or attributes',
     input: z.object({ objectId, recordId: z.string().optional(), attributes }),
     output: resultList,
@@ -357,8 +354,7 @@ export const attioActions = [
   defineAction({
     slug: 'listTasks',
     label: { en: 'List tasks' },
-    summary: ({ calls }) =>
-      calls.length === 1 ? 'listed Attio tasks' : `listed Attio tasks ${calls.length} times`,
+    summary: times('listed Attio tasks'),
     description: 'List Attio tasks',
     input: z.object({
       linkedObject: z.string().optional(),

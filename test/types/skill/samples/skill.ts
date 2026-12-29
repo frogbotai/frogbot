@@ -5,8 +5,8 @@ import type {
   CollectionAfterChangeHook,
   CollectionBeforeChangeHook,
   CollectionConfig,
+  FrogBot,
   FrogBotConfig,
-  FrogBotInstance,
   FrogBotRequest,
 } from 'frogbot';
 import { buildConfig, getFrogBot } from 'frogbot';
@@ -87,7 +87,7 @@ export async function enforceAccess({
   frogbot,
   user,
 }: {
-  frogbot: FrogBotInstance;
+  frogbot: FrogBot;
   user: FrogBotRequest['user'];
 }) {
   const posts = await frogbot.find({

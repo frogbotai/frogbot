@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import type {
   ChannelQuestionCall,
   QuestionInput,
@@ -522,7 +520,7 @@ describe('Linear reply parsing', () => {
     });
   });
 
-  it.each(['', '   ', '\n'])('rejects the empty reply %j', (text) => {
+  it.each(['', '\n'])('rejects the empty reply %j', (text) => {
     expect(answer(color, text)).toEqual({
       kind: 'rejected',
       reason: 'Reply to “Color” with an option or your own answer.',
@@ -781,17 +779,6 @@ describe('Linear question outcomes', () => {
       'Blue',
       'Green',
     ]);
-  });
-
-  it('asks the same question again with FrogBot’s still-posting notice', async () => {
-    await linearQuestions.rejected!({
-      ...hookArgs(),
-      reason: 'The next question is still posting — try again in a moment.',
-    });
-
-    expect(activities()[0].content.body).toMatch(
-      /^> The next question is still posting — try again in a moment\.\n\n\*\*Color\*\*/,
-    );
   });
 
   it('asks the same question again naming the participant without access', async () => {

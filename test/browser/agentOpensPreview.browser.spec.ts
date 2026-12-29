@@ -134,6 +134,29 @@ test.describe('the agent opens a saved record beside the chat', () => {
     await expect(iframe(page)).toHaveCount(0);
   });
 
+  test('a record of a collection without Live Preview opens in its form', async ({ page }) => {
+    const me = await page.request.get('/api/users/me');
+    const { user } = (await me.json()) as { user: { id: number | string } };
+
+    chat.respond(
+      {
+        toolCalls: [
+          {
+            id: `call-${slug}`,
+            name: 'open_record',
+            input: { collection: 'users', id: user.id },
+          },
+        ],
+      },
+      { text: 'Your account is open.' },
+    );
+
+    await send(page, 'Open my account');
+    await expect(page.getByText('Your account is open.')).toBeVisible();
+    await expect(recordPanel(page).locator('.collection-edit__main')).toBeVisible();
+    await expect(iframe(page)).toHaveCount(0);
+  });
+
   test('a later save of the open page reaches the preview, which stays on', async ({ page }) => {
     await opensPage(page, 'Before');
     await send(page, 'Draft the launch post');

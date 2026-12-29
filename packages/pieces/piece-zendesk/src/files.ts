@@ -1,15 +1,10 @@
-import { type FrogBotRequest, pieceFileId, readPieceFile } from 'frogbot/pieces';
-import { z } from 'zod';
-
-export const fileInput = z.object({
-  fileId: pieceFileId,
-  name: z.string().optional().meta({ description: 'The file name; defaults to the stored one.' }),
-});
+import { type FrogBotRequest, type pieceFileInput, readPieceFile } from 'frogbot/pieces';
+import type { z } from 'zod';
 
 /** Reads a FrogBot file's bytes from storage. */
 export async function loadFile(
   req: FrogBotRequest,
-  value: z.output<typeof fileInput>,
+  value: z.output<typeof pieceFileInput>,
   overrideAccess: boolean,
 ) {
   const file = await readPieceFile(req, 'Zendesk', { id: value.fileId, overrideAccess });

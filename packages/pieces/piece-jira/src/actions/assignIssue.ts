@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { aboutIssue, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { issuePath, success } from '../records.js';
@@ -11,11 +10,7 @@ export const assignIssue = defineAction({
   label: { en: 'Assign issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? aboutIssue(
-          calls[0].input.issueKey,
-          (key) => `assigned Jira issue ${key}`,
-          'assigned a Jira issue',
-        )
+      ? aboutIssue(calls[0].input.issueKey, 'assigned')
       : `assigned ${calls.length} Jira issues`,
   description: 'Set the assignee of a Jira issue, replacing any current one. Changes nothing else.',
   input: z.object({
@@ -25,12 +20,12 @@ export const assignIssue = defineAction({
   output: success,
   idempotent: true,
   options: { issueKey: issueOptions, assignee: userOptions },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     await client.request(z.unknown(), {
       method: 'PUT',
       path: issuePath(input.issueKey, '/assignee'),
       body: { accountId: input.assignee },
-      signal: signal(req),
+      signal,
     });
 
     return { success: true as const };

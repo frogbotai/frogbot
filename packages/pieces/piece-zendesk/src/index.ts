@@ -57,6 +57,7 @@ export { ZendeskError } from './client.js';
 export const createZendesk = definePiece({
   slug: 'zendesk',
   label: 'Zendesk',
+  icon: 'brand-zendesk',
   admin: {
     description:
       'Import Zendesk tickets, comments, people, organizations and help-center articles, manage tickets, and react to ticket and user events',

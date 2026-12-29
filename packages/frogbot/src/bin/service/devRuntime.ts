@@ -1,8 +1,4 @@
-import { spawn } from 'node:child_process';
-
-import { resolveNextBin } from '../runNext.js';
-import { HOST } from './ports.js';
-import { type AppRuntime, nextRuntime, withLifeline } from './runtime.js';
+import { type AppRuntime, nextRuntime, startNext } from './runtime.js';
 
 /** What `frogbot up --dev` runs: `next dev`, with no build of its own. */
 export type DevRuntime = Omit<AppRuntime, 'build'>;
@@ -16,28 +12,18 @@ export type DevRuntime = Omit<AppRuntime, 'build'>;
 export const devRuntime: DevRuntime = {
   prepare: nextRuntime.prepare,
 
-  start(app, _slot, port) {
-    const child = spawn(
-      process.execPath,
-      [resolveNextBin(app.dir), 'dev', '-p', String(port), '-H', HOST],
-      {
-        cwd: app.dir,
-        detached: true,
-        ...withLifeline({
-          ...app.env,
-          NODE_ENV: 'development',
-          FROGBOT_SUPERVISED: '1',
-          FROGBOT_DIST_DIR: undefined,
-          FROGBOT_SERVICE: undefined,
-        }),
+  start: (app, _slot, port) =>
+    startNext({
+      app,
+      command: 'dev',
+      port,
+      env: {
+        ...app.env,
+        NODE_ENV: 'development',
+        FROGBOT_SUPERVISED: '1',
+        FROGBOT_DIST_DIR: undefined,
+        FROGBOT_SERVICE: undefined,
       },
-    );
-
-    const toLog = app.log.stream('dev server');
-
-    child.stdout?.on('data', toLog);
-    child.stderr?.on('data', toLog);
-
-    return child;
-  },
+      tag: 'dev server',
+    }),
 };

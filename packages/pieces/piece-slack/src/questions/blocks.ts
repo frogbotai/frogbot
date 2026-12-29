@@ -1,4 +1,4 @@
-import type { ChannelQuestionCall, QuestionInput } from 'frogbot/pieces';
+import { type ChannelQuestionCall, type QuestionInput, truncate } from 'frogbot/pieces';
 
 export const QUESTION_PREFIX = 'frogbot:question';
 export const CUSTOM_ANSWER_CALLBACK_ID = `${QUESTION_PREFIX}:custom`;
@@ -239,10 +239,6 @@ function plain(text: string) {
 
 function escape(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-}
-
-function truncate(text: string, limit: number): string {
-  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 }
 
 function chunk<T>(values: T[], size: number): T[][] {

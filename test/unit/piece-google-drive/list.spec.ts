@@ -1,6 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
+import { describe, expect, it } from 'vitest';
 
 import { folderOptions } from '../../../packages/pieces/piece-google-drive/src/actions/list.js';
 import { folderMimeType } from '../../../packages/pieces/piece-google-drive/src/schemas.js';
@@ -139,13 +137,13 @@ describe('Google Drive listing and search', () => {
   });
 
   it('returns native folder choices with shared-drive flags', async () => {
-    const { client, req, requests } = await fixture(() =>
+    const { client, requests } = await fixture(() =>
       json({ files: [{ id: 'folder', name: 'Invoices' }, { name: 'No ID' }] }),
     );
 
-    await expect(
-      folderOptions({ client, req, input: { includeSharedDrives: true } }),
-    ).resolves.toEqual([{ label: 'Invoices', value: 'folder' }]);
+    await expect(folderOptions({ client, input: { includeSharedDrives: true } })).resolves.toEqual([
+      { label: 'Invoices', value: 'folder' },
+    ]);
     expect(requests[0]?.url.searchParams.get('q')).toBe(
       `mimeType = '${folderMimeType}' and trashed = false`,
     );

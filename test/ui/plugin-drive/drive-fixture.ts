@@ -91,9 +91,6 @@ export function fakeAdapter(listings: Record<string, DriveBrowseResult>) {
     upload: vi.fn((file: File) => Promise.resolve({ entry: entry('file', 100, file.name) })),
     rename: vi.fn(done),
     move: vi.fn(done),
-    movePreview: vi.fn(() =>
-      Promise.resolve({ gains: [], loses: [], everyone: { before: null, after: null } }),
-    ),
     trash: vi.fn(done),
     remove: vi.fn(done),
     restore: vi.fn(done),

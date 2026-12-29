@@ -33,7 +33,7 @@ export const setCommitStatus = defineAction({
   }),
   output: commitStatus,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(`${projectPath(input.project)}/statuses/${input.sha}`, commitStatus, {
       method: 'POST',
       body: {
@@ -43,5 +43,6 @@ export const setCommitStatus = defineAction({
         target_url: input.targetUrl,
         description: input.description,
       },
+      signal,
     }),
 });

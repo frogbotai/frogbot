@@ -107,7 +107,8 @@ function restart(entry: Entry) {
   if (entry.timer) clearTimeout(entry.timer);
   entry.generation += 1;
   entry.delay = POLL_MS;
-  void poll(entry);
+
+  return poll(entry);
 }
 
 function subscribe(runId: string, base: string, listener: () => void) {
@@ -147,11 +148,7 @@ export function useRun(runId: string | undefined, base: string) {
 
   const [busy, setBusy] = useState<string>();
 
-  const act = async (
-    action: 'cancel' | 'finish' | 'retry' | 'save',
-    failure: string,
-    done: (body: Record<string, unknown>) => Partial<RunView>,
-  ) => {
+  const act = async (action: 'cancel' | 'finish' | 'retry' | 'save', failure: string) => {
     const entry = entries.get(id);
     if (!entry) return;
     setBusy(action);
@@ -164,10 +161,8 @@ export function useRun(runId: string | undefined, base: string) {
         return;
       }
 
-      set(entry, {
-        notice: undefined,
-        ...done((await response.json()) as Record<string, unknown>),
-      });
+      set(entry, { notice: undefined });
+      await restart(entry);
     } catch (error) {
       set(entry, {
         notice: `${failure} (${error instanceof Error ? error.message : String(error)}).`,
@@ -177,40 +172,12 @@ export function useRun(runId: string | undefined, base: string) {
     }
   };
 
-  const patch = (change: Partial<Run>) => {
-    const run = entries.get(id)?.view.run;
-
-    return run ? { run: { ...run, ...change } } : {};
-  };
-
   return {
     ...view,
     busy,
-    stop: () =>
-      act('cancel', 'Could not stop the run', () => patch({ status: 'cancelled', topics: [] })),
-    finish: () => act('finish', 'Could not finish the run early', () => patch({ finishNow: true })),
-    save: () =>
-      act('save', 'Could not save the report to Files', (body) =>
-        patch({ report: body.report as number | string }),
-      ),
-    retry: async () => {
-      await act('retry', 'Could not start the run again', () => ({
-        ...patch({
-          status: 'queued',
-          phase: null,
-          finishNow: false,
-          error: null,
-          topics: [],
-          recent: [],
-          sources: 0,
-          failedSearches: 0,
-          cutOff: false,
-        }),
-        ended: undefined,
-      }));
-
-      const entry = entries.get(id);
-      if (entry && entry.view.run?.status === 'queued') restart(entry);
-    },
+    stop: () => act('cancel', 'Could not stop the run'),
+    finish: () => act('finish', 'Could not finish the run early'),
+    save: () => act('save', 'Could not save the report to Files'),
+    retry: () => act('retry', 'Could not start the run again'),
   };
 }

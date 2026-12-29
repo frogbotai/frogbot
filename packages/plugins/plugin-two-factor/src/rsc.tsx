@@ -1,6 +1,6 @@
 import { Logo, RenderServerComponent } from '@frogbotai/ui/admin/rsc';
-import { attachRegisteredFrogBot } from 'frogbot/internal';
-import type { AdminViewServerProps, PayloadRequest, ServerProps } from 'payload';
+import type { FrogBotRequest } from 'frogbot';
+import type { AdminViewServerProps, ServerProps } from 'payload';
 import { getSafeRedirect } from 'payload/shared';
 
 import { TwoFactorLoginForm } from './client/LoginForm.js';
@@ -54,7 +54,7 @@ export type TwoFactorFieldServerProps = {
   id?: string | number;
   data?: Record<string, unknown>;
   field: { custom?: Record<string, unknown> };
-  req: PayloadRequest;
+  req: FrogBotRequest;
 };
 
 /**
@@ -66,17 +66,16 @@ export async function TwoFactorFieldServer({ id, data, field, req }: TwoFactorFi
   const ctx = field.custom?.['plugin-two-factor'] as TwoFactorContext | undefined;
   if (!ctx || id === undefined || !req.user) return null;
 
-  const frogbotReq = attachRegisteredFrogBot(req);
-  const user = await readUser(frogbotReq, ctx.slug, id);
+  const user = await readUser(req, ctx.slug, id);
   if (!user) return null;
 
   const self = req.user.collection === ctx.slug && String(req.user.id) === String(id);
   const enabled = hasTwoFactor(user);
-  const args = { req: frogbotReq, user };
+  const args = { req, user };
   const name = typeof data?.email === 'string' && data.email ? data.email : 'this person';
-  const collection = req.payload.collections[ctx.slug]?.config;
+  const collection = req.frogbot.collections[ctx.slug]?.config;
   const signIn = {
-    password: !collection?.auth?.disableLocalStrategy,
+    password: !(collection?.auth && collection.auth.disableLocalStrategy),
     provider: collection?.custom?.frogbot?.signInCollection === true,
   };
 

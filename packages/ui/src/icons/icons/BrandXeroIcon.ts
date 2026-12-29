@@ -11,6 +11,6 @@ export const brandXeroIcon: IconNode = [
   ],
 ];
 
-const BrandXeroIcon = createLucideIcon('BrandXeroIcon', brandXeroIcon, 0, '0 0 24 24');
+const BrandXeroIcon = createLucideIcon('BrandXeroIcon', brandXeroIcon, 0);
 
 export default BrandXeroIcon;

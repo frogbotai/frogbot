@@ -101,13 +101,6 @@ test('desktop: every bulk action shows its icon and its word, and Delete is red'
     expect(await mask(button), name).toContain('data:image/svg+xml');
   }
 
-  const publish = await mask(bar.getByRole('button', { name: 'Publish', exact: true }));
-
-  expect(publish).toContain(encodeURIComponent('M8 12.5L10.5 15L16 9'));
-  expect(await mask(bar.getByRole('button', { name: 'Unpublish', exact: true }))).toContain(
-    encodeURIComponent('M4.92893 4.92893L19.0711 19.0711'),
-  );
-
   expect(await firstButtonName(bar)).toBe('Clear selection');
   await expect(bar.getByRole('button', { name: 'Clear selection' })).toHaveText('');
   await expect(bar.getByRole('button', { name: /Select all/ })).toHaveText('Select all 4');

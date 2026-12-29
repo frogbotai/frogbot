@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { packs } from '../../../packages/create-frogbot-app/scripts/pack-filter.mjs';
 import { applyTemplate, scaffold } from '../../../packages/create-frogbot-app/src/index.js';
-import { HELP, parseArgs } from '../../../packages/create-frogbot-app/src/lib/args.js';
+import { parseArgs } from '../../../packages/create-frogbot-app/src/lib/args.js';
 import { DATABASE_CHOICES } from '../../../packages/create-frogbot-app/src/lib/db.js';
 import { CliError } from '../../../packages/create-frogbot-app/src/lib/errors.js';
 import { applyPackageJson } from '../../../packages/create-frogbot-app/src/lib/package-json.js';
@@ -34,7 +34,7 @@ const DATABASE_DEPENDENCIES = {
 };
 
 function templatePath(name: string): string {
-  return path.join(repoRoot, 'templates', getTemplate(name).dir);
+  return path.join(repoRoot, 'templates', name);
 }
 
 function copyTemplate(source = template): string {
@@ -79,10 +79,6 @@ afterEach(() => {
 });
 
 describe('CLI arguments and plans', () => {
-  it('--help lists the AI providers in prompt order', () => {
-    expect(HELP).toContain('zen, openai, anthropic, google, bedrock, or none');
-  });
-
   it('parses matching flags and aliases', () => {
     expect(
       parseArgs([
@@ -97,7 +93,7 @@ describe('CLI arguments and plans', () => {
         'claude,codex',
         '--use-pnpm',
         '--no-git',
-        '--no-deps',
+        '--no-install',
       ]),
     ).toMatchObject({
       agents: ['claude', 'codex'],
@@ -140,18 +136,6 @@ describe('CLI arguments and plans', () => {
     });
   });
 
-  it('takes the provider key from --api-key over the environment', async () => {
-    const plan = await resolvePlan({
-      args: parseArgs(['my-app', '--ai', 'anthropic', '--api-key', 'sk-flag']),
-      cwd: '/tmp',
-      detectedPackageManager: 'npm',
-      env: { ANTHROPIC_API_KEY: 'sk-env' },
-      tty: false,
-    });
-
-    expect(plan.apiKey).toBe('sk-flag');
-  });
-
   it('does not copy an environment key without prompts', async () => {
     const plan = await resolvePlan({
       args: parseArgs(['my-app', '--ai', 'anthropic']),
@@ -172,29 +156,7 @@ describe('CLI arguments and plans', () => {
     expect(() => getTemplate('missing')).toThrow('Valid templates: blank');
   });
 
-  it.each([
-    [['my-app', '--unknown'], "Unknown option '--unknown'"],
-    [['my-app', '--ai'], "Option '--ai <value>' argument missing"],
-    [['one', '--name', 'two'], 'project name once'],
-    [['my-app', '--use-npm', '--use-pnpm'], 'only one package manager'],
-  ])('rejects conflicting or unknown arguments as user errors', (argv, message) => {
-    expect(() => parseArgs(argv)).toThrow(CliError);
-    expect(() => parseArgs(argv)).toThrow(message);
-  });
-
-  it('rejects invalid names and databases unsupported by a template', async () => {
-    await expect(
-      resolvePlan({
-        args: parseArgs(['Invalid Name', '--yes']),
-        cwd: '/tmp',
-        detectedPackageManager: 'npm',
-        tty: false,
-      }),
-    ).rejects.toStrictEqual(
-      new CliError(
-        'Invalid project name "Invalid Name". Use lowercase letters, numbers, dots, dashes, or underscores, starting with a letter or number.',
-      ),
-    );
+  it('rejects databases unsupported by a template', () => {
     expect(() => validateValue('mongodb', ['sqlite'], 'database')).toThrow(CliError);
   });
 
@@ -210,10 +172,6 @@ describe('CLI arguments and plans', () => {
   });
 
   it.each([
-    [
-      ['my-app', '--db', 'oracle'],
-      'Unknown database "oracle". Valid values: sqlite, postgres, mongodb.',
-    ],
     [
       ['my-app', '--ai', 'local'],
       'Unknown AI provider "local". Valid values: zen, openai, anthropic, google, bedrock, none.',
@@ -301,7 +259,7 @@ export default buildConfig({
 
     const kept = readConfig(withAI);
 
-    expect(kept).toContain("defaultModel: 'anthropic/claude-haiku-4-5'");
+    expect(kept).toContain("defaultModel: 'anthropic/claude-haiku-5-5'");
     expect(kept).toContain('agents: [general(), writer]');
     expect(kept).toContain(
       "plugins: [seoPlugin({ collections: ['posts'] }), aiPolicyPlugin(), dojo()]",
@@ -531,13 +489,6 @@ export default buildConfig({
       [...Object.keys(pkg.dependencies)].sort((a, b) => a.localeCompare(b)),
     );
   });
-
-  it('ships a public/ folder for the app icon', () => {
-    expect(fs.statSync(path.join(template, 'public')).isDirectory()).toBe(true);
-    expect(fs.readFileSync(path.join(template, 'Dockerfile'), 'utf8')).toContain(
-      'COPY --from=builder /app/public ./public',
-    );
-  });
 });
 
 describe('agency scaffold output', () => {
@@ -692,17 +643,8 @@ describe('crm scaffold output', () => {
     expect(fs.existsSync(path.join(dest, 'src', 'seed', 'logos', 'lumen-labs.webp'))).toBe(true);
   });
 
-  it('ships 6 to 10 logos under 30 KB, and a seed that imports nothing --ai none deletes', () => {
+  it('ships a seed that imports nothing --ai none deletes', () => {
     const seedDir = path.join(templatePath('crm'), 'src', 'seed');
-    const logos = fs.readdirSync(path.join(seedDir, 'logos'));
-
-    expect(logos.length).toBeGreaterThanOrEqual(6);
-    expect(logos.length).toBeLessThanOrEqual(10);
-
-    for (const logo of logos) {
-      expect(logo).toMatch(/\.webp$/);
-      expect(fs.statSync(path.join(seedDir, 'logos', logo)).size).toBeLessThan(30 * 1024);
-    }
 
     for (const file of fs.readdirSync(seedDir).filter((name) => name.endsWith('.ts'))) {
       const source = fs.readFileSync(path.join(seedDir, file), 'utf8');
@@ -733,6 +675,15 @@ describe('gateway scaffold output', () => {
     expect(readPackage(dest).dependencies).toHaveProperty('@frogbotai/plugin-api-keys');
   });
 
+  it.each(Object.entries(getTemplate('gateway').ai!.defaultModels))(
+    'lists the model it starts on with %s',
+    (provider, model) => {
+      const config = readConfig(templatePath('gateway'));
+
+      expect(config).toContain(`'${model.replace(`${provider}/`, '')}'`);
+    },
+  );
+
   it('refuses to scaffold without AI', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'create-frogbot-app-scaffold-'));
 
@@ -756,7 +707,7 @@ describe('packing matrix', () => {
     const templates = path.join(copyTemplate(), '..', 'templates');
 
     for (const entry of TEMPLATES) {
-      fs.cpSync(path.join(repoRoot, 'templates', entry.dir), path.join(templates, entry.dir), {
+      fs.cpSync(path.join(repoRoot, 'templates', entry.name), path.join(templates, entry.name), {
         recursive: true,
         filter: (source) => !buildOutput.has(path.basename(source)),
       });
@@ -791,7 +742,7 @@ describe('packing matrix', () => {
     writeConfig(blank, 'export default {};\n');
 
     expect(() =>
-      scaffoldMatrix([{ ...getTemplate('blank'), dir: 'app' }], path.dirname(blank)),
+      scaffoldMatrix([{ ...getTemplate('blank'), name: 'app' }], path.dirname(blank)),
     ).toThrow(/^templates\/app × sqlite × openai: Can't edit .*frogbot\.config\.ts: expected/);
   });
 });

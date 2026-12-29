@@ -4,8 +4,8 @@ import { type RefObject, useEffect } from 'react';
 
 import { isInOpenMenu } from '../../../components/side-panel-bar.js';
 import { isTyping } from './panelKeys.js';
-import type { RecordPanelContextValue } from './RecordPanelProvider.client.js';
 import { adjacentRecord, revealRecord, viewRecordIds } from './recordSteps.js';
+import type { RecordPanelContextValue } from './types.js';
 
 /**
  * While the panel is open, `j` and `k` open the view's next and previous record and scroll it

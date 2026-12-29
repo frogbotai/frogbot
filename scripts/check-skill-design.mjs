@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { docsFences } from './lib/markdown.mjs';
 import { ROOT } from './lib/workspace.mjs';
 
 export const DESIGN = 'skills/frogbot/reference/ADMIN-DESIGN.md';
@@ -14,8 +15,6 @@ export const DESIGNS = [DESIGN, 'skills/frogbot/reference/DESIGN-JUDGMENT.md'];
 const UI_SRC = 'packages/ui/src';
 
 const UI_INDEX = 'packages/ui/src/index.ts';
-
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
 const CODE_SPAN = /`([^`\n]+)`/g;
 
@@ -31,18 +30,6 @@ const UI_IMPORT =
 const EXPORT_LIST = /export\s*(?:type\s*)?\{([^}]*)\}/g;
 
 const TOKEN_DEFINITION = /(--[a-z][\w-]*)\s*:/g;
-
-function walk(dir, pattern) {
-  if (!existsSync(dir)) return [];
-
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(dir, entry.name);
-
-    if (entry.isDirectory()) return walk(file, pattern);
-
-    return entry.isFile() && pattern.test(entry.name) ? [file] : [];
-  });
-}
 
 function names(list) {
   return list
@@ -65,32 +52,10 @@ function lineOf(text, index) {
 export function namedInDesign(markdown) {
   const tokens = [];
   const components = [];
-  const prose = [];
-  const code = [];
-  let fence;
+  const { fences, outside } = docsFences(markdown);
 
-  markdown.split('\n').forEach((line, index) => {
-    const marker = line.match(FENCE)?.[1];
-
-    if (marker && !fence) {
-      fence = marker[0];
-      code.push({ line: index + 1, text: '' });
-
-      return;
-    }
-
-    if (marker && line.trim().startsWith(fence.repeat(3))) {
-      fence = undefined;
-
-      return;
-    }
-
-    if (fence) code.at(-1).text += `${line}\n`;
-    else prose.push({ line: index + 1, text: line });
-  });
-
-  for (const { line, text } of prose) {
-    for (const [, span] of text.matchAll(CODE_SPAN)) {
+  for (const { line, content } of outside) {
+    for (const [, span] of content.matchAll(CODE_SPAN)) {
       for (const [token] of span.matchAll(TOKEN)) tokens.push({ name: token, line });
 
       const parts = span.split(/,\s*/);
@@ -101,21 +66,21 @@ export function namedInDesign(markdown) {
     }
   }
 
-  for (const { line, text } of code) {
-    for (const match of text.matchAll(UI_IMPORT)) {
-      const at = line + lineOf(text, match.index);
+  for (const { line, content } of fences) {
+    for (const match of content.matchAll(UI_IMPORT)) {
+      const at = line + lineOf(content, match.index) - 1;
 
       for (const name of [match[1], ...names(match[2] ?? '')].filter(Boolean)) {
         components.push({ name, line: at });
       }
     }
 
-    for (const match of text.matchAll(JSX_TAG)) {
-      components.push({ name: match[1], line: line + lineOf(text, match.index) });
+    for (const match of content.matchAll(JSX_TAG)) {
+      components.push({ name: match[1], line: line + lineOf(content, match.index) - 1 });
     }
 
-    for (const match of text.matchAll(TOKEN)) {
-      tokens.push({ name: match[0], line: line + lineOf(text, match.index) });
+    for (const match of content.matchAll(TOKEN)) {
+      tokens.push({ name: match[0], line: line + lineOf(content, match.index) - 1 });
     }
   }
 
@@ -157,7 +122,9 @@ export function readDesign({ root = ROOT, file = DESIGN } = {}) {
     markdown: readFileSync(path.join(root, file), 'utf8'),
     exports: uiExports(readFileSync(path.join(root, UI_INDEX), 'utf8')),
     tokens: uiTokens(
-      walk(path.join(root, UI_SRC), /\.css$/).map((file) => readFileSync(file, 'utf8')),
+      globSync(`${UI_SRC}/**/*.css`, { cwd: root }).map((file) =>
+        readFileSync(path.join(root, file), 'utf8'),
+      ),
     ),
   };
 }

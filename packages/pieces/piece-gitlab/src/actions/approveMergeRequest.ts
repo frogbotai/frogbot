@@ -27,10 +27,10 @@ export const approveMergeRequest = defineAction({
   }),
   output: approvals,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(
       `${projectPath(input.project)}/merge_requests/${input.mergeRequestIid}/approve`,
       approvals,
-      { method: 'POST', body: { sha: input.sha } },
+      { method: 'POST', body: { sha: input.sha }, signal },
     ),
 });

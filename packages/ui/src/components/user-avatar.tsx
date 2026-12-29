@@ -101,7 +101,13 @@ export function UserAvatar({
       style={{ fontSize: Math.max(9, Math.round(size * 0.42)), height: size, width: size }}
     >
       {src ? <AvatarImage alt={name ?? email ?? ''} src={src} /> : null}
-      <AvatarFallback aria-label={name ?? email}>{userInitials(name, email)}</AvatarFallback>
+      <AvatarFallback aria-label={name ?? email}>
+        <svg className="fb-user-avatar__initials">
+          <text x="50%" y="50%">
+            {userInitials(name, email)}
+          </text>
+        </svg>
+      </AvatarFallback>
     </Avatar>
   );
 }

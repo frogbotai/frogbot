@@ -1,18 +1,10 @@
 'use client';
 
-import './slides.css';
+import './SlidesArtifact.css';
 
 import { useSidePanel, useSidePanelLayer } from '@frogbotai/ui';
 import type { ArtifactViewProps } from '@frogbotai/ui/chat/artifacts';
-import {
-  type ChangeEvent,
-  type DragEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   deleteElementAtPath,
@@ -45,12 +37,8 @@ import { useDeckHistory } from './useDeckHistory.js';
 import { useSlidePanelSync } from './useSlidePanelSync.js';
 import { useSlideShortcuts } from './useSlideShortcuts.js';
 
-/**
- * Main FrogBot artifact view for `@frogbotai/plugin-slides`:
- * visual WYSIWYG slide stage, responsive thumbnail rail, Grid view, Properties & Theme inspector,
- * speaker notes, Find & Replace, undo/redo, Fullscreen Present mode with Speaker Notes window,
- * and PPTX / PDF / HTML / PNG export.
- */
+const DRAG_TYPE = 'application/x-frogbot-slide';
+
 export function SlidesArtifact({
   artifact,
   askAgent,
@@ -61,7 +49,7 @@ export function SlidesArtifact({
   setContent,
   setPanelContext,
   streaming,
-}: ArtifactViewProps<SlidesDeck> & { readOnly?: boolean }) {
+}: ArtifactViewProps<SlidesDeck>) {
   const panel = useSidePanel();
   const deck = useMemo(() => normalizeDeck(content), [content]);
   const slideCount = deck.slides.length;
@@ -91,11 +79,9 @@ export function SlidesArtifact({
   const [selectedInfo, setSelectedInfo] = useState<SelectedElementInfo | null>(null);
   const [zoom, setZoom] = useState<number | undefined>(undefined);
   const [followStream, setFollowStream] = useState(true);
-  const [dragSlideIndex, setDragSlideIndex] = useState<number | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const { revision, updatedBy } = artifact;
   const previous = useRef({ count: revision === 0 ? 0 : slideCount, revision });
 
@@ -163,37 +149,16 @@ export function SlidesArtifact({
     onClearSelection: clearSelection,
   });
 
-  const handleInsertElement = useCallback(
-    (spec: InsertElementSpec) => {
-      if (!currentSlide || slideReadOnly) return;
+  const handleInsertElement = (spec: InsertElementSpec) => {
+    if (!currentSlide || slideReadOnly) return;
 
-      const { html, newPath } = insertElementIntoSlide(currentSlide.html, spec);
+    const { html, newPath } = insertElementIntoSlide(currentSlide.html, spec);
 
-      history.updateCurrentSlideHtml(html);
-      setSelectedPath(newPath);
-    },
-    [currentSlide, history, slideReadOnly],
-  );
-
-  const handleImageUpload = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-
-    event.target.value = '';
-
-    if (!file) return;
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        handleInsertElement({ kind: 'image', src: reader.result, alt: file.name });
-      }
-    };
-
-    reader.readAsDataURL(file);
+    history.updateCurrentSlideHtml(html);
+    setSelectedPath(newPath);
   };
 
-  const handleDeleteSelectedElement = useCallback(() => {
+  const handleDeleteSelectedElement = () => {
     if (!currentSlide || !selectedPath || slideReadOnly) return;
 
     const nextHtml = deleteElementAtPath(currentSlide.html, selectedPath);
@@ -202,9 +167,9 @@ export function SlidesArtifact({
       history.updateCurrentSlideHtml(nextHtml);
       clearSelection();
     }
-  }, [clearSelection, currentSlide, history, selectedPath, slideReadOnly]);
+  };
 
-  const handleDuplicateSelectedElement = useCallback(() => {
+  const handleDuplicateSelectedElement = () => {
     if (!currentSlide || !selectedPath || slideReadOnly) return;
 
     const { html, newPath } = duplicateElementAtPath(currentSlide.html, selectedPath);
@@ -213,17 +178,14 @@ export function SlidesArtifact({
       history.updateCurrentSlideHtml(html);
       setSelectedPath(newPath);
     }
-  }, [currentSlide, history, selectedPath, slideReadOnly]);
+  };
 
-  const startPresenting = useCallback(
-    (fromBeginning = false) => {
-      if (!hasVisibleSlides) return;
+  const startPresenting = (fromBeginning: boolean) => {
+    if (!hasVisibleSlides) return;
 
-      setPresentStartId(fromBeginning ? deck.slides[0]?.id : currentSlide?.id);
-      setPresenting(true);
-    },
-    [currentSlide?.id, deck.slides, hasVisibleSlides],
-  );
+    setPresentStartId(fromBeginning ? deck.slides[0]?.id : currentSlide?.id);
+    setPresenting(true);
+  };
 
   const toggleInspector = () => {
     setViewMode('slide');
@@ -287,29 +249,19 @@ export function SlidesArtifact({
     onSelectPath: setSelectedPath,
   });
 
-  const onSlideDragStart = (idx: number) => (event: DragEvent) => {
+  const onSlideDragStart = (index: number) => (event: DragEvent) => {
     if (readOnly) return;
 
-    setDragSlideIndex(idx);
     event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', String(idx));
+    event.dataTransfer.setData(DRAG_TYPE, String(index));
   };
 
-  const onSlideDrop = (targetIdx: number) => (event: DragEvent) => {
+  const onSlideDrop = (targetIndex: number) => (event: DragEvent) => {
     event.preventDefault();
 
-    if (readOnly) return;
+    const from = event.dataTransfer.getData(DRAG_TYPE);
 
-    const fromIdx =
-      dragSlideIndex !== null
-        ? dragSlideIndex
-        : Number.parseInt(event.dataTransfer.getData('text/plain'), 10);
-
-    setDragSlideIndex(null);
-
-    if (Number.isInteger(fromIdx) && fromIdx !== targetIdx) {
-      history.handleMoveSlide(fromIdx, targetIdx);
-    }
+    if (from && !readOnly) history.handleMoveSlide(Number(from), targetIndex);
   };
 
   if (presenting && slideCount > 0) {
@@ -341,14 +293,6 @@ export function SlidesArtifact({
 
   return (
     <div className="fb-slides" data-view={viewMode} ref={rootRef} tabIndex={-1}>
-      <input
-        accept="image/*"
-        className="fb-slides-sr-only"
-        onChange={handleImageUpload}
-        ref={fileInputRef}
-        type="file"
-      />
-
       {streaming ? (
         <div className="fb-slides-stream-banner" role="status">
           <span>
@@ -509,7 +453,6 @@ export function SlidesArtifact({
             {!slideReadOnly ? (
               <InsertToolbar
                 onInsert={handleInsertElement}
-                onUpload={() => fileInputRef.current?.click()}
                 onAsk={askAboutSlide}
                 selected={selectedInfo}
               />

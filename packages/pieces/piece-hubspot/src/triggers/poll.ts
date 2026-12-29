@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { HubSpotClient } from '../client.js';
+import { cursorPage } from '../pagination.js';
 import { crmRecord } from '../records.js';
 
 /** How far back each poll looks past the previous one, for HubSpot's search index lag. */
@@ -11,13 +12,9 @@ export const schedule = '*/5 * * * *';
 const searchLimit = 200;
 const searchCap = 10_000;
 
-/**
- * The previous poll's time, when the trigger started, and the `id:epoch` keys of events already
- * emitted inside the lookback, so an item seen again isn't emitted twice.
- */
-export type SinceCursor = { since: number; start: number; seen: string[] };
-
 const sinceCursor = z.object({ since: z.number(), start: z.number(), seen: z.array(z.string()) });
+
+type SinceCursor = z.output<typeof sinceCursor>;
 
 export type PollItem<T> = { id: string; epoch: number; event: T };
 
@@ -37,12 +34,14 @@ export function baseline<T>(now: number): { events: T[]; cursor: SinceCursor } {
   return { events: [], cursor: { since: now, start: now, seen: [] } };
 }
 
-/** The earliest time a poll still looks at. */
-export function floorOf(cursor: SinceCursor) {
+function floorOf(cursor: SinceCursor) {
   return Math.max(cursor.since - lookback, cursor.start);
 }
 
-/** Items newer than the floor and not emitted yet, oldest first, and the next cursor. */
+/**
+ * Items newer than the floor and not emitted yet, oldest first, and the next cursor. Its `seen`
+ * holds the `id:epoch` keys emitted inside the lookback, so an item seen again isn't emitted twice.
+ */
 export function emit<T>(previous: SinceCursor, items: PollItem<T>[], reached: number) {
   const floor = floorOf(previous);
   const emitted = new Set(previous.seen);
@@ -70,31 +69,29 @@ export function epochOf(record: CrmRecord, property: string) {
   return Date.parse(record.properties[property] ?? '');
 }
 
-const searchPage = z.object({
-  results: z.array(crmRecord),
-  paging: z.object({ next: z.object({ after: z.string() }).optional() }).optional(),
-});
-
 /**
- * Records whose `timeProperty` is past `floor`, oldest first, through search. Search stops at
- * 10,000 results, so a bigger burst comes back `truncated` and the next poll continues it.
+ * Records whose `timeProperty` is past the previous poll's floor, oldest first, through search.
+ * `reached` is how far the search got: now, or the last record's time when HubSpot cut it off at
+ * 10,000 results.
  */
 export async function searchSince(
   client: HubSpotClient,
   args: {
+    previous: SinceCursor;
     objectType: string;
     timeProperty: string;
-    floor: number;
     properties: string[];
     filters?: Filter[];
     signal?: AbortSignal;
   },
 ) {
+  const now = Date.now();
+  const floor = floorOf(args.previous);
   const records: CrmRecord[] = [];
   let after: string | undefined;
 
   for (;;) {
-    const page = await client.request(searchPage, {
+    const page = await client.request(cursorPage(crmRecord), {
       method: 'POST',
       path: `/crm/v3/objects/${args.objectType}/search`,
       body: {
@@ -105,7 +102,7 @@ export async function searchSince(
           {
             filters: [
               ...(args.filters ?? []),
-              { propertyName: args.timeProperty, operator: 'GT', value: String(args.floor) },
+              { propertyName: args.timeProperty, operator: 'GT', value: String(floor) },
             ],
           },
         ],
@@ -115,10 +112,16 @@ export async function searchSince(
     });
 
     records.push(...page.results);
-    after = page.paging?.next?.after;
 
-    if (!after) return { records, truncated: false };
-    if (Number(after) + searchLimit > searchCap) return { records, truncated: true };
+    if (!page.nextCursor) return { records, reached: now };
+
+    after = page.nextCursor;
+
+    if (Number(after) + searchLimit > searchCap) {
+      const times = records.map((record) => epochOf(record, args.timeProperty));
+
+      return { records, reached: Math.max(args.previous.since, ...times.filter(Number.isFinite)) };
+    }
   }
 }
 
@@ -134,31 +137,22 @@ export async function pollSearch<T = CrmRecord>(
     timeProperty: string;
     properties: string[];
     filters?: Filter[];
-    items?: (records: CrmRecord[], floor: number) => Promise<PollItem<T>[]>;
+    items?: (records: CrmRecord[]) => Promise<PollItem<T>[]>;
     signal?: AbortSignal;
   },
 ): Promise<{ events: T[]; cursor: SinceCursor }> {
-  const now = Date.now();
   const previous = readCursor(args.cursor);
 
-  if (!previous) return baseline(now);
+  if (!previous) return baseline(Date.now());
 
-  const floor = floorOf(previous);
-  const { records, truncated } = await searchSince(client, { ...args, floor });
+  const { records, reached } = await searchSince(client, { ...args, previous });
   const items = args.items
-    ? await args.items(records, floor)
+    ? await args.items(records)
     : records.map((record) => ({
         id: record.id,
         epoch: epochOf(record, args.timeProperty),
         event: record as T,
       }));
-
-  const reached = truncated
-    ? Math.max(
-        previous.since,
-        ...records.map((record) => epochOf(record, args.timeProperty)).filter(Number.isFinite),
-      )
-    : now;
 
   return emit(previous, items, reached);
 }

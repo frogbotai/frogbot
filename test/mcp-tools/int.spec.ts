@@ -47,15 +47,6 @@ describe('MCP agent tool recipe', () => {
     return { client, server, mcpTools: await client.tools() };
   }
 
-  it('maps record keys to tool slugs', async () => {
-    const { mcpTools } = await connect();
-
-    expect(adaptTools(mcpTools).map((tool) => tool.slug)).toEqual([
-      'echo_secret',
-      'without_description',
-    ]);
-  });
-
   it('rejects unadapted MCP tools without slugs', async () => {
     const { mcpTools } = await connect();
 

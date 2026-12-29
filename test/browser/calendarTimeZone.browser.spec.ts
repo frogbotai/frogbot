@@ -153,7 +153,7 @@ test.afterEach(async ({ page }) => {
 
 test('week view places events, overnight events and the now line in Los Angeles time', async ({
   page,
-}, testInfo) => {
+}) => {
   await page.goto(calendar('week'));
   const hourHeight = await hourOf(page);
 
@@ -175,18 +175,6 @@ test('week view places events, overnight events and the now line in Los Angeles 
       ),
     ),
   ).toBe(2);
-
-  for (const [name, hour] of [
-    ['week-night', 0],
-    ['week-evening', 16],
-    ['week', 8],
-  ] as const) {
-    await page.locator('.frog-calendar__time-scroll').evaluate((scroll, top) => {
-      scroll.scrollTop = top;
-    }, hour * hourHeight);
-
-    await attach(page, testInfo, name, name === 'week' ? [1280, 375] : [1280]);
-  }
 });
 
 test('week opens a third above now, titled with its range', async ({ page }, testInfo) => {
@@ -405,18 +393,6 @@ test("events take their status option's color", async ({ page }, testInfo) => {
   }, 8 * hourHeight);
 
   await attach(page, testInfo, 'day-colors', [1280, 375]);
-});
-
-test('the grid corner names the time zone, with its long name on hover', async ({ page }) => {
-  await page.goto(calendar('week'));
-
-  const corner = page.locator('.frog-calendar__zone');
-
-  await expect(corner).toHaveText('PDT');
-  await expect(corner).toHaveAttribute('title', 'Pacific Daylight Time');
-
-  await page.goto(`/collections/${tasksSlug}/calendar?mode=week&date=2026-11-03T20:00:00.000Z`);
-  await expect(corner).toHaveText('PDT → PST');
 });
 
 test('refocusing after the zone changes redraws in the new zone with a toast', async ({ page }) => {

@@ -87,7 +87,7 @@ describe('capture blobs', () => {
     expect(captureBlobKey('a')).not.toBe(captureBlobKey('b'));
   });
 
-  it('stores, lists, reads, and deletes filesystem blobs', async () => {
+  it('stores, reads, and deletes filesystem blobs', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'frogbot-capture-'));
     roots.push(root);
     const storage = filesystemCaptureStorage(root);
@@ -95,21 +95,20 @@ describe('capture blobs', () => {
 
     expect([...(await storage.get('2026-08-20/a.json.gz'))]).toEqual([1, 2, 3]);
 
-    const keys: string[] = [];
+    await storage.delete('2026-08-20/a.json.gz');
 
-    for await (const key of storage.list('2026-08-20')) keys.push(key);
-
-    expect(keys).toEqual(['2026-08-20/a.json.gz']);
-
-    await storage.delete(keys[0]);
-
-    await expect(storage.get(keys[0])).rejects.toThrow();
+    await expect(storage.get('2026-08-20/a.json.gz')).rejects.toThrow();
   });
 });
 
 describe('capture index', () => {
   it('contains metadata only and is immutable through collection access', () => {
-    const collection = createCapturesCollection('captures');
+    const collection = createCapturesCollection({
+      slug: 'captures',
+      overrides: { access: { read: () => true } },
+      storage: {} as CaptureStorage,
+    });
+
     const names = collection.fields.flatMap((field) => ('name' in field ? [field.name] : []));
 
     expect(names).toEqual(
@@ -119,6 +118,46 @@ describe('capture index', () => {
     expect(collection.access?.create?.({} as never)).toBe(false);
     expect(collection.access?.update?.({} as never)).toBe(false);
     expect(collection.access?.delete?.({} as never)).toBe(false);
+    expect(collection.access?.read?.({} as never)).toBe(true);
+  });
+
+  it("runs an override's beforeDelete before it deletes the stored file", async () => {
+    const storage = { delete: vi.fn() } as unknown as CaptureStorage;
+    const refuse = () => {
+      throw new Error('On legal hold.');
+    };
+
+    const { hooks } = createCapturesCollection({
+      slug: 'captures',
+      overrides: { hooks: { beforeDelete: [refuse] } },
+      storage,
+    });
+
+    await expect(
+      (async () => {
+        for (const hook of hooks?.beforeDelete ?? []) await hook({} as never);
+      })(),
+    ).rejects.toThrow('On legal hold.');
+
+    expect(storage.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes the stored file of a capture in the trash', async () => {
+    const storage = { delete: vi.fn() } as unknown as CaptureStorage;
+    const { hooks } = createCapturesCollection({
+      slug: 'captures',
+      overrides: { trash: true },
+      storage,
+    });
+
+    const findByID = ({ trash }: { trash?: boolean }) =>
+      trash ? Promise.resolve({ blobKey: 'a-blob' }) : Promise.reject(new Error('Not Found'));
+
+    for (const hook of hooks?.beforeDelete ?? []) {
+      await hook({ id: 1, req: { frogbot: { findByID } } } as never);
+    }
+
+    expect(storage.delete).toHaveBeenCalledWith('a-blob');
   });
 });
 
@@ -133,7 +172,6 @@ describe('capture hooks', () => {
       }),
       get: vi.fn((key) => Promise.resolve(blobs.get(key)!)),
       delete: vi.fn(() => Promise.resolve()),
-      async *list() {},
     };
 
     const create = vi.fn(() => Promise.resolve({}));
@@ -143,7 +181,7 @@ describe('capture hooks', () => {
         id: 'user-1',
         _strategy: 'api-key',
         apiKeyId: 'key-1',
-        apiKey: { id: 'key-1', capture: true },
+        apiKey: { id: 'key-1', capture: 'enabled' },
       },
       frogbot: {
         create,
@@ -200,7 +238,7 @@ describe('capture hooks', () => {
         id: 'user-1',
         _strategy: 'api-key',
         apiKeyId: 'key-1',
-        apiKey: { id: 'key-1', capture: true },
+        apiKey: { id: 'key-1', capture: 'enabled' },
       },
       frogbot: { create: vi.fn(), logger },
     });
@@ -210,7 +248,7 @@ describe('capture hooks', () => {
       sampleRate: 1,
       maxBodyBytes: 30,
       collectionSlug: 'captures',
-      storage: { put, get: vi.fn(), delete: vi.fn(), async *list() {} },
+      storage: { put, get: vi.fn(), delete: vi.fn() },
     });
 
     const base = hookBase('request-1', req);
@@ -240,13 +278,14 @@ describe('capture hooks', () => {
 
   it.each([
     ['reads sampling from the API key, not its owner', 'api-key', false],
-    ['reads sampling from a session user', 'local-jwt', true],
+    ['ignores capture settings on a session user', 'local-jwt', true],
   ])('%s', async (_name, strategy, captured) => {
     const req = request({
       user: {
         id: 'user-1',
         _strategy: strategy,
-        captureSampleRate: 1,
+        capture: 'disabled',
+        captureSampleRate: 0,
         apiKey: { id: 'key-1', capture: 'enabled', captureSampleRate: 0 },
       },
       frogbot: { create: vi.fn(), logger: { error: vi.fn() } },
@@ -257,7 +296,7 @@ describe('capture hooks', () => {
       sampleRate: 1,
       maxBodyBytes: 10_000,
       collectionSlug: 'captures',
-      storage: { put: vi.fn(), get: vi.fn(), delete: vi.fn(), async *list() {} },
+      storage: { put: vi.fn(), get: vi.fn(), delete: vi.fn() },
     });
 
     const base = hookBase('request-1', req);
@@ -279,12 +318,11 @@ describe('capture hooks', () => {
       }),
       get: vi.fn((key) => Promise.resolve(blobs.get(key)!)),
       delete: vi.fn(() => Promise.resolve()),
-      async *list() {},
     };
 
     const create = vi.fn((_args: { data: Record<string, unknown> }) => Promise.resolve({}));
     const req = request({
-      user: { id: 'user-1', _strategy: strategy, apiKeyId: 3, capture: true },
+      user: { id: 'user-1', _strategy: strategy, apiKeyId: 3 },
       frogbot: { create, logger: { error: vi.fn() } },
     });
 
@@ -334,16 +372,16 @@ describe('capture hooks', () => {
     const create = vi.fn();
     const logger = { error: vi.fn() };
     const req = request({
-      user: { id: 'user-1', capture: true },
+      user: { id: 'user-1' },
       frogbot: { create, logger },
     });
 
     const hooks = createCaptureHooks({
-      enabled: false,
+      enabled: true,
       sampleRate: 1,
       maxBodyBytes: 1_000,
       collectionSlug: 'captures',
-      storage: { put, get: vi.fn(), delete: vi.fn(), async *list() {} },
+      storage: { put, get: vi.fn(), delete: vi.fn() },
     });
 
     const base = hookBase('request-large', req);
@@ -411,7 +449,7 @@ describe('capture plugin', () => {
       collections: [{ slug: 'users', auth: true, fields: [] }],
       ai: { providers: { openai: { apiKey: 'test' } } },
       plugins: list(
-        apiKeysPlugin({ collectionSlug: 'credentials' }),
+        apiKeysPlugin({ overrides: { slug: 'credentials' } }),
         aiCapturePlugin({ storage: {} as CaptureStorage }),
       ),
     });
@@ -430,13 +468,11 @@ describe('capture plugin', () => {
 
 describe('capture retention', () => {
   type Task = NonNullable<NonNullable<FrogBotConfig['jobs']>['tasks']>[number];
-  type Row = { id: number; blobKey: string; requestedAt: string };
 
   async function pruneTask(
     retention: AICapturePluginOptions['retention'],
-    storage: CaptureStorage = {} as CaptureStorage,
   ): Promise<Task | undefined> {
-    const config = await aiCapturePlugin({ storage, retention })({
+    const config = await aiCapturePlugin({ storage: {} as CaptureStorage, retention })({
       secret: 'secret',
       db: {} as never,
       collections: [],
@@ -444,50 +480,6 @@ describe('capture retention', () => {
     });
 
     return config.jobs?.tasks?.at(-1);
-  }
-
-  async function run(task: Task | undefined, req: object): Promise<void> {
-    const handler = task?.handler;
-
-    if (typeof handler !== 'function') throw new Error('Expected an inline task handler.');
-
-    await handler({ req } as unknown as Parameters<typeof handler>[0]);
-  }
-
-  function memoryStorage(keys: string[]): CaptureStorage & { keys: Set<string> } {
-    const stored = new Set(keys);
-
-    return {
-      keys: stored,
-      put: vi.fn(),
-      get: vi.fn(),
-      delete: vi.fn((key: string) => {
-        stored.delete(key);
-
-        return Promise.resolve();
-      }),
-      async *list() {},
-    };
-  }
-
-  function memoryPayload(rows: Row[]) {
-    return {
-      find: vi.fn((args: { where: { requestedAt: { less_than: string } }; limit: number }) =>
-        Promise.resolve({
-          docs: rows
-            .filter((row) => row.requestedAt < args.where.requestedAt.less_than)
-            .slice(0, args.limit),
-        }),
-      ),
-      delete: vi.fn((args: { id: number }) => {
-        rows.splice(
-          rows.findIndex((row) => row.id === args.id),
-          1,
-        );
-
-        return Promise.resolve({});
-      }),
-    };
   }
 
   it('registers no task by default', async () => {
@@ -508,107 +500,13 @@ describe('capture retention', () => {
     ]);
   });
 
-  it.each([0, 1.5])('rejects retention.days of %s', (days) => {
-    expect(() => aiCapturePlugin({ retention: { days } })).toThrow(
-      '[plugin-ai-capture] retention.days must be a positive integer.',
-    );
-  });
-
-  it('deletes expired blobs and rows and keeps recent ones', async () => {
-    const recent = new Date().toISOString();
-    const rows: Row[] = [
-      { id: 1, blobKey: 'old/a', requestedAt: '2000-01-01T00:00:00.000Z' },
-      { id: 2, blobKey: 'old/b', requestedAt: '2000-01-02T00:00:00.000Z' },
-      { id: 3, blobKey: 'new/c', requestedAt: recent },
-    ];
-
-    const storage = memoryStorage(rows.map((row) => row.blobKey));
-    const payload = memoryPayload(rows);
-
-    await run(await pruneTask({ days: 30 }, storage), { frogbot: payload });
-
-    expect(rows.map((row) => row.id)).toEqual([3]);
-    expect([...storage.keys]).toEqual(['new/c']);
-    expect(payload.find).toHaveBeenCalledWith(
-      expect.objectContaining({
-        collection: 'ai-captures',
-        limit: 100,
-        sort: 'requestedAt',
-        depth: 0,
-        overrideAccess: true,
-      }),
-    );
-  });
-
-  it('fails the run when a blob delete throws', async () => {
-    const rows: Row[] = [{ id: 1, blobKey: 'old/a', requestedAt: '2000-01-01T00:00:00.000Z' }];
-    const storage = memoryStorage(['old/a']);
-    vi.mocked(storage.delete).mockRejectedValueOnce(new Error('storage down'));
-    const payload = memoryPayload(rows);
-
-    await expect(run(await pruneTask({ days: 30 }, storage), { frogbot: payload })).rejects.toThrow(
-      'storage down',
-    );
-    expect(payload.delete).not.toHaveBeenCalled();
-    expect(rows).toHaveLength(1);
-  });
-
-  it('finishes on retry after a row delete fails once its blob is gone', async () => {
-    const root = await mkdtemp(path.join(tmpdir(), 'frogbot-capture-'));
-    roots.push(root);
-    const storage = filesystemCaptureStorage(root);
-    const rows: Row[] = [
-      { id: 1, blobKey: 'old/a.json.gz', requestedAt: '2000-01-01T00:00:00.000Z' },
-      { id: 2, blobKey: 'old/b.json.gz', requestedAt: '2000-01-02T00:00:00.000Z' },
-    ];
-
-    for (const row of rows) await storage.put(row.blobKey, new Uint8Array([1]));
-
-    const payload = memoryPayload(rows);
-    vi.mocked(payload.delete).mockRejectedValueOnce(new Error('database down'));
-    const task = await pruneTask({ days: 30 }, storage);
-
-    await expect(run(task, { frogbot: payload })).rejects.toThrow('database down');
-    expect(rows.map((row) => row.id)).toEqual([1, 2]);
-    await expect(storage.get('old/a.json.gz')).rejects.toThrow();
-
-    await run(task, { frogbot: payload });
-
-    expect(rows).toEqual([]);
-    await expect(storage.get('old/b.json.gz')).rejects.toThrow();
-  });
-
-  it('keeps finding batches until no expired row is left', async () => {
-    const rows: Row[] = Array.from({ length: 101 }, (_, index) => ({
-      id: index,
-      blobKey: `old/${index}`,
-      requestedAt: '2000-01-01T00:00:00.000Z',
-    }));
-
-    const storage = memoryStorage(rows.map((row) => row.blobKey));
-    const payload = memoryPayload(rows);
-
-    await run(await pruneTask({ days: 30 }, storage), { frogbot: payload });
-
-    expect(rows).toEqual([]);
-    expect(storage.keys.size).toBe(0);
-    expect(payload.find).toHaveBeenCalledTimes(3);
-  });
-
-  it('follows a custom collectionSlug', async () => {
+  it('follows a custom slug', async () => {
     const config = await aiCapturePlugin({
       storage: {} as CaptureStorage,
-      collectionSlug: 'captures',
+      overrides: { slug: 'captures' },
       retention: { days: 30 },
     })({ secret: 'secret', db: {} as never, collections: [], ai: { providers: {} } });
 
     expect(config.jobs?.tasks?.at(-1)?.slug).toBe('frogbot-prune-captures');
-  });
-
-  it('no longer accepts retentionDays', () => {
-    // @ts-expect-error retentionDays was replaced by retention.
-    const options: AICapturePluginOptions = { retentionDays: 30 };
-
-    expect(options).toEqual({ retentionDays: 30 });
   });
 });

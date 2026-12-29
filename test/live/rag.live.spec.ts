@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { mongooseAdapter } from '@frogbotai/db-mongodb';
-import { buildConfig, type FrogBotConfig, type FrogBotInstance } from 'frogbot';
+import { buildConfig, type FrogBot, type FrogBotConfig } from 'frogbot';
 import { BasePayload } from 'payload';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
@@ -124,7 +124,7 @@ const TARGETS: Target[] = [
   mongoTarget('hosted Atlas', 'ATLAS_URI'),
 ];
 
-let current: { frogbot: FrogBotInstance; payload: { db: unknown } } | undefined;
+let current: { frogbot: FrogBot; payload: { db: unknown } } | undefined;
 
 const google = LIVE_MATRIX.find((entry) => entry.label === 'google')!;
 
@@ -161,7 +161,7 @@ function isPostgres(db: BasePayload['db'] | undefined): db is BasePayload['db'] 
 for (const target of TARGETS) {
   describeLive(`live RAG: ${target.name}`, { keys: target.keys }, () => {
     let setup: Awaited<ReturnType<Target['setup']>> | undefined;
-    let frogbot: FrogBotInstance;
+    let frogbot: FrogBot;
     let payload: BasePayload | undefined;
 
     beforeAll(async () => {

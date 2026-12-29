@@ -11,11 +11,6 @@ export const brandSalesforceIcon: IconNode = [
   ],
 ];
 
-const BrandSalesforceIcon = createLucideIcon(
-  'BrandSalesforceIcon',
-  brandSalesforceIcon,
-  0,
-  '0 0 24 24',
-);
+const BrandSalesforceIcon = createLucideIcon('BrandSalesforceIcon', brandSalesforceIcon, 0);
 
 export default BrandSalesforceIcon;

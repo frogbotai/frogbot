@@ -1,5 +1,5 @@
 import type { CollectionConfig, FrogBotConfig, OnInit } from 'frogbot';
-import { firstUser } from 'frogbot';
+import { newUser } from 'frogbot';
 
 type ValidationErrors = { data?: { errors?: { path?: string; message?: string }[] } };
 
@@ -14,7 +14,7 @@ function reason(error: unknown): string {
 }
 
 /**
- * Appends an `onInit` that makes `email`, the person who shared the app to Dojo, the first user of
+ * Appends an `onInit` that makes `email`, the person who deployed the app to Dojo, the first user of
  * `collection` when it has no documents, trashed ones included. Data the app brought is never
  * touched, and a create that fails is a warning: the app still starts, and the first sign-in makes
  * the first user as on any empty app (frogbot-237).
@@ -34,7 +34,7 @@ export function withDojoFirstUser(
 
       if (docs.length > 0) return;
 
-      await frogbot.create(firstUser({ collection, email }).create);
+      await frogbot.create(newUser({ collection, email }).create);
 
       frogbot.logger.info(`[plugin-dojo] Added ${email} as the first user.`);
     } catch (error) {

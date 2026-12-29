@@ -8,14 +8,14 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@frogbotai/ui';
-import { PopupList, toast, useConfig, useRouter, useSelection } from '@frogbotai/ui/admin';
+import { PopupList, toast, useConfig, useRouteCache, useSelection } from '@frogbotai/ui/admin';
 import { useState } from 'react';
 
 /** "Revoke selected" in the edit links list: selected links stop working at once. */
 export function RevokeLinksMenuItem() {
   const { config } = useConfig();
   const { getSelectedIds, toggleAll } = useSelection();
-  const router = useRouter();
+  const { clearRouteCache } = useRouteCache();
   const [ids, setIds] = useState<(number | string)[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -53,11 +53,7 @@ export function RevokeLinksMenuItem() {
     setLoading(false);
     setIds([]);
     toggleAll(false);
-
-    const search = new URLSearchParams(window.location.search);
-
-    search.set('_r', String(Date.now()));
-    void router.replace(`?${search.toString()}`);
+    clearRouteCache();
 
     if (failed) toast.error(`${failed} of ${ids.length} links could not be revoked.`);
     else toast.success(ids.length === 1 ? 'Link revoked.' : `${ids.length} links revoked.`);

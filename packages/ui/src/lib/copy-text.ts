@@ -1,11 +1,13 @@
-/** Copies `text` with a hidden textarea, for browsers without the async clipboard. */
-export function copyWithTextarea(text: string): boolean {
+const FOCUS_TRAP = 'dialog, [role="dialog"], [role="menu"]';
+
+function copyWithTextarea(text: string): boolean {
+  const focused = document.activeElement;
   const textarea = document.createElement('textarea');
   textarea.value = text;
   textarea.setAttribute('readonly', '');
   textarea.style.position = 'fixed';
   textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
+  (focused?.closest(FOCUS_TRAP) ?? document.body).appendChild(textarea);
 
   try {
     textarea.select();
@@ -13,6 +15,7 @@ export function copyWithTextarea(text: string): boolean {
     return document.execCommand('copy');
   } finally {
     textarea.remove();
+    if (focused instanceof HTMLElement) focused.focus();
   }
 }
 

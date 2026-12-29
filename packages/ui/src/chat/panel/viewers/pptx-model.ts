@@ -90,8 +90,7 @@ export type TableCell = {
 
 export type SlideTable = {
   columns: number[];
-  rows: { height: number; cells: TableCell[]; header: boolean; banded: boolean }[];
-  header: boolean;
+  rows: { height: number; cells: TableCell[]; header: boolean }[];
 };
 
 /** One slide, ready to draw: its background, its shapes back to front, and its speaker notes. */

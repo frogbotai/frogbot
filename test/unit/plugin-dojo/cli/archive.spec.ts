@@ -25,7 +25,7 @@ describe('createArchive', () => {
     onTestFinished(archive.remove);
 
     expect((await entries(archive.path)).sort()).toEqual(['package.json', 'src/page.tsx']);
-    expect(archive.summary).toMatch(/^Uploading 2 files \(\d+\.\d KB\)$/);
+    expect(archive.summary).toMatch(/^Uploading 2 files \(\d+ B\)$/);
   });
 
   it('packs a path starting with @ as itself, never as another archive to copy in', async () => {

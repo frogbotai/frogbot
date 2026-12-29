@@ -93,7 +93,7 @@ test('double-clicking a divider fits its column to the widest value, below the f
   const requests: string[] = [];
 
   page.on('request', (request) => {
-    if (request.resourceType() !== 'image') {
+    if (new URL(request.url()).pathname === '/collections/deals') {
       requests.push(`${request.method()} ${request.url()} ${request.postData() ?? ''}`);
     }
   });

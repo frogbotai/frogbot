@@ -1,19 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { createRecord, removeRecords } from './__helpers/records';
 import { prepareView } from './__helpers/viewShots';
 import { timezoneId } from './fixtures/crm/shared';
 
 test.use({ timezoneId });
 
+test.afterEach(({ page }) => removeRecords(page));
+
 const stamp = () => `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
-
-async function create(page: Page, collection: string, data: Record<string, unknown>) {
-  const response = await page.request.post(`/api/${collection}`, { data });
-
-  expect(response.ok()).toBe(true);
-
-  return (await response.json()).doc as { id: number | string };
-}
 
 function cell(page: Page, title: string, column: string) {
   return page.locator('tbody tr', { hasText: title }).locator(`td.cell-${column}`);
@@ -48,8 +43,8 @@ test('copies a truncated cell whole, then the next row, from the keyboard alone'
   const first = `/summer-offer-${tag}-landing-page-for-the-long-weekend-campaign`;
   const second = `/summer-offer-${tag}-thank-you-page-after-signing-up`;
 
-  await create(page, 'deals', { name: first, amount: 1, stage: 'lead' });
-  await create(page, 'deals', { name: second, amount: 2, stage: 'lead' });
+  await createRecord(page, 'deals', { name: first, amount: 1, stage: 'lead' });
+  await createRecord(page, 'deals', { name: second, amount: 2, stage: 'lead' });
   await openDeals(page, tag);
 
   await page.addStyleTag({
@@ -86,9 +81,9 @@ test('copies a relationship label and a pill label, never an ID', async ({ page 
   const tag = stamp();
   const company = `Copy Co ${tag}`;
   const deal = `Copy deal ${tag}`;
-  const { id } = await create(page, 'companies', { name: company });
+  const { id } = await createRecord(page, 'companies', { name: company });
 
-  await create(page, 'deals', { name: deal, amount: 3, company: id, stage: 'negotiation' });
+  await createRecord(page, 'deals', { name: deal, amount: 3, company: id, stage: 'negotiation' });
   await openDeals(page, tag);
   await expect(cell(page, deal, 'company')).toContainText(company);
 
@@ -108,7 +103,7 @@ test('leaves native copy alone in an active editor and in search', async ({ page
   const tag = stamp();
   const deal = `Native copy ${tag}`;
 
-  await create(page, 'deals', { name: deal, amount: 42, stage: 'lead' });
+  await createRecord(page, 'deals', { name: deal, amount: 42, stage: 'lead' });
   await openDeals(page, tag);
 
   const amount = cell(page, deal, 'amount');

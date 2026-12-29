@@ -13,6 +13,8 @@ export type MCPServerTimeout = {
 export type MCPServerToolOptions = {
   /** Whether a person approves each call first. @default false */
   approval?: ToolApprovalOption;
+  /** `'composer'` shows the waiting approval card in the composer's place, as a tool's `position`. */
+  position?: 'composer';
 };
 
 /** Options for the server's tools, by the name the server lists, or `'*'` for every tool. */
