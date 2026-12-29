@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
@@ -290,5 +292,77 @@ describe('record panel placement', () => {
     fireEvent.click(screen.getByText('open'));
 
     expect(width()).toBe('560px');
+  });
+
+  it('changes only the width while the panel is resized, and the classes when the layout does', async () => {
+    let resize: (width: number) => void = () => {};
+
+    function Sized() {
+      const [width, setWidth] = useState(480);
+      const ref = useRef<HTMLElement | null>(null);
+
+      resize = setWidth;
+
+      usePanelPlacement({ embedded: false, phone: false, shown: true, viewRef: ref, width });
+
+      return (
+        <main
+          ref={(element) => {
+            if (element) {
+              element.getBoundingClientRect = () => ({ width: 1300 }) as DOMRect;
+            }
+
+            ref.current = element;
+          }}
+        />
+      );
+    }
+
+    const { unmount } = render(<Sized />);
+
+    const view = screen.getByRole('main');
+    const classes: string[] = [];
+    const observer = new MutationObserver((records) =>
+      records.forEach(() => classes.push(view.className)),
+    );
+
+    observer.observe(view, { attributeFilter: ['class'], attributes: true });
+
+    for (const width of [500, 520, 540, 560]) {
+      act(() => resize(width));
+
+      expect(view.style.getPropertyValue('--fb-record-panel-width')).toBe(`${width}px`);
+    }
+
+    await act(() => Promise.resolve());
+
+    expect(classes).toEqual([]);
+    expect(view.className).toBe('collection-view--panel-open');
+
+    act(() => resize(800));
+
+    expect(view.className).toBe('collection-view--panel-overlay');
+
+    act(() => resize(480));
+
+    expect(view.className).toBe('collection-view--panel-open');
+
+    observer.disconnect();
+
+    view.className = '';
+    act(() => resize(500));
+
+    expect(view.className).toBe('collection-view--panel-open');
+
+    unmount();
+
+    expect(view.className).toBe('');
+  });
+
+  it('keeps the width from restyling everything inside the view, which would inherit it', () => {
+    const css = readFileSync('packages/ui/src/admin/views/panel/RecordPanel.css', 'utf8');
+    const property = /@property --fb-record-panel-width \{([^}]*)\}/.exec(css)?.[1];
+
+    expect(property).toContain('inherits: false');
   });
 });

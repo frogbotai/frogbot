@@ -894,6 +894,7 @@ declare module 'frogbot' {
       compactor: unknown;
       coordinator: unknown;
       vault: unknown;
+      builder: unknown;
       viewer: unknown;
       general: unknown;
     };

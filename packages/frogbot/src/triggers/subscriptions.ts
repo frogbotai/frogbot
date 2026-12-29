@@ -107,7 +107,7 @@ export class TriggerSubscriptions {
         Object.hasOwn(args, 'input') ? args.input : subscriber.trigger.input,
       );
 
-      const baseURL = isWebhook(subscriber) ? await callbackBase(triggers) : '';
+      const baseURL = isWebhook(subscriber) ? callbackBase(triggers) : '';
       const prior = (await listSubscriptions(triggers)).find((entry) => matches(entry, subscriber));
 
       return enableSubscription(triggers, { subscriber, input, prior, baseURL, signal });
@@ -132,7 +132,7 @@ export class TriggerSubscriptions {
     try {
       await lock(triggers, async ({ signal }) => {
         const declared = subscribers(triggers);
-        const baseURL = declared.some(isWebhook) ? await callbackBase(triggers) : '';
+        const baseURL = declared.some(isWebhook) ? callbackBase(triggers) : '';
         const existing = await listSubscriptions(triggers);
 
         for (const subscriber of declared) {
@@ -189,15 +189,15 @@ function subscribers(triggers: TriggerState): TriggerSubscriber[] {
 
 const isWebhook = (subscriber: TriggerSubscriber) => subscriber.trigger.trigger.type === 'webhook';
 
-async function callbackBase(triggers: TriggerState): Promise<string> {
-  const config = await triggers.frogbot.config._internal.payloadConfig;
-  const serverURL = config.serverURL?.replace(/\/+$/, '');
+function callbackBase(triggers: TriggerState): string {
+  const { routes, serverURL } = triggers.frogbot.config;
+  const base = serverURL.replace(/\/+$/, '');
 
-  if (!serverURL) throw new Error('[frogbot] Trigger subscriptions require `serverURL`.');
+  if (!base) throw new Error('[frogbot] Trigger subscriptions require `serverURL`.');
 
-  const api = (config.routes?.api ?? '/api').replace(/^\/+|\/+$/g, '');
+  const api = routes.api.replace(/^\/+|\/+$/g, '');
 
-  return `${serverURL}/${api ? `${api}/` : ''}webhooks`;
+  return `${base}/${api ? `${api}/` : ''}webhooks`;
 }
 
 function lifecycle(instance: PieceInstance, slug: string) {

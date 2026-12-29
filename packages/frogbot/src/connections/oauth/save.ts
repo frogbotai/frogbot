@@ -82,9 +82,7 @@ export async function saveOAuthConnection({
     });
   }
 
-  await (
-    await req.frogbot.connections.store
-  ).upsert({
+  await req.frogbot.connections.store.upsert({
     ...holder,
     piece: piece.piece,
     method: 'oauth',
