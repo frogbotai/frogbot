@@ -248,7 +248,7 @@ describe('consult chats: hidden from a person, and gone with the chat that start
     expect(stillTrashed?.deletedAt).toBeTruthy();
   });
 
-  it('keeps the threads a chat started, and removes its consults, when the person deletes it', async () => {
+  it('deletes the threads a chat started, and their consults, but not a chat that only links to it', async () => {
     const { parent, ids } = await consultTree();
     const thread = await withMessage(
       await serverChat({ title: 'Build it', parentChat: parent.id, kind: 'thread' }),
@@ -258,6 +258,8 @@ describe('consult chats: hidden from a person, and gone with the chat that start
       await serverChat({ title: 'Ask legal', parentChat: thread.id, kind: 'consult' }),
     );
 
+    const linked = await serverChat({ title: 'Linked', parentChat: parent.id });
+
     await booted.frogbot.delete({
       collection: chatsSlug,
       id: parent.id,
@@ -265,28 +267,30 @@ describe('consult chats: hidden from a person, and gone with the chat that start
       overrideAccess: false,
     });
 
-    expect(await storedChats(ids)).toEqual([]);
-    expect((await storedChats([thread.id, threadConsult.id])).map(({ id }) => id).sort()).toEqual(
-      [thread.id, threadConsult.id].sort(),
-    );
-    expect(await storedMessages([thread.id])).toHaveLength(1);
+    expect(await storedChats([...ids, thread.id, threadConsult.id])).toEqual([]);
+    expect(await storedMessages([thread.id, threadConsult.id])).toEqual([]);
+    expect((await storedChats([linked.id])).map(({ id }) => id)).toEqual([linked.id]);
   });
 
-  it('trashes and restores the consults a chat started, but leaves its threads alone', async () => {
+  it('trashes and restores the consults and threads a chat started, but not a chat that only links to it', async () => {
     const { parent, consult } = await consultTree();
     const thread = await serverChat({ title: 'Build it', parentChat: parent.id, kind: 'thread' });
+    const linked = await serverChat({ title: 'Linked', parentChat: parent.id });
 
     await trash(parent, new Date().toISOString());
 
-    const [trashedConsult] = await storedChats([consult.id]);
-    const [keptThread] = await storedChats([thread.id]);
+    const trashed = await storedChats([consult.id, thread.id, linked.id]);
+    const deletedAt = (id: Chat['id']) => trashed.find((chat) => chat.id === id)?.deletedAt ?? null;
 
-    expect(trashedConsult?.deletedAt).toBeTruthy();
-    expect(keptThread?.deletedAt ?? null).toBeNull();
+    expect(deletedAt(consult.id)).toBeTruthy();
+    expect(deletedAt(thread.id)).toBeTruthy();
+    expect(deletedAt(linked.id)).toBeNull();
 
     await trash(parent, null);
 
-    expect((await storedChats([consult.id]))[0]?.deletedAt ?? null).toBeNull();
+    const restored = await storedChats([consult.id, thread.id]);
+
+    expect(restored.every(({ deletedAt }) => !deletedAt)).toBe(true);
   });
 
   it('POST /api/agents/:slug refuses a consult chat and stores nothing in it', async () => {

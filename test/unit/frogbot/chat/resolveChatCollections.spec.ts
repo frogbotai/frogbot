@@ -231,11 +231,11 @@ describe('resolveChatCollections', () => {
     expect(views).toContainEqual({ type: 'list', filter: PERSON_CHATS });
   });
 
-  it('trashes and restores only the consults a chat started, never its threads', async () => {
+  it('trashes and restores only the consults and threads a chat started', async () => {
     const chats = resolveChatCollections(make([])).collections.find((c) => c.slug === 'chats');
     const update = vi.fn();
     const req = { frogbot: { update } };
-    const trashHook = chats?.hooks?.afterChange?.at(-1);
+    const trashHook = chats?.hooks?.afterChange?.at(-2);
 
     await trashHook?.({
       collection: chats,
@@ -253,7 +253,7 @@ describe('resolveChatCollections', () => {
         where: {
           and: [
             { parentChat: { equals: 1 } },
-            { kind: { equals: 'consult' } },
+            { or: [{ kind: { equals: 'consult' } }, { kind: { equals: 'thread' } }] },
             { deletedAt: { exists: false } },
           ],
         },
@@ -370,8 +370,8 @@ describe('resolveChatCollections', () => {
 
       expect(artifacts?.fields.at(-1)).toMatchObject({ name: 'folder', label: 'chats' });
       expect(beforeDelete?.[0]).toBe(extension.beforeChatDelete);
-      expect(beforeDelete?.[3]).toBe(own);
-      expect(beforeDelete).toHaveLength(8);
+      expect(beforeDelete?.[2]).toBe(own);
+      expect(beforeDelete).toHaveLength(7);
     });
 
     it('ignores it when no agent has artifacts', () => {

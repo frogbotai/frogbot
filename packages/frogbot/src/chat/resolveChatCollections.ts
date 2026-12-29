@@ -8,7 +8,11 @@ import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { resolveUserSlug } from '../auth/resolveUserSlug.js';
 import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import { resolveMarkedCollection } from '../collections/config/resolveMarkedCollection.js';
-import type { CollectionBeforeDeleteHook, CollectionConfig } from '../collections/config/types.js';
+import type {
+  CollectionAfterChangeHook,
+  CollectionBeforeDeleteHook,
+  CollectionConfig,
+} from '../collections/config/types.js';
 import type { FrogBotConfig } from '../config/types.js';
 import type { Where } from '../types/payload.js';
 import { cascadeTrash } from './cascadeTrash.js';
@@ -22,6 +26,7 @@ import {
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
 import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
+import { findTurn, isExpired, requestStop } from './turn/state.js';
 import { usesJobTurns } from './turn/usesJobTurns.js';
 import type { SanitizedChatConfig } from './types.js';
 
@@ -83,7 +88,7 @@ function chatLifecycle({
   const withConsults = cascadeDelete(withReplyLogs, {
     collection: chatsSlug,
     field: 'parentChat',
-    where: CONSULTS,
+    where: OWN_CHATS,
   });
 
   const withArtifacts = hasArtifacts
@@ -92,7 +97,6 @@ function chatLifecycle({
 
   const withCleanup = prependBeforeDelete(withArtifacts, [
     ...(hasArtifacts ? beforeChatDelete : []),
-    keepThreads(chatsSlug),
     deleteChatAssets({
       chatsSlug,
       messagesSlug,
@@ -103,24 +107,37 @@ function chatLifecycle({
     }),
   ]);
 
-  return withoutServerChats(cascadeTrash(withCleanup, { field: 'parentChat', where: CONSULTS }));
+  const withTrash = cascadeTrash(withCleanup, { field: 'parentChat', where: OWN_CHATS });
+
+  return withoutServerChats({
+    ...withTrash,
+    hooks: {
+      ...withTrash.hooks,
+      afterChange: [...(withTrash.hooks?.afterChange ?? []), stopTrashedThread],
+    },
+  });
 }
 
-const CONSULTS: Where = { kind: { equals: 'consult' } };
+const OWN_CHATS: Where = { or: [{ kind: { equals: 'consult' } }, { kind: { equals: 'thread' } }] };
 
-function keepThreads(chatsSlug: string): CollectionBeforeDeleteHook {
-  return async ({ id, req }) => {
-    await req.frogbot.update({
-      collection: chatsSlug,
-      where: { and: [{ parentChat: { equals: id } }, { kind: { equals: 'thread' } }] },
-      data: { kind: null, parentChat: null, status: null },
-      trash: true,
-      depth: 0,
-      req,
-      overrideAccess: true,
-    });
-  };
-}
+const stopTrashedThread: CollectionAfterChangeHook = async ({
+  doc,
+  previousDoc,
+  operation,
+  req,
+}) => {
+  if (operation !== 'update' || doc.kind !== 'thread' || !doc.deletedAt || previousDoc?.deletedAt) {
+    return doc;
+  }
+
+  const turn = await findTurn({ req, chatId: doc.id });
+
+  if (turn?.state === 'running' && turn.attempt && !isExpired(turn.leaseUntil)) {
+    await requestStop({ req, chatId: doc.id, turnId: turn.attempt });
+  }
+
+  return doc;
+};
 
 function withoutServerChats(collection: CollectionConfig): CollectionConfig {
   const views: CollectionView[] = (collection.admin?.views ?? []).map((view) => ({

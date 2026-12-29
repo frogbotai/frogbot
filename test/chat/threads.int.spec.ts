@@ -27,6 +27,7 @@ type Chat = {
   kind?: string | null;
   status?: string | null;
   lastOutcome?: string | null;
+  deletedAt?: string | null;
 };
 
 type AgentJSON = { status: string; chatId: number | string; code?: string };
@@ -358,18 +359,57 @@ describe('thread chats: a saved status, and a life of their own', () => {
     expect(await stored(child.id)).toMatchObject({ status: 'working', kind: 'thread' });
   });
 
-  it("becomes a person's own chat when the chat that started it is deleted", async () => {
+  it('goes to Trash with its parent and stops working, and comes back with it without starting', async () => {
     const parent = await serverChat({ title: 'Plan the release' });
-    const child = await serverChat({
-      title: 'Close the ticket',
-      parentChat: parent.id,
-      kind: 'thread',
-      status: 'done',
+    const child = await thread(parent);
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
     });
 
-    await booted.frogbot.delete({ collection: chatsSlug, id: parent.id, overrideAccess: true });
+    model.respond({ text: 'Working on it.', hold });
 
-    expect(await stored(child.id)).toMatchObject({ kind: null, parentChat: null, status: null });
+    const running = send(approverAgentSlug, { chatId: child.id, prompt: 'Close T-1.' });
+
+    await vi.waitFor(async () => expect((await stored(child.id)).status).toBe('working'));
+
+    const response = await fetch(`${booted.baseUrl}/api/${chatsSlug}/${parent.id}?trash=true`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ deletedAt: new Date().toISOString() }),
+    });
+
+    expect(response.status).toBe(200);
+
+    release();
+    await running;
+
+    const trashed = (await booted.frogbot.findByID({
+      collection: chatsSlug,
+      id: child.id,
+      depth: 0,
+      trash: true,
+      overrideAccess: true,
+    })) as Chat & { deletedAt?: string | null };
+
+    expect(trashed.deletedAt).toBeTruthy();
+    expect(trashed).toMatchObject({ status: 'stopped', lastOutcome: 'stopped' });
+
+    const requests = model.requests.length;
+
+    await booted.frogbot.update({
+      collection: chatsSlug,
+      id: parent.id,
+      data: { deletedAt: null },
+      trash: true,
+      overrideAccess: true,
+    });
+
+    expect(await stored(child.id)).toMatchObject({ status: 'stopped', deletedAt: null });
+    await expect(
+      findTurnState({ req: await booted.frogbot.createRequest({}), chatId: child.id }),
+    ).resolves.toBe('idle');
+    expect(model.requests).toHaveLength(requests);
   });
 
   it('lets its person write to it, but no consult', async () => {
