@@ -27,6 +27,7 @@ import { type GroupedTable, renderGroupedTable } from './groupedTable.js';
 import { type InlineAddSetup, resolveInlineAdd } from './inlineAddFields.js';
 import { fieldLabelAt } from './listEmpty.js';
 import type { ListFrameSummary } from './ListFrame.client.js';
+import { hasOwnContent } from './ownContent.js';
 import { isCollectionRoot } from './rootView.js';
 import { resolveSummaryProps } from './summary/resolveSummaryProps.js';
 
@@ -92,6 +93,7 @@ export async function resolveListState({
   grouped?: GroupedTable;
   inlineAdd?: InlineAddSetup;
   loadError?: string;
+  ownContent: boolean;
   summary: ListFrameSummary;
 }> {
   const { collectionConfig, i18n, limit, params, payload, permissions, server, user } = props;
@@ -222,7 +224,8 @@ export async function resolveListState({
     ...(setup.base ? { rowHeightBase: setup.base.rowHeight } : {}),
   };
 
-  const summary = await resolveSummaryProps({
+  const summary = resolveSummaryProps({
+    baseFilter: props.baseFilter,
     collectionConfig,
     columns: (props.columnState ?? []).map(({ accessor }) => accessor),
     defaults: view.summary,
@@ -230,6 +233,7 @@ export async function resolveListState({
     preferenceKey: setup.preferenceKey,
     query,
     req,
+    where: (query.where as undefined | Where) ?? props.queryPreset?.where,
   });
 
   return {
@@ -239,6 +243,12 @@ export async function resolveListState({
     grouped,
     inlineAdd: groupBy || loadError ? undefined : addSetup?.(),
     loadError,
+    ownContent: hasOwnContent({
+      collectionConfig,
+      columns: (props.columnState ?? [])
+        .filter(({ active }) => active)
+        .map(({ accessor }) => accessor),
+    }),
     summary: {
       ...summary,
       base: setup.base?.summary,

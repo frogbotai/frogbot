@@ -7,6 +7,8 @@ import { startStubEmbeddingModel } from '../__helpers/shared/StubEmbeddingModel.
 import { createMemoryHarness, database } from './runtime.js';
 import { dimensions, embeddingModel, modelPort } from './shared.js';
 
+type User = Awaited<ReturnType<ReturnType<typeof createMemoryHarness>['createUser']>>;
+
 const email = 'The client prefers email';
 const billing = 'Invoices go out on Fridays';
 const paraphrase = 'How should I contact them?';
@@ -77,7 +79,12 @@ describe(`memory search without AI (${database})`, () => {
 
 describe.skipIf(database === 'mongodb')('memory search by meaning', () => {
   const harness = createMemoryHarness({
-    memory: () => databaseMemory({ embeddingModel, dimensions }),
+    memory: () =>
+      databaseMemory({
+        embeddingModel,
+        dimensions,
+        scopes: { client: ({ chat }) => chat?.client as string },
+      }),
   });
 
   let frogbot: FrogBot;
@@ -124,6 +131,54 @@ describe.skipIf(database === 'mongodb')('memory search by meaning', () => {
     await frogbot.memory.search({ scope: 'me', user, query });
 
     expect(model.requests.slice(before).map(({ input }) => input)).toEqual([[query]]);
+  });
+
+  const recall = (query: string, user: User) =>
+    Promise.allSettled([
+      frogbot.memory.search({ scope: 'me', user, query }),
+      frogbot.memory.search({ scope: 'team', query }),
+      frogbot.memory.search({ scope: 'client', chat: { client: 'acme' }, query }),
+    ]);
+
+  const embedded = (before: number) => model.requests.slice(before).map(({ input }) => input[0]);
+
+  it('embeds a query once when several scopes search it at the same time', async () => {
+    const user = await harness.createUser('embed-parallel@frogbot.test');
+    const query = 'Who approves the invoices?';
+    const before = model.requests.length;
+    const results = await recall(query, user);
+
+    expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+    expect(embedded(before)).toEqual([query]);
+  });
+
+  it('gives each of two messages searched at the same time its own embedding', async () => {
+    const user = await harness.createUser('embed-pair@frogbot.test');
+    const before = model.requests.length;
+
+    const [contact, haiku] = await Promise.all([recall(paraphrase, user), recall(unrelated, user)]);
+
+    expect(contact[1]).toMatchObject({ value: [{ memory: { text: email } }] });
+    expect(haiku[1]).toMatchObject({ value: [] });
+    expect(new Set(embedded(before))).toEqual(new Set([paraphrase, unrelated]));
+  });
+
+  it('embeds the message again after its shared embedding failed for every scope', async () => {
+    const user = await harness.createUser('embed-outage@frogbot.test');
+    const query = 'Who refunds the invoices?';
+    const failure = { error: { status: 400, body: { error: { message: 'usage limit' } } } };
+
+    model.respond(failure, failure, failure);
+
+    const outage = await recall(query, user);
+
+    expect(outage.map(({ status }) => status)).toEqual(['rejected', 'rejected', 'rejected']);
+
+    const before = model.requests.length;
+    const retry = await recall(query, user);
+
+    expect(retry.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+    expect(embedded(before)).toEqual([query]);
   });
 
   it('searches nothing, and embeds nothing, for a query made only of stopwords', async () => {

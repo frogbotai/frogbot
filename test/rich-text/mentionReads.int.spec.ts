@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
-import { chips, content, notes } from './chips.js';
+import { chips, content, linkTo, notes } from './chips.js';
 import { articlesSlug, restrictedNotesSlug, usersSlug } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -84,6 +84,35 @@ describe('reading mention chips [sqlite]', () => {
     expect(chips(await read(self.id))).toEqual([{ chipId: 's', label: 'Self', value: self.id }]);
     expect(chips(await read(a.id))).toEqual([{ chipId: 'ab', label: 'B', value: b.id }]);
     expect(chips(await read(b.id))).toEqual([{ chipId: 'ba', label: 'A', value: a.id }]);
+  }, 30_000);
+
+  it('reads a record that mentions the same record as one it links to', async () => {
+    const [lumen, linked] = [await article('Lumen Labs'), await article('Linked')];
+    const lumenChip = { chipId: 'l', label: 'Old', relationTo: articlesSlug, value: lumen.id };
+
+    await setNotes(linked.id, notes(lumenChip));
+
+    const doc = await booted.frogbot.create({
+      collection: articlesSlug,
+      data: { content: linkTo(linked.id), notes: notes(lumenChip), title: 'Doc' },
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    const read = await within(
+      booted.frogbot.findByID({
+        collection: articlesSlug,
+        depth: 1,
+        id: doc.id,
+        overrideAccess: true,
+      }),
+    );
+
+    const named = [{ chipId: 'l', label: 'Lumen Labs', value: lumen.id }];
+    const [link] = read.content.root.children as unknown as { value: { notes: unknown } }[];
+
+    expect(chips(read)).toEqual(named);
+    expect(chips(link.value)).toEqual(named);
   }, 30_000);
 
   it('leaves a hidden name out of the HTML field rendered from the mentions', async () => {

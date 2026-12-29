@@ -1,6 +1,6 @@
-import type { DocID, Endpoint, FrogBotRequest, Where } from 'frogbot';
+import { type DocID, type Endpoint, type FrogBotRequest, toStoredID, type Where } from 'frogbot';
 
-import { canAccess } from './access.js';
+import { accessibleItems } from './access.js';
 import { PURGE_CONTEXT_KEY } from './collections.js';
 import { asItems, driveEndpoint, isDocID } from './endpoints/shared.js';
 import { driveError } from './errors.js';
@@ -13,7 +13,7 @@ import {
   collectionOf,
   type DriveItemDoc,
   type DriveRuntime,
-  loadItem,
+  idLists,
   parentOf,
   subtree,
   writeEach,
@@ -25,19 +25,41 @@ const TRASH_DAYS = 30;
 async function editable(
   runtime: DriveRuntime,
   req: FrogBotRequest,
-  item: DriveItem,
-): Promise<DriveItemDoc> {
-  const doc = await loadItem(runtime, req, item);
+  items: readonly DriveItem[],
+): Promise<(item: DriveItem) => DriveItemDoc> {
+  const seen = new Map<string, DriveItemDoc>();
+  const edits = new Set<string>();
 
-  if (!doc || !(await canAccess(runtime, req, item, 'view', { trash: true }))) {
-    throw driveError('drive.not-found');
+  const stored = ({ kind, id }: DriveItem) => {
+    const collection = collectionOf(runtime, kind);
+
+    return (
+      toStoredID({ collection, id, req }) ?? toStoredID({ collection, id: Number(id), req }) ?? []
+    );
+  };
+
+  for (const kind of activeKinds(runtime)) {
+    for (const ids of idLists(items.filter((item) => item.kind === kind).flatMap(stored))) {
+      for (const doc of await accessibleItems(runtime, req, kind, ids, 'view')) {
+        seen.set(keyOf({ kind, id: doc.id }), doc);
+      }
+
+      for (const { id } of await accessibleItems(runtime, req, kind, ids, 'edit')) {
+        edits.add(keyOf({ kind, id }));
+      }
+    }
   }
 
-  if (!(await canAccess(runtime, req, item, 'edit', { trash: true }))) {
-    throw driveError('drive.forbidden');
-  }
+  return (item) => {
+    const key = `${item.kind}:${String(stored(item))}`;
+    const doc = seen.get(key);
 
-  return doc;
+    if (!doc) throw driveError('drive.not-found');
+
+    if (!edits.has(key)) throw driveError('drive.forbidden');
+
+    return doc;
+  };
 }
 
 function keyOf(item: DriveItem): string {
@@ -104,12 +126,8 @@ export async function trashItems(
   req: FrogBotRequest,
   items: readonly DriveItem[],
 ): Promise<number> {
-  const live: DriveItem[] = [];
-
-  for (const item of items) {
-    if (!(await editable(runtime, req, item)).deletedAt) live.push(item);
-  }
-
+  const docOf = await editable(runtime, req, items);
+  const live = items.filter((item) => !docOf(item).deletedAt);
   const inside: DriveItem[] = [];
 
   for (const folder of byKind(live, 'folder')) {
@@ -130,10 +148,10 @@ export async function deleteItems(
   req: FrogBotRequest,
   items: readonly DriveItem[],
 ): Promise<number> {
-  for (const item of items) {
-    if (!(await editable(runtime, req, item)).deletedAt) {
-      throw driveError('drive.invalid', 'Move it to the trash first.');
-    }
+  const docOf = await editable(runtime, req, items);
+
+  if (items.some((item) => !docOf(item).deletedAt)) {
+    throw driveError('drive.invalid', 'Move it to the trash first.');
   }
 
   const selected = await Promise.all(
@@ -211,10 +229,12 @@ export async function restoreItems(
   req: FrogBotRequest,
   items: readonly DriveItem[],
 ): Promise<number> {
+  const docOf = await editable(runtime, req, items);
+  const folders = new Map<string, DriveItemDoc | null>();
   const restored: DriveItem[] = [];
 
   for (const item of items) {
-    const doc = await editable(runtime, req, item);
+    const doc = docOf(item);
 
     if (!doc.deletedAt) continue;
 
@@ -228,7 +248,7 @@ export async function restoreItems(
       );
     }
 
-    for (const folder of await ancestors(runtime, req, parentOf(runtime, doc))) {
+    for (const folder of await ancestors(runtime, req, parentOf(runtime, doc), folders)) {
       if (folder.deletedAt) restored.push({ kind: 'folder', id: folder.id });
     }
   }

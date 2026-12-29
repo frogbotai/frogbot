@@ -1,14 +1,15 @@
 'use client';
 
 import { useAuth, useConfig } from '@payloadcms/ui';
-import { type RefObject, useCallback, useEffect, useState } from 'react';
+import { type RefObject, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { setPath } from '../cells.js';
 import { canUpdateField } from '../fieldPermissions.js';
 import { rowRecordId } from '../panel/recordSteps.js';
 import { DoneCheck } from '../records/DoneCheck.client.js';
-import { getUseAsDone } from '../records/state.js';
-import { useLiveRefresh } from '../records/useLiveRefresh.js';
+import { getUseAsDone, isRecordDone } from '../records/state.js';
+import { usePageRefresh } from '../records/useLiveRefresh.js';
 import { useToggleDone } from '../records/useRecordState.js';
 import { LIST_TABLE } from './tableSlot.js';
 import { useRowsChange } from './useRowsChange.js';
@@ -46,7 +47,7 @@ function sameHosts(a: Host[], b: Host[]): boolean {
 /**
  * The check circle at the start of each row's title cell in a list whose collection sets
  * `admin.useAsDone`, as Asana's task list has. A click saves the done checkbox and reloads the
- * rows, or shows the saved state again when the save fails. Without update access to the
+ * rows, and the circle shows the saved state until they are on screen. Without update access to the
  * collection and its done field, or to that row's record, the circle is read-only.
  */
 export function ListDoneChecks({
@@ -63,7 +64,7 @@ export function ListDoneChecks({
 }) {
   const { getEntityConfig } = useConfig();
   const { permissions } = useAuth();
-  const refresh = useLiveRefresh();
+  const refreshPage = usePageRefresh();
   const collectionConfig = getEntityConfig({ collectionSlug });
   const useAsDone = getUseAsDone(collectionConfig);
   const titleCell = `cell-${(collectionConfig.admin.useAsTitle || 'id').replace(/\./g, '__')}`;
@@ -73,12 +74,26 @@ export function ListDoneChecks({
   );
 
   const [hosts, setHosts] = useState<Host[]>([]);
-  const [pending, setPending] = useState<Record<string, boolean>>({});
-  const { toggle } = useToggleDone({
-    collectionSlug,
-    onSaved: refresh,
-    useAsDone,
-  });
+  const [saved, setSaved] = useState<Record<string, { done: boolean }>>({});
+
+  const showSaved = (doc: Record<string, unknown> & { id: number | string }) => {
+    const id = String(doc.id);
+    const state = { done: isRecordDone(doc, useAsDone) };
+
+    setSaved((current) => ({ ...current, [id]: state }));
+
+    void refreshPage().then(() =>
+      setSaved((current) => {
+        if (current[id] !== state) return current;
+
+        const { [id]: _shown, ...rest } = current;
+
+        return rest;
+      }),
+    );
+  };
+
+  const { isDone, toggle } = useToggleDone({ collectionSlug, onSaved: showSaved, useAsDone });
 
   useRowsChange(
     containerRef,
@@ -96,20 +111,6 @@ export function ListDoneChecks({
     ),
   );
 
-  const key = doneIds.join('\n');
-
-  useEffect(() => {
-    const saved = new Set(key.split('\n'));
-
-    setPending((current) => {
-      const next = Object.fromEntries(
-        Object.entries(current).filter(([id, value]) => saved.has(id) !== value),
-      );
-
-      return Object.keys(next).length === Object.keys(current).length ? current : next;
-    });
-  }, [key]);
-
   if (!useAsDone) return null;
 
   const done = new Set(doneIds);
@@ -119,15 +120,8 @@ export function ListDoneChecks({
     createPortal(
       <DoneCheck
         disabled={!canUpdate || (editable ? !editable.has(id) : false)}
-        done={pending[id] ?? done.has(id)}
-        onToggle={(next) => {
-          setPending((current) => ({ ...current, [id]: next }));
-
-          void toggle({ id }, next).then((result) => {
-            if (result !== 'failed') return;
-            setPending(({ [id]: _failed, ...rest }) => rest);
-          });
-        }}
+        done={isDone({ id, ...setPath(useAsDone, saved[id]?.done ?? done.has(id)) })}
+        onToggle={(next) => void toggle({ id }, next)}
       />,
       element,
       id,
