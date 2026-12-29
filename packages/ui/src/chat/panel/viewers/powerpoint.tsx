@@ -3,6 +3,7 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../../../components/button.js';
+import { useNearView } from '../../../hooks/use-near-view.js';
 import ChevronLeftIcon from '../../../icons/icons/ChevronLeftIcon.js';
 import ChevronRightIcon from '../../../icons/icons/ChevronRightIcon.js';
 import type { FileViewerProps } from '../file-viewers.js';
@@ -57,28 +58,6 @@ function useMedia(entries: Record<string, DeferredEntry> | undefined) {
   const get: SlideMedia = (path) => urls.current.get(path) || undefined;
 
   return { ensure, get };
-}
-
-function useNearView<T extends Element>(root: Element | null) {
-  const [node, setNode] = useState<T | null>(null);
-  const [near, setNear] = useState(typeof IntersectionObserver === 'undefined');
-
-  useEffect(() => {
-    if (!node || near || typeof IntersectionObserver === 'undefined') return;
-
-    const observer = new IntersectionObserver(
-      (records) => {
-        if (records.some((record) => record.isIntersecting)) setNear(true);
-      },
-      { root, rootMargin: '0px 400px' },
-    );
-
-    observer.observe(node);
-
-    return () => observer.disconnect();
-  }, [near, node, root]);
-
-  return { near, ref: setNode };
 }
 
 function Thumbnail({

@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useRefreshHold } from '../records/useLiveRefresh.js';
 import { useRecordPanel } from './recordPanelContext.client.js';
 import { useFlushDraft } from './saveDraft.js';
 import { panelSaveMode } from './status.js';
@@ -44,8 +45,12 @@ export const ViewStepNav = createContext<RefObject<StepNav | null> | undefined>(
  * record's title, for the back link of a record opened from it, and whether the form shows Live
  * Preview, so a re-render keeps it. On an autosave collection it hands over `flush` instead of
  * asking, so leaving saves the pending edit, and it saves a pending edit again when the browser
- * comes back online. It loads the record's preferences up front: Payload reads them after every
- * save, and a read that fails offline never settles, which would stall every later save of the form.
+ * comes back online. Unsaved edits also hold the page's live refreshes: Next.js reloads the whole
+ * page when a refresh fails, which would lose them.
+ *
+ * It loads the record's preferences up front: Payload reads them after every save, and a read that
+ * fails offline never settles, which would stall every later save of the form.
+ *
  * Payload's form names the record in the page's breadcrumb each time its title changes. Putting the
  * view's own back in the same update means a typed key never redraws the breadcrumb.
  */
@@ -61,6 +66,8 @@ export function PanelBridge() {
   const flush = useFlushDraft();
   const editing = id !== undefined && id !== null && id !== '';
   const { autosave } = panelSaveMode(getEntityConfig({ collectionSlug: collectionSlug ?? '' }));
+
+  useRefreshHold(modified);
 
   useLayoutEffect(() => {
     setForm({

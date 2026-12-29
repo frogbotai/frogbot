@@ -279,4 +279,16 @@ describe('record panel placement', () => {
 
     expect(screen.getByRole('status').textContent).toBe(expected);
   });
+
+  it('writes the panel width on the view only once a panel opens', () => {
+    render(<Host viewWidth={1300} />);
+
+    const width = () => screen.getByRole('main').style.getPropertyValue('--fb-record-panel-width');
+
+    expect(width()).toBe('');
+
+    fireEvent.click(screen.getByText('open'));
+
+    expect(width()).toBe('560px');
+  });
 });

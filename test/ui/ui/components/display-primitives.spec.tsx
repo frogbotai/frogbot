@@ -34,6 +34,12 @@ it('renders display primitives with variants and BEM classes', () => {
   expect(document.querySelector('.fb-shimmer__shine')).toBeTruthy();
 });
 
+it('leaves the sweep out of a still shimmer', () => {
+  const { container } = render(<ShimmerEffect className="x" still />);
+
+  expect(container.innerHTML).toBe('<div class="fb-shimmer x"></div>');
+});
+
 it('renders an option pill as a span with its colour modifier and className', () => {
   render(
     <OptionPill className="x" color="purple">
