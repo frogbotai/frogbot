@@ -1,6 +1,6 @@
 import { text } from './text.js';
 
-const ADDRESS = /[^\s<>(),;]+@[^\s<>(),;]+/g;
+const ADDRESS = /(?<![^\s<>(),;])[^\s<>(),;]+@[^\s<>(),;]+/g;
 
 /**
  * What other people see a person called: their title field, else the part of their email before the
@@ -19,5 +19,5 @@ export function personName(person: unknown, titleField: string | undefined): str
 
   const email = text(doc.email) ?? addresses?.[0];
 
-  return email ? email.split('@')[0] : `#${String(doc.id)}`;
+  return email?.split('@')[0] || `#${String(doc.id)}`;
 }
