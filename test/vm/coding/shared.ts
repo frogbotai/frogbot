@@ -9,7 +9,7 @@ export const policy: {
   write?: (args: VMAccessArgs) => boolean;
 } = {};
 
-/** Every `bash -c` command the fake VM ran, with its env and directory. */
+/** Every shell command the fake VM ran, with its env and directory. */
 export const ran: { command: string; cwd: string; env: Record<string, string> }[] = [];
 
 const BIG_LINE = 'x'.repeat(99);
@@ -17,7 +17,7 @@ const BIG_LINE = 'x'.repeat(99);
 /** `huge` prints this many 100-byte lines, about 4 MiB, then one error line. */
 export const HUGE_LINES = 40_000;
 
-/** Commands the fake VM understands, run as `bash -c <command>`. Nothing runs on the host. */
+/** The fake VM reads the command passed to the shell selector as $1. */
 export const vm = fakeVMAdapter({
   capabilities: { watch: false },
   access: {
@@ -25,9 +25,9 @@ export const vm = fakeVMAdapter({
     write: (args) => policy.write?.(args) ?? false,
   },
   handler: async ({ argv, cwd, env }) => {
-    if (argv[0] !== 'bash' || argv[1] !== '-c') return undefined;
+    if (argv[0] !== 'sh' || argv[1] !== '-c' || argv[3] !== 'sh') return undefined;
 
-    const command = argv[2] ?? '';
+    const command = argv[4] ?? '';
 
     ran.push({ command, cwd, env });
 
