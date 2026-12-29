@@ -1111,7 +1111,10 @@ describe('Chat', () => {
       ][];
 
     function send(headers: Promise<Record<string, string>>) {
+      const reading = new AbortController();
+
       state.status = 'submitted';
+      state.stop.mockImplementation(() => reading.abort());
 
       state.fetch.mockImplementation(async (url: string) =>
         url.endsWith('/stop')
@@ -1119,28 +1122,29 @@ describe('Chat', () => {
           : new Response(new ReadableStream(), { headers: await headers }),
       );
 
-      const view = render(<Chat {...props} chatId={undefined} />);
+      render(<Chat {...props} chatId={undefined} />);
 
-      void state.options?.transport?.sendMessages({
+      return state.options?.transport?.sendMessages({
         chatId: 'runtime-1',
         messageId: undefined,
         messages: [message],
         trigger: 'submit-message',
-        abortSignal: undefined,
+        abortSignal: reading.signal,
       });
-
-      return view;
     }
 
-    it('waits for the turn to name itself, then stops it on the server', async () => {
+    it('stops reading at once, and stops the turn on the server once it is named', async () => {
       const headers = Promise.withResolvers<Record<string, string>>();
+      const sent = send(headers.promise);
 
-      send(headers.promise);
+      await waitFor(() => expect(state.fetch).toHaveBeenCalled());
 
       fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
 
-      expect(state.stop).not.toHaveBeenCalled();
+      await expect(sent).rejects.toMatchObject({ name: 'AbortError' });
+      expect(state.stop).toHaveBeenCalledOnce();
       expect(screen.getByText('Aborted')).toBeTruthy();
+      expect(stops()).toHaveLength(0);
 
       headers.resolve({ 'X-FrogBot-Chat-Id': 'chat-9', 'X-FrogBot-Turn-Id': 'turn-9' });
 
@@ -1148,39 +1152,14 @@ describe('Chat', () => {
 
       expect(stops()[0][0]).toMatch(/\/agents\/support\/chats\/chat-9\/stop$/);
       expect(JSON.parse(stops()[0][1].body as string)).toEqual({ turnId: 'turn-9' });
-      expect(state.stop).toHaveBeenCalledOnce();
     });
 
     it('uses the turn the headers name, before its first part arrives', async () => {
-      send(Promise.resolve({ 'X-FrogBot-Chat-Id': 'chat-9', 'X-FrogBot-Turn-Id': 'turn-9' }));
-
-      await waitFor(() => expect(state.fetch).toHaveBeenCalled());
-      await act(async () => {});
+      await send(Promise.resolve({ 'X-FrogBot-Chat-Id': 'chat-9', 'X-FrogBot-Turn-Id': 'turn-9' }));
 
       fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
 
       await waitFor(() => expect(stops()).toHaveLength(1));
-
-      expect(state.stop).toHaveBeenCalledOnce();
-    });
-
-    it('stops reading once the reply starts without naming a turn', () => {
-      const { rerender } = send(new Promise(() => {}));
-
-      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
-
-      state.status = 'streaming';
-      rerender(<Chat {...props} chatId={undefined} />);
-
-      expect(state.stop).toHaveBeenCalledOnce();
-      expect(stops()).toHaveLength(0);
-    });
-
-    it('stops reading at once on a second press', () => {
-      send(new Promise(() => {}));
-
-      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
 
       expect(state.stop).toHaveBeenCalledOnce();
     });
