@@ -1,7 +1,8 @@
-import type { Access, AccessArgs, FrogBotRequest } from 'frogbot';
+import type { Access, AccessArgs, DocID, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
-import { chunks, collectionOf, type DriveRuntime, driveUser, relationId } from './runtime.js';
+import { relationId } from './entry.js';
+import { chunks, collectionOf, type DriveRuntime, driveUser } from './runtime.js';
 import type { DriveItem, DriveLevel } from './types.js';
 import { hasAccessToAll, visibleFolders } from './visible.js';
 
@@ -20,6 +21,15 @@ export function both(a: AccessResult, b: AccessResult): AccessResult {
   return { and: [a, b] };
 }
 
+/** Until a chat artifact gets its own Drive owner, it belongs to the chat's user. */
+export function ownerFilter(me: DocID, kind?: DriveItem['kind']): Where {
+  const owner = { owner: { equals: me } };
+
+  if (kind !== 'artifact') return owner;
+
+  return { or: [owner, { and: [{ owner: { exists: false } }, { 'chat.user': { equals: me } }] }] };
+}
+
 /**
  * Drive's filter for the items the request's user can `level`: their own, those shared with them
  * or with everyone signed in at that level, and everything inside a folder they can `level`.
@@ -28,6 +38,7 @@ export async function driveFilter(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   level: DriveLevel,
+  kind?: DriveItem['kind'],
 ): Promise<AccessResult> {
   if (!req.user) return false;
 
@@ -40,7 +51,7 @@ export async function driveFilter(
   ];
 
   if (me !== undefined) {
-    or.push({ owner: { equals: me } }, { editors: { in: [me] } });
+    or.push(ownerFilter(me, kind), { editors: { in: [me] } });
 
     if (level === 'view') or.push({ viewers: { in: [me] } });
   }
@@ -52,12 +63,36 @@ export async function driveFilter(
   return { or };
 }
 
-async function ownedBy(runtime: DriveRuntime, req: FrogBotRequest): Promise<AccessResult> {
+export async function ownedBy(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  kind?: DriveItem['kind'],
+): Promise<AccessResult> {
   if (await hasAccessToAll(runtime, req)) return true;
 
   const me = driveUser(runtime, req);
 
-  return me === undefined ? false : { owner: { equals: me } };
+  return me === undefined ? false : ownerFilter(me, kind);
+}
+
+/** A direct editor can keep the item's existing folder even if they can't file anything there. */
+export async function allowFolderUpdate(
+  runtime: DriveRuntime,
+  args: AccessArgs,
+  allowed: AccessResult,
+): Promise<AccessResult> {
+  const data = args.data as Record<string, unknown> | undefined;
+  const target = data?.[runtime.folderField];
+
+  if (target == null || allowed === false) return allowed;
+
+  const parent = relationId(target);
+
+  if (parent === undefined) return false;
+
+  if (await canEditFolder(runtime, args.req, parent)) return allowed;
+
+  return both(allowed, { [runtime.folderField]: { equals: parent } });
 }
 
 /** Joins the app's own access with Drive's rule on every operation of a file or folder collection. */
@@ -72,22 +107,12 @@ export function driveAccess(
     read: async (args) =>
       both(await appRule('read', args), await driveFilter(runtime, args.req, 'view')),
     update: async (args) => {
-      const data = args.data as Record<string, unknown> | undefined;
-      const target = data?.[runtime.folderField];
       const allowed = both(
         await appRule('update', args),
         await driveFilter(runtime, args.req, 'edit'),
       );
 
-      if (target === undefined || target === null) return allowed;
-
-      const parent = relationId(target);
-
-      if (parent === undefined) return false;
-
-      if (await canEditFolder(runtime, args.req, parent)) return allowed;
-
-      return both(allowed, { [runtime.folderField]: { equals: parent } });
+      return allowFolderUpdate(runtime, args, allowed);
     },
     delete: async (args) => both(await appRule('delete', args), await ownedBy(runtime, args.req)),
     create: async (args) => {
@@ -95,14 +120,7 @@ export function driveAccess(
 
       if (allowed === false) return false;
 
-      const raw = (args.data as Record<string, unknown> | undefined)?.[runtime.folderField];
-      const parent = relationId(raw);
-
-      if (raw != null && parent === undefined) return false;
-
-      if (parent === undefined) return allowed;
-
-      return (await canEditFolder(runtime, args.req, parent)) ? allowed : false;
+      return (await canFileInto(runtime, args.req, args.data)) ? allowed : false;
     },
   };
 }
@@ -115,7 +133,7 @@ export async function canAccess(
   level: DriveLevel,
   { trash = false }: { trash?: boolean } = {},
 ): Promise<boolean> {
-  const filter = await driveFilter(runtime, req, level);
+  const filter = await driveFilter(runtime, req, level, item.kind);
 
   if (filter === false) return false;
 
@@ -140,4 +158,19 @@ export function canEditFolder(
   folder: string | number,
 ): Promise<boolean> {
   return canAccess(runtime, req, { kind: 'folder', id: folder }, 'edit');
+}
+
+/** Whether a new item may go where `data` puts it: at the root, or in a folder the user can edit. */
+export async function canFileInto(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  data: Record<string, unknown> | undefined,
+): Promise<boolean> {
+  const target = data?.[runtime.folderField];
+
+  if (target === null || target === undefined) return true;
+
+  const parent = relationId(target);
+
+  return parent !== undefined && (await canEditFolder(runtime, req, parent));
 }

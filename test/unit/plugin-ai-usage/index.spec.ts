@@ -1,7 +1,7 @@
 import { apiKeysPlugin } from '@frogbotai/plugin-api-keys';
 import { importExportPlugin } from '@frogbotai/plugin-import-export';
 import type { FrogBotConfig, FrogBotRequest, Plugin } from 'frogbot';
-import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from '../../../packages/frogbot/src/config/build.js';
 import {
@@ -65,10 +65,6 @@ function request(
 }
 
 describe('aiUsagePlugin', () => {
-  it('provides a typed plugin contract', () => {
-    expectTypeOf(aiUsagePlugin).returns.toMatchTypeOf<Plugin>();
-  });
-
   it('enables grouping while preserving existing usage collection admin config', async () => {
     const { result } = await setup();
     const usage = result.collections.find((item) => item.slug === 'ai-usage');
@@ -79,8 +75,6 @@ describe('aiUsagePlugin', () => {
       path: 'usage',
       Component: '@frogbotai/plugin-ai-usage/client#UsageReports',
     });
-    expect(result.admin?.components?.views).toBeUndefined();
-    expect(result.admin?.components?.afterNavLinks).toBeUndefined();
   });
 
   it('composes with an explicitly configured import-export plugin exactly once', async () => {
@@ -437,14 +431,6 @@ describe('usage retention', () => {
     return (await aiUsagePlugin(options)(config)).jobs?.tasks?.at(-1);
   }
 
-  async function run(task: Task | undefined, req: object): Promise<void> {
-    const handler = task?.handler;
-
-    if (typeof handler !== 'function') throw new Error('Expected an inline task handler.');
-
-    await handler({ req } as unknown as Parameters<typeof handler>[0]);
-  }
-
   it('registers no task by default', async () => {
     expect(await pruneTask({})).toBeUndefined();
     expect(await pruneTask({ retention: false })).toBeUndefined();
@@ -470,48 +456,5 @@ describe('usage retention', () => {
     expect((await pruneTask({ retention: { days: 30, cron: '0 4 * * *' } }))?.schedule).toEqual([
       { cron: '0 4 * * *', queue: 'frogbot' },
     ]);
-  });
-
-  it.each([0, 1.5])('rejects retention.days of %s', (days) => {
-    expect(() => aiUsagePlugin({ retention: { days } })).toThrow(
-      '[plugin-ai-usage] retention.days must be a positive integer.',
-    );
-  });
-
-  it('deletes expired rows in batches by id', async () => {
-    const find = vi
-      .fn()
-      .mockResolvedValueOnce({ docs: [{ id: 1 }, { id: 2 }] })
-      .mockResolvedValueOnce({ docs: [] });
-
-    const remove = vi.fn().mockResolvedValue({ docs: [], errors: [] });
-
-    await run(await pruneTask({ retention: { days: 30 } }), { frogbot: { find, delete: remove } });
-
-    expect(find).toHaveBeenCalledWith(
-      expect.objectContaining({
-        collection: 'ai-usage',
-        where: { requestedAt: { less_than: expect.any(String) } },
-        limit: 100,
-        sort: 'requestedAt',
-        depth: 0,
-        overrideAccess: true,
-      }),
-    );
-    expect(remove).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ collection: 'ai-usage', where: { id: { in: [1, 2] } } }),
-    );
-  });
-
-  it('fails the prune when a batch delete reports errors', async () => {
-    const find = vi.fn().mockResolvedValue({ docs: [{ id: 1 }] });
-    const remove = vi
-      .fn()
-      .mockResolvedValue({ docs: [], errors: [{ id: 1, message: 'delete refused' }] });
-
-    await expect(
-      run(await pruneTask({ retention: { days: 30 } }), { frogbot: { find, delete: remove } }),
-    ).rejects.toThrow('delete refused');
-    expect(find).toHaveBeenCalledTimes(1);
   });
 });

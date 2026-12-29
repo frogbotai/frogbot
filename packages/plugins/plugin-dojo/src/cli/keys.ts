@@ -1,5 +1,6 @@
 import type { EnvKey } from './envKeys.js';
 import { mask } from './envKeys.js';
+import { count } from './format.js';
 import type { DojoIO } from './io.js';
 import { say } from './io.js';
 import { keyFingerprint } from './seal.js';
@@ -8,8 +9,6 @@ import { keyFingerprint } from './seal.js';
 export type LiveKeys = { salt: string; keys: { name: string; fingerprint: string }[] };
 
 const listed = (keys: EnvKey[]) => keys.map((key) => `${key.name} ${mask(key.value)}`).join(', ');
-
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** First deploy: every key, minus any the person unticks with a TTY. Runs before any network call. */
 export async function chooseFirstKeys({

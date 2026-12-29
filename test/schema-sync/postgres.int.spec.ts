@@ -312,29 +312,6 @@ describe.skipIf(process.env.FROGBOT_DATABASE !== 'postgres')('syncSchema on Post
     expect(await count(sql, 'SELECT count(*) FROM deals')).toBe(10);
   });
 
-  it('adds a select option and makes it the default on a table with rows', async () => {
-    const stage = (defaultValue: string, ...options: string[]): Field => ({
-      name: 'stage',
-      type: 'select',
-      options,
-      defaultValue,
-    });
-
-    const { url, sql } = await seeded(stage('lead', 'lead', 'won'));
-    const result = await sync(url, [
-      deals(title, company, stage('lost', 'lead', 'won', 'lost')),
-      notes,
-    ]);
-
-    expect(result).toMatchObject({ ok: true });
-
-    await sql('INSERT INTO deals (title, updated_at, created_at) VALUES ($1, now(), now())', [
-      'New',
-    ]);
-
-    expect(await count(sql, `SELECT count(*) FROM deals WHERE stage = 'lost'`)).toBe(1);
-  });
-
   it('adds a select option and makes it the default of a new indexed column on a table with rows', async () => {
     const stage = (defaultValue: string, ...options: string[]): SelectField => ({
       name: 'stage',

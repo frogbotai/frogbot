@@ -1,6 +1,7 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 import type { FrogBotRequest } from 'frogbot';
+import { hmacMatches } from 'frogbot/pieces';
 
 const toleranceSeconds = 5 * 60;
 
@@ -36,16 +37,20 @@ export function validSignature({
   if (!id || !timestamp || !signature || !/^\d+$/.test(timestamp)) return false;
   if (Math.abs(now / 1000 - Number(timestamp)) > toleranceSeconds) return false;
 
-  const key = Buffer.from(signingToken.replace(/^whsec_/, ''), 'base64');
-  const expected = Buffer.from(
-    `v1,${createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest('base64')}`,
-  );
+  const secret = Buffer.from(signingToken.replace(/^whsec_/, ''), 'base64');
+  const signed = `${id}.${timestamp}.${body}`;
 
-  return signature.split(' ').some((candidate) => {
-    const supplied = Buffer.from(candidate);
-
-    return supplied.length === expected.length && timingSafeEqual(supplied, expected);
-  });
+  return signature
+    .split(' ')
+    .filter((candidate) => candidate.startsWith('v1,'))
+    .some((candidate) =>
+      hmacMatches({
+        secret,
+        body: signed,
+        signature: candidate.slice('v1,'.length),
+        encoding: 'base64',
+      }),
+    );
 }
 
 /** The delivery's ID for deduplication: `webhook-id`, then `Idempotency-Key`, then a body hash. */

@@ -13,7 +13,7 @@ const serverZone = () => null;
 
 /**
  * The browser's time zone, or `null` on the server and during hydration. It is read again whenever
- * the window gets focus, so a zone changed while away shows (118).
+ * the window gets focus, so a zone changed while away shows.
  */
 export function useBrowserTimeZone(): string | null {
   return useSyncExternalStore(subscribe, browserZone, serverZone);

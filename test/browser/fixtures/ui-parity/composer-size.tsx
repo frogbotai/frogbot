@@ -68,16 +68,12 @@ createRoot(document.getElementById('root')!).render(
       <Composer
         adapter={adapter}
         onSubmit={noop}
-        submitContent="Send"
-        stopContent="Stop"
         defaultValue="Hello"
         afterAddMenu={afterAddMenu}
       />
       <Composer
         adapter={adapter}
         onSubmit={noop}
-        submitContent="Send"
-        stopContent="Stop"
         pending
         onStop={noop}
         afterAddMenu={afterAddMenu}

@@ -1,0 +1,49 @@
+@layer frogbot {
+  .fb-inline-add__picker {
+    all: unset;
+    box-sizing: border-box;
+    flex: 0 1 auto;
+    max-width: 12rem;
+    min-height: var(--spacer-6);
+    padding-inline: var(--spacer-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    font-size: var(--text-body-small-font-size);
+    line-height: calc(var(--spacer-6) - 2px);
+    color: var(--color-text);
+  }
+
+  .fb-inline-add__picker--empty,
+  .fb-inline-add__picker--input::placeholder {
+    color: var(--color-text-secondary);
+  }
+
+  .fb-inline-add__picker--input {
+    cursor: text;
+  }
+
+  .fb-inline-add__picker:is([aria-invalid="true"], [data-invalid]) {
+    border-color: var(--color-border-danger-strong);
+  }
+
+  .fb-inline-add__picker:focus-visible {
+    outline: var(--accessibility-outline);
+  }
+
+  @media (pointer: fine) {
+    .frog-board__pickers .fb-inline-add__picker {
+      line-height: 26px;
+      min-height: 28px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .fb-inline-add__picker {
+      min-height: 44px;
+    }
+  }
+}

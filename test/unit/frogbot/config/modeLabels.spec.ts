@@ -2,7 +2,7 @@ import type * as PayloadModule from 'payload';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
-import { getModeLabels } from '../../../../packages/ui/src/admin/views/Calendar/data.js';
+import { getModeLabels } from '../../../../packages/ui/src/admin/views/viewModes.js';
 
 vi.mock('payload', async (importOriginal) => ({
   ...(await importOriginal<typeof PayloadModule>()),

@@ -10,8 +10,6 @@ import {
   useConfig,
   useLocale,
   useModal,
-  useRouteCache,
-  useRouter,
   useSearchParams,
   useSelection,
   useTranslation,
@@ -23,8 +21,8 @@ import * as qs from 'qs-esm';
 import { Fragment, useState } from 'react';
 
 import { readBulkResult } from './bulkResult.js';
-import { keepFailedSelected } from './keepFailedSelected.js';
 import { ListSelectionButton } from './ListSelectionBar.js';
+import { useAfterBulkAction } from './useAfterBulkAction.js';
 
 /** Payload's bulk restore from trash, counting only the records the server returns as restored. */
 export function RestoreMany({
@@ -47,9 +45,8 @@ export function RestoreMany({
   } = useConfig();
 
   const locale = useLocale()?.code;
-  const router = useRouter();
-  const { clearRouteCache } = useRouteCache();
   const searchParams = useSearchParams();
+  const afterBulkAction = useAfterBulkAction();
   const selection = useSelection();
   const { count, getSelectedIds } = selection;
   const selectAll: string = selection.selectAll;
@@ -132,20 +129,7 @@ export function RestoreMany({
       toast.error(t('error:unknown'));
     }
 
-    const settled = keepFailedSelected({ selection, changedIDs: changed, failed });
-
-    if (settled === 'unchanged') return;
-
-    const params = parseSearchParams(new URLSearchParams(window.location.search));
-
-    void router.replace(
-      qs.stringify(
-        settled === 'kept' ? params : { ...params, page: selectingAll ? '1' : undefined },
-        { addQueryPrefix: true },
-      ),
-    );
-
-    clearRouteCache();
+    afterBulkAction({ changedIDs: changed, failed });
   };
 
   const labelString = getTranslation(

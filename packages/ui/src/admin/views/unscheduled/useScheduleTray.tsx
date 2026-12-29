@@ -1,26 +1,18 @@
 'use client';
 
-import { useTranslation } from '@payloadcms/ui';
 import type { Column } from 'payload';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import { getPath, mergePaths, setPath } from '../cells.js';
-import { type Translate } from '../notify.js';
-import {
-  toggleRecord,
-  useRecordPanel,
-  useRecordPanelEvents,
-} from '../panel/RecordPanelProvider.client.js';
-import { useRecordLabels } from '../records/recordLabels.js';
-import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
+import { isEmptyValue } from '../../fields/kind.js';
+import { getPath, mergePaths, rangePatch } from '../cells.js';
+import { toggleRecord } from '../panel/panelNavigation.js';
+import { useRecordPanel, useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
+import type { SavedDoc } from '../records/saveRecord.js';
+import { useMoveRecord } from '../records/useMoveRecord.js';
 import { BarField } from '../Timeline/BarHoverCard.js';
-import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { TrayDragPill, UnscheduledButton, UnscheduledTray } from './UnscheduledTray.js';
 import { type TrayDrag, useTrayDrag } from './useTrayDrag.js';
 import { useUnscheduled } from './useUnscheduled.js';
-
-const isEmptyValue = (value: unknown) =>
-  value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
 
 /** Where a tray row dropped: the dates it gets, and any other fields the spot sets. */
 export type ScheduleTarget = {
@@ -32,7 +24,7 @@ export type ScheduleTarget = {
 export type ScheduleRow = { end?: string; id: string; start?: string };
 
 /**
- * The Unscheduled tray a calendar or timeline shares (116, 308): the header button, the tray
+ * The Unscheduled tray a calendar or timeline shares: the header button, the tray
  * beside the grid, the pill that follows a dragged row, and the save when it drops. `locate` turns
  * the pointer and the dragged record into a spot, or nothing off the grid. The drop shows at once, saves through the save
  * queue and offers Undo, which clears the dates (and whatever `also` set) so the record returns to
@@ -65,7 +57,7 @@ export function useScheduleTray<T extends ScheduleRow & Record<string, unknown>>
   canUpdate: boolean;
   collectionSlug: string;
   end?: string;
-  /** The first card field, drawn at the end of each row as a timeline bar draws it (116, 308). */
+  /** The first card field, drawn at the end of each row as a timeline bar draws it. */
   field?: Pick<Column, 'accessor' | 'field'>;
   filter?: Record<string, unknown>;
   formatDate: (value: string) => string;
@@ -89,12 +81,8 @@ export function useScheduleTray<T extends ScheduleRow & Record<string, unknown>>
   /** Reloads the count and rows, such as after a save elsewhere. */
   refresh: () => void;
 } {
-  const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
   const panel = useRecordPanel();
-  const saveRecord = useSaveRecord();
-  const labels = useRecordLabels();
-  const undo = useUndoableChange();
+  const move = useMoveRecord({ collectionSlug, view });
   const tray = useUnscheduled({
     collectionSlug,
     enabled: canUpdate,
@@ -140,15 +128,10 @@ export function useScheduleTray<T extends ScheduleRow & Record<string, unknown>>
   };
 
   const schedule = async (item: T, target: ScheduleTarget): Promise<void> => {
-    const patch = mergePaths(
-      setPath(start, target.range.start),
-      ...(end ? [setPath(end, target.range.end)] : []),
-      target.also?.after ?? {},
-    );
+    const patch = mergePaths(rangePatch({ end, start }, target.range), target.also?.after ?? {});
 
     const before = mergePaths(
-      setPath(start, null),
-      ...(end ? [setPath(end, null)] : []),
+      rangePatch({ end, start }, { end: null, start: null }),
       target.also?.before ?? {},
     );
 
@@ -159,39 +142,19 @@ export function useScheduleTray<T extends ScheduleRow & Record<string, unknown>>
       normalizeRow(mergePaths(item, patch)),
     ]);
 
-    const doc = await saveRecord({
-      collectionSlug,
-      depth: 1,
+    await move({
+      before,
       id: item.id,
+      kind: 'scheduled',
+      onReverted: unschedule,
+      onSaved: apply,
       patch,
       retry: () => void schedule(item, target).catch(() => undefined),
+      target: (doc) => describe(normalizeRow(doc)),
+      title: titleOf(item),
     }).catch((error: unknown) => {
       unschedule(item);
       throw error;
-    });
-
-    apply(doc);
-
-    undo.offer({
-      changes: [
-        undo.record({
-          before,
-          collectionSlug,
-          id: item.id,
-          onReverted: unschedule,
-          save: { depth: 1 },
-          since: typeof doc.updatedAt === 'string' ? doc.updatedAt : undefined,
-        }),
-      ],
-      kind: 'scheduled',
-      label: (count) =>
-        count > 1
-          ? t('frogbot:toastScheduledMany', { count, objects: labels(collectionSlug).plural })
-          : t('frogbot:toastScheduled', {
-              target: describe(normalizeRow(doc)),
-              title: titleOf(item),
-            }),
-      view,
     });
   };
 

@@ -43,7 +43,7 @@ import {
 } from 'payload/shared';
 
 import type { FieldAccess } from '../../collections/config/types.js';
-import type { FrogBotArgs, FrogBotRequest } from '../../types/request.js';
+import type { FrogBotArgs, FrogBotCallback, FrogBotRequest } from '../../types/request.js';
 
 export interface FieldHookArgs<
   TData extends TypeWithID = PayloadDocument,
@@ -107,16 +107,14 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 
 type RetypedKey = 'access' | 'defaultValue' | 'filterOptions' | 'hooks' | 'validate';
 
-type SwapReqArg<F> = F extends (args: infer A) => infer R ? (args: FrogBotArgs<A>) => R : F;
-
 type KeySlot<T, K extends PropertyKey, S> = K extends keyof T ? S : unknown;
 
 type RequestSlots<T> = KeySlot<
   T,
   'defaultValue',
-  { defaultValue?: SwapReqArg<T['defaultValue' & keyof T]> }
+  { defaultValue?: FrogBotCallback<T['defaultValue' & keyof T]> }
 > &
-  KeySlot<T, 'filterOptions', { filterOptions?: SwapReqArg<T['filterOptions' & keyof T]> }>;
+  KeySlot<T, 'filterOptions', { filterOptions?: FrogBotCallback<T['filterOptions' & keyof T]> }>;
 
 type ValidatorFieldConfig<T> = Omit<T, RetypedKey> & RequestSlots<T>;
 
@@ -451,3 +449,53 @@ export function optionIsValue(option: Option): option is string {
 export function valueIsValueWithRelation(value: unknown): value is ValueWithRelation {
   return payloadValueIsValueWithRelation(value);
 }
+
+/** A block as it is stored after sanitization: its fields, plus `flattenedFields`. */
+export type FlattenedBlock = Block & {
+  /** The block's data fields, with rows, collapsibles and unnamed tabs unwrapped. */
+  flattenedFields: FlattenedField[];
+};
+
+/** A blocks field in `flattenedFields`. A string entry is the slug of a block in `config.blocks`. */
+export type FlattenedBlocksField = Omit<BlocksField, 'blocks'> & {
+  blocks: (FlattenedBlock | string)[];
+};
+
+/** A named group in `flattenedFields`, with its own fields flattened. */
+export type FlattenedGroupField = NamedGroupField & { flattenedFields: FlattenedField[] };
+
+/** An array in `flattenedFields`, with its row's fields flattened. */
+export type FlattenedArrayField = ArrayField & { flattenedFields: FlattenedField[] };
+
+/** A named tab in `flattenedFields`, as a `tab` field with its fields flattened. */
+export type FlattenedTabAsField = NamedTab & { type: 'tab'; flattenedFields: FlattenedField[] };
+
+/** A join in `flattenedFields`, with the relationship or upload field it joins on. */
+export type FlattenedJoinField = JoinField & { targetField: RelationshipField | UploadField };
+
+/**
+ * A field as a collection stores it: `row`, `collapsible`, unnamed `group` and unnamed tab
+ * fields are unwrapped into their parent, `ui` fields are left out, and fields that hold other
+ * fields carry them, flattened the same way, in `flattenedFields`.
+ */
+export type FlattenedField =
+  | CheckboxField
+  | CodeField
+  | DateField
+  | EmailField
+  | FlattenedArrayField
+  | FlattenedBlocksField
+  | FlattenedGroupField
+  | FlattenedJoinField
+  | FlattenedTabAsField
+  | JSONField
+  | NumberField
+  | PointField
+  | RadioField
+  | RelationshipField
+  | RichTextField
+  | SelectField
+  | SlugField
+  | TextareaField
+  | TextField
+  | UploadField;

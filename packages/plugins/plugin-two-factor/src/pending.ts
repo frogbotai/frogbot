@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import type { FrogBotRequest } from 'frogbot';
-import { parseCookies } from 'payload/shared';
+import { parseCookies } from 'frogbot';
 
 import { routes, TEN_MINUTES } from './context.js';
 

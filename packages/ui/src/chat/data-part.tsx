@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 
+import { prettyJson } from '../lib/pretty-json.js';
 import { useChatProvider } from './provider.js';
 
 export interface DataPartValue {
@@ -14,16 +15,9 @@ export interface DataRenderer {
 }
 
 export function DataPartJson({ part }: { part: DataPartValue }) {
-  let content: string;
-  try {
-    content = JSON.stringify(part.data, null, 2);
-  } catch {
-    content = String(part.data);
-  }
-
   return (
     <pre data-part="data" data-data-type={part.type.slice(5)} className="fb-data-part">
-      {content}
+      {prettyJson(part.data)}
     </pre>
   );
 }

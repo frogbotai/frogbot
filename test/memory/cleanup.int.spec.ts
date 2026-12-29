@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { databaseMemory } from 'frogbot/memory';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -6,7 +6,7 @@ import { createMemoryHarness } from './runtime.js';
 
 describe('databaseMemory cleanup', () => {
   const harness = createMemoryHarness({ memory: () => databaseMemory({ maxPerScope: 3 }) });
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     frogbot = await harness.boot();

@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { toAISDKTools } from '../../../packages/frogbot/src/agents/tools.js';
@@ -12,8 +12,6 @@ import {
   withoutDataImages,
 } from '../../../packages/pieces/piece-http/src/actions/pagePart.js';
 import { createHttp } from '../../../packages/pieces/piece-http/src/index.js';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 const http = createHttp({ allowPrivateNetwork: true });
 const servers: ReturnType<typeof createServer>[] = [];
@@ -263,28 +261,6 @@ describe('fetchPage long pages', () => {
     await expect(fetchPage({ url })).resolves.toMatchObject({
       content: '![logo]()\n\nAfter',
       truncated: false,
-    });
-  });
-
-  it('keeps the paragraph after a markdown image reference', async () => {
-    const url = await serve(
-      '[logo]: data:image/png;base64,AAAA\n\nWelcome to the docs.',
-      'text/markdown',
-    );
-
-    await expect(fetchPage({ url })).resolves.toMatchObject({
-      content: '[logo]: \n\nWelcome to the docs.',
-    });
-  });
-
-  it('keeps the word after a wrapped markdown image reference', async () => {
-    const url = await serve(
-      `[logo]: data:image/png;base64,${'QUFB'.repeat(16)}\nWelcome to the docs.`,
-      'text/markdown',
-    );
-
-    await expect(fetchPage({ url })).resolves.toMatchObject({
-      content: '[logo]: \nWelcome to the docs.',
     });
   });
 

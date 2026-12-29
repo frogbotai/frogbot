@@ -37,6 +37,8 @@ export interface HookUsage {
   cacheWriteTokens?: number;
   /** Portion of outputTokens spent on reasoning (if reported). */
   reasoningTokens?: number;
+  /** Seconds of audio sent, for a streamed transcription. */
+  audioSeconds?: number;
 }
 
 /** Cross-provider language call params (pre-translation). */

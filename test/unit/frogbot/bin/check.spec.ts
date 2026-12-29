@@ -315,17 +315,6 @@ describe('frogbot check', () => {
     });
   });
 
-  it('writes one JSON object to stdout for a clean config', async () => {
-    const fixture = await makeFixture(USERS);
-    await writeTypes(fixture);
-
-    const result = await runCheck(['--json']);
-
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toHaveLength(1);
-    expect(JSON.parse(result.stdout[0])).toEqual({ command: 'check', success: true });
-  });
-
   describe('MISSING_ICON', () => {
     const ICON_DOCS =
       'https://docs.frogbot.ai/admin/admin-navigation#collection-icons-and-placement';

@@ -4,6 +4,7 @@ import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical
 import type { Field, FieldHookArgs } from 'frogbot';
 
 import { resolveConfig } from '../../../../../utilities/resolveConfig.js';
+import { labelsSettled } from '../../../../mention/server/lookup.js';
 import { getFrogBotPopulateFn } from '../../../utilities/frogbotPopulateFn.js';
 
 type Args = Parameters<typeof upstreamLexicalHTMLField>[0];
@@ -32,6 +33,8 @@ export function lexicalHTMLField(args: Args): Field {
       req,
       showHiddenFields: showHiddenFields ?? false,
     });
+
+    await labelsSettled(data);
 
     return convertLexicalToHTMLAsync({
       className: 'frogbot-richtext',

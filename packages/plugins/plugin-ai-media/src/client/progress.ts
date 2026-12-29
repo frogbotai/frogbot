@@ -36,12 +36,10 @@ export function progressAt(elapsedMs: number, expectedMs = EXPECTED_MS): number 
 }
 
 /** The progress of a generation started at `startedAt`, ticking every 500 ms while the tab shows. */
-export function useProgress(startedAt: number, running: boolean, expectedMs?: number): number {
+export function useProgress(startedAt: number, expectedMs?: number): number {
   const [now, setNow] = useState(startedAt);
 
   useEffect(() => {
-    if (!running) return;
-
     let timer: ReturnType<typeof setInterval> | undefined;
 
     const stop = () => {
@@ -63,7 +61,7 @@ export function useProgress(startedAt: number, running: boolean, expectedMs?: nu
       stop();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [running]);
+  }, []);
 
   return progressAt(now - startedAt, expectedMs);
 }

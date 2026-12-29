@@ -69,8 +69,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/states/useViewStates.js', ()
   useViewStates: () => ({ loading: false, refreshing: false }),
 }));
 
-vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
-  toggleRecord: vi.fn(),
+vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({
     close: mocks.close,
     create: mocks.create,

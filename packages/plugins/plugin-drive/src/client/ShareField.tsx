@@ -5,29 +5,16 @@ import './styles.css';
 import { useAuth, useConfig, useDocumentInfo } from '@frogbotai/ui/admin';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { DriveItemKind } from '../types.js';
+import type { DriveItem, DriveItemKind } from '../types.js';
 import { createRestDriveAdapter, type DriveDetails } from './adapter.js';
 import { DriveLoading } from './DriveLoading.js';
+import { itemKey } from './format.js';
 import { SharingEditor } from './SharingEditor.js';
 
 export type ShareFieldProps = {
   /** Whether the edit view shows a file or a folder. */
   kind: DriveItemKind;
 };
-
-type Permissions = ReturnType<typeof useDocumentInfo>['docPermissions'];
-
-function maySave(permissions: Permissions): boolean {
-  if (!permissions?.update) return false;
-
-  const fields = permissions.fields;
-
-  if (fields === true) return true;
-
-  const viewers = fields?.viewers;
-
-  return viewers === true || viewers?.update === true;
-}
 
 /**
  * The Share box in a Drive file's or folder's edit view: the owner, the people it's shared with as
@@ -36,31 +23,32 @@ function maySave(permissions: Permissions): boolean {
  * Renders nothing until the item exists.
  */
 export function ShareField({ kind }: ShareFieldProps) {
-  const { docPermissions, id } = useDocumentInfo();
+  const { id } = useDocumentInfo();
+
+  if (id === undefined || id === null || id === '') return null;
+
+  const item: DriveItem = { kind, id };
+
+  return <ShareFieldInner item={item} key={itemKey(item)} />;
+}
+
+function ShareFieldInner({ item: { id, kind } }: { item: DriveItem }) {
   const { config } = useConfig();
   const { user } = useAuth();
   const apiRoute = config.routes.api;
   const adapter = useMemo(() => createRestDriveAdapter({ apiRoute }), [apiRoute]);
-  const key = id === undefined || id === null || id === '' ? undefined : `${kind}:${id}`;
-  const item = useMemo(
-    () => (key && id !== undefined && id !== null ? { kind, id } : undefined),
-    [id, key, kind],
-  );
-
-  const [details, setDetails] = useState<{ key: string; value?: DriveDetails; failed?: string }>();
-  const loaded = details?.key === key ? details : undefined;
+  const [loaded, setLoaded] = useState<{ value?: DriveDetails; failed?: string }>();
 
   useEffect(() => {
-    if (!item || !key) return;
-
     const controller = new AbortController();
 
-    adapter.details(item, controller.signal).then(
-      (value) => setDetails({ key, value }),
+    adapter.details({ kind, id }, controller.signal).then(
+      (value) => {
+        if (!controller.signal.aborted) setLoaded({ value });
+      },
       (failed: unknown) => {
         if (!controller.signal.aborted) {
-          setDetails({
-            key,
+          setLoaded({
             failed: failed instanceof Error ? failed.message : 'Sharing could not be loaded.',
           });
         }
@@ -68,12 +56,9 @@ export function ShareField({ kind }: ShareFieldProps) {
     );
 
     return () => controller.abort();
-  }, [adapter, item, key]);
-
-  if (!item || !key) return null;
+  }, [adapter, id, kind]);
 
   const value = loaded?.value;
-  const owned = value?.owner != null && user?.id != null && String(value.owner) === String(user.id);
 
   return (
     <section aria-label="Share" className="field-type fb-drive-share-field">
@@ -85,12 +70,9 @@ export function ShareField({ kind }: ShareFieldProps) {
       ) : value ? (
         <SharingEditor
           adapter={adapter}
-          editable={!value.deletedAt && maySave(docPermissions)}
-          inherited={value.inherited}
-          item={item}
-          onSaved={(sharing) => setDetails({ key, value: { ...value, sharing } })}
-          owner={owned ? 'You' : value.ownerLabel}
-          sharing={value.sharing}
+          details={value}
+          onSaved={(sharing) => setLoaded({ value: { ...value, sharing } })}
+          user={user?.id}
         />
       ) : (
         <DriveLoading className="fb-drive-share__note" />

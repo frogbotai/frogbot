@@ -1,7 +1,7 @@
-import type { FrogBotInstance, TranscribeAudio } from 'frogbot';
+import type { FrogBot, TranscribeAudio } from 'frogbot';
 import { expectTypeOf } from 'vitest';
 
-declare const frogbot: FrogBotInstance;
+declare const frogbot: FrogBot;
 declare const stream: ReadableStream<Uint8Array>;
 
 expectTypeOf(Buffer.from('audio')).toExtend<TranscribeAudio>();

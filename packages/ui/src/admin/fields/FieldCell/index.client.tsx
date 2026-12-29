@@ -6,7 +6,7 @@ import { Fragment } from 'react';
 
 import { toCellData } from '../../views/cells.js';
 import { CheckboxCell } from '../CheckboxCell/index.client.js';
-import { getFieldKind, isEmptyKindValue } from '../kind.js';
+import { getFieldKind, isEmptyValue } from '../kind.js';
 import { hasOptionColors } from '../optionColor.js';
 import { OptionPills } from '../OptionPills/index.client.js';
 import { RecordDateCell } from '../RecordDate/index.client.js';
@@ -14,15 +14,6 @@ import { RelationshipCell } from '../RelationshipCell/index.client.js';
 import { StatusCell } from '../StatusCell/index.client.js';
 import { kindCells } from './kindCells.js';
 import { resolveVirtualSource } from './resolveVirtualSource.js';
-
-function isEmptyValue(value: unknown): boolean {
-  return (
-    value === null ||
-    value === undefined ||
-    value === '' ||
-    (Array.isArray(value) && value.length === 0)
-  );
-}
 
 function isRelationshipCell({
   field,
@@ -50,7 +41,7 @@ function renderFromSource({
 
   if (!Array.isArray(props.cellData)) return <FieldCell {...props} field={item} />;
 
-  const values = props.cellData.filter((value) => !isEmptyKindValue(value));
+  const values = props.cellData.filter((value) => !isEmptyValue(value));
 
   if (values.length === 0) return <FieldCell {...props} cellData={null} field={item} />;
 

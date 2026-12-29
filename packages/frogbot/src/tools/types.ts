@@ -37,6 +37,13 @@ export type BaseTool<TSchema extends z.ZodType> = {
    * `'auto'` also opens the panel when a call starts, if the panel is closed.
    */
   panel?: true | 'auto';
+  /**
+   * Where a call's card shows while it waits for a person: leave it out to keep the card in the
+   * thread with the composer still usable, or `'composer'` to show the card in the composer's
+   * place until it's answered. Once answered, the card is back in the thread. It applies to a
+   * client tool's question and to a server tool's `approval`.
+   */
+  position?: 'composer';
   slug: string;
   description: string;
   inputSchema: TSchema;
@@ -120,7 +127,8 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
    * and the saved files in `files`, which the model gets as images or documents. The chat keeps
    * the full result and never the files' bytes: core reads each file again, with the run's access,
    * whenever the call is sent to a model. A file that no longer loads becomes a line naming it.
-   * Keep it pure: it runs on every replay of the chat.
+   * Keep it pure: it runs on every replay of the chat. It receives the result with object keys in
+   * a fixed order.
    */
   modelOutput?: ToolModelOutputOf<Awaited<TResult>>;
   /**
@@ -169,12 +177,6 @@ export type ToolSource = {
   collection: CollectionSlug;
   id: number | string;
   title?: string;
-  /**
-   * Show this record to the person: a chat with a record panel opens it beside the answer while
-   * the reply streams, in Live Preview where its collection has it. Set by `open_record`; saving a
-   * record never opens it.
-   */
-  open?: boolean;
 };
 
 /** Decides whether a run is offered a server tool. */
@@ -189,7 +191,16 @@ export type ClientToolAccess = (args: {
   call: PendingCall;
 }) => boolean | Promise<boolean>;
 
-export type ClientToolValidate = (args: { input: unknown; output: unknown }) => true | string;
+/**
+ * Checks a parsed answer against the stored call, with the answering person's `req` for what only
+ * the server knows, such as whether they may read the record the answer names. Returns `true` to
+ * accept or a message to refuse it with.
+ */
+export type ClientToolValidate = (args: {
+  req: FrogBotRequest;
+  input: unknown;
+  output: unknown;
+}) => true | string | Promise<true | string>;
 
 export type ClientToolConfig = {
   kind: string;
@@ -215,6 +226,16 @@ export type ClientTool<
 
   outputSchema: TOutputSchema;
   client: ClientToolConfig;
+  /**
+   * The records an answered call drew on, read from the answer once the turn goes on. Each shows
+   * as a source under the answer, as a server tool's do. Runs with the turn's `ctx`; the model never
+   * sees what it returns. When it throws, the error is logged and the call adds no sources.
+   */
+  sources?: (
+    output: z.infer<TOutputSchema>,
+    ctx: ToolCtx,
+    input: z.infer<TSchema>,
+  ) => ToolSource[] | Promise<ToolSource[]>;
   execute?: never;
   approval?: never;
   access?: never;

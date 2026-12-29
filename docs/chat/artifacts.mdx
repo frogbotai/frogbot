@@ -81,14 +81,16 @@ Artifacts live in a hidden collection beside chats and messages, `frogbot-chat-a
 - Restoring an older version saves it as a new revision. A restore that races another save is refused with the same conflict.
 - Branching a chat copies its artifacts into the branch at their latest content and revision, not their content at the branch point. The branch's tool calls, and the panel context its messages carried, name the copies. Edits in either chat leave the other alone.
 
-Reading an artifact follows its chat: whoever can read the chat can read its artifacts. Creating, updating and deleting need a chat the caller may write to, one artifact at a time: bulk updates and deletes by `where` are refused. A caller who isn't signed in may write to no chat's artifacts, except the agent's own tools in the chat they run in. Deleting a chat deletes its artifacts.
+By default, anyone who can read a chat can read its artifacts. Creating, updating and deleting require permission to write to the chat. Callers change one artifact at a time. Bulk updates and deletes by `where` are refused. A caller who isn't signed in may write to no chat's artifacts, except the agent's own tools in the chat they run in. Deleting a chat deletes its artifacts.
+
+The optional [Drive plugin](/plugins/drive#artifacts-in-drive) also lets people create, file and share artifacts independently of chat. Chat access applies only while the artifact is linked to the chat. After detachment, Drive ownership and sharing determine who can open it.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `string` | The kind's `slug`. Fixed after create. |
 | `title` | `string` | A short title. |
 | `content` | `json` | The kind's content. |
-| `chat` | relationship | The chat it belongs to. Fixed after create. |
+| `chat` | relationship | The chat it belongs to. Standalone and detached Drive artifacts have no chat. |
 | `revision` | `number` | Raised by one on each save. |
 | `updatedBy` | `'agent' \| 'person'` | Who saved last. |
 | `assets` | relationship, many | [Chat assets](/chat/overview#chat-assets) it uses, such as images and fonts. |
@@ -107,6 +109,7 @@ export const chartArtifact: ArtifactKind = {
   icon: 'chart-bar',
   component: './components/ChartArtifact#ChartArtifact',
   content: z.object({ title: z.string(), points: z.array(z.number()) }),
+  defaultContent: () => ({ title: 'Untitled chart', points: [] }),
   instructions: 'A line chart. Use it when the user asks to plot numbers.',
 }
 ```
@@ -120,6 +123,7 @@ export const chartArtifact: ArtifactKind = {
 | `icon` | `string` | — | An icon name from `@frogbotai/ui`. |
 | `component` | `FrogBotComponent` | Required | The client component that shows and edits the content. It gets [view props](#view-props). |
 | `content` | `z.ZodType` | Required | The content's shape. A `z.string()` kind also gets `artifact_edit`. |
+| `defaultContent` | `() => unknown` | — | Returns fresh input for `content` when a person creates an artifact in Drive. Without it, Drive offers the kind under **New** only if its schema accepts an empty string. |
 | `instructions` | `string \| ({ req }) => string \| Promise<string>` | Required | When and how the agent uses the kind, added to its instructions. |
 | `toModel` | `(content) => string` | — | What `artifact_read` and a conflict return to the model, when the stored content isn't the best text for it. |
 | `tools` | `Tool[]` | — | More tools the agent gets while it has the kind. Mark a tool that changes an artifact with [`artifact: true`](#kind-tools). |
@@ -153,6 +157,7 @@ export function ChartArtifact(props: ArtifactViewProps<Chart>) {
 | `artifact` | `{ id, kind, title, revision, updatedBy }` | The artifact as last saved. |
 | `streaming` | `boolean` | The agent is writing; keep the view read-only. |
 | `content` | `TContent`, or `ArtifactPartial<TContent> \| undefined` while `streaming` | The latest content. While streaming it is the agent's partial input, so any field may be missing; check `streaming` first and TypeScript narrows it. |
+| `readOnly` | `boolean \| undefined` | The person may view the content but not change it, such as an artifact shared view-only in Drive. Offer no edits. |
 | `setContent` | `(content: TContent) => void` | Shows the person's change and saves it after a pause. Ignored while streaming. |
 | `status` | `'idle' \| 'unsaved' \| 'saving' \| 'saved' \| 'error'` | Where the person's edits stand. `error` means the last save failed and is being retried. The panel bar already shows it. |
 | `setPanelContext` | `(context?: { label?, selection? }) => void` | Sets what the panel sends with the next message, such as the text the person selected. `Chat` sends it in any `ChatShell`, not only the admin's. It goes with every message while the panel is open, with no chip in the composer. |
@@ -162,22 +167,35 @@ export function ChartArtifact(props: ArtifactViewProps<Chart>) {
 
 An `ArtifactAction` is `{ label, onSelect, icon?, primary?, disabled? }`. A `primary` action is a button in the bar, showing its `icon` when it has one; the others go in the ••• menu. A kind with no primary action gets a **Copy** button that copies its content, as text for a string and as JSON otherwise.
 
+A kind that saves a file calls `useSaveFile()` from `@frogbotai/ui/chat`. It returns the action's `label`, a `save(file)` that is `undefined` when the app keeps no files, and a `notice` to show, such as `Saved plan.md.`
+
 ### Kind tools
 
-A kind's own tool that saves an artifact sets `artifact: true`. Its input names the artifact as `id`, and its result returns `{ id, revision }`:
+A kind's own tool that saves an artifact sets `artifact: true`. Its input names the artifact as `id`, and its result returns `{ id, revision }`. `updateChatArtifact` reads the artifact, passes its content to `update`, and checks and saves what `update` returns:
 
 ```ts
-const addSlide: Tool = {
-  slug: 'slides_add_slide',
+import { type Tool, updateChatArtifact } from 'frogbot'
+import { z } from 'zod'
+
+const addSlideInput = z.object({ id: z.string(), baseRevision: z.number(), title: z.string() })
+
+const addSlide: Tool<typeof addSlideInput> = {
+  slug: 'deck_add_slide',
   artifact: true,
   description: 'Add a slide to a deck.',
-  inputSchema: z.object({ id: z.string(), title: z.string() }),
-  execute: async ({ id, title }, ctx) => {
-    // save the deck with its next revision
-    return { id, revision }
-  },
+  inputSchema: addSlideInput,
+  execute: ({ id, baseRevision, title }, ctx) =>
+    updateChatArtifact(ctx, deckArtifact, {
+      id,
+      baseRevision,
+      update: ({ slides }) => ({ slides: [...slides, { title, body: '' }] }),
+    }),
 }
 ```
+
+When someone saved since `baseRevision`, `update` isn't called, and the tool returns the same [conflict](#revisions) as `artifact_write`. An `id` of another chat or another kind is refused.
+
+A tool that edits text inside the content, such as one slide, can use `replaceText(text, { find, replace, all })`. It follows the same rules as `artifact_edit`: `find` must match exactly once unless `all` is `true`.
 
 The chat draws its calls with the artifact card: the open artifact shows **Agent editing…** while the call runs, and then loads the revision it saved, so the person's next edit builds on it.
 

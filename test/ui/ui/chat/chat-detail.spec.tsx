@@ -60,7 +60,7 @@ vi.mock('../../../../packages/ui/src/chat/provider', () => ({
   }),
 }));
 
-vi.mock('../../../../packages/ui/src/chat/use-chat', () => ({
+vi.mock('../../../../packages/ui/src/chat/use-chat-messages', () => ({
   useChatMessages: () => ({ ...state.history, loadedChatId: undefined, loading: false }),
 }));
 
@@ -113,15 +113,6 @@ describe('Chat detail level', () => {
 
     expect(screen.getByRole('button', { name: 'Used read page ×2' })).toBeTruthy();
     expect(tools()).toHaveLength(0);
-  });
-
-  it('puts no detail control in the composer', () => {
-    render(<Chat agent="support" />);
-
-    expect(screen.queryByRole('button', { name: /detail/i })).toBeNull();
-    expect(
-      document.querySelector('.fb-composer .fb-composer-select[aria-label^="Detail"]'),
-    ).toBeNull();
   });
 
   it('takes the Chat prop over the provider prop, and the provider prop over the agent’s default', () => {

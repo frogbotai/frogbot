@@ -1,9 +1,7 @@
-import { quoted } from 'frogbot/pieces';
+import { pieceFileInput, quoted, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { defineAction } from '../define.js';
-import { fileInput, loadFile } from '../files.js';
 import { folderOptions } from './options.js';
 
 const uploaded = z.object({
@@ -27,37 +25,37 @@ export const uploadFile = defineAction({
   summary: ({ calls }) =>
     calls.length === 1
       ? quoted(
-          calls[0].input.fileName,
-          (fileName) => `uploaded ${fileName} to HubSpot`,
+          calls[0].input.file.name,
+          (name) => `uploaded ${name} to HubSpot`,
           'uploaded a file to HubSpot',
         )
       : `uploaded ${calls.length} files to HubSpot`,
   description: "Upload a FrogBot file to a folder in HubSpot's file manager.",
   input: z.object({
     folderId: z.string().regex(/^\d+$/).meta({ label: 'Folder' }),
-    fileName: z.string().min(1).meta({ label: 'File name' }),
     accessLevel: z
       .enum(['PUBLIC_INDEXABLE', 'PUBLIC_NOT_INDEXABLE', 'PRIVATE'])
       .meta({ label: 'Access level' }),
-    file: fileInput,
+    file: pieceFileInput,
   }),
   output: uploaded,
   idempotent: false,
   options: { folderId: folderOptions },
-  async run({ client, input, req, overrideAccess }) {
-    const file = await loadFile(req, input.file, overrideAccess);
+  async run({ client, input, req, signal, overrideAccess }) {
+    const file = await readPieceFile(req, 'HubSpot', { id: input.file.fileId, overrideAccess });
+    const name = input.file.name || file.filename;
     const form = new FormData();
 
-    form.append('file', new Blob([file.data], { type: file.mimeType }), input.fileName);
+    form.append('file', new Blob([new Uint8Array(file.data)], { type: file.mimeType }), name);
     form.append('folderId', input.folderId);
-    form.append('fileName', input.fileName);
+    form.append('fileName', name);
     form.append('options', JSON.stringify({ access: input.accessLevel }));
 
     return client.request(uploaded, {
       method: 'POST',
       path: '/files/v3/files',
       body: form,
-      signal: signal(req),
+      signal,
     });
   },
 });

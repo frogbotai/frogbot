@@ -15,23 +15,10 @@ import { createTrelloClient } from './client.js';
 import { trelloAuth } from './config.js';
 import { cardCreated, cardDeadline, cardMovedToList } from './triggers.js';
 
-export const trelloActions = [
-  'createCard',
-  'getCard',
-  'updateCard',
-  'deleteCard',
-  'listCardAttachments',
-  'addCardAttachment',
-  'getCardAttachment',
-  'deleteCardAttachment',
-  'customApiCall',
-] as const;
-export const trelloTriggers = ['cardCreated', 'cardMovedToList', 'cardDeadline'] as const;
-export const trelloScopes = [] as const;
-
 export const createTrello = definePiece({
   slug: 'trello',
   label: 'Trello',
+  icon: 'brand-trello',
   admin: {
     description: 'Manage Trello cards, attachments, and card events',
     group: 'Productivity',

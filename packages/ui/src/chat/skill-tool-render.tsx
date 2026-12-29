@@ -1,8 +1,8 @@
 'use client';
 
 import { getToolName } from 'ai';
-import { useLayoutEffect, useRef, useState } from 'react';
 
+import { ReadMore } from '../components/read-more.js';
 import { Markdown } from './markdown.js';
 import { useToolActions } from './tool-actions.js';
 import { ToolCard, type ToolCardStatus, toolCardStatus } from './tool-card.js';
@@ -53,51 +53,6 @@ function errorMessage(errorText: string) {
   return coded?.[1] ?? errorText;
 }
 
-function Preview({ children }: { children: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [cut, setCut] = useState(false);
-
-  useLayoutEffect(() => {
-    const element = ref.current;
-
-    if (!element || open) return;
-
-    const measure = () => setCut(element.scrollHeight > element.clientHeight + 1);
-
-    measure();
-
-    if (typeof ResizeObserver === 'undefined') return;
-
-    const observer = new ResizeObserver(measure);
-
-    observer.observe(element);
-
-    return () => observer.disconnect();
-  }, [children, open]);
-
-  return (
-    <div className="fb-skill-tool__preview">
-      <div
-        className={`fb-skill-tool__text${open ? '' : ' fb-skill-tool__text--collapsed'}${cut && !open ? ' fb-skill-tool__text--cut' : ''}`}
-        ref={ref}
-      >
-        <Markdown>{children}</Markdown>
-      </div>
-      {(cut || open) && (
-        <button
-          aria-expanded={open}
-          className="fb-skill-tool__toggle fb-slide-right-1"
-          onClick={() => setOpen(!open)}
-          type="button"
-        >
-          {open ? 'Show less' : 'Show more'}
-        </button>
-      )}
-    </div>
-  );
-}
-
 /** The card for the built-in `load_skill` and `load_skill_resource` tools. */
 export function SkillToolRender({ part }: ToolRendererProps) {
   const status = toolCardStatus(part, useToolActions()?.aborted);
@@ -120,7 +75,9 @@ export function SkillToolRender({ part }: ToolRendererProps) {
       ) : reason ? (
         <p className="fb-skill-tool__note">{reason}</p>
       ) : output ? (
-        <Preview>{output}</Preview>
+        <ReadMore className="fb-skill-tool__preview">
+          <Markdown>{output}</Markdown>
+        </ReadMore>
       ) : null}
     </ToolCard>
   );

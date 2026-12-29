@@ -1,20 +1,7 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 
-import { setAdminTheme } from './__helpers/adminTheme';
 import { pressPayloadHotkey } from './__helpers/hotkey';
-import { themes } from './__helpers/viewShots';
 import { la, timezoneId } from './fixtures/crm/shared';
-
-const shots = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  'test-results',
-  'read-only-fields',
-);
-
-const widths = [1280, 375] as const;
 
 type Doc = { id: number };
 
@@ -159,32 +146,11 @@ test('a record the person may only view shows every field as dim text, not a gre
   expect(colors.value).toBe(colors.expected);
   expect(colors.border).toBe('0px');
 
-  for (const theme of themes) {
-    await setAdminTheme(member, theme);
-    await member.emulateMedia({ colorScheme: theme });
+  await member.goto(`/collections/deals?record=${deal.id}`);
 
-    for (const width of widths) {
-      await member.setViewportSize({ width, height: 1000 });
-      await member.goto(`/collections/deals/${deal.id}`);
-      await expect(field(member, 'Owner').locator('a.fb-read-only__link')).toBeVisible();
-
-      await member.screenshot({
-        animations: 'disabled',
-        path: path.join(shots, `edit-${theme}-${width}.png`),
-      });
-
-      await member.goto(`/collections/deals?record=${deal.id}`);
-
-      await expect(
-        member.locator('.fb-record-panel-properties a.fb-read-only__link').first(),
-      ).toBeVisible();
-
-      await member.screenshot({
-        animations: 'disabled',
-        path: path.join(shots, `panel-${theme}-${width}.png`),
-      });
-    }
-  }
+  await expect(
+    member.locator('.fb-record-panel-properties a.fb-read-only__link').first(),
+  ).toBeVisible();
 
   expect(errors).toEqual([]);
 });

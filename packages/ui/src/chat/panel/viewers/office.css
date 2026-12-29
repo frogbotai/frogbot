@@ -268,18 +268,13 @@
     height: 100%;
   }
 
-  .fb-file-view__sheet table {
+  .fb-file-view--sheet table {
     font-variant-numeric: tabular-nums;
   }
 
-  .fb-file-view__sheet thead th {
+  .fb-file-view--sheet thead th {
     font-weight: 500;
     text-align: center;
-  }
-
-  .fb-file-view__sheet tbody .fb-file-view__row-number {
-    font-weight: 400;
-    top: auto;
   }
 
   .fb-file-view__status-hint {
@@ -287,17 +282,17 @@
     white-space: nowrap;
   }
 
-  .fb-file-view__sheet td[data-kind="n"],
-  .fb-file-view__sheet td[data-kind="d"] {
+  .fb-file-view--sheet td[data-kind="n"],
+  .fb-file-view--sheet td[data-kind="d"] {
     text-align: right;
   }
 
-  .fb-file-view__sheet td[data-kind="b"] {
+  .fb-file-view--sheet td[data-kind="b"] {
     text-align: center;
   }
 
-  .fb-file-view__sheet td + td,
-  .fb-file-view__sheet th + th {
+  .fb-file-view--sheet td + td,
+  .fb-file-view--sheet th + th {
     border-left: 1px solid var(--color-border);
   }
 

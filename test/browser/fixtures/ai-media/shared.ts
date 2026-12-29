@@ -5,6 +5,7 @@ export const chatsSlug = 'chats';
 export const messagesSlug = 'messages';
 export const assetsSlug = 'frogbot-chat-assets';
 export const agentSlug = 'designer';
+export const notesSlug = 'notes';
 /** The chat model's stub. */
 export const modelPort = offset + 3159;
 /** The image model's stub. */

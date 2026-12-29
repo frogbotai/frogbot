@@ -8,7 +8,7 @@ import {
   MockTranscriptionModelV4,
   MockVideoModelV4,
 } from 'ai/test';
-import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createGateway } from '../../../packages/gateway/src/gateway.js';
 
@@ -117,21 +117,5 @@ describe('createGateway', () => {
 
     expect(beforeUpstream).toHaveBeenCalledOnce();
     expect(afterUpstream).toHaveBeenCalledOnce();
-  });
-
-  it('handler is assignable to runtime fetch callbacks (G-handler-overload)', () => {
-    const gw = createGateway({ providers: { openai: { apiKey: 'test-key' } } });
-
-    expectTypeOf(gw.handler).toExtend<(request: Request) => Response | Promise<Response>>();
-    expectTypeOf(gw.handler).toExtend<
-      (
-        request: Request,
-        env: { incoming: unknown; outgoing: unknown },
-      ) => Response | Promise<Response>
-    >();
-    expectTypeOf(gw.handler).toExtend<
-      (request: Request, env: unknown, ctx: unknown) => Response | Promise<Response>
-    >();
-    expectTypeOf(gw.handler).toBeCallableWith(new Request('http://x'), { context: { user: 'u1' } });
   });
 });

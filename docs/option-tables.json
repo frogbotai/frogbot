@@ -206,6 +206,11 @@
   },
   {
     "page": "ai/overview",
+    "heading": "Live dictation",
+    "type": "Omit<import('frogbot').StreamTranscribeOpts, keyof import('frogbot').BaseAIOpts>"
+  },
+  {
+    "page": "ai/overview",
     "heading": "Video options",
     "type": "Omit<import('frogbot').GenerateVideoOpts, keyof import('frogbot').BaseAIOpts>"
   },
@@ -1270,6 +1275,11 @@
     "type": "import('frogbot/tools').MCPServerToolOptions"
   },
   {
+    "page": "pieces/channel-questions",
+    "heading": "Answer with a comment",
+    "type": "import('frogbot/pieces').CommentHost"
+  },
+  {
     "page": "pieces/discord",
     "heading": "Connect an agent",
     "type": "Parameters<typeof import('@frogbotai/piece-discord').createDiscord>[0]"
@@ -1278,6 +1288,11 @@
     "page": "pieces/github",
     "heading": "Connect an agent",
     "type": "Parameters<typeof import('@frogbotai/piece-github').createGithub>[0]"
+  },
+  {
+    "page": "pieces/figma",
+    "heading": "Connect Figma",
+    "type": "Parameters<typeof import('@frogbotai/piece-figma').createFigma>[0]"
   },
   {
     "page": "pieces/gitlab",
@@ -1400,6 +1415,11 @@
     "type": "import('@frogbotai/plugin-audit-log').AuditLogPluginOptions"
   },
   {
+    "page": "plugins/slides",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-slides').SlidesPluginOptions"
+  },
+  {
     "page": "plugins/ai-media",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-ai-media').ImageToolsOptions"
@@ -1413,6 +1433,11 @@
     "page": "plugins/notifications",
     "heading": "Options",
     "type": "import('@frogbotai/plugin-notifications').NotificationsPluginOptions"
+  },
+  {
+    "page": "plugins/mentions",
+    "heading": "Options",
+    "type": "import('@frogbotai/plugin-mentions').MentionsPluginOptions"
   },
   {
     "page": "plugins/comments",
@@ -1845,6 +1870,11 @@
     "type": "NonNullable<import('frogbot').FrogBotConfig['typescript']>"
   },
   {
+    "page": "typescript/server-utilities",
+    "heading": "Reading stored files",
+    "type": "import('frogbot').ReadStoredBytesProps"
+  },
+  {
     "page": "upload/overview",
     "heading": "Collection Upload Options",
     "type": "Omit<Extract<NonNullable<import('frogbot').CollectionConfig['upload']>, object>, 'fileOperations' | 'hasImageAdjustments' | 'uploadInstructions'>"
@@ -1943,6 +1973,21 @@
     "page": "admin/record-panel",
     "heading": "Components",
     "type": "import('frogbot').RecordPanelComponents"
+  },
+  {
+    "page": "admin/record-panel",
+    "heading": "Records in a custom view",
+    "type": "import('@frogbotai/ui/admin').MoveRecordProps"
+  },
+  {
+    "page": "admin/record-panel",
+    "heading": "Save any other change",
+    "type": "import('@frogbotai/ui/admin').SaveRecordProps"
+  },
+  {
+    "page": "admin/record-panel",
+    "heading": "Offer Undo",
+    "type": "import('@frogbotai/ui/admin').UndoOffer"
   },
   {
     "page": "chat/side-panel",

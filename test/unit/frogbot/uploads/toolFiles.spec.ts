@@ -5,7 +5,7 @@ import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/requ
 
 const readRunFile = vi.hoisted(() => vi.fn());
 
-vi.mock('../../../../packages/frogbot/src/uploads/runFile.js', () => ({ readRunFile }));
+vi.mock('../../../../packages/frogbot/src/uploads/readPointer.js', () => ({ readRunFile }));
 
 const { loadToolFiles, toolFilePart, toolFilesToUser } =
   await import('../../../../packages/frogbot/src/uploads/toolFiles.js');

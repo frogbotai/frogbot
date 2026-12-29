@@ -1,4 +1,4 @@
-import { assertToolApproval } from '../tools/approval.js';
+import { assertToolApproval, assertToolPosition } from '../tools/approval.js';
 import { isRecord } from '../utilities/isRecord.js';
 import type { MCPServer, MCPServerOptions } from './types.js';
 
@@ -89,11 +89,22 @@ export function sanitizeMCPServers(tools: readonly unknown[], contextLabel: stri
       }
 
       for (const [tool, options] of Object.entries(server.tools)) {
-        if (!isRecord(options) || Object.keys(options).some((key) => key !== 'approval')) {
-          throw new Error(`[frogbot] ${label} \`tools['${tool}']\` takes only approval.`);
+        if (
+          !isRecord(options) ||
+          Object.keys(options).some((key) => key !== 'approval' && key !== 'position')
+        ) {
+          throw new Error(
+            `[frogbot] ${label} \`tools['${tool}']\` takes only approval and position.`,
+          );
         }
 
         assertToolApproval(options.approval, `${label} \`tools['${tool}']\``);
+
+        assertToolPosition({
+          position: options.position,
+          label: `${label} \`tools['${tool}']\``,
+          waits: options.approval !== undefined && options.approval !== false,
+        });
       }
     }
 

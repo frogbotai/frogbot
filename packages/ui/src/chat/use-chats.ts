@@ -100,7 +100,8 @@ export function useChats(options: UseChatsOptions) {
   const [error, setError] = useState<Error>();
   const [loading, setLoading] = useState(!options.initialData);
   const request = useRef(0);
-  const hasResult = useRef(Boolean(options.initialData));
+  const hasInitialData = Boolean(options.initialData);
+  const hasResult = useRef(hasInitialData);
 
   const refresh = useCallback(() => {
     const current = ++request.current;
@@ -125,21 +126,35 @@ export function useChats(options: UseChatsOptions) {
   }, [options.adapter, options.agent, options.limit, options.page]);
 
   useEffect(() => {
-    if (!options.initialData) refresh();
+    if (!hasInitialData) refresh();
 
     return () => {
       request.current++;
     };
-  }, [options.initialData, refresh]);
+  }, [hasInitialData, refresh]);
 
   useEffect(() => {
     if (!options.revalidate) return;
-    const interval = window.setInterval(refresh, options.refreshInterval ?? 30_000);
+
+    let missed = false;
+
+    const poll = () => {
+      missed = document.visibilityState === 'hidden';
+      if (!missed) refresh();
+    };
+
+    const onVisibility = () => {
+      if (missed) poll();
+    };
+
+    const interval = window.setInterval(poll, options.refreshInterval ?? 30_000);
+    document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', refresh);
     window.addEventListener(CHAT_MUTATION_EVENT, refresh);
 
     return () => {
       window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', refresh);
       window.removeEventListener(CHAT_MUTATION_EVENT, refresh);
     };

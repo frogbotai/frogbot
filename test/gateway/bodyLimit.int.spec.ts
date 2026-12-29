@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../../packages/gateway/src/app.js';
 import type { ProviderRegistry } from '../../packages/gateway/src/providers/registry.js';
+import { postJson } from '../__helpers/gateway/post-json.js';
 import { finish, mockModel, mockUsage } from './mockModel.js';
 
 function createMockLanguageModel(): LanguageModelV4 {
@@ -67,5 +68,30 @@ describe('gateway integration — request body size cap (G31)', () => {
     });
 
     expect(res.status).toBe(413);
+  });
+
+  it.each([
+    ['/v1/chat/completions', 'application/json'],
+    ['/v1/audio/transcriptions', 'multipart/form-data; boundary=cap'],
+  ])('rejects a streamed body over the cap on %s', async (path, contentType) => {
+    const app = makeAppWithMockProvider('groq', 1024);
+    const body = new Blob(['z'.repeat(4 * 1024)]).stream();
+
+    const res = await app.request(`http://localhost${path}`, {
+      method: 'POST',
+      headers: { 'content-type': contentType },
+      body,
+      duplex: 'half',
+    } as RequestInit);
+
+    expect(res.status).toBe(413);
+  });
+
+  it.each(['abc', '-5', 'Infinity'])('reads the body when content-length is %s', async (length) => {
+    const app = makeAppWithMockProvider('groq', 1024);
+    const body = { model: 'groq/test-model', messages: [{ role: 'user', content: 'hi' }] };
+    const res = await postJson(app, '/v1/chat/completions', body, { 'content-length': length });
+
+    expect(res.status).toBe(200);
   });
 });

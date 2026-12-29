@@ -60,6 +60,8 @@ Instance slugs default to the piece slug. Give distinct instances unique slugs w
 
 Both paths use your configured `routes.api` prefix instead of `/api` when customized. Generated subscription URLs combine `serverURL`, that prefix, and the instance slug.
 
+In a piece you write, check each delivery in `webhook.verify`. `hmacMatches` from `frogbot/pieces` compares a signature in constant time: `hmacMatches({ secret, body, signature, encoding: 'hex' })`.
+
 Boot reconciliation reuses unchanged subscriptions, replaces changed subscriptions, and cleans up removed mounts. If an instance is missing during cleanup, FrogBot retains its subscription ledger entry and logs a warning: credentials cannot be reconstructed from the database. To retry cleanup, use the instance again, with its factory `auth`, in an agent's triggers, channels, or tools, or in `connections`. Cleanup removes a webhook the app created, so it always uses the instance's factory `auth`, even for the instance in a connection entry. Registering a webhook on that instance throws `connection.not-linked`, so mount webhook triggers on a separate instance with its own `auth`.
 
 Boot reconciliation and the subscription ledger exist only while an agent declares a trigger or channel. Removing the last trigger and channel stops automatic deregistration, so delete those webhooks at the provider.
@@ -78,8 +80,8 @@ import type { AgentConfig } from 'frogbot'
 
 const twilio = createTwilio({
   auth: {
-    accountSid: process.env.TWILIO_ACCOUNT_SID!,
-    authToken: process.env.TWILIO_AUTH_TOKEN!,
+    username: process.env.TWILIO_ACCOUNT_SID!,
+    password: process.env.TWILIO_AUTH_TOKEN!,
   },
 })
 

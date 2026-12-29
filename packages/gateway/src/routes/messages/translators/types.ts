@@ -1,21 +1,5 @@
 import type { CacheControl } from '../../../shared/types.js';
 
-export type AnthropicMessagesRequest = {
-  model: string;
-  messages: AnthropicMessage[];
-  max_tokens: number;
-  system?: AnthropicSystemParam | null;
-  temperature?: number | null;
-  top_p?: number | null;
-  top_k?: number | null;
-  stop_sequences?: string[] | null;
-  stream?: boolean | null;
-  service_tier?: 'auto' | 'standard_only' | null;
-  metadata?: { user_id?: string | null; [key: string]: unknown } | null;
-  tools?: AnthropicToolDefinition[] | null;
-  tool_choice?: AnthropicToolChoice | null;
-};
-
 export type AnthropicMessage = AnthropicUserMessage | AnthropicAssistantMessage;
 
 export type AnthropicUserMessage = {
@@ -102,21 +86,6 @@ export type AnthropicToolUseBlock = {
   input: unknown;
   cache_control?: CacheControl | null;
 };
-
-export type AnthropicUnknownBlock = {
-  type: string;
-  [key: string]: unknown;
-};
-
-export type AnthropicToolDefinition = {
-  name: string;
-  description?: string | null;
-  input_schema?: Record<string, unknown> | null;
-  type?: string | null;
-};
-
-export type AnthropicToolChoice =
-  { type: 'auto' } | { type: 'any' } | { type: 'none' } | { type: 'tool'; name: string };
 
 export type AnthropicResponse = {
   id: string;

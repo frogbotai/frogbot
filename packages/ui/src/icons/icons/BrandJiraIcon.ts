@@ -11,6 +11,6 @@ export const brandJiraIcon: IconNode = [
   ],
 ];
 
-const BrandJiraIcon = createLucideIcon('BrandJiraIcon', brandJiraIcon, 0, '0 0 24 24');
+const BrandJiraIcon = createLucideIcon('BrandJiraIcon', brandJiraIcon, 0);
 
 export default BrandJiraIcon;

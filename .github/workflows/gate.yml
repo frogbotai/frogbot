@@ -1,0 +1,68 @@
+name: gate
+
+# What `pnpm bump` builds and tests before a release, split across many machines so it takes
+# minutes and a failure reruns one job. scripts/gate.mjs decides the jobs. Runs on demand
+# (Actions > gate > Run workflow), nightly on main, and on PRs labeled `gate`. No job has a
+# provider key, so tests that need one skip here and only `pnpm bump` runs them.
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+# Another label gets a group of its own, so adding one doesn't cancel a running gate.
+concurrency:
+  group: gate-${{ github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name != 'gate' && github.event.label.name || 'run' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  RUN_E2E: '1'
+  RUN_COMPILER_CHECKS: '1'
+
+jobs:
+  build:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'gate') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'gate'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      jobs: ${{ steps.jobs.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/build-packages
+      - id: jobs
+        run: echo "jobs=$(node scripts/gate.mjs)" >> "$GITHUB_OUTPUT"
+
+  suite:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.build.outputs.jobs) }}
+    name: gate (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v5
+      # Image pulls from the registries sometimes drop mid-download; another try resumes them.
+      - id: services
+        if: matrix.services
+        background: true
+        run: for try in 1 2 3; do npm run docker:start && exit 0; done; exit 1
+      - uses: ./.github/actions/setup
+      - wait: services
+      - run: ${{ matrix.run }}
+
+  gate:
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    needs: [build, suite]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: '[ "${{ needs.build.result }} ${{ needs.suite.result }}" = "success success" ]'

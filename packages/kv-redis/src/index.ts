@@ -172,7 +172,7 @@ export class RedisKVAdapter
 }
 
 export const redisKVAdapter = (options: RedisKVAdapterOptions = {}) => {
-  const keyPrefix = options.keyPrefix ?? 'payload-kv:';
+  const keyPrefix = options.keyPrefix ?? 'frogbot-kv:';
   const redisURL = options.redisURL ?? process.env.REDIS_URL;
 
   if (!redisURL) {

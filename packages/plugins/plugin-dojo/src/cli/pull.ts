@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import { lstat, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -8,66 +7,45 @@ import type { ReadableStream } from 'node:stream/web';
 
 import { x } from 'tar';
 
+import type { VerbInput } from './command.js';
+import { download } from './data/download.js';
 import { unzipTo, ZipError } from './data/unzip.js';
-import { formatBytes } from './data/upload.js';
 import { takeUploadFolders } from './data/uploadFolders.js';
 import type { DojoClient } from './dojo.js';
-import { createDojo, segment } from './dojo.js';
-import { dojoMessage, dojoStop, reportStop, ShareError } from './error.js';
-import type { DojoIO } from './io.js';
+import { dojoJSON, segment } from './dojo.js';
+import { dojoMessage, DojoStop, dojoStop } from './error.js';
+import { count, formatBytes } from './format.js';
 import { done, say } from './io.js';
 import { writeLink } from './link.js';
-
-const usage = (program: string) => `Usage: ${program} apps pull <app> [--data]`;
+import { findApp } from './nouns/resolve.js';
 
 const slugPattern = /^[a-z0-9][a-z0-9-]*$/;
 
-type App = { id: string | number; slug: string; secret?: unknown };
-
 const databaseEntry = 'frogbot.db';
 
-/** Runs `frogbot dojo apps pull <app>` and returns its exit code; known stops print one `[frogbot]` line. */
-export async function runPull(args: string[], io: DojoIO): Promise<number> {
-  try {
-    return await pull(args, io);
-  } catch (error) {
-    return reportStop(io, error);
-  }
-}
-
-async function pull(args: string[], io: DojoIO): Promise<number> {
-  const withData = args.includes('--data');
-  const rest = args.filter((arg) => arg !== '--data');
-  const [name] = rest;
-
-  if (rest.length !== 1 || !name || name.startsWith('-')) {
-    throw new ShareError(usage(io.program), 2);
-  }
-
-  const dojo = createDojo(io);
+/** Downloads an app's live source into `./<slug>`, with its data for `--data`. */
+export async function pull({
+  io,
+  dojo: client,
+  positionals: [name = ''],
+  values,
+}: VerbInput): Promise<void> {
+  const withData = values.data === true;
+  const dojo = client();
 
   await dojo.signIn();
 
-  const looked = await dojo.request(`/api/apps/${segment(name)}/cli${withData ? '?secret=1' : ''}`);
+  const { id, slug } = await findApp(dojo, name);
 
-  if (!looked.ok) throw await dojoStop(looked);
-
-  const app = (await looked.json()) as Partial<App>;
-
-  if (
-    (typeof app.id !== 'string' && typeof app.id !== 'number') ||
-    typeof app.slug !== 'string' ||
-    !slugPattern.test(app.slug)
-  ) {
-    throw new ShareError("Couldn't read the app: Dojo sent no id or slug.");
+  if (!slugPattern.test(slug)) {
+    throw new DojoStop("Couldn't read the app: Dojo sent no id or slug.");
   }
 
-  const { id, slug } = app as App;
-  const appSecret = typeof app.secret === 'string' && app.secret ? app.secret : undefined;
+  const appSecret = withData ? await liveSecret(dojo, id) : undefined;
   const dest = resolve(io.cwd, slug);
 
   if (await exists(dest)) {
-    throw new ShareError(`./${slug} already exists; pull somewhere else or remove it.`);
+    throw new DojoStop(`./${slug} already exists; pull somewhere else or remove it.`);
   }
 
   const source = await dojo.request(`/api/apps/${segment(id)}/source`, () => ({
@@ -89,7 +67,7 @@ async function pull(args: string[], io: DojoIO): Promise<number> {
           'type' in entry && (entry.type === 'File' || entry.type === 'Directory'),
       }),
     ).catch((error: unknown) => {
-      throw new ShareError(`Couldn't unpack the app's source: ${(error as Error).message}`);
+      throw new DojoStop(`Couldn't unpack the app's source: ${(error as Error).message}`);
     });
 
     if (withData) data = await pullData(dojo, id, staging, io.cwd);
@@ -134,14 +112,22 @@ async function pull(args: string[], io: DojoIO): Promise<number> {
     path: dest,
     ...(typeof data === 'object' && { data: { database: data.databaseBytes, files: data.files } }),
   });
+}
 
-  return 0;
+async function liveSecret(dojo: DojoClient, id: string | number): Promise<string | undefined> {
+  const { secret } = await dojoJSON<{ secret?: string }>(
+    dojo,
+    `/api/apps/${segment(id)}/cli?secret=1`,
+    { what: "Couldn't read the app" },
+  );
+
+  return secret;
 }
 
 type PulledData = { databaseBytes: number; files: number };
 
 const describePulled = ({ databaseBytes, files }: PulledData) =>
-  `the database (${formatBytes(databaseBytes)}) and ${files} ${files === 1 ? 'file' : 'files'}`;
+  `the database (${formatBytes(databaseBytes)}) and ${count(files, 'file')}`;
 
 async function pullData(
   dojo: DojoClient,
@@ -158,22 +144,16 @@ async function pullData(
     throw await dojoStop(response, "Couldn't download the app's data");
   }
 
-  const download = await mkdtemp(join(cwd, '.frogbot-data-'));
-  const zip = join(download, 'data.zip');
+  const temp = await mkdtemp(join(cwd, '.frogbot-data-'));
+  const zipPath = join(temp, 'data.zip');
 
   try {
-    await pipeline(
-      Readable.fromWeb(response.body as ReadableStream<Uint8Array>),
-      createWriteStream(zip),
-    ).catch((error: unknown) => {
-      throw new ShareError(`The data download stopped: ${(error as Error).message}`);
-    });
+    await download(response, zipPath);
 
-    const size = (await stat(zip)).size;
     const unpack = (place: (name: string) => string | undefined) =>
-      unzipTo({ path: zip, size, folder, place }).catch((error: unknown) => {
+      unzipTo({ path: zipPath, folder, place }).catch((error: unknown) => {
         if (error instanceof ZipError) {
-          throw new ShareError(`Couldn't unpack the app's data: ${error.message}.`);
+          throw new DojoStop(`Couldn't unpack the app's data: ${error.message}.`);
         }
 
         throw error;
@@ -190,7 +170,7 @@ async function pullData(
 
     return { databaseBytes: database?.size ?? 0, files: files.length };
   } finally {
-    await rm(download, { recursive: true, force: true });
+    await rm(temp, { recursive: true, force: true });
   }
 }
 

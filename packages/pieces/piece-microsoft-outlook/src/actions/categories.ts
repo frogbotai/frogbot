@@ -1,7 +1,7 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { type MicrosoftOutlookClient, signal } from '../client.js';
+import type { MicrosoftOutlookClient } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 import { messagePath } from '../mail.js';
@@ -16,20 +16,20 @@ const output = z.object({ id: z.string(), categories: z.array(z.string()) });
 async function updateCategories(
   client: MicrosoftOutlookClient,
   messageId: string,
-  abortSignal: AbortSignal | undefined,
+  signal: AbortSignal | undefined,
   update: (current: string[]) => string[],
 ) {
   const path = messagePath(client.mailbox, messageId);
   const current = await client.request(
     path,
     z.object({ categories: z.array(z.string()).nullish() }),
-    { query: { $select: 'categories' }, signal: abortSignal },
+    { query: { $select: 'categories' }, signal },
   );
 
   return client.request(path, output, {
     method: 'PATCH',
     body: { categories: update(current.categories ?? []) },
-    signal: abortSignal,
+    signal,
   });
 }
 
@@ -50,8 +50,8 @@ export const addCategory = defineAction({
   input,
   output,
   idempotent: true,
-  run: ({ client, input, req }) =>
-    updateCategories(client, input.messageId, signal(req), (current) => [
+  run: ({ client, input, signal }) =>
+    updateCategories(client, input.messageId, signal, (current) => [
       ...new Set([...current, ...input.categories]),
     ]),
 });
@@ -73,8 +73,8 @@ export const removeCategory = defineAction({
   input,
   output,
   idempotent: true,
-  run: ({ client, input, req }) =>
-    updateCategories(client, input.messageId, signal(req), (current) =>
+  run: ({ client, input, signal }) =>
+    updateCategories(client, input.messageId, signal, (current) =>
       current.filter((category) => !input.categories.includes(category)),
     ),
 });

@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { CollectionSlug, FrogBotInstance } from 'frogbot';
+import type { CollectionSlug, FrogBot } from 'frogbot';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -18,7 +18,7 @@ type User = Doc & { collection: 'users'; roles: string[] };
 
 describe('crm template roles', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     booted = await bootFrogBot(dirname, 'template-crm-roles');

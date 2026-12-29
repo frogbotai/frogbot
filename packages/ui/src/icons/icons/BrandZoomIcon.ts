@@ -12,6 +12,6 @@ export const brandZoomIcon: IconNode = [
   ],
 ];
 
-const BrandZoomIcon = createLucideIcon('BrandZoomIcon', brandZoomIcon, 0, '0 0 24 24');
+const BrandZoomIcon = createLucideIcon('BrandZoomIcon', brandZoomIcon, 0);
 
 export default BrandZoomIcon;

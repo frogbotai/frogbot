@@ -1,14 +1,11 @@
 import type { FrogBotRequest } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
 
 import { notificationsCustomKey } from './shared.js';
 import type { NotificationDoc, NotificationsConfig, NotifyInput } from './types.js';
 
 /** The plugin's config from the request's app config, or `undefined` when it isn't installed. */
 export function notificationsConfig(req: FrogBotRequest): NotificationsConfig | undefined {
-  const custom = toPayloadRequest(req).payload.config.custom as Record<string, unknown> | undefined;
-
-  return custom?.[notificationsCustomKey] as NotificationsConfig | undefined;
+  return req.frogbot.config.custom[notificationsCustomKey] as NotificationsConfig | undefined;
 }
 
 /**

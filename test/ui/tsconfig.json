@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.src.json",
   "include": ["./**/*.ts", "./**/*.tsx"],
-  "exclude": ["templates"]
+  "exclude": ["templates/agency", "templates/asana"]
 }

@@ -1,10 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import type { FrogBotRequest } from 'frogbot';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createGitlabClient } from '../../../packages/pieces/piece-gitlab/src/client.js';
@@ -104,6 +101,13 @@ describe('GitLab webhook verification', () => {
           body,
           randomBytes(32),
         ),
+      },
+    ],
+    [
+      'text after the signature',
+      {
+        ...signed(),
+        'webhook-signature': `${sign('msg_2KWPBgLlAfxdpx2AI54pPJ85f4W', Math.floor(Date.now() / 1000))},junk`,
       },
     ],
     ['no webhook-id', { ...signed(), 'webhook-id': '' }],

@@ -110,6 +110,7 @@ describe('aiPolicyPlugin', () => {
     expect(field(result, 'users', 'spendCounter')).toMatchObject({
       type: 'relationship',
       relationTo: 'plugin-ai-policy-spend',
+      maxDepth: 0,
       admin: { disabled: true },
     });
     expect(result.collections.find(({ slug }) => slug === 'plugin-ai-policy-spend')).toMatchObject({
@@ -166,7 +167,7 @@ describe('aiPolicyPlugin', () => {
       { slug: 'staff', auth: true, fields: [] },
     ];
 
-    await expect(apply(config({ collections }))).rejects.toThrow('Set authCollection');
+    await expect(apply(config({ collections }))).rejects.toThrow('Set `admin.user`');
 
     const byAdmin = await apply(config({ collections, admin: { user: 'staff' } }));
     const byOption = await apply(config({ collections }), { authCollection: 'staff' });

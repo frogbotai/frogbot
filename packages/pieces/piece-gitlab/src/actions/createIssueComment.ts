@@ -19,9 +19,10 @@ export const createIssueComment = defineAction({
   input: z.object({ project, issueIid, body: z.string().min(1) }),
   output: note,
   idempotent: false,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(`${projectPath(input.project)}/issues/${input.issueIid}/notes`, note, {
       method: 'POST',
       body: { body: input.body },
+      signal,
     }),
 });

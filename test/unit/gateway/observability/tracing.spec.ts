@@ -2,10 +2,7 @@ import type { Span, SpanOptions, Tracer } from '@opentelemetry/api';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { BeforeUpstreamHookArgs } from '../../../../packages/gateway/src/hooks.js';
-import {
-  createGatewayTracer,
-  createTracingHooks,
-} from '../../../../packages/gateway/src/observability/tracing.js';
+import { createTracingHooks } from '../../../../packages/gateway/src/observability/tracing.js';
 
 function makeArgs(): BeforeUpstreamHookArgs {
   return {
@@ -15,7 +12,7 @@ function makeArgs(): BeforeUpstreamHookArgs {
     model: 'openai/gpt-6-sol',
     provider: 'openai',
     startedAt: 1,
-    context: { tenantId: 'tenant_1', apiKey: { id: 'key_1' } },
+    context: {},
     otel: {},
     messages: [],
     params: {},
@@ -38,11 +35,6 @@ function makeSpan() {
       this.ended = true;
     },
     recordException: vi.fn(),
-    setAttribute(key: string, value: unknown) {
-      this.attributes[key] = value;
-
-      return this as unknown as Span;
-    },
     setAttributes(attributes: Record<string, unknown>) {
       Object.assign(this.attributes, attributes);
 
@@ -105,17 +97,6 @@ describe('tracing', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('auto-tags decorated spans with auth context', () => {
-    const span = makeSpan();
-    const tracer = createGatewayTracer({
-      tracer: { startSpan: vi.fn(() => span) } as unknown as Tracer,
-    });
-
-    tracer.startSpan('test', undefined, { getValue: () => makeArgs() } as never);
-
-    expect(span.attributes).toMatchObject({ 'tenant.id': 'tenant_1', 'api_key.id': 'key_1' });
-  });
-
   it('creates request spans, emits warning events, and ends without route branches', async () => {
     const span = makeSpan();
     const hooks = createTracingHooks({
@@ -174,7 +155,6 @@ describe('tracing', () => {
         attributes: { warning: JSON.stringify({ type: 'other', message: 'careful' }) },
       },
     ]);
-    expect(span.attributes).toMatchObject({ 'tenant.id': 'tenant_1', 'api_key.id': 'key_1' });
     expect(span.ended).toBe(true);
   });
 

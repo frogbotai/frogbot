@@ -1,19 +1,28 @@
-import { kvLeaseLost, kvLockHeld } from './errors.js';
+import { frogbotError } from '../errors/catalog.js';
 import type { KV, KVLock, KVLockCallback } from './types.js';
 import { validateKVTTL } from './validateTTL.js';
+
+function validateWait(wait: number): void {
+  if (typeof wait !== 'number' || !(wait >= 0)) {
+    throw new RangeError('KV lock wait must be zero or more milliseconds, or Infinity');
+  }
+}
 
 export async function runKVLock<T>({
   kv,
   key,
   ttl,
   fn,
+  wait = 0,
 }: {
   kv: Pick<KV, 'acquireLock' | 'extendLock' | 'releaseLock'>;
   key: string;
   ttl: number;
   fn: KVLockCallback<T>;
+  wait?: number;
 }): Promise<T> {
   validateKVTTL(ttl);
+  validateWait(wait);
 
   const controller = new AbortController();
   const errors: unknown[] = [];
@@ -47,7 +56,7 @@ export async function runKVLock<T>({
 
   const checkDeadline = () => {
     if (!controller.signal.aborted && performance.now() >= deadline) {
-      failLease(kvLeaseLost());
+      failLease(frogbotError('kv.lease-lost'));
     }
 
     return !controller.signal.aborted;
@@ -67,7 +76,7 @@ export async function runKVLock<T>({
     release ??= (async () => {
       try {
         const released = await kv.releaseLock(acquired);
-        if (checkDeadline() && !released) failLease(kvLeaseLost());
+        if (checkDeadline() && !released) failLease(frogbotError('kv.lease-lost'));
       } catch (error) {
         recordError(error);
         checkDeadline();
@@ -95,7 +104,7 @@ export async function runKVLock<T>({
       const extended = await kv.extendLock(lock, ttl);
       if (!checkDeadline()) return;
       if (!extended) {
-        failLease(kvLeaseLost());
+        failLease(frogbotError('kv.lease-lost'));
 
         return;
       }
@@ -115,20 +124,31 @@ export async function runKVLock<T>({
 
     const acquisition = (async () => {
       try {
-        lock = (await kv.acquireLock(key, ttl)) ?? undefined;
-        if (!checkDeadline()) {
-          if (lock) void releaseLock(lock);
+        const giveUp = performance.now() + wait;
 
-          return false;
+        for (;;) {
+          lock = (await kv.acquireLock(key, ttl)) ?? undefined;
+          if (!checkDeadline()) {
+            if (lock) void releaseLock(lock);
+
+            return false;
+          }
+
+          if (lock) return true;
+
+          if (!(performance.now() < giveUp)) {
+            recordError(frogbotError('kv.lock-held'));
+
+            return false;
+          }
+
+          clearTimeout(watchdog);
+
+          await new Promise((resolve) => setTimeout(resolve, 25 + Math.random() * 50));
+
+          deadline = performance.now() + ttl;
+          watchDeadline();
         }
-
-        if (!lock) {
-          recordError(kvLockHeld());
-
-          return false;
-        }
-
-        return true;
       } catch (error) {
         recordError(error);
         checkDeadline();

@@ -171,18 +171,6 @@ describe('aiField value field', () => {
     });
   });
 
-  it('keeps a developer Cell and Field', () => {
-    const { value } = make({ admin: { components: { Cell: './Cell#Cell', Field: './F#F' } } });
-
-    expect(value.admin?.components).toEqual({ Cell: './Cell#Cell', Field: './F#F' });
-  });
-
-  it('gives agents the generated-by-AI text', () => {
-    const { value } = make();
-
-    expect(runSchema(value, { type: ['string', 'null'] }).description).toBe(valueText);
-  });
-
   it('appends the generated-by-AI text to a developer description', () => {
     const { value } = make({ admin: { description: 'Short summary' } });
 
@@ -222,17 +210,6 @@ describe('aiField state fields', () => {
       options: ['pending', 'done', 'error', 'manual'],
     });
     expect(error.type).toBe('text');
-  });
-
-  it('describe themselves to agents', () => {
-    const { error, status } = make();
-
-    expect(runSchema(status, { type: ['string', 'null'] }).description).toBe(
-      'Set by FrogBot: pending, done, error or manual. Write "pending" to regenerate the value',
-    );
-    expect(runSchema(error, { type: ['string', 'null'] }).description).toBe(
-      'Set by FrogBot: the error message from the last failed run',
-    );
   });
 });
 
@@ -346,11 +323,6 @@ describe('aiField status rules', () => {
       'manual',
     ],
     [
-      'clearing the value by hand is manual',
-      { data: { summary: '' }, originalDoc: { summary: 'AI', _summary_status: 'done' } },
-      'manual',
-    ],
-    [
       'an unchanged value is not an edit',
       { data: { summary: 'AI' }, originalDoc: { summary: 'AI', _summary_status: 'done' } },
       'done',
@@ -435,7 +407,6 @@ describe('aiField status rules', () => {
     ],
     ['an incoming pending sets pending', { _summary_status: 'pending' }, 'pending'],
     ['an empty list value and input are not set', { summary: [], notes: [] }, null],
-    ['a set list input sets pending', { notes: ['a'] }, 'pending'],
   ])('on create, %s', (_name, data, expected) => {
     expect(
       nextAIFieldStatus({

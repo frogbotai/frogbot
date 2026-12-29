@@ -1,5 +1,6 @@
 'use client';
 
+import { serverMessage } from '../../utilities/serverMessage.js';
 import { SaveRecordError } from '../records/saveRecordError.js';
 import type { BoardRow } from './BoardDocumentCard.js';
 import { buildBoardReorderBody } from './data.js';
@@ -27,16 +28,14 @@ export function useBoardRequest({
       ...init,
     });
 
-    const result = (await response.json().catch(() => ({}))) as Record<string, unknown> & {
-      errors?: { message?: string }[];
-    };
+    const result = (await response.json().catch(() => ({}))) as Record<string, unknown>;
 
     if (!response.ok) {
-      const message = String(
-        result.errors?.[0]?.message ?? result.error ?? result.message ?? response.statusText,
+      const error = new SaveRecordError(
+        serverMessage(result) ?? response.statusText,
+        response.status,
+        result,
       );
-
-      const error = new SaveRecordError(message, response.status, result);
 
       if (report) onError(error);
       throw error;

@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
-import { type HubSpotClient, signal } from '../client.js';
+import type { HubSpotClient } from '../client.js';
 import { objectType, objectTypeName, recordId } from '../config.js';
 import { defineAction } from '../define.js';
+import { allResults } from '../pagination.js';
 import { associationLabel } from '../records.js';
 import { associationTypeOptions, objectTypeOptions, toRecordOptions } from './options.js';
 
@@ -43,10 +44,10 @@ type Input = {
   toObjectIds: string[];
 };
 
-async function category(client: HubSpotClient, input: Input, abort?: AbortSignal) {
+async function category(client: HubSpotClient, input: Input, signal?: AbortSignal) {
   const found = await client.request(labels, {
     path: `/crm/associations/v4/${input.fromObjectType}/${input.toObjectType}/labels`,
-    signal: abort,
+    signal,
   });
 
   const type = found.results.find((label) => label.typeId === input.associationType);
@@ -101,8 +102,8 @@ export const createAssociations = defineAction({
   }),
   idempotent: false,
   options,
-  async run({ client, input, req }) {
-    const chunks = batches(input, await category(client, input, signal(req)));
+  async run({ client, input, signal }) {
+    const chunks = batches(input, await category(client, input, signal));
     const responses = [];
 
     for (const inputs of chunks) {
@@ -111,7 +112,7 @@ export const createAssociations = defineAction({
           method: 'POST',
           path: `/crm/v4/associations/${input.fromObjectType}/${input.toObjectType}/batch/create`,
           body: { inputs },
-          signal: signal(req),
+          signal,
         }),
       );
     }
@@ -142,15 +143,15 @@ export const removeAssociations = defineAction({
   }),
   idempotent: false,
   options,
-  async run({ client, input, req }) {
-    const chunks = batches(input, await category(client, input, signal(req)));
+  async run({ client, input, signal }) {
+    const chunks = batches(input, await category(client, input, signal));
 
     for (const inputs of chunks) {
       await client.json({
         method: 'POST',
         path: `/crm/v4/associations/${input.fromObjectType}/${input.toObjectType}/batch/labels/archive`,
         body: { inputs },
-        signal: signal(req),
+        signal,
       });
     }
 
@@ -162,11 +163,9 @@ export const removeAssociations = defineAction({
   },
 });
 
-const associationsPage = z.object({
-  results: z.array(
-    z.object({ toObjectId: z.coerce.string(), associationTypes: z.array(associationLabel) }),
-  ),
-  paging: z.object({ next: z.object({ after: z.string() }).optional() }).optional(),
+const association = z.object({
+  toObjectId: z.coerce.string(),
+  associationTypes: z.array(associationLabel),
 });
 
 export const findAssociations = defineAction({
@@ -182,23 +181,15 @@ export const findAssociations = defineAction({
     fromObjectType: shape.fromObjectType,
     toObjectType: shape.toObjectType,
   }),
-  output: z.object({ results: associationsPage.shape.results }),
+  output: z.object({ results: z.array(association) }),
   idempotent: true,
   options: { fromObjectType: objectTypeOptions, toObjectType: objectTypeOptions },
-  async run({ client, input, req }) {
-    const results: z.output<typeof associationsPage>['results'] = [];
-    let after: string | undefined;
-
-    do {
-      const page = await client.request(associationsPage, {
-        path: `/crm/v4/objects/${input.fromObjectType}/${input.fromObjectId}/associations/${input.toObjectType}`,
-        query: { limit: 500, after },
-        signal: signal(req),
-      });
-
-      results.push(...page.results);
-      after = page.paging?.next?.after;
-    } while (after);
+  async run({ client, input, signal }) {
+    const results = await allResults(client, association, {
+      path: `/crm/v4/objects/${input.fromObjectType}/${input.fromObjectId}/associations/${input.toObjectType}`,
+      query: { limit: 500 },
+      signal,
+    });
 
     return { results };
   },

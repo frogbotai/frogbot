@@ -2,6 +2,7 @@ import type { CohereEmbeddingModelOptions, CohereLanguageModelChatOptions } from
 
 import type { BeforeUpstreamHook } from '../../hooks.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
+import { embedDimensions } from '../embedDimensions.js';
 import type { OptionKeys } from '../types.js';
 
 const EFFORTS = new Set(['minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
@@ -32,24 +33,10 @@ export const cohereThinking: BeforeUpstreamHook = (args) => {
   delete unknown['reasoning_effort'];
 };
 
-function supportsOutputDimension(model: string): boolean {
-  return !model.includes('-light-');
-}
-
-export const cohereEmbedDimensions: BeforeUpstreamHook = (args) => {
-  if (args.operation !== 'embeddings') return;
-
-  const unknown = args.providerOptions.unknown;
-  const dimensions = unknown?.dimensions;
-  if (typeof dimensions !== 'number') return;
-  if (!supportsOutputDimension(args.model)) return;
-
-  args.providerOptions.cohere = {
-    ...(args.providerOptions.cohere ?? {}),
-    ...({ outputDimension: dimensions } satisfies OptionKeys<CohereEmbeddingModelOptions>),
-  };
-
-  delete unknown.dimensions;
-};
+export const cohereEmbedDimensions = embedDimensions('cohere', (dimensions, model) =>
+  model.includes('-light-')
+    ? undefined
+    : ({ outputDimension: dimensions } satisfies OptionKeys<CohereEmbeddingModelOptions>),
+);
 
 export const cohereBeforeUpstream: BeforeUpstreamHook[] = [cohereThinking, cohereEmbedDimensions];

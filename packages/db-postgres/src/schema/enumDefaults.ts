@@ -1,26 +1,35 @@
+import { id, table, tableOf, unquote } from './guard.js';
 import { type LiveSchema, quote } from './live.js';
 
-const addEnumValue =
-  /^\s*ALTER\s+TYPE\s+(?:"(?:[^"]|"")+"\.)?"((?:[^"]|"")+)"\s+ADD\s+VALUE\s+(?:IF\s+NOT\s+EXISTS\s+)?'((?:[^']|'')*)'/i;
+const text = String.raw`'((?:[^']|'')*)'`;
 
-const tableOf =
-  /^\s*(?:CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?|ALTER\s+TABLE)\s+(?:"(?:[^"]|"")+"\.)?"((?:[^"]|"")+)"/i;
+const addEnumValue = new RegExp(
+  String.raw`^\s*ALTER\s+TYPE\s+${table}\s+ADD\s+VALUE\s+(?:IF\s+NOT\s+EXISTS\s+)?${text}`,
+  'i',
+);
 
-const setDefault =
-  /^\s*ALTER\s+TABLE\s+(?:"(?:[^"]|"")+"\.)?"((?:[^"]|"")+)"\s+ALTER\s+COLUMN\s+"((?:[^"]|"")+)"\s+SET\s+DEFAULT\s+'((?:[^']|'')*)'/i;
+const statementTable = new RegExp(
+  String.raw`^\s*(?:CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?|ALTER\s+TABLE)\s+${table}`,
+  'i',
+);
 
-const setNotNull =
-  /^\s*ALTER\s+TABLE\s+(?:"(?:[^"]|"")+"\.)?"((?:[^"]|"")+)"\s+ALTER\s+COLUMN\s+"((?:[^"]|"")+)"\s+SET\s+NOT\s+NULL/i;
+const setDefault = new RegExp(
+  String.raw`^\s*ALTER\s+TABLE\s+${table}\s+ALTER\s+COLUMN\s+${id}\s+SET\s+DEFAULT\s+${text}`,
+  'i',
+);
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const setNotNull = new RegExp(
+  String.raw`^\s*ALTER\s+TABLE\s+${table}\s+ALTER\s+COLUMN\s+${id}\s+SET\s+NOT\s+NULL`,
+  'i',
+);
 
-const unquote = (name: string) => name.replaceAll('""', '"');
+const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The enum value an `ALTER TYPE … ADD VALUE` statement adds, with its type's name; none for any other statement. */
 export function addedEnumValue(statement: string): { type: string; value: string } | undefined {
   const match = addEnumValue.exec(statement);
 
-  return match ? { type: unquote(match[1]), value: match[2].replaceAll("''", "'") } : undefined;
+  return match ? { type: tableOf(match), value: match[3].replaceAll("''", "'") } : undefined;
 }
 
 /**
@@ -49,27 +58,26 @@ export function splitNewEnumDefaults(
 
     const notNull = setNotNull.exec(statement);
 
-    if (notNull && deferred.has(`${unquote(notNull[1])}.${unquote(notNull[2])}`)) continue;
+    if (notNull && deferred.has(`${tableOf(notNull)}.${unquote(notNull[3])}`)) continue;
 
     const set = setDefault.exec(statement);
 
     if (set) {
-      const [, table, column, value] = set;
-      const key = `${unquote(table)}.${unquote(column)}`;
-      const udt = live
-        .get(unquote(table))
-        ?.columns.find((each) => each.name === unquote(column))?.udt;
+      const column = unquote(set[3]);
+      const key = `${tableOf(set)}.${column}`;
+      const udt = live.get(tableOf(set))?.columns.find(({ name }) => name === column)?.udt;
 
       if (deferred.has(key)) continue;
 
-      if (udt && added.get(udt)?.has(value.replaceAll("''", "'"))) {
+      if (udt && added.get(udt)?.has(set[4].replaceAll("''", "'"))) {
         deferred.add(key);
         later.push(statement);
         continue;
       }
     }
 
-    const table = tableOf.exec(statement)?.[1];
+    const match = statementTable.exec(statement);
+    const tableName = match && tableOf(match);
     let rewritten = statement;
 
     for (const [type, values] of added) {
@@ -81,19 +89,17 @@ export function splitNewEnumDefaults(
       rewritten = rewritten.replace(
         column,
         (whole, name: string, typeName: string, value: string, notNull?: string) => {
-          if (!table || !values.has(value.replaceAll("''", "'"))) return whole;
+          if (!tableName || !values.has(value.replaceAll("''", "'"))) return whole;
 
-          const target = `ALTER TABLE ${quote(unquote(table))} ALTER COLUMN "${name}"`;
+          const target = `ALTER TABLE ${quote(tableName)} ALTER COLUMN "${name}"`;
           const created = /^\s*CREATE\s+TABLE/i.test(statement);
 
-          deferred.add(`${unquote(table)}.${unquote(name)}`);
+          deferred.add(`${tableName}.${unquote(name)}`);
           later.push(`${target} SET DEFAULT '${value}';`);
 
           if (created) return `"${name}" ${typeName}${notNull ?? ''}`;
 
-          later.push(
-            `UPDATE ${quote(unquote(table))} SET "${name}" = DEFAULT WHERE "${name}" IS NULL;`,
-          );
+          later.push(`UPDATE ${quote(tableName)} SET "${name}" = DEFAULT WHERE "${name}" IS NULL;`);
 
           if (notNull) later.push(`${target} SET NOT NULL;`);
 

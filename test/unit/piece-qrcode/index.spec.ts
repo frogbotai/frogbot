@@ -4,8 +4,6 @@ vi.mock('../../../packages/frogbot/src/getFrogBot.js', () => ({
   createDefaultRequest: vi.fn(),
 }));
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import {
   pieceFactoryDefinition,
   pieceInstanceTools,
@@ -46,7 +44,7 @@ describe('QR Code', () => {
 
     await expect(qrCode.createQrCode({ input: { text: 'FrogBot' }, req })).resolves.toEqual({
       id: 'saved-qr-code',
-      name: 'qr-code.png',
+      filename: 'qr-code.png',
       mimeType: 'image/png',
       size: expect.any(Number),
       url: '/api/media/saved-qr-code/qr-code.png',

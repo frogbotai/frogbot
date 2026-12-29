@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   finalizeConfig,
-  kParsed,
   loadConfigFile,
   mergeConfigs,
 } from '../../../../packages/gateway/src/config/parse.js';
@@ -160,14 +159,13 @@ describe('finalizeConfig', () => {
     expect(out.disabled_providers).toBeUndefined();
   });
 
-  it('is idempotent — kParsed marker short-circuits', () => {
-    const first = finalizeConfig({ providers: providerMap({ openai: { apiKey: 'x' } }) });
+  it('gives the same config when run on its own result', () => {
+    const first = finalizeConfig({
+      providers: providerMap({ openai: { apiKey: 'x' }, groq: { apiKey: 'y' } }),
+      disabled_providers: ['groq'],
+    });
 
-    expect((first as unknown as Record<symbol, unknown>)[kParsed]).toBe(true);
-
-    const second = finalizeConfig(first);
-
-    expect(second).toBe(first);
+    expect(finalizeConfig(first)).toEqual(first);
   });
 
   it('throws when allow list produces empty registry', () => {

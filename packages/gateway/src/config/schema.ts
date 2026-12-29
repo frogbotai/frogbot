@@ -4,7 +4,6 @@ import { ConfigError } from '../errors/gatewayError.js';
 import type { Hooks } from '../hooks.js';
 import type { GatewayLogger, LoggerOptions } from '../observability/logger.js';
 import type { SignalLevelInput } from '../observability/signalLevel.js';
-import type { TracingOptions } from '../observability/tracing.js';
 import { DEFAULT_MODEL_CATALOG } from '../providers/catalog.data.js';
 import type { ModelCatalog } from '../providers/catalog.js';
 import type { ModelAliases } from '../providers/modelAlias.js';
@@ -60,9 +59,8 @@ export type GatewayConfig = {
    * upstream abort signal is composed as
    * `AbortSignal.any([clientSignal, AbortSignal.timeout(upstreamTimeoutMs)])`
    * and a fired deadline surfaces as 504 `gateway_timeout` instead of hanging
-   * until the client disconnects. When omitted, no server-side deadline is
-   * imposed (backward compatible) — operators should set one in production.
-   * Requires Node >= 20 (`AbortSignal.any`).
+   * until the client disconnects. When omitted, there is no server-side
+   * deadline; set one in production.
    */
   upstreamTimeoutMs?: number;
   /**
@@ -80,7 +78,8 @@ export type GatewayConfig = {
    * the built-in console logger. When omitted, a console logger is created.
    */
   logger?: GatewayLogger | LoggerOptions;
-  tracing?: Omit<TracingOptions, 'logger' | 'tracer'>;
+  /** OTLP traces URL. Only the CLI reads it, to start exporting. */
+  tracing?: { endpoint?: string };
   /**
    * Host-provided OpenTelemetry `Tracer`. When set, the gateway records spans
    * through it. When omitted, tracing falls back to `trace.getTracer()` — a
@@ -88,6 +87,7 @@ export type GatewayConfig = {
    * Node-only `@frogbotai/gateway/setup` export).
    */
   tracer?: Tracer;
+  /** How much telemetry to record, for every namespace or per namespace. */
   signalLevel?: SignalLevelInput;
 };
 

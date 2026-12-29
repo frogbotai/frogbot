@@ -3,16 +3,12 @@ import { z } from 'zod';
 import { defineWebhookTrigger } from './define.js';
 
 const input = z.object({});
-const output = z
-  .object({
-    event: z
-      .object({
-        id: z.string(),
-        event_type: z.string(),
-      })
-      .passthrough(),
-  })
-  .passthrough();
+const output = z.looseObject({
+  event: z.looseObject({
+    id: z.string(),
+    event_type: z.string(),
+  }),
+});
 
 function manualTrigger<const TSlug extends string>({
   slug,

@@ -33,6 +33,9 @@ const PREFIX: Partial<Record<ToolCardStatus, string>> = {
   stopped: 'Stopped: ',
 };
 
+/** The logo of the tool a card draws, such as its piece's `brand-notion`; it replaces the card's own icon. */
+export const ToolCardIconContext = createContext<IconName | undefined>(undefined);
+
 /** Whether tool cards show as one-line steps that open to the card, as inside a folded run. */
 export const ToolCardLineContext = createContext(false);
 
@@ -50,13 +53,16 @@ export function ToolCard({
   title,
   ...props
 }: ToolCardProps) {
-  const Icon = iconRegistry[icon];
+  const logo = use(ToolCardIconContext);
+  const Icon = iconRegistry[logo ?? icon];
   const body = Children.toArray(children).length > 0;
   const line = use(ToolCardLineContext);
 
   const header = (
     <>
-      <span className={`fb-tool-card__icon fb-tool-card__icon--${status}`}>
+      <span
+        className={`fb-tool-card__icon fb-tool-card__icon--${status}${logo ? ' fb-tool-card__icon--logo' : ''}`}
+      >
         {status === 'running' ? (
           <GlowSpinner className="fb-tool-card__spinner" label="Running" />
         ) : (

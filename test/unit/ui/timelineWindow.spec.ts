@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  getTimelineBandState,
-  toggleBand,
-} from '../../../packages/ui/src/admin/views/Timeline/bands.js';
-import { bandHeight, clampBandWidth } from '../../../packages/ui/src/timeline/Timeline.js';
+import { getTimelineBandState } from '../../../packages/ui/src/admin/views/Timeline/bands.js';
+import { clampBandWidth } from '../../../packages/ui/src/timeline/bandWidth.js';
+import { bandHeight } from '../../../packages/ui/src/timeline/trackGeometry.js';
 import { isInWindow, stepScroll, visibleWindow } from '../../../packages/ui/src/timeline/window.js';
 
-describe('timeline visible window (313)', () => {
+describe('timeline visible window', () => {
   const viewport = { height: 600, label: 200, left: 1000, top: 2000, width: 800 };
 
   it('keeps rows within 64px above and below the screen', () => {
@@ -79,7 +77,7 @@ describe('timeline visible window (313)', () => {
   });
 });
 
-describe('timeline bands (312)', () => {
+describe('timeline bands', () => {
   it('folds to 32px, and an open band is its rows plus padding', () => {
     expect(bandHeight(4, true)).toBe(32);
     expect(bandHeight(0, false)).toBe(44);
@@ -103,11 +101,5 @@ describe('timeline bands (312)', () => {
   it('reads a saved band width, clamped, and drops a malformed one', () => {
     expect(getTimelineBandState({ bandWidth: 9000 })).toEqual({ bandWidth: 480, collapsed: [] });
     expect(getTimelineBandState({ bandWidth: 'wide' as never })).toEqual({ collapsed: [] });
-  });
-
-  it('folds and unfolds one band without touching the others', () => {
-    expect(toggleBand(['a'], 'b', true)).toEqual(['a', 'b']);
-    expect(toggleBand(['a', 'b'], 'a', false)).toEqual(['b']);
-    expect(toggleBand(['a'], 'a', true)).toEqual(['a']);
   });
 });

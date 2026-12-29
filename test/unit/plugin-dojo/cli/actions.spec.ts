@@ -368,7 +368,7 @@ describe('frogbot dojo actions beyond the basics', () => {
 
     expect(await runDojo(['apps', 'create', 'Desk', '--template', 'Helpdesk'], result.io)).toBe(1);
     expect(result.stderr()).toEqual([
-      '[frogbot] 2 templates are named "Helpdesk". Name one by its id: tpl1, tpl2.',
+      '[frogbot] "Helpdesk" names 2 templates (tpl1, tpl2). Name one by its id.',
     ]);
     expect(dojo.paths().filter((route) => route.startsWith('POST'))).toEqual([]);
   });

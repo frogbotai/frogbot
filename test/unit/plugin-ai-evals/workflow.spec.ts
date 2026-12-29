@@ -72,11 +72,17 @@ describe('parseEvalsRunArgs', () => {
   it.each([
     [[], 'Usage'],
     [['a', 'b'], 'Usage'],
-    [['a', '--limit', '3'], 'Unknown flag --limit'],
-    [['a', '--model'], '--model needs a value'],
+    [['a', '--min-score='], '--min-score needs a value'],
     [['a', '--min-score', '2'], '--min-score must be a number from 0 to 1'],
     [['a', '--min-score', 'high'], '--min-score must be a number from 0 to 1'],
   ])('refuses %j', (args, message) => {
     expect(() => parseEvalsRunArgs(args)).toThrow(message);
+  });
+
+  it.each([
+    [['a', '--limit', '3'], 'ERR_PARSE_ARGS_UNKNOWN_OPTION'],
+    [['a', '--model'], 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE'],
+  ])('refuses %j as a usage error', (args, code) => {
+    expect(() => parseEvalsRunArgs(args)).toThrow(expect.objectContaining({ code }));
   });
 });

@@ -1,57 +1,7 @@
-import type { ClientField, Field } from 'payload';
-
-type AnyField = ClientField | Field;
+import { type AnyField, resolveFieldAtPath } from '../../fieldPath.js';
 
 const DUE = new Set(['deadline', 'due', 'end', 'ends']);
 const START = new Set(['begin', 'begins', 'start', 'starts']);
-
-type NamedTab = { fields: readonly AnyField[] };
-
-function named(fields: readonly AnyField[], name: string): AnyField | NamedTab | undefined {
-  for (const field of fields) {
-    if ('name' in field && field.name) {
-      if (field.name === name) return field;
-    } else if (field.type === 'tabs') {
-      for (const tab of field.tabs) {
-        if ('name' in tab && tab.name) {
-          if (tab.name === name) return { fields: tab.fields };
-        } else {
-          const found = named(tab.fields, name);
-
-          if (found) return found;
-        }
-      }
-    } else if ('fields' in field && Array.isArray(field.fields)) {
-      const found = named(field.fields, name);
-
-      if (found) return found;
-    }
-  }
-
-  return undefined;
-}
-
-function findIn(fields: readonly AnyField[], path: string): AnyField | undefined {
-  const [name, ...rest] = path.split('.');
-  const field = named(fields, name);
-
-  if (!field) return undefined;
-  if (rest.length === 0) return 'type' in field ? field : undefined;
-
-  return 'fields' in field && Array.isArray(field.fields)
-    ? findIn(field.fields, rest.join('.'))
-    : undefined;
-}
-
-/** The field at a dot path, through named groups and tabs, and unnamed rows, tabs and collapsibles. */
-export function findCardField(
-  fields: readonly ClientField[],
-  path: string,
-): ClientField | undefined;
-export function findCardField(fields: readonly Field[], path: string): Field | undefined;
-export function findCardField(fields: readonly AnyField[], path: string): AnyField | undefined {
-  return findIn(fields, path);
-}
 
 function words(path: string): string[] {
   const leaf = path.split('.').at(-1) ?? path;
@@ -64,7 +14,9 @@ function words(path: string): string[] {
 
 function firstDate(fields: AnyField[], paths: string[], names: Set<string>): string | undefined {
   return paths.find(
-    (path) => words(path).some((word) => names.has(word)) && findIn(fields, path)?.type === 'date',
+    (path) =>
+      words(path).some((word) => names.has(word)) &&
+      resolveFieldAtPath(fields, path)?.field.type === 'date',
   );
 }
 

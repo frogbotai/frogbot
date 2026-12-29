@@ -1,3 +1,5 @@
+import { parseArgs } from 'node:util';
+
 export type CliArgs = {
   command?: 'init';
   configPath?: string;
@@ -8,37 +10,32 @@ export type CliArgs = {
 };
 
 export function parseCliArgs(argv: string[]): CliArgs {
-  const out: CliArgs = { help: false, quiet: false };
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      config: { type: 'string', short: 'c' },
+      help: { type: 'boolean', short: 'h', default: false },
+      port: { type: 'string', short: 'p' },
+      quiet: { type: 'boolean', short: 'q', default: false },
+    },
+  });
 
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === '--help' || arg === '-h') {
-      out.help = true;
-    } else if (arg === '--quiet' || arg === '-q') {
-      out.quiet = true;
-    } else if (arg === '--config' || arg === '-c') {
-      out.configPath = requiredValue(arg, argv[++i]);
-    } else if (arg?.startsWith('--config=')) {
-      out.configPath = equalsValue('--config', arg.slice('--config='.length));
-    } else if (arg === '--port' || arg === '-p') {
-      out.port = parsePort(requiredValue(arg, argv[++i]), arg);
-    } else if (arg?.startsWith('--port=')) {
-      out.port = parsePort(equalsValue('--port', arg.slice('--port='.length)), '--port');
-    } else if (arg === 'init' && out.command === undefined) {
-      out.command = 'init';
-    } else if (
-      out.command === 'init' &&
-      out.dir === undefined &&
-      arg !== undefined &&
-      !arg.startsWith('-')
-    ) {
-      out.dir = arg;
-    } else {
-      throw new Error(`unknown ${arg?.startsWith('-') ? 'flag' : 'command'}: ${arg}`);
-    }
-  }
+  const [command, dir, extra] = positionals;
 
-  return out;
+  if (command !== undefined && command !== 'init') throw new Error(`unknown command: ${command}`);
+  if (extra !== undefined) throw new Error(`unknown command: ${extra}`);
+  if (values.config === '') throw new Error('--config requires a value');
+  if (values.port === '') throw new Error('--port requires a value');
+
+  return {
+    command,
+    configPath: values.config,
+    dir,
+    help: values.help,
+    port: parsePort(values.port, '--port'),
+    quiet: values.quiet,
+  };
 }
 
 export function parsePort(raw: string | undefined, name = 'PORT'): number | undefined {
@@ -65,20 +62,4 @@ export function helpText(): string {
     '  -q, --quiet            Suppress startup banner',
     '  -h, --help             Show this help',
   ].join('\n');
-}
-
-function requiredValue(name: string, value: string | undefined): string {
-  if (!value || value.startsWith('-')) {
-    throw new Error(`${name} requires a value`);
-  }
-
-  return value;
-}
-
-function equalsValue(name: string, value: string): string {
-  if (!value) {
-    throw new Error(`${name} requires a value`);
-  }
-
-  return value;
 }

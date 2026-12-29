@@ -3,7 +3,7 @@
 import { useConfig } from '@frogbotai/ui/admin';
 import { useEffect, useRef, useState } from 'react';
 
-import type { File } from './MediaCard.js';
+import type { MediaFile } from '../types.js';
 
 /** How many more times a failed file lookup or image load is tried. */
 export const MAX_LOAD_RETRIES = 2;
@@ -15,18 +15,20 @@ class LookupError extends Error {
   }
 }
 
-async function lookupURL(path: string, signal?: AbortSignal): Promise<string> {
+type Found = { url: string; type?: string };
+
+async function lookupFile(path: string, signal?: AbortSignal): Promise<Found> {
   for (let attempt = 0; ; attempt++) {
     try {
       const response = await fetch(path, { credentials: 'include', signal });
 
       if (!response.ok) throw new LookupError(response.status >= 500 || response.status === 429);
 
-      const doc = (await response.json()) as { url?: unknown };
+      const doc = (await response.json()) as { url?: unknown; mimeType?: unknown };
 
       if (typeof doc.url !== 'string') throw new LookupError(false);
 
-      return doc.url;
+      return { url: doc.url, ...(typeof doc.mimeType === 'string' ? { type: doc.mimeType } : {}) };
     } catch (error) {
       const retry = error instanceof LookupError ? error.retry : !signal?.aborted;
 
@@ -37,19 +39,21 @@ async function lookupURL(path: string, signal?: AbortSignal): Promise<string> {
   }
 }
 
-export type Named = Pick<File, 'collection' | 'id'>;
+export type Named = Pick<MediaFile, 'collection' | 'id'>;
 
-export function useLookup(): (file: Named, signal?: AbortSignal) => Promise<string> {
+/** Finds a file's URL, and its media type where the record has one, as the viewer. */
+export function useLookup(): (file: Named, signal?: AbortSignal) => Promise<Found> {
   const { config } = useConfig();
 
   return ({ collection, id }, signal) =>
-    lookupURL(
+    lookupFile(
       `${config.serverURL}${config.routes.api}/${encodeURIComponent(collection)}/${encodeURIComponent(String(id))}?depth=0`,
       signal,
     );
 }
 
-export type Loaded = { key: string; url?: string; failed?: boolean };
+/** A file's URL once found, and its media type where the record has one, such as `video/mp4`. */
+export type Loaded = { key: string; url?: string; type?: string; failed?: boolean };
 
 export function useFileURL({ collection, id }: Named): Loaded {
   const lookup = useLookup();
@@ -65,7 +69,7 @@ export function useFileURL({ collection, id }: Named): Loaded {
     const controller = new AbortController();
 
     lookupRef.current({ collection, id }, controller.signal).then(
-      (url) => setLoaded({ key, url }),
+      (found) => setLoaded({ key, ...found }),
       () => {
         if (!controller.signal.aborted) setLoaded({ key, failed: true });
       },
@@ -77,10 +81,16 @@ export function useFileURL({ collection, id }: Named): Loaded {
   return loaded.key === key ? loaded : { key };
 }
 
-export async function fileBlob(lookup: ReturnType<typeof useLookup>, file: File): Promise<Blob> {
-  const response = await fetch(await lookup(file), { credentials: 'include' });
+export async function fileBlob(
+  lookup: ReturnType<typeof useLookup>,
+  file: MediaFile,
+): Promise<Blob> {
+  const { url, type } = await lookup(file);
+  const response = await fetch(url, { credentials: 'include' });
 
   if (!response.ok) throw new Error(`The file answered ${response.status}.`);
 
-  return response.blob();
+  const blob = await response.blob();
+
+  return type ? blob.slice(0, blob.size, type) : blob;
 }

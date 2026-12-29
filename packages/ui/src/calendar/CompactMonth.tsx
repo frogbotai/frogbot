@@ -1,17 +1,14 @@
 'use client';
 
-import { useDroppable } from '@dnd-kit/core';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 import type { CSSProperties, ReactNode } from 'react';
 import { useState } from 'react';
 
 import { type CalendarCellEvent, type CalendarEvent, dayKey } from './core/index.js';
 import { type CalendarEventLayout, EventChip } from './EventChip.js';
-import type { CalendarPlacement } from './useCalendar.js';
+import { useDayDrop } from './useDayDrop.js';
 
 const MAX_DOTS = 3;
-const BAR: CalendarEventLayout = { variant: 'bar' };
-const LINE: CalendarEventLayout = { variant: 'line' };
 
 function CompactCell({
   date,
@@ -34,18 +31,7 @@ function CompactCell({
   selected: boolean;
   today: boolean;
 }) {
-  const key = format(date, 'yyyy-MM-dd');
-  const drop = useDroppable({
-    data: {
-      slotAt: (): CalendarPlacement => ({
-        end: addDays(date, 1).toISOString(),
-        key,
-        kind: 'day',
-        start: date.toISOString(),
-      }),
-    },
-    id: `month-${key}`,
-  });
+  const dropRef = useDayDrop('month', date);
 
   return (
     <button
@@ -60,7 +46,7 @@ function CompactCell({
         .filter(Boolean)
         .join(' ')}
       onClick={onSelect}
-      ref={drop.setNodeRef}
+      ref={dropRef}
       type="button"
     >
       <span className="frog-calendar__compact-date">{date.getDate()}</span>
@@ -79,7 +65,7 @@ function CompactCell({
 }
 
 /**
- * Month on a phone (121 rule 2): all seven columns fit, each day shows its number and up to three
+ * Month on a phone: all seven columns fit, each day shows its number and up to three
  * colored dots (`+` for more), and tapping a day lists its events below the grid.
  */
 export function CompactMonth<T extends CalendarEvent>({
@@ -107,7 +93,7 @@ export function CompactMonth<T extends CalendarEvent>({
   days: Date[];
   /** The last load failed, so an empty day shows no count of 0. */
   failed?: boolean;
-  /** The records are loading, so an empty day shows no count of 0 (701). */
+  /** The records are loading, so an empty day shows no count of 0. */
   fetching?: boolean;
   isBar: (event: T) => boolean;
   locale: string;
@@ -187,7 +173,7 @@ export function CompactMonth<T extends CalendarEvent>({
                 disabled={!canEdit(event)}
                 dragId={`list:${event.id}:${selected}`}
                 event={event}
-                layout={bar ? BAR : LINE}
+                layout={{ variant: bar ? 'bar' : 'line' }}
                 renderEvent={renderEvent}
               />
               {dates ? <span className="frog-calendar__day-list-span">{dates}</span> : null}

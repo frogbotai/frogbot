@@ -94,23 +94,6 @@ async function ask(page: Page, reply: string) {
   await page.getByRole('button', { name: 'Started a video' }).click();
 }
 
-async function shoot(page: Page, card: Locator, name: string) {
-  for (const theme of ['light', 'dark'] as const) {
-    await page.evaluate(
-      (value) => document.documentElement.setAttribute('data-theme', value),
-      theme,
-    );
-
-    for (const width of [1280, 375]) {
-      await page.setViewportSize({ width, height: 800 });
-      await card.screenshot({ path: test.info().outputPath(`${name}-${width}-${theme}.png`) });
-    }
-  }
-
-  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
-  await page.setViewportSize({ width: 1280, height: 720 });
-}
-
 test('shows the job while it runs, through a reload, then the clip, which opens beside the chat', async ({
   page,
 }) => {
@@ -127,7 +110,6 @@ test('shows the job while it runs, through a reload, then the clip, which opens 
   await expect(placeholder).toHaveAttribute('aria-busy', 'true');
   await expect(placeholder.getByRole('progressbar')).toHaveAttribute('aria-valuenow', /^\d+$/);
   await expect(placeholder.getByRole('button', { name: 'Cancel' })).toBeVisible();
-  await shoot(page, card, 'video-creating');
 
   await page.reload();
   await page.getByRole('button', { name: 'Started a video' }).click();
@@ -149,14 +131,12 @@ test('shows the job while it runs, through a reload, then the clip, which opens 
     .toBe(320);
   await expect(card.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Download' })).toBeVisible();
-  await shoot(page, card, 'video-done');
 
   await card
     .getByRole('button', { name: 'Open A frog jumping into a pond beside the chat' })
     .click();
 
   await expect(page).toHaveURL(/panel=asset/);
-  await page.screenshot({ path: test.info().outputPath('video-opened.png') });
   expect(starts).toBe(1);
 });
 
@@ -176,6 +156,5 @@ test('cancels a running job from its card, which then saves nothing', async ({ p
   await opened(card);
   await expect(card.getByRole('alert')).toContainText('Video generation cancelled');
   await expect(card.locator('video')).toHaveCount(0);
-  await shoot(page, card, 'video-cancelled');
   expect(starts).toBe(1);
 });

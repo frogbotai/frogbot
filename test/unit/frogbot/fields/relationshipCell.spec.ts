@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { sanitizeVectorFields } from '../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
+import { sanitizeFields } from '../../../../packages/frogbot/src/fields/config/sanitize.js';
 import type { Field } from '../../../../packages/frogbot/src/fields/config/types.js';
 
 const FIELD_CELL = '@frogbotai/ui/admin#FieldCell';
 
 function sanitize(field: Field): Field {
-  const [result] = sanitizeVectorFields({ collection: 'pins', fields: [field] });
+  const [result] = sanitizeFields({ collection: 'pins', fields: [field] });
 
   return result;
 }
@@ -33,7 +33,7 @@ describe('relationship cells', () => {
     });
   });
 
-  it("gives a preview: 'large' upload both the large class and the FieldCell", () => {
+  it("gives a preview: 'large' upload the FieldCell and drops the preview key", () => {
     const field = sanitize({
       name: 'photo',
       type: 'upload',
@@ -43,7 +43,7 @@ describe('relationship cells', () => {
 
     expect(field).not.toHaveProperty('preview');
     expect(field).toMatchObject({
-      admin: { className: 'fb-upload-preview--large', components: { Cell: FIELD_CELL } },
+      admin: { components: { Cell: FIELD_CELL } },
     });
   });
 

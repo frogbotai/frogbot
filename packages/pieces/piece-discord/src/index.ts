@@ -31,32 +31,6 @@ import {
   reactionRemoved,
 } from './triggers.js';
 
-export const discordActions = [
-  'sendMessage',
-  'sendWebhookMessage',
-  'requestApproval',
-  'addRoleToMember',
-  'removeRoleFromMember',
-  'removeMember',
-  'listMembers',
-  'renameChannel',
-  'createChannel',
-  'deleteChannel',
-  'findChannel',
-  'unbanMember',
-  'createRole',
-  'deleteRole',
-  'banMember',
-  'customApiCall',
-] as const;
-export const discordTriggers = [
-  'commandReceived',
-  'componentReceived',
-  'messageCreated',
-  'reactionAdded',
-  'reactionRemoved',
-] as const;
-
 const discordWebhook = {
   parse({ req }) {
     const data = req.data as { type?: unknown } | undefined;
@@ -104,6 +78,7 @@ const discordChannel = {
 export const createDiscord = definePiece({
   slug: 'discord',
   label: 'Discord',
+  icon: 'brand-discord',
   admin: {
     description: 'Manage Discord communities and connect agents to messages and interactions',
     group: 'Communication',

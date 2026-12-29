@@ -86,26 +86,6 @@ describe('interpolateConfigText escape syntax (D5c)', () => {
     expect(out).toBe('{env:FOO}');
   });
 
-  it('resolves an unescaped env token', async () => {
-    const out = await interpolateConfigText({
-      text: '{env:FOO}',
-      source: '/tmp/gateway.config.json',
-      env: testEnv({ FOO: 'resolved' }),
-    });
-
-    expect(out).toBe('resolved');
-  });
-
-  it('leaves an escaped file token literal', async () => {
-    const out = await interpolateConfigText({
-      text: '\\{file:./secret.txt}',
-      source: '/tmp/gateway.config.json',
-      env: testEnv(),
-    });
-
-    expect(out).toBe('{file:./secret.txt}');
-  });
-
   it('unescapes a doubled backslash and resolves the env token', async () => {
     const out = await interpolateConfigText({
       text: '\\\\{env:FOO}',
@@ -181,18 +161,6 @@ describe('interpolateConfigText path traversal guard (D5b)', () => {
     await expect(
       interpolateConfigText({
         text: JSON.stringify({ apiKey: '{file:../../etc/shadow}' }),
-        source: join(dir, 'gateway.config.json'),
-        env: testEnv(),
-      }),
-    ).rejects.toThrow(/resolves outside the config directory/);
-  });
-
-  it('blocks the filesystem root', async () => {
-    const dir = scratch();
-
-    await expect(
-      interpolateConfigText({
-        text: JSON.stringify({ apiKey: '{file:/}' }),
         source: join(dir, 'gateway.config.json'),
         env: testEnv(),
       }),

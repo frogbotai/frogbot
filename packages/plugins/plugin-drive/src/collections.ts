@@ -6,18 +6,20 @@ import type {
   FieldHook,
   FrogBotRequest,
 } from 'frogbot';
-import { FROGBOT_QUEUE, hashUpload } from 'frogbot';
-import { toPayloadRequest } from 'frogbot/internal';
-import { Forbidden, ValidationError } from 'payload';
+import { FROGBOT_QUEUE, hashUpload, ValidationError } from 'frogbot';
+import { Forbidden } from 'payload';
 
-import { canEditFolder, driveAccess } from './access.js';
+import { canFileInto, driveAccess } from './access.js';
+import { relationId } from './entry.js';
 import { driveError } from './errors.js';
 import {
+  activeKinds,
+  ancestors,
+  collectionOf,
   type DriveItemDoc,
   type DriveRuntime,
-  loadItem,
   parentOf,
-  relationId,
+  patchVersions,
   sharingOf,
   TEXT_TASK,
   trimPeople,
@@ -52,7 +54,7 @@ function shareAccess(runtime: DriveRuntime, kind: DriveItemKind): FieldAccess {
 
 const SYSTEM_ONLY: FieldAccess = () => false;
 
-function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
+export function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
   const access = shareAccess(runtime, kind);
 
   return [
@@ -115,14 +117,7 @@ function driveFields(runtime: DriveRuntime, kind: DriveItemKind): Field[] {
 
 function refuseUneditableParent(runtime: DriveRuntime): FieldHook {
   return async ({ data, operation, overrideAccess, req, value }) => {
-    if (operation !== 'create' || overrideAccess) return value;
-
-    const raw = data?.[runtime.folderField];
-    const parent = relationId(raw);
-
-    if (raw != null && parent === undefined) throw new Forbidden(req.t);
-
-    if (parent !== undefined && !(await canEditFolder(runtime, req, parent))) {
+    if (operation === 'create' && !overrideAccess && !(await canFileInto(runtime, req, data))) {
       throw new Forbidden(req.t);
     }
 
@@ -161,36 +156,18 @@ function sharingKey(
 async function syncVersions(
   runtime: DriveRuntime,
   req: FrogBotRequest,
-  doc: Record<string, unknown>,
+  doc: DriveItemDoc,
 ): Promise<void> {
-  const payloadReq = toPayloadRequest(req);
   const sharing = {
     ...sharingOf(doc),
     [runtime.folderField]: parentOf(runtime, doc) ?? null,
   };
 
-  const { docs } = await req.frogbot.db.findVersions({
-    collection: runtime.filesSlug,
-    where: { parent: { equals: doc.id } },
-    pagination: false,
-    req: payloadReq,
-  });
+  const current = sharingKey(runtime, doc);
 
-  for (const row of docs as {
-    id: DocID;
-    updatedAt: string;
-    version: Record<string, unknown>;
-  }[]) {
-    if (sharingKey(runtime, row.version) === sharingKey(runtime, doc)) continue;
-
-    await req.frogbot.db.updateVersion({
-      collection: runtime.filesSlug,
-      id: row.id,
-      versionData: { version: { ...row.version, ...sharing }, updatedAt: row.updatedAt },
-      req: payloadReq,
-      returning: false,
-    });
-  }
+  await patchVersions(req, runtime.filesSlug, doc.id, (version) =>
+    sharingKey(runtime, version) === current ? undefined : sharing,
+  );
 }
 
 function ownerOf(
@@ -216,9 +193,9 @@ async function refuseFolderWithContents(
 ): Promise<void> {
   if (req.context[PURGE_CONTEXT_KEY] === true) return;
 
-  for (const slug of [runtime.foldersSlug, runtime.filesSlug]) {
+  for (const kind of activeKinds(runtime)) {
     const { totalDocs } = await req.frogbot.count({
-      collection: slug,
+      collection: collectionOf(runtime, kind),
       where: { [runtime.folderField]: { equals: folder } },
       trash: true,
       overrideAccess: true,
@@ -237,22 +214,13 @@ async function refuseCycle(
   folder: DocID,
   target: DocID,
 ): Promise<void> {
-  const seen = new Set<string>();
-  let current: DocID | undefined = target;
+  const above = await ancestors(runtime, req, target);
 
-  while (current !== undefined && !seen.has(String(current))) {
-    if (String(current) === String(folder)) {
-      throw new ValidationError({
-        collection: runtime.foldersSlug,
-        errors: [{ path: runtime.folderField, message: "A folder can't move into itself." }],
-      });
-    }
-
-    seen.add(String(current));
-
-    const doc = await loadItem(runtime, req, { kind: 'folder', id: current });
-
-    current = doc ? parentOf(runtime, doc) : undefined;
+  if (above.some(({ id }) => String(id) === String(folder))) {
+    throw new ValidationError({
+      collection: runtime.foldersSlug,
+      errors: [{ path: runtime.folderField, message: "A folder can't move into itself." }],
+    });
   }
 }
 
@@ -264,7 +232,7 @@ function assertFree(slug: string, fields: Field[], names: string[]): void {
   }
 }
 
-function numericParent<T extends Record<string, unknown> | undefined>(
+export function numericParent<T extends Record<string, unknown> | undefined>(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   data: T,
@@ -273,8 +241,15 @@ function numericParent<T extends Record<string, unknown> | undefined>(
 
   if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return data;
 
-  const { payload } = toPayloadRequest(req);
-  const idType = payload.collections[runtime.foldersSlug]?.customIDType ?? payload.db.defaultIDType;
+  const idField = req.frogbot.collections[runtime.foldersSlug]?.config.flattenedFields.find(
+    (field) => field.name === 'id',
+  );
+
+  const idType = idField
+    ? idField.type === 'number'
+      ? 'number'
+      : 'text'
+    : req.frogbot.db.defaultIDType;
 
   if (idType !== 'number') return data;
 
@@ -295,15 +270,15 @@ export function withDrive(
   ]);
 
   const hooks = collection.hooks ?? {};
-  const access = driveAccess(runtime, collection.access);
-
-  runtime.access[kind] = access;
 
   return {
     ...collection,
+    ...(kind === 'file' && runtime.hideFilesCollection
+      ? { admin: { ...collection.admin, group: false as const } }
+      : {}),
     trash: true,
     ...(kind === 'file' ? { versions: collection.versions ?? true } : {}),
-    access: { ...collection.access, ...access },
+    access: { ...collection.access, ...driveAccess(runtime, collection.access) },
     fields: [
       ...collection.fields,
       ...(kind === 'file' ? fileFields() : []),
@@ -418,7 +393,7 @@ export function withDrive(
             queue: FROGBOT_QUEUE,
             input: { id: item.id },
             overrideAccess: true,
-            req: toPayloadRequest(req),
+            req,
           });
 
           return withDuplicate(runtime, req, item, sha);

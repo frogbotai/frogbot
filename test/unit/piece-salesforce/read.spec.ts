@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createSalesforce } from '../../../packages/pieces/piece-salesforce/src/index.js';
 import { body, calls, data, instance, json, path, query, req, stubSalesforce } from './fixtures.js';
 

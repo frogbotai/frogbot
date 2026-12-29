@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { buildConfig } from '../../../packages/frogbot/src/config/build.js';
 import { aiPolicyPlugin } from '../../../packages/plugins/plugin-ai-policy/src/index.js';
+import {
+  KeyBudgetDescription,
+  KeyModelsDescription,
+} from '../../../packages/plugins/plugin-ai-policy/src/rsc.js';
 import { apiKeysPlugin } from '../../../packages/plugins/plugin-api-keys/src/index.js';
 
 type AnyField = Record<string, any>;
@@ -92,7 +96,7 @@ describe('aiPolicyPlugin key limits', () => {
     ['after', (keys: Plugin, policy: Plugin) => [keys, policy]],
   ])('adds limit fields to API keys when listed %s the API keys plugin', async (_name, list) => {
     const built = await buildConfig(
-      base(list(apiKeysPlugin({ collectionSlug: 'credentials' }), aiPolicyPlugin())),
+      base(list(apiKeysPlugin({ overrides: { slug: 'credentials' } }), aiPolicyPlugin())),
     );
 
     const { collections } = await built._internal.payloadConfig;
@@ -107,6 +111,26 @@ describe('aiPolicyPlugin key limits', () => {
     expect(names('users')).toEqual(
       expect.arrayContaining(['models', 'monthlyBudget', 'spendThisPeriodUSD']),
     );
+  });
+
+  it('limits only the keys that belong to its own auth collection', async () => {
+    const limited = async (authCollection?: string) => {
+      const keys = apiKeysPlugin({ authCollection });
+      const policy = aiPolicyPlugin({ authCollection: 'members' });
+      const config = base([keys, policy]);
+      const result = await policy(
+        await keys({
+          ...config,
+          admin: { user: 'members' },
+          collections: [...config.collections, { slug: 'members', auth: true, fields: [] }],
+        }),
+      );
+
+      return field(result, 'api-keys', 'monthlyBudget') !== undefined;
+    };
+
+    await expect(limited()).resolves.toBe(true);
+    await expect(limited('users')).resolves.toBe(false);
   });
 
   it('adds no key fields without the API keys plugin', async () => {
@@ -325,5 +349,32 @@ describe('aiPolicyPlugin key limits', () => {
       ),
     ).rejects.toThrow('The configured budget has been exhausted.');
     await expect(run(user({ monthlyBudget: 25, spendThisPeriodUSD: 10 }))).resolves.toBeUndefined();
+  });
+});
+
+describe('aiPolicyPlugin key descriptions', () => {
+  const props = (req: unknown): Parameters<typeof KeyModelsDescription>[0] => ({
+    authCollection: 'users',
+    data: { owner: 1 },
+    req: req as FrogBotRequest,
+    titleField: 'name',
+  });
+
+  it("name the key's owner, read with req.frogbot", async () => {
+    const req = request();
+    const models = await KeyModelsDescription(props(req));
+    const budget = await KeyBudgetDescription(props(req));
+
+    expect(models.props.text).toBe("Leave empty to use all of Ada's models.");
+    expect(budget.props.text).toContain('Ada');
+    expect(req.frogbot.findByID).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'users', id: 1, req }),
+    );
+  });
+
+  it('fall back to "the owner" when the request has no frogbot', async () => {
+    const models = await KeyModelsDescription(props({}));
+
+    expect(models.props.text).toBe("Leave empty to use all of the owner's models.");
   });
 });

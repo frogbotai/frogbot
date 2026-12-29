@@ -1,10 +1,10 @@
-import type { Endpoint, FrogBotInstance } from 'frogbot';
+import type { Endpoint, FrogBot } from 'frogbot';
 import { buildConfig } from 'frogbot';
 
 import { Pages } from './collections.js';
 import { createCoreConfig } from './core-context.js';
 
-export async function localLogin(frogbot: FrogBotInstance) {
+export async function localLogin(frogbot: FrogBot) {
   const result = await frogbot.login({
     collection: 'users',
     data: {
@@ -70,7 +70,7 @@ export const localizationConfig = buildConfig({
   collections: [{ slug: 'posts', fields: [{ name: 'title', type: 'text', localized: true }] }],
 });
 
-export async function findSpanishPosts(frogbot: FrogBotInstance) {
+export async function findSpanishPosts(frogbot: FrogBot) {
   const posts = await frogbot.find({
     collection: 'posts',
     overrideAccess: true,

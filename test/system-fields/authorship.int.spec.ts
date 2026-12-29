@@ -3,7 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
-import type { FrogBotInstance } from 'frogbot';
 import { FrogBot, runQueuedTurn } from 'frogbot/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -182,7 +181,7 @@ describe("Payload's createdBy and updatedBy", () => {
 });
 
 describe.skipIf(!isSQLite)('CSV import and export inside one SQLite transaction', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let ana: { id: ID; collection: string };
 
   beforeAll(async () => {
@@ -273,7 +272,7 @@ describe.skipIf(!isSQLite)('CSV import and export inside one SQLite transaction'
 });
 
 describe.skipIf(!isSQLite)('a chat turn on SQLite with transactions on', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let model: StubChatModel;
 
   beforeAll(async () => {

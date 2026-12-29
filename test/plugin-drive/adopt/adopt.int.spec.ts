@@ -24,9 +24,10 @@ type Kind = 'files' | 'folders';
 const runtime: DriveRuntime = {
   filesSlug: 'files',
   foldersSlug: 'folders',
+  artifactKinds: [],
+  hideFilesCollection: false,
   folderField: '_h_folders',
   usersSlug: 'users',
-  access: {},
 };
 
 describe('Drive adopts the items saved before it', () => {

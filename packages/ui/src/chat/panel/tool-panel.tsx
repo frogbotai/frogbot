@@ -3,7 +3,11 @@
 import { useEffect, useRef } from 'react';
 
 import { SidePanelBar } from '../../components/side-panel-bar.js';
-import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
+import {
+  type SidePanelEntry,
+  useSidePanel,
+  useSidePanelExpand,
+} from '../../components/side-panel-host.js';
 import type { ToolRenderer } from '../tool-registry.js';
 import { useChatPanelNav } from './panel-nav.js';
 import {
@@ -65,6 +69,7 @@ export function PanelToolCard({
 export function ToolPanel({ entry }: { entry: SidePanelEntry }) {
   const panel = useSidePanel();
   const nav = useChatPanelNav();
+  const expand = useSidePanelExpand();
   const view = useToolView(entry.id);
 
   useHoldToolView(entry.id);
@@ -72,11 +77,10 @@ export function ToolPanel({ entry }: { entry: SidePanelEntry }) {
   return (
     <div className="fb-chat-panel" data-tool-panel={entry.id}>
       <SidePanelBar
+        {...expand}
         back={nav.back}
-        labels={{ expand: panel?.expanded ? 'Collapse' : 'Expand' }}
         menu={nav.opened}
         onClose={() => panel?.close()}
-        onExpand={() => panel?.setExpanded(!panel.expanded)}
         title={view?.label ?? entry.label}
       />
       <div className="fb-chat-panel__body">

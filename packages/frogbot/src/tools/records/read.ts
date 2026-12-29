@@ -1,7 +1,8 @@
+import type { OpenRecordOutput } from '@frogbotai/protocol';
 import { z } from 'zod';
 
 import type { Where } from '../../types/payload.js';
-import type { Tool, ToolSource } from '../types.js';
+import type { ClientTool, Tool, ToolCtx } from '../types.js';
 import {
   collectionOf,
   idSchema,
@@ -87,14 +88,35 @@ export function findRecords(
   };
 }
 
-function getInputOf(collection: Setup['collection']) {
+function recordInputOf(collection: Setup['collection']) {
   return z.object({ collection, id: idSchema, draft: draftInput }).strict();
+}
+
+type RecordInput = z.output<ReturnType<typeof recordInputOf>>;
+
+async function readRecord({
+  name,
+  input,
+  ctx,
+}: {
+  name: string;
+  input: RecordInput;
+  ctx: Pick<ToolCtx, 'req' | 'overrideAccess'>;
+}): Promise<RecordDoc> {
+  return ctx.req.frogbot.findByID({
+    collection: collectionOf(name, input.collection, ctx),
+    id: input.id,
+    depth: 0,
+    req: ctx.req,
+    overrideAccess: ctx.overrideAccess,
+    ...(input.draft !== undefined ? { draft: input.draft } : {}),
+  });
 }
 
 /** The `get_record` tool: reads one record by `id` from the listed collections, as the run's user. */
 export function getRecord(
   options: RecordToolOptions,
-): Tool<ReturnType<typeof getInputOf>, RecordDoc> {
+): Tool<ReturnType<typeof recordInputOf>, RecordDoc> {
   const { name, listed, collection } = setup('getRecord', options);
 
   return {
@@ -102,57 +124,103 @@ export function getRecord(
     label: { en: 'Read record' },
     summary: ({ calls }) => named(calls, 'read'),
     description: `Read one record by id from one of these collections: ${listed}. ${untrusted}`,
-    inputSchema: getInputOf(collection),
+    inputSchema: recordInputOf(collection),
     annotations: { readOnlyHint: true, openWorldHint: false },
     approval: options.approval ?? false,
-    async execute(input, ctx) {
-      return ctx.req.frogbot.findByID({
-        collection: collectionOf(name, input.collection, ctx),
-        id: input.id,
-        depth: 0,
-        req: ctx.req,
-        overrideAccess: ctx.overrideAccess,
-        ...(input.draft !== undefined ? { draft: input.draft } : {}),
-      });
-    },
+    execute: (input, ctx) => readRecord({ name, input, ctx }),
   };
 }
 
-function openInputOf(collection: Setup['collection']) {
-  return z.object({ collection, id: idSchema, draft: draftInput }).strict();
-}
+const openOutput = z
+  .object({
+    status: z.enum(['shown', 'held', 'unavailable']),
+    collection: z.string(),
+    id: idSchema,
+    reason: z.enum(['unsaved-changes', 'not-live', 'no-panel', 'unreadable']).optional(),
+    showing: z.string().max(200).optional(),
+  })
+  .strict() satisfies z.ZodType<OpenRecordOutput>;
+
+export type { OpenRecordOutput };
+
+/** The options `openRecord` takes. It changes nothing, so it never asks for approval. */
+export type OpenRecordOptions = Pick<RecordToolOptions, 'collections'>;
+
+const reasons: Record<OpenRecordOutput['status'], readonly (string | undefined)[]> = {
+  shown: [undefined],
+  held: ['unsaved-changes'],
+  unavailable: ['not-live', 'no-panel', 'unreadable'],
+};
 
 /**
  * The `open_record` tool: shows the person one record from the listed collections beside the chat,
- * in Live Preview where its collection has it, after checking the run's user may read it. Saving a
- * record never opens it; the agent calls this when the person should see one.
+ * in Live Preview where its collection has it. The person's browser opens it and answers with what
+ * it showed, so the agent learns in the same reply whether the record is in front of them. A
+ * `shown` answer for a record the person can't read is refused. Saving a record never opens it;
+ * the agent calls this when the person should see one.
  */
 export function openRecord(
-  options: RecordToolOptions,
-): Tool<ReturnType<typeof openInputOf>, ToolSource> {
-  const { name, listed, collection } = setup('openRecord', options);
+  options: OpenRecordOptions,
+): ClientTool<ReturnType<typeof recordInputOf>, typeof openOutput> {
+  const { name, listed, collection } = setup('openRecord', options, ['collections']);
+
+  const readable = async (req: ToolCtx['req'], input: RecordInput) => {
+    try {
+      await readRecord({ name, input, ctx: { req, overrideAccess: false } });
+
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   return {
+    component: '@frogbotai/ui/chat#OpenRecordToolRender',
     slug: 'open_record',
     label: { en: 'Open record' },
-    summary: ({ calls }) => named(calls, 'opened'),
-    description: `Show the person one record from one of these collections beside the chat, in Live Preview when its collection has one: ${listed}. Use it when they ask to see a record, or when seeing it is the point of the answer, such as a page you just built for them. Saving a record doesn't show it.`,
-    inputSchema: openInputOf(collection),
-    annotations: { readOnlyHint: true, openWorldHint: false },
-    approval: options.approval ?? false,
-    async execute(input, ctx) {
-      const doc = await ctx.req.frogbot.findByID({
-        collection: collectionOf(name, input.collection, ctx),
-        id: input.id,
-        depth: 0,
-        req: ctx.req,
-        overrideAccess: ctx.overrideAccess,
-        ...(input.draft !== undefined ? { draft: input.draft } : {}),
-      });
+    summary: ({ calls }) => {
+      const shown = calls.filter(({ output }) => output?.status === 'shown');
 
-      return recordSource(ctx, input.collection, doc);
+      if (shown.length === calls.length) return named(calls, 'opened');
+
+      if (shown.length === 0) return named(calls, "couldn't open");
+
+      return `opened ${shown.length} of ${calls.length} records`;
     },
-    sources: (source) => [{ ...source, open: true }],
+    description: [
+      `Show the person one record from one of these collections beside the chat, in Live Preview when its collection has one: ${listed}.`,
+      "Use it when they ask to see a record, or when seeing it is the point of the answer, such as a page you just built for them. Saving a record doesn't show it.",
+      "Their browser answers with `status`: `shown` when the panel shows it; `held` when unsaved edits kept the record named by `showing` on screen; `unavailable` when there is no panel to show it or they can't read it (`reason`).",
+      "Unless it is `shown`, don't say the record is open: tell them its link under your answer opens it.",
+    ].join(' '),
+    inputSchema: recordInputOf(collection),
+    outputSchema: openOutput,
+    ownRow: false,
+    client: {
+      kind: 'record-panel',
+      validate: async ({ req, input, output }) => {
+        const call = input as RecordInput;
+        const answer = output as OpenRecordOutput;
+
+        if (answer.collection !== call.collection || String(answer.id) !== String(call.id)) {
+          return `Answer for ${call.collection} ${call.id}, the record this call opens.`;
+        }
+
+        if (!reasons[answer.status].includes(answer.reason)) {
+          return `'${answer.status}' doesn't take the reason '${answer.reason ?? 'none'}'.`;
+        }
+
+        if (answer.status === 'shown' && !(await readable(req, call))) {
+          return `You can't read ${call.collection} ${call.id}; answer 'unavailable' with the reason 'unreadable'.`;
+        }
+
+        return true;
+      },
+    },
+    sources: async (output, ctx, input) =>
+      output.status === 'unavailable'
+        ? []
+        : [recordSource(ctx, input.collection, await readRecord({ name, input, ctx }))],
   };
 }
 

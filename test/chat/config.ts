@@ -1,3 +1,4 @@
+import { createFigma } from '@frogbotai/piece-figma';
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import type { CollectionConfig, Tool, Where } from 'frogbot';
 import { general } from 'frogbot/agents';
@@ -168,6 +169,8 @@ const showFile: Tool<typeof showFileInput, { pointer: string; shown: true }> = {
   modelOutput: ({ pointer }) => ({ text: `Showing ${pointer}.`, files: [pointer] }),
 };
 
+const figma = createFigma({ auth: { accessToken: 'figma-int' } });
+
 const generalAgent = general({ tools: [...todoTools] });
 
 export const generalAgentSlug = generalAgent.slug;
@@ -301,7 +304,7 @@ export default await buildTestConfig({
       instructions: 'Look at files.',
       hidden: true,
       access: () => true,
-      tools: [showFile],
+      tools: [showFile, figma.renderPreview],
     },
     generalAgent,
   ],

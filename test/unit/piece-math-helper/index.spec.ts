@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/pieces/definePiece.js'));
-
 vi.mock('../../../packages/frogbot/src/getFrogBot.js', () => ({
   createDefaultRequest: vi.fn(),
 }));
@@ -25,10 +23,6 @@ function invalidNumbers(input: unknown): { firstNumber: number; secondNumber: nu
 }
 
 describe('math helper', () => {
-  it('exposes every upstream action under a semantic native name', () => {
-    expect(Object.keys(mathHelper)).toEqual(['slug', 'piece', 'triggers', 'client', ...actions]);
-  });
-
   it('requires number inputs for every action', async () => {
     for (const action of actions) {
       await expect(

@@ -31,7 +31,7 @@ export function startTyping({
     if (warned) return;
 
     warned = true;
-    logger.warn({ error }, '[frogbot] Channel typing failed; the turn continues without it.');
+    logger.warn({ err: error }, '[frogbot] Channel typing failed; the turn continues without it.');
   };
 
   const send = (text: string) => {

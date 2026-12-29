@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { ensureAutonumbers } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -19,7 +19,7 @@ type Doc = { id: number | string; [key: string]: unknown };
 
 describe('agency template hooks', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let create: (collection: string, data: Record<string, unknown>) => Promise<Doc>;
   let update: (collection: string, id: Doc['id'], data: Record<string, unknown>) => Promise<Doc>;
 
@@ -147,5 +147,65 @@ describe('agency template hooks', () => {
     const moved = await frogbot.findByID({ collection: 'tasks', id: subtask.id, ...system });
 
     expect(moved.project).toBe(app.id);
+  });
+
+  describe('a parent task in the trash', () => {
+    let web: Doc;
+
+    beforeEach(async () => {
+      const client = await create('clients', { name: 'Lumen Labs' });
+
+      web = await create('projects', { name: 'Website', key: 'WEB', client: client.id });
+    });
+
+    const read = (id: Doc['id']) => frogbot.findByID({ collection: 'tasks', id, ...system });
+
+    const trash = (id: Doc['id']) => update('tasks', id, { deletedAt: new Date().toISOString() });
+
+    const restore = (id: Doc['id']) =>
+      (frogbot.update as (args: object) => Promise<Doc>)({
+        collection: 'tasks',
+        id,
+        data: { deletedAt: null },
+        trash: true,
+        ...system,
+      });
+
+    it('keeps a subtask under its parent when the parent is trashed, the subtask edited, and the parent restored', async () => {
+      const parent = await create('tasks', { title: 'Pricing page', project: web.id });
+      const subtask = await create('tasks', { title: 'FAQ', parent: parent.id });
+
+      await trash(parent.id);
+      await update('tasks', subtask.id, { completed: true });
+      await restore(parent.id);
+
+      expect(await read(subtask.id)).toMatchObject({
+        completed: true,
+        parent: parent.id,
+        project: web.id,
+      });
+    });
+
+    it('refuses a trashed task as a new parent', async () => {
+      const trashed = await create('tasks', { title: 'Pricing page', project: web.id });
+      const other = await create('tasks', { title: 'FAQ', project: web.id });
+
+      await trash(trashed.id);
+
+      await expect(update('tasks', other.id, { parent: trashed.id })).rejects.toThrow('Parent');
+      expect((await read(other.id)).parent ?? null).toBeNull();
+    });
+
+    it('refuses a cycle through a trashed ancestor', async () => {
+      const top = await create('tasks', { title: 'Pricing page', project: web.id });
+      const middle = await create('tasks', { title: 'FAQ', parent: top.id });
+      const bottom = await create('tasks', { title: 'Answers', parent: middle.id });
+
+      await trash(middle.id);
+
+      await expect(update('tasks', top.id, { parent: bottom.id })).rejects.toThrow(
+        "A task can't be a subtask of itself or of its own subtask.",
+      );
+    });
   });
 });

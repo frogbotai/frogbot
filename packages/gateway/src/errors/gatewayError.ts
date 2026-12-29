@@ -4,6 +4,7 @@ export type GatewayErrorCode =
   | 'invalid_model_id'
   | 'model_not_found'
   | 'model_unsupported_operation'
+  | 'model_cannot_stream'
   | 'no_providers'
   | 'provider_not_configured'
   | 'unsupported_modality'
@@ -101,9 +102,8 @@ export function isGatewayError(err: unknown): err is GatewayError {
 }
 
 /**
- * Thrown by `createGateway()` when the user-supplied config fails validation.
- * Carries a list of zod-style issue strings so the CLI / programmatic caller
- * can print every problem in one shot instead of failing one field at a time.
+ * Thrown by `createGateway()` when the config fails validation. Carries every issue, so all of
+ * them can be printed at once.
  */
 export class ConfigError extends GatewayError {
   override readonly name = 'ConfigError';
@@ -126,8 +126,7 @@ export class ConfigError extends GatewayError {
 /**
  * Thrown when a caller passes a model ID that isn't in the canonical
  * `<provider>/<model>` shape. Both the empty string and bare names
- * (`gpt-4o-mini`) trip this — model IDs are mandatory-prefixed in this
- * gateway (locked decision in the research doc).
+ * (`gpt-4o-mini`) trip this.
  */
 export class ModelIdError extends GatewayError {
   override readonly name = 'ModelIdError';
@@ -274,7 +273,7 @@ export class ModelNotFoundError extends GatewayError {
 /**
  * Thrown when a model exists but does not support the requested operation
  * (e.g. requesting chat completions from an embedding-only model).
- * Maps to 422 (subclass of FailedDependencyError semantics).
+ * Maps to 422.
  */
 export class ModelUnsupportedOperationError extends GatewayError {
   override readonly name = 'ModelUnsupportedOperationError';
@@ -284,6 +283,23 @@ export class ModelUnsupportedOperationError extends GatewayError {
       message: `Model "${args.modelId}" does not support operation "${args.operation}".`,
       status: 422,
       code: 'model_unsupported_operation',
+      param: 'model',
+    });
+  }
+}
+
+/**
+ * Thrown when live transcription is asked of a model that can only transcribe a recorded clip.
+ * Maps to 422.
+ */
+export class ModelCannotStreamError extends GatewayError {
+  override readonly name = 'ModelCannotStreamError';
+
+  constructor(modelId: string) {
+    super({
+      message: `Model "${modelId}" can't transcribe live audio. Use a model that streams: https://docs.frogbot.ai/ai/overview#live-dictation`,
+      status: 422,
+      code: 'model_cannot_stream',
       param: 'model',
     });
   }

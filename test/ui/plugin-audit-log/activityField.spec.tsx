@@ -1,3 +1,4 @@
+import { type Field, flattenAllFields } from 'payload';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
@@ -5,6 +6,16 @@ import {
   ActivityField,
   type ActivityFieldProps,
 } from '../../../packages/plugins/plugin-audit-log/src/rsc/ActivityField.js';
+
+type ConfigField = Record<string, unknown>;
+
+const collection = (fields: ConfigField[], admin?: { useAsTitle: string }) => ({
+  config: {
+    admin,
+    fields,
+    flattenedFields: flattenAllFields({ fields: fields as Field[] }) as ConfigField[],
+  },
+});
 
 const fields = [
   { name: 'title', type: 'text' },
@@ -23,8 +34,8 @@ const record = {
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
-const payload: NonNullable<ActivityFieldProps['req']>['payload'] = {
-  collections: { tickets: { config: { fields } }, 'audit-logs': { config: { fields: [] } } },
+const frogbot: NonNullable<ActivityFieldProps['req']>['frogbot'] = {
+  collections: { tickets: collection(fields), 'audit-logs': collection([]) },
   config: {},
   findByID: () => Promise.resolve(record),
   find: () =>
@@ -56,7 +67,7 @@ describe('ActivityField', () => {
     const node = await ActivityField({
       collectionSlug: 'tickets',
       id: 1,
-      req: { payload, user: { id: 1 } },
+      req: { frogbot, user: { id: 1 } },
     });
 
     const text = renderToStaticMarkup(node).replace(/<[^>]+>/g, '|');
@@ -66,17 +77,13 @@ describe('ActivityField', () => {
   });
 
   it('uses translated labels for changed fields and the heading', async () => {
-    const translated: NonNullable<ActivityFieldProps['req']>['payload'] = {
-      ...payload,
+    const translated: NonNullable<ActivityFieldProps['req']>['frogbot'] = {
+      ...frogbot,
       collections: {
-        ...payload.collections,
-        ledgers: {
-          config: {
-            fields: [
-              { name: 'priority', type: 'text', label: { en: 'Urgency', de: 'Dringlichkeit' } },
-            ],
-          },
-        },
+        ...frogbot.collections,
+        ledgers: collection([
+          { name: 'priority', type: 'text', label: { en: 'Urgency', de: 'Dringlichkeit' } },
+        ]),
       },
     };
 
@@ -85,7 +92,7 @@ describe('ActivityField', () => {
       field: { label: { en: 'History', de: 'Verlauf' } },
       i18n: { fallbackLanguage: 'en', language: 'de', t: (key: string) => key },
       id: 1,
-      req: { payload: translated, user: { id: 1 } },
+      req: { frogbot: translated, user: { id: 1 } },
     });
 
     const text = renderToStaticMarkup(node).replace(/<[^>]+>/g, '|');
@@ -96,31 +103,27 @@ describe('ActivityField', () => {
 
   it('shows each new value by label, and a related record it cannot read by id', async () => {
     const lookups: Array<{ collection: string; where: unknown }> = [];
-    const deals: NonNullable<ActivityFieldProps['req']>['payload'] = {
+    const deals: NonNullable<ActivityFieldProps['req']>['frogbot'] = {
       collections: {
-        'audit-logs': { config: { fields: [{ name: 'user', relationTo: 'users' }] } },
-        users: { config: { admin: { useAsTitle: 'fullName' }, fields: [] } },
-        companies: { config: { admin: { useAsTitle: 'name' }, fields: [] } },
-        deals: {
-          config: {
-            fields: [
-              {
-                name: 'stage',
-                type: 'select',
-                options: [
-                  { label: { en: 'Lead', de: 'Interessent' }, value: 'lead' },
-                  { label: 'Qualified', value: 'qualified' },
-                ],
-              },
-              { name: 'tags', type: 'select', hasMany: true, options: ['hot', 'cold'] },
-              { name: 'owner', type: 'relationship', relationTo: 'users' },
-              { name: 'party', type: 'relationship', relationTo: ['users', 'companies'] },
-              { name: 'won', type: 'checkbox' },
-              { name: 'notes', type: 'richText' },
-              { name: 'secret', type: 'text' },
+        'audit-logs': collection([{ name: 'user', relationTo: 'users' }]),
+        users: collection([], { useAsTitle: 'fullName' }),
+        companies: collection([], { useAsTitle: 'name' }),
+        deals: collection([
+          {
+            name: 'stage',
+            type: 'select',
+            options: [
+              { label: { en: 'Lead', de: 'Interessent' }, value: 'lead' },
+              { label: 'Qualified', value: 'qualified' },
             ],
           },
-        },
+          { name: 'tags', type: 'select', hasMany: true, options: ['hot', 'cold'] },
+          { name: 'owner', type: 'relationship', relationTo: 'users' },
+          { name: 'party', type: 'relationship', relationTo: ['users', 'companies'] },
+          { name: 'won', type: 'checkbox' },
+          { name: 'notes', type: 'richText' },
+          { name: 'secret', type: 'text' },
+        ]),
       },
       config: {},
       findByID: () =>
@@ -171,7 +174,7 @@ describe('ActivityField', () => {
       collectionSlug: 'deals',
       i18n: { fallbackLanguage: 'en', language: 'de', t: (key: string) => key },
       id: 1,
-      req: { payload: deals, user: { id: 2 } },
+      req: { frogbot: deals, user: { id: 2 } },
     });
 
     const html = renderToStaticMarkup(node);
@@ -192,18 +195,14 @@ describe('ActivityField', () => {
   });
 
   it('says cleared for an emptied value, adds the time to same-day dates, and skips no-op values', async () => {
-    const edges: NonNullable<ActivityFieldProps['req']>['payload'] = {
+    const edges: NonNullable<ActivityFieldProps['req']>['frogbot'] = {
       collections: {
-        'audit-logs': { config: { fields: [] } },
-        deals: {
-          config: {
-            fields: [
-              { name: 'title', type: 'text' },
-              { name: 'due', type: 'date' },
-              { name: 'won', type: 'checkbox' },
-            ],
-          },
-        },
+        'audit-logs': collection([]),
+        deals: collection([
+          { name: 'title', type: 'text' },
+          { name: 'due', type: 'date' },
+          { name: 'won', type: 'checkbox' },
+        ]),
       },
       config: {},
       findByID: () => Promise.resolve({ id: 1, title: '', due: null, won: false }),
@@ -227,7 +226,7 @@ describe('ActivityField', () => {
     const node = await ActivityField({
       collectionSlug: 'deals',
       id: 1,
-      req: { payload: edges, user: { id: 1 } },
+      req: { frogbot: edges, user: { id: 1 } },
     });
 
     const [title, due, ...rest] = lines(renderToStaticMarkup(node));
@@ -246,8 +245,8 @@ describe('ActivityField', () => {
       changes: { title: { old: 'a', new: id } },
     });
 
-    const runs: NonNullable<ActivityFieldProps['req']>['payload'] = {
-      ...payload,
+    const runs: NonNullable<ActivityFieldProps['req']>['frogbot'] = {
+      ...frogbot,
       find: () =>
         Promise.resolve({
           docs: [
@@ -262,7 +261,7 @@ describe('ActivityField', () => {
     const node = await ActivityField({
       collectionSlug: 'tickets',
       id: 1,
-      req: { payload: runs, user: { id: 1 } },
+      req: { frogbot: runs, user: { id: 1 } },
     });
 
     const html = renderToStaticMarkup(node);
@@ -279,30 +278,18 @@ describe('ActivityField', () => {
   });
 
   it('titles a related record by its useAsTitle only, formatting a date, else by id', async () => {
-    const titled: NonNullable<ActivityFieldProps['req']>['payload'] = {
+    const titled: NonNullable<ActivityFieldProps['req']>['frogbot'] = {
       collections: {
-        'audit-logs': { config: { fields: [] } },
-        people: {
-          config: {
-            admin: { useAsTitle: 'fullName' },
-            fields: [{ name: 'fullName', type: 'text' }],
-          },
-        },
-        meetings: {
-          config: {
-            admin: { useAsTitle: 'startsAt' },
-            fields: [{ name: 'startsAt', type: 'date' }],
-          },
-        },
-        deals: {
-          config: {
-            fields: [
-              { name: 'owner', type: 'relationship', relationTo: 'people' },
-              { name: 'meeting', type: 'relationship', relationTo: 'meetings' },
-              { name: 'note', type: 'text', admin: { hidden: true } },
-            ],
-          },
-        },
+        'audit-logs': collection([]),
+        people: collection([{ name: 'fullName', type: 'text' }], { useAsTitle: 'fullName' }),
+        meetings: collection([{ type: 'row', fields: [{ name: 'startsAt', type: 'date' }] }], {
+          useAsTitle: 'startsAt',
+        }),
+        deals: collection([
+          { name: 'owner', type: 'relationship', relationTo: 'people' },
+          { name: 'meeting', type: 'relationship', relationTo: 'meetings' },
+          { name: 'note', type: 'text', admin: { hidden: true } },
+        ]),
       },
       config: {},
       findByID: () => Promise.resolve({ id: 1, owner: 4, meeting: 5, note: 'x' }),
@@ -337,7 +324,7 @@ describe('ActivityField', () => {
       collectionSlug: 'deals',
       i18n: { fallbackLanguage: 'en', language: 'en', t: (key: string) => key },
       id: 1,
-      req: { payload: titled, user: { id: 1 } },
+      req: { frogbot: titled, user: { id: 1 } },
     });
 
     const [owner, meeting] = lines(renderToStaticMarkup(node)).map((line) =>
@@ -351,13 +338,11 @@ describe('ActivityField', () => {
   });
 
   it('names a user with no title by email, and a write with no user as Someone', async () => {
-    const named: NonNullable<ActivityFieldProps['req']>['payload'] = {
+    const named: NonNullable<ActivityFieldProps['req']>['frogbot'] = {
       collections: {
-        'audit-logs': { config: { fields: [{ name: 'user', relationTo: 'users' }] } },
-        users: {
-          config: { admin: { useAsTitle: 'name' }, fields: [{ name: 'name', type: 'text' }] },
-        },
-        deals: { config: { fields: [{ name: 'title', type: 'text' }] } },
+        'audit-logs': collection([{ name: 'user', relationTo: 'users' }]),
+        users: collection([{ name: 'name', type: 'text' }], { useAsTitle: 'name' }),
+        deals: collection([{ name: 'title', type: 'text' }]),
       },
       config: {},
       findByID: () => Promise.resolve({ id: 1, title: 'x' }),
@@ -379,7 +364,7 @@ describe('ActivityField', () => {
     const node = await ActivityField({
       collectionSlug: 'deals',
       id: 1,
-      req: { payload: named, user: { id: 3 } },
+      req: { frogbot: named, user: { id: 3 } },
     });
 
     const names = lines(renderToStaticMarkup(node)).map((line) => line.replace(/ · .*$/, ''));
@@ -389,13 +374,11 @@ describe('ActivityField', () => {
 
   it('does not look up related ids that only a create entry mentions', async () => {
     const lookups: unknown[] = [];
-    const created: NonNullable<ActivityFieldProps['req']>['payload'] = {
+    const created: NonNullable<ActivityFieldProps['req']>['frogbot'] = {
       collections: {
-        'audit-logs': { config: { fields: [] } },
-        companies: { config: { admin: { useAsTitle: 'name' }, fields: [] } },
-        deals: {
-          config: { fields: [{ name: 'company', type: 'relationship', relationTo: 'companies' }] },
-        },
+        'audit-logs': collection([]),
+        companies: collection([], { useAsTitle: 'name' }),
+        deals: collection([{ name: 'company', type: 'relationship', relationTo: 'companies' }]),
       },
       config: {},
       findByID: () => Promise.resolve({ id: 1, company: 8 }),
@@ -428,7 +411,7 @@ describe('ActivityField', () => {
     await ActivityField({
       collectionSlug: 'deals',
       id: 1,
-      req: { payload: created, user: { id: 1 } },
+      req: { frogbot: created, user: { id: 1 } },
     });
 
     expect(lookups).toEqual([[8]]);
@@ -448,7 +431,7 @@ describe('ActivityField', () => {
           collectionSlug: 'tickets',
           fieldSchemaMap,
           id: 1,
-          req: { payload, user: { id: 1 } },
+          req: { frogbot, user: { id: 1 } },
           schemaPath,
         }),
       );

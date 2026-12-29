@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { agentSlug, createChatSearchHarness } from './chat-search/harness.js';
@@ -18,7 +18,7 @@ function day(offset: number): string {
 describe('agent chat search, second outside review', () => {
   const harness = createChatSearchHarness();
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let alice: Person;
   let bob: Person;
   let dave: Person;

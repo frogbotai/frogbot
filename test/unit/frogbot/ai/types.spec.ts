@@ -1,27 +1,14 @@
 import { describe, expectTypeOf, it } from 'vitest';
 
-import type { AgentConfig, AgentModelId } from '../../../../packages/frogbot/src/agents/types.js';
-import type { CatalogModelId } from '../../../../packages/frogbot/src/ai/generated.js';
 import type {
   AIConfig,
-  BaseAIOpts,
   BedrockProviderEntry,
-  BuiltInProviderEntry,
   ModelId,
   ProviderConfig,
   VertexProviderEntry,
 } from '../../../../packages/frogbot/src/ai/types.js';
-import type { FrogBotTypes } from '../../../../packages/frogbot/src/types/generated.js';
 
 describe('AI config types', () => {
-  it('accepts true or an explicit apiKey for built-in providers', () => {
-    expectTypeOf<true>().toMatchTypeOf<ProviderConfig['openai']>();
-    expectTypeOf<Record<string, never>>().toMatchTypeOf<ProviderConfig['openai']>();
-    expectTypeOf({ apiKey: process.env.TEST_KEY }).toMatchTypeOf<ProviderConfig['openai']>();
-    expectTypeOf<{ apiKey: string | undefined }>().toMatchTypeOf<BuiltInProviderEntry>();
-    expectTypeOf<false>().not.toMatchTypeOf<ProviderConfig['openai']>();
-  });
-
   it('accepts ambient or explicit Bedrock credentials', () => {
     expectTypeOf<true>().toMatchTypeOf<ProviderConfig['bedrock']>();
     expectTypeOf<{ apiKey: string }>().not.toMatchTypeOf<ProviderConfig['bedrock']>();
@@ -82,21 +69,5 @@ describe('AI config types', () => {
     ];
 
     expectTypeOf(entries).toBeArray();
-  });
-
-  it('uses the catalog as the pre-generation agent model fallback', () => {
-    expectTypeOf<FrogBotTypes['models']>().toEqualTypeOf<CatalogModelId>();
-    expectTypeOf<ModelId>().toEqualTypeOf<CatalogModelId>();
-    expectTypeOf<NonNullable<AIConfig['defaultModel']>>().toEqualTypeOf<ModelId>();
-    expectTypeOf<'openai/gpt-6-sol'>().toMatchTypeOf<AgentModelId>();
-    expectTypeOf<'bedrock/us.anthropic.claude-sonnet-4-6'>().toMatchTypeOf<ModelId>();
-    expectTypeOf<'anthropic/claude-haiku-4-5'>().toMatchTypeOf<AgentConfig['model']>();
-  });
-
-  it('rejects arbitrary model strings', () => {
-    expectTypeOf<'internal/chat-v2'>().not.toMatchTypeOf<AgentModelId>();
-    expectTypeOf<'future/model'>().not.toMatchTypeOf<AgentConfig['model']>();
-    expectTypeOf<'future/model'>().not.toMatchTypeOf<ModelId>();
-    expectTypeOf<ModelId>().toEqualTypeOf<BaseAIOpts['model']>();
   });
 });

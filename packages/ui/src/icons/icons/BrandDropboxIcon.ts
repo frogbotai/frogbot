@@ -11,6 +11,6 @@ export const brandDropboxIcon: IconNode = [
   ],
 ];
 
-const BrandDropboxIcon = createLucideIcon('BrandDropboxIcon', brandDropboxIcon, 0, '0 0 24 24');
+const BrandDropboxIcon = createLucideIcon('BrandDropboxIcon', brandDropboxIcon, 0);
 
 export default BrandDropboxIcon;

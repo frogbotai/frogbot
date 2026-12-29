@@ -25,8 +25,6 @@ export type RecordPanelForm = {
   /** The form shows Live Preview. */
   previewing?: boolean;
   title?: string;
-  /** The saved record's `updatedAt`. */
-  updatedAt?: string;
 };
 
 /**
@@ -139,11 +137,10 @@ export type RecordPanelContextValue = {
   parent?: RecordPanelParent;
   /**
    * Renders the open record again after it changed elsewhere, as after a cell edit. Does nothing
-   * when another record is open or the panel's form has unsaved edits, or, given the change's
-   * `updatedAt`, when the open copy is that new already, as after the panel's own save. A record
-   * shown in Live Preview stays in it.
+   * when another record is open or the panel's form has unsaved edits. A record shown in Live
+   * Preview stays in it.
    */
-  reload: (id: number | string, updatedAt?: string) => void;
+  reload: (id: number | string) => void;
   /**
    * The `?record=` value that names a record of `collectionSlug`: its id, or `<slug>:<id>` when
    * the collection isn't the view's, as in `?record=projects:42`.

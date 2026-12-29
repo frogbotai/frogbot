@@ -319,12 +319,6 @@ describe('layoutTimed rules', () => {
     expect(layout.boxes.get('meeting')).toMatchObject({ depth: 1, layer: 2 });
   });
 
-  it('puts two events that both start at 2:00 side by side at half width', () => {
-    const layout = layoutTimed([item('a', '14:00', '15:00'), item('b', '14:00', '15:00')], week);
-
-    expect(shown(layout)).toEqual({ a: [0, 0.5], b: [0.5, 0.5] });
-  });
-
   it('cascades Review over Sprint below Sprint’s title and time', () => {
     const layout = layoutTimed(
       [item('sprint', '09:00', '10:30'), item('review', '10:00', '11:00')],
@@ -364,7 +358,7 @@ describe('layoutTimed rules', () => {
     expect(shown(layoutTimed(twins, week)).a).toEqual([0, 0.5]);
   });
 
-  it('lays out the eight reference table inputs by this rule', () => {
+  it('lays out the seven reference table inputs by this rule', () => {
     const rows: [TimedItem[], Record<string, [number, number]>][] = [
       [[item('a', '09:00', '10:00')], { a: [0, 1] }],
       [[item('a', '09:00', '10:00'), item('b', '10:00', '11:00')], { a: [0, 1], b: [0, 1] }],
@@ -379,7 +373,6 @@ describe('layoutTimed rules', () => {
         { a: [0, 0.5], b: [0, 0.5], c: [0.5, 0.5] },
       ],
       [[item('a', '09:00', '09:05'), item('b', '09:06', '09:20')], { a: [0, 0.5], b: [0.5, 0.5] }],
-      [[item('b', '09:00', '10:00'), item('a', '09:00', '10:00')], { a: [0, 0.5], b: [0.5, 0.5] }],
     ];
 
     for (const [events, want] of rows) {

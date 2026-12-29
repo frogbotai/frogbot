@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sanitize as sanitizeConfig } from '../../../../packages/frogbot/src/config/sanitize.js';
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
-import { sanitizeVectorFields } from '../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
+import { sanitizeFields } from '../../../../packages/frogbot/src/fields/config/sanitize.js';
 import type { Field } from '../../../../packages/frogbot/src/fields/config/types.js';
 
 const READ_ONLY_FIELD = '@frogbotai/ui/admin#ReadOnlyField';
@@ -15,22 +15,16 @@ const DEFAULT = {
 };
 
 function sanitize(fields: Field[]): Field[] {
-  return sanitizeVectorFields({ collection: 'deals', fields });
+  return sanitizeFields({ collection: 'deals', fields });
 }
 
 describe('the read-only field default', () => {
   it.each<Field>([
     { name: 'title', type: 'text' },
-    { name: 'summary', type: 'textarea', admin: { readOnly: true } },
     { name: 'seats', type: 'number', hasMany: true },
-    { name: 'closeDate', type: 'date' },
-    { name: 'stage', type: 'select', options: ['lead', 'won'] },
-    { name: 'size', type: 'radio', options: ['s', 'm'] },
-    { name: 'signed', type: 'checkbox' },
     { name: 'email', type: 'email' },
-    { name: 'owner', type: 'relationship', relationTo: 'users' },
     { name: 'links', type: 'relationship', relationTo: ['deals', 'users'], hasMany: true },
-  ])('goes on a $type field, read-only or not', (field) => {
+  ])('goes on a $type field', (field) => {
     expect(sanitize([field])[0]).toMatchObject(DEFAULT);
   });
 

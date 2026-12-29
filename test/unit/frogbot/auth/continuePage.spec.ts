@@ -1,17 +1,34 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { extractJWT } from 'payload/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
-  ADMIN_COLORS,
   adminTheme,
-  type ContinueLook,
   continueLook,
   continuePage,
 } from '../../../../packages/frogbot/src/auth/signIn/continuePage.js';
+import { PAGE_COLORS, type PageLook } from '../../../../packages/frogbot/src/endpoints/htmlPage.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
-import { readPayloadTokens } from '../../../../scripts/sync-payload-tokens.mjs';
+
+type Alias = { alias?: string; Value?: string };
+
+const figma = JSON.parse(
+  readFileSync(
+    join(import.meta.dirname, '../../../../packages/ui/design-system/figma.json'),
+    'utf8',
+  ),
+) as {
+  collections: {
+    Primitives: Record<string, { Value: string }>;
+    Color: Record<string, { Light: Alias; Dark: Alias }>;
+  };
+};
+
+const resolve = (value: Alias) =>
+  value.alias ? figma.collections.Primitives[value.alias].Value : value.Value;
 
 const t = ((key: string) =>
   ({ 'general:loading': 'Loading', 'general:next': 'Next' })[key] ?? key) as FrogBotRequest['t'];
@@ -25,29 +42,22 @@ const config = (theme?: string, cookiePrefix?: string) =>
 
 const cookie = (value?: string) => new Headers(value ? { cookie: value } : {});
 
-const render = async (look: ContinueLook, returnTo = '/admin', lang = 'en') => {
+const render = async (look: PageLook, returnTo = '/admin', lang = 'en') => {
   const response = continuePage({ returnTo, look, lang, t, headers: new Headers() });
 
   return { response, body: await response.text() };
 };
 
 describe('sign-in continue page', () => {
-  it("keeps ADMIN_COLORS equal to Payload's --color-bg and --color-text; update them after a Payload bump", () => {
-    const tokens = readPayloadTokens();
-    const resolve = (theme: 'light' | 'dark', name: string): string | undefined => {
-      const value = new Map(
-        [...tokens.page, ...tokens[theme]].map(([key, token]): [string, string] => [key, token]),
-      ).get(name);
-
-      const alias = /^var\((--[\w-]+)\)$/.exec(value ?? '')?.[1];
-
-      return alias ? resolve(theme, alias) : value;
-    };
-
-    for (const theme of ['light', 'dark'] as const) {
-      expect({ bg: resolve(theme, '--color-bg'), text: resolve(theme, '--color-text') }).toEqual(
-        ADMIN_COLORS[theme],
-      );
+  it('uses the design system background and foreground in light and dark', () => {
+    for (const [theme, mode] of [
+      ['light', 'Light'],
+      ['dark', 'Dark'],
+    ] as const) {
+      expect(PAGE_COLORS[theme]).toEqual({
+        bg: resolve(figma.collections.Color.background[mode]),
+        text: resolve(figma.collections.Color.foreground[mode]),
+      });
     }
   });
 
@@ -140,8 +150,8 @@ describe('sign-in continue page', () => {
   });
 
   it('paints the admin colours for each look, and the browser colours for plain', async () => {
-    const light = `background: ${ADMIN_COLORS.light.bg}`;
-    const dark = `background: ${ADMIN_COLORS.dark.bg}`;
+    const light = `background: ${PAGE_COLORS.light.bg}`;
+    const dark = `background: ${PAGE_COLORS.dark.bg}`;
 
     expect((await render('light')).body).toContain(light);
     expect((await render('light')).body).not.toContain(dark);

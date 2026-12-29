@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 
-import { kindFrom } from '../attachment-kind.js';
+import { fileExtension, kindFrom } from '../attachment-kind.js';
 
 /** A file the side panel shows: its bytes and an object URL for them. */
 export type PanelFile = {
@@ -81,12 +81,6 @@ const GENERIC_TYPES = new Set([
 const OLE_TYPES = new Set(['application/x-cfb', 'application/x-ole-storage']);
 
 const OLE_EXTENSIONS = new Set(['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx']);
-
-export function fileExtension(name: string): string {
-  const dot = name.lastIndexOf('.');
-
-  return dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
-}
 
 /**
  * The media type the panel picks a viewer by: the stored type, unless it's generic, then the
