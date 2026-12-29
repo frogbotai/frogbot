@@ -13,11 +13,12 @@ import {
 
 import { Popover, PopoverAnchor, PopoverContent } from '../components/popover.js';
 import { speechText } from './speech-text.js';
-import { onUserScroll, prefersReducedMotion } from './user-scroll.js';
+import { onUserScroll } from './user-scroll.js';
 
 export interface MessageScrubberProps {
   messages: UIMessage[];
-  onPin: (id: string | null) => void;
+  onJump: (id: string) => void;
+  onUnpin: () => void;
   pinned: string | null;
   scrollerRef: RefObject<HTMLDivElement | null>;
 }
@@ -69,7 +70,7 @@ function replyOf(messages: UIMessage[], userId: string) {
   return texts.length ? speechText(texts.join('\n\n')) : '';
 }
 
-function remOf(element: Element) {
+export function remOf(element: Element) {
   return parseFloat(getComputedStyle(element).fontSize) || 16;
 }
 
@@ -79,7 +80,13 @@ export function composerHeight(scroller: HTMLElement) {
   return value.endsWith('px') ? parseFloat(value) : 7 * remOf(document.documentElement);
 }
 
-export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: MessageScrubberProps) {
+export function MessageScrubber({
+  messages,
+  onJump,
+  onUnpin,
+  pinned,
+  scrollerRef,
+}: MessageScrubberProps) {
   const users = useMemo(
     () =>
       messages
@@ -100,9 +107,9 @@ export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: Messag
   const [active, setActive] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
 
-  const live = useRef({ focused, onPin, pinned });
+  const live = useRef({ focused, onUnpin, pinned });
 
-  live.current = { focused, onPin, pinned };
+  live.current = { focused, onUnpin, pinned };
 
   const shown = overflowing && users.length >= 2;
   const current = users.some((user) => user.id === pinned) ? pinned : (onScreen ?? users[0]?.id);
@@ -127,16 +134,16 @@ export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: Messag
       const line = top + scroller.clientHeight * 0.25;
       const band = top + scroller.clientHeight - composerHeight(scroller);
       const last = [...items.values()].at(-1)?.getBoundingClientRect().bottom ?? top;
-      const tops = users.map((user) => items.get(user.id)?.getBoundingClientRect().top);
+      const tops = users.map(
+        (user) => items.get(user.id)?.getBoundingClientRect().top ?? -Infinity,
+      );
+
       const seen: string[] = [];
       let next: string | null = null;
 
       users.forEach((user, index) => {
-        const start = tops[index];
-
-        if (start === undefined) return;
-
-        const end = tops.slice(index + 1).find((value) => value !== undefined) ?? last;
+        const start = tops[index] ?? -Infinity;
+        const end = tops[index + 1] ?? last;
 
         if (start <= line) next = user.id;
         if (Math.min(end, band) - Math.max(start, top) >= 1) seen.push(user.id);
@@ -179,7 +186,7 @@ export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: Messag
     scroller.addEventListener('scroll', sync, { passive: true });
 
     const stop = onUserScroll(scroller, () => {
-      if (live.current.pinned) live.current.onPin(null);
+      if (live.current.pinned) live.current.onUnpin();
     });
 
     sync();
@@ -212,22 +219,6 @@ export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: Messag
   }, [current, inView, shown]);
 
   if (!shown) return null;
-
-  const jump = (id: string) => {
-    const scroller = scrollerRef.current;
-    const item = scroller && itemsOf(scroller).get(id);
-
-    if (!scroller || !item) return;
-
-    const top =
-      scroller.scrollTop +
-      item.getBoundingClientRect().top -
-      scroller.getBoundingClientRect().top -
-      remOf(document.documentElement);
-
-    onPin(id);
-    scroller.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  };
 
   const show = () => {
     clearTimeout(closeTimer.current);
@@ -309,7 +300,7 @@ export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: Messag
                   data-distance={distance <= fisheye ? distance : undefined}
                   data-in-view={visible.has(user.id) || user.id === current || undefined}
                   tabIndex={user.id === (focused ?? current) ? 0 : -1}
-                  onClick={() => jump(user.id)}
+                  onClick={() => onJump(user.id)}
                   onFocus={() => {
                     setFocused(user.id);
                     setActive(user.id);
@@ -335,7 +326,7 @@ export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: Messag
         collisionPadding={8}
         side="right"
         sideOffset={10}
-        onClick={() => active && jump(active)}
+        onClick={() => active && onJump(active)}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onFocusOutside={insideRail}
         onMouseDown={(event) => event.preventDefault()}

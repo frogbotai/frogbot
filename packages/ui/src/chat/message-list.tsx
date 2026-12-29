@@ -6,6 +6,7 @@ import {
   type ReactNode,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -14,8 +15,10 @@ import ArrowDownIcon from '../icons/icons/ArrowDownIcon.js';
 import { LinkedRecords } from './linked-records.js';
 import { Message } from './message.js';
 import { MessageParts } from './message-parts.js';
-import { composerHeight, MessageScrubber } from './message-scrubber.js';
+import { MessageRows } from './message-rows.js';
+import { composerHeight, MessageScrubber, remOf } from './message-scrubber.js';
 import { SourceList } from './source-list.js';
+import { ROWS_PER_STEP, useDrawnRows } from './use-drawn-rows.js';
 import { LiveContext } from './use-paced-text.js';
 import type { TurnClock } from './use-turn-clock.js';
 import { onUserScroll, prefersReducedMotion } from './user-scroll.js';
@@ -74,8 +77,14 @@ function blurJump(button: HTMLElement | null, scroller: HTMLElement | null) {
   }
 }
 
-function glide(scroller: HTMLElement, top: number) {
-  const reduce = prefersReducedMotion();
+function rowOf(content: HTMLElement | null, id: string) {
+  return [...(content?.children ?? [])].find(
+    (child) => child instanceof HTMLElement && child.dataset.messageId === id,
+  );
+}
+
+function glide(scroller: HTMLElement, top: number, still: boolean) {
+  const reduce = still || prefersReducedMotion();
   const target = reduce || Math.abs(scroller.scrollTop - top) < 1 ? null : top;
 
   scroller.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
@@ -100,12 +109,40 @@ export function MessageList({
   const seen = useRef<{ first?: string; last?: string }>(undefined);
   const [showJump, setShowJump] = useState(false);
   const [cardAway, setCardAway] = useState(false);
+  const { start, drawTo } = useDrawnRows(messages, pending, ref);
+  const filling = start > 0;
   const waitingCount = useWaitingDecisions().inline.size;
   const [pinned, setPinned] = useState<string | null>(null);
   const pinnedRef = useRef(pinned);
   const wasPending = useRef(pending);
 
   pinnedRef.current = pinned;
+
+  const rows = useMemo(
+    () =>
+      messages.map((message, index) => (
+        <div
+          key={message.id}
+          aria-live={index < messages.length - ROWS_PER_STEP ? 'off' : undefined}
+          className="fb-message-list__item"
+          data-message-id={message.id}
+        >
+          <LiveContext value={pending && message === messages.at(-1)}>
+            {renderMessage ? (
+              renderMessage(message)
+            ) : (
+              <Message role={message.role}>
+                <LinkedRecords>
+                  <MessageParts id={message.id} parts={message.parts} role={message.role} />
+                  <SourceList parts={message.parts} />
+                </LinkedRecords>
+              </Message>
+            )}
+          </LiveContext>
+        </div>
+      )),
+    [messages, pending, renderMessage],
+  );
 
   useEffect(() => {
     if (wasPending.current && !pending) follow.current = false;
@@ -219,9 +256,7 @@ export function MessageList({
       last?.role === 'user' && last.id !== before?.last && (!opened || messages.length === 1);
 
     if (sent) {
-      const row = [...content.children].find(
-        (child) => child instanceof HTMLElement && child.dataset.messageId === last.id,
-      );
+      const row = rowOf(content, last.id);
 
       if (!row) return;
 
@@ -235,7 +270,7 @@ export function MessageList({
       setPinned(null);
       blurJump(jumpRef.current, scroller);
       setShowJump(false);
-      moving.current = glide(scroller, scroller.scrollTop + rowTop - view - offset);
+      moving.current = glide(scroller, scroller.scrollTop + rowTop - view - offset, filling);
 
       return;
     }
@@ -246,7 +281,7 @@ export function MessageList({
     follow.current = true;
     moving.current = null;
     scroller.scrollTop = scroller.scrollHeight;
-  }, [messages]);
+  }, [messages, filling]);
 
   useLayoutEffect(() => {
     const scroller = ref.current;
@@ -283,18 +318,26 @@ export function MessageList({
     moving.current = glide(
       scroller,
       scroller.scrollTop + card.getBoundingClientRect().top - band(scroller).top - offset,
+      filling,
     );
 
     card.focus({ preventScroll: true });
   };
 
-  const pin = (id: string | null) => {
-    setPinned(id);
+  const jumpTo = (id: string) => {
+    drawTo(id);
 
-    if (!id) return;
+    const scroller = ref.current;
+    const row = rowOf(contentRef.current, id);
+
+    if (!scroller || !row) return;
+
+    const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 
     follow.current = false;
+    setPinned(id);
     setShowJump(true);
+    glide(scroller, scroller.scrollTop + top - remOf(document.documentElement), filling);
   };
 
   return (
@@ -308,22 +351,9 @@ export function MessageList({
         {...props}
       >
         <div ref={contentRef} className="fb-message-list__content">
-          {messages.map((message) => (
-            <div key={message.id} className="fb-message-list__item" data-message-id={message.id}>
-              <LiveContext value={pending && message === messages.at(-1)}>
-                {renderMessage ? (
-                  renderMessage(message)
-                ) : (
-                  <Message role={message.role}>
-                    <LinkedRecords>
-                      <MessageParts id={message.id} parts={message.parts} role={message.role} />
-                      <SourceList parts={message.parts} />
-                    </LinkedRecords>
-                  </Message>
-                )}
-              </LiveContext>
-            </div>
-          ))}
+          <MessageRows contentRef={contentRef} scrollerRef={ref} start={start}>
+            {rows}
+          </MessageRows>
           <WorkingIndicator active={pending} clock={clock} icon={icon} />
         </div>
       </div>
@@ -345,7 +375,13 @@ export function MessageList({
         )}
         <ArrowDownIcon className="fb-message-list__jump-icon" />
       </button>
-      <MessageScrubber messages={messages} pinned={pinned} scrollerRef={ref} onPin={pin} />
+      <MessageScrubber
+        messages={messages}
+        pinned={pinned}
+        scrollerRef={ref}
+        onJump={jumpTo}
+        onUnpin={() => setPinned(null)}
+      />
     </div>
   );
 }
