@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { FindArgs, Payload } from 'payload';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { adapterName, bootJobsFixture, deferred, type FrogBotJob } from './fixture.js';
+import { adapterName, bootJobsFixture, type FrogBotJob } from './fixture.js';
 
 let fixture: Awaited<ReturnType<typeof bootJobsFixture>>;
 
@@ -40,8 +40,8 @@ afterAll(async () => {
 });
 
 function track(markers: string[]) {
-  const release = deferred();
-  const twoEntered = deferred();
+  const release = Promise.withResolvers<void>();
+  const twoEntered = Promise.withResolvers<void>();
   const state = { active: 0, peak: 0, entered: 0 };
 
   for (const marker of markers) {
@@ -75,7 +75,7 @@ function isRunningKeyLookup(args: FindArgs) {
 }
 
 function holdRunningKeyLookups(adapters: Payload['db'][], runners = 2) {
-  const barrier = deferred();
+  const barrier = Promise.withResolvers<void>();
   let lookups = 0;
 
   for (const adapter of adapters) {
@@ -194,8 +194,8 @@ describe(`concurrency keys: ${adapterName}`, () => {
     const queue = randomUUID();
     const holder = await queueKeyed(queue, 'yield');
     const waiting = await queueKeyed(queue, 'yield');
-    const entered = deferred();
-    const release = deferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
 
     fixture.actions.set(String(holder.input?.marker), async () => {
       entered.resolve();

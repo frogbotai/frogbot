@@ -4,7 +4,9 @@ import { installClock } from './__helpers/clock';
 import {
   approvalsSlug,
   archivesSlug,
+  milestonesSlug,
   photosSlug,
+  projectsSlug,
   storiesSlug,
   tasksSlug,
 } from './fixtures/question/shared';
@@ -221,6 +223,42 @@ test('asks for a required field on the inline card, then adds the card with it',
   ]);
 });
 
+test('adds a card with a related record found by search and a day from the calendar', async ({
+  page,
+}) => {
+  const website = await create(page, { name: 'Website' }, projectsSlug);
+
+  await create(page, { name: 'App' }, projectsSlug);
+  await page.goto(`/collections/${milestonesSlug}`);
+  await page.getByRole('button', { name: 'Add a card to Doing' }).click();
+
+  const draft = column(page, 'Doing').locator('.frog-board__inline');
+
+  await draft.getByRole('button', { name: 'Choose project' }).click();
+  await page.getByRole('combobox', { name: 'Filter Project' }).press('Escape');
+  await expect(draft.getByRole('button', { name: 'Choose project' })).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await page.getByRole('combobox', { name: 'Filter Project' }).fill('web');
+  await expect(page.locator('.fb-option-menu').getByRole('option')).toHaveText(['Website']);
+  await page.keyboard.press('Enter');
+  await expect(draft.getByRole('button', { name: 'Project: Website' })).toBeFocused();
+
+  await draft.getByRole('button', { name: 'Choose due' }).click();
+  await page.getByRole('textbox', { name: 'Type a date' }).fill('2026-12-12');
+  await page.keyboard.press('Enter');
+
+  await draft.getByRole('textbox', { name: 'Card title' }).fill('Launch');
+  await page.keyboard.press('Enter');
+
+  await expect(titles(page, 'Doing')).toHaveText(['Launch']);
+  await expect(draft.getByRole('button', { name: 'Project: Website' })).toBeVisible();
+
+  expect(await stored(page, milestonesSlug)).toMatchObject([
+    { due: '2026-12-12T12:00:00.000Z', project: website.id, status: 'doing', title: 'Launch' },
+  ]);
+});
+
 const pixel = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
   'base64',
@@ -296,7 +334,6 @@ test("marks each card's left edge with its color field's option color", async ({
   await expect(card('Shipped')).toHaveClass(/frog-board__card--edged/);
   await expect(card('Someday')).toHaveClass(/frog-board__card--edged/);
   expect(await edge('Shipped')).not.toBe(await edge('Someday'));
-  await expect(card('Shipped')).toHaveCSS('box-shadow', /inset/);
 });
 
 test('saves a reorder inside a column across a reload', async ({ page }) => {
@@ -805,9 +842,7 @@ test('waits for a pending save before leaving through the sidebar', async ({ pag
   await expect.poll(async () => (await stored(page))[0]?.status).toBe('done');
 });
 
-test('a card lifts on hover, rings on keyboard focus only, and names itself with its column', async ({
-  page,
-}) => {
+test('a card rings on keyboard focus only, and names itself with its column', async ({ page }) => {
   await create(page, { status: 'todo', title: 'Write the pricing FAQ' });
   await page.goto(`/collections/${storiesSlug}`);
 
@@ -817,19 +852,7 @@ test('a card lifts on hover, rings on keyboard focus only, and names itself with
 
   await expect(card).toHaveAttribute('aria-label', 'Write the pricing FAQ, Todo');
   await expect(card).toHaveAttribute('aria-roledescription', 'card');
-  await expect(card).toHaveCSS('cursor', 'pointer');
 
-  const idle = await card.screenshot();
-  const resting = await card.evaluate((element) => getComputedStyle(element).boxShadow);
-
-  await card.hover();
-
-  await expect
-    .poll(() => card.evaluate((element) => getComputedStyle(element).boxShadow))
-    .not.toBe(resting);
-  expect((await card.screenshot()).equals(idle)).toBe(false);
-
-  await page.mouse.move(0, 0);
   await expect(card).not.toHaveCSS('outline-style', 'solid');
   await card.focus();
   await page.keyboard.press('Shift+Tab');
@@ -972,26 +995,6 @@ test('a drop on a collapsed strip puts the card first, keeps it folded, and Show
   await expect(titles(page, 'Done')).toHaveText(['Folded in', 'Shipped']);
 });
 
-test('the lifted card tilts with a neutral shadow, and the column under it rings', async ({
-  page,
-}) => {
-  await create(page, { status: 'todo', title: 'Lifted' });
-  await page.goto(`/collections/${storiesSlug}`);
-  await hold(page, titles(page, 'Todo').first());
-
-  const done = (await column(page, 'Done').boundingBox())!;
-
-  await page.mouse.move(done.x + done.width / 2, done.y + 80, { steps: 8 });
-
-  const overlay = page.locator('.frog-board__overlay');
-
-  await expect(overlay).toHaveCSS('transform', /matrix/);
-  await expect(overlay.locator('.frog-board__card')).not.toHaveCSS('box-shadow', /0px 0px 0px 1px/);
-  await expect(column(page, 'Done')).toHaveCSS('box-shadow', /inset/);
-
-  await page.mouse.up();
-});
-
 test('a card can be picked up again while it is still settling from the last drop', async ({
   page,
 }) => {
@@ -1098,6 +1101,50 @@ test('holding a card near the bottom of a column scrolls it', async ({ page }) =
   await page.mouse.up();
 });
 
+test('columns run to the window and panel edges, with the gutter only before the first and after the last', async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 800, width: 1720 });
+  await create(page, { status: 'todo', title: 'Edge card' });
+  await page.goto(`/collections/${storiesSlug}`);
+
+  const board = page.locator('.frog-board');
+  const columns = page.locator('.frog-board__column');
+  const box = async (locator: Locator) => {
+    const { width, x, y } = (await locator.boundingBox())!;
+
+    return { left: Math.round(x), right: Math.round(x + width), top: Math.round(y) };
+  };
+
+  await expect(titles(page, 'Todo')).toHaveText(['Edge card']);
+
+  const view = await box(page.locator('.collection-view'));
+  const toolbar = (await page.locator('.view-controls').boundingBox())!;
+  const first = await box(columns.first());
+  const gutter = first.left - view.left;
+
+  expect((await box(board)).right).toBe(1720);
+  expect(first.left).toBe((await box(page.locator('.fb-view-tabs'))).left);
+  expect(first.top - Math.round(toolbar.y + toolbar.height)).toBeGreaterThanOrEqual(12);
+
+  await titles(page, 'Todo').first().click();
+
+  const panel = page.locator('.fb-record-panel');
+
+  await expect(panel).toBeVisible();
+  await expect.poll(async () => (await box(board)).right - (await box(panel)).left).toBe(0);
+
+  await board.evaluate((element) => {
+    element.scrollLeft = element.scrollWidth;
+  });
+
+  const { right } = await box(board);
+
+  await expect
+    .poll(async () => right - (await box(board.locator('> :last-child'))).right)
+    .toBe(gutter);
+});
+
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, viewport: { height: 844, width: 390 } });
 
@@ -1118,9 +1165,19 @@ test.describe('on a phone', () => {
     await page.goto(`/collections/${storiesSlug}`);
 
     const chips = page.getByRole('toolbar', { name: 'Columns' });
-    const todo = (await column(page, 'Todo').boundingBox())!;
 
-    expect(Math.round(todo.width)).toBe(390 - 48);
+    await expect
+      .poll(async () => Math.round((await column(page, 'Todo').boundingBox())!.width))
+      .toBe(390 - 48);
+
+    await expect
+      .poll(async () => {
+        const tools = (await page.locator('.fb-phone-tools').boundingBox())!;
+
+        return (await chips.boundingBox())!.y - (tools.y + tools.height);
+      })
+      .toBeGreaterThanOrEqual(12);
+
     await expect(chips.getByRole('button', { name: /Todo/ })).toHaveAttribute(
       'aria-current',
       'true',

@@ -1,7 +1,7 @@
 import type { Field } from 'payload';
 import { describe, expect, it } from 'vitest';
 
-import { sanitizeVectorFields } from '../../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
+import { sanitizeFields } from '../../../../../packages/frogbot/src/fields/config/sanitize.js';
 import { resolveInlineAdd } from '../../../../../packages/ui/src/admin/views/List/inlineAddFields.js';
 
 const fields: Field[] = [
@@ -62,6 +62,16 @@ describe('resolveInlineAdd', () => {
     })!();
 
     expect(setup).toMatchObject({ form: true, pickers: ['project'] });
+  });
+
+  it.each([
+    ['a month', { admin: { date: { pickerAppearance: 'monthOnly' } } }],
+    ['a time', { admin: { date: { pickerAppearance: 'timeOnly' } } }],
+    ['a date with a timezone', { timezone: true }],
+  ])('sends Enter to the form for %s, which the date menu cannot set', (_, options) => {
+    const due = { name: 'due', required: true, type: 'date', ...options } as Field;
+
+    expect(resolve({ extra: [due] })!()).toMatchObject({ form: true, pickers: ['project'] });
   });
 
   it('asks for no required field whose admin.condition hides it on the new record', () => {
@@ -163,7 +173,7 @@ describe('resolveInlineAdd', () => {
         enabled: true,
       })!();
 
-    const sanitized = sanitizeVectorFields({ collection: 'tasks', fields: raw as never });
+    const sanitized = sanitizeFields({ collection: 'tasks', fields: raw as never });
 
     expect(setup(raw)).toMatchObject({ form: false, pickers: ['project', 'severity'] });
     expect(setup(sanitized as Field[])).toMatchObject({

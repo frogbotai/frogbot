@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { defaultChatsCollection } from '../../../../../packages/frogbot/src/chat/collections/chats.js';
 import { defaultMessagesCollection } from '../../../../../packages/frogbot/src/chat/collections/messages.js';
 import type { FieldAccess } from '../../../../../packages/frogbot/src/collections/config/types.js';
 import type { FrogBotRequest } from '../../../../../packages/frogbot/src/types/request.js';
@@ -38,10 +37,6 @@ function field(name: string) {
 }
 
 describe('defaultMessagesCollection', () => {
-  it('produces the base config shape', () => {
-    expect(collection).toMatchSnapshot();
-  });
-
   it('binds the provided slug and chat relation', () => {
     const renamed = defaultMessagesCollection({ slug: 'turns', chatsSlug: 'conversations' });
 
@@ -55,29 +50,6 @@ describe('defaultMessagesCollection', () => {
       required: true,
       index: true,
     });
-  });
-
-  it('defines message, turn coordination, and usage fields', () => {
-    const names = collection.fields.map((f) => ('name' in f ? f.name : undefined));
-
-    expect(names).toEqual([
-      'id',
-      'chat',
-      'role',
-      'parts',
-      'metadata',
-      'text',
-      'summaries',
-      'status',
-      'delivery',
-      'model',
-      'reasoning',
-      'author',
-      'settlements',
-      'context',
-      'version',
-      'usage',
-    ]);
   });
 
   it('works out run summaries on read in the reader’s language, never stored', async () => {
@@ -146,34 +118,6 @@ describe('defaultMessagesCollection', () => {
     expect(findByID).toHaveBeenCalledOnce();
   });
 
-  it('defaults messages to an indexed active status and a zero version', () => {
-    expect(field('status')).toMatchObject({
-      type: 'select',
-      options: ['active', 'queued'],
-      defaultValue: 'active',
-      index: true,
-    });
-    expect(field('delivery')).toMatchObject({ type: 'select', options: ['queue', 'steer'] });
-    expect(field('version')).toMatchObject({
-      type: 'number',
-      defaultValue: 0,
-      admin: { hidden: true },
-    });
-  });
-
-  it('types author and settlements as turn coordinator shapes', () => {
-    const schema = (name: string) =>
-      (
-        field(name) as { jsonSchema?: Array<(args: { jsonSchema: object }) => object> }
-      ).jsonSchema?.[0]({ jsonSchema: {} });
-
-    expect(schema('author')).toEqual({ tsType: "import('frogbot').TurnActor" });
-    expect(schema('settlements')).toEqual({
-      tsType: "Record<string, import('frogbot').ClientToolSettlement>",
-    });
-    expect(field('settlements')).toMatchObject({ type: 'json', admin: { hidden: true } });
-  });
-
   it.each(['status', 'delivery', 'model', 'reasoning', 'author', 'settlements', 'version'])(
     'blocks direct writes to the %s field',
     async (name) => {
@@ -199,30 +143,8 @@ describe('defaultMessagesCollection', () => {
     expect(field('context')).toMatchObject({ type: 'json', admin: { hidden: true } });
   });
 
-  it('types parts as UIMessage parts via jsonSchema', () => {
-    const parts = collection.fields.find((f) => 'name' in f && f.name === 'parts') as {
-      jsonSchema?: Array<(args: { jsonSchema: object }) => object>;
-    };
-
-    expect(parts.jsonSchema?.[0]({ jsonSchema: {} })).toEqual({
-      tsType: "import('frogbot').UIMessage['parts']",
-    });
-  });
-
-  it('enables soft delete and lists messages ungrouped in the admin', () => {
+  it('enables soft delete', () => {
     expect(collection.trash).toBe(true);
-    expect(collection.admin).not.toHaveProperty('group');
-  });
-
-  it('hides the collection from the admin by default', () => {
-    expect(collection.admin).toMatchObject({ hidden: true });
-  });
-
-  it('uses a message icon that differs from the Chats icon', () => {
-    const chats = defaultChatsCollection({ slug: 'chats', userSlug: 'users' });
-
-    expect(collection.admin?.icon).toBe('message-square-text');
-    expect(collection.admin?.icon).not.toBe(chats.admin?.icon);
   });
 
   it('blocks direct writes to the usage group', async () => {

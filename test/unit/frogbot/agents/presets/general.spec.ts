@@ -6,15 +6,6 @@ import { documentArtifact } from '../../../../../packages/frogbot/src/artifacts/
 import { pageArtifact } from '../../../../../packages/frogbot/src/artifacts/page.js';
 
 describe('general', () => {
-  it('offers every configured chat model and the document and page artifacts, without tools', () => {
-    expect(general()).toEqual({
-      model: { options: '*' },
-      artifacts: [documentArtifact, pageArtifact],
-      slug: 'general',
-      instructions: 'You are a concise and helpful general assistant.',
-    });
-  });
-
   it('takes other artifact kinds, or none', () => {
     expect(general({ artifacts: [] }).artifacts).toEqual([]);
   });

@@ -74,15 +74,13 @@ This endpoint is available at `GET /api/orders/:id/tracking`.
 Use the standard Web API methods and properties for headers, URL parameters, and bodies:
 
 ```ts
-import { type Endpoint, frogbotError } from 'frogbot';
+import { type Endpoint, frogbotError, readJSONObject } from 'frogbot';
 
 export const searchEndpoint: Endpoint = {
   path: '/search',
   method: 'post',
   handler: async (req) => {
-    if (!req.url || !req.json) throw frogbotError('request.invalid', 'Send a JSON body.');
-
-    const url = new URL(req.url);
+    const url = new URL(req.url!);
     const limit = Number(url.searchParams.get('limit') ?? 10);
 
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
@@ -92,18 +90,11 @@ export const searchEndpoint: Endpoint = {
       });
     }
 
-    const body: unknown = await req.json();
+    const { query } = await readJSONObject(req);
 
-    if (
-      typeof body !== 'object' ||
-      body === null ||
-      Array.isArray(body) ||
-      ('query' in body && typeof body.query !== 'string')
-    ) {
+    if (query !== undefined && typeof query !== 'string') {
       throw frogbotError('request.invalid', '`query` must be a string.');
     }
-
-    const query = 'query' in body && typeof body.query === 'string' ? body.query : undefined;
 
     const result = await req.frogbot.find({
       collection: 'posts',
@@ -119,7 +110,7 @@ export const searchEndpoint: Endpoint = {
 };
 ```
 
-Use `req.text()` when a webhook signature must be checked against the unparsed body. Use `req.headers`, `req.method`, `req.url`, and `req.routeParams` directly.
+`readJSONObject` throws `request.invalid-json` when the body is broken or isn't an object. Use `req.text()` when a webhook signature must be checked against the unparsed body. Use `req.headers`, `req.method`, `req.url`, and `req.routeParams` directly.
 
 ## Authentication
 

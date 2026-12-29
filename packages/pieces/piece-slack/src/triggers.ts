@@ -1,11 +1,10 @@
-import { createHash } from 'node:crypto';
-
 import type { FrogBotRequest } from 'frogbot';
+import { payloadDedupeKey } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type SlackClient, slackValue } from './client.js';
 import { defineAppTrigger } from './define.js';
-import { slackEvent, slackWorkspace } from './webhook.js';
+import { eventMap, slackEvent, slackWorkspace } from './webhook.js';
 
 const emptyInput = z.object({});
 const messageFilters = {
@@ -32,30 +31,49 @@ async function event(args: { client: SlackClient; req: FrogBotRequest }) {
 }
 
 function emit(value: Record<string, unknown> | undefined) {
-  return value
-    ? [
-        {
-          dedupeKey: createHash('sha256').update(JSON.stringify(value)).digest('hex'),
-          data: value,
-        },
-      ]
-    : [];
-}
-
-function field(value: Record<string, unknown>, key: string) {
-  return key in value ? value[key] : undefined;
-}
-
-function eventMap(value: unknown) {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value))
-    : undefined;
+  return value ? [{ dedupeKey: payloadDedupeKey(value), data: value }] : [];
 }
 
 async function selfUser(client: SlackClient) {
   const response = await client.request('auth.test');
 
   return typeof response.user_id === 'string' ? response.user_id : undefined;
+}
+
+async function channelMessage({
+  client,
+  req,
+  input: { ignoreBots, channels = [] },
+}: {
+  client: SlackClient;
+  req: FrogBotRequest;
+  input: { ignoreBots: boolean; channels?: string[] };
+}) {
+  const value = await event({ client, req });
+
+  if (!value || !['channel', 'group'].includes(String(value.channel_type))) return undefined;
+  if (channels.length && !channels.includes(String(value.channel))) return undefined;
+  if (ignoreBots && value.bot_id) return undefined;
+
+  return value;
+}
+
+async function directMessage({
+  client,
+  req,
+  input: { ignoreBots, ignoreSelfMessages },
+}: {
+  client: SlackClient;
+  req: FrogBotRequest;
+  input: { ignoreBots: boolean; ignoreSelfMessages: boolean };
+}) {
+  const value = await event({ client, req });
+
+  if (!value || value.channel_type !== 'im') return undefined;
+  if (ignoreBots && value.bot_id) return undefined;
+  if (ignoreSelfMessages && value.user === (await selfUser(client))) return undefined;
+
+  return value;
 }
 
 function command(text: unknown, userId: string, commands: string[]) {
@@ -81,12 +99,7 @@ export const messageCreated = defineAppTrigger({
   input: anyMessageInput,
   output: eventOutput,
   async run(args) {
-    const value = await event(args);
-
-    if (!value || !['channel', 'group'].includes(String(field(value, 'channel_type')))) return [];
-    if (args.input.ignoreBots && field(value, 'bot_id')) return [];
-
-    return emit(value);
+    return emit(await channelMessage(args));
   },
 });
 
@@ -100,13 +113,9 @@ export const channelMessageCreated = defineAppTrigger({
   input: channelMessageInput,
   output: eventOutput,
   async run(args) {
-    const value = await event(args);
+    const value = await channelMessage(args);
 
-    if (!value || !['channel', 'group'].includes(String(field(value, 'channel_type')))) return [];
-    if (field(value, 'channel') !== args.input.channel) return [];
-    if (args.input.ignoreBots && field(value, 'bot_id')) return [];
-
-    return emit(value);
+    return value?.channel === args.input.channel ? emit(value) : [];
   },
 });
 
@@ -120,15 +129,7 @@ export const directMessageCreated = defineAppTrigger({
   input: directMessageInput,
   output: eventOutput,
   async run(args) {
-    const value = await event(args);
-
-    if (!value || field(value, 'channel_type') !== 'im') return [];
-    if (args.input.ignoreBots && field(value, 'bot_id')) return [];
-    if (args.input.ignoreSelfMessages && field(value, 'user') === (await selfUser(args.client))) {
-      return [];
-    }
-
-    return emit(value);
+    return emit(await directMessage(args));
   },
 });
 
@@ -148,19 +149,11 @@ export const channelMentionCreated = defineAppTrigger({
   input: mentionInput,
   output: eventOutput,
   async run(args) {
-    const value = await event(args);
+    const value = await channelMessage(args);
 
-    if (!value || !['channel', 'group'].includes(String(field(value, 'channel_type')))) return [];
-    if (
-      args.input.channels.length &&
-      !args.input.channels.includes(String(field(value, 'channel')))
-    ) {
-      return [];
-    }
+    if (!value) return [];
 
-    if (args.input.ignoreBots && field(value, 'bot_id')) return [];
-
-    const text = String(field(value, 'text') ?? '');
+    const text = String(value.text ?? '');
     const users = args.input.users.filter((id) => text.includes(`<@${id}>`));
     const groups = args.input.userGroups.filter((id) => text.includes(`<!subteam^${id}`));
 
@@ -201,16 +194,12 @@ function reactionTrigger<const TSlug extends string>(
       const value = await event(args);
 
       if (!value) return [];
-      if (args.input.user && field(value, 'user') !== args.input.user) return [];
-      if (
-        args.input.emojis.length &&
-        !args.input.emojis.includes(String(field(value, 'reaction')))
-      ) {
+      if (args.input.user && value.user !== args.input.user) return [];
+      if (args.input.emojis.length && !args.input.emojis.includes(String(value.reaction))) {
         return [];
       }
 
-      const item = eventMap(field(value, 'item'));
-      const itemChannel = item ? field(item, 'channel') : undefined;
+      const itemChannel = eventMap(value.item)?.channel;
 
       if (args.input.channels.length && !args.input.channels.includes(String(itemChannel))) {
         return [];
@@ -259,19 +248,8 @@ export const channelCommandCreated = defineAppTrigger({
   input: commandInput,
   output: eventOutput,
   async run(args) {
-    const value = await event(args);
-
-    if (!value || !['channel', 'group'].includes(String(field(value, 'channel_type')))) return [];
-    if (
-      args.input.channels.length &&
-      !args.input.channels.includes(String(field(value, 'channel')))
-    ) {
-      return [];
-    }
-
-    if (args.input.ignoreBots && field(value, 'bot_id')) return [];
-
-    const parsed = command(field(value, 'text'), args.input.user, args.input.commands);
+    const value = await channelMessage(args);
+    const parsed = command(value?.text, args.input.user, args.input.commands);
 
     return parsed ? emit({ ...value, parsed_command: parsed }) : [];
   },
@@ -287,15 +265,9 @@ export const directMentionCreated = defineAppTrigger({
   input: directMentionInput,
   output: eventOutput,
   async run(args) {
-    const value = await event(args);
+    const value = await directMessage(args);
 
-    if (!value || field(value, 'channel_type') !== 'im') return [];
-    if (args.input.ignoreBots && field(value, 'bot_id')) return [];
-    if (args.input.ignoreSelfMessages && field(value, 'user') === (await selfUser(args.client))) {
-      return [];
-    }
-
-    return String(field(value, 'text') ?? '').includes(`<@${args.input.user}>`) ? emit(value) : [];
+    return String(value?.text ?? '').includes(`<@${args.input.user}>`) ? emit(value) : [];
   },
 });
 
@@ -311,15 +283,8 @@ export const directCommandCreated = defineAppTrigger({
   input: directCommandInput,
   output: eventOutput,
   async run(args) {
-    const value = await event(args);
-
-    if (!value || field(value, 'channel_type') !== 'im') return [];
-    if (args.input.ignoreBots && field(value, 'bot_id')) return [];
-    if (args.input.ignoreSelfMessages && field(value, 'user') === (await selfUser(args.client))) {
-      return [];
-    }
-
-    const parsed = command(field(value, 'text'), args.input.user, args.input.commands);
+    const value = await directMessage(args);
+    const parsed = command(value?.text, args.input.user, args.input.commands);
 
     return parsed ? emit({ ...value, parsed_command: parsed }) : [];
   },
@@ -335,11 +300,9 @@ export const userJoined = defineAppTrigger({
   async run(args) {
     const value = await event(args);
 
-    if (!value || field(value, 'type') !== 'team_join') return [];
+    if (!value || value.type !== 'team_join') return [];
 
-    const joined = eventMap(field(value, 'user'));
-
-    return emit(joined);
+    return emit(eventMap(value.user));
   },
 });
 
@@ -353,11 +316,11 @@ export const messageSaved = defineAppTrigger({
   async run(args) {
     const value = await event(args);
 
-    if (!value || field(value, 'type') !== 'star_added') return [];
+    if (!value || value.type !== 'star_added') return [];
 
-    const item = eventMap(field(value, 'item'));
+    const item = eventMap(value.item);
 
-    return item && field(item, 'type') === 'message' ? emit(item) : [];
+    return item?.type === 'message' ? emit(item) : [];
   },
 });
 
@@ -371,11 +334,9 @@ export const customEmojiAdded = defineAppTrigger({
   async run(args) {
     const value = await event(args);
 
-    if (!value || field(value, 'type') !== 'emoji_changed' || field(value, 'subtype') !== 'add') {
-      return [];
-    }
+    if (!value || value.type !== 'emoji_changed' || value.subtype !== 'add') return [];
 
-    return emit({ id: field(value, 'name'), image: field(value, 'value') });
+    return emit({ id: value.name, image: value.value });
   },
 });
 
@@ -393,7 +354,7 @@ export const modalInteraction = defineAppTrigger({
   async run(args) {
     const value = await event(args);
 
-    if (!value || field(value, 'type') !== args.input.interactionType) return [];
+    if (!value || value.type !== args.input.interactionType) return [];
 
     const safe = Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'token'));
 

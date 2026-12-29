@@ -1,10 +1,9 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
-
 import type { FrogBotRequest } from 'frogbot';
+import { hmacMatches } from 'frogbot/pieces';
 
 const replayWindowSeconds = 300;
 
-function eventMap(value: unknown): Record<string, unknown> | undefined {
+export function eventMap(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? Object.fromEntries(Object.entries(value))
     : undefined;
@@ -86,7 +85,7 @@ export async function verifySlackWebhook({
   const timestampHeader = req.headers.get('x-slack-request-timestamp');
   const signature = req.headers.get('x-slack-signature');
 
-  if (!timestampHeader || !signature || !/^v0=[a-f0-9]{64}$/.test(signature)) return false;
+  if (!timestampHeader || !signature?.startsWith('v0=')) return false;
 
   const timestamp = Number(timestampHeader);
   const now = Math.floor(Date.now() / 1000);
@@ -107,21 +106,12 @@ export async function verifySlackWebhook({
     return false;
   }
 
-  const expected = `v0=${createHmac('sha256', options.signingSecret)
-    .update(`v0:${timestampHeader}:${rawBody}`)
-    .digest('hex')}`;
-
-  const suppliedBytes = Buffer.from(signature);
-  const expectedBytes = Buffer.from(expected);
-
-  if (
-    suppliedBytes.length !== expectedBytes.length ||
-    !timingSafeEqual(suppliedBytes, expectedBytes)
-  ) {
-    return false;
-  }
-
-  return true;
+  return hmacMatches({
+    secret: options.signingSecret,
+    body: `v0:${timestampHeader}:${rawBody}`,
+    signature: signature.slice('v0='.length),
+    encoding: 'hex',
+  });
 }
 
 export function slackHandshake(req: FrogBotRequest) {

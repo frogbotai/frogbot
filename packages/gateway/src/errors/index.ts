@@ -1,4 +1,4 @@
-export { ClientAbortError, isClientAbort, isUpstreamAbortError } from './clientAbort.js';
+export { isClientAbort, isUpstreamAbortError } from './clientAbort.js';
 export type {
   AnthropicErrorEnvelope,
   AnthropicErrorType,
@@ -20,6 +20,7 @@ export {
   GatewayError,
   InvalidToolArgumentsError,
   isGatewayError,
+  ModelCannotStreamError,
   ModelIdError,
   ModelNotAllowedError,
   ModelNotFoundError,
@@ -32,6 +33,6 @@ export {
   StructuredOutputError,
   UnsupportedModalityError,
 } from './gatewayError.js';
-export { headersForError, isRetryableError } from './normalizeAiSdkError.js';
-export { CONTEXT_OVERFLOW_ENVELOPE, isContextOverflow } from './overflow.js';
-export { buildRetryHeaders, isRetryableStatus } from './retryHeaders.js';
+export { headersForError } from './normalizeAiSdkError.js';
+export { isContextOverflow } from './overflow.js';
+export { isInsufficientQuota } from './quota.js';

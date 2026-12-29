@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { aboutIssue, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { issueFields, issueFieldsInput } from '../fields.js';
@@ -12,11 +11,7 @@ export const updateIssue = defineAction({
   label: { en: 'Update issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? aboutIssue(
-          calls[0].input.issueKey,
-          (key) => `updated Jira issue ${key}`,
-          'updated a Jira issue',
-        )
+      ? aboutIssue(calls[0].input.issueKey, 'updated')
       : `updated ${calls.length} Jira issues`,
   description:
     'Update fields on a Jira issue, and optionally move it through a workflow transition first. Returns the updated issue.',
@@ -37,7 +32,7 @@ export const updateIssue = defineAction({
     assignee: userOptions,
     priority: priorityOptions,
   },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const path = issuePath(input.issueKey);
 
     if (input.transitionId) {
@@ -45,7 +40,7 @@ export const updateIssue = defineAction({
         method: 'POST',
         path: `${path}/transitions`,
         body: { transition: { id: input.transitionId } },
-        signal: signal(req),
+        signal,
       });
     }
 
@@ -55,7 +50,7 @@ export const updateIssue = defineAction({
     };
 
     if (Object.keys(fields).length === 0) {
-      return client.request(issue, { path, signal: signal(req) });
+      return client.request(issue, { path, signal });
     }
 
     return client.request(issue, {
@@ -63,7 +58,7 @@ export const updateIssue = defineAction({
       path,
       query: { returnIssue: true },
       body: { fields },
-      signal: signal(req),
+      signal,
     });
   },
 });

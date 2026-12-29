@@ -1,4 +1,8 @@
-import type { ImportExportPluginOptions } from '@frogbotai/plugin-import-export';
+import type {
+  ImportExportCollectionOverride,
+  ImportExportPluginOptions,
+} from '@frogbotai/plugin-import-export';
+import { allow } from '@frogbotai/plugin-roles';
 
 /** Imports and exports run at once, so a CSV lands as soon as it is saved. */
 const importable = ['projects', 'tasks'].map((slug) => ({
@@ -7,25 +11,14 @@ const importable = ['projects', 'tasks'].map((slug) => ({
   export: { disableJobsQueue: true },
 }));
 
-function isManager(user: object | null): boolean {
-  const roles: unknown = user && 'roles' in user ? user.roles : [];
-
-  return (
-    Array.isArray(roles) &&
-    roles.some((role) => role === 'admin' || role === 'manager')
-  );
-}
-
-type CollectionOverride = NonNullable<
-  ImportExportPluginOptions['overrideImportCollection']
->;
-
 /** Anyone signed in runs an import or export; only admins and managers delete one. */
-export const managedRuns: CollectionOverride = ({ collection }) => ({
+export const managedRuns: ImportExportCollectionOverride = ({
+  collection,
+}) => ({
   ...collection,
   access: {
     ...collection.access,
-    delete: ({ req }) => isManager(req.user),
+    delete: allow('admin', 'manager'),
   },
 });
 

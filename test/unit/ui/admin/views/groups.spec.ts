@@ -12,7 +12,9 @@ import {
   toggleCollapsed,
 } from '../../../../../packages/ui/src/admin/views/groups/layout.js';
 import {
+  groupByPath,
   hasFixedGroups,
+  resolveGroupBy,
   resolveGroups,
 } from '../../../../../packages/ui/src/admin/views/groups/resolve.js';
 
@@ -31,6 +33,23 @@ const req = { i18n: { t: (key: string) => key } } as never;
 describe('list groups', () => {
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('groups by the query, then the configured field, and not at all when the query says so', () => {
+    const resolve = (query: Record<string, unknown>) =>
+      resolveGroupBy({ configuredGroupBy: 'configured', query });
+
+    expect(resolve({ groupBy: '-query' })).toBe('-query');
+    expect(resolve({})).toBe('configured');
+    expect(resolve({ groupBy: '' })).toBe('');
+    expect(resolve({ groupBy: undefined })).toBe('');
+    expect(resolveGroupBy({ query: {} })).toBe('');
+  });
+
+  it('strips direction only from the selected field path', () => {
+    expect(groupByPath('-workflow.stage')).toBe('workflow.stage');
+    expect(groupByPath('workflow.stage')).toBe('workflow.stage');
+    expect(groupByPath('')).toBeUndefined();
   });
 
   it('lists select groups in option order and checkbox groups as true then false', async () => {

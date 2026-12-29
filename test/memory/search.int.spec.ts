@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { databaseMemory } from 'frogbot/memory';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -17,7 +17,7 @@ describe(`memory search without AI (${database})`, () => {
     memory: () => databaseMemory({ scopes: { client: ({ chat }) => chat?.client as string } }),
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     frogbot = await harness.boot();
@@ -80,7 +80,7 @@ describe.skipIf(database === 'mongodb')('memory search by meaning', () => {
     memory: () => databaseMemory({ embeddingModel, dimensions }),
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let model: StubEmbeddingModel;
 
   beforeAll(async () => {

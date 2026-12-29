@@ -1,6 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { LOCAL_SIGN_IN_ENV } from '../../auth/localSignInEnv.js';
 import { FROGBOT_VERSION } from '../../version.js';
@@ -55,14 +54,6 @@ type Server = {
 export const SETTINGS_SIGNAL = 'SIGUSR2';
 
 const tail = (text: string) => text.trimEnd().split('\n').slice(-ERROR_TAIL_LINES).join('\n');
-
-function includesBuilds(dir: string): boolean {
-  try {
-    return readFileSync(join(dir, 'tsconfig.json'), 'utf8').includes('.frogbot/builds/');
-  } catch {
-    return false;
-  }
-}
 
 export type SuperviseOptions = {
   dir: string;
@@ -136,6 +127,10 @@ export async function supervise({
     autostart,
   };
 
+  const noteSkipped = (hosts: string[]) => {
+    for (const host of hosts) log.write('supervisor', `not listening on ${host}: no IPv6 here`);
+  };
+
   const save = (changes: Partial<Registration>) => {
     if (stopping) return;
     Object.assign(registration, changes);
@@ -150,16 +145,9 @@ export async function supervise({
     `up at ${registration.url} (pid ${process.pid}, FrogBot ${FROGBOT_VERSION})`,
   );
 
-  for (const host of skipped) log.write('supervisor', `not listening on ${host}: no IPv6 here`);
+  noteSkipped(skipped);
 
-  if (includesBuilds(dir)) {
-    log.write(
-      'supervisor',
-      'tsconfig.json includes .frogbot/builds/…; remove those lines or a deleted route breaks `tsc`',
-    );
-  }
-
-  async function launch(slot: Slot, serverMode: ServiceMode): Promise<Server> {
+  async function launch(slot: Slot, serverMode: ServiceMode): Promise<Server | undefined> {
     const serverPort = await freePort();
     const child = runtimes[serverMode].start(app, slot, serverPort);
     const output = outputTail(child);
@@ -176,6 +164,12 @@ export async function supervise({
     } catch (error) {
       await stopServer(child);
       throw new StepError((error as Error).message, output());
+    }
+
+    if (stopping) {
+      await stopServer(child);
+
+      return undefined;
     }
 
     return server;
@@ -236,7 +230,9 @@ export async function supervise({
 
       relaunching = launch(server.slot, server.mode).then(
         (next) => {
-          if (stopping || current !== server) {
+          if (!next) return;
+
+          if (current !== server) {
             void stopServer(next.child);
 
             return;
@@ -314,11 +310,7 @@ export async function supervise({
 
       const server = await launch(slot, target);
 
-      if (stopping) {
-        await stopServer(server.child);
-
-        return;
-      }
+      if (!server) return;
 
       swap(server, { built: !dev });
       if (!dev) publicEnv = baked;
@@ -330,7 +322,7 @@ export async function supervise({
 
       booted = true;
       reportBoot();
-      void advise().then(noteAdvisory);
+      void advise().then((result) => noteAdvisory(result));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const output = error instanceof StepError ? error.output : '';
@@ -338,17 +330,15 @@ export async function supervise({
       const advisory = refused ? await advise() : undefined;
       const known = refused ? (advisory?.line ?? securityFallback(advisory?.version)) : undefined;
 
-      const advised = registration.advisory;
-
       if (current) mode = current.mode;
       else if (requested) mode = from;
 
       log.write('supervisor', `update failed: ${summarize(error)}`);
-      if (refused) noteAdvisory(advisory);
-      else void advise().then(noteAdvisory);
-      if (known && (known !== registration.advisory || known === advised)) {
+
+      if (known) {
         log.write('supervisor', known);
-      }
+        noteAdvisory(advisory, { quiet: true });
+      } else void advise().then((result) => noteAdvisory(result));
 
       save({
         state: current || dev ? 'update failed' : 'build failed',
@@ -373,7 +363,7 @@ export async function supervise({
     onBoot?.(error);
   }
 
-  function noteAdvisory(result: AdvisoryResult | undefined) {
+  function noteAdvisory(result: AdvisoryResult | undefined, { quiet = false } = {}) {
     if (result?.version !== installedNextVersion(dir)) return;
     if (result?.offline && result.version === advisedVersion) return;
 
@@ -381,7 +371,7 @@ export async function supervise({
 
     advisedVersion = result?.version;
     if (line === registration.advisory) return;
-    if (line) log.write('supervisor', line);
+    if (line && !quiet) log.write('supervisor', line);
     save({ advisory: line });
   }
 
@@ -394,11 +384,7 @@ export async function supervise({
     try {
       const server = await launch(slot, 'production');
 
-      if (stopping) {
-        await stopServer(server.child);
-
-        return;
-      }
+      if (!server) return;
 
       swap(server);
       if (state === 'update failed') save({ state, lastError });
@@ -486,11 +472,7 @@ export async function supervise({
     if (stopping || !next || next.port === registration.port) return;
 
     try {
-      const skippedHosts = await proxy.move(next.port);
-
-      for (const host of skippedHosts) {
-        log.write('supervisor', `not listening on ${host}: no IPv6 here`);
-      }
+      noteSkipped(await proxy.move(next.port));
     } catch (error) {
       log.write('supervisor', `couldn't move to port ${next.port}: ${summarize(error)}`);
       writeSavedPort(paths.port, { port: registration.port, chosen });

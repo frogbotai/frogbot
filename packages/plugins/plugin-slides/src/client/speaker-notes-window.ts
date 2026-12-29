@@ -11,9 +11,8 @@ export type SpeakerNotesPopupState = {
   nextTitle: string | null;
 };
 
-/** Opens a synced Speaker Notes popup window with elapsed timer, A−/A+ text size, and Prev/Next controls. */
 export function openSpeakerNotesPopup(
-  onNavigate: (direction: 'prev' | 'next') => void,
+  onNavigate: (direction: 'previous' | 'next') => void,
 ): Window | null {
   const win = window.open('', 'frogbot-slides-speaker-notes', 'width=560,height=480');
 
@@ -76,7 +75,9 @@ export function openSpeakerNotesPopup(
     if (bodyEl) bodyEl.style.fontSize = `${fontSize}px`;
   });
 
-  win.document.getElementById('fb-sn-prev')?.addEventListener('click', () => onNavigate('prev'));
+  win.document
+    .getElementById('fb-sn-prev')
+    ?.addEventListener('click', () => onNavigate('previous'));
 
   win.document
     .getElementById('fb-sn-next-btn')
@@ -85,7 +86,6 @@ export function openSpeakerNotesPopup(
   return win;
 }
 
-/** Updates an open Speaker Notes popup window with the active slide, timer, notes, and next-slide title. */
 export function updateSpeakerNotesPopup(win: Window | null, state: SpeakerNotesPopupState): void {
   if (!win || win.closed) return;
 

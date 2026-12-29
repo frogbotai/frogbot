@@ -1,7 +1,7 @@
 import { applyUserReadAccess } from 'payload/internal';
 import { generatePayloadCookie } from 'payload/shared';
 
-import { safeReturnTo } from '../../connections/oauth/state.js';
+import { requireReturnTo } from '../../connections/oauth/state.js';
 import { toPayloadRequest } from '../../seams/request.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { headersWithCors } from '../../utilities/request.js';
@@ -43,7 +43,7 @@ export async function finishSignIn(args: FinishSignInArgs): Promise<Response> {
   const returnTo =
     args.response === 'json'
       ? undefined
-      : safeReturnTo(args.returnTo, config.serverURL || new URL(req.url!).origin);
+      : requireReturnTo(args.returnTo, config.serverURL || new URL(req.url!).origin);
 
   req.context.signIn = { method };
   const { user, token, exp } = await issueSession({ req, collectionSlug, userId });

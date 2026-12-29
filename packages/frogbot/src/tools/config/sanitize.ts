@@ -120,14 +120,6 @@ export function sanitizeToolList(
 
     toolSlugs.add(tool.slug);
 
-    const sanitizedTool: AnyTool = {
-      ...tool,
-      description: tool.description,
-      execute: tool.execute,
-      inputSchema: tool.inputSchema,
-      slug: tool.slug,
-    };
-
-    return sanitizedTool;
+    return tool;
   });
 }

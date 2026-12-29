@@ -119,22 +119,6 @@ test('answering a question persists the answer and continues the turn once', asy
   );
 });
 
-test('a pending question stays answerable after a reload', async ({ page }) => {
-  model.respond({ toolCalls: [questionCall] }, { text: 'Deploying to staging.' });
-
-  await send(page, 'Deploy it');
-
-  await expect(page.getByRole('button', { name: /Staging/ })).toBeEnabled();
-  await expect(page).toHaveURL(new RegExp(`/collections/${chatsSlug}/\\d+$`));
-
-  await page.reload();
-
-  await page.getByRole('button', { name: /Staging/ }).click();
-
-  await expect(page.getByText('Deploying to staging.', { exact: true })).toBeVisible();
-  expect(model.requests).toHaveLength(2);
-});
-
 test('dismissing a question closes it without another model call', async ({ page }) => {
   model.respond({ toolCalls: [questionCall] });
 

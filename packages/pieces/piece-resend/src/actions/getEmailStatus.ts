@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineAction } from '../define.js';
 
-const input = z.object({ email_id: z.string() }).passthrough();
+const input = z.object({ email_id: z.string() });
 
 export const getEmailStatus = defineAction({
   slug: 'getEmailStatus',

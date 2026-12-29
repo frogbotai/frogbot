@@ -21,8 +21,9 @@ export const listBranches = defineAction({
   input: z.object({ project, search: z.string().optional(), ...pageFields }),
   output,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.page(`${projectPath(input.project)}/repository/branches`, branch, {
       query: { search: input.search, ...pageQuery(input) },
+      signal,
     }),
 });

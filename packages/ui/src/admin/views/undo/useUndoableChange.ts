@@ -1,18 +1,24 @@
 'use client';
 
-import { useConfig, useTranslation } from '@payloadcms/ui';
+import { useConfig } from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
 import { createElement, useCallback, useEffect, useMemo } from 'react';
 
-import { createNotify, dismissToast, showUndoToast, type Translate } from '../notify.js';
+import {
+  createNotify,
+  dismissToast,
+  showUndoToast,
+  type Translate,
+  useTranslate,
+} from '../notify.js';
 import type { SavePatch } from '../records/saveQueue.js';
 import {
+  deleteRecord,
   pendingSaves,
   type SavedDoc,
   type SaveRecordProps,
-  useSaveRecord,
+  useQueuedSave,
 } from '../records/saveRecord.js';
-import { SaveRecordError } from '../records/saveRecordError.js';
 import { UndoToastAction } from './UndoToastAction.js';
 import {
   createUndoToasts,
@@ -95,8 +101,8 @@ export type UndoRecordProps = {
   id: number | string;
   /** Runs with the saved document once the record is back. */
   onReverted?: (doc: SavedDoc) => Promise<void> | void;
-  /** More of the save, such as `depth`, `populate` or `extraQuery`. */
-  save?: Omit<SaveRecordProps, 'collectionSlug' | 'id' | 'patch' | 'quiet' | 'retry'>;
+  /** The `depth` and `extraQuery` to save them back with, such as the change's own `locale`. */
+  save?: Pick<SaveRecordProps, 'depth' | 'extraQuery'>;
   /** The record's `updatedAt` after the change: Undo refuses when the record changed since. */
   since?: string;
 };
@@ -117,26 +123,25 @@ export type UndoRemoveProps = {
  * the per-record save queue, so an early Undo waits behind the change's own save; a trashed
  * record's `before` is `{ deletedAt: null }` with `save: { extraQuery: { trash: true } }`.
  * `remove` builds the undo of a create or duplicate: the new record goes to trash where the
- * collection has trash, and is deleted otherwise. The ⌘Z binding
- * is parked with the keyboard engine; the toast's button is the way to undo.
+ * collection has trash, and is deleted otherwise.
  */
 export function useUndoableChange() {
   const { config } = useConfig();
-  const { i18n } = useTranslation();
-  const saveRecord = useSaveRecord();
+  const t = useTranslate();
+  const queuedSave = useQueuedSave();
   const api = config.routes.api;
 
   useEffect(() => {
-    translate = i18n.t as Translate;
-  }, [i18n]);
+    translate = t;
+  }, [t]);
 
   const offer = useCallback(
     (change: UndoOffer) => {
-      translate = i18n.t as Translate;
+      translate = t;
 
       return undoToasts().push(change);
     },
-    [i18n],
+    [t],
   );
 
   const record = useCallback(
@@ -160,19 +165,19 @@ export function useUndoableChange() {
           }
         }
 
-        const doc = await saveRecord({
+        const doc = await queuedSave({
           ...save,
           collectionSlug,
           id,
           patch: patch as SavePatch,
-          quiet: true,
         });
 
         await onReverted?.(doc);
       },
+      sentAs: JSON.stringify(save?.extraQuery ?? {}),
       since,
     }),
-    [api, saveRecord],
+    [api, queuedSave],
   );
 
   const remove = useCallback(
@@ -184,35 +189,21 @@ export function useUndoableChange() {
         key,
         revert: async () => {
           if (trash) {
-            await saveRecord({
+            await queuedSave({
               collectionSlug,
               id,
               patch: { deletedAt: new Date().toISOString() },
-              quiet: true,
             });
           } else {
             await pendingSaves.save({
               key,
               patch: {},
               send: async () => {
-                const response = await fetch(
-                  formatAdminURL({
-                    apiRoute: api,
-                    path: `/${collectionSlug}/${encodeURIComponent(String(id))}`,
-                  }),
-                  { credentials: 'include', method: 'DELETE' },
-                );
-
-                if (!response.ok) {
-                  throw new SaveRecordError(
-                    response.statusText,
-                    response.status,
-                    await response.json().catch(() => undefined),
-                  );
-                }
+                await deleteRecord({ api, collectionSlug, id });
 
                 return { id };
               },
+              sentAs: 'DELETE',
             });
           }
 
@@ -220,7 +211,7 @@ export function useUndoableChange() {
         },
       };
     },
-    [api, saveRecord],
+    [api, queuedSave],
   );
 
   return useMemo(() => ({ offer, record, remove }), [offer, record, remove]);

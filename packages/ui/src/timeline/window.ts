@@ -13,10 +13,10 @@ export type TimelineViewport = {
   width: number;
 };
 
-/** Rows this far above and below the screen stay drawn, in px: two rows (313). */
+/** Rows this far above and below the screen stay drawn, in px: two rows. */
 export const ROW_OVERSCAN = 64;
 
-/** Bars this share of the visible track's width to the left and right of it stay drawn (313). */
+/** Bars this share of the visible track's width to the left and right of it stay drawn. */
 export const COLUMN_OVERSCAN = 0.1;
 
 /** How finely a scroll position is tracked, in px: a scroll inside one step draws nothing new. */

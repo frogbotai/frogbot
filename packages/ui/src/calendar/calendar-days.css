@@ -7,6 +7,8 @@
         var(--frog-calendar-days, 7),
         minmax(0, 1fr)
       );
+    overflow-y: hidden;
+    scrollbar-gutter: stable;
   }
   .frog-calendar__all-day {
     border-bottom: 1px solid var(--color-border);
@@ -27,7 +29,7 @@
     padding-top: 5px;
     text-transform: uppercase;
   }
-  /* "All day" in mixed case fits the 44 px phone gutter at 12 px; uppercase wraps (714 rule 4). */
+  /* "All day" in mixed case fits the 44 px phone gutter at 12 px; uppercase wraps. */
   .frog-calendar--narrow .frog-calendar__all-day-label > span {
     font-size: 12px;
     text-transform: none;
@@ -71,7 +73,8 @@
   .frog-calendar__bars > * {
     pointer-events: auto;
   }
-  .frog-calendar__all-day-more {
+  .frog-calendar__all-day-more,
+  .frog-calendar__more {
     background: transparent;
     border: 0;
     border-radius: 4px;
@@ -84,9 +87,18 @@
     position: absolute;
     text-align: left;
   }
-  .frog-calendar__all-day-more:hover {
+  .frog-calendar__more {
+    display: block;
+  }
+  .frog-calendar__all-day-more:hover,
+  .frog-calendar__more:hover,
+  .frog-calendar__more[data-state="open"] {
     background: var(--color-bg-transparent-pressed);
     color: var(--color-text);
+  }
+  .frog-calendar__more:focus-visible {
+    outline: 2px solid var(--color-border-strong);
+    outline-offset: 1px;
   }
   .frog-calendar__event.frog-calendar__event--bar,
   .frog-calendar__event.frog-calendar__event--line {
@@ -123,19 +135,6 @@
   .frog-calendar__event.frog-calendar__event--clipped-left.frog-calendar__event--clipped-right {
     clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%);
   }
-  .collection-calendar__dot {
-    align-self: center;
-    background: var(--frog-calendar-event-color, var(--color-border-strong));
-    border-radius: 50%;
-    flex: none;
-    height: 6px;
-    width: 6px;
-  }
-  .frog-calendar__days-header,
-  .frog-calendar__all-day {
-    scrollbar-gutter: stable;
-    overflow-y: hidden;
-  }
   .frog-calendar__month-weekdays,
   .frog-calendar__month-week {
     display: grid;
@@ -143,6 +142,7 @@
   }
   .frog-calendar__month-weekdays {
     border-bottom: 1px solid var(--color-border);
+    flex: none;
   }
   .frog-calendar__month-weekdays strong {
     color: var(--color-text-tertiary);
@@ -150,9 +150,6 @@
     padding: 8px;
     text-align: center;
     text-transform: uppercase;
-  }
-  .frog-calendar__month-weekdays {
-    flex: none;
   }
   .frog-calendar__month-grid {
     display: grid;

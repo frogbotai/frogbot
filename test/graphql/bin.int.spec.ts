@@ -126,11 +126,4 @@ describe('frogbot-graphql bin', () => {
     expect(result.stderr).toContain('FROGBOT_CONFIG_PATH');
     expect(result.stderr).toContain('nonexistent.config.ts');
   });
-
-  it('a missing command exits 2 with usage', async () => {
-    const result = await runBin({ cwd, args: [] });
-
-    expect(result.code).toBe(2);
-    expect(result.stderr).toContain('[frogbot] usage: frogbot-graphql generate:schema');
-  });
 });

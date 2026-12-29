@@ -23,8 +23,6 @@ import {
   textRuns,
 } from '../frogbot/channels/teamsFixtures.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 type Item = QuestionInput['questions'][number];
 
 const { parse } = teamsQuestions;
@@ -628,10 +626,5 @@ describe('Teams question hooks', () => {
       ).rejects.toThrow();
       expect(server.targeted()).toHaveLength(1);
     });
-  });
-
-  it('needs no updated or supports hook', () => {
-    expect(teamsQuestions).not.toHaveProperty('updated');
-    expect(teamsQuestions).not.toHaveProperty('supports');
   });
 });

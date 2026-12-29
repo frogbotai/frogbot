@@ -1,24 +1,8 @@
 import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import type { FlattenedField } from 'payload';
-import { buildVersionCollectionFields, getLocalizedPaths } from 'payload';
+import { getLocalizedPaths } from 'payload';
 
 import type { SearchFieldType } from './types.js';
-
-export function getSearchFields({
-  adapter,
-  collection,
-  versions,
-}: {
-  adapter: MongooseAdapter;
-  collection: string;
-  versions: boolean;
-}): FlattenedField[] {
-  const { config } = adapter.payload.collections[collection];
-
-  return versions
-    ? buildVersionCollectionFields(adapter.payload.config, config, true)
-    : config.flattenedFields;
-}
 
 export function getSearchLocales(adapter: MongooseAdapter): (string | undefined)[] {
   const { localization } = adapter.payload.config;

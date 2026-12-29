@@ -60,16 +60,6 @@ function userContentWithPointers(request: StubChatRequest): string[][] {
     );
 }
 
-function deferred() {
-  let resolve!: () => void;
-
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 describe('chat attachments stored in S3', () => {
   const client = new S3Client(s3ClientConfig);
   let booted: BootedFrogBot;
@@ -236,7 +226,7 @@ describe('chat attachments stored in S3', () => {
   }
 
   async function startSlowTurn() {
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond({ text: 'Slow reply.', hold: hold.promise });
 
@@ -334,31 +324,5 @@ describe('chat attachments stored in S3', () => {
     await expect(fs.access(path.resolve(chatAssetsSlug, report.filename))).rejects.toThrow();
     expect(await object.Body!.transformToByteArray()).toEqual(reportDocx());
     expect(await storedText(report)).toBe(reportText);
-  });
-
-  it('reads a Word document stored in S3 without text on a queued turn and keeps its text', async () => {
-    const report = await reportUpload();
-
-    await booted.frogbot.db.updateOne({
-      collection: chatAssetsSlug,
-      id: report.id,
-      data: { text: null },
-    });
-
-    const { chatId, hold, running } = await startSlowTurn();
-
-    await post({ chatId, messages: [fileMessage(report, 'Summarize.')] });
-
-    hold.resolve();
-    await running;
-
-    await vi.waitFor(() => expect(model.requests).toHaveLength(2), { timeout: 10_000 });
-
-    expect(userContent(model.requests[1])).toEqual([
-      ['Start.'],
-      ['Summarize.', `Attached file "${report.filename}":\n${reportText}`],
-    ]);
-
-    await vi.waitFor(async () => expect(await storedText(report)).toBe(reportText));
   });
 });

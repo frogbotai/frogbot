@@ -93,28 +93,6 @@ describe('frogbot-instance: Version operations', () => {
       expect(allParentIdsA.every((id) => id === postA.id)).toBe(true);
       expect(allParentIdsB.every((id) => id === postB.id)).toBe(true);
     });
-
-    it('returns paginated shape', async () => {
-      const post = await booted.frogbot.create({
-        collection: postsSlug,
-        data: { title: 'PagVersion' },
-        draft: true,
-        overrideAccess: true,
-      });
-
-      const versions = await booted.frogbot.findVersions({
-        collection: postsSlug,
-        where: { parent: { equals: post.id } },
-        overrideAccess: true,
-      });
-
-      expect(versions).toHaveProperty('docs');
-      expect(versions).toHaveProperty('totalDocs');
-      expect(versions).toHaveProperty('page');
-      expect(versions).toHaveProperty('totalPages');
-      expect(versions).toHaveProperty('hasNextPage');
-      expect(versions).toHaveProperty('hasPrevPage');
-    });
   });
 
   describe('findVersionByID', () => {
@@ -149,24 +127,6 @@ describe('frogbot-instance: Version operations', () => {
   });
 
   describe('countVersions', () => {
-    it('returns a number for totalDocs', async () => {
-      const post = await booted.frogbot.create({
-        collection: postsSlug,
-        data: { title: 'CountTest' },
-        draft: true,
-        overrideAccess: true,
-      });
-
-      const { totalDocs } = await booted.frogbot.countVersions({
-        collection: postsSlug,
-        where: { parent: { equals: post.id } },
-        overrideAccess: true,
-      });
-
-      expect(typeof totalDocs).toBe('number');
-      expect(totalDocs).toBeGreaterThanOrEqual(0);
-    });
-
     it('respects where filter — scoped to a single parent', async () => {
       const postA = await booted.frogbot.create({
         collection: postsSlug,

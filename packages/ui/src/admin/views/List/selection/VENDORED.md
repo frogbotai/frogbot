@@ -35,9 +35,9 @@ exported from `@payloadcms/ui`.
   When it changed some, they keep the failed rows selected and stay on the current page
   (`keepFailedSelected.ts`); an across-pages selection is still cleared. A success clears and
   reloads as Payload does, even when it changed nothing.
-- Both navigate from `window.location.search`, not `useSearchParams()`. The list rewrites its URL
-  with `history.replaceState`, which Next's search params don't see, so navigating from them
-  restores the old URL and Payload's `SelectionProvider` clears the selection.
+- Both navigate from `window.location.search` (`useAfterBulkAction.ts`), not `useSearchParams()`.
+  The list rewrites its URL with `history.replaceState`, which Next's search params don't see, so
+  navigating from them restores the old URL and Payload's `SelectionProvider` clears the selection.
 - `shouldPermanentlyDelete` is inlined in `DeleteMany`. Each opening of its dialog starts from the
   trash again, and the text and confirm button name the operation: Move to trash, or Delete
   permanently (FrogBot's `deletePermanentlyCount`, `moveToTrash`, `confirmDeletePermanently`).

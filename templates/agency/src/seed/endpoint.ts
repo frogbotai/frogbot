@@ -8,7 +8,7 @@ let loading = false;
  * `POST /api/seed`: loads the sample records for a signed-in user while the app is empty. It
  * answers 403 when signed out and 409 once the app has records, or while another load runs.
  */
-export function seedEndpoint(run: typeof seed = seed): Endpoint {
+export function seedEndpoint(): Endpoint {
   return {
     path: '/seed',
     method: 'post',
@@ -27,7 +27,7 @@ export function seedEndpoint(run: typeof seed = seed): Endpoint {
       try {
         if (await hasSampleData({ req })) return refused();
 
-        await run({ req, today: new Date() });
+        await seed({ req, today: new Date() });
       } catch (err) {
         req.frogbot.logger.error({ err }, 'Loading the sample records failed');
 

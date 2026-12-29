@@ -6,6 +6,13 @@ import { ALLOWED_SHAPE_KINDS } from '../sanitizer.js';
 import type { SlideRecord } from '../schema.js';
 import type { SelectedElementInfo } from './canvas-geometry.js';
 
+const TABLE_ACTIONS = [
+  ['add-row', '+ Row'],
+  ['delete-row', '− Row'],
+  ['add-col', '+ Col'],
+  ['delete-col', '− Col'],
+] as const;
+
 export type ElementTypeControlsProps = {
   slide: SlideRecord;
   selected: SelectedElementInfo;
@@ -14,7 +21,6 @@ export type ElementTypeControlsProps = {
   onUpdateSlideHtml: (nextHtml: string) => void;
 };
 
-/** Context-specific controls for shapes, icons, connectors, tables, and images inside the inspector. */
 export function ElementTypeControls({
   slide,
   selected,
@@ -22,6 +28,8 @@ export function ElementTypeControls({
   onPatchAttr,
   onUpdateSlideHtml,
 }: ElementTypeControlsProps) {
+  const disabled = readOnly || selected.locked;
+
   return (
     <>
       {selected.isShape ? (
@@ -30,7 +38,7 @@ export function ElementTypeControls({
           <label className="fb-slides-field">
             <span>Kind</span>
             <select
-              disabled={readOnly || selected.locked}
+              disabled={disabled}
               onChange={(e) => onPatchAttr({ kind: e.target.value })}
               value={selected.shapeKind ?? 'rect'}
             >
@@ -50,7 +58,7 @@ export function ElementTypeControls({
           <label className="fb-slides-field">
             <span>Symbol</span>
             <select
-              disabled={readOnly || selected.locked}
+              disabled={disabled}
               onChange={(e) => onPatchAttr({ name: e.target.value })}
               value={selected.iconName ?? 'Star'}
             >
@@ -71,7 +79,7 @@ export function ElementTypeControls({
             <label className="fb-slides-field">
               <span>Route</span>
               <select
-                disabled={readOnly || selected.locked}
+                disabled={disabled}
                 onChange={(e) => onPatchAttr({ route: e.target.value })}
                 value={selected.connectorRoute ?? 'straight'}
               >
@@ -84,7 +92,7 @@ export function ElementTypeControls({
             <label className="fb-slides-field">
               <span>Arrowhead</span>
               <select
-                disabled={readOnly || selected.locked}
+                disabled={disabled}
                 onChange={(e) => onPatchAttr({ head: e.target.value })}
                 value={selected.connectorHead ?? 'end'}
               >
@@ -101,46 +109,19 @@ export function ElementTypeControls({
         <section className="fb-slides-prop-group">
           <h4>Table</h4>
           <div className="fb-slides-btn-row">
-            <button
-              className="fb-slide-up-1"
-              disabled={readOnly || selected.locked}
-              onClick={() =>
-                onUpdateSlideHtml(mutateTableElement(slide.html, selected.path, 'add-row'))
-              }
-              type="button"
-            >
-              + Row
-            </button>
-            <button
-              className="fb-slide-up-1"
-              disabled={readOnly || selected.locked}
-              onClick={() =>
-                onUpdateSlideHtml(mutateTableElement(slide.html, selected.path, 'delete-row'))
-              }
-              type="button"
-            >
-              − Row
-            </button>
-            <button
-              className="fb-slide-up-1"
-              disabled={readOnly || selected.locked}
-              onClick={() =>
-                onUpdateSlideHtml(mutateTableElement(slide.html, selected.path, 'add-col'))
-              }
-              type="button"
-            >
-              + Col
-            </button>
-            <button
-              className="fb-slide-up-1"
-              disabled={readOnly || selected.locked}
-              onClick={() =>
-                onUpdateSlideHtml(mutateTableElement(slide.html, selected.path, 'delete-col'))
-              }
-              type="button"
-            >
-              − Col
-            </button>
+            {TABLE_ACTIONS.map(([action, label]) => (
+              <button
+                className="fb-slide-up-1"
+                disabled={disabled}
+                key={action}
+                onClick={() =>
+                  onUpdateSlideHtml(mutateTableElement(slide.html, selected.path, action))
+                }
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </section>
       ) : null}
@@ -151,7 +132,7 @@ export function ElementTypeControls({
           <label className="fb-slides-field">
             <span>Alt text</span>
             <input
-              disabled={readOnly || selected.locked}
+              disabled={disabled}
               onChange={(e) => onPatchAttr({ alt: e.target.value })}
               placeholder="Describe this image…"
               type="text"

@@ -5,7 +5,7 @@ import { defineAction } from '../define.js';
 import { teamOptions, teams } from './options.js';
 
 const inputSchema = z.object({ teamId, issueId: z.string(), body: z.string() });
-const output = z.object({ success: z.boolean(), lastSyncId: z.number().optional() }).passthrough();
+const output = z.looseObject({ success: z.boolean(), lastSyncId: z.number().optional() });
 
 export const createComment = defineAction({
   slug: 'createComment',

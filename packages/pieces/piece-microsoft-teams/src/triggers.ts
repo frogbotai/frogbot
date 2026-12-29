@@ -1,7 +1,7 @@
 import type { PieceJSON } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from './client.js';
+import { channelMessages, chatMessages } from './actions.js';
 import { identifier } from './config.js';
 import { defineAppTrigger, definePollingTrigger } from './define.js';
 import { channel, chat, message } from './schemas.js';
@@ -34,136 +34,108 @@ function after<T extends { createdDateTime?: string | null }>(values: T[], since
   );
 }
 
-const newChannelInput = z.object({ teamId: identifier });
+function createdTrigger<
+  const TSlug extends string,
+  TInput extends z.ZodType,
+  TCreated extends { createdDateTime?: string | null },
+>({
+  path,
+  output,
+  ...trigger
+}: {
+  slug: TSlug;
+  description: string;
+  input: TInput;
+  output: z.ZodType<TCreated>;
+  path: (input: z.output<TInput>) => string;
+}) {
+  return definePollingTrigger({
+    ...trigger,
+    type: 'polling',
+    schedule: '*/5 * * * *',
+    output,
+    async run({ client, input, cursor: stored, signal }) {
+      const cursor = readCursor(stored);
 
-export const channelCreated = definePollingTrigger({
+      if (!cursor) return baseline();
+
+      const values = await client.list(path(input), output, {
+        query: { $filter: `createdDateTime gt ${cursor.since}` },
+        signal,
+      });
+
+      return {
+        events: after(values, cursor.since),
+        cursor: { since: newest(values, cursor.since) },
+      };
+    },
+  });
+}
+
+function messageTrigger<const TSlug extends string, TInput extends z.ZodType>({
+  path,
+  ...trigger
+}: {
+  slug: TSlug;
+  description: string;
+  input: TInput;
+  path: (input: z.output<TInput>) => string;
+}) {
+  return definePollingTrigger({
+    ...trigger,
+    type: 'polling',
+    schedule: '*/5 * * * *',
+    output: message,
+    async run({ client, input, cursor: stored, signal }) {
+      const cursor = readCursor(stored);
+
+      if (!cursor) return baseline();
+
+      let page = await client.page(cursor.deltaLink ?? `${path(input)}/delta`, message, { signal });
+      const values = [...page.value];
+
+      while (page.nextLink) {
+        page = await client.page(page.nextLink, message, { signal });
+        values.push(...page.value);
+      }
+
+      const since = newest(values, cursor.since);
+      const { deltaLink } = page;
+      const nextCursor: PieceJSON = deltaLink ? { since, deltaLink } : { since };
+
+      return { events: after(values, cursor.since), cursor: nextCursor };
+    },
+  });
+}
+
+export const channelCreated = createdTrigger({
   slug: 'channelCreated',
   description: 'Emit channels created in a selected team.',
-  type: 'polling',
-  schedule: '*/5 * * * *',
-  input: newChannelInput,
+  input: z.object({ teamId: identifier }),
   output: channel,
-  async run({ client, input, cursor: stored, req }) {
-    const cursor = readCursor(stored);
-
-    if (!cursor) return baseline();
-
-    const query = { $filter: `createdDateTime gt ${cursor.since}` };
-    const values = await client.list(
-      `/v1.0/teams/${encodeURIComponent(input.teamId)}/channels`,
-      channel,
-      {
-        query,
-        signal: signal(req),
-      },
-    );
-
-    const events = after(values, cursor.since);
-    const since = newest(values, cursor.since);
-
-    return { events, cursor: { since } };
-  },
+  path: ({ teamId }) => `/teams/${encodeURIComponent(teamId)}/channels`,
 });
 
-const newChannelMessageInput = z.object({ teamId: identifier, channelId: identifier });
-
-export const channelMessageCreated = definePollingTrigger({
+export const channelMessageCreated = messageTrigger({
   slug: 'channelMessageCreated',
   description: 'Emit messages posted in a selected channel.',
-  type: 'polling',
-  schedule: '*/5 * * * *',
-  input: newChannelMessageInput,
-  output: message,
-  async run({ client, input, cursor: stored, req }) {
-    const cursor = readCursor(stored);
-
-    if (!cursor) return baseline();
-
-    const root = `/v1.0/teams/${encodeURIComponent(input.teamId)}/channels/${encodeURIComponent(input.channelId)}/messages`;
-    const result = await client.page(cursor.deltaLink ?? `${root}/delta`, message, {
-      signal: signal(req),
-    });
-
-    const values = [...result.value];
-    let next = result['@odata.nextLink'];
-    let deltaLink = result['@odata.deltaLink'];
-
-    while (next) {
-      const page = await client.page(next, message, { signal: signal(req) });
-
-      values.push(...page.value);
-      next = page['@odata.nextLink'];
-      deltaLink = page['@odata.deltaLink'] ?? deltaLink;
-    }
-
-    const events = after(values, cursor.since);
-    const since = newest(values, cursor.since);
-    const nextCursor: PieceJSON = deltaLink ? { since, deltaLink } : { since };
-
-    return { events, cursor: nextCursor };
-  },
+  input: z.object({ teamId: identifier, channelId: identifier }),
+  path: channelMessages,
 });
 
-const noInput = z.object({});
-
-export const chatCreated = definePollingTrigger({
+export const chatCreated = createdTrigger({
   slug: 'chatCreated',
   description: 'Emit chats created for the authenticated user.',
-  type: 'polling',
-  schedule: '*/5 * * * *',
-  input: noInput,
+  input: z.object({}),
   output: chat,
-  async run({ client, cursor: stored, req }) {
-    const cursor = readCursor(stored);
-
-    if (!cursor) return baseline();
-
-    const query = { $filter: `createdDateTime gt ${cursor.since}` };
-    const values = await client.list('/v1.0/chats', chat, { query, signal: signal(req) });
-    const events = after(values, cursor.since);
-    const since = newest(values, cursor.since);
-
-    return { events, cursor: { since } };
-  },
+  path: () => '/chats',
 });
 
-const newChatMessageInput = z.object({ chatId: identifier });
-
-export const chatMessageCreated = definePollingTrigger({
+export const chatMessageCreated = messageTrigger({
   slug: 'chatMessageCreated',
   description: 'Emit messages received in a selected chat.',
-  type: 'polling',
-  schedule: '*/5 * * * *',
-  input: newChatMessageInput,
-  output: message,
-  async run({ client, input, cursor: stored, req }) {
-    const cursor = readCursor(stored);
-
-    if (!cursor) return baseline();
-
-    const root = `/v1.0/chats/${encodeURIComponent(input.chatId)}/messages`;
-    const result = await client.page(cursor.deltaLink ?? `${root}/delta`, message, {
-      signal: signal(req),
-    });
-
-    const values = [...result.value];
-    let next = result['@odata.nextLink'];
-    let deltaLink = result['@odata.deltaLink'];
-
-    while (next) {
-      const page = await client.page(next, message, { signal: signal(req) });
-
-      values.push(...page.value);
-      next = page['@odata.nextLink'];
-      deltaLink = page['@odata.deltaLink'] ?? deltaLink;
-    }
-
-    const events = after(values, cursor.since);
-    const since = newest(values, cursor.since);
-    const nextCursor: PieceJSON = deltaLink ? { since, deltaLink } : { since };
-
-    return { events, cursor: nextCursor };
-  },
+  input: z.object({ chatId: identifier }),
+  path: ({ chatId }) => chatMessages(chatId),
 });
 
 const activity = z.record(z.string(), z.unknown());

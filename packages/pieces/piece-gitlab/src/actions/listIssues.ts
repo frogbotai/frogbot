@@ -29,7 +29,7 @@ export const listIssues = defineAction({
   }),
   output,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.page(`${projectPath(input.project)}/issues`, issue, {
       query: {
         state: input.state,
@@ -39,5 +39,6 @@ export const listIssues = defineAction({
         author_username: input.authorUsername,
         ...pageQuery(input),
       },
+      signal,
     }),
 });

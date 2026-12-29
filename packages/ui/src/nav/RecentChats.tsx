@@ -14,6 +14,8 @@ export type RecentChatsProps = {
   chatPath: (id: ChatDocument['id']) => string;
   /** Where View all goes, and where a deleted open chat leaves to. */
   viewAllPath: string;
+  /** Called when renaming, exporting or deleting a chat fails. */
+  onError?: (error: Error) => void;
 };
 
 export const recentBucketLabels = [
@@ -60,7 +62,13 @@ export function bucketRecents(recents: ChatDocument[], now = new Date()) {
 }
 
 /** The newest chats in date groups, with row actions and View all, kept fresh over `adapter`. */
-export function RecentChats({ adapter, chatPath, recents, viewAllPath }: RecentChatsProps) {
+export function RecentChats({
+  adapter,
+  chatPath,
+  onError,
+  recents,
+  viewAllPath,
+}: RecentChatsProps) {
   const { Link, navigate, pathname } = useNavAdapter();
   const chats = useChats({
     adapter,
@@ -99,6 +107,7 @@ export function RecentChats({ adapter, chatPath, recents, viewAllPath }: RecentC
                       navigate(viewAllPath);
                     }
                   }}
+                  onError={onError}
                 >
                   <div className="fb-recent-chats__item">
                     <NavItem

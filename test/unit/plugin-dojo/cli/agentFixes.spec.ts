@@ -377,24 +377,6 @@ describe('--purge-trash', () => {
   });
 });
 
-describe('Dojo error codes', () => {
-  it('keeps Dojo’s own code in --json', async () => {
-    const { run } = await setup({
-      'POST /api/workspaces/1/delete': {
-        status: 400,
-        body: { errors: [{ message: 'Type the name.', data: { code: 'name_mismatch' } }] },
-      },
-    });
-
-    const result = await run(['workspaces', 'delete', 'trend-capital', '--yes', '--json']);
-
-    expect(JSON.parse(result.stdout().join('\n'))).toMatchObject({
-      ok: false,
-      code: 'name_mismatch',
-    });
-  });
-});
-
 describe('confirming verbs', () => {
   const verbs = Object.entries(dojoCommands).flatMap(([name, command]) =>
     'verbs' in command

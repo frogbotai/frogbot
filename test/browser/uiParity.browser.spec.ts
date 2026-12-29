@@ -85,25 +85,25 @@ for (const theme of ['light', 'dark'] as const) {
     expect(inAdmin.length).toBeGreaterThan(150);
     expect(differences(inAdmin, alone)).toEqual([]);
   });
+}
 
-  for (const [open, ready] of Object.entries(overlaysReady)) {
-    test(`${open} render the same with and without Payload's CSS, ${theme}`, async ({ page }) => {
-      const attributes = ` data-gallery-overlay="${open}"`;
-      const pages = [];
+for (const [open, ready] of Object.entries(overlaysReady)) {
+  test(`${open} render the same with and without Payload's CSS`, async ({ page }) => {
+    const attributes = ` data-gallery-overlay="${open}"`;
+    const pages = [];
 
-      for (const [css, isAdmin] of [
-        [admin, true],
-        [standalone, false],
-      ] as const) {
-        await renderGallery(page, { css, js: overlays, theme, admin: isAdmin, attributes });
-        await ready(page);
-        pages.push(await readGallery(page));
-      }
+    for (const [css, isAdmin] of [
+      [admin, true],
+      [standalone, false],
+    ] as const) {
+      await renderGallery(page, { css, js: overlays, theme: 'dark', admin: isAdmin, attributes });
+      await ready(page);
+      pages.push(await readGallery(page));
+    }
 
-      expect(pages[0].length).toBeGreaterThan(20);
-      expect(differences(pages[0], pages[1])).toEqual([]);
-    });
-  }
+    expect(pages[0].length).toBeGreaterThan(20);
+    expect(differences(pages[0], pages[1])).toEqual([]);
+  });
 }
 
 test('an admin page looks the same when its CSS chunks put the reset layer last', async ({

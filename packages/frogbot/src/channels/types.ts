@@ -48,14 +48,12 @@ export type ChannelQuestionsBinding = {
   store: QuestionStore;
 };
 
-type ChannelTaskBase = {
-  agentSlug: string;
-  instanceSlug: string;
-  thread: SerializedThread;
-};
+export type ChannelTask = { thread: SerializedThread } & (
+  | { kind: 'message'; message: SerializedMessage }
+  | { kind: 'continue'; chatId: DocID; responder: Author }
+  | { kind: 'promote'; chatId: DocID }
+  | { kind: 'update'; chatId: DocID; toolCallId: string; revision: number }
+);
 
-export type ChannelTaskInput =
-  | (ChannelTaskBase & { kind?: 'message'; message: SerializedMessage })
-  | (ChannelTaskBase & { kind: 'continue'; chatId: DocID; responder: Author })
-  | (ChannelTaskBase & { kind: 'promote'; chatId: DocID })
-  | (ChannelTaskBase & { kind: 'update'; chatId: DocID; toolCallId: string; revision: number });
+/** A queued task, with the agent and account whose channel runs it. */
+export type ChannelTaskInput = ChannelTask & { agentSlug: string; instanceSlug: string };

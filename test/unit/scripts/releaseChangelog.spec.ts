@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseArgs, releaseNotes } from '../../../scripts/release-changelog.mjs';
 
@@ -15,19 +15,7 @@ const COMMIT = 'https://github.com/frogbotai/frogbot/commit/';
 let cwd: string;
 
 function git(...args: string[]): string {
-  const result = spawnSync(
-    'git',
-    [
-      '-c',
-      'commit.gpgsign=false',
-      '-c',
-      'tag.gpgsign=false',
-      '-c',
-      'core.hooksPath=/dev/null',
-      ...args,
-    ],
-    { cwd, encoding: 'utf8' },
-  );
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
 
   if (result.status !== 0) throw new Error(result.stderr);
 
@@ -66,6 +54,13 @@ function headings(text: string): string[] {
 }
 
 beforeEach(() => {
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith('GIT_')) vi.stubEnv(name, undefined);
+  }
+
+  vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null');
+  vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+
   mkdirSync(scratchRoot, { recursive: true });
   cwd = realpathSync(mkdtempSync(join(scratchRoot, 'release-changelog-')));
   git('init', '-q', '-b', 'main');
@@ -77,6 +72,7 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(cwd, { recursive: true, force: true });
+  vi.unstubAllEnvs();
 });
 
 describe('releaseNotes', () => {

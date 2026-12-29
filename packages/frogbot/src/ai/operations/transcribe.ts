@@ -43,18 +43,6 @@ export async function transcribeOperation(
   }
 
   const audioData = await toAudioData(audio);
-  const providerName = modelId.slice(0, modelId.indexOf('/'));
-
-  const resolvedProviderOptions =
-    language == null
-      ? providerOptions
-      : {
-          ...providerOptions,
-          [providerName]: {
-            ...toTranscriptionLanguageOptions({ providerName, language }),
-            ...(providerOptions?.[providerName] as Record<string, unknown> | undefined),
-          },
-        };
 
   const op = gateway.operation({
     operation: 'transcriptions',
@@ -68,7 +56,7 @@ export async function transcribeOperation(
     const result = await aiTranscribe({
       ...aiSdkOpts,
       audio: audioData,
-      providerOptions: toProviderOptions(resolvedProviderOptions),
+      providerOptions: toProviderOptions(withLanguage({ modelId, language, providerOptions })),
       model: op.transcribeModel(),
     });
 
@@ -79,6 +67,29 @@ export async function transcribeOperation(
     await op.finish({ error });
     throw error;
   }
+}
+
+/** Adds `language` to the model's provider options in the shape its provider reads. */
+export function withLanguage({
+  modelId,
+  language,
+  providerOptions,
+}: {
+  modelId: string;
+  language?: string;
+  providerOptions?: Record<string, unknown>;
+}): Record<string, unknown> | undefined {
+  if (language == null) return providerOptions;
+
+  const providerName = modelId.slice(0, modelId.indexOf('/'));
+
+  return {
+    ...providerOptions,
+    [providerName]: {
+      ...toTranscriptionLanguageOptions({ providerName, language }),
+      ...(providerOptions?.[providerName] as Record<string, unknown> | undefined),
+    },
+  };
 }
 
 async function toAudioData(audio: TranscribeAudio) {

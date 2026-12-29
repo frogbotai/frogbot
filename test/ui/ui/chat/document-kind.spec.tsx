@@ -279,7 +279,7 @@ describe('document kind component', () => {
     expect(setContent).not.toHaveBeenCalled();
   });
 
-  it('passes the content picked to an action, and clears "Saved to Files." after a few seconds', async () => {
+  it('passes the content picked to an action, and clears "Saved Plan.md." after a few seconds', async () => {
     const saveFile = vi.fn((_file: File) => Promise.resolve());
     const adapter = {
       loadManifest: () =>
@@ -317,11 +317,11 @@ describe('document kind component', () => {
     });
 
     expect(saveFile.mock.calls[0][0].size).toBe('# Plan, edited'.length);
-    expect(screen.getByText('Saved to Files.')).toBeTruthy();
+    expect(screen.getByText('Saved Plan.md.')).toBeTruthy();
 
     await act(() => vi.advanceTimersByTimeAsync(4100));
 
-    expect(screen.queryByText('Saved to Files.')).toBeNull();
+    expect(screen.queryByText('Saved Plan.md.')).toBeNull();
 
     vi.useRealTimers();
   });

@@ -20,9 +20,10 @@ export const createBranch = defineAction({
   input: z.object({ project, branch: z.string().min(1), ref: z.string().min(1) }),
   output: branch,
   idempotent: false,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(`${projectPath(input.project)}/repository/branches`, branch, {
       method: 'POST',
       body: { branch: input.branch, ref: input.ref },
+      signal,
     }),
 });

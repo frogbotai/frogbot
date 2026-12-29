@@ -1,7 +1,7 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { dojo } from '@frogbotai/plugin-dojo';
-import { drivePlugin } from '@frogbotai/plugin-drive';
+import { drivePlugin, driveTools } from '@frogbotai/plugin-drive';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 import { sharpTransformer } from '@frogbotai/transformer-sharp';
 import type { FrogBotConfig } from 'frogbot';
@@ -20,15 +20,31 @@ const config: FrogBotConfig = {
   }),
   editor: lexicalEditor(),
   collections: [Users, Files],
-  tools: [...todoTools],
+  tools: [...todoTools, ...driveTools],
   ai: {
-    defaultModel: 'bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0',
+    defaultModel: 'bedrock/global.anthropic.claude-haiku-5-5',
     providers: { bedrock: { region: process.env.AWS_REGION || 'us-east-1' } },
   },
   admin: { autoLogin: {}, meta: { applicationName: 'my-app' } },
   agents: [general(), assistant],
   plugins: [aiPolicyPlugin(), dojo(), drivePlugin()],
-  upload: { transformers: [sharpTransformer()] },
+  upload: {
+    transformers: [
+      sharpTransformer({
+        collections: {
+          files: {
+            variants: [
+              {
+                name: 'thumbnail',
+                width: 480,
+                formatOptions: { format: 'webp' },
+              },
+            ],
+          },
+        },
+      }),
+    ],
+  },
 };
 
 export default buildConfig(config);

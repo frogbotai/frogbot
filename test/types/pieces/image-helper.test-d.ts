@@ -14,7 +14,17 @@ expectTypeOf<Parameters<typeof imageHelper.rotate>[0]['input']>().toEqualTypeOf<
   resultFileName?: string | undefined;
 }>();
 
-expectTypeOf<Awaited<typeof _rotated>['id']>().toEqualTypeOf<string | number>();
+expectTypeOf<Awaited<typeof _rotated>>().toEqualTypeOf<{
+  id: string | number;
+  filename: string;
+  mimeType: string;
+  size: number;
+  url?: string | undefined;
+}>();
+
+expectTypeOf<Parameters<typeof imageHelper.compress>[0]['input']['quality']>().toEqualTypeOf<
+  60 | 90 | undefined
+>();
 
 const _rotateRejectsImageToBase64Input = () =>
   // @ts-expect-error rotate does not accept imageToBase64 input

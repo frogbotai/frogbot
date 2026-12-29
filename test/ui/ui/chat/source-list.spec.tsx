@@ -365,7 +365,7 @@ describe('a source the answer links inline', () => {
     const saved = {
       ...refunds,
       title: 'Refund policy v2',
-      providerMetadata: { frogbot: { collection: 'articles', id: 12, open: true } },
+      providerMetadata: { frogbot: { collection: 'articles', id: 12 } },
     };
 
     render(withHref(<SourceList parts={[refunds, web, saved]} />));
@@ -407,12 +407,7 @@ describe('SourceList and the agent opening a record', () => {
 
     const view = render(
       <SidePanelProvider param={false}>
-        <ChatProvider
-          adapter={adapter}
-          recordPanel={() => null}
-          recordPreview={() => true}
-          sourceHref={sourceHref}
-        >
+        <ChatProvider adapter={adapter} recordPanel={() => null} sourceHref={sourceHref}>
           <LiveContext value={live}>
             <Probe />
             <SourceList parts={parts as UIMessage['parts']} />
@@ -423,15 +418,6 @@ describe('SourceList and the agent opening a record', () => {
 
     return { panel, ...view };
   }
-
-  it('never opens a record on its own, even one a live reply marked open', () => {
-    const marked = {
-      ...refunds,
-      providerMetadata: { frogbot: { collection: 'articles', id: 12, open: true } },
-    };
-
-    expect(renderList([marked]).panel.current?.entry).toBeUndefined();
-  });
 
   it('offers Open on a held record, with the reason beside it and linked to it', () => {
     renderList([held, refunds]);

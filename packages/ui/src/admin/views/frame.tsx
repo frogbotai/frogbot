@@ -53,9 +53,9 @@ export type FrameSlots = {
   AfterListTable?: ReactNode;
   BeforeList?: ReactNode;
   BeforeListTable?: ReactNode;
-  /** The view's own `Loading` component, when it sets one. */
+  /** The view's own `Loading` component, for client views to show in place of their skeleton. */
   CustomLoading?: ReactNode;
-  /** The view's own `NoResults` component, when it sets one. */
+  /** The view's own `NoResults` component, for client views that say why they're empty. */
   CustomNoResults?: ReactNode;
   /** The collection's own `CreateButton`, in place of the create button named for the record. */
   CreateButton?: ReactNode;
@@ -69,7 +69,10 @@ export type FrameSlots = {
   Toolbar?: ReactNode[];
   /** The view's own sort and grouping, which the toolbar's clear buttons return to. */
   viewDefaults: ViewDefaults;
-  /** The active view's own actions, in the toolbar's `More options` menu: the view's `menuItems` and Reset to default. */
+  /**
+   * The active view's own actions, its `menuItems` and Reset to default, at the end of the toolbar's
+   * `More options` menu after the collection's actions.
+   */
   viewMenuItems?: ReactNode[];
 };
 

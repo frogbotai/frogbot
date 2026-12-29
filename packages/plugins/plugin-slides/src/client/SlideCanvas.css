@@ -1,0 +1,82 @@
+.fb-slides-canvas-host {
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.fb-slides-canvas-scaler {
+  left: 0;
+  position: absolute;
+  top: 0;
+}
+
+.fb-slides-canvas-content {
+  text-align: left;
+}
+
+.fb-slides-canvas-content > section {
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.fb-slides-canvas-content > section > aside {
+  display: none;
+}
+
+.fb-slides-canvas-content [contenteditable="true"] {
+  cursor: text;
+  outline: none;
+}
+
+.fb-slides-canvas-host[data-mode="present"] .fragment {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 280ms cubic-bezier(0.33, 0.01, 0.2, 1),
+    transform 280ms cubic-bezier(0.33, 0.01, 0.2, 1);
+}
+
+.fb-slides-canvas-host[data-mode="present"] .fragment.visible {
+  opacity: 1;
+  transform: none;
+}
+
+.fb-slides-guides-layer {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 30;
+}
+
+.fb-slides-guide {
+  position: absolute;
+}
+
+.fb-slides-guide--v {
+  background: #ef4444;
+  bottom: 0;
+  top: 0;
+  width: 2px;
+}
+
+.fb-slides-guide--h {
+  background: #ef4444;
+  height: 2px;
+  left: 0;
+  right: 0;
+}
+
+.fb-slides-guide span {
+  background: #ef4444;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 600;
+  left: 8px;
+  padding: 2px 8px;
+  position: absolute;
+  top: 8px;
+  white-space: nowrap;
+}

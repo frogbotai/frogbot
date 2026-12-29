@@ -16,7 +16,6 @@ export type AnthropicConfig = Omit<AnthropicProviderSettings, 'apiKey' | 'fetch'
 };
 
 export const anthropicProvider = {
-  name: 'anthropic',
   credentials: [{ apiKey: 'ANTHROPIC_API_KEY' }, { authToken: null }] as const,
   envVars: ['ANTHROPIC_API_KEY', 'ANTHROPIC_BASE_URL'],
   fromEnv: (env) => {
@@ -32,4 +31,4 @@ export const anthropicProvider = {
 
     return Object.assign(provider, { countTokens: anthropicTokenCounter(provider) });
   },
-} satisfies ProviderDefinition<'anthropic', AnthropicConfig, AnthropicProvider>;
+} satisfies ProviderDefinition<AnthropicConfig, AnthropicProvider>;

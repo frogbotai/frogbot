@@ -12,7 +12,6 @@ export const repositoryInput = z
     return repositoryObject.parse({ owner, repo });
   });
 export const githubObject = z.looseObject({});
-export const githubObjects = z.array(githubObject);
 export const emptyOutput = z.looseObject({});
 export const issueOutput = z.looseObject({
   id: z.number().int(),

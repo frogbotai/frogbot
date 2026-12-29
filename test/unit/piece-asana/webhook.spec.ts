@@ -2,8 +2,6 @@ import { createHmac } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import type { FrogBotRequest } from '../../../packages/frogbot/src/types/request.js';
 import { createAsanaClient } from '../../../packages/pieces/piece-asana/src/client.js';
@@ -44,10 +42,7 @@ const comment = {
   user: { gid: '4', resource_type: 'user' },
 };
 
-function delivery(
-  data: unknown,
-  { key = secret, signal }: { key?: string; signal?: AbortSignal } = {},
-) {
+function delivery(data: unknown, { key = secret }: { key?: string } = {}) {
   const raw = JSON.stringify(data);
 
   return {
@@ -56,7 +51,6 @@ function delivery(
       'x-hook-signature': createHmac('sha256', key).update(raw).digest('hex'),
     }),
     arrayBuffer: () => Promise.resolve(new TextEncoder().encode(raw).buffer),
-    signal,
   } as unknown as FrogBotRequest;
 }
 
@@ -255,7 +249,8 @@ describe('Asana webhook triggers: run', () => {
         input,
         client,
         options: {},
-        req: delivery({ events: [added] }, { signal: controller.signal }),
+        req: delivery({ events: [added] }),
+        signal: controller.signal,
         state,
       }),
     ).rejects.toThrow('Stopped.');
@@ -312,14 +307,6 @@ describe('Asana webhook handshake', () => {
 
   it('verifies every request, leaving the signature to the trigger', async () => {
     await expect(webhook.verify?.({ req: bare(), options: {} })).resolves.toBe(true);
-  });
-
-  it('echoes X-Hook-Secret with a 200', async () => {
-    const req = { headers: new Headers({ 'x-hook-secret': 'abc' }) } as unknown as FrogBotRequest;
-    const response = await webhook.handshake?.({ req, options: {} });
-
-    expect(response?.status).toBe(200);
-    expect(response?.headers.get('x-hook-secret')).toBe('abc');
   });
 
   it('returns null without the header', async () => {

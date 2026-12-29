@@ -17,17 +17,18 @@ import {
 } from '@frogbotai/ui';
 import { DashboardIcon, FilterIcon, ListIcon, PlusSignIcon } from '@frogbotai/ui/icons';
 
+import { DRIVE_VIEWS } from '../constants.js';
 import type { DriveArtifactKindInfo, DriveTypeFilter, DriveView } from '../types.js';
 import type { DriveLocation } from './adapter.js';
 
-export const DRIVE_VIEWS: { view: DriveView; label: string }[] = [
-  { view: 'all', label: 'All' },
-  { view: 'yours', label: 'Yours' },
-  { view: 'shared', label: 'Shared with me' },
-  { view: 'recent', label: 'Recent' },
-  { view: 'starred', label: 'Starred' },
-  { view: 'trash', label: 'Trash' },
-];
+export const VIEW_LABELS: Record<DriveView, string> = {
+  all: 'All',
+  yours: 'Yours',
+  shared: 'Shared with me',
+  recent: 'Recent',
+  starred: 'Starred',
+  trash: 'Trash',
+};
 
 export type DriveCrumb = {
   key: string;
@@ -130,8 +131,9 @@ export function DriveHeader({
           </DropdownMenu>
         </div>
         <nav aria-label="Drive views" className="fb-drive__tabs">
-          {DRIVE_VIEWS.map(({ label, view: target }) => {
+          {DRIVE_VIEWS.map((target) => {
             const current = activeView === target;
+            const label = VIEW_LABELS[target];
 
             return (
               <button

@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { readAll } from './lib/uiPackage.mjs';
+
 const nextRoot = path.resolve('templates/blank/.next');
 const standaloneCopy = fs.realpathSync(
   fs.mkdtempSync(path.join(os.tmpdir(), 'frogbot-standalone-')),
@@ -47,11 +49,7 @@ try {
   assert.match(fs.readFileSync(registryPage, 'utf8'), /icon registry resolved/);
 
   const staticRoot = path.join(nextRoot, 'static');
-  const staticFiles = fs.readdirSync(staticRoot, { recursive: true });
-  const css = staticFiles
-    .filter((file) => file.endsWith('.css'))
-    .map((file) => fs.readFileSync(path.join(staticRoot, file), 'utf8'))
-    .join('\n');
+  const css = readAll(staticRoot, '.css');
 
   assert.ok(css.length > 0);
 
@@ -90,10 +88,7 @@ try {
 
   assert.doesNotMatch(css, /\.template-default[^{]*\{[^}]*!important/);
 
-  const bundles = staticFiles
-    .filter((file) => file.endsWith('.js'))
-    .map((file) => fs.readFileSync(path.join(staticRoot, file), 'utf8'))
-    .join('\n');
+  const bundles = readAll(staticRoot, '.js');
 
   for (const forbidden of [
     '@payloadcms/',

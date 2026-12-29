@@ -1,14 +1,12 @@
-import { readFileSync } from 'node:fs';
-
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FilePart } from '../../../../packages/ui/src/chat/file-part';
-import { coreFileViewers } from '../../../../packages/ui/src/chat/panel/core-viewers';
 import CodeViewer from '../../../../packages/ui/src/chat/panel/viewers/code';
 import ImageViewer from '../../../../packages/ui/src/chat/panel/viewers/image';
 import MarkdownViewer from '../../../../packages/ui/src/chat/panel/viewers/markdown';
-import { formatBytes, ViewerLoading } from '../../../../packages/ui/src/chat/panel/viewers/notice';
+import { ViewerLoading } from '../../../../packages/ui/src/chat/panel/viewers/notice';
+import { formatBytes } from '../../../../packages/ui/src/lib/format-bytes';
 
 const MIB = 1024 * 1024;
 
@@ -68,17 +66,6 @@ describe('viewer polish', () => {
     expect(img.style.width).toBe('');
   });
 
-  it("doesn't let the panel's width shrink an image shown at actual size", () => {
-    const css = readFileSync('packages/ui/src/chat/panel/chat-panel.css', 'utf8');
-    const rule = (selector: string) =>
-      css.match(new RegExp(`${selector.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`))?.[1] ?? '';
-
-    expect(rule('.fb-file-view__image--actual img')).toMatch(/flex: none;/);
-    expect(rule('.fb-file-view__image--actual img')).toMatch(/max-width: none;/);
-    expect(rule('.fb-file-view__image--actual .fb-file-view__zoom')).toMatch(/flex: none;/);
-    expect(rule('.fb-file-view__image--actual .fb-file-view__zoom')).toMatch(/margin: auto;/);
-  });
-
   it("says an image can't be shown, with a download, when it fails to load", () => {
     const { container } = render(<ImageViewer caps={{}} file={image} />);
 
@@ -98,16 +85,6 @@ describe('viewer polish', () => {
     await act(() => vi.advanceTimersByTimeAsync(150));
 
     expect(screen.getByRole('status').textContent).toBe('Opening PDF…');
-  });
-
-  it('caps text and markdown at 2 MB, PDFs at 40 MB, and tables at 10,000 rows of 25 MB', () => {
-    const caps = (mime: string) =>
-      coreFileViewers.find((viewer) => [viewer.mime].flat().includes(mime))?.caps;
-
-    expect(caps('application/pdf')).toEqual({ bytes: 40 * MIB });
-    expect(caps('text/markdown')).toEqual({ bytes: 2 * MIB });
-    expect(caps('text/csv')).toEqual({ bytes: 25 * MIB, columns: 200, rows: 10_000 });
-    expect(caps('text/*')).toEqual({ bytes: 2 * MIB });
   });
 
   it('says how much of a long text file it shows, and offers the rest as a download', async () => {
@@ -149,14 +126,16 @@ describe('viewer polish', () => {
 
     render(<MarkdownViewer caps={{ bytes: 1024 }} file={file} />);
 
-    expect(await screen.findByText(/^Showing the first 1 KB of 4\.\d KB\.$/)).toBeTruthy();
+    expect(await screen.findByText('Showing the first 1 KB of 4 KB.')).toBeTruthy();
   });
 
   it('writes byte counts the way people read them', () => {
+    expect(formatBytes(0)).toBe('0 bytes');
+    expect(formatBytes(1)).toBe('1 byte');
     expect(formatBytes(512)).toBe('512 bytes');
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(2 * MIB)).toBe('2 MB');
-    expect(formatBytes(41.6 * MIB)).toBe('42 MB');
+    expect(formatBytes(41.6 * MIB)).toBe('41.6 MB');
     expect(formatBytes(2.5 * MIB)).toBe('2.5 MB');
   });
 

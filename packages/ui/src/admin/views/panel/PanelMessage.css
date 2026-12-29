@@ -1,0 +1,38 @@
+@layer frogbot {
+  .fb-record-panel-message {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacer-2);
+    margin: 0 auto;
+    max-width: 280px;
+    padding: calc(var(--spacer-6) * 2) var(--spacer-5);
+    text-align: center;
+  }
+
+  .fb-record-panel-message__icon {
+    color: var(--color-icon-secondary);
+  }
+
+  .fb-record-panel-message__heading {
+    color: var(--color-text);
+    font-size: var(--text-body-large-font-size);
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .fb-record-panel-message__detail {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .fb-record-panel-message__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacer-2);
+    justify-content: center;
+    margin-top: var(--spacer-2);
+  }
+}

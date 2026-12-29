@@ -61,8 +61,11 @@ export type BoardRecordsResult = ViewRecords<BoardRecords> & {
   refetchColumns: (keys: string[], movedId?: number | string) => Promise<void>;
   /** No cards loaded and no column failed. */
   isEmpty: boolean;
+  removeRow: (id: number | string) => void;
   rows: BoardRow[];
   setRows: (update: (rows: BoardRow[]) => BoardRow[]) => void;
+  /** Replaces the card with the same id, or adds it at the end. */
+  upsertRow: (doc: BoardRow) => void;
 };
 
 function isAbort(error: unknown): boolean {
@@ -185,6 +188,16 @@ export function useBoardRecords({
       setData((current) => ({ ...current, rows: update(current.rows) })),
     [setData],
   );
+
+  const upsertRow = (doc: BoardRow) =>
+    setRows((current) =>
+      current.some((row) => row.id === doc.id)
+        ? current.map((row) => (row.id === doc.id ? doc : row))
+        : [...current, doc],
+    );
+
+  const removeRow = (id: number | string) =>
+    setRows((current) => current.filter((row) => String(row.id) !== String(id)));
 
   const fetchColumn = async (key: string, page: number) => {
     const current = latest.current;
@@ -448,7 +461,9 @@ export function useBoardRecords({
     fetchColumn,
     isEmpty: rows.length === 0 && failed.length === 0,
     refetchColumns,
+    removeRow,
     rows,
     setRows,
+    upsertRow,
   };
 }

@@ -6,15 +6,7 @@ import { Message } from '../../../../packages/ui/src/chat/message';
 import { MessageParts } from '../../../../packages/ui/src/chat/message-parts';
 
 describe('Message', () => {
-  it.each(['system', 'user', 'assistant'] as const)('renders the %s role class', (role) => {
-    const { container } = render(<Message role={role}>Hello</Message>);
-
-    expect(container.querySelector('[data-message]')?.className).toBe(
-      `fb-message fb-message--${role}`,
-    );
-  });
-
-  it('renders its BEM inventory and passes through className', () => {
+  it('marks its role, renders actions and passes through className', () => {
     const { container } = render(
       <Message role="user" actions={<button>Copy</button>} className="external-class">
         Hello
@@ -24,16 +16,8 @@ describe('Message', () => {
     const message = container.querySelector<HTMLDivElement>('[data-message]');
 
     expect(message?.dataset.role).toBe('user');
-    expect(message?.className).toBe('fb-message fb-message--user external-class');
-    expect(screen.getByText('Hello').parentElement?.className).toBe(
-      'fb-message__body fb-message__body--user',
-    );
-    expect(screen.getByText('Hello').className).toBe(
-      'fb-message__content fb-message__content--user',
-    );
-    expect(screen.getByRole('button', { name: 'Copy' }).parentElement?.className).toBe(
-      'fb-message__actions',
-    );
+    expect(message?.classList.contains('external-class')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 
   it('groups user images ahead of document tiles above the text bubble', () => {

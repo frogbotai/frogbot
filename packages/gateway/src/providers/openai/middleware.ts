@@ -64,92 +64,63 @@ export const openaiEmbedDimensions: BeforeUpstreamHook = (args) => {
   }
 };
 
+type Markable = { providerOptions?: Record<string, Record<string, unknown>> };
+
+type MarkableMessage = Markable & { role: string; content: string | Markable[] };
+
+function takeCacheControl(target: Markable): boolean {
+  const { providerOptions } = target;
+  const cacheControl = providerOptions?.unknown?.cache_control;
+  if (!cacheControl || typeof cacheControl !== 'object') return false;
+
+  delete providerOptions.unknown.cache_control;
+  if (Object.keys(providerOptions.unknown).length === 0) delete providerOptions.unknown;
+  if (Object.keys(providerOptions).length === 0) delete target.providerOptions;
+
+  return true;
+}
+
+function addBreakpoint(target: Markable): void {
+  target.providerOptions = {
+    ...target.providerOptions,
+    openai: { ...target.providerOptions?.openai, promptCacheBreakpoint: { mode: 'explicit' } },
+  };
+}
+
+function addMessageBreakpoint(message: MarkableMessage): void {
+  if (message.role === 'system' || typeof message.content !== 'string') {
+    addBreakpoint(message);
+
+    return;
+  }
+
+  const part: Markable & { type: 'text'; text: string } = { type: 'text', text: message.content };
+
+  addBreakpoint(part);
+  message.content = [part];
+}
+
+/**
+ * Turns `cache_control` marks into OpenAI's prompt cache breakpoints on the models that take them,
+ * and drops the marks on every other model. A mark on the request goes on the last message.
+ */
 export const openaiPromptCacheBreakpoint: BeforeUpstreamHook = (args) => {
   const explicit = supportsExplicitCacheBreakpoints(args.model.split('/').pop() ?? '');
+  const messages = (args.messages ?? []) as MarkableMessage[];
 
-  const applyBreakpoint = (value: unknown) => {
-    if (!value || typeof value !== 'object') return;
-    const target = value as Record<string, unknown>;
-    const providerOptions = target.providerOptions as
-      Record<string, Record<string, unknown>> | undefined;
+  for (const message of messages) {
+    if (takeCacheControl(message) && explicit) addMessageBreakpoint(message);
+    if (!Array.isArray(message.content)) continue;
 
-    const cacheControl = providerOptions?.unknown?.cache_control;
-    if (!cacheControl || typeof cacheControl !== 'object') return;
-
-    if (explicit) {
-      providerOptions.openai = {
-        ...(providerOptions.openai ?? {}),
-        promptCacheBreakpoint: { mode: 'explicit' },
-      };
-    }
-
-    delete providerOptions.unknown.cache_control;
-    if (Object.keys(providerOptions.unknown).length === 0) delete providerOptions.unknown;
-    if (Object.keys(providerOptions).length === 0) delete target.providerOptions;
-  };
-
-  const applyMessageBreakpoint = (value: unknown) => {
-    if (!value || typeof value !== 'object') return;
-    const message = value as Record<string, unknown>;
-    const providerOptions = message.providerOptions as
-      Record<string, Record<string, unknown>> | undefined;
-
-    const cacheControl = providerOptions?.unknown?.cache_control;
-    if (
-      message.role !== 'system' &&
-      typeof message.content === 'string' &&
-      cacheControl &&
-      typeof cacheControl === 'object'
-    ) {
-      message.content = [
-        {
-          type: 'text',
-          text: message.content,
-          providerOptions: { unknown: { cache_control: cacheControl } },
-        },
-      ];
-
-      delete providerOptions.unknown.cache_control;
-      if (Object.keys(providerOptions.unknown).length === 0) delete providerOptions.unknown;
-      if (Object.keys(providerOptions).length === 0) delete message.providerOptions;
-    }
-
-    applyBreakpoint(value);
-    const content = message.content;
-    if (!Array.isArray(content)) return;
-
-    for (const part of content) applyBreakpoint(part);
-  };
-
-  for (const value of args.messages ?? []) {
-    applyMessageBreakpoint(value);
-  }
-
-  const requestCacheControl = args.providerOptions.unknown?.cache_control;
-  const lastMessage = args.messages?.at(-1);
-  if (
-    requestCacheControl &&
-    typeof requestCacheControl === 'object' &&
-    lastMessage &&
-    typeof lastMessage === 'object'
-  ) {
-    const message = lastMessage as Record<string, unknown>;
-    const providerOptions = (message.providerOptions ??= {}) as Record<
-      string,
-      Record<string, unknown>
-    >;
-
-    providerOptions.unknown = {
-      ...(providerOptions.unknown ?? {}),
-      cache_control: requestCacheControl,
-    };
-
-    applyMessageBreakpoint(message);
-    delete args.providerOptions.unknown?.cache_control;
-    if (Object.keys(args.providerOptions.unknown ?? {}).length === 0) {
-      delete args.providerOptions.unknown;
+    for (const part of message.content) {
+      if (takeCacheControl(part) && explicit) addBreakpoint(part);
     }
   }
+
+  const request: Markable = { providerOptions: args.providerOptions };
+  const lastMessage = messages.at(-1);
+
+  if (lastMessage && takeCacheControl(request) && explicit) addMessageBreakpoint(lastMessage);
 };
 
 function supportsExplicitCacheBreakpoints(modelName: string): boolean {

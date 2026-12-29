@@ -13,8 +13,6 @@ export const infoCircleIcon: IconNode = [
     'path',
     {
       d: 'M10.2005 14.166V9.99935C10.2005 9.60652 10.2005 9.4101 10.0784 9.28802C9.95644 9.16602 9.76002 9.16602 9.36719 9.16602',
-      strokeLinecap: 'round',
-      strokeLinejoin: 'round',
       opacity: '0.64',
     },
   ],
@@ -22,8 +20,6 @@ export const infoCircleIcon: IconNode = [
     'path',
     {
       d: 'M9.99219 6.66602H9.99969',
-      strokeLinecap: 'round',
-      strokeLinejoin: 'round',
       opacity: '0.64',
     },
   ],

@@ -32,10 +32,7 @@ const zoomOAuth: PieceOAuthRecipe<
       throw new Error('Zoom OAuth response did not include an access token.');
     }
 
-    return zoomAuth.parse({
-      accessToken: tokens.access_token,
-      refreshToken: tokens.refresh_token,
-    });
+    return { accessToken: tokens.access_token };
   },
   async account({ client, req }) {
     const response = await client({ path: '/users/me', signal: req.signal ?? undefined });
@@ -55,13 +52,6 @@ const zoomOAuth: PieceOAuthRecipe<
   },
 };
 
-export const zoomActions = [
-  'createMeeting',
-  'createMeetingRegistrant',
-  'getMeeting',
-  'updateMeeting',
-  'customApiCall',
-];
 export { zoomScopes };
 
 export const createZoom = definePiece({

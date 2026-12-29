@@ -6,6 +6,7 @@ import {
   isToolPart,
   messagesConfig,
   OUTPUT_UPDATED,
+  type ToolPart,
   type TurnMessageDocument,
   updateMessageIfVersion,
 } from './turn/messages.js';
@@ -30,7 +31,7 @@ type Find = Omit<UpdateToolOutputProps, 'output'>;
 function isCall(
   part: TurnMessageDocument['parts'][number],
   { toolCallId, toolName, matches }: Find,
-): boolean {
+): part is ToolPart {
   return (
     isToolPart(part) &&
     part.toolCallId === toolCallId &&
@@ -39,7 +40,9 @@ function isCall(
   );
 }
 
-async function findCall(find: Find): Promise<TurnMessageDocument | undefined> {
+async function findCall(
+  find: Find,
+): Promise<{ message: TurnMessageDocument; part: ToolPart } | undefined> {
   const { req, chatId } = find;
   const chat = messagesConfig(req);
 
@@ -55,10 +58,13 @@ async function findCall(find: Find): Promise<TurnMessageDocument | undefined> {
       overrideAccess: true,
     });
 
-    const docs = found.docs as TurnMessageDocument[];
-    const match = docs.find((message) => message.parts.some((part) => isCall(part, find)));
+    for (const message of found.docs as TurnMessageDocument[]) {
+      const part = message.parts.find((candidate) => isCall(candidate, find));
 
-    if (match || !found.hasNextPage) return match;
+      if (part) return { message, part };
+    }
+
+    if (!found.hasNextPage) return undefined;
   }
 }
 
@@ -76,12 +82,11 @@ export async function updateToolOutput({
   const { req } = find;
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const message = await findCall(find);
-    if (!message) return false;
+    const call = await findCall(find);
 
-    const part = message.parts.find((candidate) => isCall(candidate, find));
+    if (call?.part.state !== 'output-available') return false;
 
-    if (!part || !isToolPart(part) || part.state !== 'output-available') return false;
+    const { message, part } = call;
 
     const written = await updateMessageIfVersion({
       req,

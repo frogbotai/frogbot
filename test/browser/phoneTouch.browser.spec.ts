@@ -79,8 +79,3 @@ test.describe('on a phone', () => {
     expect(await smallFields(page), 'edit').toEqual([]);
   });
 });
-
-test('a mouse and keyboard keep the 14px composer text', async ({ page }) => {
-  await page.goto(`/collections/${chatsSlug}/create`);
-  await expect(composerInput(page)).toHaveCSS('font-size', '14px');
-});

@@ -11,6 +11,6 @@ export const brandZendeskIcon: IconNode = [
   ],
 ];
 
-const BrandZendeskIcon = createLucideIcon('BrandZendeskIcon', brandZendeskIcon, 0, '0 0 24 24');
+const BrandZendeskIcon = createLucideIcon('BrandZendeskIcon', brandZendeskIcon, 0);
 
 export default BrandZendeskIcon;

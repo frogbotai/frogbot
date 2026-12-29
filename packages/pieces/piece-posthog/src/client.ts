@@ -1,42 +1,12 @@
-export type PosthogRequest = {
-  body?: unknown;
-  method?: string;
-  path: string;
-  query?: Record<string, string | number | boolean | undefined>;
-};
-
-function posthogUrl(path: string) {
-  if (/[\\\s\p{Cc}]/u.test(path[0] ?? '') || path.startsWith('//')) {
-    throw new Error('Path must target the PostHog API.');
-  }
-
-  const url = new URL(path.startsWith('/') ? `https://app.posthog.com${path}` : path);
-
-  if (url.origin !== 'https://app.posthog.com' || url.username || url.password || url.hash) {
-    throw new Error('Path must target the PostHog API.');
-  }
-
-  return url;
-}
-
 export function createPosthogClient({ personalApiKey }: { personalApiKey: string }) {
   return {
     personalApiKey,
-    async request({ body, method = 'GET', path, query }: PosthogRequest) {
-      const url = posthogUrl(path);
-
-      for (const [key, value] of Object.entries(query ?? {})) {
-        if (value !== undefined) url.searchParams.set(key, String(value));
-      }
-
-      const response = await fetch(url, {
-        method,
+    async post(path: string, body: Record<string, unknown>): Promise<unknown> {
+      const response = await fetch(`https://app.posthog.com${path}`, {
+        method: 'POST',
         redirect: 'error',
-        headers: {
-          Authorization: `Bearer ${personalApiKey}`,
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        headers: { Authorization: `Bearer ${personalApiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
       });
 
       const text = await response.text();
@@ -59,11 +29,7 @@ export function createPosthogClient({ personalApiKey }: { personalApiKey: string
         );
       }
 
-      return {
-        status: response.status,
-        headers: Object.fromEntries(response.headers.entries()),
-        body: result,
-      };
+      return result;
     },
     authorize(headers: Headers) {
       headers.set('authorization', `Bearer ${personalApiKey}`);

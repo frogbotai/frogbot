@@ -1,3 +1,3 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 
-export async function empty(_frogbot: FrogBotInstance): Promise<void> {}
+export async function empty(_frogbot: FrogBot): Promise<void> {}

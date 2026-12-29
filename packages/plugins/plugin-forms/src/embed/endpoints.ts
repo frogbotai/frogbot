@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 
 import type { Endpoint, FrogBotRequest } from 'frogbot';
 
@@ -13,25 +12,17 @@ const ASSETS = {
 
 type AssetName = keyof typeof ASSETS;
 
-type Assets = { files: Record<AssetName, Buffer>; version: string };
+type Assets = { files: Record<AssetName, string>; version: string };
 
 let loaded: Promise<Assets | undefined> | undefined;
 
 const readAssets = async (): Promise<Assets> => {
-  const entries = await Promise.all(
-    (Object.keys(ASSETS) as AssetName[]).map(
-      async (name) => [name, await readFile(new URL(`./assets/${name}`, import.meta.url))] as const,
-    ),
-  );
-
+  const { bundle } = await import('./bundle.js');
   const hash = createHash('sha256');
 
-  for (const [, file] of entries) hash.update(file);
+  for (const name of Object.keys(ASSETS) as AssetName[]) hash.update(bundle[name]);
 
-  return {
-    files: Object.fromEntries(entries) as Record<AssetName, Buffer>,
-    version: hash.digest('hex').slice(0, 16),
-  };
+  return { files: bundle, version: hash.digest('hex').slice(0, 16) };
 };
 
 const loadAssets = (req: FrogBotRequest) =>
@@ -204,7 +195,7 @@ export function createEmbedEndpoints({
 
         const current = req.searchParams.get('v') === assets.version;
 
-        return new Response(new Uint8Array(assets.files[name]), {
+        return new Response(assets.files[name], {
           headers: {
             'Content-Type': ASSETS[name],
             'Cache-Control': current

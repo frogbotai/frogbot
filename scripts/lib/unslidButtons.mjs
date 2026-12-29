@@ -1,6 +1,6 @@
 import ts from 'typescript';
 
-const slideClass = /\bfb-slide-(?:(?:up|right|left|down)-[123]|none)(?![\w-])/;
+const slideClass = /\bfb-slide-(?:(?:up|right|left|down)-1|none)(?![\w-])/;
 const stateRole = /^(?:tab|switch|checkbox|radio)$/;
 const radixButton =
   /^(?:\w+\.)?(?:DropdownMenuTrigger|PopoverTrigger|DialogTrigger|SheetTrigger|DialogClose|SheetClose|Close)$/;

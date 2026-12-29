@@ -1,4 +1,4 @@
-import type { Endpoint, PayloadRequest } from 'payload';
+import type { Endpoint, FrogBotRequest } from 'frogbot';
 
 import type { ImportColumn } from '../columns/columnMap.js';
 import {
@@ -43,33 +43,25 @@ export const importColumnsEndpoint = (props: ColumnsEndpointProps): Endpoint => 
 
     const previous = await findPreviousColumns(req, request);
 
-    const response: ImportColumnsResponse = previous
-      ? {
-          headers,
-          samples,
-          targets,
-          columns: sanitizeColumns({ headers, columns: previous, targets, fields }),
-          source: 'previous',
-        }
-      : {
-          headers,
-          samples,
-          targets,
-          columns: suggestColumns({ headers, targets, fields }),
-          source: 'names',
-        };
-
-    return Response.json(response);
+    return Response.json({
+      headers,
+      samples,
+      targets,
+      columns: previous
+        ? sanitizeColumns({ headers, columns: previous, targets, fields })
+        : suggestColumns({ headers, targets, fields }),
+      source: previous ? 'previous' : 'names',
+    } satisfies ImportColumnsResponse);
   },
 });
 
 async function findPreviousColumns(
-  req: PayloadRequest,
+  req: FrogBotRequest,
   { importsSlug, collectionSlug, headers }: ColumnsRequest,
 ): Promise<ImportColumn[] | undefined> {
   if (headers.length === 0) return undefined;
 
-  const { docs } = await req.payload.find({
+  const { docs } = await req.frogbot.find({
     collection: importsSlug,
     depth: 0,
     limit: 1,

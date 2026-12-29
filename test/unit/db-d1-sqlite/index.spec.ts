@@ -1,15 +1,11 @@
 import type { Payload } from 'payload';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { sql, sqliteD1Adapter } from '../../../packages/db-d1-sqlite/src/index';
+import { sqliteD1Adapter } from '../../../packages/db-d1-sqlite/src/index';
 import { sqliteAggregateAdapter } from '../../../packages/frogbot/src/exports/aggregate.js';
 import { sqliteD1SearchAdapter } from '../../../packages/frogbot/src/exports/search.js';
 import { assertSearchCapability } from '../../../packages/frogbot/src/search/runtime.js';
 import type { SearchIndexDescriptor } from '../../../packages/frogbot/src/search/types.js';
-
-vi.mock('frogbot/jobs', () => import('../../../packages/frogbot/src/exports/jobs.js'));
-vi.mock('frogbot/aggregate', () => import('../../../packages/frogbot/src/exports/aggregate.js'));
-vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
 
 const capabilities = (index: Partial<SearchIndexDescriptor>) =>
   sqliteD1SearchAdapter.capabilities({
@@ -34,14 +30,6 @@ const hybrid: SearchIndexDescriptor['hybrid'] = {
 };
 
 describe('@frogbotai/db-d1-sqlite exports', () => {
-  it('exports sqliteD1Adapter as a function', () => {
-    expect(typeof sqliteD1Adapter).toBe('function');
-  });
-
-  it('exports sql for generated migrations', () => {
-    expect(sql).toBeDefined();
-  });
-
   it('declares the D1 search adapter', () => {
     expect(sqliteD1Adapter({ binding: {} as never }).search).toBe(sqliteD1SearchAdapter);
   });

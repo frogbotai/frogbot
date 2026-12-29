@@ -1,8 +1,14 @@
 import { TZDate } from '@date-fns/tz';
 import { addDays, addMonths, format, startOfDay } from 'date-fns';
 
-import { dayKey, parseCalendarDate } from '../calendar/core/index.js';
-import { moveCalendarEvent } from '../calendar/useCalendar.js';
+import {
+  dateOnlyValue,
+  dayKey,
+  daysBetween,
+  parseCalendarDate,
+  shiftKey,
+} from '../calendar/core/index.js';
+import { moveCalendarEvent } from '../calendar/moves.js';
 
 const DAY_MS = 86_400_000;
 
@@ -20,7 +26,7 @@ export type TimelineLength = { days: number } | { months: number };
 
 /**
  * Each mode's zoom: how long the track is, the narrowest a day gets in px (wider screens stretch
- * the days to fit), and how far ‹ and › move, half the track.
+ * the days to fit), and how far ‹ and › move.
  */
 export const MODE_SPEC: Record<
   TimelineMode,
@@ -32,7 +38,7 @@ export const MODE_SPEC: Record<
   week: { length: { days: 56 }, minDayWidth: 24, step: { days: 28 } },
 };
 
-/** A mode's track length: at day, a phone shows one week instead of three (314). */
+/** A mode's track length: at day, a phone shows one week instead of three. */
 export function modeLength(mode: TimelineMode, compact = false): TimelineLength {
   return compact && mode === 'day' ? { days: 7 } : MODE_SPEC[mode].length;
 }
@@ -86,16 +92,6 @@ function keyOf(value: string, dateOnly: boolean | undefined, timeZone: string): 
   return dayKey(value, dateOnly ? 'UTC' : timeZone);
 }
 
-/** Whole days from one `yyyy-MM-dd` key to another. */
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
-
-/** A `yyyy-MM-dd` key moved by whole days. */
-export function shiftKey(key: string, days: number): string {
-  return new Date(Date.parse(`${key}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
 /** The days a mode shows from `date`, its first visible day: 3 weeks, 8 weeks, 6 or 12 months. */
 export function getTimelineRange({
   compact,
@@ -123,7 +119,7 @@ export function getTimelineRange({
   };
 }
 
-/** The first visible day, one step (half the track) before or after `date`. */
+/** The first visible day, one step before or after `date`. */
 export function stepTimelineDate({
   date,
   direction,
@@ -173,45 +169,28 @@ export function todayKey(timeZone: string, now = Date.now()): string {
   return format(new TZDate(now, timeZone), 'yyyy-MM-dd');
 }
 
-const labelFormats = new Map<string, { long: Intl.DateTimeFormat; short: Intl.DateTimeFormat }>();
-
-function getLabelFormats(locale: string) {
-  let formats = labelFormats.get(locale);
-
-  if (!formats) {
-    const options = { day: 'numeric', month: 'short', timeZone: 'UTC' } as const;
-
-    formats = {
-      long: new Intl.DateTimeFormat(locale, { ...options, year: 'numeric' }),
-      short: new Intl.DateTimeFormat(locale, options),
-    };
-
-    labelFormats.set(locale, formats);
-  }
-
-  return formats;
-}
-
 /**
- * The header label for a range, such as `Jun 14 – Jun 27, 2026`, in the given locale. `short` drops
- * the year and repeated month, `Jun 14 – 27`, for a phone's one-row header (314 rule 2).
+ * The header label for a range, such as `Jun 14 – Jun 27, 2026`, in the given locale. `compact`
+ * drops the year and repeated month, `Jun 14 – 27`, for a phone's one-row header.
  */
-export function formatTimelineRange(range: TimelineRange, locale = 'en-US', short = false): string {
+export function formatTimelineRange(
+  range: TimelineRange,
+  locale = 'en-US',
+  compact = false,
+): string {
   const first = range.days[0];
   const last = range.days.at(-1) ?? first;
+  const from = new Date(`${first}T12:00:00Z`);
+  const to = new Date(`${last}T12:00:00Z`);
+  const options = { day: 'numeric', month: 'short', timeZone: 'UTC' } as const;
+  const short = new Intl.DateTimeFormat(locale, options);
 
-  if (short) {
-    return new Intl.DateTimeFormat(locale, {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    }).formatRange(new Date(`${first}T12:00:00Z`), new Date(`${last}T12:00:00Z`));
-  }
+  if (compact) return short.formatRange(from, to);
 
-  const formats = getLabelFormats(locale);
-  const from = formats[first.slice(0, 4) === last.slice(0, 4) ? 'short' : 'long'];
+  const long = new Intl.DateTimeFormat(locale, { ...options, year: 'numeric' });
+  const start = first.slice(0, 4) === last.slice(0, 4) ? short : long;
 
-  return `${from.format(new Date(`${first}T12:00:00Z`))} – ${formats.long.format(new Date(`${last}T12:00:00Z`))}`;
+  return `${start.format(from)} – ${long.format(to)}`;
 }
 
 /**
@@ -384,15 +363,16 @@ export function getDayAt(clientX: number, track: { left: number; width: number }
   return Math.min(days - 1, Math.max(0, index));
 }
 
-function shiftValue(value: string, days: number, dateOnly: boolean | undefined, timeZone: string) {
-  const zone = dateOnly ? 'UTC' : timeZone;
-  const from = dayKey(value, zone);
-
+function moveToDay(value: string, key: string, dateOnly: boolean | undefined, timeZone: string) {
   return moveCalendarEvent(
     { id: '', start: value },
-    { end: '', key: shiftKey(from, days), kind: 'day', start: '' },
-    { dateOnly, from, timeZone: zone },
+    { end: '', key, kind: 'day', start: '' },
+    { dateOnly, timeZone: dateOnly ? 'UTC' : timeZone },
   ).start;
+}
+
+function shiftValue(value: string, days: number, dateOnly: boolean | undefined, timeZone: string) {
+  return moveToDay(value, shiftKey(keyOf(value, dateOnly, timeZone), days), dateOnly, timeZone);
 }
 
 /** Moves a bar by whole days: every date it has moves, and a missing one stays missing. */
@@ -414,14 +394,6 @@ export function localNoon(key: string, timeZone: string): string {
   const [year, month, day] = key.split('-').map(Number);
 
   return new Date(new TZDate(year, month - 1, day, 12, timeZone).getTime()).toISOString();
-}
-
-function moveToDay(value: string, key: string, timeZone: string): string {
-  return moveCalendarEvent(
-    { id: '', start: value },
-    { end: '', key, kind: 'day', start: '' },
-    { from: dayKey(value, timeZone), timeZone },
-  ).start;
 }
 
 /**
@@ -448,11 +420,11 @@ export function resizeTimelineItem<T extends TimelineItem>(
     if (steps === 0) return unchanged;
     const other = edge === 'start' ? 'end' : 'start';
     const key = shiftKey(edge === 'start' ? span.first : span.last, steps);
-    if (dateOnly[edge]) return { ...unchanged, [edge]: `${key}T12:00:00.000Z` };
+    if (dateOnly[edge]) return { ...unchanged, [edge]: dateOnlyValue(key) };
     const noon = { ...unchanged, [edge]: localNoon(key, timeZone) };
     const source = item[other];
     if (!source || dateOnly[other]) return noon;
-    const kept = moveToDay(source, key, timeZone);
+    const kept = moveToDay(source, key, false, timeZone);
     const days = getItemDays({ ...item, [edge]: kept }, timeZone, dateOnly);
 
     return days?.[edge === 'start' ? 'first' : 'last'] === key

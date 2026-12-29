@@ -1,6 +1,6 @@
 import type { DojoClient } from './dojo.js';
 import { segment } from './dojo.js';
-import { dojoStop, ShareError } from './error.js';
+import { DojoStop, dojoStop } from './error.js';
 import type { AppLink } from './link.js';
 import { linkPath } from './link.js';
 import { findApp } from './nouns/resolve.js';
@@ -52,7 +52,7 @@ export async function appFromFlag({
   const app = await findApp(dojo, ref);
 
   if (folderLink && String(folderLink.appId) !== String(app.id)) {
-    throw new ShareError(
+    throw new DojoStop(
       `This folder is linked to app ${folderLink.appId} in ${linkPath}, not ${app.slug} (${app.id}). Delete ${linkPath} to link it to ${app.slug}.`,
     );
   }

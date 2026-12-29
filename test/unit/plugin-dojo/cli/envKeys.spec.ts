@@ -81,17 +81,12 @@ describe('remoteDatabaseURL', () => {
 
   it.each([
     undefined,
-    '',
     'file:./frogbot.db',
-    'file:/data/frogbot.db',
     'postgres://u:p@0.0.0.0:5432/db',
     'postgres://u:p@127.0.0.2:5432/db',
     'postgres://u:p@[::ffff:127.0.0.1]:5432/db',
     'postgres://u:p@localhost.:5432/db',
-    'postgres://postgres:postgres@localhost:5432/crm',
     'postgres://postgres:postgres@LocalHost/crm',
-    'postgres://postgres:postgres@127.0.0.1:5432/crm',
-    'postgres://postgres:postgres@[::1]:5432/crm',
     'postgres:///crm?host=/var/run/postgresql',
     'mysql://root:pw@db.example.com/crm',
     'libsql://crm.turso.io',

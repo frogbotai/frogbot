@@ -124,6 +124,38 @@ describe('renderRecordPanelHandler', () => {
     expect(findByID).not.toHaveBeenCalled();
   });
 
+  it('reads the record once for a custom panel, and hands it over as `doc`', async () => {
+    const doc = { id: 1, title: 'Launch plan' };
+    const findByID = vi.fn(() => Promise.resolve(doc));
+
+    const result = await renderRecordPanelHandler({
+      collectionSlug: 'custom',
+      id: '1',
+      importMap: { 'x#Y': () => null },
+      permissions: {},
+      req: {
+        i18n: {},
+        payload: {
+          collections: {
+            custom: {
+              config: { custom: { frogbot: { panel: { Component: 'x#Y' } } }, slug: 'custom' },
+            },
+            users: { config: { access: { admin: () => true }, slug: 'users' } },
+          },
+          config: { admin: { user: 'users' } },
+          findByID,
+        },
+        user: { collection: 'users', id: 3 },
+      },
+    } as never);
+
+    const { data, Panel } = result as { data: unknown; Panel: ReactElement<{ doc: unknown }> };
+
+    expect(data).toBe(doc);
+    expect(Panel.props.doc).toBe(doc);
+    expect(findByID).toHaveBeenCalledOnce();
+  });
+
   it.each([
     [
       'in the trash',

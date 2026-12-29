@@ -27,34 +27,8 @@ export const subjectsField: Field = {
 };
 
 /** True when `field` is the plugin's own subjects field, even after another plugin copied it. */
-export const isSubjectsField = (field: Field): boolean =>
+export const isSubjectsField = (field: Pick<Field, 'custom'>): boolean =>
   field.custom?.['plugin-saml'] === SUBJECTS_FIELD;
-
-/**
- * The field stored as the user's `samlSubjects`: a top-level field, or one inside a row,
- * collapsible, unnamed group or unnamed tab, which store their fields at the top level too.
- */
-export function findSubjectsField(fields: readonly Field[]): Field | undefined {
-  for (const field of fields) {
-    if ('name' in field && field.name) {
-      if (field.name === SUBJECTS_FIELD) return field;
-      continue;
-    }
-
-    const nested =
-      field.type === 'tabs'
-        ? field.tabs.flatMap((tab) => ('name' in tab && tab.name ? [] : tab.fields))
-        : 'fields' in field &&
-            (field.type === 'row' || field.type === 'collapsible' || field.type === 'group')
-          ? field.fields
-          : [];
-
-    const found = findSubjectsField(nested);
-    if (found) return found;
-  }
-
-  return undefined;
-}
 
 const rowsOf = (user: Record<string, unknown>): SubjectRow[] =>
   Array.isArray(user[SUBJECTS_FIELD]) ? (user[SUBJECTS_FIELD] as SubjectRow[]) : [];

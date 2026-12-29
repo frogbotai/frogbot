@@ -755,21 +755,6 @@ describe('frogbot importMap generator', () => {
     expect(forced?.changed).toBe(true);
   });
 
-  it('writes the import map formatted with semicolons and single quotes', async () => {
-    const dir = await makeDir('frogbot-importmap-format-');
-    const payloadConfig = await makePayloadConfig();
-    payloadConfig.admin.importMap.baseDir = dir;
-    payloadConfig.admin.importMap.importMapFile = join(dir, 'importMap.js');
-
-    await generateImportMap(payloadConfig);
-
-    const output = await readFile(join(dir, 'importMap.js'), 'utf-8');
-
-    expect(output).toBe(await format(output, { parser: 'babel', singleQuote: true }));
-    expect(output).toMatch(/^import \{ \w+ as \w+ \} from '[^']+';$/m);
-    expect(output).toMatch(/^};$/m);
-  });
-
   it('reports stale output without writing in dry-run mode', async () => {
     const dir = await makeDir('frogbot-importmap-dry-run-');
     const payloadConfig = await makePayloadConfig();

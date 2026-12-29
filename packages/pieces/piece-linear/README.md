@@ -77,14 +77,14 @@ Change the requested scopes with the factory's `scopes` option: `createLinear({ 
 
 ## Actions
 
-| Upstream action slug    | Previous wrapper export | Native action     | Notes                                                |
-| ----------------------- | ----------------------- | ----------------- | ---------------------------------------------------- |
-| `linear_create_issue`   | `linearCreateIssue`     | `createIssue`     |                                                      |
-| `linear_update_issue`   | `linearUpdateIssue`     | `updateIssue`     |                                                      |
-| `linear_create_project` | `linearCreateProject`   | `createProject`   |                                                      |
-| `linear_update_project` | `linearUpdateProject`   | `updateProject`   | Previously exposed but omitted from `linearActions`. |
-| `linear_create_comment` | `linearCreateComment`   | `createComment`   |                                                      |
-| `rawGraphqlQuery`       | `rawGraphqlQuery`       | `rawGraphqlQuery` |                                                      |
+| Upstream action slug    | Previous wrapper export | Native action     | Notes               |
+| ----------------------- | ----------------------- | ----------------- | ------------------- |
+| `linear_create_issue`   | `linearCreateIssue`     | `createIssue`     |                     |
+| `linear_update_issue`   | `linearUpdateIssue`     | `updateIssue`     |                     |
+| `linear_create_project` | `linearCreateProject`   | `createProject`   |                     |
+| `linear_update_project` | `linearUpdateProject`   | `updateProject`   | Previously exposed. |
+| `linear_create_comment` | `linearCreateComment`   | `createComment`   |                     |
+| `rawGraphqlQuery`       | `rawGraphqlQuery`       | `rawGraphqlQuery` |                     |
 
 ## Triggers
 

@@ -1,6 +1,8 @@
 import { type DynamicToolUIPart, getToolName, type ToolUIPart, type UITools } from 'ai';
 
 import { isIconName } from '../icons/registry.js';
+import { isRecord } from '../lib/isRecord.js';
+import { prettyJson } from '../lib/pretty-json.js';
 import { PanelToolCard } from './panel/tool-panel.js';
 import { useChatProvider } from './provider.js';
 import { useToolActions } from './tool-actions.js';
@@ -27,21 +29,8 @@ function clip(value: string | number | boolean) {
     : `${chars.slice(0, SUMMARY_VALUE_MAX - 1).join('')}…`;
 }
 
-function serialize(value: unknown) {
-  if (typeof value === 'string') return value;
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
-}
-
 function deniedReason(approval: { reason?: string } | undefined) {
   return approval?.reason || 'Denied';
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isPrimitive(value: unknown): value is string | number | boolean {
@@ -89,7 +78,7 @@ function summarize(input: unknown) {
 
 function ToolOutput({ name, output }: { name: string; output: unknown }) {
   if (!isRecord(output) || !Array.isArray(output.content)) {
-    return <pre className="fb-tool-part__content">{serialize(output)}</pre>;
+    return <pre className="fb-tool-part__content">{prettyJson(output)}</pre>;
   }
 
   const { content, ...rest } = output;
@@ -124,12 +113,12 @@ function ToolOutput({ name, output }: { name: string; output: unknown }) {
 
         return (
           <pre key={index} className="fb-tool-part__content">
-            {serialize(item)}
+            {prettyJson(item)}
           </pre>
         );
       })}
       {Object.keys(rest).length > 0 && (
-        <pre className="fb-tool-part__content">{serialize(rest)}</pre>
+        <pre className="fb-tool-part__content">{prettyJson(rest)}</pre>
       )}
     </>
   );
@@ -241,7 +230,7 @@ function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) 
     >
       <div className="fb-tool-part__body">
         {part.input !== undefined && (
-          <pre className="fb-tool-part__content">{serialize(part.input)}</pre>
+          <pre className="fb-tool-part__content">{prettyJson(part.input)}</pre>
         )}
         {part.state === 'output-available' ? (
           <ToolOutput name={name} output={part.output} />

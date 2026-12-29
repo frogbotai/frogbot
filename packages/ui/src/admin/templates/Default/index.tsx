@@ -7,9 +7,15 @@ import { toPayloadRequest } from 'frogbot/internal';
 
 export type DefaultTemplateProps = Omit<
   PayloadDefaultTemplateProps,
-  'globalSlug' | 'payload' | 'req'
+  'globalSlug' | 'payload' | 'req' | 'user'
 > & {
+  /** The admin page's request. */
   req: FrogBotRequest;
+  /**
+   * The signed-in user, read with their field access: the view's `user` prop. The user menu, nav
+   * and every slot's `user` get it. Not `req.user`, which keeps fields the user can't read.
+   */
+  user: PayloadDefaultTemplateProps['user'];
 };
 
 type IssuedRequest = FrogBotRequest & {
@@ -29,12 +35,15 @@ function getIssuedRuntime(req: FrogBotRequest): PayloadDefaultTemplateProps['pay
   return payload as PayloadDefaultTemplateProps['payload'];
 }
 
-export function DefaultTemplate({ req, ...props }: DefaultTemplateProps) {
+export function DefaultTemplate({ req, user, ...props }: DefaultTemplateProps) {
+  const payloadReq = toPayloadRequest(req);
+
   return (
     <PayloadDefaultTemplate
       {...props}
       payload={getIssuedRuntime(req)}
-      req={toPayloadRequest(req)}
+      req={payloadReq}
+      user={user}
     />
   );
 }

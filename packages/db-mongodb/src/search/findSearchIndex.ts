@@ -1,4 +1,4 @@
-import type { SearchModel } from './getSearchModel.js';
+import type { CollectionModel } from '../collection.js';
 
 export type SearchIndexInfo = {
   latestDefinition?: unknown;
@@ -12,7 +12,7 @@ export async function findSearchIndex({
   Model,
   name,
 }: {
-  Model: SearchModel;
+  Model: CollectionModel;
   name: string;
 }): Promise<SearchIndexInfo | undefined> {
   const [index] = (await Model.collection.listSearchIndexes(name).toArray()) as SearchIndexInfo[];

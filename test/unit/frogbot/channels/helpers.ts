@@ -17,15 +17,6 @@ import type { KV, KVLock } from '../../../../packages/frogbot/src/kv/types.js';
 import { definePiece } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
 
-export function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 export function asyncChunks<T>(...chunks: T[]): AsyncIterableIterator<T> {
   const iterator = chunks[Symbol.iterator]();
 
@@ -80,8 +71,12 @@ export function createMemoryKV() {
       return Promise.resolve(true);
     }),
     lock: vi.fn(
-      <T>(key: string, ttl: number, fn: Parameters<KV['lock']>[2]) =>
-        runKVLock({ kv, key, ttl, fn }) as Promise<T>,
+      <T>(
+        key: string,
+        ttl: number,
+        fn: Parameters<KV['lock']>[2],
+        options?: Parameters<KV['lock']>[3],
+      ) => runKVLock({ kv, key, ttl, fn, ...options }) as Promise<T>,
     ),
   };
 

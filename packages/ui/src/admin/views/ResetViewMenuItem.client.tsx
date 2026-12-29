@@ -4,13 +4,18 @@ import {
   Button,
   PopupList,
   useConfig,
-  usePathname,
+  useListQuery,
   usePreferences,
   useRouter,
 } from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
 
-import { getGroupsPreferenceKey, getViewPreferenceKey } from './preferences.js';
+import {
+  emitPreferencesReset,
+  getGroupsPreferenceKey,
+  getViewPreferenceKey,
+} from './preferences.js';
+import { usePageRefresh } from './records/useLiveRefresh.js';
 
 export type ResetViewProps = {
   collectionSlug: string;
@@ -21,13 +26,16 @@ export type ResetViewProps = {
 
 /**
  * Deletes the user's saved setup and collapsed groups for a view and reloads it with the view's
- * config defaults.
+ * config defaults. It clears the query through the list, because the list keeps its own copy and
+ * writes it back to the URL whenever the page renders again. A search stays, as it is typed text
+ * and no part of the setup.
  */
 export function useResetView({ collectionSlug, resetListPreference, viewSlug }: ResetViewProps) {
   const { config } = useConfig();
   const { syncPreference } = usePreferences();
-  const pathname = usePathname();
+  const { query, refineListData } = useListQuery();
   const router = useRouter();
+  const refreshPage = usePageRefresh();
 
   const reset = async () => {
     const keys = [
@@ -50,8 +58,17 @@ export function useResetView({ collectionSlug, resetListPreference, viewSlug }: 
 
     for (const key of keys) syncPreference(key, undefined);
 
-    router.push(pathname);
-    router.refresh();
+    emitPreferencesReset(keys);
+
+    await refreshPage(() => {
+      const params = new URLSearchParams(window.location.search).keys();
+      const names = [...params].map((param) => param.split('[', 1)[0]);
+      const setup = [...names, ...Object.keys(query ?? {})].filter((name) => name !== 'search');
+
+      void refineListData(Object.fromEntries(setup.map((name) => [name, undefined])), false);
+
+      router.refresh();
+    });
   };
 
   return reset;

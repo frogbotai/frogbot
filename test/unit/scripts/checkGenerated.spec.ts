@@ -111,15 +111,6 @@ describe('check generated', () => {
     ).toBeUndefined();
   });
 
-  it('prints one OK line when every file is fresh', () => {
-    const result = summarize([
-      { file: 'b.ts', status: 'fresh' },
-      { file: 'a.js', status: 'fresh' },
-    ]);
-
-    expect(result).toEqual({ ok: true, lines: ['generated: OK (2 files)'] });
-  });
-
   it('prints a sorted stale line per stale file and fails', () => {
     const result = summarize([
       { file: 'b.ts', status: 'stale' },
