@@ -11,6 +11,7 @@ import { openTurnEventLog } from './events.js';
 import type { TurnJobInput, TurnJobOutcome } from './hostTurn.js';
 import { takeTurnWaiter, TURN_TASK_SLUG } from './hostTurn.js';
 import { loadChatHistory } from './messages.js';
+import { releaseIdleTurn } from './releaseIdleTurn.js';
 import { prepareResume, withResumeTask } from './resume.js';
 import { isCurrentClaim, markTurnJob, releaseTurn } from './state.js';
 import { streamTurn, TURN_ERROR_MESSAGE } from './streamTurn.js';
@@ -110,7 +111,7 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
     } catch (error) {
       if (!streaming) await logTurnError({ req: base, claim, error });
 
-      await releaseTurn({ req: base, claim, state: 'idle' });
+      await releaseIdleTurn({ req: base, claim });
 
       if (waiter) {
         waiter.reject(error);
