@@ -8,10 +8,9 @@ import type { ToolApprovalOption } from '../tools/approval.js';
 import { isRecord } from '../utilities/isRecord.js';
 import { untilAborted } from '../utilities/untilAborted.js';
 import type { MCPConnections } from './connections.js';
-import { errorMessage } from './connections.js';
+import { DEFAULT_CATALOG_TIMEOUT, errorMessage } from './connections.js';
 import type { MCPServer } from './types.js';
 
-export const DEFAULT_CATALOG_TIMEOUT = 30_000;
 export const DEFAULT_EXECUTION_TIMEOUT = 12 * 60 * 60 * 1000;
 
 /** OpenCode's rule: `<server>_<tool>`, with anything outside `[A-Za-z0-9_-]` as `_`. */
@@ -48,29 +47,15 @@ export async function resolveMCPTools({
 }: ResolveMCPToolsProps): Promise<ResolvedMCPTools> {
   const catalogs = await Promise.all(
     servers.map(async (server) => {
-      try {
-        const client = await untilAborted(connections.get(agent, server), abortSignal);
+      const { tools, failure } = await catalogOf({ agent, server, connections, abortSignal });
 
-        try {
-          return {
-            server,
-            tools: client.toolsFromDefinitions(await listAll(client, server, abortSignal)),
-            failed: false,
-          };
-        } catch (error) {
-          if (!abortSignal?.aborted) await connections.discard(agent, server, client);
-
-          throw error;
-        }
-      } catch (error) {
-        if (!abortSignal?.aborted) {
-          logger.warn(
-            `[frogbot] MCP server '${server.name}' for agent '${agent}' is unavailable: ${errorMessage(error)}`,
-          );
-        }
-
-        return { server, tools: {} as ToolSet, failed: true };
+      if (failure !== undefined && !abortSignal?.aborted) {
+        logger.warn(
+          `[frogbot] MCP server '${server.name}' for agent '${agent}' is unavailable: ${failure}`,
+        );
       }
+
+      return { server, tools, failed: failure !== undefined };
     }),
   );
 
@@ -133,6 +118,62 @@ export async function resolveMCPTools({
   }
 
   return { tools, approvals, composer };
+}
+
+type Catalog = { tools: ToolSet; failure?: string };
+
+type CatalogProps = Pick<ResolveMCPToolsProps, 'agent' | 'connections' | 'abortSignal'> & {
+  server: MCPServer;
+};
+
+async function catalogOf(props: CatalogProps): Promise<Catalog> {
+  const { agent, server, connections, abortSignal } = props;
+  const remembered = connections.failure(agent, server);
+
+  if (remembered !== undefined) {
+    const { result, tooLong } = retry(props);
+    const signal = abortSignal ? AbortSignal.any([tooLong, abortSignal]) : tooLong;
+
+    return untilAborted(result, signal).catch(() => ({ tools: {}, failure: remembered }));
+  }
+
+  const catalog = await list(props);
+
+  if (connections.failure(agent, server) !== undefined) retry(props);
+
+  return catalog;
+}
+
+function retry(props: CatalogProps) {
+  return props.connections.retryOnce(props.agent, props.server, () =>
+    list({ ...props, abortSignal: undefined }),
+  );
+}
+
+async function list({ agent, server, connections, abortSignal }: CatalogProps): Promise<Catalog> {
+  const startedAt = Date.now();
+
+  try {
+    const client = await untilAborted(connections.get(agent, server), abortSignal);
+
+    try {
+      const tools = client.toolsFromDefinitions(await listAll(client, server, abortSignal));
+
+      connections.settled(agent, server, startedAt);
+
+      return { tools };
+    } catch (error) {
+      if (!abortSignal?.aborted) {
+        connections.settled(agent, server, startedAt, errorMessage(error));
+
+        await connections.discard(agent, server, client);
+      }
+
+      throw error;
+    }
+  } catch (error) {
+    return { tools: {}, failure: errorMessage(error) };
+  }
 }
 
 async function listAll(

@@ -52,6 +52,43 @@ test('the sidebar renders and collapses with no Payload code or CSS', async ({ p
   await expect(page.locator('#saved')).toHaveText('[["nav",{"open":false}]]');
 });
 
+test('dragging the sidebar edge writes the page width once, on release', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 700 });
+  await open(page);
+
+  const edge = page.getByRole('separator', { name: 'Resize navigation' });
+
+  const widths = () =>
+    shell(page).evaluate((element) => ({
+      page: element.parentElement!.style.getPropertyValue('--frogbot-nav-open-width'),
+      sidebar: Math.round(element.getBoundingClientRect().width),
+    }));
+
+  const start = (await widths()).sidebar;
+  const box = (await edge.boundingBox())!;
+
+  await page.mouse.move(box.x + 3, 300);
+  await page.mouse.down();
+
+  for (const by of [8, 16, 24]) {
+    await page.mouse.move(box.x + 3 + by, 300);
+    await expect.poll(async () => (await widths()).sidebar).toBeGreaterThan(start + by - 8);
+    expect((await widths()).page).toBe(`${start}px`);
+  }
+
+  await page.mouse.up();
+
+  await expect.poll(async () => (await widths()).page).not.toBe(`${start}px`);
+  const end = await widths();
+
+  expect(end.page).toBe(`${end.sidebar}px`);
+  await expect(page.locator('#saved')).toHaveText(`[["nav",{"open":true,"width":${end.sidebar}}]]`);
+
+  await edge.dblclick();
+
+  await expect.poll(widths).toEqual({ page: '272px', sidebar: 272 });
+});
+
 test('the open sidebar works from the keyboard', async ({ page }) => {
   await open(page);
 

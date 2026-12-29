@@ -9,6 +9,7 @@ import { postgresAggregateAdapter } from 'frogbot/aggregate';
 import { installRowIDConversion, installSQLAdapter } from 'frogbot/internal';
 import { postgresSearchAdapter } from 'frogbot/search';
 
+import { withConnectionLossListener } from './connectionLoss.js';
 import { syncSchema } from './schema/sync.js';
 
 export type {
@@ -41,6 +42,8 @@ export function postgresAdapter(args: PostgresAdapterArgs) {
 
       installSQLAdapter({ adapter: database, packageName: '@frogbotai/db-postgres' });
       installRowIDConversion(database);
+
+      database.pg = withConnectionLossListener(database.pg, database.payload.logger);
 
       return database;
     },

@@ -87,13 +87,19 @@ export async function startFakeSmolvm(
     return machine;
   }
 
-  const info = (machine: Machine) => ({
-    name: machine.name,
-    state: machine.state,
-    labels: machine.labels,
-    ports: machine.ports,
-    branchable: machine.branchable,
-  });
+  const info = (machine: Machine) => {
+    const policy = networks.get(machine.name) as { mode: string; hosts?: string[] } | undefined;
+
+    return {
+      network: policy?.mode !== 'blocked',
+      allowedHosts: policy?.hosts,
+      name: machine.name,
+      state: machine.state,
+      labels: machine.labels,
+      ports: machine.ports,
+      branchable: machine.branchable,
+    };
+  };
 
   function stopSessions(machine: Machine): void {
     for (const execId of machine.sessions.keys()) {

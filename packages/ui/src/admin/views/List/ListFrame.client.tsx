@@ -22,10 +22,9 @@ import { CollectionViewFrame } from '../CollectionViewFrame.client.js';
 import { deleteAccess } from '../deleteAccess.js';
 import type { FrameSlots } from '../frame.js';
 import { useNotify } from '../notify.js';
-import { useRecordPanel, useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 import { getViewPreferenceKey } from '../preferences.js';
-import { useLiveRefresh, usePageRefresh } from '../records/useLiveRefresh.js';
-import { useRecordChanges } from '../records/useRecordChanges.js';
+import { usePageRefresh } from '../records/useLiveRefresh.js';
 import { ResetViewButton, useResetView } from '../ResetViewMenuItem.client.js';
 import { PROGRESS_DELAY, useClearQuery } from '../states/useViewStates.js';
 import { ViewEmpty, ViewError, ViewProgress } from '../states/ViewStates.js';
@@ -45,6 +44,7 @@ import type { ListEmpty } from './listEmpty.js';
 import { ListErrorBoundary } from './ListErrorBoundary.client.js';
 import { RecordRows } from './RecordRows.client.js';
 import { ListSummary, type ListSummaryProps } from './summary/ListSummary.client.js';
+import { useLiveList } from './useLiveList.js';
 
 /** The footer totals' setup, resolved on the server for the collection's list view. */
 export type ListFrameSummary = Omit<ListSummaryProps, 'collectionSlug' | 'containerRef'>;
@@ -79,6 +79,8 @@ export type ListFrameClientProps = FrameSlots & {
   listProps: ListViewClientProps;
   /** Set when the list's query failed: what the error block says under its title. */
   loadError?: string;
+  /** Whether the server found an app's own cell or description, which may count other records. */
+  ownContent?: boolean;
   /** False when a grouped list shows every group on one page, hiding the group page controls. */
   pagedGroups?: boolean;
   /** Each row's option color by record id, from the view's `color`. */
@@ -97,18 +99,6 @@ export function ListFrameClient({ listProps, ...frame }: ListFrameClientProps) {
   if (isInDrawer) return <DefaultListView {...listProps} />;
 
   return <ListFrameInner {...frame} listProps={listProps} />;
-}
-
-function RefreshOnChanges({ collectionSlug }: { collectionSlug: string }) {
-  const refresh = useLiveRefresh();
-
-  useRecordPanelEvents((event) => {
-    if (event.type !== 'closed') refresh();
-  });
-
-  useRecordChanges({ collections: [collectionSlug], onChange: refresh });
-
-  return null;
 }
 
 function useDroppedFilterNotice(field: string | undefined, preferenceKey: string) {
@@ -212,6 +202,7 @@ function ListFrameInner({
   inlineAdd,
   listProps,
   loadError,
+  ownContent = false,
   pagedGroups,
   rowColors,
   summary,
@@ -236,6 +227,23 @@ function ListFrameInner({
     collectionSlug,
     resetListPreference: true,
     viewSlug: viewSlug ?? 'list',
+  });
+
+  const showsOwnContent =
+    ownContent ||
+    [
+      frame.AfterList,
+      frame.AfterListTable,
+      frame.BeforeList,
+      frame.BeforeListTable,
+      frame.CreateButton,
+      frame.Toolbar,
+    ].some(Boolean);
+
+  const heard = useLiveList({
+    collectionSlug,
+    columns: columnState,
+    where: summary && !isGroupingBy && !showsOwnContent ? summary.where : false,
   });
 
   const ownEmpty =
@@ -348,7 +356,6 @@ function ListFrameInner({
           type="list"
           viewType={viewType}
         >
-          <RefreshOnChanges collectionSlug={collectionSlug} />
           <ViewProgress active={pending} />
           {isGroupingBy ? null : <SelectionAnnouncer />}
           <RecordRows
@@ -378,6 +385,7 @@ function ListFrameInner({
                 {summary && !frame.isEmpty ? (
                   <ListSummary
                     {...summary}
+                    version={`${summary.version}:${heard}`}
                     collectionSlug={collectionSlug}
                     containerRef={containerRef}
                   />
