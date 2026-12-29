@@ -378,4 +378,60 @@ describe('FrogBotChatTransport', () => {
       expect(await nonces([empty], [[message, reply]])).toEqual([undefined]);
     });
   });
+
+  it('cancels the response, and stops no turn, when aborted after the answer', async () => {
+    const reading = new AbortController();
+    const signals: Array<AbortSignal | null | undefined> = [];
+    const stopTurn = vi.fn(() => Promise.resolve());
+
+    const transport = new FrogBotChatTransport({
+      agentSlug: 'agent',
+      sdk: sdk((_input, init) => {
+        signals.push(init?.signal);
+
+        return Promise.resolve(new Response(new ReadableStream()));
+      }),
+      stopTurn,
+    });
+
+    await transport.sendMessages(sendOptions({ abortSignal: reading.signal }));
+
+    expect(signals[0]?.aborted).toBe(false);
+
+    reading.abort();
+
+    expect(signals[0]?.aborted).toBe(true);
+    expect(stopTurn).not.toHaveBeenCalled();
+  });
+
+  it('gives a message sent again after a Stop its own nonce', async () => {
+    const nonces: unknown[] = [];
+    const reading = new AbortController();
+
+    const transport = new FrogBotChatTransport({
+      agentSlug: 'agent',
+      sdk: sdk((_input, init) => {
+        nonces.push((JSON.parse(init?.body as string) as { clientNonce: string }).clientNonce);
+
+        return new Promise(() => {});
+      }),
+      prepareSendMessagesRequest: prepareChatRequest(() => ({ chatId: 'chat-1' })),
+      stopTurn: () => Promise.resolve(),
+    });
+
+    const first = transport.sendMessages(
+      sendOptions({ abortSignal: reading.signal, messages: [message] }),
+    );
+
+    await vi.waitFor(() => expect(nonces).toHaveLength(1));
+    reading.abort();
+
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+
+    void transport.sendMessages(sendOptions({ messages: [message] }));
+
+    await vi.waitFor(() => expect(nonces).toHaveLength(2));
+
+    expect(nonces[1]).not.toBe(nonces[0]);
+  });
 });
