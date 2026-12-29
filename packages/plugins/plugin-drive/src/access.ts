@@ -2,9 +2,16 @@ import type { Access, AccessArgs, DocID, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
 import { relationId } from './entry.js';
-import { chunks, collectionOf, type DriveRuntime, driveUser } from './runtime.js';
-import type { DriveItem, DriveLevel } from './types.js';
-import { hasAccessToAll, visibleFolders } from './visible.js';
+import {
+  chunks,
+  collectionOf,
+  type DriveItemDoc,
+  type DriveRuntime,
+  driveUser,
+  idIn,
+} from './runtime.js';
+import type { DriveItem, DriveItemKind, DriveLevel } from './types.js';
+import { type DriveTarget, hasAccessToAll, visibleAbove, visibleFolders } from './visible.js';
 
 type AccessResult = boolean | Where;
 
@@ -32,20 +39,25 @@ export function ownerFilter(me: DocID, kind?: DriveItem['kind']): Where {
 
 /**
  * Drive's filter for the items the request's user can `level`: their own, those shared with them
- * or with everyone signed in at that level, and everything inside a folder they can `level`.
+ * or with everyone signed in at that level, and everything inside a folder they can `level`. With
+ * a `target`, the filter answers for those items only, without listing every folder.
  */
 export async function driveFilter(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   level: DriveLevel,
-  kind?: DriveItem['kind'],
+  kind: DriveItemKind,
+  target?: DriveTarget,
 ): Promise<AccessResult> {
   if (!req.user) return false;
 
   if (await hasAccessToAll(runtime, req)) return true;
 
   const me = driveUser(runtime, req);
-  const visible = await visibleFolders(runtime, req);
+  const visible = target
+    ? await visibleAbove(runtime, req, kind, target)
+    : await visibleFolders(runtime, req);
+
   const or: Where[] = [
     { everyone: level === 'edit' ? { equals: 'edit' } : { in: ['view', 'edit'] } },
   ];
@@ -95,9 +107,24 @@ export async function allowFolderUpdate(
   return both(allowed, { [runtime.folderField]: { equals: parent } });
 }
 
+/**
+ * The one item an access rule is asked about, or undefined when it's asked about a list, or about
+ * `NaN`, which is what `/api/folders/abc` becomes when ids are numbers.
+ */
+export function targetOf({ id, data, isReadingStaticFile }: AccessArgs): DriveTarget | undefined {
+  if (typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id))) {
+    return { id, versions: true };
+  }
+
+  const filename = (data as { filename?: unknown } | undefined)?.filename;
+
+  return isReadingStaticFile && typeof filename === 'string' ? { filename } : undefined;
+}
+
 /** Joins the app's own access with Drive's rule on every operation of a file or folder collection. */
 export function driveAccess(
   runtime: DriveRuntime,
+  kind: DriveItemKind,
   app: Partial<Record<'create' | 'read' | 'update' | 'delete', Access>> | undefined,
 ): Record<'create' | 'read' | 'update' | 'delete', Access> {
   const appRule = (operation: 'create' | 'read' | 'update' | 'delete', args: AccessArgs) =>
@@ -105,11 +132,14 @@ export function driveAccess(
 
   return {
     read: async (args) =>
-      both(await appRule('read', args), await driveFilter(runtime, args.req, 'view')),
+      both(
+        await appRule('read', args),
+        await driveFilter(runtime, args.req, 'view', kind, targetOf(args)),
+      ),
     update: async (args) => {
       const allowed = both(
         await appRule('update', args),
-        await driveFilter(runtime, args.req, 'edit'),
+        await driveFilter(runtime, args.req, 'edit', kind, targetOf(args)),
       );
 
       return allowFolderUpdate(runtime, args, allowed);
@@ -133,7 +163,7 @@ export async function canAccess(
   level: DriveLevel,
   { trash = false }: { trash?: boolean } = {},
 ): Promise<boolean> {
-  const filter = await driveFilter(runtime, req, level, item.kind);
+  const filter = await driveFilter(runtime, req, level, item.kind, { id: item.id });
 
   if (filter === false) return false;
 
@@ -149,6 +179,33 @@ export async function canAccess(
   });
 
   return totalDocs === 1;
+}
+
+/** Those of `ids` Drive's rule lets the request's user `level`, trash included, with only their folder and `deletedAt`. */
+export async function accessibleItems(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  kind: DriveItemKind,
+  ids: DocID[],
+  level: DriveLevel,
+): Promise<DriveItemDoc[]> {
+  const filter = await driveFilter(runtime, req, level, kind, { ids });
+
+  if (filter === false) return [];
+
+  const listed = idIn(ids);
+  const { docs } = await req.frogbot.find({
+    collection: collectionOf(runtime, kind),
+    where: filter === true ? listed : { and: [filter, listed] },
+    select: { [runtime.folderField]: true, deletedAt: true },
+    depth: 0,
+    trash: true,
+    pagination: false,
+    overrideAccess: true,
+    req,
+  });
+
+  return docs;
 }
 
 /** Whether the request's user may put things into a folder that isn't in the trash. */

@@ -292,6 +292,7 @@ A Word, Excel or PowerPoint upload that can't be read is refused with `400`, and
 | The file is password-protected | `report.docx couldn't be read: it is password-protected.` |
 | Unzipped, the file would grow by more than 50 MiB, it holds more than 10,000 entries, or two of its entries share the same stored data | `report.docx couldn't be read: it is too large when expanded.` |
 | A workbook's sheets span more than 20 million cells in total, counting every cell from `A1` to each sheet's last row and column, plus 16 for each row | `budget.xlsx couldn't be read: it is too large when expanded.` |
+| Reading the file takes longer than 20 seconds, or more memory than the server allows for one file | `report.docx couldn't be read: it is too large when expanded.` |
 
 The REST response is a validation error on the `file` field, naming the file:
 
