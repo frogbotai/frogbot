@@ -619,6 +619,7 @@ const testProjects = [
       'gallery.browser.spec.ts',
       'listGrid.browser.spec.ts',
       'listGridFit.browser.spec.ts',
+      'listGridWidths.browser.spec.ts',
       'listBulkDelete.browser.spec.ts',
       'listGrouping.browser.spec.ts',
       'listInlineAdd.browser.spec.ts',
