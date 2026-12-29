@@ -117,7 +117,7 @@ export async function prepareResume({
       if (!tool) return 'server';
       if (isClientTool(tool)) return 'client';
 
-      return tool.resumable === true ? 'resumable' : 'server';
+      return tool.resumable === true && !tool.approval ? 'resumable' : 'server';
     },
   });
 

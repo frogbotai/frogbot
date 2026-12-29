@@ -254,7 +254,7 @@ When the server running a job turn goes away mid-turn, its lease runs out after 
 
 - Steps that finished are kept, and their tool calls don't run again.
 - A step cut off before it called a tool is dropped and its model call runs again, so that call is billed twice.
-- A call cut off mid-run reads as interrupted, with "Interrupted before the tool call completed.", and the model decides what to do. A tool with `resumable: true` runs again instead, with the same input and `ctx.agent.toolCallId`, so it can reconnect to the work it started, such as a VM command keyed by the call's id. Set it only when a second run with the same `toolCallId` does no more than the first.
+- A call cut off mid-run reads as interrupted, with "Interrupted before the tool call completed.", and the model decides what to do. A tool with `resumable: true` runs again instead, with the same input and `ctx.agent.toolCallId`, so it can reconnect to the work it started, such as a VM command keyed by the call's id. Set it only when a second run with the same `toolCallId` does no more than the first. A tool with an `approval` rule never runs again on a resume, because the call may not have been approved: it reads as interrupted.
 - The resumed model call ends with a note that the server restarted, which isn't saved.
 - A tab following the reply ends when the turn resumes. Opening the stream again replays the reply once, then follows the resumed turn.
 

@@ -132,7 +132,8 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
    * Whether a call cut off by a server going away runs again when its job turn resumes, with the
    * same input and `ctx.agent.toolCallId`, so `execute` can reconnect to the work it started, such
    * as a VM command keyed by the call's id. Set it only when a second `execute` with the same
-   * `toolCallId` does no more than the first. Without it, a cut-off call reads as interrupted.
+   * `toolCallId` does no more than the first. Without it, or when the tool has an `approval` rule,
+   * a cut-off call reads as interrupted, so a resume never runs a call nobody approved.
    * @default false
    */
   resumable?: boolean;
