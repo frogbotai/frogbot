@@ -8,7 +8,7 @@ import { MentionNode } from '../node.js';
 import {
   type MentionCollection,
   type MentionFeatureClientProps,
-  personName,
+  recordLabel,
   type SerializedMentionNode,
 } from '../shared.js';
 import { fillChips } from './fillChips.js';
@@ -133,7 +133,7 @@ export const MentionFeature = createServerFeature<
                       overrideAccess: Boolean(overrideAccess),
                       req,
                     }).then((doc) => {
-                      if (doc) node.label = personName(doc, collection.titleField);
+                      if (doc) node.label = recordLabel(doc, collection.titleField);
                     }),
                   ),
                 );

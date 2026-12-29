@@ -148,7 +148,10 @@ describe('Google identity', () => {
       };
 
       const frogbot = {
-        config: { _internal: { payloadConfig: Promise.resolve({ admin: { user: 'users' } }) } },
+        config: {
+          admin: { user: 'users' },
+          _internal: { payloadConfig: Promise.resolve({ admin: { user: 'users' } }) },
+        },
         find: vi.fn(() => Promise.resolve({ docs: [row] })),
       };
 
