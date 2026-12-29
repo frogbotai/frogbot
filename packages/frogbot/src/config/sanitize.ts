@@ -11,6 +11,7 @@ import { validateNavItems } from '../admin/navItems.js';
 import { sanitizeAgents } from '../agents/config/sanitize.js';
 import { withAggregateRuntime } from '../aggregate/runtime.js';
 import { linkAIProviders, sanitizeAI } from '../ai/config/sanitize.js';
+import { warnDeprecatedModels } from '../ai/config/warnDeprecatedModels.js';
 import { resolveUsageCollection } from '../ai/usage/collection.js';
 import { unwrapSessionPayload } from '../auth/operation.js';
 import { resolveUserSlug } from '../auth/resolveUserSlug.js';
@@ -246,6 +247,8 @@ export function sanitize(
   const rootTools = sanitizeToolList(config.tools ?? [], 'Root');
   const rootMCP = sanitizeMCPServers(config.tools ?? [], 'Root');
   const agents = sanitizeAgents({ ...config, ai: sanitizedAI, mode, rootTools, rootMCP });
+
+  warnDeprecatedModels({ ai: sanitizedAI, agents: config.agents });
 
   const triggers = buildIngressRegistry({ agents });
   const hasChannelAdapters = Object.values(triggers).some(

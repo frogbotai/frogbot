@@ -18,7 +18,11 @@ function chatProviders(): string[] {
   for (const model of DEFAULT_MODEL_CATALOG.values()) {
     const provider = model.id.split('/')[0];
 
-    if (model.operations.includes('chat.completions') && Object.hasOwn(providers, provider)) {
+    if (
+      model.status !== 'deprecated' &&
+      model.operations.includes('chat.completions') &&
+      Object.hasOwn(providers, provider)
+    ) {
       found.add(provider);
     }
   }

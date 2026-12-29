@@ -21,6 +21,8 @@ import type {
 
 export const defaultAccessFn = ({ req }: { req: FrogBotRequest }) => !!req.user;
 
+export const MODELS_DOCS_URL = 'https://docs.frogbot.ai/ai/overview#built-in-provider-options';
+
 const VERTEX_KEYS = new Set(['project', 'location', 'googleAuthOptions', 'anthropic', 'models']);
 
 function usesFileModality(modalities: unknown): boolean {
@@ -118,6 +120,8 @@ export function sanitizeAI(
     throw new Error('[frogbot] At least one AI provider must be configured under `ai.providers`.');
   }
 
+  const unknownModels: string[] = [];
+
   for (const [key, entry] of Object.entries(ai.providers)) {
     if (entry === undefined) {
       continue;
@@ -182,9 +186,7 @@ export function sanitizeAI(
 
       for (const model of provider.models) {
         if (typeof model !== 'string' || !isKnownModelId(`${key}/${model}`, new Set([key]))) {
-          throw new Error(
-            `[frogbot] Provider '${key}' models contains unknown model: ${String(model)}.`,
-          );
+          unknownModels.push(`${key}/${String(model)}`);
         }
       }
     }
@@ -244,6 +246,12 @@ export function sanitizeAI(
 
     const keyError = builtInKeyError(key, provider.apiKey);
     if (keyError) throw new Error(keyError);
+  }
+
+  if (unknownModels.length > 0) {
+    throw new Error(
+      `[frogbot] Unknown models in ai.providers: ${unknownModels.join(', ')}. See ${MODELS_DOCS_URL}.`,
+    );
   }
 
   if (ai.routers !== undefined && !isRecord(ai.routers)) {

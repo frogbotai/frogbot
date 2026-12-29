@@ -7,6 +7,7 @@ export type CatalogEntry = {
   id: string;
   provider: string;
   mode: ModelMode;
+  status?: 'alpha' | 'beta' | 'deprecated';
 };
 
 const catalog: CatalogEntry[] = catalogData as CatalogEntry[];

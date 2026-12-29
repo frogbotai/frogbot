@@ -15,7 +15,9 @@ and commit these artifacts together:
 - `packages/ui/src/chat/providers.ts`
 
 `scripts/sync-catalog.mjs` contains the pinned field transformations and provider
-aliases. Models marked `deprecated` by models.dev are excluded.
+aliases. Models marked `deprecated` by models.dev are kept with their `status`:
+providers often serve them for months, so an app that names one keeps working
+and only logs a warning. A model leaves the catalog only when models.dev drops it.
 
 models.dev `google-vertex` syncs as `vertex` and keeps only the models served by
 `@ai-sdk/google-vertex` (Gemini) or `@ai-sdk/google-vertex/anthropic` (Claude):

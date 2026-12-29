@@ -214,8 +214,6 @@ export function buildCatalogs({ overlays, source }) {
 
       sourceIds.set(id, sourceId);
 
-      if (model.status === 'deprecated') continue;
-
       if (AGGREGATOR_PROVIDERS.has(provider) && !isPricedLanguageModel(model)) continue;
 
       const npm = model.provider?.npm ?? source[sourceProvider].npm;
@@ -291,6 +289,7 @@ export function buildCatalogs({ overlays, source }) {
     id: entry.id,
     provider: entry.id.slice(0, entry.id.indexOf('/')),
     mode: modeFor(entry.operations, entry.modalities),
+    ...(entry.status === undefined ? {} : { status: entry.status }),
   }));
 
   for (const entry of catalog) {

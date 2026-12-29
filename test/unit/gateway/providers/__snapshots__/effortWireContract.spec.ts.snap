@@ -1,105 +1,5 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`reasoning effort wire contract > anthropic/claude-fable-5-2 chat 1`] = `
-{
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-          "type": "text",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "model": "claude-fable-5-2",
-  "output_config": {
-    "effort": "high",
-  },
-  "stream": true,
-  "thinking": {
-    "display": "summarized",
-    "type": "adaptive",
-  },
-}
-`;
-
-exports[`reasoning effort wire contract > anthropic/claude-fable-5-2 messages adaptive 1`] = `
-{
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-          "type": "text",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "model": "claude-fable-5-2",
-  "stream": true,
-  "thinking": {
-    "type": "adaptive",
-  },
-}
-`;
-
-exports[`reasoning effort wire contract > anthropic/claude-fable-5-2 messages effort 1`] = `
-{
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-          "type": "text",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "model": "claude-fable-5-2",
-  "output_config": {
-    "effort": "high",
-  },
-  "stream": true,
-  "thinking": {
-    "display": "summarized",
-    "type": "adaptive",
-  },
-}
-`;
-
-exports[`reasoning effort wire contract > anthropic/claude-fable-5-2 responses 1`] = `
-{
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-          "type": "text",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "model": "claude-fable-5-2",
-  "output_config": {
-    "effort": "high",
-  },
-  "stream": true,
-  "thinking": {
-    "display": "summarized",
-    "type": "adaptive",
-  },
-}
-`;
-
 exports[`reasoning effort wire contract > anthropic/claude-haiku-4-5 chat 1`] = `
 {
   "max_tokens": 28800,
@@ -191,123 +91,103 @@ exports[`reasoning effort wire contract > anthropic/claude-haiku-4-5 responses 1
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/anthropic.claude-fable-5-2 chat 1`] = `
+exports[`reasoning effort wire contract > anthropic/claude-opus-5-6 chat 1`] = `
 {
-  "additionalModelRequestFields": {
-    "output_config": {
-      "effort": "high",
-    },
-    "thinking": {
-      "display": "summarized",
-      "type": "adaptive",
-    },
-  },
-  "additionalModelResponseFieldPaths": [
-    "/delta/stop_sequence",
-  ],
-  "inferenceConfig": {
-    "maxTokens": 16000,
-  },
+  "max_tokens": 16000,
   "messages": [
     {
       "content": [
         {
           "text": "hi",
+          "type": "text",
         },
       ],
       "role": "user",
     },
   ],
-  "system": [],
+  "model": "claude-opus-5-6",
+  "output_config": {
+    "effort": "high",
+  },
+  "stream": true,
+  "thinking": {
+    "display": "summarized",
+    "type": "adaptive",
+  },
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/anthropic.claude-fable-5-2 messages adaptive 1`] = `
+exports[`reasoning effort wire contract > anthropic/claude-opus-5-6 messages adaptive 1`] = `
 {
-  "additionalModelRequestFields": {
-    "thinking": {
-      "type": "adaptive",
-    },
-  },
-  "additionalModelResponseFieldPaths": [
-    "/delta/stop_sequence",
-  ],
-  "inferenceConfig": {
-    "maxTokens": 16000,
-  },
+  "max_tokens": 16000,
   "messages": [
     {
       "content": [
         {
           "text": "hi",
+          "type": "text",
         },
       ],
       "role": "user",
     },
   ],
-  "system": [],
+  "model": "claude-opus-5-6",
+  "stream": true,
+  "thinking": {
+    "type": "adaptive",
+  },
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/anthropic.claude-fable-5-2 messages effort 1`] = `
+exports[`reasoning effort wire contract > anthropic/claude-opus-5-6 messages effort 1`] = `
 {
-  "additionalModelRequestFields": {
-    "output_config": {
-      "effort": "high",
-    },
-    "thinking": {
-      "display": "summarized",
-      "type": "adaptive",
-    },
-  },
-  "additionalModelResponseFieldPaths": [
-    "/delta/stop_sequence",
-  ],
-  "inferenceConfig": {
-    "maxTokens": 16000,
-  },
+  "max_tokens": 16000,
   "messages": [
     {
       "content": [
         {
           "text": "hi",
+          "type": "text",
         },
       ],
       "role": "user",
     },
   ],
-  "system": [],
+  "model": "claude-opus-5-6",
+  "output_config": {
+    "effort": "high",
+  },
+  "stream": true,
+  "thinking": {
+    "display": "summarized",
+    "type": "adaptive",
+  },
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/anthropic.claude-fable-5-2 responses 1`] = `
+exports[`reasoning effort wire contract > anthropic/claude-opus-5-6 responses 1`] = `
 {
-  "additionalModelRequestFields": {
-    "output_config": {
-      "effort": "high",
-    },
-    "thinking": {
-      "display": "summarized",
-      "type": "adaptive",
-    },
-  },
-  "additionalModelResponseFieldPaths": [
-    "/delta/stop_sequence",
-  ],
-  "inferenceConfig": {
-    "maxTokens": 16000,
-  },
+  "max_tokens": 16000,
   "messages": [
     {
       "content": [
         {
           "text": "hi",
+          "type": "text",
         },
       ],
       "role": "user",
     },
   ],
-  "system": [],
+  "model": "claude-opus-5-6",
+  "output_config": {
+    "effort": "high",
+  },
+  "stream": true,
+  "thinking": {
+    "display": "summarized",
+    "type": "adaptive",
+  },
 }
 `;
 
@@ -504,14 +384,20 @@ exports[`reasoning effort wire contract > bedrock/eu.amazon.nova-2-lite-v1:0 res
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/global.amazon.ergo-1.0 chat 1`] = `
+exports[`reasoning effort wire contract > bedrock/global.anthropic.claude-opus-5-6 chat 1`] = `
 {
   "additionalModelRequestFields": {
-    "reasoningConfig": {
-      "maxReasoningEffort": "high",
-      "type": "enabled",
+    "output_config": {
+      "effort": "high",
+    },
+    "thinking": {
+      "display": "summarized",
+      "type": "adaptive",
     },
   },
+  "additionalModelResponseFieldPaths": [
+    "/delta/stop_sequence",
+  ],
   "inferenceConfig": {
     "maxTokens": 16000,
   },
@@ -529,14 +415,78 @@ exports[`reasoning effort wire contract > bedrock/global.amazon.ergo-1.0 chat 1`
 }
 `;
 
-exports[`reasoning effort wire contract > bedrock/global.amazon.ergo-1.0 responses 1`] = `
+exports[`reasoning effort wire contract > bedrock/global.anthropic.claude-opus-5-6 messages adaptive 1`] = `
 {
   "additionalModelRequestFields": {
-    "reasoningConfig": {
-      "maxReasoningEffort": "high",
-      "type": "enabled",
+    "thinking": {
+      "type": "adaptive",
     },
   },
+  "additionalModelResponseFieldPaths": [
+    "/delta/stop_sequence",
+  ],
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/global.anthropic.claude-opus-5-6 messages effort 1`] = `
+{
+  "additionalModelRequestFields": {
+    "output_config": {
+      "effort": "high",
+    },
+    "thinking": {
+      "display": "summarized",
+      "type": "adaptive",
+    },
+  },
+  "additionalModelResponseFieldPaths": [
+    "/delta/stop_sequence",
+  ],
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/global.anthropic.claude-opus-5-6 responses 1`] = `
+{
+  "additionalModelRequestFields": {
+    "output_config": {
+      "effort": "high",
+    },
+    "thinking": {
+      "display": "summarized",
+      "type": "adaptive",
+    },
+  },
+  "additionalModelResponseFieldPaths": [
+    "/delta/stop_sequence",
+  ],
   "inferenceConfig": {
     "maxTokens": 16000,
   },
@@ -583,6 +533,56 @@ exports[`reasoning effort wire contract > bedrock/global.openai.gpt-6.3-astra re
   "additionalModelRequestFields": {
     "reasoning": {
       "effort": "high",
+    },
+  },
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/global.zai.glm-5.4 chat 1`] = `
+{
+  "additionalModelRequestFields": {
+    "reasoningConfig": {
+      "maxReasoningEffort": "high",
+      "type": "enabled",
+    },
+  },
+  "inferenceConfig": {
+    "maxTokens": 16000,
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "system": [],
+}
+`;
+
+exports[`reasoning effort wire contract > bedrock/global.zai.glm-5.4 responses 1`] = `
+{
+  "additionalModelRequestFields": {
+    "reasoningConfig": {
+      "maxReasoningEffort": "high",
+      "type": "enabled",
     },
   },
   "inferenceConfig": {
@@ -948,6 +948,40 @@ exports[`reasoning effort wire contract > cohere/command-a-plus-05-2026 response
 }
 `;
 
+exports[`reasoning effort wire contract > cohere/command-a-reasoning-08-2025 chat 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "command-a-reasoning-08-2025",
+  "stream": true,
+  "thinking": {
+    "type": "enabled",
+  },
+}
+`;
+
+exports[`reasoning effort wire contract > cohere/command-a-reasoning-08-2025 responses 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "command-a-reasoning-08-2025",
+  "stream": true,
+  "thinking": {
+    "type": "enabled",
+  },
+}
+`;
+
 exports[`reasoning effort wire contract > cohere/north-mini-code-1-0 chat 1`] = `
 {
   "max_tokens": 16000,
@@ -1012,36 +1046,6 @@ exports[`reasoning effort wire contract > deepinfra/RadixArk/DaisyRose-27B respo
 }
 `;
 
-exports[`reasoning effort wire contract > deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1214 chat 1`] = `
-{
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": "hi",
-      "role": "user",
-    },
-  ],
-  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
-  "reasoning_effort": "high",
-  "stream": true,
-}
-`;
-
-exports[`reasoning effort wire contract > deepinfra/deepseek-ai/DeepSeek-V4.1-Flash-1214 responses 1`] = `
-{
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": "hi",
-      "role": "user",
-    },
-  ],
-  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
-  "reasoning_effort": "high",
-  "stream": true,
-}
-`;
-
 exports[`reasoning effort wire contract > deepinfra/google/gemma-4-26B-A4B-it chat 1`] = `
 {
   "max_tokens": 16000,
@@ -1072,7 +1076,7 @@ exports[`reasoning effort wire contract > deepinfra/google/gemma-4-26B-A4B-it re
 }
 `;
 
-exports[`reasoning effort wire contract > deepinfra/inclusionAI/Ling-3.2-flash chat 1`] = `
+exports[`reasoning effort wire contract > deepinfra/inclusionAI/Ling-3.3-flash chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1081,13 +1085,13 @@ exports[`reasoning effort wire contract > deepinfra/inclusionAI/Ling-3.2-flash c
       "role": "user",
     },
   ],
-  "model": "inclusionAI/Ling-3.2-flash",
+  "model": "inclusionAI/Ling-3.3-flash",
   "reasoning_effort": "high",
   "stream": true,
 }
 `;
 
-exports[`reasoning effort wire contract > deepinfra/inclusionAI/Ling-3.2-flash responses 1`] = `
+exports[`reasoning effort wire contract > deepinfra/inclusionAI/Ling-3.3-flash responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1096,7 +1100,7 @@ exports[`reasoning effort wire contract > deepinfra/inclusionAI/Ling-3.2-flash r
       "role": "user",
     },
   ],
-  "model": "inclusionAI/Ling-3.2-flash",
+  "model": "inclusionAI/Ling-3.3-flash",
   "reasoning_effort": "high",
   "stream": true,
 }
@@ -1127,6 +1131,36 @@ exports[`reasoning effort wire contract > deepinfra/openai/gpt-oss-120b response
     },
   ],
   "model": "openai/gpt-oss-120b",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > deepinfra/tencent/Hy4.1-flash chat 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "tencent/Hy4.1-flash",
+  "reasoning_effort": "high",
+  "stream": true,
+}
+`;
+
+exports[`reasoning effort wire contract > deepinfra/tencent/Hy4.1-flash responses 1`] = `
+{
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user",
+    },
+  ],
+  "model": "tencent/Hy4.1-flash",
   "reasoning_effort": "high",
   "stream": true,
 }
@@ -1168,7 +1202,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/de
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/hy4-flash chat 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/hy4p1-flash chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1177,7 +1211,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/hy
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/models/hy4-flash",
+  "model": "accounts/fireworks/models/hy4p1-flash",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1186,7 +1220,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/hy
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/hy4-flash responses 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/hy4p1-flash responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1195,7 +1229,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/hy
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/models/hy4-flash",
+  "model": "accounts/fireworks/models/hy4p1-flash",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1204,7 +1238,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/hy
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/inkling-2-mini chat 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/minimax-m4 chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1213,7 +1247,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/in
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/models/inkling-2-mini",
+  "model": "accounts/fireworks/models/minimax-m4",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1222,7 +1256,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/in
 }
 `;
 
-exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/inkling-2-mini responses 1`] = `
+exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/minimax-m4 responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1231,7 +1265,7 @@ exports[`reasoning effort wire contract > fireworks/accounts/fireworks/models/in
       "role": "user",
     },
   ],
-  "model": "accounts/fireworks/models/inkling-2-mini",
+  "model": "accounts/fireworks/models/minimax-m4",
   "reasoning_effort": "high",
   "stream": true,
   "stream_options": {
@@ -1392,7 +1426,7 @@ exports[`reasoning effort wire contract > google/gemini-2.5-flash-lite responses
 }
 `;
 
-exports[`reasoning effort wire contract > google/gemini-4-neon chat 1`] = `
+exports[`reasoning effort wire contract > google/gemini-helium chat 1`] = `
 {
   "contents": [
     {
@@ -1414,7 +1448,7 @@ exports[`reasoning effort wire contract > google/gemini-4-neon chat 1`] = `
 }
 `;
 
-exports[`reasoning effort wire contract > google/gemini-4-neon responses 1`] = `
+exports[`reasoning effort wire contract > google/gemini-helium responses 1`] = `
 {
   "contents": [
     {
@@ -1540,7 +1574,7 @@ exports[`reasoning effort wire contract > groq/qwen/qwen3.8-27b responses 1`] = 
 }
 `;
 
-exports[`reasoning effort wire contract > mistral/zai-glm-5-4 chat 1`] = `
+exports[`reasoning effort wire contract > mistral/mistral-5-flash chat 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1554,13 +1588,13 @@ exports[`reasoning effort wire contract > mistral/zai-glm-5-4 chat 1`] = `
       "role": "user",
     },
   ],
-  "model": "zai-glm-5-4",
+  "model": "mistral-5-flash",
   "reasoning_effort": "high",
   "stream": true,
 }
 `;
 
-exports[`reasoning effort wire contract > mistral/zai-glm-5-4 responses 1`] = `
+exports[`reasoning effort wire contract > mistral/mistral-5-flash responses 1`] = `
 {
   "max_tokens": 16000,
   "messages": [
@@ -1574,7 +1608,7 @@ exports[`reasoning effort wire contract > mistral/zai-glm-5-4 responses 1`] = `
       "role": "user",
     },
   ],
-  "model": "zai-glm-5-4",
+  "model": "mistral-5-flash",
   "reasoning_effort": "high",
   "stream": true,
 }
@@ -1734,106 +1768,6 @@ exports[`reasoning effort wire contract > togetherai/zai-org/GLM-5.2 responses 1
 }
 `;
 
-exports[`reasoning effort wire contract > vertex/claude-fable-5-2 chat 1`] = `
-{
-  "anthropic_version": "vertex-2023-10-16",
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-          "type": "text",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "output_config": {
-    "effort": "high",
-  },
-  "stream": true,
-  "thinking": {
-    "display": "summarized",
-    "type": "adaptive",
-  },
-}
-`;
-
-exports[`reasoning effort wire contract > vertex/claude-fable-5-2 messages adaptive 1`] = `
-{
-  "anthropic_version": "vertex-2023-10-16",
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-          "type": "text",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "stream": true,
-  "thinking": {
-    "type": "adaptive",
-  },
-}
-`;
-
-exports[`reasoning effort wire contract > vertex/claude-fable-5-2 messages effort 1`] = `
-{
-  "anthropic_version": "vertex-2023-10-16",
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-          "type": "text",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "output_config": {
-    "effort": "high",
-  },
-  "stream": true,
-  "thinking": {
-    "display": "summarized",
-    "type": "adaptive",
-  },
-}
-`;
-
-exports[`reasoning effort wire contract > vertex/claude-fable-5-2 responses 1`] = `
-{
-  "anthropic_version": "vertex-2023-10-16",
-  "max_tokens": 16000,
-  "messages": [
-    {
-      "content": [
-        {
-          "text": "hi",
-          "type": "text",
-        },
-      ],
-      "role": "user",
-    },
-  ],
-  "output_config": {
-    "effort": "high",
-  },
-  "stream": true,
-  "thinking": {
-    "display": "summarized",
-    "type": "adaptive",
-  },
-}
-`;
-
 exports[`reasoning effort wire contract > vertex/claude-haiku-4-5@20251001 chat 1`] = `
 {
   "anthropic_version": "vertex-2023-10-16",
@@ -1925,7 +1859,107 @@ exports[`reasoning effort wire contract > vertex/claude-haiku-4-5@20251001 respo
 }
 `;
 
-exports[`reasoning effort wire contract > vertex/gemini-4-neon chat 1`] = `
+exports[`reasoning effort wire contract > vertex/claude-opus-5-6 chat 1`] = `
+{
+  "anthropic_version": "vertex-2023-10-16",
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "output_config": {
+    "effort": "high",
+  },
+  "stream": true,
+  "thinking": {
+    "display": "summarized",
+    "type": "adaptive",
+  },
+}
+`;
+
+exports[`reasoning effort wire contract > vertex/claude-opus-5-6 messages adaptive 1`] = `
+{
+  "anthropic_version": "vertex-2023-10-16",
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "stream": true,
+  "thinking": {
+    "type": "adaptive",
+  },
+}
+`;
+
+exports[`reasoning effort wire contract > vertex/claude-opus-5-6 messages effort 1`] = `
+{
+  "anthropic_version": "vertex-2023-10-16",
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "output_config": {
+    "effort": "high",
+  },
+  "stream": true,
+  "thinking": {
+    "display": "summarized",
+    "type": "adaptive",
+  },
+}
+`;
+
+exports[`reasoning effort wire contract > vertex/claude-opus-5-6 responses 1`] = `
+{
+  "anthropic_version": "vertex-2023-10-16",
+  "max_tokens": 16000,
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "text",
+        },
+      ],
+      "role": "user",
+    },
+  ],
+  "output_config": {
+    "effort": "high",
+  },
+  "stream": true,
+  "thinking": {
+    "display": "summarized",
+    "type": "adaptive",
+  },
+}
+`;
+
+exports[`reasoning effort wire contract > vertex/gemini-helium chat 1`] = `
 {
   "contents": [
     {
@@ -1947,7 +1981,7 @@ exports[`reasoning effort wire contract > vertex/gemini-4-neon chat 1`] = `
 }
 `;
 
-exports[`reasoning effort wire contract > vertex/gemini-4-neon responses 1`] = `
+exports[`reasoning effort wire contract > vertex/gemini-helium responses 1`] = `
 {
   "contents": [
     {

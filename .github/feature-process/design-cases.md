@@ -576,6 +576,14 @@ To add a case, copy the template at the end. Write what was proposed fairly: a l
 - **Chosen.** One config gives the admin for every surface, and admins simply see more of it. There is one UI package, `@frogbotai/ui`, and surfaces differ through slots.
 - **Lesson.** One config and one UI package serve every surface. An admin is the same app with more permissions.
 
+## 64. A model its source marks deprecated
+
+- **Situation.** models.dev marked four Bedrock models `deprecated` while Bedrock still served them. The catalog sync dropped them, and every app that listed them stopped at startup (ticket frogbot-1207).
+- **Proposed.** Keep them in the catalog, and say nothing when an app lists one by name: the developer chose it (DR-185 overruled this).
+- **Why not.** The developer should hear that a model may stop working, but a deprecation label is not a retirement. Any new option, field or hidden model would change the model API people already use.
+- **Chosen.** Deprecated models stay in the catalog and work exactly as before. An app that names one gets one warning in the logs. A model stops the app only once it is truly retired: the provider stops serving it or the source drops it (DR-185).
+- **Lesson.** Deprecation is a log warning, never a new option or a changed model API.
+
 ## Template
 
 ```markdown
