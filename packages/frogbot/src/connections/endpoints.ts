@@ -90,7 +90,7 @@ export function buildConnectionOAuthEndpoints({
       const user = requireUser({ req, userSlug, headers });
 
       try {
-        const config = await req.frogbot.config._internal.payloadConfig;
+        const { config } = req.frogbot;
         const callbackUrl = oauthCallbackURL({
           config,
           req,
@@ -186,7 +186,7 @@ export function buildConnectionOAuthEndpoints({
         let piece = candidates[0].entry.piece;
 
         try {
-          const config = await req.frogbot.config._internal.payloadConfig;
+          const { config } = req.frogbot;
           const callbackUrl = oauthCallbackURL({ config, req, path: [connections.slug!, slug!] });
 
           if (params.getAll('state').length !== 1) throw frogbotError('oauth.state');
@@ -259,7 +259,7 @@ export function buildConnectionOAuthEndpoints({
           return continuePage({
             returnTo: intent.returnTo,
             look: continueLook({
-              config,
+              config: await config._internal.payloadConfig,
               collectionSlug: owner.collection,
               returnTo: intent.returnTo,
               headers: req.headers,

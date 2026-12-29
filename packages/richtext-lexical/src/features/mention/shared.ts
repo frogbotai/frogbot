@@ -57,15 +57,15 @@ export type Mention = {
 export const NO_ACCESS = 'No access';
 
 /** A record's display name: the title field, then email, then `#id`. */
-export function personName(
-  person: Record<string, unknown> & { id: number | string },
+export function recordLabel(
+  record: Record<string, unknown> & { id: number | string },
   titleField?: string,
 ): string {
-  for (const value of [titleField ? person[titleField] : undefined, person.email]) {
+  for (const value of [titleField ? record[titleField] : undefined, record.email]) {
     if (typeof value === 'string' && value.trim()) return value;
   }
 
-  return `#${person.id}`;
+  return `#${record.id}`;
 }
 
 /** One or two initials for a mention chip: `Sam Lee` → `SL`, `ro@example.com` → `R`. */
