@@ -20,6 +20,7 @@ export type FrogBotChatTransportOptions<UI_MESSAGE extends UIMessage> = Omit<
   reconnectChatId?: () => string | number | undefined;
   /** Called when a reconnect finds no reply in progress, so the caller can reload the messages. */
   onNoReply?: () => void;
+  onTurnId?: (turnId: string) => void;
 };
 
 export function prepareChatRequest<UI_MESSAGE extends UIMessage>(
@@ -56,6 +57,7 @@ export class FrogBotChatTransport<
     onChatId,
     reconnectChatId,
     onNoReply,
+    onTurnId,
     ...options
   }: FrogBotChatTransportOptions<UI_MESSAGE>) {
     const configuredHeaders = options.headers;
@@ -89,6 +91,10 @@ export class FrogBotChatTransport<
           this.chatId = chatId;
           onChatId?.(chatId);
         }
+
+        const turnId = response.headers.get('X-FrogBot-Turn-Id');
+
+        if (turnId) onTurnId?.(turnId);
 
         if (response.status === 499) {
           return new Response(new ReadableStream({ start: (controller) => controller.close() }), {
