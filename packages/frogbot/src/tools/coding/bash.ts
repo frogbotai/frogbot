@@ -6,7 +6,7 @@ import type { VMExecExit, VMTargetArgs } from '../../vm/types.js';
 import { quoted } from '../summary.js';
 import type { Tool, ToolCtx, ToolSummaryCall } from '../types.js';
 import { OUTPUT_LIMITS, takeWithin, unsplitEnd } from './cut.js';
-import { Collected, saveLog } from './log.js';
+import { Collected, lostLine, saveLog } from './log.js';
 import { type CodingToolOptions, toolOptions } from './options.js';
 import { onChatVM } from './vm.js';
 
@@ -115,6 +115,14 @@ async function runForeground(
   input: BashInput,
 ): Promise<BashResult> {
   const collected = new Collected();
+  const streams = { stdout: new TextDecoder(), stderr: new TextDecoder() };
+  const encoder = new TextEncoder();
+  const emit = (text: string) => {
+    if (!text) return;
+    collected.add(encoder.encode(text));
+    ctx.output?.(text);
+  };
+
   let end: BashEnd = {};
 
   for await (const event of ctx.req.frogbot.vm.exec.run({
@@ -123,8 +131,14 @@ async function runForeground(
     execId,
     ...(ctx.abortSignal ? { signal: ctx.abortSignal } : {}),
   })) {
-    if (event.type === 'output') collected.add(event.data);
-    else if (event.type === 'lost') collected.lost(event.from, event.to);
+    if (event.type === 'output') {
+      emit(streams[event.stream].decode(event.data, { stream: true }));
+      continue;
+    }
+
+    emit(streams.stdout.decode());
+    emit(streams.stderr.decode());
+    if (event.type === 'lost') emit(lostLine(event.from, event.to));
     else end = endOf(event);
   }
 
