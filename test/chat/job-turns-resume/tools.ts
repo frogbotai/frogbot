@@ -105,7 +105,7 @@ export const deployCommand: Tool<typeof commandInput, string> = {
   description: 'Deploy.',
   inputSchema: commandInput,
   resumable: true,
-  approval: async () => {
+  approval: async (): Promise<'required'> => {
     work.approvalChecks++;
 
     if (work.approvalChecks === 1) await work.approvalGate.opened;

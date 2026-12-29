@@ -120,7 +120,7 @@ describe('resuming job turns: what a cut-off runner leaves', () => {
   async function kill(chatId: string): Promise<void> {
     await vi.waitFor(
       async () => {
-        const row = await booted.payload.db.findOne<{ job?: string | null }>({
+        const row = await booted.payload.db.findOne<{ id: string; job?: string | null }>({
           collection: turnsSlug,
           where: { id: { equals: String(chatId) } },
         });
