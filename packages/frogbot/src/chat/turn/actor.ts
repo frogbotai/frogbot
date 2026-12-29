@@ -3,6 +3,7 @@ import type { DocID } from '../../collections/config/types.js';
 import type { FrogBot } from '../../frogbot.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { ChatDocument } from '../findChat.js';
+import type { TurnJobInput } from './hostTurn.js';
 import type { TurnActor } from './types.js';
 
 /**
@@ -64,6 +65,25 @@ export async function findActorUser({
   });
 
   return found ? { ...found, collection } : undefined;
+}
+
+/** The request a job turn runs with, or `undefined` when the user it runs as no longer exists. */
+export async function requestForTurnJob({
+  frogbot,
+  input,
+}: {
+  frogbot: FrogBot;
+  input: TurnJobInput;
+}): Promise<FrogBotRequest | undefined> {
+  const user = await findActorUser({ frogbot, user: input.user });
+
+  if (user === undefined) return undefined;
+
+  return frogbot.createRequest({
+    user,
+    context: input.context,
+    ...(input.locale ? { locale: input.locale } : {}),
+  });
 }
 
 export async function requestForActor({

@@ -6,7 +6,7 @@ import { usageError } from './json.js';
 import { uninstallLaunchAgent } from './service/launchAgent.js';
 import { appDir, appPaths, registrationFile, serviceId } from './service/paths.js';
 import { isAlive, owns, readRegistration, removeRegistration } from './service/registration.js';
-import { stopLeftServer, stopProcess } from './service/stop.js';
+import { stopLeftServer, stopProcess, SUPERVISOR_STOP_GRACE } from './service/stop.js';
 
 type Deps = { uninstall?: typeof uninstallLaunchAgent; log?: (line: string) => void };
 
@@ -46,7 +46,10 @@ export async function down(
     return { folder: dir, wasRunning: false };
   }
 
-  if (owns(readRegistration(file), found)) await stopProcess(found.pid);
+  if (owns(readRegistration(file), found)) {
+    await stopProcess(found.pid, { timeout: SUPERVISOR_STOP_GRACE });
+  }
+
   await stopLeftServer(found.serverPid, dir);
   removeRegistration(file, found);
   rmSync(appPaths(dir).builds, { recursive: true, force: true });

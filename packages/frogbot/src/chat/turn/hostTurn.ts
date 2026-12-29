@@ -14,7 +14,8 @@ import { toPayloadRequest } from '../../seams/request.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import { actorFromRequest, canRunLater } from './actor.js';
-import { releaseTurn, requestStop, TURN_LEASE_DURATION } from './state.js';
+import { isDraining } from './drain.js';
+import { handOverTurn, releaseTurn, requestStop, TURN_LEASE_DURATION } from './state.js';
 import type { StreamTurnProps, TurnEnd, TurnStream } from './streamTurn.js';
 import { streamTurn } from './streamTurn.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
@@ -190,7 +191,19 @@ async function startTurnJob({
   };
 
   try {
-    runTurnJob({ req, claim, jobId: await queueTurnJob({ req, input }), notStarted });
+    const jobId = await queueTurnJob({ req, input });
+
+    if (isDraining()) {
+      await handOverTurn({ req, claim, job: jobId });
+
+      takeTurnWaiter(claim.attempt)?.reject(
+        frogbotError('turn.running-elsewhere', {
+          data: { chatId: claim.chatId, turnId: claim.attempt, jobId },
+        }),
+      );
+    } else {
+      runTurnJob({ req, claim, jobId, notStarted });
+    }
   } catch (error) {
     await notStarted(error);
 

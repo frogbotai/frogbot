@@ -54,7 +54,7 @@ export const supportAgent: AgentConfig = {
 | `stopSequences` | `string[]` | Not sent | Text that ends the reply when the model writes it. Must be non-empty. |
 | `providerOptions` | `Record<string, object>` | `{}` | [AI SDK provider options](https://ai-sdk.dev/docs/foundations/prompts#provider-options), keyed by provider, JSON values only (no `NaN` or `Infinity`). A reasoning level picked in the chat wins on a clash; the agent wins over the model's default. See [Call settings](#call-settings). |
 | `stopOnDisconnect` | `boolean` | `false` | Stops a chat turn when the client streaming it disconnects. By default a turn keeps running after its tab closes. See [When the tab closes](/chat/turns#when-the-tab-closes). |
-| `turn` | `{ idleTimeoutMs?, toolIdleTimeoutMs?, maxDurationMs? }` | 5 min, 10 min, `false` | When a chat turn that outlives its request stops on its own, in milliseconds or `false`. See [Timeouts](/chat/turns#timeouts). |
+| `turn` | `{ job?, idleTimeoutMs?, toolIdleTimeoutMs?, maxDurationMs? }` | app's `ai.turn.job`, 5 min, 10 min, `false` | `job` runs this agent's turns as jobs that survive a redeploy, overriding `ai.turn.job`; see [Run turns as jobs](/chat/turns#run-turns-as-jobs). The rest say when a chat turn that outlives its request stops on its own, in milliseconds or `false`; see [Timeouts](/chat/turns#timeouts). |
 | `access` | `({ req, agent }) => boolean \| Promise<boolean>` | `Boolean(req.user)` | Who may run the agent. See [Control access](#control-access). |
 | `triggers` | `(AgentScheduleTrigger \| AgentPieceTrigger)[]` | — | [Schedule triggers](#schedule-runs) and [piece triggers](/pieces/triggers#mount-a-trigger). |
 
