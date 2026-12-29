@@ -48,7 +48,7 @@ Every coding tool works in one VM per chat. The first call finds the chat's VM, 
 - **A run without a chat is refused.** Leave the coding tools off agents that run outside a chat, such as a scheduled job with no chat.
 - **Every call uses the run's access.** A person who can't use the chat's VM gets an error, never someone else's machine. See [VM access](/vm/overview#access).
 - **No network by default.** A VM the tools create has no `machine`, so it reaches nothing on the network. To give the chat a machine of your own, with an image, network hosts or credentials, create its VM before the first message with the chat as a context ref; the tools find it instead of creating one.
-- **The image.** The VM uses your adapter's default image. Picking one per agent comes with the agent's `environment` field ([#903](https://github.com/frogbotai/frogbot/issues/903)).
+- **The image.** The VM uses your adapter's default image.
 
 ## What each tool does
 
@@ -87,7 +87,7 @@ Every coding tool works in one VM per chat. The first call finds the chat's VM, 
 
 ### glob and grep
 
-Both run [ripgrep](https://github.com/BurntSushi/ripgrep) in the VM and return at most `limit` results, 100 by default. `glob` matches file paths against a pattern such as `**/*.ts`; `grep` searches file contents for a regular expression, or exact text with `literal: true`, in files matching `include`. In a VM without `rg`, they say so, and the model can install it with `bash`.
+Both run [ripgrep](https://github.com/BurntSushi/ripgrep) in the VM and return at most `limit` results, 100 by default. `glob` matches file paths against a pattern such as `**/*.ts`, and leaves out hidden files unless the pattern names them, such as `.github/**`. `grep` searches file contents, hidden files too, for a regular expression, or exact text with `literal: true`, in files matching `include`. Neither returns the `.git` folder, and both leave out what `.gitignore` lists. In a VM without `rg`, they say so, and the model can install it with `bash`.
 
 ## Secret files
 
