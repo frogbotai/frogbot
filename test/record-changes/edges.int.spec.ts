@@ -223,7 +223,7 @@ describe('update_records changes at the edges', () => {
 
     const stored = parts.map((data) => ({ type: 'data-record-change', id: 'change-1', data }));
     const viewer = toPayloadRequest((await ctx(editor)).req);
-    const [open] = await viewableParts(viewer, stored);
+    const [open] = (await viewableParts(viewer, stored)) as typeof stored;
 
     expect(open?.data?.fields).toMatchObject([{ path: 'company', after: 'Acme Confidential' }]);
 
@@ -235,7 +235,7 @@ describe('update_records changes at the edges', () => {
     });
 
     const later = toPayloadRequest((await ctx(editor)).req);
-    const [reopened] = await viewableParts(later, stored);
+    const [reopened] = (await viewableParts(later, stored)) as typeof stored;
 
     expect(JSON.stringify(reopened)).not.toContain('Acme Confidential');
     expect(reopened?.data?.fields).toMatchObject([
