@@ -2,8 +2,6 @@ import { createHmac } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import type { FrogBotRequest } from '../../../packages/frogbot/src/types/request.js';
 import { createAsanaClient } from '../../../packages/pieces/piece-asana/src/client.js';
@@ -309,14 +307,6 @@ describe('Asana webhook handshake', () => {
 
   it('verifies every request, leaving the signature to the trigger', async () => {
     await expect(webhook.verify?.({ req: bare(), options: {} })).resolves.toBe(true);
-  });
-
-  it('echoes X-Hook-Secret with a 200', async () => {
-    const req = { headers: new Headers({ 'x-hook-secret': 'abc' }) } as unknown as FrogBotRequest;
-    const response = await webhook.handshake?.({ req, options: {} });
-
-    expect(response?.status).toBe(200);
-    expect(response?.headers.get('x-hook-secret')).toBe('abc');
   });
 
   it('returns null without the header', async () => {

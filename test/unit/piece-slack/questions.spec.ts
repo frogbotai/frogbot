@@ -18,8 +18,6 @@ import { renderSlackQuestion } from '../../../packages/pieces/piece-slack/src/qu
 import { settleSlackQuestion } from '../../../packages/pieces/piece-slack/src/questions/settled.js';
 import { updateSlackQuestion } from '../../../packages/pieces/piece-slack/src/questions/updated.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 type Item = ChannelQuestionCall['input']['questions'][number];
 
 function call(...questions: Array<Partial<Item> & Pick<Item, 'header'>>): ChannelQuestionCall {

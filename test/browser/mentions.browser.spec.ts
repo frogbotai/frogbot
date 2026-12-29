@@ -1,19 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { createRecord, removeRecords } from './__helpers/records';
 import { prepareView } from './__helpers/viewShots';
 import { timezoneId } from './fixtures/crm/shared';
 
 test.use({ timezoneId });
 
+test.afterEach(({ page }) => removeRecords(page));
+
 type Doc = { id: number; name: string };
-
-async function create(page: Page, collection: string, data: Record<string, unknown>) {
-  const response = await page.request.post(`/api/${collection}`, { data });
-
-  expect(response.ok()).toBe(true);
-
-  return ((await response.json()) as { doc: Doc }).doc;
-}
 
 const notes = (page: Page) => page.getByRole('textbox', { name: 'Notes' });
 const mentionedIn = (page: Page) => page.locator('.field-type.join', { hasText: 'Mentioned in' });
@@ -25,8 +20,8 @@ test.beforeEach(async ({ page }) => {
 
 test('a company lists the deal whose notes mention it', async ({ page }) => {
   const stamp = Date.now();
-  const company = await create(page, 'companies', { name: `Lumen${stamp}` });
-  const deal = await create(page, 'deals', { name: `Renewal ${stamp}` });
+  const company = await createRecord<Doc>(page, 'companies', { name: `Lumen${stamp}` });
+  const deal = await createRecord<Doc>(page, 'deals', { name: `Renewal ${stamp}` });
 
   await page.goto(`/collections/deals/${deal.id}`);
   await notes(page).click();
@@ -68,7 +63,7 @@ test('a company lists the deal whose notes mention it', async ({ page }) => {
 
 test("a company doesn't list a mention once the chip is removed", async ({ page }) => {
   const stamp = Date.now();
-  const company = await create(page, 'companies', { name: `Acme ${stamp}` });
+  const company = await createRecord<Doc>(page, 'companies', { name: `Acme ${stamp}` });
   const chip = {
     chipId: `chip-${stamp}`,
     label: company.name,
@@ -99,7 +94,7 @@ test("a company doesn't list a mention once the chip is removed", async ({ page 
     },
   });
 
-  const deal = await create(page, 'deals', {
+  const deal = await createRecord<Doc>(page, 'deals', {
     name: `Expansion ${stamp}`,
     notes: paragraph([chip]),
   });

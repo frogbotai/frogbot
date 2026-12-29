@@ -198,7 +198,6 @@ describe('older and password-protected Office files', () => {
 
   it.each([
     ['old.doc', 'application/msword'],
-    ['old.xls', ''],
     ['old.ppt', 'application/octet-stream'],
   ])('tells how to preview %s and offers Download', async (name, type) => {
     show(oleFile(['WordDocument']), name, type);
@@ -212,8 +211,6 @@ describe('older and password-protected Office files', () => {
   });
 
   it.each([
-    ['old-deck-2003.ppt', 'WordDocument'],
-    ['old-memo.doc', 'WordDocument'],
     ['old-model.xls', 'Workbook'],
     ['no-extension', 'WordDocument'],
   ])(

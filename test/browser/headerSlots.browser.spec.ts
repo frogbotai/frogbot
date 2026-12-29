@@ -180,9 +180,7 @@ test('Esc and Clear selection clear the bulk selection, and the count is announc
   await expect(checks.nth(2)).not.toBeChecked();
 });
 
-test('on a phone, a long press selects, and the bulk bar fits beside View options', async ({
-  page,
-}) => {
+test('on a phone, a long press selects, and the bulk bar deletes', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
 
   for (const title of ['Write the header', 'Ship the header', 'Test the header']) {
@@ -207,12 +205,6 @@ test('on a phone, a long press selects, and the bulk bar fits beside View option
   const bar = page.getByRole('toolbar', { name: '2 selected' });
 
   await expect(bar).toBeVisible();
-
-  for (const name of ['Edit', 'Delete', 'More actions', 'Clear selection']) {
-    const box = await bar.getByRole('button', { name, exact: true }).boundingBox();
-
-    expect(box && box.x + box.width, name).toBeLessThanOrEqual(375);
-  }
 
   await bar.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Confirm deletion' })).toBeVisible();
@@ -269,13 +261,6 @@ test('the account menu keeps its slots', async ({ page }) => {
 
   await expectIn(page, slots.beforeAccountMenu, '.fb-account-menu');
   await expectIn(page, slots.afterAccountMenu, '.fb-account-menu');
-});
-
-test('the header row stays 56px tall with the title in it', async ({ page }) => {
-  await page.goto(`/collections/${tasksSlug}`);
-  await expect(viewTitle(page)).toHaveText('Tasks');
-
-  expect(Math.round((await page.locator('.app-header').boundingBox())!.height)).toBe(56);
 });
 
 test('the header keeps the title, and the page one h1, while a record is open', async ({

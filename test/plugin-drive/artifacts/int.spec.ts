@@ -413,14 +413,20 @@ describe('Drive artifacts & unified views', () => {
     const board = await folder(booted, ana, 'Board Decks');
     const { chat, deck } = await chatDeck();
 
-    const filed = await booted.restClient.post<{ entry: DriveEntry }>(
-      '/api/drive/artifacts/file',
-      { id: deck.id, folder: board.id },
+    const filed = await booted.restClient.post(
+      '/api/drive/move',
+      { items: [{ kind: 'artifact', id: deck.id }], to: board.id },
       { headers: ana.headers },
     );
 
     expect(filed.status).toBe(200);
-    expect(String(filed.body.entry.parent)).toBe(String(board.id));
+
+    const inFolder = await booted.restClient.get<{ _h_folders: string | number }>(
+      `/api/${CHAT_ARTIFACTS_SLUG}/${deck.id}?depth=0`,
+      { headers: ana.headers },
+    );
+
+    expect(String(inFolder.body._h_folders)).toBe(String(board.id));
 
     const denied = await booted.restClient.get(`/api/${CHAT_ARTIFACTS_SLUG}/${deck.id}`, {
       headers: sam.headers,

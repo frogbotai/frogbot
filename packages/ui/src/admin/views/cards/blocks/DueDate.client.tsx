@@ -8,9 +8,10 @@ import {
 } from '../../../fields/formatRecordDate.js';
 import { useRecordDateContext } from '../../../fields/ViewerTime/index.client.js';
 import { getPath } from '../../cells.js';
+import { resolveFieldAtPath } from '../../fieldPath.js';
 import type { CardRow } from '../RecordCard.js';
 import { useCardContext } from './CardContext.client.js';
-import { cardDateTone, findCardField } from './cardFields.js';
+import { cardDateTone } from './cardFields.js';
 
 /**
  * A due date as every view writes it ("Dec 11", "Tomorrow", the field's own `displayFormat`
@@ -30,7 +31,7 @@ export function DueDate({
 }) {
   const { collectionConfig, isDone, useAsDone } = useCardContext();
   const context = useRecordDateContext();
-  const field = findCardField(collectionConfig.fields, path);
+  const field = resolveFieldAtPath(collectionConfig.fields, path)?.field;
 
   if (field?.type !== 'date') return null;
 
@@ -46,7 +47,7 @@ export function DueDate({
 
   if (!date) return null;
 
-  const startField = start ? findCardField(collectionConfig.fields, start) : undefined;
+  const startField = start ? resolveFieldAtPath(collectionConfig.fields, start)?.field : undefined;
   const range =
     start && startField?.type === 'date'
       ? formatRecordDateRange(

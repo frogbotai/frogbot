@@ -1,12 +1,7 @@
-import type { CollectionConfig, Field } from 'frogbot';
-
-/** Overrides for the mentions collection, in Payload's collection-override shape. */
-export type MentionsCollectionOverrides = Partial<Omit<CollectionConfig, 'fields'>> & {
-  fields?: (args: { defaultFields: Field[] }) => Field[];
-};
+import type { CollectionOverrides } from 'frogbot';
 
 export type MentionsPluginOptions = {
-  overrides?: MentionsCollectionOverrides;
+  overrides?: CollectionOverrides;
 };
 
 /** What the plugin stores in the config's `custom`, under `plugin-mentions`. */

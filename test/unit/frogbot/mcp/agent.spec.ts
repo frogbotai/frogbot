@@ -250,4 +250,45 @@ describe('agents with MCP servers', () => {
       }),
     ]);
   });
+
+  it('sends a resource as the same text before and after a jsonb reload', async () => {
+    const { agent, model } = setup({
+      mcp: [fixture.server()],
+      steps: [callTool('fixture_read'), reply('Read')],
+    });
+
+    await (await agent.stream({ prompt: 'Read it' })).consumeStream();
+
+    const stored: UIMessage[] = [
+      { id: 'user-1', role: 'user', parts: [{ type: 'text', text: 'Read it' }] },
+      {
+        id: 'assistant-1',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'dynamic-tool',
+            toolName: 'fixture_read',
+            toolCallId: 'call-1',
+            state: 'output-available',
+            input: {},
+            output: {
+              content: [
+                { type: 'resource', resource: { uri: 'file:///a', text: 'A', mimeType: 'a/b' } },
+              ],
+            },
+          },
+        ],
+      },
+      { id: 'user-2', role: 'user', parts: [{ type: 'text', text: 'And now?' }] },
+    ];
+
+    await (await agent.stream({ messages: stored })).consumeStream();
+
+    const [live, reloaded] = model.doStreamCalls
+      .slice(1)
+      .map((call) => JSON.stringify(toolResults(call).map(({ output }) => output)));
+
+    expect(live).toContain('file:///a');
+    expect(reloaded).toBe(live);
+  });
 });

@@ -1,18 +1,12 @@
 import type { TextField } from '../../config/types.js';
 import { acceptAnyValue, applyFieldKind } from '../applyFieldKind.js';
 import { rejectFieldOptions } from '../rejectFieldOptions.js';
+import { SINGLE_VALUE_KEYS, type SingleValueArgs } from '../singleValue.js';
 
-export type BarcodeFieldArgs = Omit<
-  Extract<TextField, { hasMany?: false | undefined }>,
-  'type' | 'hasMany' | 'minRows' | 'maxRows'
->;
+export type BarcodeFieldArgs = SingleValueArgs<TextField>;
 
 export function barcodeField(args: BarcodeFieldArgs): TextField {
-  rejectFieldOptions({
-    factory: 'barcodeField',
-    field: args,
-    keys: ['hasMany', 'minRows', 'maxRows'],
-  });
+  rejectFieldOptions({ factory: 'barcodeField', field: args, keys: SINGLE_VALUE_KEYS });
 
   return applyFieldKind(
     { ...args, type: 'text' },

@@ -146,7 +146,7 @@ describe('BellLink', () => {
     fetchMock.mockResolvedValueOnce(count(5)).mockResolvedValueOnce(count(0));
 
     render(
-      <BellLink adminRoute="/admin" slug="notifications" unread={2}>
+      <BellLink href="/admin/notifications" slug="notifications" unread={2}>
         bell
       </BellLink>,
     );
@@ -172,7 +172,7 @@ describe('BellLink', () => {
 
   it('skips checks while the tab is hidden and keeps the count when a check fails', async () => {
     render(
-      <BellLink adminRoute="/admin" slug="notifications" unread={2}>
+      <BellLink href="/admin/notifications" slug="notifications" unread={2}>
         bell
       </BellLink>,
     );
@@ -195,7 +195,7 @@ describe('BellLink', () => {
   it('shows the server count again after a page change', async () => {
     fetchMock.mockResolvedValueOnce(count(5));
     const view = render(
-      <BellLink adminRoute="/admin" slug="notifications" unread={2}>
+      <BellLink href="/admin/notifications" slug="notifications" unread={2}>
         bell
       </BellLink>,
     );
@@ -205,7 +205,7 @@ describe('BellLink', () => {
     expect(badgeText()).toBe('5');
 
     view.rerender(
-      <BellLink adminRoute="/admin" slug="notifications" unread={1}>
+      <BellLink href="/admin/notifications" slug="notifications" unread={1}>
         bell
       </BellLink>,
     );

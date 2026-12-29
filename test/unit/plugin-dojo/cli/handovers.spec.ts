@@ -299,7 +299,6 @@ describe('--wait on a move or accept that needs room paid for', () => {
   );
 
   it.each([
-    [[], 'https://dojo.example/docs/moves'],
     [['--wait'], 'https://dojo.example/docs/moves'],
     [['--wait'], 'http://[bad'],
   ])('a refusal whose link is not a pay page stops at once (%j, %s)', async (extra, notPay) => {

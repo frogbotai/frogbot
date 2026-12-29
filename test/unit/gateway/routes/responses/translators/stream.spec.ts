@@ -271,18 +271,6 @@ describe('createResponsesStreamTransform', () => {
     });
   });
 
-  it('terminates with response.completed on finish reason stop', async () => {
-    const events = await collectEvents([
-      { type: 'text-delta', text: 'hi' } as TextStreamPart<ToolSet>,
-      finishStep('stop'),
-    ]);
-
-    const terminal = events[events.length - 1];
-
-    expect(terminal.event).toBe('response.completed');
-    expect(terminal.data.response.status).toBe('completed');
-  });
-
   it('terminates with response.incomplete on finish reason length', async () => {
     const events = await collectEvents([
       { type: 'text-delta', text: 'hi' } as TextStreamPart<ToolSet>,

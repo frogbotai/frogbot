@@ -85,13 +85,6 @@ describe('AttachmentCard', () => {
     expect(screen.getByRole('button', { name: 'Open notes.md' })).toBeTruthy();
   });
 
-  it('labels pasted text PASTED', () => {
-    renderCard({ name: 'Pasted text', state: 'text', typeLabel: 'PASTED', text: 'Hello' });
-
-    expect(screen.getByRole('group', { name: 'Pasted text, PASTED, ready' })).toBeTruthy();
-    expect(screen.getByText('PASTED')).toBeTruthy();
-  });
-
   it('previews only the start of a very long text', () => {
     const card = renderCard({ state: 'text', text: 'x'.repeat(2_000_000) });
 

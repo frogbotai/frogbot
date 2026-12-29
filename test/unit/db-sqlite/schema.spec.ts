@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { sqliteAdapter } from '../../../packages/db-sqlite/src/index';
 import {
@@ -9,17 +9,14 @@ import {
   withoutKeptTables,
   withoutNoOps,
 } from '../../../packages/db-sqlite/src/schema/guard';
+import { keptColumn } from '../../../packages/db-sqlite/src/schema/keptColumn';
 import type { LiveSchema, LiveTable } from '../../../packages/db-sqlite/src/schema/live';
 import {
   copyLiveColumns,
   keepDefaultedRows,
   withoutRepeatedIndexes,
 } from '../../../packages/db-sqlite/src/schema/rebuild';
-import { type RawTable, reconcile } from '../../../packages/db-sqlite/src/schema/reconcile';
-
-vi.mock('frogbot/jobs', () => import('../../../packages/frogbot/src/exports/jobs.js'));
-vi.mock('frogbot/aggregate', () => import('../../../packages/frogbot/src/exports/aggregate.js'));
-vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
+import { keepLiveSchema, type RawTable } from '../../../packages/frogbot/src/exports/internal';
 
 const now = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
@@ -58,11 +55,11 @@ const live: LiveSchema = new Map([
       ],
       foreignKeys: [
         {
+          name: 'deals_frogbot_kept_0_fk',
           columns: ['owner_id'],
           table: 'users',
           foreignColumns: ['id'],
           onDelete: 'set null',
-          onUpdate: 'no action',
         },
       ],
       indexes: [{ name: 'deals_owner_idx', columns: ['owner_id'], unique: false }],
@@ -109,10 +106,13 @@ const code = (): Record<string, RawTable> => ({
   },
 });
 
-describe('reconcile', () => {
+describe('keepLiveSchema with a SQLite schema', () => {
+  const keep = (tables: Record<string, RawTable>) =>
+    keepLiveSchema({ tables, live, keptColumn, canRequire: () => false });
+
   it('keeps every live column and table the code lacks, and reports them', () => {
     const tables = code();
-    const kept = reconcile(tables, live);
+    const kept = keep(tables);
 
     expect(kept).toEqual([
       { kind: 'column', table: 'deals', column: 'company' },
@@ -154,7 +154,9 @@ describe('reconcile', () => {
 
   it('leaves NOT NULL only where it deletes nothing', () => {
     const tables = code();
-    reconcile(tables, live);
+
+    keep(tables);
+
     const { columns } = tables.deals;
 
     expect(columns.title.notNull).toBe(true);
@@ -172,7 +174,7 @@ describe('reconcile', () => {
       source: { name: 'source', type: 'text', notNull: true, default: 'web' },
     });
 
-    reconcile(tables, live);
+    keep(tables);
 
     expect(tables.deals.columns.company.notNull).toBe(false);
     expect(tables.deals.columns.source.notNull).toBe(true);

@@ -8,8 +8,6 @@ import { convertArrayToReadableStream, MockLanguageModelV4 } from 'ai/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { pieceInstanceDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createChatGPTMiddleware } from '../../../packages/pieces/piece-openai/src/chatgpt/middleware.js';
 import { PLAN_FALLBACK_MODELS } from '../../../packages/pieces/piece-openai/src/chatgpt/models.js';

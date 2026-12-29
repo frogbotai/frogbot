@@ -35,7 +35,6 @@ describe('CodeBlock', () => {
 
     expect(screen.getByText('<script>bad()</script>')).toBeTruthy();
     expect(block?.dataset.language).toBe('html');
-    expect(block?.className).toBe('fb-code-block');
     expect(container.querySelector('.fb-code-block__language')?.textContent).toBe('html');
     expect(container.querySelector('script')).toBeNull();
   });

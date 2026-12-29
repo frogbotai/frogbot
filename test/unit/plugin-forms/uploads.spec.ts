@@ -1,13 +1,13 @@
 import type { CollectionConfig, Field, FrogBot, FrogBotConfig, FrogBotRequest } from 'frogbot';
 import { describe, expect, it, vi } from 'vitest';
 
+import { checkForm } from '../../../packages/plugins/plugin-forms/src/checkForm.js';
 import {
   buildDefinition,
   DEFAULT_UPLOAD_LIMITS,
 } from '../../../packages/plugins/plugin-forms/src/definition.js';
 import { formsPlugin } from '../../../packages/plugins/plugin-forms/src/index.js';
 import {
-  checkForm,
   collectFields,
   describeFields,
   type FormTarget,

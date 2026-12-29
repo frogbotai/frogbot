@@ -2,7 +2,8 @@ import type { DocID, FrogBot, FrogBotRequest, Where } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
 import { updateColumns } from 'frogbot/internal';
 
-import { ADOPT_TASK, type DriveRuntime, relationId } from './runtime.js';
+import { relationId } from './entry.js';
+import { ADOPT_TASK, type DriveRuntime, existingUsers, patchVersions } from './runtime.js';
 
 const PAGE = 500;
 
@@ -49,26 +50,6 @@ function authorTargets(
   );
 }
 
-async function existingUsers(
-  runtime: DriveRuntime,
-  req: FrogBotRequest,
-  ids: DocID[],
-): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
-
-  const { docs } = await req.frogbot.find({
-    collection: runtime.usersSlug,
-    where: { id: { in: ids } },
-    select: {},
-    pagination: false,
-    depth: 0,
-    overrideAccess: true,
-    req,
-  });
-
-  return new Set(docs.map((doc) => String(doc.id)));
-}
-
 async function firstUser(runtime: DriveRuntime, req: FrogBotRequest): Promise<DocID | undefined> {
   const { docs } = await req.frogbot.find({
     collection: runtime.usersSlug,
@@ -107,36 +88,6 @@ function fixOf(
   }
 
   return { data, counts };
-}
-
-async function ownVersions(
-  req: FrogBotRequest,
-  collection: string,
-  id: DocID,
-  owner: unknown,
-): Promise<void> {
-  if (owner === undefined) return;
-
-  const { docs } = await req.frogbot.db.findVersions({
-    collection,
-    where: { parent: { equals: id } },
-    pagination: false,
-    req,
-  });
-
-  for (const row of docs as {
-    id: DocID;
-    updatedAt: string;
-    version: Record<string, unknown>;
-  }[]) {
-    await req.frogbot.db.updateVersion({
-      collection,
-      id: row.id,
-      versionData: { version: { ...row.version, owner }, updatedAt: row.updatedAt },
-      req,
-      returning: false,
-    });
-  }
 }
 
 /**
@@ -197,7 +148,9 @@ export async function adoptPage(
       data: fix.data,
     });
 
-    if (isFile) await ownVersions(req, collection, doc.id, fix.data.owner);
+    if (isFile && fix.data.owner !== undefined) {
+      await patchVersions(req, collection, doc.id, () => ({ owner: fix.data.owner }));
+    }
 
     counts.owned += fix.counts.owned;
     counts.toFirstUser += fix.counts.toFirstUser;

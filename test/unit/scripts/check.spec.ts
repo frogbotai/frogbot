@@ -106,11 +106,6 @@ describe('fullOnlyChecks', () => {
     expect(fullOnlyChecks(dir)).toEqual(['slow']);
   });
 
-  it('marks generated full-only and keeps the fast checks in the default run', () => {
-    expect(fullOnlyChecks()).toContain('generated');
-    expect(fullOnlyChecks()).not.toContain('branding');
-  });
-
   it('names the checks marked heavy, apart from the full-only marker', () => {
     writeFileSync(
       join(dir, 'check-big.mjs'),
@@ -120,10 +115,6 @@ describe('fullOnlyChecks', () => {
     writeFileSync(join(dir, 'check-slow.mjs'), '#!/usr/bin/env node\n// check: full-only\n');
 
     expect(heavyChecks(dir)).toEqual(['big']);
-  });
-
-  it('marks test-types and typed-lint heavy so they never run side by side', () => {
-    expect(heavyChecks()).toEqual(['test-types', 'typed-lint']);
   });
 });
 

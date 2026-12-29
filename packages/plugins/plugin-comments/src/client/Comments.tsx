@@ -12,9 +12,10 @@ import {
   hasPendingAnswer,
   toCommentItem,
 } from '../shared.js';
-import { CommentBox, errorOf } from './CommentBox.js';
+import { CommentBox } from './CommentBox.js';
 import { CommentList } from './CommentList.js';
-import { hasPinnedPosts, onPosted, pinnedKey, usePinnedBox } from './pinned.js';
+import { pinnedKey, usePinnedBox, usePostCount } from './pinned.js';
+import { saveComment } from './saveComment.js';
 
 const ANSWER_POLL_MS = 5000;
 
@@ -62,12 +63,11 @@ export function Comments({
 
   const key = pinnedKey(target);
   const pinned = usePinnedBox(key);
+  const posts = usePostCount(key);
 
   useEffect(() => {
-    if (hasPinnedPosts(key)) void reload();
-
-    return onPosted(key, () => void reload());
-  }, [key, reload]);
+    if (posts) void reload();
+  }, [posts, reload]);
 
   const pending = hasPendingAnswer(comments);
 
@@ -80,9 +80,12 @@ export function Comments({
   }, [pending, reload]);
 
   const remove = async (id: CommentItem['id']) => {
-    const response = await fetch(`${api}/${id}`, { credentials: 'include', method: 'DELETE' });
+    const response = await fetch(`${api}/${id}`, {
+      credentials: 'include',
+      method: 'DELETE',
+    }).catch(() => null);
 
-    if (!response.ok) {
+    if (!response?.ok) {
       toast.error('The comment could not be deleted.');
 
       return;
@@ -92,22 +95,11 @@ export function Comments({
   };
 
   const edit = async (id: CommentItem['id'], body: unknown) => {
-    const response = await fetch(`${api}/${id}`, {
-      body: JSON.stringify({ body }),
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      method: 'PATCH',
-    }).catch(() => null);
+    const saved = await saveComment({ data: { body }, method: 'PATCH', url: `${api}/${id}` });
 
-    if (!response?.ok) {
-      toast.error(await errorOf(response, 'The comment could not be saved.'));
+    if (saved) await reload();
 
-      return false;
-    }
-
-    await reload();
-
-    return true;
+    return saved;
   };
 
   const content = (

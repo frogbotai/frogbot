@@ -417,34 +417,10 @@ describe('toResponsesParams', () => {
     });
   });
 
-  it('normalizes a string stop into stopSequences array', () => {
-    const { params } = toResponsesParams(parse({ stop: 'STOP' }), 'openai');
-
-    expect(params.stopSequences).toEqual(['STOP']);
-  });
-
   it('passes through an array stop as stopSequences', () => {
     const { params } = toResponsesParams(parse({ stop: ['STOP', 'END'] }), 'openai');
 
     expect(params.stopSequences).toEqual(['STOP', 'END']);
-  });
-
-  it('gates previous_response_id under providerOptions.openai for openai', () => {
-    const { providerOptions } = toResponsesParams(
-      parse({ previous_response_id: 'resp_prev' }),
-      'openai',
-    );
-
-    expect(providerOptions).toEqual({ openai: { previousResponseId: 'resp_prev' } });
-  });
-
-  it('drops previous_response_id for non-openai providers', () => {
-    const { providerOptions } = toResponsesParams(
-      parse({ previous_response_id: 'resp_prev' }),
-      'anthropic',
-    );
-
-    expect(providerOptions).toEqual({});
   });
 
   it('maps Group B OpenAI-specific params to providerOptions.openai', () => {

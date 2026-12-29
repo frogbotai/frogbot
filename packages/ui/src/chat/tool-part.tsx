@@ -1,6 +1,7 @@
 import { type DynamicToolUIPart, getToolName, type ToolUIPart, type UITools } from 'ai';
 
 import { isIconName } from '../icons/registry.js';
+import { isRecord } from '../lib/isRecord.js';
 import { prettyJson } from '../lib/pretty-json.js';
 import { PanelToolCard } from './panel/tool-panel.js';
 import { useChatProvider } from './provider.js';
@@ -30,10 +31,6 @@ function clip(value: string | number | boolean) {
 
 function deniedReason(approval: { reason?: string } | undefined) {
   return approval?.reason || 'Denied';
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isPrimitive(value: unknown): value is string | number | boolean {

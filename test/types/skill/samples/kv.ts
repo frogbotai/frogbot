@@ -1,6 +1,6 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 
-export async function useKV(frogbot: FrogBotInstance) {
+export async function useKV(frogbot: FrogBot) {
   await frogbot.kv.set('settings', { theme: 'dark' });
 
   const settings = await frogbot.kv.get('settings');
@@ -13,7 +13,7 @@ export async function useKV(frogbot: FrogBotInstance) {
   return { settings, exists, keys };
 }
 
-export async function conditionalWrite(frogbot: FrogBotInstance) {
+export async function conditionalWrite(frogbot: FrogBot) {
   await frogbot.kv.set('temporary', 'value', { ttl: 60_000 });
 
   const claimed = await frogbot.kv.setIfAbsent('worker', 'worker-1', {
@@ -23,7 +23,7 @@ export async function conditionalWrite(frogbot: FrogBotInstance) {
   return claimed;
 }
 
-export async function lockReport(frogbot: FrogBotInstance) {
+export async function lockReport(frogbot: FrogBot) {
   const result = await frogbot.kv.lock('report:123', 30_000, async ({ signal }) => {
     const response = await fetch('https://example.com/reports/123', { signal });
 
@@ -33,7 +33,7 @@ export async function lockReport(frogbot: FrogBotInstance) {
   return result;
 }
 
-export async function takeStock(frogbot: FrogBotInstance) {
+export async function takeStock(frogbot: FrogBot) {
   const takeOne = async () => {
     const stock = (await frogbot.kv.get<number>('stock:123')) ?? 0;
 

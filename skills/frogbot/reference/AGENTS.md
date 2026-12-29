@@ -166,18 +166,18 @@ const slidesContent = z.object({
   slides: z.array(z.object({ title: z.string(), body: z.string() })).min(1),
 });
 
-export const slidesArtifact: ArtifactKind<typeof slidesContent> = {
-  slug: 'slides',
-  label: 'Slides',
+export const deckArtifact: ArtifactKind<typeof slidesContent> = {
+  slug: 'deck',
+  label: 'Deck',
   component: '/slides/SlidesPanel#SlidesPanel',
   content: slidesContent,
   instructions: 'A slide deck the person can edit. Rewrite it with artifact_write.',
 };
 
-const agents = [general({ artifacts: [documentArtifact, pageArtifact, slidesArtifact] })];
+const agents = [general({ artifacts: [documentArtifact, pageArtifact, deckArtifact] })];
 ```
 
-Run `frogbot generate:importmap` after adding a kind. A tool that should show its own live screen beside the chat takes `component` and `panel: true | 'auto'` instead; its component gets `placement: 'card' | 'panel'`. A tool whose call waits for a person (a client tool such as `question`, or a tool with `approval`) shows its card in the conversation with the composer still usable; `position: 'composer'` shows it in the composer's place until it's answered. The full slides kind is in `examples/slides`; docs: [Build your own panel](https://docs.frogbot.ai/chat/build-your-own-panel).
+Run `frogbot generate:importmap` after adding a kind. A tool that should show its own live screen beside the chat takes `component` and `panel: true | 'auto'` instead; its component gets `placement: 'card' | 'panel'`. A tool whose call waits for a person (a client tool such as `question`, or a tool with `approval`) shows its card in the conversation with the composer still usable; `position: 'composer'` shows it in the composer's place until it's answered. The full kind is in `examples/slides`; docs: [Build your own panel](https://docs.frogbot.ai/chat/build-your-own-panel). For a ready-made slide editor, add `slidesPlugin()` from `@frogbotai/plugin-slides` ([docs](https://docs.frogbot.ai/plugins/slides)).
 
 ## Runtime skills
 

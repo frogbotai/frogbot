@@ -1,5 +1,4 @@
 import {
-  type Access,
   type AccessResult,
   type AnyArtifactKind,
   type DocID,
@@ -7,6 +6,8 @@ import {
   type FrogBotRequest,
 } from 'frogbot';
 
+import { DRIVE_KINDS } from './constants.js';
+import { relationId } from './entry.js';
 import { driveError } from './errors.js';
 import type {
   DriveCanShare,
@@ -34,13 +35,14 @@ export type DriveRuntime = {
   userTitle?: string;
   canShare?: DriveCanShare;
   userHasAccessToAll?: DriveUserHasAccessToAll;
-  /** Each kind's access as Drive built it: the app's own rule joined with Drive's. */
-  access: Partial<Record<DriveItemKind, Record<DriveOperation, Access>>>;
   /** The files collection's first search index, which `drive_search` uses. */
   searchIndex?: string;
 };
 
 export type DriveOperation = 'create' | 'read' | 'update' | 'delete';
+
+/** Where the plugin keeps its runtime under the app config's `custom`. */
+export const CUSTOM_KEY = 'plugin-drive';
 
 export const ADOPT_TASK = 'drive-adopt';
 
@@ -60,14 +62,6 @@ export type DriveItemDoc = {
   [field: string]: unknown;
 };
 
-export function relationId(value: unknown): DocID | undefined {
-  if (typeof value === 'object' && value !== null && 'id' in value) {
-    return relationId(value.id);
-  }
-
-  return typeof value === 'string' || typeof value === 'number' ? value : undefined;
-}
-
 export function collectionOf(runtime: DriveRuntime, kind: DriveItemKind): string {
   if (kind === 'folder') return runtime.foldersSlug;
 
@@ -84,7 +78,7 @@ export function collectionOf(runtime: DriveRuntime, kind: DriveItemKind): string
 
 /** The Drive item kinds active in this app (`folder`, `file`, and `artifact` when chat artifacts exist). */
 export function activeKinds(runtime: DriveRuntime): DriveItemKind[] {
-  return runtime.artifactsSlug ? ['folder', 'file', 'artifact'] : ['folder', 'file'];
+  return runtime.artifactsSlug ? [...DRIVE_KINDS] : ['folder', 'file'];
 }
 
 export function parentOf(runtime: DriveRuntime, doc: Record<string, unknown>): DocID | undefined {
@@ -110,6 +104,27 @@ export function driveUser(runtime: DriveRuntime, req: FrogBotRequest): DocID | u
   if (!user || user.id === undefined) return undefined;
 
   return (user.collection ?? runtime.usersSlug) === runtime.usersSlug ? user.id : undefined;
+}
+
+/** Which of these user ids still exist, as strings. */
+export async function existingUsers(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  ids: DocID[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+
+  const { docs } = await req.frogbot.find({
+    collection: runtime.usersSlug,
+    where: { id: { in: ids } },
+    select: {},
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  });
+
+  return new Set(docs.map((doc) => String(doc.id)));
 }
 
 /** Splits `values` into lists of at most `size`, so an `in` query never grows unbounded. */
@@ -203,23 +218,86 @@ export async function writeEach(
   }
 }
 
-/** Reads one item with every field, trash included, skipping access. */
+/**
+ * Rewrites fields on a row's saved versions, keeping each one's `updatedAt`. A version `patch`
+ * returns nothing for stays as it is.
+ */
+export async function patchVersions(
+  req: FrogBotRequest,
+  collection: string,
+  parent: DocID,
+  patch: (version: Record<string, unknown>) => Record<string, unknown> | undefined,
+): Promise<void> {
+  const { docs } = await req.frogbot.db.findVersions({
+    collection,
+    where: { parent: { equals: parent } },
+    pagination: false,
+    req,
+  });
+
+  for (const row of docs as {
+    id: DocID;
+    updatedAt: string;
+    version: Record<string, unknown>;
+  }[]) {
+    const change = patch(row.version);
+
+    if (!change) continue;
+
+    await req.frogbot.db.updateVersion({
+      collection,
+      id: row.id,
+      versionData: { version: { ...row.version, ...change }, updatedAt: row.updatedAt },
+      req,
+      returning: false,
+    });
+  }
+}
+
+/** Reads one item with every field, trash included, skipping access, or null when it is missing. */
 export async function loadItem(
   runtime: DriveRuntime,
   req: FrogBotRequest,
   { kind, id }: { kind: DriveItemKind; id: DocID },
-): Promise<DriveItemDoc | undefined> {
-  return req.frogbot
-    .findByID({
-      collection: collectionOf(runtime, kind),
-      id,
-      depth: 0,
-      trash: true,
-      showHiddenFields: true,
-      overrideAccess: true,
-      req,
-    })
-    .catch(() => undefined);
+): Promise<DriveItemDoc | null> {
+  return req.frogbot.findByID({
+    collection: collectionOf(runtime, kind),
+    id,
+    depth: 0,
+    trash: true,
+    showHiddenFields: true,
+    disableErrors: true,
+    overrideAccess: true,
+    req,
+  });
+}
+
+/** The folder `from` and the folders above it, nearest first, trash included. */
+export async function ancestors(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  from: DocID | undefined,
+  cache = new Map<string, DriveItemDoc | null>(),
+): Promise<DriveItemDoc[]> {
+  const chain: DriveItemDoc[] = [];
+  let current = from;
+
+  while (current !== undefined && !chain.some(({ id }) => String(id) === String(current))) {
+    const key = String(current);
+
+    if (!cache.has(key)) {
+      cache.set(key, await loadItem(runtime, req, { kind: 'folder', id: current }));
+    }
+
+    const doc = cache.get(key);
+
+    if (!doc) break;
+
+    chain.push(doc);
+    current = parentOf(runtime, doc);
+  }
+
+  return chain;
 }
 
 async function operationAccess(

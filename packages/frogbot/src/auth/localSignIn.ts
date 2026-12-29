@@ -26,9 +26,9 @@ import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { LOCAL_SIGN_IN_ENV } from './localSignInEnv.js';
-import { coordinatesSessions } from './operation.js';
 import { continueLook, continuePage } from './signIn/continuePage.js';
 import { finishSignIn } from './signIn/finish.js';
+import { isSignInCollection } from './signIn/isSignInCollection.js';
 
 /** `admin.autoLogin` as FrogBot keeps it, in the root `custom` so it never reaches the browser. */
 export type LocalSignInConfig = false | { email?: string; username?: string };
@@ -42,7 +42,7 @@ const LOOPBACK_ADDRESS = /^(?:127(?:\.\d{1,3}){3}|::1|::ffff:127(?:\.\d{1,3}){3}
 function canSignInLocally(config: SanitizedConfig): boolean {
   const collection = config.collections.find(({ slug }) => slug === config.admin.user);
 
-  return !collection?.auth?.disableLocalStrategy || coordinatesSessions(collection);
+  return !collection?.auth?.disableLocalStrategy || isSignInCollection(collection);
 }
 
 /**
@@ -222,7 +222,7 @@ export const localSignInEndpoint: Endpoint = {
 
     req.context.signIn = { method: 'local' };
 
-    if (coordinatesSessions(collection)) {
+    if (isSignInCollection(collection)) {
       return finishSignIn({ req, collectionSlug, userId: user.id, method: 'local', returnTo });
     }
 

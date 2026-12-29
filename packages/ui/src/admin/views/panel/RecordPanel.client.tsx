@@ -2,41 +2,31 @@
 
 import './RecordPanel.css';
 
-import {
-  useConfig,
-  useDocumentEvents,
-  useModal,
-  useServerFunctions,
-  useTranslation,
-} from '@payloadcms/ui';
+import { useConfig, useDocumentEvents, useServerFunctions, useTranslation } from '@payloadcms/ui';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import {
-  isInOpenMenu,
-  SidePanelBar,
-  useSidePanelEscape,
-} from '../../../components/side-panel-bar.js';
+import { SidePanelBar } from '../../../components/side-panel-bar.js';
 import { useResizeHandle } from '../../../components/side-panel-resize.js';
+import { useDelayedFlag } from '../../../hooks/use-delayed-flag.js';
+import { useIsMobile } from '../../../hooks/use-mobile.js';
 import { PANEL_WIDTH } from './config.js';
 import { PanelConfig } from './PanelConfig.client.js';
-import { usePanelWidth, useTitleFocusRequests } from './panelHooks.js';
-import { isInsideOpenModal, isPlainKey, isTyping } from './panelKeys.js';
+import { isPlainKey, isTyping } from './panelKeys.js';
 import { type PanelError, PanelMessage } from './PanelMessage.client.js';
 import { copyLayer, playCopy, usePanelPhase, usePinnedTop } from './panelMotion.js';
 import { savedElsewhere } from './PanelRecordChanges.client.js';
 import { PanelSkeleton } from './PanelSkeleton.client.js';
 import { PanelTargets } from './PanelSlots.client.js';
-import { RecordPanelRecordScope, useRecordPanel } from './RecordPanelProvider.client.js';
+import { RecordPanelRecordScope, useRecordPanel } from './recordPanelContext.client.js';
 import { revealRecord, viewRecordTitle } from './recordSteps.js';
 import type { RenderRecordPanelArgs, RenderRecordPanelResult } from './renderRecordPanel.js';
-import { TitleFocusContext } from './titleFocus.js';
+import { TitleFocusContext, useTitleFocusRequests } from './titleFocus.js';
 import type { RecordPanelNav } from './types.js';
-import { useDelayed } from './useDelayed.js';
 import { useOnline } from './useOnline.js';
+import { usePanelKeys } from './usePanelKeys.js';
 import { usePanelPlacement } from './usePanelPlacement.js';
 import { usePanelSheet } from './usePanelSheet.js';
-import { usePhone } from './usePhone.js';
-import { useRecordStepKeys } from './useRecordStepKeys.js';
+import { usePanelWidth } from './usePanelWidth.js';
 
 const RENDER_RECORD_PANEL = 'frogbot-render-record-panel';
 const PANEL_DRAWER_SLUG = 'fb-record-panel';
@@ -67,7 +57,6 @@ export function RecordPanel({
   const recordCollection = state.mode === 'closed' ? collectionSlug : state.collection;
   const { t } = useTranslation();
   const online = useOnline();
-  const { modalState } = useModal();
   const { serverFunction } = useServerFunctions();
   const { mostRecentUpdate } = useDocumentEvents();
   const handledUpdate = useRef(mostRecentUpdate);
@@ -97,10 +86,12 @@ export function RecordPanel({
   );
 
   const serverFunctionRef = useRef(serverFunction);
+  const onMissingRef = useRef(onMissing);
 
   useEffect(() => {
     panelRef.current = panel;
     serverFunctionRef.current = serverFunction;
+    onMissingRef.current = onMissing;
   });
 
   const recordKey =
@@ -113,18 +104,12 @@ export function RecordPanel({
   const requestKey = state.mode === 'edit' ? `${recordKey}:${state.version ?? 0}` : recordKey;
   const shownRecord = content?.record;
   const titleFocus = useTitleFocusRequests(recordKey, state.mode, recordCollection);
+  const { request: requestTitle } = titleFocus;
   const { titleFocus: focusRequest } = panel;
-  const requestTitle = useRef(titleFocus.request);
 
   useEffect(() => {
-    requestTitle.current = titleFocus.request;
-  });
-
-  useEffect(() => {
-    if (focusRequest) {
-      requestTitle.current(`edit:${focusRequest.collection}:${focusRequest.id}`, true);
-    }
-  }, [focusRequest]);
+    if (focusRequest) requestTitle(`edit:${focusRequest.collection}:${focusRequest.id}`, true);
+  }, [focusRequest, requestTitle]);
 
   const creating = state.mode === 'create' || recordKey === createdKey;
   const typingAhead = creating && shownRecord !== recordKey;
@@ -241,12 +226,6 @@ export function RecordPanel({
     return () => controller.abort();
   }, [embedded, recordKey, requestKey, retries]);
 
-  const onMissingRef = useRef(onMissing);
-
-  useEffect(() => {
-    onMissingRef.current = onMissing;
-  });
-
   useEffect(() => {
     if (error && error.record === recordKey && error.kind !== 'load') onMissingRef.current?.();
   }, [error, recordKey]);
@@ -302,7 +281,7 @@ export function RecordPanel({
     setError(undefined);
   }, [shown]);
 
-  const slow = useDelayed(loading, LOADING_DELAY);
+  const slow = useDelayedFlag(loading, LOADING_DELAY);
 
   useLayoutEffect(() => {
     const copy = pendingCopy.current;
@@ -311,79 +290,15 @@ export function RecordPanel({
   }, [content]);
 
   usePinnedTop(asideRef, shown && !panel.embedded);
-  const modalStateRef = useRef(modalState);
 
-  useEffect(() => {
-    modalStateRef.current = modalState;
-  }, [modalState]);
-
-  const isLayerOpen = (event: KeyboardEvent) => {
-    if (Object.values(modalStateRef.current).some((modal) => modal?.isOpen)) return true;
-    const target = event.target as Element | null;
-
-    return Boolean(target?.closest('.rs__menu, .react-datepicker')) || isInsideOpenModal(target);
-  };
-
-  const leavesField = (event: KeyboardEvent) => {
-    if (isLayerOpen(event) || document.querySelector('.react-datepicker-popper')) return true;
-    const { target } = event;
-    if (!isTyping(target)) return false;
-
-    const aside = asideRef.current;
-
-    if (aside?.contains(target)) {
-      target.blur();
-      aside.focus({ preventScroll: true });
-      event.preventDefault();
-    }
-
-    return true;
-  };
-
-  useSidePanelEscape(
-    open && !panel.embedded
-      ? () => window.setTimeout(() => panelRef.current.close(), 0)
-      : undefined,
-    leavesField,
-  );
-
-  const isLayerOpenRef = useRef(isLayerOpen);
-
-  useEffect(() => {
-    isLayerOpenRef.current = isLayerOpen;
+  usePanelKeys({
+    asideRef,
+    embedded: panel.embedded,
+    onTitleKey: typingAhead ? undefined : () => requestTitle(recordKey, true),
+    open,
+    panelRef,
+    viewRef,
   });
-
-  useEffect(() => {
-    if (!open) return;
-
-    let menuWasOpen = false;
-
-    const onCapture = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') menuWasOpen = isInOpenMenu(event.target);
-    };
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !event.defaultPrevented || menuWasOpen) return;
-      if (event.isComposing || event.keyCode === 229) return;
-      const { target } = event;
-      const aside = asideRef.current;
-      if (!aside || !isTyping(target) || !aside.contains(target)) return;
-      if (document.activeElement !== target || isLayerOpenRef.current(event)) return;
-      if (document.querySelector('.react-datepicker-popper')) return;
-      target.blur();
-      aside.focus({ preventScroll: true });
-    };
-
-    document.addEventListener('keydown', onCapture, true);
-    document.addEventListener('keydown', onKeyDown);
-
-    return () => {
-      document.removeEventListener('keydown', onCapture, true);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
-
-  useRecordStepKeys({ asideRef, isLayerOpenRef, open, openRecord: panelRef, viewRef });
 
   const linkedRecord = useRef(panel.openId);
 
@@ -421,7 +336,7 @@ export function RecordPanel({
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
   }, [open, viewRef]);
 
-  const phone = usePhone() && !panel.embedded;
+  const phone = useIsMobile() && !panel.embedded;
   const { clampToView, layout, shownWidth } = usePanelPlacement({
     embedded: panel.embedded,
     phone,
@@ -436,28 +351,6 @@ export function RecordPanel({
     enabled: open && phone,
     onClose: () => panelRef.current.close(),
   });
-
-  const focusTitleKey = useRef((_event: KeyboardEvent) => {});
-
-  focusTitleKey.current = (event) => {
-    if (event.key !== 'r' && event.key !== 'F2') return;
-    if (event.defaultPrevented || typingAhead) return;
-    if (!isPlainKey(event) || event.shiftKey || isTyping(event.target)) return;
-    if (isInOpenMenu(event.target) || isLayerOpen(event)) return;
-    event.preventDefault();
-    titleFocus.request(recordKey, true);
-  };
-
-  useEffect(() => {
-    const aside = asideRef.current;
-    if (!open || !aside) return;
-
-    const onKeyDown = (event: KeyboardEvent) => focusTitleKey.current(event);
-
-    aside.addEventListener('keydown', onKeyDown);
-
-    return () => aside.removeEventListener('keydown', onKeyDown);
-  }, [open]);
 
   const resize = useResizeHandle({
     clamp: clampToView,

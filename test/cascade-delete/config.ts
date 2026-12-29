@@ -56,5 +56,5 @@ const Messages: CollectionConfig = {
 export default await buildTestConfig({
   collections: [Users, { slug: chatsSlug, chat: true, fields: [] }, Messages],
   connections: [{ piece, secret: true }],
-  plugins: [apiKeysPlugin({ authCollection: usersSlug, collectionSlug: apiKeysSlug })],
+  plugins: [apiKeysPlugin({ authCollection: usersSlug, overrides: { slug: apiKeysSlug } })],
 });

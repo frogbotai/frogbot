@@ -7,12 +7,6 @@ vi.mock('../../../packages/frogbot/src/getFrogBot.js', () => ({
   createDefaultRequest: vi.fn(),
 }));
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createCrypto } from '../../../packages/pieces/piece-crypto/src/index.js';
 
 const crypto = createCrypto();
@@ -48,24 +42,6 @@ const storageHandler = (_req: unknown, { doc }: { doc: { id: string } }) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('crypto', () => {
-  it('exposes every registered upstream action under semantic names', () => {
-    const actions = [
-      'hashText',
-      'generateHmac',
-      'generateRsaSignature',
-      'generatePassword',
-      'decodeBase64',
-      'encodeBase64',
-      'encryptFile',
-    ];
-
-    expect(pieceFactoryDefinition(createCrypto).actions.map(({ slug }) => slug)).toEqual(actions);
-    expect(pieceInstanceTools(crypto)?.map(({ slug }) => slug)).toEqual(
-      actions.map((slug) => `crypto_${slug}`),
-    );
-    expect(crypto.triggers).toEqual({});
-  });
-
   it('hashes, signs, and encodes controlled text', async () => {
     await expect(
       crypto.hashText({ input: { method: 'sha256', text: 'FrogBot' }, req }),

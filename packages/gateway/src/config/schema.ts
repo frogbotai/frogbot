@@ -59,9 +59,8 @@ export type GatewayConfig = {
    * upstream abort signal is composed as
    * `AbortSignal.any([clientSignal, AbortSignal.timeout(upstreamTimeoutMs)])`
    * and a fired deadline surfaces as 504 `gateway_timeout` instead of hanging
-   * until the client disconnects. When omitted, no server-side deadline is
-   * imposed (backward compatible) — operators should set one in production.
-   * Requires Node >= 20 (`AbortSignal.any`).
+   * until the client disconnects. When omitted, there is no server-side
+   * deadline; set one in production.
    */
   upstreamTimeoutMs?: number;
   /**

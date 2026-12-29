@@ -7,6 +7,10 @@ import { describeFields, type FormTarget } from './questions.js';
 import { HONEYPOT_FIELD, type SpamOptions } from './spam.js';
 import type { FormDefinition, FormDocument } from './types.js';
 
+export const FORMS_SLUG = 'forms';
+
+export const RUNTIME_KEY = 'plugin-forms';
+
 /** What the endpoints and the page share, kept on the `forms` collection's `custom['plugin-forms']`. */
 export type FormsRuntime = {
   targets: Map<string, FormTarget>;
@@ -18,7 +22,7 @@ export type FormsRuntime = {
 
 /** The runtime the plugin put on the `forms` collection. */
 export function loadRuntime(frogbot: FrogBot): FormsRuntime | undefined {
-  return frogbot.collections.forms?.config.custom?.['plugin-forms'] as FormsRuntime | undefined;
+  return frogbot.collections[FORMS_SLUG]?.config.custom?.[RUNTIME_KEY] as FormsRuntime | undefined;
 }
 
 export type FoundForm = {
@@ -35,7 +39,7 @@ export async function findForm(
   if (typeof slug !== 'string' || !slug) return;
 
   const result = await req.frogbot.find({
-    collection: 'forms',
+    collection: FORMS_SLUG,
     where: { slug: { equals: slug } },
     limit: 1,
     depth: 0,

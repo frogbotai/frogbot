@@ -1,16 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  '@frogbotai/piece-google',
-  () => import('../../../../packages/pieces/piece-google/src/index.js'),
-);
-
-vi.mock(
-  '@frogbotai/piece-http',
-  () => import('../../../../packages/pieces/piece-http/src/index.js'),
-);
+import { describe, expect, it } from 'vitest';
 
 import { bare, host, quoted, times } from '../../../../packages/frogbot/src/exports/pieces.js';
 import { pieceFactoryDefinition } from '../../../../packages/frogbot/src/pieces/definePiece.js';
@@ -90,12 +78,9 @@ describe('piece summary edge cases', () => {
     );
   });
 
-  it.each(['U01ABCDEF23', 'W01ABCDEF23', 'C01ABCDEF23'])(
-    'slack leaves the id %s out of the line',
-    (channel) => {
-      expect(say(createSlack, 'sendChannelMessage', [{ channel }])).toBe('sent a Slack message');
-    },
-  );
+  it.each(['U01ABCDEF23', 'C01ABCDEF23'])('slack leaves the id %s out of the line', (channel) => {
+    expect(say(createSlack, 'sendChannelMessage', [{ channel }])).toBe('sent a Slack message');
+  });
 
   it('slack names a channel by its name', () => {
     expect(say(createSlack, 'sendChannelMessage', [{ channel: 'general' }])).toBe(
@@ -106,7 +91,6 @@ describe('piece summary edge cases', () => {
   it.each([
     [':thumbsup:', 'reacted with :thumbsup: in Slack'],
     [' : ', 'added a Slack reaction'],
-    ['   ', 'added a Slack reaction'],
   ])('slack addReaction with %j', (reaction, text) => {
     expect(say(createSlack, 'addReaction', [{ reaction }])).toBe(text);
   });

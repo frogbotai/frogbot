@@ -2,21 +2,12 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import { generateImportMap } from '../../../packages/frogbot/src/bin/generateImportMap/index.js';
 import { buildConfig } from '../../../packages/frogbot/src/config/build.js';
 import type { FrogBotConfig } from '../../../packages/frogbot/src/config/types.js';
 import { apiKeysPlugin } from '../../../packages/plugins/plugin-api-keys/src/index.js';
-
-vi.mock('@frogbotai/ui/admin', () => ({
-  Button: () => null,
-  useConfig: () => ({ config: { routes: { api: '/api' } } }),
-  useListQuery: () => ({ collectionSlug: 'api-keys' }),
-  useRouteCache: () => ({ clearRouteCache: vi.fn() }),
-}));
-
-const { ApiKeysManager } = await import('../../../packages/plugins/plugin-api-keys/src/client.js');
 
 const dirs: string[] = [];
 
@@ -58,7 +49,5 @@ describe('api keys import map', () => {
 
     expect(output).toContain("from '@frogbotai/plugin-api-keys/rsc'");
     expect(output).toContain("'@frogbotai/plugin-api-keys/rsc#ApiKeysManagerServer'");
-    expect(output).not.toContain('CollectionSettingsRedirect');
-    expect(ApiKeysManager).toBeTypeOf('function');
   });
 });

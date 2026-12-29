@@ -1,13 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import {
-  type CollectionBeforeValidateHook,
-  frogbotError,
-  type FrogBotRequest,
-  type Where,
-} from 'frogbot';
+import type { CollectionBeforeValidateHook, FrogBotRequest, Where } from 'frogbot';
 
-import { apiKeyError } from '../errors.js';
+import { apiKeyError, invalidField } from '../errors.js';
 import { apiKeyStrategyName, expiryTime, isExpiredKey, signInRequired } from '../strategy.js';
 import { createApiKeyToken, getApiKeyPrefix, hashApiKeyToken } from './token.js';
 
@@ -59,7 +54,8 @@ export function canMintKeys(req: FrogBotRequest): boolean {
 const keyID = (value: unknown): KeyID | null =>
   typeof value === 'string' || typeof value === 'number' ? value : null;
 
-function requestKey(req: FrogBotRequest) {
+/** The id of the API key that signed the request in, or `null` when none did. */
+export function requestKey(req: FrogBotRequest) {
   return isApiKeyRequest(req) ? keyID((req.user as { apiKeyId?: unknown }).apiKeyId) : null;
 }
 
@@ -190,24 +186,25 @@ function parseExpiry(value: string): number | null {
   return valid ? expiryTime(value) : null;
 }
 
-function invalidExpiry(message: string) {
-  return frogbotError('request.invalid', {
-    detail: message,
-    fields: [{ path: 'expiresAt', message }],
-  });
-}
-
 function resolveExpiry(req: FrogBotRequest, asked: unknown): string | null {
   let expiresAt: number | null = null;
 
   if (asked !== undefined && asked !== null) {
     expiresAt = typeof asked === 'string' ? parseExpiry(asked) : null;
     if (expiresAt === null) {
-      throw invalidExpiry('expiresAt must be a date, such as 2027-01-31T00:00:00.000Z.');
+      throw invalidField(
+        'expiresAt',
+        'expiresAt must be a date, such as 2027-01-31T00:00:00.000Z.',
+      );
     }
 
-    if (expiresAt <= Date.now()) throw invalidExpiry('expiresAt must be in the future.');
-    if (expiresAt > lastExpiry) throw invalidExpiry('expiresAt must be before the year 10000.');
+    if (expiresAt <= Date.now()) {
+      throw invalidField('expiresAt', 'expiresAt must be in the future.');
+    }
+
+    if (expiresAt > lastExpiry) {
+      throw invalidField('expiresAt', 'expiresAt must be before the year 10000.');
+    }
   }
 
   const parent = isApiKeyRequest(req) ? (req.user as { apiKey?: KeyDocument }).apiKey : undefined;

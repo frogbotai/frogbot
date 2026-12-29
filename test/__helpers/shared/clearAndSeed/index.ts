@@ -1,4 +1,4 @@
-import type { CollectionSlug, FrogBotInstance } from 'frogbot';
+import type { CollectionSlug, FrogBot } from 'frogbot';
 import { getFrogBotPayload } from 'frogbot/test';
 
 import { empty } from './scenarios/empty';
@@ -16,12 +16,12 @@ const scenarios = { empty } as const;
  * first, so collections that fail are retried until a pass deletes
  * nothing; whatever is left then throws.
  */
-export async function clearAndSeed(frogbot: FrogBotInstance, scenario: Scenario): Promise<void> {
+export async function clearAndSeed(frogbot: FrogBot, scenario: Scenario): Promise<void> {
   await clearAll(frogbot);
   await scenarios[scenario](frogbot);
 }
 
-async function clearAll(frogbot: FrogBotInstance): Promise<void> {
+async function clearAll(frogbot: FrogBot): Promise<void> {
   const payload = getFrogBotPayload(frogbot);
   let pending = Object.keys(frogbot.collections) as CollectionSlug[];
 

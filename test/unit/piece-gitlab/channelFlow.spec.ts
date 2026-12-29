@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const { listPendingCalls, settleClientToolCall } = vi.hoisted(() => ({
   listPendingCalls: vi.fn(),
   settleClientToolCall: vi.fn(),

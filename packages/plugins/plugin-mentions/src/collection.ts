@@ -1,14 +1,14 @@
-import type { CollectionConfig, Field } from 'frogbot';
+import type { CollectionConfig, CollectionOverrides, Field } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 import { readAccess } from './access.js';
 import { backfillEndpoint } from './backfill.js';
-import type { MentionsCollectionOverrides } from './types.js';
 
 export const defaultMentionsSlug = 'mentions';
 
 type CollectionOptions = {
   commentsSlug?: string;
-  overrides: MentionsCollectionOverrides;
+  overrides: CollectionOverrides;
   sources: string[];
   targets: string[];
 };
@@ -79,16 +79,15 @@ function defaultFields({ commentsSlug, sources, targets }: CollectionOptions): F
 }
 
 export function createMentionsCollection(options: CollectionOptions): CollectionConfig {
-  const { fields: overrideFields, ...overrides } = options.overrides;
-  const builtIns = defaultFields(options);
+  const { fields, ...overrides } = options.overrides;
   const slug = overrides.slug ?? defaultMentionsSlug;
 
   return {
     versions: false,
     disableDuplicate: true,
-    custom: { frogbot: { internal: true } },
     ...overrides,
     slug,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     labels: { singular: 'Mention', plural: 'Mentions', ...overrides.labels },
     admin: {
       icon: 'at',
@@ -110,6 +109,10 @@ export function createMentionsCollection(options: CollectionOptions): Collection
       ...overrides.access,
     },
     endpoints: [backfillEndpoint(), ...(overrides.endpoints || [])],
-    fields: overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns,
+    fields: overrideFields({
+      option: '[plugin-mentions] overrides',
+      defaultFields: defaultFields(options),
+      fields,
+    }),
   };
 }

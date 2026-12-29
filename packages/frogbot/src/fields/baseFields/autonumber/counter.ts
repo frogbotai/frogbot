@@ -5,10 +5,11 @@ import {
   ValidationError,
   type Where,
 } from 'payload';
+import { getObjectDotNotation } from 'payload/shared';
 
 import type { DocID } from '../../../collections/config/types.js';
 import type { AutonumberEntry, AutonumberKeyEntry } from '../../../config/sanitized.js';
-import { isFrogBotError } from '../../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../../errors/isFrogBotError.js';
 import type { FrogBot } from '../../../frogbot.js';
 import type { KV } from '../../../kv/types.js';
 import { toPayloadDatabase } from '../../../seams/request.js';
@@ -117,15 +118,7 @@ export async function hasAutonumber(args: AutonumberCounterArgs): Promise<boolea
 }
 
 export function valueAt(doc: unknown, path: string): unknown {
-  return path
-    .split('.')
-    .reduce<unknown>(
-      (value, segment) =>
-        value !== null && typeof value === 'object'
-          ? (value as Record<string, unknown>)[segment]
-          : undefined,
-      doc,
-    );
+  return getObjectDotNotation(doc as Record<string, unknown>, path);
 }
 
 function withValueAt(

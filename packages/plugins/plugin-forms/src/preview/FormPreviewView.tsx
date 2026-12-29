@@ -1,9 +1,8 @@
 import type { AdminViewServerProps } from 'frogbot';
 
 import { builderFields } from '../builder/FormBuilderField.js';
-import { FORMS_SLUG, RUNTIME_KEY } from '../collection.js';
 import { DEFAULT_UPLOAD_LIMITS } from '../definition.js';
-import type { FormsRuntime } from '../lookup.js';
+import { FORMS_SLUG, loadRuntime } from '../lookup.js';
 import { FormPreview } from './FormPreview.js';
 
 /**
@@ -17,8 +16,7 @@ export async function FormPreviewView(props: AdminViewServerProps) {
   if (!access?.create && !access?.update) return props.server.notFound();
 
   const { req } = initPageResult;
-  const runtime = req.frogbot.collections[FORMS_SLUG]?.config.custom?.[RUNTIME_KEY] as
-    FormsRuntime | undefined;
+  const runtime = loadRuntime(req.frogbot);
 
   return (
     <FormPreview

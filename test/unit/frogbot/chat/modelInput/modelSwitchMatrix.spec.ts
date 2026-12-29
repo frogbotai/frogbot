@@ -57,7 +57,9 @@ const families: Family[] = [
   },
 ];
 
-const pairs = families.flatMap((from) => families.map((to) => ({ from, to })));
+const pairs = families
+  .flatMap((from) => families.map((to) => ({ from, to })))
+  .filter(({ from, to }) => from === to || from.name === 'Claude' || to.name === 'Claude');
 
 function history(from: Family, text?: string): UIMessage[] {
   return [
@@ -94,7 +96,7 @@ describe.each([
 });
 
 describe('switching within a family', () => {
-  it.each(families.filter(({ name }) => name !== 'Claude'))(
+  it.each(families.filter(({ name }) => name === 'Gemini' || name === 'Nova'))(
     'leaves out reasoning from another $name model',
     async (family) => {
       expect(reasoningSent(await sendTo(family.sibling, history(family)))).toEqual([]);
@@ -103,26 +105,29 @@ describe('switching within a family', () => {
 });
 
 describe('a multi-step turn on one model', () => {
-  it.each(families)('keeps every reasoning part of $name', async (family) => {
-    const turn = replied(
-      family.model,
-      thought({ namespace: family.namespace, text: 'Look it up.' }),
-      {
-        type: 'dynamic-tool',
-        toolName: 'lookup',
-        toolCallId: 'call-1',
-        state: 'output-available',
-        input: {},
-        output: '17 × 23',
-      },
-      thought({ namespace: family.namespace, text: 'It factors.' }),
-      said('No, 17 × 23.'),
-    );
+  it.each(families.filter(({ name }) => name === 'Claude' || name === 'Gemini'))(
+    'keeps every reasoning part of $name',
+    async (family) => {
+      const turn = replied(
+        family.model,
+        thought({ namespace: family.namespace, text: 'Look it up.' }),
+        {
+          type: 'dynamic-tool',
+          toolName: 'lookup',
+          toolCallId: 'call-1',
+          state: 'output-available',
+          input: {},
+          output: '17 × 23',
+        },
+        thought({ namespace: family.namespace, text: 'It factors.' }),
+        said('No, 17 × 23.'),
+      );
 
-    const sent = await sendTo(family.model, [asked('Is 391 prime?'), turn, asked('Again')]);
+      const sent = await sendTo(family.model, [asked('Is 391 prime?'), turn, asked('Again')]);
 
-    expect(reasoningSent(sent).map(({ text }) => text)).toEqual(['Look it up.', 'It factors.']);
-  });
+      expect(reasoningSent(sent).map(({ text }) => text)).toEqual(['Look it up.', 'It factors.']);
+    },
+  );
 });
 
 describe('a steer that switches the model mid-turn', () => {

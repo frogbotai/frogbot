@@ -1,12 +1,13 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { isValidElement, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const posts = vi.hoisted(() => new Map<string, () => void>());
+const toastError = vi.hoisted(() => vi.fn());
 
 vi.mock('@frogbotai/ui/admin', () => ({
   PanelSection: ({ children }: { children: unknown }) => <section>{children as never}</section>,
-  toast: { error: vi.fn() },
+  toast: { error: toastError },
   useConfig: () => ({ config: { routes: { api: '/api' } } }),
 }));
 
@@ -16,12 +17,23 @@ vi.mock('../../../packages/plugins/plugin-comments/src/client/CommentBox.js', ()
 
     return <div data-testid="box" />;
   },
-  errorOf: () => Promise.resolve(''),
 }));
 
 vi.mock('../../../packages/plugins/plugin-comments/src/client/CommentList.js', () => ({
-  CommentList: ({ comments }: { comments: unknown[] }) => (
-    <ul data-testid="list">{comments.length}</ul>
+  CommentList: ({
+    comments,
+    onDelete,
+    onEdit,
+  }: {
+    comments: unknown[];
+    onDelete: (id: number) => void;
+    onEdit: (id: number, body: unknown) => Promise<boolean>;
+  }) => (
+    <>
+      <ul data-testid="list">{comments.length}</ul>
+      <button onClick={() => onDelete(1)}>Delete</button>
+      <button onClick={() => void onEdit(1, {})}>Save</button>
+    </>
   ),
 }));
 
@@ -50,6 +62,7 @@ const fetchMock = vi.fn(() =>
 beforeEach(() => {
   posts.clear();
   fetchMock.mockClear();
+  toastError.mockClear();
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -161,6 +174,34 @@ describe('pinned comment box', () => {
     );
 
     expect(screen.getAllByTestId('box')).toHaveLength(2);
+  });
+});
+
+describe('a change that fails', () => {
+  const other = { ...target, documentId: 6 };
+
+  it('shows the message the server sent when an edit is refused', async () => {
+    fetchMock.mockResolvedValueOnce({
+      json: () => Promise.resolve({ errors: [{ message: 'Only the author can edit this.' }] }),
+      ok: false,
+    } as never);
+
+    render(<Comments initial={[]} schemaPath="collection.comments.body" target={other} />);
+
+    fireEvent.click(screen.getByText('Save'));
+
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('Only the author can edit this.'));
+  });
+
+  it('says so when a comment is deleted offline', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    render(<Comments initial={[]} schemaPath="collection.comments.body" target={other} />);
+
+    fireEvent.click(screen.getByText('Delete'));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith('The comment could not be deleted.'),
+    );
   });
 });
 

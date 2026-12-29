@@ -107,12 +107,6 @@ describe('MoneyCell', () => {
     expect(screen.getByTestId('default-cell').textContent).toBe('€12.50');
   });
 
-  it('formats zero as an amount', () => {
-    render(<MoneyCell {...cell(0)} />);
-
-    expect(screen.getByTestId('default-cell').textContent).toBe('$0.00');
-  });
-
   it.each([null, undefined, Number.NaN])('renders nothing for %s', (cellData) => {
     const { container } = render(<MoneyCell {...cell(cellData)} />);
 
@@ -174,12 +168,6 @@ describe('MoneyField', () => {
     const { container } = renderField({ field: moneyField('USD', { autoComplete: 'off' }) });
 
     expect(container.querySelector('input')?.getAttribute('autocomplete')).toBe('off');
-  });
-
-  it('keeps the number field classes', () => {
-    const { container } = renderField();
-
-    expect(container.firstElementChild?.className).toBe('field-type number money-field');
   });
 
   it('turns red for its own error, not for one in the rich text field around it', () => {

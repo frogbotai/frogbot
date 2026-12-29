@@ -247,14 +247,13 @@ ai: {
 }
 ```
 
-An alias has no fallback chain or access rule. `hidden` exists on `RouterConfig` but is reserved for future admin integration.
+An alias has no fallback chain or access rule.
 
 ### Router options
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `model` | `string` | Required | Provider-prefixed model ID the alias resolves to. Must be non-empty. |
-| `hidden` | `boolean` | — | Reserved; FrogBot does not read it yet. |
 
 Local operations, agents, `defaultModel`, and `smallModel` resolve aliases, and the chat manifest advertises the model behind a `transcriptionModel` alias. The mounted gateway HTTP routes resolve aliases too, before access checks, usage and cost.
 
@@ -355,7 +354,6 @@ Every options type includes these shared options.
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `onEnd` | `(event: unknown) => void \| Promise<void>` | — | Called once when the stream finishes, after FrogBot records usage and runs `afterOperation`. |
-| `onFinish` | `(event: unknown) => void \| Promise<void>` | — | Alias of `onEnd`. Ignored when `onEnd` is set. |
 | `onError` | `(event: { error: unknown }) => void \| Promise<void>` | — | Called when the stream fails, after `afterOperation` runs with the error. |
 | `onAbort` | `(event: unknown) => void \| Promise<void>` | — | Called when `abortSignal` aborts the stream, after `afterOperation` runs with the abort reason. |
 

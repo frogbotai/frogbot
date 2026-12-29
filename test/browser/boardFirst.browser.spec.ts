@@ -93,16 +93,6 @@ test('returns to the tab the user last picked', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/collections/${boardFirstSlug}(\\?|$)`));
 });
 
-test('shows a list, not the board, in a relationship drawer', async ({ page }) => {
-  await page.goto(`/collections/${boardFirstLinksSlug}/create`);
-
-  await page.locator('#field-card').getByText('Select a value').click();
-
-  const drawer = page.locator('.list-drawer');
-  await expect(drawer.locator('.table tbody tr')).toHaveCount(2);
-  await expect(drawer.locator('.frog-board')).toHaveCount(0);
-});
-
 test('a grouped relationship drawer adds no rows inline', async ({ page }) => {
   await page.goto(`/collections/${boardFirstLinksSlug}/create`);
   await page.locator('#field-card').getByText('Select a value').click();

@@ -312,28 +312,6 @@ describe('affectedSet', () => {
 });
 
 describe('typecheck areas', () => {
-  it("reads every area of frogbot's typecheck table", () => {
-    expect([...new Set(frogbotAreas.map(({ area }) => area))]).toEqual([
-      'source',
-      'typetest',
-      'skill',
-      'pieces',
-      'jobs',
-      'email',
-      'fields',
-      'collections',
-      'live-preview',
-      'protocol',
-      'admin',
-      'ai',
-      'auth',
-      'search',
-      'database',
-      'duplicate',
-    ]);
-    expect(frogbotAreas.find(({ area }) => area === 'jobs')?.dir).toBe('test/types/jobs');
-  });
-
   it('reads the type-test folders a typecheck script runs', () => {
     expect(
       testTypeDirs(
@@ -356,6 +334,13 @@ describe('CHECK_INPUTS', () => {
   ])('checks generated files when %s changes', (file) => {
     expect(map([file]).checks).toContain('generated');
   });
+
+  it.each(['packages/plugins/seo/src/admin/styles.css', 'scripts/lib/wideHasRules.mjs'])(
+    'checks the UI architecture when %s changes',
+    (file) => {
+      expect(map([file]).checks).toContain('ui-architecture');
+    },
+  );
 
   it('covers the core-boundaries baseline, but not the source it scans', () => {
     expect(map(['scripts/core-boundaries-baseline.json'])).toMatchObject({

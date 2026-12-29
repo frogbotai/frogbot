@@ -1,17 +1,16 @@
 import './ActivityField.css';
 
 import { PanelSection } from '@frogbotai/ui/admin';
+import { type FieldPlacementProps, soleInTab } from '@frogbotai/ui/admin/rsc';
 import type { getTranslation, I18nClient } from '@payloadcms/translations';
 
 import { defaultAuditSlug } from '../collection.js';
 import { auditLogCustomKey } from '../fields/activity.js';
 import type { AuditOperation } from '../types.js';
-import { type PlacementProps, soleInTab } from './heading.js';
 import {
   type ConfigField,
   type FieldInfo,
   fieldInfo,
-  findField,
   formatDate,
   formatValue,
   relatedIds,
@@ -33,7 +32,14 @@ type FindArgs = {
 type ActivityFrogBot = {
   collections: Record<
     string,
-    { config: { admin?: { useAsTitle?: string }; fields: ConfigField[] } } | undefined
+    | {
+        config: {
+          admin?: { useAsTitle?: string };
+          fields: ConfigField[];
+          flattenedFields: ConfigField[];
+        };
+      }
+    | undefined
   >;
   config: { custom?: Record<string, unknown> };
   find: (
@@ -43,7 +49,7 @@ type ActivityFrogBot = {
 };
 
 /** The server props FrogBot gives a field component that `ActivityField` reads. */
-export type ActivityFieldProps = PlacementProps & {
+export type ActivityFieldProps = FieldPlacementProps & {
   collectionSlug?: string;
   field?: { label?: Label };
   i18n?: Pick<I18nClient, 'fallbackLanguage' | 'language' | 't'>;
@@ -81,7 +87,9 @@ function titleFormat(
   titleKey: string | undefined,
   datesFor: DatesFor,
 ) {
-  const titleField = findField(frogbot.collections[slug]?.config.fields ?? [], titleKey);
+  const titleField = frogbot.collections[slug]?.config.flattenedFields.find(
+    ({ name }) => name === titleKey,
+  );
 
   return titleField?.type === 'date'
     ? (value: string) => formatDate(value, datesFor(titleField))

@@ -5,12 +5,13 @@ import { pathToFileURL } from 'node:url';
 import { tsImport } from 'tsx/esm/api';
 
 import { getCachedFrogBot } from '../getFrogBot.js';
+import { commandUsage } from './help.js';
 
 export async function runScript(args: string[]): Promise<never> {
   const file = args[0];
 
   if (!file) {
-    console.error('[frogbot] usage: frogbot run <file> [args...]');
+    console.error(commandUsage('run'));
 
     process.exit(2);
   }

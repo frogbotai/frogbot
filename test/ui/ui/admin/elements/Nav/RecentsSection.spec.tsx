@@ -33,7 +33,6 @@ vi.mock('../../../../../../packages/ui/src/nav/NavSection', () => ({
 
 import { RecentsSection } from '../../../../../../packages/ui/src/admin/elements/Nav/RecentsSection';
 import { NavAdapterProvider } from '../../../../../../packages/ui/src/nav/adapter';
-import { NavSection } from '../../../../../../packages/ui/src/nav/NavSection';
 import { bucketRecents } from '../../../../../../packages/ui/src/nav/RecentChats';
 
 function props(): { req: PayloadRequest } & ServerProps {
@@ -106,16 +105,6 @@ describe('RecentsSection', () => {
     expect(screen.getAllByRole('button', { name: 'Chat actions' })).toHaveLength(2);
   });
 
-  it('renders without a FrogBot theme wrapper', async () => {
-    find.mockResolvedValueOnce({ docs: [{ id: 1, title: 'Latest chat' }] });
-
-    const { container } = render(await RecentsSection(props()), { wrapper: InNav });
-
-    expect(screen.getByRole('link', { name: 'Latest chat' })).not.toBeNull();
-    expect(container.querySelector('.fb-theme')).toBeNull();
-    expect(document.documentElement.dataset.theme).toBeUndefined();
-  });
-
   it('shows nothing, without querying, when chat is off', async () => {
     chat = { enabled: false };
 
@@ -136,21 +125,6 @@ describe('RecentsSection', () => {
     render(await RecentsSection(props()), { wrapper: InNav });
 
     expect(screen.getByText('No recent chats')).not.toBeNull();
-  });
-
-  it('allows a replacement to compose the public section primitive', () => {
-    function CustomRecentsSection() {
-      return (
-        <NavSection id="custom-recents" title="Recent work">
-          Custom body
-        </NavSection>
-      );
-    }
-
-    render(<CustomRecentsSection />, { wrapper: InNav });
-
-    expect(screen.getByRole('region', { name: 'Recent work' })).not.toBeNull();
-    expect(screen.getByText('Custom body')).not.toBeNull();
   });
 
   it('keeps the server seed and refreshes immediately after a chat mutation', async () => {

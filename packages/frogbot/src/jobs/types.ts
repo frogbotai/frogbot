@@ -14,7 +14,7 @@ import type {
 import type { CollectionAccess } from '../collections/config/types.js';
 import type { FrogBotTypes } from '../types/generated.js';
 import type { PayloadCollectionConfig } from '../types/payload.js';
-import type { FrogBotRequest } from '../types/request.js';
+import type { FrogBotArgs, FrogBotCallback, FrogBotRequest } from '../types/request.js';
 import type {
   Foreach,
   Parallel,
@@ -27,10 +27,6 @@ import type {
 export type JobsCollectionConfig = Omit<PayloadCollectionConfig, 'access'> & {
   access?: CollectionAccess;
 };
-
-type SwapRequest<A> = A extends unknown ? Omit<A, 'req'> & { req: FrogBotRequest } : never;
-
-type RequestSwapped<F> = F extends (args: infer A) => infer R ? (args: SwapRequest<A>) => R : F;
 
 type PayloadJobsAccess = NonNullable<PayloadJobsConfig['access']>;
 
@@ -48,7 +44,7 @@ type PayloadAfterSchedule = NonNullable<PayloadScheduleHooks['afterSchedule']>;
 
 /** Decides whether a schedule queues a job. `defaultBeforeSchedule` is Payload's rule, which takes the same args. */
 export type BeforeScheduleHook = (
-  args: Omit<SwapRequest<Parameters<PayloadBeforeSchedule>[0]>, 'defaultBeforeSchedule'> & {
+  args: Omit<FrogBotArgs<Parameters<PayloadBeforeSchedule>[0]>, 'defaultBeforeSchedule'> & {
     defaultBeforeSchedule: BeforeScheduleHook;
   },
 ) => ReturnType<PayloadBeforeSchedule>;
@@ -74,7 +70,7 @@ export type JobSchedule = Omit<PayloadSchedule, 'hooks'> & {
 export type JobRetries =
   | number
   | (Omit<PayloadRetryConfig, 'shouldRestore'> & {
-      shouldRestore?: RequestSwapped<NonNullable<PayloadRetryConfig['shouldRestore']>>;
+      shouldRestore?: FrogBotCallback<NonNullable<PayloadRetryConfig['shouldRestore']>>;
     });
 
 export type JobsConfig = Omit<
@@ -82,8 +78,8 @@ export type JobsConfig = Omit<
   'access' | 'jobsCollectionOverrides' | 'processingOrder' | 'tasks' | 'workflows'
 > & {
   /** Who may cancel, queue and run jobs. Each function gets `FrogBotRequest`. */
-  access?: { [K in keyof PayloadJobsAccess]?: RequestSwapped<PayloadJobsAccess[K]> };
-  processingOrder?: RequestSwapped<PayloadProcessingOrder>;
+  access?: { [K in keyof PayloadJobsAccess]?: FrogBotCallback<PayloadJobsAccess[K]> };
+  processingOrder?: FrogBotCallback<PayloadProcessingOrder>;
   jobsCollectionOverrides?: (args: {
     defaultJobsCollection: JobsCollectionConfig;
   }) => JobsCollectionConfig;
@@ -109,11 +105,7 @@ export type TaskConfig<
   schedule?: JobSchedule[];
 };
 
-type WithFrogBotRequest<A> = A extends { inlineTask: unknown; req: PayloadRequest }
-  ? Omit<A, 'inlineTask' | 'req'> & { inlineTask: RunInlineTaskFunction; req: FrogBotRequest }
-  : A extends { req: PayloadRequest }
-    ? Omit<A, 'req'> & { req: FrogBotRequest }
-    : A;
+type HandlerArgs<A> = Omit<FrogBotArgs<A>, 'inlineTask'> & { inlineTask: RunInlineTaskFunction };
 
 type PayloadTaskHandler<
   T extends keyof PayloadTypedJobs['tasks'] | { input: object; output: object },
@@ -121,13 +113,9 @@ type PayloadTaskHandler<
 
 export type TaskHandler<
   T extends keyof PayloadTypedJobs['tasks'] | { input: object; output: object } = TaskSlug,
-> = (
-  args: WithFrogBotRequest<Parameters<PayloadTaskHandler<T>>[0]>,
-) => ReturnType<PayloadTaskHandler<T>>;
+> = (args: HandlerArgs<Parameters<PayloadTaskHandler<T>>[0]>) => ReturnType<PayloadTaskHandler<T>>;
 
-export type TaskCallback = (
-  args: WithFrogBotRequest<Parameters<NonNullable<PayloadTaskConfig['onSuccess']>>[0]>,
-) => ReturnType<NonNullable<PayloadTaskConfig['onSuccess']>>;
+export type TaskCallback = FrogBotCallback<NonNullable<PayloadTaskConfig['onSuccess']>>;
 
 export type UntypedJobs = {
   tasks: Record<string, { input?: JsonObject; output?: JsonObject }>;
@@ -145,7 +133,7 @@ type WorkflowInput<T extends JobWorkflowSlug | object> = T extends JobWorkflowSl
   : T;
 
 export type WorkflowHandler<T extends JobWorkflowSlug | object = object> = (
-  args: WithFrogBotRequest<Parameters<PayloadWorkflowHandler<WorkflowInput<T>>>[0]> & {
+  args: HandlerArgs<Parameters<PayloadWorkflowHandler<WorkflowInput<T>>>[0]> & {
     waitFor: WaitFor;
     foreach: Foreach;
     parallel: Parallel;

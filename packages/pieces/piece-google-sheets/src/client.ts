@@ -1,12 +1,13 @@
+import { drive, type drive_v3 } from '@googleapis/drive';
+import { auth as google, sheets, type sheets_v4 } from '@googleapis/sheets';
 import type { PieceRunArgs } from 'frogbot/pieces';
-import { type drive_v3, google, type sheets_v4 } from 'googleapis';
 import type { z } from 'zod';
 
 import { googleSheetsAuth } from './config.js';
 import type { sheetInput } from './schemas.js';
 
 export type GoogleSheetsClient = {
-  auth: InstanceType<typeof google.auth.OAuth2>;
+  auth: InstanceType<typeof google.OAuth2>;
   sheets: sheets_v4.Sheets;
   drive: drive_v3.Drive;
 };
@@ -15,13 +16,13 @@ export type SheetsArgs<T> = PieceRunArgs<T, object, GoogleSheetsClient>;
 
 export function createGoogleSheetsClient({ auth }: { auth: unknown }): GoogleSheetsClient {
   const credential = googleSheetsAuth.parse(auth);
-  const oauth = new google.auth.OAuth2();
+  const oauth = new google.OAuth2();
   oauth.setCredentials({ access_token: credential.accessToken });
 
   return {
     auth: oauth,
-    sheets: google.sheets({ version: 'v4', auth: oauth, universeDomain: 'googleapis.com' }),
-    drive: google.drive({ version: 'v3', auth: oauth, universeDomain: 'googleapis.com' }),
+    sheets: sheets({ version: 'v4', auth: oauth, universeDomain: 'googleapis.com' }),
+    drive: drive({ version: 'v3', auth: oauth, universeDomain: 'googleapis.com' }),
   };
 }
 

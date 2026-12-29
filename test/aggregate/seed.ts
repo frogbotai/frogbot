@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 
 import type { Account, Deal, User } from './frogbot-types.js';
 import { accountsSlug, dealsSlug, usersSlug } from './shared.js';
@@ -10,7 +10,7 @@ export type AggregateSeed = {
 };
 
 /** Four published deals, one draft and one trashed deal, across three users and two accounts. */
-export async function seedDeals(frogbot: FrogBotInstance, run: number): Promise<AggregateSeed> {
+export async function seedDeals(frogbot: FrogBot, run: number): Promise<AggregateSeed> {
   const user = (name: string, team: 'red' | 'blue', role: 'admin' | 'member' | 'guest') =>
     frogbot.create({
       collection: usersSlug,

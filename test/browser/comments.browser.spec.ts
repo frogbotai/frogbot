@@ -1,23 +1,19 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { caretToEnd } from './__helpers/caret';
+import { createRecord, removeRecords } from './__helpers/records';
 import { user } from './__helpers/signIn';
 import { prepareView } from './__helpers/viewShots';
 import { timezoneId } from './fixtures/crm/shared';
 
 test.use({ timezoneId });
 
+test.afterEach(({ page }) => removeRecords(page));
+
 type Deal = { id: number; name: string };
 
-async function createDeal(page: Page, name: string) {
-  const response = await page.request.post('/api/deals', {
-    data: { name: `Comments spec ${name}` },
-  });
-
-  expect(response.ok()).toBe(true);
-
-  return ((await response.json()) as { doc: Deal }).doc;
-}
+const createDeal = (page: Page, name: string) =>
+  createRecord<Deal>(page, 'deals', { name: `Comments spec ${name}` });
 
 const name = 'Browser Tester';
 const comments = (page: Page) => page.locator('.fb-comments');

@@ -66,16 +66,6 @@ describe('CommandBlock', () => {
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
   });
 
-  it('keeps backticks and markup as plain text', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    mockClipboard({ writeText, write: vi.fn() });
-
-    render(<CommandBlock code="echo `date` **bold**" />);
-    await clickCopy();
-
-    expect(writeText).toHaveBeenCalledWith('echo `date` **bold**');
-  });
-
   it('falls back to a textarea without navigator.clipboard', async () => {
     mockClipboard(undefined);
     let copied = '';

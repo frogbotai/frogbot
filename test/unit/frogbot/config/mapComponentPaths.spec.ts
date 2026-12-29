@@ -1,7 +1,10 @@
 import type { Block, Config, Field } from 'payload';
 import { describe, expect, it, vi } from 'vitest';
 
-import { mapComponentPaths } from '../../../../packages/frogbot/src/config/rewriteComponentPaths.js';
+import {
+  mapComponentPaths,
+  renamePluginComponents,
+} from '../../../../packages/frogbot/src/config/rewriteComponentPaths.js';
 
 const db: Config['db'] = {
   defaultIDType: 'number',
@@ -105,6 +108,32 @@ describe('mapComponentPaths', () => {
     expect(rootBlock.admin?.components).toEqual({ Block: 'mapped/client#Cta' });
     expect(config.collections?.[0]?.admin?.components?.beforeList).toEqual([
       'mapped/client#BeforeList',
+    ]);
+  });
+});
+
+describe('renamePluginComponents', () => {
+  it("points the named plugin's components at the FrogBot package and leaves the others", () => {
+    const config = makeConfig({
+      admin: {
+        components: {
+          beforeLogin: [
+            '@payloadcms/plugin-seo/client#MetaTitleComponent',
+            '@payloadcms/plugin-stripe/client#LinkToDoc',
+            '@payloadcms/ui#Button',
+            './Local#Local',
+          ],
+        },
+      },
+    });
+
+    renamePluginComponents(config, 'plugin-seo');
+
+    expect(config.admin?.components?.beforeLogin).toEqual([
+      '@frogbotai/plugin-seo/client#MetaTitleComponent',
+      '@payloadcms/plugin-stripe/client#LinkToDoc',
+      '@payloadcms/ui#Button',
+      './Local#Local',
     ]);
   });
 });

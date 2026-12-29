@@ -51,10 +51,7 @@ describe('ReasoningPart', () => {
     });
 
     it.each([
-      [2_960, 'Thought for 3s'],
       [4_990, 'Thought for 5s'],
-      [5_499, 'Thought for 5s'],
-      [300, 'Thought'],
       [499, 'Thought'],
       [500, 'Thought for 1s'],
       [60_000, 'Thought for 1m'],

@@ -1,4 +1,4 @@
-import { resolveModelAlias } from '@frogbotai/gateway';
+import { type Gateway, resolveModelAlias } from '@frogbotai/gateway';
 import {
   isGatewayError,
   type StatusError,
@@ -6,12 +6,14 @@ import {
   toOpenAIErrorResponse,
   toStatusErrorResponse,
 } from '@frogbotai/gateway/errors';
+import { executeAuthStrategies } from 'payload';
 
 import { canUseAIModel, enforceAIAccess } from '../ai/access.js';
 import { methodForModel } from '../ai/catalog.js';
 import { routerAliases } from '../ai/resolve.js';
 import type { AIMethod } from '../ai/types.js';
 import type { FrogBot } from '../frogbot.js';
+import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { matchLivePath, openLiveTranscription, sendLiveAudio } from './live-transcription.js';
 
@@ -34,19 +36,23 @@ function decodedPath(pathname: string): string | undefined {
   }
 }
 
-function methodForPath(pathname: string): AIMethod | undefined {
-  if (
-    /\/(?:chat\/completions|messages(?:\/count_tokens)?|responses|images\/generations|audio\/speech|videos\/generations)$/.test(
-      pathname,
-    )
-  ) {
-    return 'generateText';
-  }
+const ROUTE_METHODS: Record<keyof Gateway['routes'], AIMethod | undefined> = {
+  '/chat/completions': 'generateText',
+  '/messages': 'generateText',
+  '/messages/count_tokens': 'generateText',
+  '/responses': 'generateText',
+  '/images/generations': 'generateImage',
+  '/audio/speech': 'generateSpeech',
+  '/videos/generations': 'generateVideo',
+  '/embeddings': 'embed',
+  '/audio/transcriptions': 'transcribe',
+  '/rerank': 'rerank',
+  '/evaluate': 'evaluate',
+  '/models': undefined,
+};
 
-  if (/\/embeddings$/.test(pathname)) return 'embed';
-  if (/\/audio\/transcriptions$/.test(pathname)) return 'transcribe';
-  if (/\/rerank$/.test(pathname)) return 'rerank';
-  if (/\/evaluate$/.test(pathname)) return 'evaluate';
+function methodForPath(pathname: string): AIMethod | undefined {
+  return Object.entries(ROUTE_METHODS).find(([route]) => pathname.endsWith(route))?.[1];
 }
 
 type ErrorFormat = 'openai' | 'anthropic';
@@ -158,8 +164,16 @@ export async function handleGatewayRequest({
   }
 
   const req = await frogbot.createRequest({ headers: request.headers });
-  const auth = await frogbot.auth({ headers: request.headers, req });
-  req.user = auth.user;
+  const payloadReq = toPayloadRequest(req);
+  const { responseHeaders, user } = await executeAuthStrategies({
+    canSetHeaders: false,
+    headers: request.headers,
+    payload: payloadReq.payload,
+    req: payloadReq,
+  });
+
+  payloadReq.responseHeaders = responseHeaders;
+  payloadReq.user = user;
   if (!req.user) return errorResponse(format, { status: 401, message: 'Unauthorized' });
 
   const live = request.method === 'POST' ? matchLivePath(pathname) : undefined;

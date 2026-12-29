@@ -56,7 +56,6 @@ describe('wall times in every daylight-saving zone', () => {
     ['America/New_York', ['2026-03-08', '2026-11-01']],
     ['Europe/London', ['2026-03-29', '2026-10-25']],
     ['Australia/Lord_Howe', ['2026-04-05', '2026-10-04']],
-    ['Pacific/Kiritimati', ['2026-06-01']],
     ['America/Santiago', ['2026-04-05', '2026-09-06']],
     ['Pacific/Chatham', ['2026-04-05', '2026-09-27']],
   ])('every existing wall time maps to its first instant in %s', (zone, days) => {

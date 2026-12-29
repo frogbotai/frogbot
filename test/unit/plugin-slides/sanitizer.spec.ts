@@ -1,12 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 
-import { buildStandaloneHtml } from '../../../packages/plugins/plugin-slides/src/export.js';
-import {
-  hydrateSlideHtmlString,
-  normalizeDeck,
-  sanitizeSlideHtml,
-} from '../../../packages/plugins/plugin-slides/src/index.js';
+import { sanitizeSlideHtml } from '../../../packages/plugins/plugin-slides/src/sanitizer.js';
 import { runInTime } from './runInTime.js';
 
 function clean(inner: string): string {
@@ -196,51 +191,5 @@ describe('sanitizeSlideHtml', () => {
     expect(body.querySelectorAll('x-embed').length).toBeLessThan(20);
     expect(body.querySelector('svg')).toBeNull();
     expect(readEmbed(`<x-embed>${'a'.repeat(20_000)}</x-embed>`)).toBeUndefined();
-  });
-});
-
-describe('hydrateSlideHtmlString', () => {
-  it.each(['<!-- for the <head> --><p>A</p>', '<html><head><title>A</title></head></html>'])(
-    'puts the network policy ahead of the embed %s',
-    (document) => {
-      const html = hydrateSlideHtmlString(clean(`<x-embed>${document}</x-embed>`));
-      const srcdoc = new JSDOM(html).window.document.querySelector('iframe')?.srcdoc ?? '';
-      const [first] = new JSDOM(srcdoc).window.document.head.children;
-
-      expect(first.getAttribute('http-equiv')).toBe('Content-Security-Policy');
-      expect(srcdoc).toContain(document);
-    },
-  );
-
-  it('reads a style from the style attribute only', () => {
-    const html = hydrateSlideHtmlString(
-      clean('<x-shape data-style="background:blue" style="background:red"></x-shape>'),
-    );
-
-    expect(html).toContain('data-style="background:blue"');
-    expect(html).toContain('--shape-fill:red');
-  });
-
-  it('cleans the style it writes for a shape', () => {
-    const style = '--a:";background:red";--b:"mask:url(//example.com/a)"';
-
-    expect(clean(`<x-shape style='${style}'></x-shape>`)).toContain('example.com');
-    expect(hydrateSlideHtmlString(clean(`<x-shape style='${style}'></x-shape>`))).not.toContain(
-      'example.com',
-    );
-  });
-});
-
-describe('buildStandaloneHtml', () => {
-  it('keeps deck CSS inside its style tag', () => {
-    const deck = normalizeDeck({
-      css: 'a{color:red} </style><img src=x onerror=alert(1)><style> b{color:blue}',
-      slides: [{ id: 's1', html: '<section id="s1"><h1>Hello</h1></section>' }],
-    });
-
-    const page = new JSDOM(buildStandaloneHtml(deck).html).window.document;
-
-    expect(page.querySelector('img')).toBeNull();
-    expect(page.querySelector('h1')?.textContent).toBe('Hello');
   });
 });

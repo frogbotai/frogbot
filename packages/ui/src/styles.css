@@ -73,7 +73,7 @@
 @import "./chat/panel/chat-panel.css";
 @import "./chat/panel/viewers/office.css";
 @import "./chat/attachments.css";
-@import "./chat/channel-conversation-notice.css";
+@import "./chat/composer-notice.css";
 @import "./chat/chat-dock.css";
 @import "./chat/chat-history.css";
 @import "./chat/chat-row-actions.css";

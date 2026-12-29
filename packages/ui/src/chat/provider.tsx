@@ -53,12 +53,6 @@ export type ChatProviderProps = {
   recordPanel?: ComponentType<ChatRecordPanelProps>;
   /** The record a link in an answer points at, if any; with `recordPanel`, a click opens it in the side panel. */
   recordFromHref?: (href: string) => SourceRecord | undefined;
-  /**
-   * Whether a record can show in a live preview. With it and `recordPanel`, a record the agent
-   * saves opens beside the answer in the preview while the reply streams, once per reply and only
-   * when the side panel is closed. The admin chat checks the collection's Live Preview.
-   */
-  recordPreview?: (record: SourceRecord) => boolean;
   /** The link for a record a tool cited, such as its admin edit page; without it, sources are plain text. */
   sourceHref?: (source: SourceRecord) => string | undefined;
   toolRenderers?: readonly ToolRenderer[];
@@ -78,8 +72,8 @@ const ChatContext = createContext<ChatProviderValue | undefined>(undefined);
 
 /**
  * Gives the chat its adapter, manifest and renderers. A provider inside another inherits the
- * side panel's props it doesn't set (`fileViewers`, `recordPanel`, `recordFromHref`,
- * `recordPreview`, `sourceHref`, `faviconUrl` and `artifactKinds`), and with the same adapter it shares the outer chat's
+ * side panel's props it doesn't set (`fileViewers`, `recordPanel`, `recordFromHref`, `sourceHref`,
+ * `faviconUrl` and `artifactKinds`), and with the same adapter it shares the outer chat's
  * artifacts, so a custom admin `Chat` that wraps its own provider to add mention sources keeps the
  * admin's record panel, record links, file viewers and artifact kinds.
  */
@@ -97,7 +91,6 @@ export function ChatProvider({
   mentionSources: ownMentionSources,
   recordFromHref,
   recordPanel,
-  recordPreview,
   sourceHref,
   toolRenderers = [],
 }: ChatProviderProps) {
@@ -188,7 +181,6 @@ export function ChatProvider({
         fileViewers: fileViewers ?? parent?.fileViewers,
         recordFromHref: recordFromHref ?? parent?.recordFromHref,
         recordPanel: recordPanel ?? parent?.recordPanel,
-        recordPreview: recordPreview ?? parent?.recordPreview,
         sourceHref: sourceHref ?? parent?.sourceHref,
       }}
     >

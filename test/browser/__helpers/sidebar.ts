@@ -36,18 +36,6 @@ export const iconStroke = (icon: Locator) =>
     };
   });
 
-/** The stroke a sidebar icon draws at its 20px `--sidebar-icon-size`: 10% of the drawn box. */
-export const sidebarIconStroke = 2;
-
-export async function expectStroke(icon: Locator, expected = 2) {
-  const { px, root, widths, effects } = await iconStroke(icon);
-  const label = String(icon);
-
-  expect(px, label).toBeCloseTo(expected, 2);
-  expect(widths, label).toEqual(widths.map(() => root));
-  expect(effects, label).toEqual(effects.map(() => 'none'));
-}
-
 export async function setNavPreference(page: Page, open: boolean) {
   const response = await page.request.post('/api/payload-preferences/nav', {
     data: { value: { open } },

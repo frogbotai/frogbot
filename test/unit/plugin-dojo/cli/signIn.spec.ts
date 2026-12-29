@@ -220,7 +220,7 @@ describe('Dojo device sign-in without a terminal', () => {
 
     await vi.waitFor(
       () => {
-        if (Date.now() - started < 2500) throw new Error('The lock is still young.');
+        if (Date.now() - started < 500) throw new Error('The lock is still young.');
       },
       { timeout: 5000, interval: 50 },
     );
@@ -231,7 +231,7 @@ describe('Dojo device sign-in without a terminal', () => {
     await rm(lock);
 
     expect(step((await signingIn).token)?.needs).toBe('sign-in');
-  }, 10_000);
+  });
 
   it('breaks a lock older than 10 s', async () => {
     const { env, login } = await setup();

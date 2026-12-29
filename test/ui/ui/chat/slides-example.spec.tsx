@@ -16,7 +16,7 @@ import {
 
 const artifact = {
   id: '3',
-  kind: 'slides',
+  kind: 'deck',
   title: 'Launch',
   revision: 1,
   updatedBy: 'agent' as const,
@@ -107,6 +107,18 @@ describe('the slides example kind', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add slide' }).disabled).toBe(
       true,
     );
+  });
+
+  it('shows text and no edits to a person who may only view the deck', () => {
+    const content = { slides: [{ title: 'Why now', body: '- Costs', notes: 'Pause here' }] };
+
+    render(<SlidesPanel {...props({ content })} readOnly />);
+
+    expect(screen.getByRole('heading', { name: 'Why now' })).toBeTruthy();
+    expect(screen.getByRole('definition').textContent).toBe('Pause here');
+    expect(screen.getByRole('term').textContent).toBe('Notes');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add slide' })).toBeNull();
   });
 
   it('says it is writing before the first slide arrives', () => {

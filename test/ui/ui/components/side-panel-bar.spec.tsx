@@ -155,9 +155,9 @@ describe('SidePanelBar', () => {
 
     const start = container.querySelector('.fb-side-panel-bar__start')!;
 
-    expect([...start.children].map((node) => node.className)).toEqual([
+    expect([...start.children].map((node) => node.classList[0])).toEqual([
       'fb-side-panel-bar__lead',
-      'fb-side-panel-bar__back fb-slide-left-1 fb-side-panel-bar__back--capped',
+      'fb-side-panel-bar__back',
       'fb-side-panel-bar__separator',
       'fb-side-panel-bar__title',
     ]);

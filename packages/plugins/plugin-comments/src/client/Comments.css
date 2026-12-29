@@ -67,23 +67,18 @@
   }
 
   .fb-comments__meta {
-    align-items: baseline;
+    align-items: center;
     color: var(--color-text-tertiary);
     display: flex;
     flex-wrap: wrap;
     font-size: var(--text-body-small-font-size);
-    gap: var(--spacer-2);
+    gap: var(--spacer-1);
   }
 
   .fb-comments__meta strong {
     color: var(--color-text);
     font-size: var(--text-body-font-size);
     font-weight: 600;
-  }
-
-  .fb-comments__meta {
-    align-items: center;
-    gap: var(--spacer-1);
   }
 
   .fb-comments__status {

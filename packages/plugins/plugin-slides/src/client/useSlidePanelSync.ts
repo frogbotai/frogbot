@@ -30,52 +30,25 @@ export type UseSlidePanelSyncOptions = {
 };
 
 /** Keeps FrogBot's side-panel action bar, ••• menu, and what the panel sends with the next message synced with the active slide. */
-export function useSlidePanelSync({
-  slideCount,
-  hasVisibleSlides,
-  activeIndex,
-  currentSlide,
-  selectedInfo,
-  viewMode,
-  showNotes,
-  showRail,
-  showInspector,
-  setActions,
-  setPanelContext,
-  onStartPresenting,
-  onOpenExport,
-  onToggleGrid,
-  onOpenTheme,
-  onOpenFind,
-  onToggleNotes,
-  onToggleRail,
-  onToggleInspector,
-  onToggleSource,
-}: UseSlidePanelSyncOptions): void {
-  const handlersRef = useRef({
-    onStartPresenting,
-    onOpenExport,
-    onToggleGrid,
-    onOpenTheme,
-    onOpenFind,
-    onToggleNotes,
-    onToggleRail,
-    onToggleInspector,
-    onToggleSource,
-  });
+export function useSlidePanelSync(options: UseSlidePanelSyncOptions): void {
+  const {
+    slideCount,
+    hasVisibleSlides,
+    activeIndex,
+    currentSlide,
+    selectedInfo,
+    viewMode,
+    showNotes,
+    showRail,
+    showInspector,
+    setActions,
+    setPanelContext,
+  } = options;
+
+  const handlers = useRef(options);
 
   useEffect(() => {
-    handlersRef.current = {
-      onStartPresenting,
-      onOpenExport,
-      onToggleGrid,
-      onOpenTheme,
-      onOpenFind,
-      onToggleNotes,
-      onToggleRail,
-      onToggleInspector,
-      onToggleSource,
-    };
+    handlers.current = options;
   });
 
   useEffect(() => {
@@ -84,48 +57,48 @@ export function useSlidePanelSync({
         label: 'Present',
         primary: true,
         disabled: !hasVisibleSlides,
-        onSelect: () => handlersRef.current.onStartPresenting(false),
+        onSelect: () => handlers.current.onStartPresenting(false),
       },
       {
         label: 'Present from beginning',
         disabled: !hasVisibleSlides,
-        onSelect: () => handlersRef.current.onStartPresenting(true),
+        onSelect: () => handlers.current.onStartPresenting(true),
       },
       {
         label: 'Export…',
         disabled: !hasVisibleSlides,
-        onSelect: () => handlersRef.current.onOpenExport(),
+        onSelect: () => handlers.current.onOpenExport(),
       },
       {
         label: viewMode === 'grid' ? 'One slide view' : 'Grid / Canvas view',
         disabled: slideCount === 0,
-        onSelect: () => handlersRef.current.onToggleGrid(),
+        onSelect: () => handlers.current.onToggleGrid(),
       },
       {
         label: 'Theme & colors',
         disabled: slideCount === 0,
-        onSelect: () => handlersRef.current.onOpenTheme(),
+        onSelect: () => handlers.current.onOpenTheme(),
       },
       {
         label: 'Find & replace',
         disabled: slideCount === 0,
-        onSelect: () => handlersRef.current.onOpenFind(),
+        onSelect: () => handlers.current.onOpenFind(),
       },
       {
         label: showNotes ? 'Hide speaker notes' : 'Show speaker notes',
-        onSelect: () => handlersRef.current.onToggleNotes(),
+        onSelect: () => handlers.current.onToggleNotes(),
       },
       {
         label: showRail ? 'Hide slide thumbnails' : 'Show slide thumbnails',
-        onSelect: () => handlersRef.current.onToggleRail(),
+        onSelect: () => handlers.current.onToggleRail(),
       },
       {
         label: showInspector ? 'Hide properties panel' : 'Show properties panel',
-        onSelect: () => handlersRef.current.onToggleInspector(),
+        onSelect: () => handlers.current.onToggleInspector(),
       },
       {
         label: viewMode === 'source' ? 'Back to slides' : 'View JSON source',
-        onSelect: () => handlersRef.current.onToggleSource(),
+        onSelect: () => handlers.current.onToggleSource(),
       },
     ]);
   }, [hasVisibleSlides, setActions, showInspector, showNotes, showRail, slideCount, viewMode]);

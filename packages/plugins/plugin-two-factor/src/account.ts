@@ -2,9 +2,9 @@ import { type Endpoint, executeAccess, frogbotError, type FrogBotRequest } from 
 
 import {
   codeRefusal,
+  enableTwoFactor,
   readCode,
   refusalResponse,
-  verifyNewSecret,
   withStoredCode,
   WRONG,
 } from './codes.js';
@@ -135,24 +135,17 @@ export const createAccountEndpoints = (ctx: TwoFactorContext): Endpoint[] => {
               return 'expired' as const;
             }
 
-            const step = await verifyNewSecret({ req, secret, code });
-            if (step === null) return 'wrong' as const;
-
-            const { codes, hashes } = createRecoveryCodes();
-
-            await writeUser({
+            const codes = await enableTwoFactor({
               req,
               slug,
               id: user.id,
-              data: {
-                [FIELDS.enabled]: true,
-                [FIELDS.secret]: secret,
-                [FIELDS.recovery]: hashes,
-                [FIELDS.lastStep]: step,
-              },
+              secret,
+              code,
               sessions: 'others',
               keep: typeof req.user?._sid === 'string' ? req.user._sid : undefined,
             });
+
+            if (!codes) return 'wrong' as const;
 
             await req.frogbot.kv.delete(key);
 

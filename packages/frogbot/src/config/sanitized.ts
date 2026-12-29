@@ -44,7 +44,6 @@ export type FrogBotSanitizedConfig = {
   };
   collections: SanitizedCollectionMeta[];
   secret: string;
-  port?: number;
   onInit?: (frogbot: FrogBot) => Promise<void> | void;
   ai?: SanitizedAIConfig;
   agents?: SanitizedAgentConfig[];

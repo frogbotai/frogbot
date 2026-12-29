@@ -37,10 +37,6 @@ function renderCall(state: ToolPartValue['state'], extra?: object) {
 }
 
 describe('toolCard', () => {
-  it('registers under its kind', () => {
-    expect(search.kind).toBe('web_search');
-  });
-
   it('shows one glow spinner and no status icon while running', () => {
     const { container } = renderCall('input-available');
     const spinner = screen.getByRole('img', { name: 'Running' });

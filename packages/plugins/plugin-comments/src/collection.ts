@@ -5,20 +5,29 @@ import {
   type CollectionBeforeChangeHook,
   type CollectionBeforeValidateHook,
   type CollectionConfig,
+  type CollectionOverrides,
   type Field,
 } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
-import { authorAccess, createAccess, readAccess } from './access.js';
+import {
+  authorAccess,
+  createAccess,
+  endOperation,
+  endRead,
+  readAccess,
+  startRead,
+} from './access.js';
 import { mentionChanges, notifyMentions } from './mentions.js';
 import { hasContent } from './shared.js';
-import type { CommentsCollectionOverrides, CommentsEditor } from './types.js';
+import type { CommentsEditor } from './types.js';
 
 export const defaultCommentsSlug = 'comments';
 
 type CollectionOptions = {
   bodies: Record<string, string>;
   editors: Map<string, CommentsEditor>;
-  overrides: CommentsCollectionOverrides;
+  overrides: CollectionOverrides;
   userSlug: string;
 };
 
@@ -134,23 +143,22 @@ function hideBodies(names: string[]): CollectionAfterReadHook {
 }
 
 export function createCommentsCollection(options: CollectionOptions): CollectionConfig {
-  const { fields: overrideFields, ...overrides } = options.overrides;
-  const builtIns = defaultFields(options);
+  const { fields, ...overrides } = options.overrides;
   const targets = Object.keys(options.bodies);
   const slug = overrides.slug ?? defaultCommentsSlug;
 
   return {
     versions: false,
-    custom: { frogbot: { internal: true } },
     ...overrides,
     slug,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     admin: {
       icon: 'bubble-chat',
       views: [{ type: 'list', defaultFields: ['collection', 'documentId', 'author', 'createdAt'] }],
       ...overrides.admin,
     },
     access: {
-      read: readAccess(targets),
+      read: readAccess(targets, slug),
       create: createAccess(targets, options.userSlug),
       update: authorAccess(options.userSlug),
       delete: authorAccess(options.userSlug),
@@ -158,11 +166,18 @@ export function createCommentsCollection(options: CollectionOptions): Collection
     },
     hooks: {
       ...overrides.hooks,
+      beforeOperation: [...(overrides.hooks?.beforeOperation ?? []), startRead],
       beforeValidate: [placeBody(options.bodies), ...(overrides.hooks?.beforeValidate ?? [])],
       beforeChange: [fillMentions(options.userSlug), ...(overrides.hooks?.beforeChange ?? [])],
+      beforeRead: [endRead, ...(overrides.hooks?.beforeRead ?? [])],
+      afterOperation: [endOperation, ...(overrides.hooks?.afterOperation ?? [])],
       afterRead: [hideBodies([...options.editors.keys()]), ...(overrides.hooks?.afterRead ?? [])],
       afterChange: [notifyMentions(options.userSlug), ...(overrides.hooks?.afterChange ?? [])],
     },
-    fields: overrideFields ? overrideFields({ defaultFields: builtIns }) : builtIns,
+    fields: overrideFields({
+      option: '[plugin-comments] overrides',
+      defaultFields: defaultFields(options),
+      fields,
+    }),
   };
 }

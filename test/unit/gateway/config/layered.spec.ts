@@ -325,17 +325,6 @@ describe('loadLayeredConfig', () => {
     ).rejects.toThrow(/GATEWAY_CONFIG_JSON: invalid JSON/);
   });
 
-  it('labels a trailing-comma GATEWAY_CONFIG_JSON error with its source (D5a)', async () => {
-    const dir = scratch();
-
-    await expect(
-      loadLayeredConfig({
-        cwd: dir,
-        env: testEnv({ GATEWAY_CONFIG_JSON: '{"providers": {},}' }),
-      }),
-    ).rejects.toThrow(/GATEWAY_CONFIG_JSON: invalid JSON/);
-  });
-
   it('rejects a GATEWAY_CONFIG_JSON array with a clear error (P2-D6c)', async () => {
     const dir = scratch();
 

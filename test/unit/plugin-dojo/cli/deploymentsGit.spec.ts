@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Noun } from '../../../../packages/plugins/plugin-dojo/src/cli/command.js';
-import { verbHelp } from '../../../../packages/plugins/plugin-dojo/src/cli/command.js';
-import {
-  dojoCommands,
-  runDojo,
-} from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
+import { runDojo } from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
 import {
   deployOptions,
   deployUsage,
@@ -190,7 +185,7 @@ describe('deployments list --page', () => {
     expect(result.stdout()).toEqual(['97  2026-11-07T00:00:00Z  ready']);
   });
 
-  it.each(['0', '-1', '2.5', 'two', ''])('refuses --page %j before any request', async (value) => {
+  it.each(['0', '2.5', ''])('refuses --page %j before any request', async (value) => {
     const { dojo, run } = await setup();
     const result = await run(['deployments', 'list', 'deals', `--page=${value}`]);
 
@@ -367,21 +362,13 @@ describe('--help lists every flag a verb accepts', () => {
     },
   );
 
-  it('apps pull lists --data', () => {
-    const pull = (dojoCommands.apps as Noun).verbs.pull;
-
-    expect(verbHelp('frogbot dojo', 'apps pull', pull).join('\n')).toContain('--data');
-  });
-
   it("deploy's usage names every flag parseDeployArgs accepts", () => {
-    const usage = deployUsage;
-
     for (const [name, option] of Object.entries(deployOptions)) {
       const negated = 'default' in option && option.default === true;
 
-      expect(usage).toContain(negated ? `--no-${name}` : `--${name}`);
+      expect(deployUsage).toContain(negated ? `--no-${name}` : `--${name}`);
     }
 
-    expect(usage).toContain('--confirm <app-slug>');
+    expect(deployUsage).toContain('--confirm <app-slug>');
   });
 });

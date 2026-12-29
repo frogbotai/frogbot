@@ -1,6 +1,6 @@
+import { dateOnlyValue, shiftKey } from '../calendar/core/index.js';
 import {
   localNoon,
-  shiftKey,
   type TimelineDateOnly,
   type TimelineMode,
   type TimelineRange,
@@ -9,7 +9,7 @@ import {
 
 /**
  * How many days a click on an empty track creates, per mode: Asana's lengths at week, month and
- * quarter, and one readable day at day (310). Snap is whole days at every mode.
+ * quarter, and one readable day at day. Snap is whole days at every mode.
  */
 export const CREATE_DAYS: Record<TimelineMode, number> = { day: 1, month: 5, quarter: 15, week: 5 };
 
@@ -17,7 +17,7 @@ export const CREATE_DAYS: Record<TimelineMode, number> = { day: 1, month: 5, qua
 export type TimelineCreateRange = { end: string; start: string };
 
 function dayValue(key: string, dateOnly: boolean | undefined, timeZone: string): string {
-  return dateOnly ? `${key}T12:00:00.000Z` : localNoon(key, timeZone);
+  return dateOnly ? dateOnlyValue(key) : localNoon(key, timeZone);
 }
 
 /**
@@ -39,7 +39,7 @@ export function createSpan(
 
 /**
  * The day a record made with New starts and ends on, as an index into the range: today when it is
- * in view, else the middle day shown (DR-170).
+ * in view, else the middle day shown.
  */
 export function newRecordDay(range: TimelineRange, now = Date.now()): number {
   const today = range.days.indexOf(todayKey(range.timeZone, now));
@@ -65,18 +65,13 @@ export function createTimelineRange(
   };
 }
 
-const spanFormats = new Map<string, Intl.DateTimeFormat>();
-
 /** A day key as "Dec 9" in `locale`. */
 export function formatDayKey(key: string, locale = 'en-US'): string {
-  let format = spanFormats.get(locale);
-
-  if (!format) {
-    format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    spanFormats.set(locale, format);
-  }
-
-  return format.format(new Date(`${key}T12:00:00Z`));
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${key}T12:00:00Z`));
 }
 
 /** A span of the range's days as "Dec 9 – Dec 13", or "Dec 9" for one day. */

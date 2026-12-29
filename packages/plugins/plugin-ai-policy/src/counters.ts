@@ -3,10 +3,13 @@ import {
   type CollectionAfterChangeHook,
   type CollectionAfterDeleteHook,
   type CollectionConfig,
+  type CollectionOverrides,
   executeAccess,
+  type Field,
   type FrogBotRequest,
   type Where,
 } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
 export const SPEND_COUNTERS_SLUG = 'plugin-ai-policy-spend';
 
@@ -75,39 +78,45 @@ function readThroughSubject(subjects: Record<string, string>): Access {
 export function createSpendCounters({
   authCollection,
   keysCollection,
+  overrides: { fields, ...overrides },
 }: {
   authCollection: string;
   keysCollection?: string;
+  overrides: Omit<CollectionOverrides, 'slug'>;
 }): CollectionConfig {
   const subjects: Record<string, string> = {
     user: authCollection,
     ...(keysCollection && { apiKey: keysCollection }),
   };
 
+  const defaultFields: Field[] = [
+    { name: 'key', type: 'text', required: true, unique: true },
+    { name: 'period', type: 'text', required: true },
+    { name: 'amount', type: 'number', required: true, defaultValue: 0 },
+    ...Object.entries(subjects).map(([name, relationTo]): Field => ({
+      name,
+      type: 'relationship',
+      relationTo,
+      index: true,
+    })),
+  ];
+
   return {
-    slug: SPEND_COUNTERS_SLUG,
     versions: false,
     authorship: false,
-    custom: { frogbot: { internal: true } },
     typescript: { interface: 'PluginAiPolicySpend' },
-    admin: { hidden: true },
+    ...overrides,
+    slug: SPEND_COUNTERS_SLUG,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
+    admin: { hidden: true, ...overrides.admin },
     access: {
       create: () => false,
       read: readThroughSubject(subjects),
       update: () => false,
       delete: () => false,
+      ...overrides.access,
     },
-    fields: [
-      { name: 'key', type: 'text', required: true, unique: true },
-      { name: 'period', type: 'text', required: true },
-      { name: 'amount', type: 'number', required: true, defaultValue: 0 },
-      ...Object.entries(subjects).map(([name, relationTo]) => ({
-        name,
-        type: 'relationship' as const,
-        relationTo,
-        index: true,
-      })),
-    ],
+    fields: overrideFields({ option: '[plugin-ai-policy] spendOverrides', defaultFields, fields }),
   };
 }
 

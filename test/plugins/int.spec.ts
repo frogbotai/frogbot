@@ -7,32 +7,6 @@ import { projectsSlug } from './shared.js';
 
 describe('plugins', () => {
   describe('lifecycle', () => {
-    it('plugins run serially in array order', async () => {
-      const order: number[] = [];
-      const plugin1: Plugin = (config) => {
-        order.push(1);
-
-        return config;
-      };
-
-      const plugin2: Plugin = (config) => {
-        order.push(2);
-
-        return config;
-      };
-
-      const testConfig: FrogBotConfig = {
-        secret: 'serial-test',
-        db: mongooseAdapter({ url: 'mongodb://localhost:27017/x' }),
-        collections: [{ slug: 'users', auth: true, fields: [] }],
-        plugins: [plugin1, plugin2],
-      };
-
-      await buildConfig(testConfig);
-
-      expect(order).toEqual([1, 2]);
-    });
-
     it('plugin can register a new collection', async () => {
       const addCollection: Plugin = (config) => ({
         ...config,

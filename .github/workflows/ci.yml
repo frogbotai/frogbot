@@ -55,12 +55,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
-    name: unit (${{ matrix.shard }}/8)
+        shard: [1, 2, 3, 4]
+    name: unit (${{ matrix.shard }}/4)
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
-      - run: pnpm test:unit --shard=${{ matrix.shard }}/8
+      - run: pnpm test:unit --shard=${{ matrix.shard }}/4
 
   ui:
     needs: build

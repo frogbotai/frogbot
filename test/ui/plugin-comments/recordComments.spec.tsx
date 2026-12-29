@@ -48,7 +48,7 @@ const payload = {
 };
 
 describe('RecordComments', () => {
-  it("renders a custom admin.avatar component for each author and the viewer, without Payload's renderComponent", async () => {
+  it('renders a custom admin.avatar component for each author and the viewer', async () => {
     const node = await RecordComments({
       collection: 'deals',
       id: 3,
@@ -91,4 +91,20 @@ describe('RecordComments', () => {
       );
     },
   );
+
+  it('falls back to initials before the app has loaded its import map', async () => {
+    const node = await RecordComments({
+      collection: 'deals',
+      id: 3,
+      req: {
+        frogbot,
+        payload: { config: payload.config },
+        user: { id: 9, name: 'Ana Ruiz' },
+      },
+    });
+
+    const { avatars } = (node as ReactElement<{ avatars?: Record<string, unknown> }>).props;
+
+    expect(avatars?.['7'] ?? null).toBeNull();
+  });
 });

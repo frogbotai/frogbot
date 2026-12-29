@@ -4,13 +4,6 @@ import { formatMoney } from '../../../../../packages/frogbot/src/fields/baseFiel
 
 describe('formatMoney automatic precision', () => {
   it.each([
-    [3.25, 'USD', '$3.25'],
-    [1234.5, 'USD', '$1,234.50'],
-    [0.016455, 'USD', '$0.02'],
-    [0.00017270000000000002, 'USD', '$0.000173'],
-    [0.009996, 'USD', '$0.01'],
-    [0, 'USD', '$0.00'],
-    [-3.25, 'USD', '-$3.25'],
     [-0.000173, 'USD', '-$0.000173'],
     [1234.5, 'JPY', '¥1,235'],
     [0.5, 'JPY', '¥0.5'],

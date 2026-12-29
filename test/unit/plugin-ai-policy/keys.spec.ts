@@ -96,7 +96,7 @@ describe('aiPolicyPlugin key limits', () => {
     ['after', (keys: Plugin, policy: Plugin) => [keys, policy]],
   ])('adds limit fields to API keys when listed %s the API keys plugin', async (_name, list) => {
     const built = await buildConfig(
-      base(list(apiKeysPlugin({ collectionSlug: 'credentials' }), aiPolicyPlugin())),
+      base(list(apiKeysPlugin({ overrides: { slug: 'credentials' } }), aiPolicyPlugin())),
     );
 
     const { collections } = await built._internal.payloadConfig;
@@ -111,6 +111,26 @@ describe('aiPolicyPlugin key limits', () => {
     expect(names('users')).toEqual(
       expect.arrayContaining(['models', 'monthlyBudget', 'spendThisPeriodUSD']),
     );
+  });
+
+  it('limits only the keys that belong to its own auth collection', async () => {
+    const limited = async (authCollection?: string) => {
+      const keys = apiKeysPlugin({ authCollection });
+      const policy = aiPolicyPlugin({ authCollection: 'members' });
+      const config = base([keys, policy]);
+      const result = await policy(
+        await keys({
+          ...config,
+          admin: { user: 'members' },
+          collections: [...config.collections, { slug: 'members', auth: true, fields: [] }],
+        }),
+      );
+
+      return field(result, 'api-keys', 'monthlyBudget') !== undefined;
+    };
+
+    await expect(limited()).resolves.toBe(true);
+    await expect(limited('users')).resolves.toBe(false);
   });
 
   it('adds no key fields without the API keys plugin', async () => {
@@ -336,7 +356,7 @@ describe('aiPolicyPlugin key descriptions', () => {
   const props = (req: unknown): Parameters<typeof KeyModelsDescription>[0] => ({
     authCollection: 'users',
     data: { owner: 1 },
-    req: req as Parameters<typeof KeyModelsDescription>[0]['req'],
+    req: req as FrogBotRequest,
     titleField: 'name',
   });
 
@@ -353,7 +373,7 @@ describe('aiPolicyPlugin key descriptions', () => {
   });
 
   it('fall back to "the owner" when the request has no frogbot', async () => {
-    const models = await KeyModelsDescription({ ...props(request()), req: {} });
+    const models = await KeyModelsDescription(props({}));
 
     expect(models.props.text).toBe("Leave empty to use all of the owner's models.");
   });

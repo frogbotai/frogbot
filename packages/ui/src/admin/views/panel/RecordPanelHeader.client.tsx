@@ -1,17 +1,17 @@
 'use client';
 
+import './RecordPanelHeader.css';
+
 import {
   useAuth,
   useConfig,
   useDocumentInfo,
   useDocumentTitle,
   useField,
-  useForm,
   useFormModified,
   useModal,
   useTranslation,
 } from '@payloadcms/ui';
-import { formatAdminURL } from 'payload/shared';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { useChatPanelNav } from '../../../chat/panel/panel-nav.js';
@@ -22,29 +22,21 @@ import {
   SidePanelMenuNote,
   SidePanelMenuProbe,
 } from '../../../components/side-panel-bar.js';
+import { useIsMobile } from '../../../hooks/use-mobile.js';
 import CheckIcon from '../../../icons/icons/CheckIcon.js';
 import CheckmarkCircleIcon from '../../../icons/icons/CheckmarkCircleIcon.js';
 import EyeIcon from '../../../icons/icons/EyeIcon.js';
-import { copyText } from '../../../lib/copy-text.js';
 import { PanelIconButton } from '../../elements/PanelIconButton/index.client.js';
-import { setPath } from '../cells.js';
-import { deleteAccess } from '../deleteAccess.js';
-import { sentence, type Translate, useNotify } from '../notify.js';
-import { useRecordLabels } from '../records/recordLabels.js';
-import { type SavedDoc, useSaveRecord } from '../records/saveRecord.js';
-import { SaveRecordError } from '../records/saveRecordError.js';
 import { getUseAsDone } from '../records/state.js';
-import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { deleteModalSlug, DeleteRecord } from './DeleteRecord.client.js';
 import { usePanelLayout } from './PanelConfig.client.js';
 import { usePanelLivePreview } from './PanelLivePreview.client.js';
 import { PanelSaveStatus } from './PanelSaveStatus.client.js';
-import { useRecordPanel } from './RecordPanelProvider.client.js';
-import { useSaveDraft } from './saveDraft.js';
+import { useRecordPanel } from './recordPanelContext.client.js';
 import { panelSaveMode } from './status.js';
 import { useJoinParent } from './useJoinParent.js';
 import { useOnline } from './useOnline.js';
-import { usePhone } from './usePhone.js';
+import { useRecordActions } from './useRecordActions.js';
 
 const baseClass = 'fb-record-panel-header';
 
@@ -130,40 +122,28 @@ function MarkComplete({
  * other items opened in the chat. On the left, a back link when the record was opened from inside
  * the panel, sits under another through the collection's join to itself, or was drilled into in
  * the chat's panel, and the title once the body's title scrolls under the
- * bar. The view behind the panel already names the collection, so the bar never does. Where the
- * user may move the record to the trash, delete closes the panel at once and offers Undo, which
- * restores the record and reopens it; otherwise delete asks first and can't be undone. Duplicate
- * offers Undo too, which removes the copy the same way and returns to the original.
+ * bar. The view behind the panel already names the collection, so the bar never does. Delete moves
+ * the record to the trash where the user may; otherwise it asks first and can't be undone.
  */
 export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) {
   const ref = useRef<HTMLDivElement>(null);
   const preview = usePanelLivePreview();
   const titleScrolledOut = useTitleScrolledOut(ref) || preview.on;
   const { i18n, t } = useTranslation();
-  const { config, getEntityConfig } = useConfig();
+  const { getEntityConfig } = useConfig();
   const { permissions } = useAuth();
   const panel = useRecordPanel();
   const chatNav = useChatPanelNav();
   const { back: chatBack, opened } = panel.embedded ? chatNav : {};
   const { openModal } = useModal();
   const modified = useFormModified();
-  const { submit } = useForm();
-  const saveDraft = useSaveDraft();
-  const notify = useNotify();
-  const labels = useRecordLabels();
-  const saveRecord = useSaveRecord();
-  const undo = useUndoableChange();
-  const [completing, setCompleting] = useState<'idle' | 'pending' | 'saving'>('idle');
-  const completed = useRef(false);
   const [hasActions, setHasActions] = useState(false);
-  const narrow = usePhone();
+  const narrow = useIsMobile();
   const phone = narrow && !panel.embedded;
   const {
     collectionSlug = panel.collectionSlug,
     data,
-    hasDeletePermission,
     hasSavePermission,
-    hasTrashPermission,
     id,
     lastUpdateTime,
   } = useDocumentInfo();
@@ -174,189 +154,14 @@ export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) 
   const collectionConfig = getEntityConfig({ collectionSlug });
   const joinParent = useJoinParent(layout?.collectionConfig ?? collectionConfig);
   const useAsDone = getUseAsDone(collectionConfig);
-  const saveMode = panelSaveMode(collectionConfig);
+  const record = useRecordActions(useAsDone);
+  const { autosave } = panelSaveMode(collectionConfig);
   const online = useOnline();
-  const unsaved = modified && !saveMode.autosave && Boolean(hasSavePermission);
+  const unsaved = modified && !autosave && Boolean(hasSavePermission);
 
   const canCreate = Boolean(permissions?.collections?.[collectionSlug]?.create);
   const trash = Boolean(collectionConfig.trash);
-  const tr = i18n.t as Translate;
   const isEditing = id !== undefined && id !== null && id !== '';
-
-  useEffect(() => {
-    if (completing !== 'pending') return;
-    setCompleting('saving');
-
-    const saved = saveMode.drafts
-      ? saveDraft({ autosave: saveMode.autosave })
-      : Promise.resolve(submit({ disableSuccessStatus: true })).then((result) =>
-          Boolean(result?.res.ok),
-        );
-
-    void saved
-      .then((ok) => {
-        if (completed.current && ok) offerUndoComplete.current();
-      })
-      .finally(() => setCompleting('idle'));
-  }, [completing, saveDraft, saveMode.autosave, saveMode.drafts, submit]);
-
-  const undoLabel = (kind: 'completed' | 'deleted' | 'duplicated') => (count: number) => {
-    const { plural: objects, singular } = labels(collectionSlug);
-
-    if (count > 1) {
-      return tr(
-        kind === 'duplicated'
-          ? 'frogbot:toastAddedMany'
-          : `frogbot:toast${kind === 'completed' ? 'Completed' : 'Deleted'}Many`,
-        { count, objects },
-      );
-    }
-
-    const key = {
-      completed: 'toastCompleted',
-      deleted: 'toastDeleted',
-      duplicated: 'toastDuplicated',
-    }[kind];
-
-    return sentence(tr(`frogbot:${key}`, { object: singular }));
-  };
-
-  const restored = (doc: SavedDoc) => panel.notify({ doc, operation: 'update', type: 'saved' });
-
-  const offerUndoComplete = useRef(() => {});
-
-  offerUndoComplete.current = () => {
-    if (!useAsDone || !isEditing) return;
-
-    const recordId = id;
-
-    undo.offer({
-      changes: [
-        undo.record({
-          before: setPath(useAsDone, false),
-          collectionSlug,
-          id: recordId,
-          onReverted: (doc) => {
-            restored(doc);
-            panel.reload(recordId);
-          },
-          ...(saveMode.drafts
-            ? {
-                save: {
-                  extraQuery: { draft: true, ...(saveMode.autosave ? { autosave: true } : {}) },
-                },
-              }
-            : {}),
-        }),
-      ],
-      kind: 'completed',
-      label: undoLabel('completed'),
-      view: `done:${collectionSlug}`,
-    });
-  };
-
-  const trashRecord = async () => {
-    if (!isEditing) return;
-
-    const recordId = id;
-
-    try {
-      await saveRecord({
-        collectionSlug,
-        id: recordId,
-        patch: { deletedAt: new Date().toISOString() },
-        retry: () => void trashRecord(),
-      });
-    } catch {
-      return;
-    }
-
-    panel.notify({ id: recordId, type: 'deleted' });
-    panel.reset();
-
-    undo.offer({
-      changes: [
-        undo.record({
-          before: { deletedAt: null },
-          collectionSlug,
-          id: recordId,
-          onReverted: restored,
-          save: { extraQuery: { trash: true } },
-        }),
-      ],
-      kind: 'deleted',
-      label: undoLabel('deleted'),
-      onUndone: () => panel.open(recordId),
-      view: `panel:${collectionSlug}`,
-    });
-  };
-
-  const copyLink = async () => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('record', panel.recordParam(id ?? ''));
-
-    if (await copyText(url.toString())) notify.success('frogbot:toastLinkCopied');
-    else notify.error(tr('frogbot:toastCouldNotCopy'));
-  };
-
-  const duplicate = async () => {
-    if (!isEditing) return;
-
-    const original = id;
-    const object = labels(collectionSlug).singular;
-    let copy: { id: number | string } | undefined;
-
-    try {
-      const response = await fetch(
-        formatAdminURL({
-          apiRoute: config.routes.api,
-          path: `/${collectionSlug}/${encodeURIComponent(String(original))}/duplicate?depth=1`,
-        }),
-        { credentials: 'include', headers: { 'Content-Type': 'application/json' }, method: 'POST' },
-      );
-
-      const result = (await response.json().catch(() => ({}))) as {
-        doc?: { id: number | string };
-      };
-
-      if (!response.ok) throw new SaveRecordError(response.statusText, response.status, result);
-      if (!result.doc) throw new Error(tr('frogbot:toastCouldNotAdd', { object }));
-
-      copy = result.doc;
-    } catch (error) {
-      notify.error(error, {
-        fallback: tr('frogbot:toastCouldNotAdd', { object }),
-        object,
-        retry: () => void duplicate(),
-      });
-
-      return;
-    }
-
-    const copyId = copy.id;
-
-    panel.notify({ doc: copy, operation: 'create', type: 'saved' });
-    panel.switchTo(copyId);
-
-    if (!deleteMode) return;
-
-    undo.offer({
-      changes: [
-        undo.remove({
-          collectionSlug,
-          id: copyId,
-          onReverted: () => {
-            panel.notify({ id: copyId, type: 'deleted' });
-            panel.guard(() => panel.switchTo(original, { from: copyId }), { record: copyId });
-          },
-          trash: deleteMode === 'trash',
-        }),
-      ],
-      kind: 'duplicated',
-      label: undoLabel('duplicated'),
-      view: `panel:${collectionSlug}`,
-    });
-  };
 
   const savedTime =
     lastUpdateTime || (typeof data?.updatedAt === 'string' ? Date.parse(data.updatedAt) : NaN);
@@ -370,14 +175,13 @@ export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) 
       : undefined;
 
   const canDuplicate = isEditing && canCreate && !collectionConfig.disableDuplicate;
-  const { mode: deleteMode } = deleteAccess({ hasDeletePermission, hasTrashPermission, trash });
-  const canDelete = isEditing && deleteMode !== undefined;
+  const canDelete = isEditing && record.deleteMode !== undefined;
   const hasMenu = phone || isEditing || canCreate || hasActions || Boolean(opened);
 
   const menu = hasMenu ? (
     <>
       {isEditing ? (
-        <SidePanelMenuItem id="action-panel-copy-link" onSelect={() => void copyLink()}>
+        <SidePanelMenuItem id="action-panel-copy-link" onSelect={() => void record.copyLink()}>
           Copy link
         </SidePanelMenuItem>
       ) : null}
@@ -385,7 +189,7 @@ export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) 
         <SidePanelMenuItem
           disabled={!online}
           id="action-panel-duplicate"
-          onSelect={() => panel.guard(() => void duplicate())}
+          onSelect={() => panel.guard(() => void record.duplicate())}
         >
           {t('general:duplicate')}
         </SidePanelMenuItem>
@@ -420,13 +224,15 @@ export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) 
             disabled={!online}
             id="action-panel-delete"
             onSelect={() =>
-              deleteMode === 'trash'
-                ? void trashRecord()
+              record.deleteMode === 'trash'
+                ? void record.trash()
                 : openModal(deleteModalSlug(collectionSlug))
             }
           >
             {t(
-              trash && deleteMode === 'permanent' ? 'general:permanentlyDelete' : 'general:delete',
+              trash && record.deleteMode === 'permanent'
+                ? 'general:permanentlyDelete'
+                : 'general:delete',
             )}
           </SidePanelMenuItem>
         </>
@@ -452,14 +258,11 @@ export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) 
         }
         closeFirst={phone}
         lead={
-          useAsDone && isEditing && (completing !== 'idle' || !unsaved) ? (
+          useAsDone && isEditing && (record.completing || !unsaved) ? (
             <MarkComplete
-              busy={completing !== 'idle'}
+              busy={record.completing}
               compact={titleScrolledOut}
-              onToggle={(done) => {
-                completed.current = done;
-                setCompleting('pending');
-              }}
+              onToggle={record.markDone}
               path={useAsDone}
             />
           ) : undefined
@@ -474,14 +277,14 @@ export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) 
         onExpand={phone ? undefined : panel.expand}
         status={
           <>
-            {completing === 'idle' ? (
+            {record.completing ? null : (
               <PanelSaveStatus
                 canSave={Boolean(hasSavePermission)}
                 collectionConfig={collectionConfig}
                 publish={publish}
                 rootRef={ref}
               />
-            ) : null}
+            )}
             {preview.available && !narrow ? (
               <PanelIconButton
                 icon={<EyeIcon aria-hidden size={16} />}
@@ -498,7 +301,7 @@ export function RecordPanelHeader({ actions, publish }: RecordPanelHeaderProps) 
         titleScrolledOut={titleScrolledOut}
       />
       {actions ? <SidePanelMenuProbe onRender={setHasActions}>{actions}</SidePanelMenuProbe> : null}
-      {canDelete && deleteMode === 'permanent' ? (
+      {canDelete && record.deleteMode === 'permanent' ? (
         <DeleteRecord
           permanent={trash}
           onDeleted={() => {

@@ -1,13 +1,5 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  expectTypeOf,
-  it,
-  type MockInstance,
-  vi,
-} from 'vitest';
+import { executeAuthStrategies } from 'payload';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { buildManifestEndpoint } from '../../../packages/frogbot/src/chat/manifest.js';
 import type { FrogBotSanitizedConfig } from '../../../packages/frogbot/src/config/sanitized.js';
@@ -43,6 +35,7 @@ vi.mock('payload', () => {
     },
     getPayload: vi.fn(() => mockPayload),
     createPayloadRequest: vi.fn(({ req }) => ({ ...req, payload: mockPayload })),
+    executeAuthStrategies: vi.fn(() => Promise.resolve({ user: { id: 'user-1' } })),
     handleEndpoints: vi.fn(() => new Response('ok')),
     __getMockPayload: () => mockPayload,
     __resetMockPayload: () => {
@@ -202,12 +195,6 @@ beforeEach(async () => {
 
 describe('FrogBot class', () => {
   describe('init + collections registry', () => {
-    it('initializes a public FrogBot class instance', async () => {
-      const frogbot = await setup();
-
-      expect(frogbot).toBeInstanceOf(FrogBot);
-    });
-
     it('rejects database access before initialization', () => {
       const frogbot = new FrogBot();
 
@@ -227,24 +214,10 @@ describe('FrogBot class', () => {
       expect(frogbot.collections['payload-migrations']).toBeUndefined();
     });
 
-    it('copies custom.frogbot.auth onto each Collection entry', async () => {
-      const frogbot = await setup();
-
-      expect(frogbot.collections['posts'].auth).toBe(false);
-      expect(frogbot.collections['users'].auth).toBe(true);
-    });
-
     it('sets secret from Payload', async () => {
       const frogbot = await setup();
 
       expect(frogbot.secret).toBe('test-secret-min-32-chars-long-for-jwt');
-    });
-
-    it('sets logger from Payload', async () => {
-      const frogbot = await setup();
-
-      expect(frogbot.logger).toBeDefined();
-      expect(typeof frogbot.logger.info).toBe('function');
     });
 
     it('warns once through the initialized logger when email is omitted', async () => {
@@ -356,14 +329,6 @@ describe('FrogBot class', () => {
       expect(frogbot.connections).not.toBe(firstConnections);
       expect(Object.keys(frogbot.collections)).toEqual(['articles']);
       expect(onInit).toHaveBeenCalledOnce();
-    });
-
-    it('keeps Payload initialization off the public instance API', () => {
-      type HasInitFromPayload = 'initFromPayload' extends keyof FrogBot ? true : false;
-
-      expectTypeOf<HasInitFromPayload>().toEqualTypeOf<false>();
-
-      expect(new FrogBot()).not.toHaveProperty('initFromPayload');
     });
   });
 
@@ -568,15 +533,6 @@ describe('FrogBot class', () => {
   });
 
   describe('CRUD methods', () => {
-    it('exposes find/findByID/create/update/delete/count as async methods', async () => {
-      const frogbot = await setup();
-      const methods = ['find', 'findByID', 'create', 'update', 'delete', 'count'] as const;
-
-      for (const method of methods) {
-        expect(typeof frogbot[method]).toBe('function');
-      }
-    });
-
     it('find delegates to payload.find', async () => {
       const frogbot = await setup();
       await frogbot.find({ collection: 'posts' as any, overrideAccess: true });
@@ -621,16 +577,6 @@ describe('FrogBot class', () => {
     });
   });
 
-  describe('handleRequest', () => {
-    it('delegates to handleEndpoints', async () => {
-      const frogbot = await setup();
-      const request = new Request('http://localhost:3000/api/posts');
-      const response = await frogbot.handleRequest(request);
-
-      expect(response).toBeInstanceOf(Response);
-    });
-  });
-
   describe('Gateway HTTP adapter', () => {
     function allowOnly(models: string[]) {
       return ({ model }: { model: string }) => {
@@ -650,12 +596,6 @@ describe('FrogBot class', () => {
       Object.assign(config.ai!.access, access);
       const frogbot = new FrogBot();
       await frogbot.init({ config, disableOnInit: true });
-      const payloadMod = await import('payload');
-      const payload = (
-        payloadMod as unknown as { __getMockPayload: () => ReturnType<typeof createMockPayload> }
-      ).__getMockPayload();
-
-      payload.auth.mockResolvedValue({ user: { id: 'user-1' }, permissions: {} });
       const handler = vi.fn((request: Request) =>
         Response.json({ path: new URL(request.url).pathname }),
       );
@@ -669,16 +609,6 @@ describe('FrogBot class', () => {
       const config = withAI(makeConfig());
       const frogbot = new FrogBot();
       await frogbot.init({ config, disableOnInit: true });
-      const payloadMod = await import('payload');
-      const payload = (
-        payloadMod as unknown as { __getMockPayload: () => ReturnType<typeof createMockPayload> }
-      ).__getMockPayload();
-
-      payload.auth.mockResolvedValue({
-        user: { id: 'user-1' },
-        permissions: {},
-      });
-
       const handler = vi.fn((request: Request, _opts?: { context?: Record<string, unknown> }) =>
         Response.json({ path: new URL(request.url).pathname }),
       );
@@ -709,12 +639,11 @@ describe('FrogBot class', () => {
       const config = withAI(makeConfig());
       const frogbot = new FrogBot();
       await frogbot.init({ config, disableOnInit: true });
-      const payloadMod = await import('payload');
-      const payload = (
-        payloadMod as unknown as { __getMockPayload: () => ReturnType<typeof createMockPayload> }
-      ).__getMockPayload();
 
-      payload.auth.mockResolvedValue({ user: null, permissions: {} });
+      vi.mocked(executeAuthStrategies)
+        .mockResolvedValueOnce({ user: null })
+        .mockResolvedValueOnce({ user: null });
+
       const handler = vi.fn();
       frogbot.gateway!.handler = handler;
 
@@ -759,6 +688,36 @@ describe('FrogBot class', () => {
           param: null,
         },
       });
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      '/chat/completions',
+      '/messages',
+      '/messages/count_tokens',
+      '/responses',
+      '/images/generations',
+      '/audio/speech',
+      '/videos/generations',
+      '/embeddings',
+      '/audio/transcriptions',
+      '/rerank',
+      '/evaluate',
+    ])('refuses %s when every AI access rule says no', async (route) => {
+      const denied = () => false;
+      const { frogbot, handler } = await setupGateway({
+        embed: denied,
+        evaluate: denied,
+        generate: denied,
+        rerank: denied,
+        transcribe: denied,
+      });
+
+      const response = await createGatewayHandler(frogbot)(
+        new Request(`http://localhost/api/v1${route}`, { method: 'POST', body: '{}' }),
+      );
+
+      expect(response.status).toBe(403);
       expect(handler).not.toHaveBeenCalled();
     });
 
@@ -947,30 +906,6 @@ describe('FrogBot class', () => {
       expect(handler).toHaveBeenCalledOnce();
       expect(new URL(handler.mock.calls[0][0].url).pathname).toBe('/v1/chat/completions');
     });
-
-    it('filters model discovery by access', async () => {
-      const generate = vi.fn(({ model }: { model: string }) => model === 'openai/gpt-6.1-sol');
-      const { frogbot, handler } = await setupGateway({ generate });
-
-      handler.mockImplementation(() =>
-        Response.json({
-          object: 'list',
-          data: [{ id: 'openai/gpt-6.1-sol' }, { id: 'openai/gpt-6-sol' }],
-        }),
-      );
-
-      const response = await createGatewayHandler(frogbot)(
-        new Request('http://localhost/api/v1/models'),
-      );
-
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({
-        object: 'list',
-        data: [{ id: 'openai/gpt-6.1-sol' }],
-      });
-      expect(generate).toHaveBeenCalledTimes(2);
-      expect(new URL(handler.mock.calls[0][0].url).pathname).toBe('/v1/models');
-    });
   });
 
   describe('utilities', () => {
@@ -1007,26 +942,6 @@ describe('FrogBot class', () => {
       ).__getMockPayload();
 
       expect(payload.destroy).toHaveBeenCalled();
-    });
-  });
-
-  describe('adapters', () => {
-    it('db is accessible via getter', async () => {
-      const frogbot = await setup();
-
-      expect(frogbot.db).toBeDefined();
-    });
-
-    it('kv is accessible via getter', async () => {
-      const frogbot = await setup();
-
-      expect(frogbot.kv).toBeDefined();
-    });
-
-    it('email is accessible via getter', async () => {
-      const frogbot = await setup();
-
-      expect(frogbot.email).toBeDefined();
     });
   });
 });

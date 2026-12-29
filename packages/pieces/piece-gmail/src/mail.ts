@@ -1,6 +1,6 @@
+import { type gmail_v1 } from '@googleapis/gmail';
 import type { FrogBotRequest } from 'frogbot';
 import { createPieceFile, filesCollectionSlug, pieceFileInput } from 'frogbot/pieces';
-import { type gmail_v1 } from 'googleapis';
 import { z } from 'zod';
 
 import type { Gmail } from './client.js';

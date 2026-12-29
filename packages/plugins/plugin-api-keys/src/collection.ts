@@ -1,7 +1,7 @@
 import {
   type Access,
   type CollectionConfig,
-  type CollectionView,
+  type CollectionOverrides,
   type Endpoint,
   type Field,
   frogbotError,
@@ -9,9 +9,12 @@ import {
   isFrogBotError,
   moneyField,
   type ProblemField,
+  readJSONObject,
   toFrogBotError,
 } from 'frogbot';
+import { overrideFields } from 'frogbot/internal';
 
+import { invalidField } from './errors.js';
 import {
   canMintKeys,
   countMintedApiKeys,
@@ -34,12 +37,17 @@ type CollectionOptions = {
   tokenPrefix: string;
   usageCollection?: string;
   canRevokeAnyKey?: (req: FrogBotRequest) => boolean | Promise<boolean>;
-  collection?: Partial<CollectionConfig>;
-  existing?: CollectionConfig;
+  overrides: CollectionOverrides;
 };
 
-function invalid(path: string, message: string) {
-  return frogbotError('request.invalid', { detail: message, fields: [{ path, message }] });
+function routeKeyID(req: FrogBotRequest): string {
+  if (!req.user) throw signInRequired(req);
+  const id = req.routeParams?.id;
+  if (typeof id !== 'string' || !id) {
+    throw frogbotError('request.invalid', 'The key id is missing.');
+  }
+
+  return id;
 }
 
 function withFieldDetail(error: unknown): never {
@@ -62,46 +70,6 @@ function withFieldDetail(error: unknown): never {
 
 const ownKeys: Access = ({ req }) => (req.user ? { owner: { equals: req.user.id } } : false);
 
-function mergeFields(...groups: (Field[] | undefined)[]): Field[] {
-  const fields = new Map<string, Field>();
-
-  for (const group of groups) {
-    for (const field of group ?? []) {
-      const key = 'name' in field && field.name ? field.name : JSON.stringify(field);
-      fields.set(key, field);
-    }
-  }
-
-  return [...fields.values()];
-}
-
-function createViews({
-  usageCollection,
-  views,
-}: Pick<CollectionOptions, 'usageCollection'> & {
-  views?: CollectionView[];
-}): CollectionView[] {
-  if (!views?.length) {
-    return [
-      {
-        type: 'list',
-        defaultFields: [
-          'name',
-          'prefix',
-          ...(usageCollection ? ['totalCostUSD'] : []),
-          'mintedBy',
-          'lastUsedAt',
-          'expiresAt',
-          'revokedAt',
-          'actions',
-        ],
-      },
-    ];
-  }
-
-  return views;
-}
-
 function createEndpoints({
   collectionSlug,
   tokenPrefix,
@@ -114,23 +82,18 @@ function createEndpoints({
       handler: async (req) => {
         if (!req.user) throw signInRequired(req);
         if (!canMintKeys(req)) throw sessionRequired();
-        const body = ((await req.json?.().catch(() => null)) ?? null) as {
-          name?: unknown;
-          data?: unknown;
-          expiresAt?: unknown;
-        } | null;
+        const body = await readJSONObject(req);
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        if (!name) throw invalidField('name', 'Name is required.');
 
-        const name = typeof body?.name === 'string' ? body.name.trim() : '';
-        if (!name) throw invalid('name', 'Name is required.');
-
-        const data = body?.data ?? {};
+        const data = body.data ?? {};
         if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-          throw invalid('data', 'data must be an object.');
+          throw invalidField('data', 'data must be an object.');
         }
 
-        const expiresAt = body?.expiresAt ?? null;
+        const expiresAt = body.expiresAt ?? null;
         if (expiresAt !== null && typeof expiresAt !== 'string') {
-          throw invalid('expiresAt', 'expiresAt must be a date string.');
+          throw invalidField('expiresAt', 'expiresAt must be a date string.');
         }
 
         return Response.json(
@@ -150,12 +113,7 @@ function createEndpoints({
       method: 'post',
       path: '/:id/revoke',
       handler: async (req) => {
-        if (!req.user) throw signInRequired(req);
-        const id = req.routeParams?.id;
-        if (typeof id !== 'string' || !id) {
-          throw frogbotError('request.invalid', 'The key id is missing.');
-        }
-
+        const id = routeKeyID(req);
         const text = (await req.text?.()) ?? '';
         let cascade: unknown = true;
 
@@ -169,7 +127,7 @@ function createEndpoints({
         }
 
         if (typeof cascade !== 'boolean') {
-          throw invalid('cascade', 'cascade must be true or false.');
+          throw invalidField('cascade', 'cascade must be true or false.');
         }
 
         const anyOwner = (await canRevokeAnyKey?.(req)) === true;
@@ -186,12 +144,7 @@ function createEndpoints({
       method: 'get',
       path: '/:id/minted-count',
       handler: async (req) => {
-        if (!req.user) throw signInRequired(req);
-        const id = req.routeParams?.id;
-        if (typeof id !== 'string' || !id) {
-          throw frogbotError('request.invalid', 'The key id is missing.');
-        }
-
+        const id = routeKeyID(req);
         const anyOwner = (await canRevokeAnyKey?.(req)) === true;
 
         return Response.json({
@@ -203,12 +156,7 @@ function createEndpoints({
       method: 'post',
       path: '/:id/rotate',
       handler: async (req) => {
-        if (!req.user) throw signInRequired(req);
-        if (!canMintKeys(req)) throw sessionRequired();
-        const id = req.routeParams?.id;
-        if (typeof id !== 'string' || !id) {
-          throw frogbotError('request.invalid', 'The key id is missing.');
-        }
+        const id = routeKeyID(req);
 
         return Response.json(
           await rotateApiKey({ req, collectionSlug, id, tokenPrefix }).catch(withFieldDetail),
@@ -220,8 +168,9 @@ function createEndpoints({
 }
 
 export function createApiKeysCollection(options: CollectionOptions): CollectionConfig {
-  const { authCollection, collectionSlug, collection, existing, usageCollection } = options;
-  const fields: Field[] = [
+  const { authCollection, collectionSlug, usageCollection } = options;
+  const { fields, ...overrides } = options.overrides;
+  const defaultFields: Field[] = [
     { name: 'name', type: 'text', required: true },
     {
       name: 'owner',
@@ -309,20 +258,16 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
               afterRead: [
                 async ({ data, req }: { data?: Record<string, unknown>; req: FrogBotRequest }) => {
                   if (data?.id === undefined) return 0;
-                  const result = await req.frogbot.find({
+
+                  const { groups } = await req.frogbot.aggregate({
                     collection: usageCollection,
-                    depth: 0,
-                    overrideAccess: true,
-                    pagination: false,
-                    req,
+                    values: { total: { sum: 'costUSD' } },
                     where: { apiKey: { equals: data.id } },
+                    overrideAccess: true,
+                    ...(req.locale === 'all' ? {} : { req }),
                   });
 
-                  return result.docs.reduce((total, doc) => {
-                    const cost = (doc as Record<string, unknown>).costUSD;
-
-                    return total + (typeof cost === 'number' ? cost : 0);
-                  }, 0);
+                  return groups[0].values.total;
                 },
               ],
             },
@@ -336,49 +281,52 @@ export function createApiKeysCollection(options: CollectionOptions): CollectionC
     },
   ];
 
-  const endpoints = createEndpoints(options);
-
   return {
-    slug: collectionSlug,
     labels: { singular: 'API Key', plural: 'API Keys' },
     timestamps: true,
     versions: false,
     authorship: false,
-    custom: { frogbot: { internal: true } },
-    ...existing,
-    ...collection,
+    select: ({ select }) =>
+      select && Object.values(select).includes(true) ? { ...select, owner: true } : undefined,
+    ...overrides,
+    slug: collectionSlug,
+    custom: { frogbot: { internal: true }, ...overrides.custom },
     access: {
       create: () => false,
       delete: () => false,
       read: ownKeys,
       update: ownKeys,
-      ...existing?.access,
-      ...collection?.access,
+      ...overrides.access,
     },
     admin: {
       icon: 'key-round',
       useAsTitle: 'name',
-      ...existing?.admin,
-      ...collection?.admin,
+      views: [
+        {
+          type: 'list',
+          defaultFields: [
+            'name',
+            'prefix',
+            ...(usageCollection ? ['totalCostUSD'] : []),
+            'mintedBy',
+            'lastUsedAt',
+            'expiresAt',
+            'revokedAt',
+            'actions',
+          ],
+        },
+      ],
+      ...overrides.admin,
       components: {
         CreateButton: managerComponent(collectionSlug),
-        ...existing?.admin?.components,
-        ...collection?.admin?.components,
+        ...overrides.admin?.components,
       },
-      views: createViews({
-        usageCollection,
-        views: collection?.admin?.views ?? existing?.admin?.views,
-      }),
     },
-    endpoints: [...endpoints, ...(existing?.endpoints ?? []), ...(collection?.endpoints ?? [])],
-    fields: mergeFields(fields, existing?.fields, collection?.fields),
+    endpoints: [...createEndpoints(options), ...(overrides.endpoints ?? [])],
     hooks: {
-      ...existing?.hooks,
-      ...collection?.hooks,
-      beforeValidate: [
-        keyScopeBeforeValidate,
-        ...(collection?.hooks?.beforeValidate ?? existing?.hooks?.beforeValidate ?? []),
-      ],
+      ...overrides.hooks,
+      beforeValidate: [keyScopeBeforeValidate, ...(overrides.hooks?.beforeValidate ?? [])],
     },
+    fields: overrideFields({ option: '[plugin-api-keys] overrides', defaultFields, fields }),
   };
 }

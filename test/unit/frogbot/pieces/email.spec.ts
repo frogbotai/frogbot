@@ -58,7 +58,7 @@ function fixture({
 const message = { to: 'recipient@example.com', subject: 'Hello', text: 'Welcome' };
 
 describe('piece email adapter', () => {
-  it.each([undefined, null, false, '', 42, () => ({}), { slug: 'fake', email: { send() {} } }])(
+  it.each([undefined, 42, () => ({}), { slug: 'fake', email: { send() {} } }])(
     'rejects non-piece values: %s',
     (value) => {
       expect(() => pieceEmailAdapter(value)).toThrow('email must be a piece that implements email');

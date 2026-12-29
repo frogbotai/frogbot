@@ -30,18 +30,19 @@ export function describeLoadError(error: Error | undefined): string {
 
 /** Which empty state a loaded view shows: search first, then filters, then range or none. */
 export function getEmptyReason({
+  hasAny,
   hasFilters,
-  ranged,
   search,
 }: {
+  /** Whether the collection has records outside the range on screen. Views without a range leave it out. */
+  hasAny?: boolean;
   hasFilters: boolean;
-  ranged?: boolean;
   search?: string;
 }): ViewEmptyReason {
   if (search?.trim()) return 'search';
   if (hasFilters) return 'filters';
 
-  return ranged ? 'range' : 'none';
+  return hasAny ? 'range' : 'none';
 }
 
 export type ViewEmptyProps = {

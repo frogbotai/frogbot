@@ -3,6 +3,7 @@ import { getTranslation } from '@payloadcms/translations';
 import { createDefaultRequest } from '../getFrogBot.js';
 import type { AnyTool, ToolAnnotations, ToolCtx } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { isURLSafeSlug } from '../utilities/isURLSafeSlug.js';
 import { defineCustomApiCall } from './customApiCall.js';
 import { runPieceTool } from './files.js';
 import { isPieceSignIn } from './oauth.js';
@@ -221,12 +222,7 @@ export function definePiece<const T extends PieceDefinition>(
       ...rawOptions
     } = config;
 
-    if (
-      typeof slug !== 'string' ||
-      !slug.trim() ||
-      slug !== slug.trim() ||
-      encodeURIComponent(slug) !== slug
-    ) {
+    if (!isURLSafeSlug(slug)) {
       throw new Error(`[frogbot] Piece instance slug '${String(slug)}' is not URL-safe.`);
     }
 

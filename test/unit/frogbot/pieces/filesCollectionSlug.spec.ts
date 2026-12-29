@@ -8,7 +8,6 @@ import {
   createPieceFile,
   filesCollectionSlug,
   findPieceFile,
-  pieceFileId,
   readPieceFile,
   runPieceTool,
 } from '../../../../packages/frogbot/src/pieces/files.js';
@@ -423,9 +422,5 @@ describe('piece files and pointers', () => {
     await expect(maker.make({ input: {}, req })).rejects.toThrow(
       'Maker requires a files collection',
     );
-  });
-
-  it('tells the model a file input takes the pointer as shown', () => {
-    expect(z.toJSONSchema(pieceFileId).description).toContain('asset:12');
   });
 });

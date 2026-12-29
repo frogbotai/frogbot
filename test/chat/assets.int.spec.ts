@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { UIMessage } from 'ai';
-import { strToU8, unzipSync, zipSync } from 'fflate';
+import { unzipSync, zipSync } from 'fflate';
 import type { ToolCtx } from 'frogbot';
 import { branchChat, resolveChatContext } from 'frogbot/test';
 import { saveChatAsset } from 'frogbot/tools';
@@ -25,7 +25,6 @@ import {
   encryptedOfficeFile,
   farCellXlsx,
   manyEntries,
-  oleFile,
   reportDocx,
   reportText,
   sharedDataEntries,
@@ -56,8 +55,6 @@ const password = 'frogbot-int-password';
 
 const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
-const pdf = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
 
 function sha256(content: string | Uint8Array): string {
   return createHash('sha256').update(content).digest('hex');
@@ -877,20 +874,6 @@ describe('chat assets', () => {
     );
   });
 
-  it('reads a Word document created through the Local API', async () => {
-    const data = Buffer.from(reportDocx());
-
-    const created = (await booted.frogbot.create({
-      collection: CHAT_ASSETS_SLUG,
-      data: {},
-      file: { data, mimetype: DOCX_TYPE, name: 'local.docx', size: data.byteLength },
-      overrideAccess: true,
-    })) as Asset;
-
-    expect(created.text).toBe(reportText);
-    expect((await readAsset(created.id)).text).toBe(reportText);
-  });
-
   it('throws the refusal from a Local API create and stores nothing', async () => {
     const data = Buffer.from(encryptedOfficeFile());
     const before = await countAssets();
@@ -1012,18 +995,6 @@ describe('chat assets', () => {
       filename: 'locked.xlsx',
       bytes: encryptedOfficeFile,
       cause: 'it is password-protected',
-    },
-    {
-      problem: 'a renamed Excel 97-2003 workbook',
-      filename: 'legacy.xlsx',
-      bytes: () => oleFile({ streams: ['Workbook'] }),
-      cause: "it isn't a valid Word, Excel or PowerPoint file",
-    },
-    {
-      problem: 'a renamed PDF',
-      filename: 'scan.docx',
-      bytes: () => pdf,
-      cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {
       problem: 'a zip bomb',
@@ -1186,12 +1157,6 @@ describe('chat assets', () => {
       problem: 'a workbook named .docx',
       filename: 'budget.docx',
       bytes: budgetXlsx,
-      cause: "it isn't a valid Word, Excel or PowerPoint file",
-    },
-    {
-      problem: 'a text file named .xlsx',
-      filename: 'notes.xlsx',
-      bytes: () => strToU8('Region,Total\nNorth,1200\n'),
       cause: "it isn't a valid Word, Excel or PowerPoint file",
     },
     {

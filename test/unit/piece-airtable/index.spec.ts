@@ -1,14 +1,6 @@
 import type { FrogBotRequest } from 'frogbot';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  'frogbot/pieces/test',
-  () => import('../../../packages/frogbot/src/exports/pieces-test.js'),
-);
-
 import { pieceConformance } from 'frogbot/pieces/test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createAirtable } from '../../../packages/pieces/piece-airtable/src/index.js';

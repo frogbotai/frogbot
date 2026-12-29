@@ -2,52 +2,15 @@
 
 import './MediaGallery.css';
 
-import { Button, GlowSpinner, useSidePanel } from '@frogbotai/ui';
+import { Button, GlowSpinner } from '@frogbotai/ui';
 import { toast } from '@frogbotai/ui/admin';
-import { fileEntry, recordEntry, useChatProvider } from '@frogbotai/ui/chat';
 import type { ToolRendererProps } from '@frogbotai/ui/chat/tools';
 import { CheckmarkCircleIcon, HourglassIcon, ImageIcon, XIcon } from '@frogbotai/ui/icons';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
-import { type Choice, type Item, itemKey, useOfferChoice } from './choices.js';
+import { type Choice, isItem, type Item, itemKey, itemsOf, useOfferChoice } from './choices.js';
 import { FileMedia } from './FileMedia.js';
-
-const ASSET = /^asset:(.+)$/;
-
-function isItem(value: unknown): value is Item {
-  if (!value || typeof value !== 'object') return false;
-  const item = value as Partial<Item>;
-
-  return (
-    typeof item.collection === 'string' &&
-    (typeof item.id === 'string' || typeof item.id === 'number')
-  );
-}
-
-function itemsOf(input: unknown): Item[] {
-  const items = (input as { items?: unknown } | undefined)?.items;
-
-  return Array.isArray(items)
-    ? items.filter(isItem).map((item) => ({ ...item, alt: item.alt ?? '' }))
-    : [];
-}
-
-/** Opens a candidate beside the chat: a chat file by its pointer, a record in the record panel. */
-export function useOpenItem(): ((item: Item) => void) | undefined {
-  const panel = useSidePanel();
-  const provider = useChatProvider();
-
-  if (!panel) return undefined;
-
-  return (item) => {
-    const asset = item.pointer && ASSET.exec(item.pointer)?.[1];
-
-    if (asset) void panel.open(fileEntry({ id: asset, name: item.alt || `File ${item.id}` }));
-    else if (provider?.recordPanel) {
-      void panel.open(recordEntry({ collection: item.collection, id: item.id, label: item.alt }));
-    }
-  };
-}
+import { useOpen } from './open.js';
 
 /** Presses **Use this**: one press at a time, the pressed one busy, a toast when it fails. */
 export function useChoose(choice: Choice | undefined) {
@@ -91,7 +54,7 @@ function Card({
 }
 
 function Candidate({ index, item, children }: { index: number; item: Item; children?: ReactNode }) {
-  const open = useOpenItem();
+  const open = useOpen(item);
   const label = `Option ${index + 1}`;
   const media = (
     <FileMedia alt={item.alt || label} className="fb-choose-media__media" file={item} />
@@ -104,7 +67,7 @@ function Candidate({ index, item, children }: { index: number; item: Item; child
           aria-label={`Open option ${index + 1} beside the chat`}
           className="fb-choose-media__open fb-slide-none"
           type="button"
-          onClick={() => open(item)}
+          onClick={open}
         >
           {media}
         </button>

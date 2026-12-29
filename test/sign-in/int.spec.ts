@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 import type { CollectionBeforeChangeHook } from '../../packages/frogbot/src/collections/config/types.js';
 import { buildConfig } from '../../packages/frogbot/src/config/build.js';
-import { createOAuthState } from '../../packages/frogbot/src/connections/oauth/index.js';
+import { createOAuthState } from '../../packages/frogbot/src/connections/oauth/state.js';
 import { FrogBot, getFrogBotPayload } from '../../packages/frogbot/src/frogbot.js';
 import { createSQLKV } from '../../packages/frogbot/src/kv/adapters/sql.js';
 import * as locks from '../../packages/frogbot/src/kv/lock.js';

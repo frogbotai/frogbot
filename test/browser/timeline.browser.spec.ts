@@ -181,6 +181,7 @@ test.beforeEach(async ({ page }) => {
     if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
   });
 
+  await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
   await installClock(page, now);
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 
@@ -415,9 +416,7 @@ test.describe('editing', () => {
   });
 
   for (const { scale, touch, width } of [
-    { scale: 'month', touch: false, width: 1440 },
     { scale: 'month', touch: false, width: 390 },
-    { scale: 'week', touch: true, width: 1440 },
     { scale: 'week', touch: true, width: 390 },
   ]) {
     test.describe(`${scale} scale, ${touch ? 'touch' : 'mouse'}, ${width}px`, () => {
@@ -997,7 +996,7 @@ test.describe('readable bars', () => {
   });
 });
 
-test.describe('create (310)', () => {
+test.describe('create', () => {
   const doneTrack = (page: Page) => page.locator('.frog-timeline__track').nth(1);
 
   const created = async (page: Page) => {
@@ -1126,7 +1125,7 @@ test.describe('create (310)', () => {
   });
 });
 
-test.describe('unscheduled tray (308)', () => {
+test.describe('unscheduled tray', () => {
   const read = async (page: Page, id: string) =>
     (await (await page.request.get(`/api/${tasksSlug}/${id}`)).json()) as {
       dueAt?: string | null;
@@ -1230,7 +1229,7 @@ test.describe('unscheduled tray (308)', () => {
   });
 });
 
-test.describe('phone (314)', () => {
+test.describe('phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { height: 844, width: 390 } });
 
   test('opens at Day with 7 days, band names as full-width headers, one scroll area', async ({

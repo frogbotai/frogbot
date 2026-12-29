@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { createOidc } from '@frogbotai/piece-oidc';
 import { serve } from '@hono/node-server';
-import { buildConfig, type FrogBotInstance } from 'frogbot';
+import { buildConfig } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -30,7 +30,7 @@ const methods: Record<string, string[] | undefined> = {
 };
 
 describe('OpenID Connect sign-in attacks, re-check at 9be1b78', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let app: ReturnType<typeof serve>;
   let stub: ReturnType<typeof serve>;
   let baseURL: string;

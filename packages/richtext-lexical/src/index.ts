@@ -2,12 +2,8 @@ export { CodeBlock, type CodeBlockArgs } from './features/blocks/premade/CodeBlo
 export {
   BlocksFeature,
   type BlocksFeatureProps,
-  type LexicalBlockClientProps,
-  type LexicalBlockLabelClientProps,
   type LexicalBlockLabelServerProps,
   type LexicalBlockServerProps,
-  type LexicalInlineBlockClientProps,
-  type LexicalInlineBlockLabelClientProps,
   type LexicalInlineBlockLabelServerProps,
   type LexicalInlineBlockServerProps,
 } from './features/blocks/server/index.js';

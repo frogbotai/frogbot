@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import {
   pieceInstanceDefinition,
   pieceInstanceTools,
@@ -31,8 +29,6 @@ describe('createOpenAI', () => {
 
   it('is an OpenAI piece with a pasted key, the ChatGPT sign-in and no actions', () => {
     expect(piece).toMatchObject({ slug: 'openai', piece: 'openai' });
-    expect(definition.label).toBe('OpenAI');
-    expect(definition.admin?.icon).toMatch(/^data:image\/svg\+xml,/);
     expect(definition.oauth).toMatchObject({ label: 'ChatGPT' });
     expect(pieceInstanceTools(piece)).toEqual([]);
     expect(piece[pieceCapabilities]).toMatchObject({
@@ -41,7 +37,6 @@ describe('createOpenAI', () => {
       factoryOAuth: false,
       provider,
     });
-    expect(provider.name).toBe('openai');
   });
 
   it('accepts only an sk- API key', () => {

@@ -1,5 +1,7 @@
 'use client';
 
+import './SlideCanvas.css';
+
 import {
   type MouseEvent as ReactMouseEvent,
   useCallback,
@@ -25,41 +27,10 @@ import {
   type SnapGuide,
 } from './canvas-geometry.js';
 import { beginDragMove, beginResize, beginRotate } from './canvas-interactions.js';
+import { SelectionOverlay } from './SelectionOverlay.js';
 import { TextFormatToolbar } from './TextFormatToolbar.js';
+import { useDeckFonts } from './useDeckFonts.js';
 import { useInlineEdit } from './useInlineEdit.js';
-
-export type { SelectedElementInfo } from './canvas-geometry.js';
-
-const loadedFontHrefs = new Set<string>();
-
-/** Ensures Google Fonts declared in `deck.faces` are loaded once in `<head>`. */
-export function useDeckFonts(faces: Record<string, SlideFace> | undefined): void {
-  useEffect(() => {
-    if (!faces || typeof document === 'undefined') return;
-
-    for (const face of Object.values(faces)) {
-      if (!face.href || !face.href.startsWith('https://fonts.googleapis.com/css2?')) continue;
-
-      if (loadedFontHrefs.has(face.href)) continue;
-
-      const existing = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(
-        (el) => el.getAttribute('href') === face.href,
-      );
-
-      if (existing) {
-        loadedFontHrefs.add(face.href);
-        continue;
-      }
-
-      const link = document.createElement('link');
-
-      link.rel = 'stylesheet';
-      link.href = face.href;
-      document.head.appendChild(link);
-      loadedFontHrefs.add(face.href);
-    }
-  }, [faces]);
-}
 
 export type SlideCanvasProps = {
   slide: SlideRecord;
@@ -67,38 +38,35 @@ export type SlideCanvasProps = {
   faces?: Record<string, SlideFace>;
   size?: SlideSize;
   mode: 'thumbnail' | 'edit' | 'present';
-  /** Manual zoom multiplier (undefined = fit container automatically). */
-  zoom?: number;
   selectedPath?: ElementPath | null;
   onSelectPath?: (path: ElementPath | null, info: SelectedElementInfo | null) => void;
   onChangeHtml?: (nextHtml: string) => void;
-  /** In `present` mode, how many `.fragment` / `[data-build-in]` steps have been revealed. */
+  /** In `present` mode, how many `.fragment` steps have been revealed. */
   revealedSteps?: number;
-  /** Optional click handler for Present mode advancing. */
   onStageClick?: () => void;
-  className?: string;
 };
 
-/** Scaled 1920×1080 or 1440×1080 slide renderer supporting thumbnail, present, and WYSIWYG edit modes. */
+function fragmentOrder(el: HTMLElement): number {
+  return Number(el.dataset.fragmentIndex ?? Number.MAX_SAFE_INTEGER);
+}
+
 export function SlideCanvas({
   slide,
   css,
   faces,
   size = '16:9',
   mode,
-  zoom,
   selectedPath = null,
   onSelectPath,
   onChangeHtml,
   revealedSteps,
   onStageClick,
-  className,
 }: SlideCanvasProps) {
   const scopeId = useId().replace(/:/g, '');
   const scopeClass = `fb-slide-scope-${scopeId}`;
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const [fitScale, setFitScale] = useState(0.5);
+  const [scale, setScale] = useState(0.5);
   const [selectedRect, setSelectedRect] = useState<CanvasRect | null>(null);
   const [hoverRect, setHoverRect] = useState<CanvasRect | null>(null);
   const { editingPath, startInlineEdit, commitInlineEdit, bumpInlineFontSize, alignText } =
@@ -106,8 +74,8 @@ export function SlideCanvas({
 
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
 
-  const { width, height } = slideDimensions(size);
-  const scale = zoom !== undefined ? zoom : fitScale;
+  const canvas = slideDimensions(size);
+  const { width, height } = canvas;
 
   useDeckFonts(faces);
 
@@ -120,9 +88,9 @@ export function SlideCanvas({
       const rect = node.getBoundingClientRect();
 
       if (rect.width > 0 && rect.height > 0) {
-        setFitScale(Math.min(rect.width / width, rect.height / height));
+        setScale(Math.min(rect.width / width, rect.height / height));
       } else if (rect.width > 0) {
-        setFitScale(rect.width / width);
+        setScale(rect.width / width);
       }
     };
 
@@ -159,32 +127,12 @@ export function SlideCanvas({
 
     if (!section) return;
 
-    const steps = Array.from(section.querySelectorAll<HTMLElement>('.fragment, [data-build-in]'));
-
-    steps.sort((a, b) => {
-      const ia = Number.parseInt(
-        a.getAttribute('data-fragment-index') ?? a.getAttribute('data-build-order') ?? '9999',
-        10,
-      );
-
-      const ib = Number.parseInt(
-        b.getAttribute('data-fragment-index') ?? b.getAttribute('data-build-order') ?? '9999',
-        10,
-      );
-
-      return ia - ib;
-    });
-
-    steps.forEach((el, idx) => {
-      const shown = idx < revealedSteps;
-
-      el.classList.toggle('visible', shown);
-      el.classList.toggle('current-fragment', idx === revealedSteps - 1);
-
-      if (el.hasAttribute('data-build-in')) {
-        el.setAttribute('data-build-visible', shown ? 'true' : 'false');
-      }
-    });
+    Array.from(section.querySelectorAll<HTMLElement>('.fragment'))
+      .sort((a, b) => fragmentOrder(a) - fragmentOrder(b))
+      .forEach((el, index) => {
+        el.classList.toggle('visible', index < revealedSteps);
+        el.classList.toggle('current-fragment', index === revealedSteps - 1);
+      });
   }, [mode, sanitized.html, revealedSteps]);
 
   const onSelectPathRef = useRef(onSelectPath);
@@ -195,7 +143,7 @@ export function SlideCanvas({
 
   const refreshSelection = useCallback(() => {
     if (mode !== 'edit') {
-      setSelectedRect((prev) => (prev === null ? prev : null));
+      setSelectedRect(null);
 
       return;
     }
@@ -203,7 +151,7 @@ export function SlideCanvas({
     const section = contentRef.current?.querySelector('section');
 
     if (!section || !selectedPath) {
-      setSelectedRect((prev) => (prev === null ? prev : null));
+      setSelectedRect(null);
 
       return;
     }
@@ -212,7 +160,7 @@ export function SlideCanvas({
 
     if (!el || el === section) {
       onSelectPathRef.current?.(null, null);
-      setSelectedRect((prev) => (prev === null ? prev : null));
+      setSelectedRect(null);
 
       return;
     }
@@ -254,34 +202,20 @@ export function SlideCanvas({
     return () => observer.disconnect();
   }, [editingPath, refreshSelection]);
 
-  const handleStageMouseMove = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (mode !== 'edit' || editingPath) {
-      setHoverRect(null);
-
-      return;
-    }
-
+  const hitAt = (target: EventTarget | null) => {
     const section = contentRef.current?.querySelector('section');
+    const el = section && findSelectableTarget(target, section);
+    const path = el && elementPathFrom(section, el);
 
-    if (!section) return;
+    return path ? { section, el, path } : null;
+  };
 
-    const hit = findSelectableTarget(event.target, section);
+  const handleStageMouseMove = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const hit = mode === 'edit' && !editingPath ? hitAt(event.target) : null;
 
-    if (!hit) {
-      setHoverRect(null);
-
-      return;
-    }
-
-    const hitPath = elementPathFrom(section, hit);
-
-    if (hitPath === selectedPath) {
-      setHoverRect(null);
-
-      return;
-    }
-
-    setHoverRect(rectInCanvas(hit, section, scale));
+    setHoverRect(
+      hit && hit.path !== selectedPath ? rectInCanvas(hit.el, hit.section, scale) : null,
+    );
   };
 
   const handleStageClick = (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -293,80 +227,49 @@ export function SlideCanvas({
 
     if (mode !== 'edit') return;
 
-    const section = contentRef.current?.querySelector('section');
-
-    if (!section) return;
-
     if (editingPath) {
-      const editingEl = resolveElementByPath(section, editingPath);
-
-      if (editingEl && event.target instanceof Node && editingEl.contains(event.target)) {
-        return;
-      }
+      if (event.target instanceof Element && event.target.closest('[contenteditable]')) return;
 
       commitInlineEdit();
     }
 
-    const hit = findSelectableTarget(event.target, section);
+    const hit = hitAt(event.target);
 
-    if (!hit) {
-      onSelectPath?.(null, null);
-      setSelectedRect(null);
+    setSelectedRect(hit && rectInCanvas(hit.el, hit.section, scale));
 
-      return;
-    }
-
-    const path = elementPathFrom(section, hit);
-
-    if (!path) {
-      onSelectPath?.(null, null);
-      setSelectedRect(null);
-
-      return;
-    }
-
-    setSelectedRect(rectInCanvas(hit, section, scale));
-    onSelectPath?.(path, measureSelectedElement(hit, section, path, scale));
+    onSelectPath?.(
+      hit?.path ?? null,
+      hit && measureSelectedElement(hit.el, hit.section, hit.path, scale),
+    );
   };
 
   const handleStageDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (mode !== 'edit') return;
-
-    const section = contentRef.current?.querySelector('section');
-
-    if (!section) return;
-
-    const hit = findSelectableTarget(event.target, section);
+    const hit = mode === 'edit' ? hitAt(event.target) : null;
 
     if (!hit) return;
 
-    const path = elementPathFrom(section, hit);
-
-    if (!path) return;
-
-    onSelectPath?.(path, measureSelectedElement(hit, section, path, scale));
-    startInlineEdit(hit, path);
+    onSelectPath?.(hit.path, measureSelectedElement(hit.el, hit.section, hit.path, scale));
+    startInlineEdit(hit.el, hit.path);
   };
 
   const handleMouseDownMove = (event: ReactMouseEvent) => {
-    const section = contentRef.current?.querySelector('section');
+    if (mode !== 'edit' || !selectedPath || editingPath || !onChangeHtml || event.button !== 0) {
+      return;
+    }
 
-    if (mode !== 'edit' || !selectedPath || editingPath || !onChangeHtml || !section) return;
+    const hit = hitAt(event.target);
 
-    const hit = findSelectableTarget(event.target, section);
-
-    if (!hit || elementPathFrom(section, hit) !== selectedPath || event.button !== 0) return;
+    if (hit?.path !== selectedPath) return;
 
     event.preventDefault();
     event.stopPropagation();
 
-    beginDragMove(event.clientX, event.clientY, {
-      section,
+    beginDragMove(event, {
+      section: hit.section,
       slideHtml: slide.html,
       selectedPath,
       scale,
-      width,
-      height,
+      canvas,
       onRect: setSelectedRect,
       onGuides: setSnapGuides,
       onCommitHtml: onChangeHtml,
@@ -381,7 +284,7 @@ export function SlideCanvas({
     event.preventDefault();
     event.stopPropagation();
 
-    beginResize(handle, event.clientX, event.clientY, {
+    beginResize(handle, event, {
       section,
       slideHtml: slide.html,
       selectedPath,
@@ -399,7 +302,7 @@ export function SlideCanvas({
     event.preventDefault();
     event.stopPropagation();
 
-    beginRotate({
+    beginRotate(event, {
       section,
       slideHtml: slide.html,
       selectedPath,
@@ -409,7 +312,7 @@ export function SlideCanvas({
 
   return (
     <div
-      className={`fb-slides-canvas-host ${className ?? ''}`}
+      className="fb-slides-canvas-host"
       data-mode={mode}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) commitInlineEdit();
@@ -450,78 +353,16 @@ export function SlideCanvas({
           tabIndex={mode === 'present' ? 0 : undefined}
         />
 
-        {mode === 'edit' && hoverRect ? (
-          <div
-            className="fb-slides-hover-box"
-            style={{
-              left: `${hoverRect.x}px`,
-              top: `${hoverRect.y}px`,
-              width: `${hoverRect.w}px`,
-              height: `${hoverRect.h}px`,
-            }}
+        {mode === 'edit' ? (
+          <SelectionOverlay
+            editing={Boolean(editingPath)}
+            guides={snapGuides}
+            hover={hoverRect}
+            onResize={handleMouseDownResize}
+            onRotate={handleMouseDownRotate}
+            scale={scale}
+            selected={selectedRect}
           />
-        ) : null}
-
-        {mode === 'edit' && selectedRect ? (
-          <div
-            className={`fb-slides-selection-box ${editingPath ? 'is-editing' : ''}`}
-            role="presentation"
-            data-short={selectedRect.h * scale < 22}
-            data-narrow={selectedRect.w * scale < 22}
-            style={{
-              left: `${selectedRect.x}px`,
-              top: `${selectedRect.y}px`,
-              width: `${selectedRect.w}px`,
-              height: `${selectedRect.h}px`,
-            }}
-          >
-            {!editingPath ? (
-              <>
-                {(['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const).map((handle) => (
-                  <button
-                    aria-label={`Resize ${handle}`}
-                    className={`fb-slides-handle fb-slides-handle--${handle} fb-slide-none`}
-                    key={handle}
-                    onMouseDown={(e) => handleMouseDownResize(handle, e)}
-                    tabIndex={-1}
-                    type="button"
-                  />
-                ))}
-                <button
-                  aria-label="Rotate element"
-                  className="fb-slides-rotate-handle fb-slide-none"
-                  onMouseDown={handleMouseDownRotate}
-                  tabIndex={-1}
-                  title="Drag to rotate (Shift for 15° steps)"
-                  type="button"
-                />
-              </>
-            ) : null}
-          </div>
-        ) : null}
-
-        {mode === 'edit' && snapGuides.length > 0 ? (
-          <div aria-hidden="true" className="fb-slides-guides-layer">
-            {snapGuides.map((guide, i) =>
-              guide.orientation === 'v' ? (
-                <div
-                  className="fb-slides-guide fb-slides-guide--v"
-                  key={`v-${i}`}
-                  style={{ left: `${guide.position}px` }}
-                >
-                  {guide.label ? <span>{guide.label}</span> : null}
-                </div>
-              ) : (
-                <div
-                  className="fb-slides-guide fb-slides-guide--h"
-                  key={`h-${i}`}
-                  style={{ top: `${guide.position}px` }}
-                >
-                  {guide.label ? <span>{guide.label}</span> : null}
-                </div>
-              ),
-            )}
-          </div>
         ) : null}
       </div>
       {mode === 'edit' && editingPath && selectedRect ? (

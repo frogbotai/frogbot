@@ -1,13 +1,13 @@
-import { type Endpoint, finishSignIn, type FrogBotRequest } from 'frogbot';
+import { type Endpoint, finishSignIn, type FrogBotRequest, safeReturnTo } from 'frogbot';
 import QRCode from 'qrcode';
 
 import {
   codeRefusal,
+  enableTwoFactor,
   EXPIRED,
   readCode,
   type Refusal,
   refusalResponse,
-  verifyNewSecret,
   withStoredCode,
   WRONG,
 } from './codes.js';
@@ -20,7 +20,6 @@ import {
   readBody,
   readUser,
   routes,
-  safeReturnTo,
   type TwoFactorContext,
   writeUser,
 } from './context.js';
@@ -45,7 +44,6 @@ import {
   readPending,
   updatePending,
 } from './pending.js';
-import { createRecoveryCodes } from './recovery.js';
 import { totpURI } from './totp.js';
 
 const ENTER_CODE = 'Enter the code from your authenticator app.';
@@ -323,24 +321,16 @@ export const createFlowEndpoints = (ctx: TwoFactorContext): Endpoint[] => {
               return 'expired' as const;
             }
 
-            const step = await verifyNewSecret({ req, secret: pending.secret!, code });
-
-            if (step === null) return 'wrong' as const;
-
-            const { codes, hashes } = createRecoveryCodes();
-
-            await writeUser({
+            const codes = await enableTwoFactor({
               req,
               slug,
               id: pending.userId,
-              data: {
-                [FIELDS.enabled]: true,
-                [FIELDS.secret]: pending.secret,
-                [FIELDS.recovery]: hashes,
-                [FIELDS.lastStep]: step,
-              },
+              secret: pending.secret!,
+              code,
               sessions: 'all',
             });
+
+            if (!codes) return 'wrong' as const;
 
             if (pending.response === 'json') await deletePending(req, slug, id);
             else await updatePending(req, slug, id, { ...pending, confirmed: true });

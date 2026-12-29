@@ -47,6 +47,7 @@ export function ConnectionForm({
 }) {
   const id = useId();
   const [method, setMethod] = useState<string>(initialMethod ?? (piece.oauth ? 'oauth' : 'secret'));
+  const secretSchema = method === 'secret' ? piece.secretSchema : undefined;
   const [value, setValue] = useState<unknown>(() =>
     piece.secretSchema ? initialConnectionValue(piece.secretSchema) : undefined,
   );
@@ -59,7 +60,7 @@ export function ConnectionForm({
     if (submitting.current) return;
     setError('');
 
-    if (method === 'oauth') {
+    if (!secretSchema) {
       submitting.current = true;
       setBusy(true);
       onBusyChange(true);
@@ -71,15 +72,9 @@ export function ConnectionForm({
       return;
     }
 
-    if (!piece.secretSchema) {
-      setError('Static credentials are not available for this integration.');
-
-      return;
-    }
-
     let body: string;
     try {
-      body = JSON.stringify(connectionInput({ field: piece.secretSchema, value }));
+      body = JSON.stringify(connectionInput({ field: secretSchema, value }));
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Check your credential values.');
 
@@ -140,13 +135,13 @@ export function ConnectionForm({
       <DialogHeader>
         <DialogTitle>{title ?? `Connect to ${piece.label}`}</DialogTitle>
         <DialogDescription>
-          {method === 'oauth'
-            ? 'Authorize access with your account.'
-            : 'Enter your credentials to link this integration.'}
+          {secretSchema
+            ? 'Enter your credentials to link this integration.'
+            : 'Authorize access with your account.'}
         </DialogDescription>
       </DialogHeader>
       <fieldset disabled={busy} className="frogbot-connections__form-fields">
-        {piece.oauth && piece.secret && (
+        {piece.oauth && piece.secretSchema && (
           <RadioGroup
             aria-label="Connection method"
             value={method}
@@ -166,9 +161,9 @@ export function ConnectionForm({
             </Label>
           </RadioGroup>
         )}
-        {method === 'secret' && piece.secretSchema && (
+        {secretSchema && (
           <ConnectionFields
-            field={piece.secretSchema}
+            field={secretSchema}
             label="Credential"
             value={value}
             onChange={setValue}
@@ -184,15 +179,15 @@ export function ConnectionForm({
         <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={busy || (method === 'secret' && !piece.secretSchema)}>
+        <Button type="submit" disabled={busy}>
           {busy && <GlowSpinner size={16} />}
           {busy
-            ? method === 'oauth'
-              ? 'Redirecting…'
-              : 'Connecting…'
-            : method === 'oauth'
-              ? `Continue with ${piece.oauthLabel ?? piece.label}`
-              : 'Connect'}
+            ? secretSchema
+              ? 'Connecting…'
+              : 'Redirecting…'
+            : secretSchema
+              ? 'Connect'
+              : `Continue with ${piece.oauthLabel ?? piece.label}`}
         </Button>
       </DialogFooter>
     </form>

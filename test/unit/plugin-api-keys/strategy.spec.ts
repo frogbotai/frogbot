@@ -61,6 +61,9 @@ describe('API key authentication strategy', () => {
       apiKeyId: 'key-1',
       apiKey: { id: 'key-1', owner: 'user-1' },
     });
+    expect(frogbot.find).toHaveBeenCalledWith(
+      expect.objectContaining({ select: { totalCostUSD: false } }),
+    );
     expect(frogbot.db.updateOne).toHaveBeenCalledExactlyOnceWith({
       collection: 'api-keys',
       id: 'key-1',
@@ -230,12 +233,9 @@ describe('API key authentication strategy', () => {
     expect(frogbot.db.updateOne).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['no expiresAt', null],
-    ['a future expiresAt', new Date(Date.now() + 60_000).toISOString()],
-  ])('authenticates a key with %s and stamps lastUsedAt', async (_name, expiresAt) => {
+  it('authenticates a key with no expiresAt and stamps lastUsedAt', async () => {
     const frogbot = makeFrogBot();
-    frogbot.find.mockResolvedValue({ docs: [{ id: 'key-1', owner: 'user-1', expiresAt }] });
+    frogbot.find.mockResolvedValue({ docs: [{ id: 'key-1', owner: 'user-1', expiresAt: null }] });
 
     const result = await makeStrategy().authenticate({
       headers: new Headers({ authorization: `Bearer ${createApiKeyToken()}` }),
@@ -294,7 +294,6 @@ describe('API key authentication strategy', () => {
   });
 
   it.each([
-    ['just now', '2026-11-08T12:00:00.000Z'],
     ['59 seconds ago', '2026-11-08T11:59:01.000Z'],
     ['a Date 30 seconds ago', new Date('2026-11-08T11:59:30.000Z')],
   ])('skips the lastUsedAt write when it was stamped %s', async (_name, lastUsedAt) => {

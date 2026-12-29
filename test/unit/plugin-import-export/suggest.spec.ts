@@ -80,6 +80,34 @@ describe('listImportTargets', () => {
     ]);
   });
 
+  it("labels a field in the user's language, else the app's fallback language, else by its name", () => {
+    const flattenedFields = [
+      { name: 'city', type: 'text', label: { de: 'Stadt', en: 'City', fr: 'Ville' } },
+      { name: 'street', type: 'text', label: { de: 'Straße', en: 'Street' } },
+      { name: 'zipCode', type: 'text', label: '' },
+      {
+        name: 'country',
+        type: 'text',
+        label: ({ t }: { t: (key: string) => string }) => t('land'),
+      },
+    ];
+
+    const t = (key: string) => `${key}!`;
+
+    const french = {
+      i18n: { fallbackLanguage: 'en', language: 'fr', t },
+      frogbot: { collections: { places: { config: { admin: {}, flattenedFields } } } },
+      t,
+    } as unknown as FrogBotRequest;
+
+    expect(listImportTargets(french, 'places').map(({ label }) => label)).toEqual([
+      'Ville',
+      'Street',
+      'Zip Code',
+      'land!',
+    ]);
+  });
+
   it('offers text, email and ID fields to match by, defaulting to useAsTitle, else ID', () => {
     const company = targets.find(({ field }) => field === 'company');
     const owner = targets.find(({ field }) => field === 'owner');

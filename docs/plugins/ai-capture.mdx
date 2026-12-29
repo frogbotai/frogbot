@@ -37,7 +37,7 @@ export default buildConfig({
 })
 ```
 
-The filesystem adapter defaults to `.frogbot/captures`. Production deployments should pass a shared, durable `storage` adapter implementing `put`, `get`, `delete`, and `list`.
+The filesystem adapter defaults to `.frogbot/captures`. Production deployments should pass a shared, durable `storage` adapter implementing `put`, `get` and `delete`.
 
 ## Capture policy
 
@@ -49,16 +49,18 @@ When the API keys plugin is also listed, in any order, capture adds `capture` an
 
 Incoming HTTP headers are never persisted. Set `maxBodyBytes` to reject captures whose serialized request, response, or error envelope exceeds the limit. The default is 10 MiB.
 
-The first release does not scrub fields inside messages, tools, responses, or errors. Treat the blob store as sensitive data and control access separately from ordinary admin access. Pass `access` to control who can read index rows.
+The first release does not scrub fields inside messages, tools, responses, or errors. Treat the blob store as sensitive data and control access separately from ordinary admin access. Set `overrides.access.read` to control who can read index rows.
 
 Capture writes run out of band. A storage or index failure is logged but does not fail the AI request. Because the blob and index are separate writes, an interrupted write can leave an unindexed blob. Content is never written to the primary database.
 
 ## Retention
 
-Set `retention: { days, cron? }` to register the pruning task `frogbot-prune-<collectionSlug>`. If you omit `retention`, captures are retained until you delete them.
+Set `retention: { days, cron? }` to register the pruning task `frogbot-prune-<slug>`. If you omit `retention`, captures are retained until you delete them.
 
 - **Schedule.** The task runs at midnight daily unless you set `cron`, on the `frogbot` queue, so FrogBot's runner prunes without extra setup.
-- **Each run** deletes captures whose `requestedAt` is older than `days`, 100 at a time. It deletes each blob before its index row. A storage or delete error fails the job.
+- **Each run** deletes captures whose `requestedAt` is older than `days`, 100 at a time. A capture that can't be deleted stays, and the job fails once the rest are gone.
+
+Deleting a capture, from this task or your own code, deletes its blob first. When the blob can't be deleted, its index row stays.
 
 ## Export
 
@@ -68,7 +70,7 @@ Set `retention: { days, cron? }` to register the pruning task `frogbot-prune-<co
 frogbot export:captures --from 2026-07-01 --to 2026-09-30 --user user-123 --output q3.jsonl
 ```
 
-Each line is one decompressed capture record, in `requestedAt` order. Every flag takes a value, either as the next argument or as `--flag=value`. Unknown flags and invalid dates fail the command.
+Each line is one decompressed capture record, in `requestedAt` order. Every flag takes a value, either as the next argument or as `--flag=value`. An unknown flag or a flag without a value exits with code `2`; an invalid date exits with code `1`.
 
 | Flag | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -84,10 +86,9 @@ Each line is one decompressed capture record, in `requestedAt` order. Every flag
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `enabled` | `boolean` | `false` | Enables capture globally. An API key's `capture` setting overrides it. |
-| `storage` | `CaptureStorage` | Filesystem adapter | Blob storage adapter implementing `put`, `get`, `delete`, and `list`. |
+| `storage` | `CaptureStorage` | Filesystem adapter | Blob storage adapter implementing `put`, `get` and `delete`. |
 | `storageRoot` | `string` | `'.frogbot/captures'` | Root directory for the filesystem adapter. Ignored when `storage` is set. |
-| `retention` | `false \| { days: number; cron?: string }` | `false` | Schedules deletion of captures older than `days` on the `frogbot` queue. `days` must be a positive integer; unset retains captures indefinitely. |
+| `retention` | `false \| { days: number; cron?: string }` | `false` | Schedules deletion of captures older than `days` on the `frogbot` queue. `days` must be a whole number from 1 to 36,500; unset retains captures indefinitely. |
 | `sampleRate` | `number` | `1` | Fraction of enabled requests to capture, from `0` to `1`. |
 | `maxBodyBytes` | `number` | `10485760` | Maximum serialized size of the request, response, or error envelope. Larger captures are skipped and logged. Must be a positive integer. |
-| `collectionSlug` | `string` | `'ai-captures'` | Slug for the content-free index collection. |
-| `access` | `Access` | Authenticated users | Read access for index rows. Index rows can't be created, updated, or deleted through the API. |
+| `overrides` | `CollectionOverrides` | None | Changes the content-free index collection: `slug` (default `'ai-captures'`), `access` (authenticated users read; nobody creates, updates or deletes rows through the API), `admin`, `hooks`, `fields` and any other collection key. `fields` must keep the plugin's own. |

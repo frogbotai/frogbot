@@ -3,6 +3,7 @@
 import { getToolName } from 'ai';
 import { use } from 'react';
 
+import { isRecord } from '../lib/isRecord.js';
 import { FilePart } from './file-part.js';
 import { fileMediaType } from './panel/file-viewers.js';
 import { useToolActions } from './tool-actions.js';
@@ -15,9 +16,6 @@ import {
 import type { ToolPartValue, ToolRendererProps } from './tool-registry.js';
 
 type SavedImage = { url: string; filename?: string; mediaType: string };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function savedImage(value: unknown): SavedImage | undefined {
   if (!isRecord(value) || typeof value.url !== 'string' || !value.url) return undefined;

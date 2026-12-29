@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -13,6 +13,8 @@ import type {
 } from '../../../../packages/frogbot/src/bin/deploy/types.js';
 
 const execFileAsync = promisify(execFile);
+
+const modifiedAt = new Date('2026-01-01T00:00:00Z');
 
 const gitEnv: NodeJS.ProcessEnv = {
   ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))),
@@ -133,13 +135,20 @@ export function testIO({
   return { io, stdout: () => lines(out), stderr: () => lines(err), opened, asked, choices };
 }
 
-/** A minimal app that passes the pre-checks. */
+/**
+ * A minimal app that passes the pre-checks. Its files share one modified time: the source archive
+ * stores it, so two copies of an app upload the same number of bytes.
+ */
 export async function writeApp(root: string, files: Record<string, string> = {}): Promise<void> {
-  await writeFiles(root, {
+  const app = {
     'package.json': '{"name":"@acme/Deals App"}',
     'pnpm-lock.yaml': '',
     'src/frogbot.config.ts': 'export default {};',
     'src/page.tsx': 'export default 1;',
     ...files,
-  });
+  };
+
+  await writeFiles(root, app);
+
+  for (const path of Object.keys(app)) await utimes(join(root, path), modifiedAt, modifiedAt);
 }

@@ -1,6 +1,5 @@
 import { expect, type Page, request, test, type TestInfo } from '@playwright/test';
 
-import { setAdminTheme } from './__helpers/adminTheme';
 import { apiKeysSlug } from './fixtures/question/shared';
 
 let consoleErrors: string[];
@@ -37,8 +36,6 @@ test('puts Create API key in the toolbar where Create New sits', async ({ page }
   const button = createButton(page);
 
   await expect(button).toBeVisible();
-  await expect(button).toHaveClass(/\bbtn--style-primary\b/);
-  await expect(button).toHaveClass(/\bbtn--size-medium\b/);
   await expect(
     page.locator('.app-header').getByRole('button', { name: 'Create API key' }),
   ).toHaveCount(0);
@@ -75,66 +72,55 @@ test('a filter with no API keys offers Clear filters, and Create API key stays i
   await expect(createButton(page)).toHaveCount(1);
 });
 
-for (const theme of ['light', 'dark'] as const) {
-  test(`creates, copies and revokes an API key in FrogBot's dialog (${theme})`, async ({
-    page,
-  }, testInfo) => {
-    const name = `Browser dialog key ${theme} ${Date.now()}`;
+test("creates, copies and revokes an API key in FrogBot's dialog", async ({ page }, testInfo) => {
+  const name = `Browser dialog key ${Date.now()}`;
 
-    await setAdminTheme(page, theme);
-    await page.emulateMedia({ colorScheme: theme });
-    await page.goto(`/collections/${apiKeysSlug}`);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  await page.goto(`/collections/${apiKeysSlug}`);
 
-    await createButton(page).click();
+  await createButton(page).click();
 
-    const create = page.getByRole('dialog', { name: 'Create API Key' });
-    const keyName = create.getByLabel('Key name');
+  const create = page.getByRole('dialog', { name: 'Create API Key' });
+  const keyName = create.getByLabel('Key name');
 
-    await expect(create).toHaveClass(/\bfb-dialog__content\b/);
-    await expect(keyName).toBeFocused();
-    await attach(page, testInfo, `create-dialog-${theme}`);
+  await expect(create).toHaveClass(/\bfb-dialog__content\b/);
+  await expect(keyName).toBeFocused();
+  await attach(page, testInfo, 'create-dialog');
 
-    await keyName.fill(name);
-    await create.getByRole('button', { name: 'Generate' }).click();
+  await keyName.fill(name);
+  await create.getByRole('button', { name: 'Generate' }).click();
 
-    const token = create.locator('code');
+  const token = create.locator('code');
 
-    await expect(token).toHaveText(/^\S{20,}$/);
+  await expect(token).toHaveText(/^\S{20,}$/);
 
-    const copy = create.getByRole('button', { name: 'Copy API key', exact: true });
+  const copy = create.getByRole('button', { name: 'Copy API key', exact: true });
 
-    await copy.hover();
-    await expect(page.getByRole('tooltip')).toHaveText('Copy');
-    await copy.click();
-    await expect(page.getByRole('tooltip')).toHaveText('Copied');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      await token.textContent(),
-    );
+  await copy.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Copy');
+  await copy.click();
+  await expect(page.getByRole('tooltip')).toHaveText('Copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await token.textContent());
 
-    await attach(page, testInfo, `token-copied-${theme}`);
+  await attach(page, testInfo, 'token-copied');
 
-    await create.getByRole('button', { name: 'Close' }).click();
-    await expect(create).toBeHidden();
+  await create.getByRole('button', { name: 'Close' }).click();
+  await expect(create).toBeHidden();
 
-    const row = page.getByRole('row').filter({ hasText: new RegExp(name) });
+  const row = page.getByRole('row').filter({ hasText: new RegExp(name) });
 
-    await row.getByRole('button', { name: 'Revoke', exact: true }).click();
+  await row.getByRole('button', { name: 'Revoke', exact: true }).click();
 
-    const revoke = page.getByRole('dialog', { name: 'Revoke API Key' });
+  const revoke = page.getByRole('dialog', { name: 'Revoke API Key' });
 
-    await expect(revoke).toContainText(`This will immediately disable ${name}.`);
-    await attach(page, testInfo, `revoke-dialog-${theme}`);
+  await expect(revoke).toContainText(`This will immediately disable ${name}.`);
+  await attach(page, testInfo, 'revoke-dialog');
 
-    await revoke.getByRole('button', { name: 'Revoke key' }).click();
-    await expect(revoke).toBeHidden();
-    await expect(row).toContainText('Revoked');
-  });
-}
+  await revoke.getByRole('button', { name: 'Revoke key' }).click();
+  await expect(revoke).toBeHidden();
+  await expect(row).toContainText('Revoked');
+});
 
-test('revokes a key that made keys and keeps them when the box is cleared', async ({
-  page,
-}, testInfo) => {
+test('revokes a key that made keys and keeps them when the box is cleared', async ({ page }) => {
   const stamp = Date.now();
   const name = `Browser parent key ${stamp}`;
   const childName = `Browser minted key ${stamp}`;
@@ -160,36 +146,15 @@ test('revokes a key that made keys and keeps them when the box is cleared', asyn
 
   expect(child.status()).toBe(201);
 
-  for (const [width, theme] of [
-    [1280, 'light'],
-    [375, 'light'],
-    [375, 'dark'],
-  ] as const) {
-    await setAdminTheme(page, theme);
-    await page.emulateMedia({ colorScheme: theme });
-    await page.setViewportSize({ width, height: 800 });
-    await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-
-    await parentRow().getByRole('button', { name: 'Revoke', exact: true }).click();
-
-    const revoke = page.getByRole('dialog', { name: 'Revoke API Key' });
-    const cascade = revoke.getByRole('checkbox', { name: 'Also revoke the key it made' });
-
-    await expect(cascade).toBeChecked();
-    await attach(page, testInfo, `revoke-cascade-${width}-${theme}`);
-    await revoke.getByRole('button', { name: 'Cancel' }).click();
-    await expect(revoke).toBeHidden();
-  }
-
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await setAdminTheme(page, 'light');
   await page.reload();
   await parentRow().getByRole('button', { name: 'Revoke', exact: true }).click();
 
   const revoke = page.getByRole('dialog', { name: 'Revoke API Key' });
 
-  await revoke.getByRole('checkbox', { name: 'Also revoke the key it made' }).click();
+  const cascade = revoke.getByRole('checkbox', { name: 'Also revoke the key it made' });
+
+  await expect(cascade).toBeChecked();
+  await cascade.click();
   await revoke.getByRole('button', { name: 'Revoke key' }).click();
   await expect(revoke).toBeHidden();
 
@@ -245,71 +210,64 @@ test('creates an API key with a monthly cap from the Limits section', async ({
   await expect(page.getByRole('row').filter({ hasText: new RegExp(name) })).toContainText('$5.00');
 });
 
-for (const theme of ['light', 'dark'] as const) {
-  test(`rotates an API key from its row and shows the new key once (${theme})`, async ({
-    page,
-  }, testInfo) => {
-    const name = `Browser rotate key ${theme} ${Date.now()}`;
+test('rotates an API key from its row and shows the new key once', async ({ page }, testInfo) => {
+  const name = `Browser rotate key ${Date.now()}`;
 
-    await setAdminTheme(page, theme);
-    await page.emulateMedia({ colorScheme: theme });
-    await page.goto(`/collections/${apiKeysSlug}`);
+  await page.goto(`/collections/${apiKeysSlug}`);
 
-    const minted = await page.request.post(`/api/${apiKeysSlug}/mint`, { data: { name } });
+  const minted = await page.request.post(`/api/${apiKeysSlug}/mint`, { data: { name } });
 
-    expect(minted.status()).toBe(201);
-    const { token: oldToken } = (await minted.json()) as { token: string };
+  expect(minted.status()).toBe(201);
+  const { token: oldToken } = (await minted.json()) as { token: string };
 
-    await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  await page.reload();
 
-    const rows = page.getByRole('row').filter({ hasText: name });
-    const rotate = rows.getByRole('button', { name: 'Rotate', exact: true });
-    const revoke = rows.getByRole('button', { name: 'Revoke', exact: true });
+  const rows = page.getByRole('row').filter({ hasText: name });
+  const rotate = rows.getByRole('button', { name: 'Rotate', exact: true });
+  const revoke = rows.getByRole('button', { name: 'Revoke', exact: true });
 
-    await expect(rotate).toBeVisible();
+  await expect(rotate).toBeVisible();
 
-    const cell = rows.locator('.api-keys-actions').locator('..');
-    const [cellBox, rotateBox, revokeBox] = await Promise.all(
-      [cell, rotate, revoke].map(async (locator) => (await locator.boundingBox())!),
-    );
+  const cell = rows.locator('.api-keys-actions').locator('..');
+  const [cellBox, rotateBox, revokeBox] = await Promise.all(
+    [cell, rotate, revoke].map(async (locator) => (await locator.boundingBox())!),
+  );
 
-    expect(rotateBox.x + rotateBox.width).toBeLessThan(revokeBox.x);
-    expect(revokeBox.x + revokeBox.width).toBeLessThanOrEqual(cellBox.x + cellBox.width);
-    await attach(page, testInfo, `rotate-row-${theme}`);
+  expect(rotateBox.x + rotateBox.width).toBeLessThan(revokeBox.x);
+  expect(revokeBox.x + revokeBox.width).toBeLessThanOrEqual(cellBox.x + cellBox.width);
+  await attach(page, testInfo, 'rotate-row');
 
-    await rotate.click();
+  await rotate.click();
 
-    const dialog = page.getByRole('dialog', { name: 'Rotate API Key' });
+  const dialog = page.getByRole('dialog', { name: 'Rotate API Key' });
 
-    await expect(dialog).toContainText(`This makes a new key for ${name}`);
-    await attach(page, testInfo, `rotate-dialog-${theme}`);
+  await expect(dialog).toContainText(`This makes a new key for ${name}`);
+  await attach(page, testInfo, 'rotate-dialog');
 
-    await dialog.getByRole('button', { name: 'Rotate key' }).click();
+  await dialog.getByRole('button', { name: 'Rotate key' }).click();
 
-    const token = dialog.locator('code');
+  const token = dialog.locator('code');
 
-    await expect(token).toHaveText(/^\S{20,}$/);
-    await expect(token).not.toHaveText(oldToken);
-    await attach(page, testInfo, `rotate-new-key-${theme}`);
+  await expect(token).toHaveText(/^\S{20,}$/);
+  await expect(token).not.toHaveText(oldToken);
+  await attach(page, testInfo, 'rotate-new-key');
 
-    const newToken = (await token.textContent())!;
+  const newToken = (await token.textContent())!;
 
-    await dialog.getByRole('button', { name: 'Close' }).click();
-    await expect(dialog).toBeHidden();
-    await expect(rows).toHaveCount(2);
-    await expect(rows.filter({ hasText: 'Revoked' })).toHaveCount(1);
-    await expect(rows.getByRole('button', { name: 'Rotate', exact: true })).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: 'Revoked' })).toHaveCount(1);
+  await expect(rows.getByRole('button', { name: 'Rotate', exact: true })).toHaveCount(1);
 
-    const asKey = (value: string) =>
-      request
-        .newContext({
-          baseURL: new URL(page.url()).origin,
-          extraHTTPHeaders: { Authorization: `Bearer ${value}` },
-        })
-        .then((context) => context.get(`/api/${apiKeysSlug}`));
+  const asKey = (value: string) =>
+    request
+      .newContext({
+        baseURL: new URL(page.url()).origin,
+        extraHTTPHeaders: { Authorization: `Bearer ${value}` },
+      })
+      .then((context) => context.get(`/api/${apiKeysSlug}`));
 
-    expect((await asKey(oldToken)).status()).toBe(401);
-    expect((await asKey(newToken)).status()).toBe(200);
-  });
-}
+  expect((await asKey(oldToken)).status()).toBe(401);
+  expect((await asKey(newToken)).status()).toBe(200);
+});

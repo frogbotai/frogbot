@@ -2,8 +2,6 @@ import { createHmac } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import {
   pieceActionDefinition,
   pieceFactoryDefinition,
@@ -16,6 +14,7 @@ import {
   cardDeadline,
   cardMovedToList,
 } from '../../../packages/pieces/piece-trello/src/triggers.js';
+import { json } from '../pieces/fetchRecorder.js';
 
 const auth = {
   username: 'trello-key',
@@ -30,13 +29,6 @@ const req = () =>
     },
     user: null,
   }) as never;
-
-function json(value: unknown, status = 200) {
-  return new Response(JSON.stringify(value), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 function webhookRequest(delivery: unknown, webhookUrl: string, valid = true) {
   const body = JSON.stringify(delivery);

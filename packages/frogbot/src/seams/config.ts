@@ -169,7 +169,8 @@ export function fromPayloadField(field: PayloadField): Field {
 }
 
 /**
- * Payload's `flattenTopLevelFields` for FrogBot fields; named tabs come back as `type: 'tab'`.
+ * A collection's top-level fields as they are stored: rows, collapsibles, unnamed groups and
+ * unnamed tabs unwrapped. Named tabs come back as `type: 'tab'`.
  * `keepPresentationalFields` keeps `ui` fields, which store nothing but can be list columns.
  */
 export function flattenTopLevelFields(

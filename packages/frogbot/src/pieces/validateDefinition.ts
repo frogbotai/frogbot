@@ -1,3 +1,4 @@
+import { isURLSafeSlug } from '../utilities/isURLSafeSlug.js';
 import { validateOAuthRecipe } from './oauth.js';
 import { validateProvider } from './provider.js';
 import type { PieceDefinition } from './types.js';
@@ -23,7 +24,7 @@ const methodSlug = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 export function validateDefinition(definition: PieceDefinition): void {
   const { slug: piece, actions, triggers = [] } = definition;
 
-  if (!piece.trim() || piece !== piece.trim() || encodeURIComponent(piece) !== piece) {
+  if (!isURLSafeSlug(piece)) {
     throw new Error(`[frogbot] Piece slug '${piece}' is not URL-safe.`);
   }
 

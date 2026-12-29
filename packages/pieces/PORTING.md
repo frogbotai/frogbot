@@ -54,7 +54,7 @@ Keep a small piece's actions in `actions.ts`. Once they cover several vendor res
 - Internal modules import each other directly. Do not import internal code through `index.ts`.
 - Add a capability module only when the piece implements that capability. Do not create empty placeholders.
 - If the piece ships generated types, run `frogbot generate:piece-types` after schema changes and ship the resulting `piece-types.ts` file.
-- Do not register placeholder actions. If an action cannot be implemented without a new product or dependency decision, stop and report the blocker rather than shipping an action that always fails. `frogbot pieces:port` scaffolds an `example` action in `index.ts` so the fresh package builds; replace it with the first ported action.
+- Do not register placeholder actions. If an action cannot be implemented without a new product or dependency decision, stop and report the blocker rather than shipping an action that always fails.
 
 ## Action and trigger helpers
 
@@ -389,7 +389,7 @@ Examples: `linear_linear_create_issue` becomes `createIssue`; `gmail_get_mail` b
 - Test every dynamic options callback and each trigger callback directly. OAuth and unhosted trigger behavior may be declaration/type tests until their hosts exist.
 - Adapt useful upstream behavior tests from the selected source revision when available. Missing published tests are not a blocker, and wholesale migration is unnecessary.
 - Never recreate discarded engine APIs to reuse an upstream test.
-- Before removing `.legacy`, confirm every registered upstream action and trigger is covered by the README mapping, deliberate drops name the owning native primitive, and the native package tree has no `@activepieces` reference or dependency.
+- Before finishing, confirm every registered upstream action and trigger is covered by the README mapping, deliberate drops name the owning native primitive, and the native package tree has no `@activepieces` reference or dependency.
 
 ### Channel conformance fixtures
 

@@ -85,7 +85,11 @@ export const CHECK_INPUTS = {
   tests: ['test/**', 'packages/**/src/**', 'vitest.config.ts'],
   'ticket-docs': [],
   'typed-lint': ['**/*.{ts,tsx}', '.oxlintrc.json', '**/tsconfig*.json'],
-  'ui-architecture': ['packages/ui/src/**'],
+  'ui-architecture': [
+    'packages/ui/src/**',
+    'packages/plugins/*/src/**/*.css',
+    'scripts/lib/wideHasRules.mjs',
+  ],
 };
 
 const STRUCTURAL_CHECKS = [
@@ -113,6 +117,7 @@ const LEVELS = ['typecheck', 'unit', 'int'];
 
 const PROJECT_GROUPS = {
   unit: 'unit',
+  'unit-isolated': 'unit',
   ui: 'ui',
   int: 'int',
   'gateway-integration': 'int',

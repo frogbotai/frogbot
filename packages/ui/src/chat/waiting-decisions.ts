@@ -50,9 +50,10 @@ export function useWaitingCalls({
   toolRenderers: readonly ToolRenderer[];
   composerTools: readonly string[] | undefined;
 }) {
+  const settled = pending ? undefined : message;
+
   return useMemo(() => {
-    const parts =
-      !pending && message?.role === 'assistant' ? message.parts.filter(isToolUIPart) : [];
+    const parts = settled?.role === 'assistant' ? settled.parts.filter(isToolUIPart) : [];
 
     const running = parts.filter(({ state }) => state === 'input-available');
     const approvals = parts.filter(
@@ -80,5 +81,5 @@ export function useWaitingCalls({
       decisions,
       count: running.length + approvals.length,
     };
-  }, [composerTools, hidden, message, pending, toolRenderers]);
+  }, [composerTools, hidden, settled, toolRenderers]);
 }

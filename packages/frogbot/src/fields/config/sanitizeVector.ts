@@ -1,54 +1,30 @@
 import { ValidationError } from 'payload';
-import { json as validateJSON } from 'payload/shared';
 
 import type { MapVectorField } from '../../database/types.js';
 import { fromPayloadField, toPayloadField } from '../../seams/config.js';
 import { validateVector } from '../validations.js';
-import { sanitizeDescriptionAppearance } from './sanitizeDescriptionAppearance.js';
-import { FIELD_CELL_PATH, sanitizeOptionColors } from './sanitizeOptionColors.js';
-import {
-  getSystemKind,
-  type OnAutonumber,
-  type OnAutonumberKey,
-  sanitizeSystemKind,
-} from './sanitizeSystemKinds.js';
-import { assertNoTypescriptSchema } from './sanitizeTypescriptSchema.js';
-import type { Field, JSONField, JSONSchemaTransform, UploadField, VectorField } from './types.js';
+import type { Field, JSONField, JSONSchemaTransform, VectorField } from './types.js';
 
-type VectorOwner =
-  { block?: undefined; collection: string } | { block: string; collection?: undefined };
-
-type SanitizeVectorFieldsArgs = VectorOwner & {
-  fields: readonly Field[];
-  locked?: boolean;
-  partlyLocked?: boolean;
-  mapVectorField?: MapVectorField;
-  onAutonumber?: OnAutonumber;
-  onAutonumberKey?: OnAutonumberKey;
-};
-
-type SanitizeVectorFieldArgs = VectorOwner & {
+type SanitizeVectorFieldArgs = {
+  block?: string;
+  collection?: string;
   field: VectorField;
   mapVectorField?: MapVectorField;
+  owner: string;
   path: string;
 };
 
-function joinPath(parent: string, name: string): string {
-  return [parent, name].filter(Boolean).join('.');
-}
-
-function sanitizeVectorField({
+export function sanitizeVectorField({
   block,
   collection,
   field,
   mapVectorField,
+  owner,
   path,
 }: SanitizeVectorFieldArgs): Field {
   const { dimensions, validate, ...rest } = field;
 
   if (!Number.isSafeInteger(dimensions) || dimensions <= 0) {
-    const owner = collection ? `collection '${collection}'` : `block '${block}'`;
-
     throw new Error(
       `[frogbot] Vector field '${path}' in ${owner} requires positive integer dimensions.`,
     );

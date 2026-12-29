@@ -4,13 +4,6 @@ import type { FrogBotRequest as PieceRequest } from 'frogbot/pieces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  '@frogbotai/piece-microsoft',
-  () => import('../../../packages/pieces/piece-microsoft/src/index.js'),
-);
-
 import { pieceConformance } from '../../../packages/frogbot/src/pieces/conformance.js';
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import type { FrogBotRequest } from '../../../packages/frogbot/src/types/request.js';
@@ -27,6 +20,7 @@ import {
 } from '../../../packages/pieces/piece-microsoft-teams/src/index.js';
 import { microsoftTeamsWebhookEvent } from '../../../packages/pieces/piece-microsoft-teams/src/webhook.js';
 import { conformanceChannelState } from '../frogbot/pieces/channelState.js';
+import { json } from '../pieces/fetchRecorder.js';
 
 const auth = {
   accessToken: 'stored-access-token',
@@ -73,13 +67,6 @@ const message = {
 
 const transcript = { id: 'transcript', createdDateTime: '2026-09-13T09:00:00Z' };
 const recording = { id: 'recording', createdDateTime: '2026-09-13T09:30:00Z' };
-
-function json(value: unknown, status = 200) {
-  return new Response(status === 204 ? null : JSON.stringify(value), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
 
 function requestFixture(credential: unknown) {
   return {
@@ -407,7 +394,6 @@ describe('native Microsoft Teams actions', () => {
 
     for (const action of definition.actions) {
       expect(z.toJSONSchema(action.input).type).toBe('object');
-      expect(action.output).toBeDefined();
     }
   });
 

@@ -43,23 +43,15 @@ export const importColumnsEndpoint = (props: ColumnsEndpointProps): Endpoint => 
 
     const previous = await findPreviousColumns(req, request);
 
-    const response: ImportColumnsResponse = previous
-      ? {
-          headers,
-          samples,
-          targets,
-          columns: sanitizeColumns({ headers, columns: previous, targets, fields }),
-          source: 'previous',
-        }
-      : {
-          headers,
-          samples,
-          targets,
-          columns: suggestColumns({ headers, targets, fields }),
-          source: 'names',
-        };
-
-    return Response.json(response);
+    return Response.json({
+      headers,
+      samples,
+      targets,
+      columns: previous
+        ? sanitizeColumns({ headers, columns: previous, targets, fields })
+        : suggestColumns({ headers, targets, fields }),
+      source: previous ? 'previous' : 'names',
+    } satisfies ImportColumnsResponse);
   },
 });
 

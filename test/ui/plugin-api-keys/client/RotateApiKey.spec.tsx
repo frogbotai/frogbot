@@ -11,7 +11,10 @@ vi.mock('@frogbotai/ui/admin', () => ({
   useRouteCache: () => ({ clearRouteCache }),
 }));
 
-const { ApiKeyActions, RotateApiKey } =
+const { ApiKeyActions } =
+  await import('../../../../packages/plugins/plugin-api-keys/src/client/ApiKeyActions.js');
+
+const { RotateApiKey } =
   await import('../../../../packages/plugins/plugin-api-keys/src/client/RotateApiKey.js');
 
 const reply = (body: unknown, ok = true) => ({ ok, json: () => Promise.resolve(body) }) as Response;
@@ -57,33 +60,11 @@ describe('Rotate API key', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('reads hidden owners in one request for every row', async () => {
-    vi.mocked(fetch).mockResolvedValue(
-      reply({
-        docs: [
-          { id: 'a', owner: 7 },
-          { id: 'b', owner: 8 },
-        ],
-      }),
-    );
+  it('hides Rotate on a row that came without its owner', () => {
+    render(<RotateApiKey rowData={{ id: 'key-1', name: 'Deploy' }} />);
 
-    render(
-      <>
-        <RotateApiKey rowData={{ id: 'a', name: 'Mine' }} />
-        <RotateApiKey rowData={{ id: 'b', name: 'Theirs' }} />
-      </>,
-    );
-
-    await screen.findByRole('button', { name: 'Rotate' });
-
-    expect(screen.getAllByRole('button', { name: 'Rotate' })).toHaveLength(1);
-    expect(fetch).toHaveBeenCalledOnce();
-
-    const url = new URL(String(vi.mocked(fetch).mock.calls[0]?.[0]), 'http://x');
-
-    expect(url.pathname).toBe('/api/api-keys');
-    expect(url.searchParams.get('where[id][in]')).toBe('a,b');
-    expect(url.searchParams.get('select[owner]')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Rotate' })).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('confirms, rotates, and shows the new key once', async () => {

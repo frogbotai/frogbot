@@ -17,6 +17,7 @@ import { catalogVersion } from './lib/workspace.mjs';
 const repoRoot = process.cwd();
 const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'frogbot-ui-'));
 const appRoot = path.join(temporaryRoot, 'app');
+const uiSource = path.join(repoRoot, 'packages/ui/src');
 const installedFields = ['dependencies', 'peerDependencies', 'optionalDependencies'];
 
 const subpaths = [
@@ -129,12 +130,26 @@ try {
   assert.match(css, /@import "\.\/utilities\.css"/);
   assert.match(css, /var\(--color-text\)/);
 
-  const clientEntry = fs.readFileSync(
-    path.join(extractedRoot, 'dist/components/select.js'),
-    'utf8',
-  );
+  const clientFiles = fs
+    .readdirSync(uiSource, { recursive: true })
+    .filter((file) => /(?<!\.d)\.tsx?$/.test(file))
+    .filter((file) =>
+      fs.readFileSync(path.join(uiSource, file), 'utf8').startsWith("'use client';"),
+    )
+    .map((file) => file.replace(/\.tsx?$/, '.js'));
 
-  assert.equal(clientEntry.split('\n')[0], "'use client';");
+  assert.ok(clientFiles.length > 0);
+
+  assert.deepEqual(
+    clientFiles.filter(
+      (file) =>
+        !fs
+          .readFileSync(path.join(extractedRoot, 'dist', file), 'utf8')
+          .startsWith("'use client';"),
+    ),
+    [],
+    'these client files lost their "use client" line in the build',
+  );
 
   fs.mkdirSync(path.join(appRoot, 'src'), { recursive: true });
 
@@ -322,7 +337,6 @@ export const picker = (
     `[test-ui-package] Vite smoke app JS: ${(zlib.gzipSync(bundle).length / 1024).toFixed(1)} KB gzipped`,
   );
 
-  assert.match(bundle, /Navigation/);
   assert.match(bundle, /Bundled chat/);
   assert.match(bundle, /fb-chat__composer/);
   assert.ok(!bundle.includes('FrogBotSDKError'), './chat bundled @frogbotai/sdk');

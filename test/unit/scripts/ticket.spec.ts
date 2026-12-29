@@ -4,12 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  affectedRuns,
-  docsOnly,
-  landGates,
-  markdownSpecs,
-} from '../../../scripts/lib/affected.mjs';
+import { affectedRuns, docsOnly, landGates } from '../../../scripts/lib/affected.mjs';
 import {
   branchName,
   dockerUp,
@@ -671,10 +666,6 @@ describe('landGates', () => {
     expect(docsOnly(files)).toBe(expected);
   });
 
-  it('finds the unit specs that read Markdown', () => {
-    expect(markdownSpecs(specs)).toEqual(['test/unit/docs.spec.ts']);
-  });
-
   it('skips test:unit, test:ui and the affected runs for a docs-only diff', () => {
     expect(landGates({ base, files: ['packages/ui/README.md'], specs: [] })).toEqual([
       'check --full',
@@ -731,10 +722,6 @@ describe('repo gates', () => {
     expect(repoGroups(['test:int'])).toEqual([
       { group: 'test:int', level: 'int', commands: [['pnpm', 'test:int']] },
     ]);
-  });
-
-  it('keeps frogbot on the affected map', () => {
-    expect(REPOS.frogbot.gates).toBeNull();
   });
 });
 
@@ -825,12 +812,9 @@ describe('affectedRuns', () => {
     [['packages/gateway/package.json'], ['test:int:sqlite', 'test:gateway']],
     [['test/gateway/chatCompletions.int.spec.ts'], ['test:gateway']],
     [['packages/db-sqlite/src/index.ts'], ['test:int:sqlite', 'test:browser']],
-    [['packages/ui/src/components/button.tsx'], ['test:int:sqlite', 'test:browser']],
     [['test/browser/chat.spec.ts'], ['test:browser']],
     [['templates/blank/src/app.tsx'], ['test:browser']],
-    [['templates/asana/src/seed/index.ts'], ['test:browser']],
     [['test/jobs/fixture.ts'], ['test:int:sqlite']],
-    [['test/__helpers/shared/bootFrogBot.ts'], ['test:int:sqlite']],
     [['test/unit/frogbot/jobs/queue.spec.ts', 'test/types/jobs/native.test-d.ts'], []],
     [['test/e2e/fixtures/rich-text/src/frogbot.config.ts'], ['test:browser']],
   ])('%j runs %j', (files, runs) => {

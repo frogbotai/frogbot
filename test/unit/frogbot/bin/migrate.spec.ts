@@ -126,9 +126,8 @@ describe('migrate', () => {
       const thrown = await migrate(['migrate:status']).catch((error: unknown) => error);
 
       expect(exitCodeOf(thrown)).toBe(2);
-      expect(failureJson('migrate:status', thrown).error).toMatchObject({
-        code: 'request.invalid',
-        detail: '`port` must be a number.',
+      await expect(failureJson('migrate:status', thrown)).resolves.toMatchObject({
+        error: { code: 'request.invalid', detail: '`port` must be a number.' },
       });
     });
 
@@ -402,11 +401,11 @@ describe('migrate', () => {
 
     it('creates from a FrogBot predefined migration', async () => {
       await expect(
-        migrate(['migrate:create', 'upgrade', '--file', 'frogbot/migrations/upgrade-0.34']),
+        migrate(['migrate:create', 'upgrade', '--file', 'frogbot/migrations/upgrade-0.45']),
       ).resolves.toBeDefined();
 
       expect(mocks.adapter.createMigration).toHaveBeenCalledWith(
-        expect.objectContaining({ file: 'frogbot/migrations/upgrade-0.34' }),
+        expect.objectContaining({ file: 'frogbot/migrations/upgrade-0.45' }),
       );
     });
   });

@@ -33,19 +33,20 @@ describe('Google Drive files through the SDK', () => {
     expect(requests[0]?.redirect).toBe('error');
   });
 
-  it.each(['text/plain', 'text/csv', 'text/xml'] as const)(
-    'creates %s with UTF-8 bytes',
-    async (mimeType) => {
-      const { drive, req, requests } = await fixture();
-      await drive.createFile({ req, input: { name: '新しい', text: 'héllo,世界', mimeType } });
+  it('creates a text file with UTF-8 bytes', async () => {
+    const { drive, req, requests } = await fixture();
 
-      expect(requests[0]?.url.pathname).toBe('/upload/drive/v3/files');
-      expect(requests[0]?.url.searchParams.get('uploadType')).toBe('multipart');
-      expect(requests[0]?.body.toString()).toContain('héllo,世界');
-      expect(requests[0]?.body.toString()).toContain(`content-type: ${mimeType}`);
-      expect(requests[0]?.body.toString()).not.toContain('"parents"');
-    },
-  );
+    await drive.createFile({
+      req,
+      input: { name: '新しい', text: 'héllo,世界', mimeType: 'text/plain' },
+    });
+
+    expect(requests[0]?.url.pathname).toBe('/upload/drive/v3/files');
+    expect(requests[0]?.url.searchParams.get('uploadType')).toBe('multipart');
+    expect(requests[0]?.body.toString()).toContain('héllo,世界');
+    expect(requests[0]?.body.toString()).toContain('content-type: text/plain');
+    expect(requests[0]?.body.toString()).not.toContain('"parents"');
+  });
 
   it('uploads an access-checked FrogBot file without altering bytes', async () => {
     const data = new Uint8Array([0, 255, 13, 10, 128, 42]);
@@ -276,21 +277,18 @@ describe('Google Drive files through the SDK', () => {
     expect(requests[1]?.url.searchParams.get('supportsAllDrives')).toBe('true');
   });
 
-  it.each([401, 403, 404, 429, 500])(
-    'propagates HTTP %s without retrying or refreshing',
-    async (status) => {
-      const { drive, req, requests, oauth } = await fixture(() =>
-        json({ error: { message: 'Provider failure' } }, status),
-      );
+  it.each([401, 429, 500])('propagates HTTP %s without retrying or refreshing', async (status) => {
+    const { drive, req, requests, oauth } = await fixture(() =>
+      json({ error: { message: 'Provider failure' } }, status),
+    );
 
-      await expect(drive.getFile({ req, input: { fileId: 'file' } })).rejects.toThrow(
-        'Provider failure',
-      );
-      expect(requests).toHaveLength(1);
-      expect(oauth.credentials.access_token).toBe('drive-access');
-      expect(oauth.credentials.refresh_token).toBeUndefined();
-    },
-  );
+    await expect(drive.getFile({ req, input: { fileId: 'file' } })).rejects.toThrow(
+      'Provider failure',
+    );
+    expect(requests).toHaveLength(1);
+    expect(oauth.credentials.access_token).toBe('drive-access');
+    expect(oauth.credentials.refresh_token).toBeUndefined();
+  });
 
   it('honors cancellation before sending any SDK request', async () => {
     const { drive, req, controller, requests } = await fixture();

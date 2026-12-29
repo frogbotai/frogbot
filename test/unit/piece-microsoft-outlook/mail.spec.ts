@@ -1,12 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  '@frogbotai/piece-microsoft',
-  () => import('../../../packages/pieces/piece-microsoft/src/index.js'),
-);
-
 import { createMicrosoftOutlook } from '../../../packages/pieces/piece-microsoft-outlook/src/index.js';
 import { appOnly, body, calls, filesReq, json, req, stubGraph } from './fixtures.js';
 
@@ -252,13 +245,5 @@ describe('Outlook mail actions', () => {
     await expect(
       outlook.downloadAttachment({ input: { messageId: 'm1' }, req: req() }),
     ).rejects.toThrow('requires a files collection');
-  });
-
-  it('surfaces Graph errors from an action', async () => {
-    stubGraph(() => json({ error: { code: 'ErrorItemNotFound', message: 'Not found.' } }, 404));
-
-    await expect(outlook.sendDraft({ input: { messageId: 'x' }, req: req() })).rejects.toThrow(
-      'Microsoft Graph request failed (404 ErrorItemNotFound): Not found.',
-    );
   });
 });

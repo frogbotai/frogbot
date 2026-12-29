@@ -1,3 +1,4 @@
+import { text } from '../lib/text.js';
 import type { UserAvatarProps } from './user-avatar.js';
 
 /** A user as any surface has them: a document, or the parts of one a list loaded. */
@@ -10,10 +11,6 @@ export type AvatarUser = {
 
 /** What `resolveUserAvatar` hands `UserAvatar`. */
 export type ResolvedUserAvatar = Pick<UserAvatarProps, 'colorSeed' | 'email' | 'gravatar' | 'src'>;
-
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
 
 /**
  * The one way FrogBot draws a person: their `avatarField()` photo, else their Gravatar when

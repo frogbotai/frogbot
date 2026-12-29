@@ -1,36 +1,26 @@
-import { relationID } from 'frogbot/internal';
+import type { FrogBotRequest } from 'frogbot';
 
 import { KeyLimitsFields } from './client/KeyLimitsFields.js';
-import { budgetDescription, modelsDescription, ownerTitle } from './keys.js';
+import {
+  budgetDescription,
+  loadOwner,
+  modelsDescription,
+  type OwnerDocument,
+  ownerTitle,
+} from './keys.js';
 import { readPolicy } from './policy.js';
-
-type OwnerDocument = Record<string, unknown> & { id?: number | string };
 
 type DescriptionProps = {
   authCollection: string;
-  data?: { owner?: unknown };
-  req?: {
-    frogbot?: {
-      findByID: (args: {
-        collection: string;
-        id: number | string;
-        depth: number;
-        overrideAccess: boolean;
-        req: unknown;
-      }) => Promise<unknown>;
-    };
-  };
+  data?: unknown;
+  req?: FrogBotRequest;
   titleField?: string;
 };
 
-async function findOwner({ authCollection, data, req }: DescriptionProps) {
-  const id = relationID(data?.owner);
+async function ownerOf({ authCollection, data, req, titleField }: DescriptionProps) {
+  const owner = req?.frogbot ? await loadOwner(req, authCollection, data) : undefined;
 
-  if (id === null || !req?.frogbot) return undefined;
-
-  return (await req.frogbot
-    .findByID({ collection: authCollection, id, depth: 0, overrideAccess: true, req })
-    .catch(() => undefined)) as OwnerDocument | undefined;
+  return { owner, title: owner ? ownerTitle(owner, titleField) : 'the owner' };
 }
 
 function Description({ path, text }: { path: string; text: string }) {
@@ -39,16 +29,14 @@ function Description({ path, text }: { path: string; text: string }) {
 
 /** The key's model list description, naming its owner. */
 export async function KeyModelsDescription(props: DescriptionProps) {
-  const owner = await findOwner(props);
-  const title = owner ? ownerTitle(owner, props.titleField) : 'the owner';
+  const { title } = await ownerOf(props);
 
   return <Description path="models" text={modelsDescription(title)} />;
 }
 
 /** The key's monthly cap description: the owner's budget, or no cap. */
 export async function KeyBudgetDescription(props: DescriptionProps) {
-  const owner = await findOwner(props);
-  const title = owner ? ownerTitle(owner, props.titleField) : 'the owner';
+  const { owner, title } = await ownerOf(props);
   const budget = owner ? readPolicy(owner).monthlyBudgetUSD : undefined;
 
   return <Description path="monthlyBudget" text={budgetDescription(title, budget)} />;

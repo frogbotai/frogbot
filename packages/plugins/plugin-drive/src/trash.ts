@@ -1,20 +1,15 @@
-import {
-  commitTransaction,
-  type DocID,
-  type Endpoint,
-  type FrogBotRequest,
-  initTransaction,
-  killTransaction,
-} from 'frogbot';
+import type { DocID, Endpoint, FrogBotRequest, Where } from 'frogbot';
 
 import { canAccess } from './access.js';
 import { PURGE_CONTEXT_KEY } from './collections.js';
-import { asItems, failure, isDocID, readBody, requireUser } from './endpoints/shared.js';
+import { asItems, driveEndpoint, isDocID } from './endpoints/shared.js';
 import { driveError } from './errors.js';
 import { forgetMarks } from './marks.js';
 import {
   activeKinds,
+  ancestors,
   assertAllowed,
+  chunks,
   collectionOf,
   type DriveItemDoc,
   type DriveRuntime,
@@ -25,8 +20,7 @@ import {
 } from './runtime.js';
 import type { DriveItem } from './types.js';
 
-/** Items in the trash longer than this are deleted for good by the daily `drive-purge` job. */
-export const TRASH_DAYS = 30;
+const TRASH_DAYS = 30;
 
 async function editable(
   runtime: DriveRuntime,
@@ -58,36 +52,47 @@ function byKind(items: readonly DriveItem[], kind: DriveItem['kind']): DocID[] {
   return items.filter((item) => item.kind === kind).map(({ id }) => id);
 }
 
-async function liveInside(
+async function matching(
   runtime: DriveRuntime,
   req: FrogBotRequest,
-  folders: readonly DocID[],
+  items: readonly DriveItem[],
+  where: Where,
 ): Promise<DriveItem[]> {
-  const inside: DriveItem[] = [];
-
-  for (const folder of folders) inside.push(...(await subtree(runtime, req, folder)).flat());
-
-  const live: DriveItem[] = [];
+  const found: DriveItem[] = [];
 
   for (const kind of activeKinds(runtime)) {
-    const ids = byKind(inside, kind);
+    for (const part of chunks(byKind(items, kind))) {
+      const { docs } = await req.frogbot.find({
+        collection: collectionOf(runtime, kind),
+        where: { and: [{ id: { in: part } }, where] },
+        select: { deletedAt: true },
+        depth: 0,
+        trash: true,
+        pagination: false,
+        overrideAccess: true,
+        req,
+      });
 
-    if (ids.length === 0) continue;
-
-    const { docs } = await req.frogbot.find({
-      collection: collectionOf(runtime, kind),
-      where: { id: { in: ids } },
-      select: { deletedAt: true },
-      depth: 0,
-      pagination: false,
-      overrideAccess: true,
-      req,
-    });
-
-    live.push(...docs.map((doc) => ({ kind, id: (doc as { id: DocID }).id })));
+      found.push(...docs.map((doc) => ({ kind, id: (doc as { id: DocID }).id })));
+    }
   }
 
-  return live;
+  return found;
+}
+
+async function setDeletedAt(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  items: readonly DriveItem[],
+  deletedAt: string | null,
+): Promise<void> {
+  for (const kind of activeKinds(runtime)) {
+    await assertAllowed(runtime, req, kind, 'update', byKind(items, kind));
+  }
+
+  for (const kind of activeKinds(runtime)) {
+    await writeEach(req, collectionOf(runtime, kind), byKind(items, kind), { deletedAt });
+  }
 }
 
 /**
@@ -105,17 +110,16 @@ export async function trashItems(
     if (!(await editable(runtime, req, item)).deletedAt) live.push(item);
   }
 
-  const deletedAt = new Date().toISOString();
-  const inside = await liveInside(runtime, req, byKind(live, 'folder'));
-  const all = unique([...live, ...inside]);
+  const inside: DriveItem[] = [];
 
-  for (const kind of activeKinds(runtime)) {
-    await assertAllowed(runtime, req, kind, 'update', byKind(all, kind));
+  for (const folder of byKind(live, 'folder')) {
+    inside.push(...(await subtree(runtime, req, folder)).flat());
   }
 
-  for (const kind of activeKinds(runtime)) {
-    await writeEach(req, collectionOf(runtime, kind), byKind(all, kind), { deletedAt });
-  }
+  const liveInside = await matching(runtime, req, inside, { deletedAt: { exists: false } });
+  const all = unique([...live, ...liveInside]);
+
+  await setDeletedAt(runtime, req, all, new Date().toISOString());
 
   return all.length;
 }
@@ -168,14 +172,11 @@ async function deleteTree(
   item: DriveItem,
   levels: DriveItem[][],
 ): Promise<number> {
+  const contentsFirst = activeKinds(runtime).reverse();
   let count = 0;
 
-  const deleteOrder: DriveItem['kind'][] = runtime.artifactsSlug
-    ? ['artifact', 'file', 'folder']
-    : ['file', 'folder'];
-
   for (const level of [...levels.reverse(), [item]]) {
-    for (const kind of deleteOrder) {
+    for (const kind of contentsFirst) {
       const ids = byKind(level, kind);
 
       if (ids.length === 0) continue;
@@ -220,53 +221,21 @@ export async function restoreItems(
     restored.push(item);
 
     if (item.kind === 'folder') {
-      for (const level of await subtree(runtime, req, item.id)) {
-        for (const kind of activeKinds(runtime)) {
-          const ids = byKind(level, kind);
+      const inside = (await subtree(runtime, req, item.id)).flat();
 
-          if (ids.length === 0) continue;
-
-          const { docs } = await req.frogbot.find({
-            collection: collectionOf(runtime, kind),
-            where: { and: [{ id: { in: ids } }, { deletedAt: { equals: doc.deletedAt } }] },
-            select: { deletedAt: true },
-            depth: 0,
-            trash: true,
-            pagination: false,
-            overrideAccess: true,
-            req,
-          });
-
-          restored.push(...docs.map((child) => ({ kind, id: (child as { id: DocID }).id })));
-        }
-      }
+      restored.push(
+        ...(await matching(runtime, req, inside, { deletedAt: { equals: doc.deletedAt } })),
+      );
     }
 
-    const seen = new Set<string>();
-    let parent = parentOf(runtime, doc);
-
-    while (parent !== undefined && !seen.has(String(parent))) {
-      seen.add(String(parent));
-
-      const folder = await loadItem(runtime, req, { kind: 'folder', id: parent });
-
-      if (!folder) break;
-
+    for (const folder of await ancestors(runtime, req, parentOf(runtime, doc))) {
       if (folder.deletedAt) restored.push({ kind: 'folder', id: folder.id });
-
-      parent = parentOf(runtime, folder);
     }
   }
 
   const all = unique(restored);
 
-  for (const kind of activeKinds(runtime)) {
-    await assertAllowed(runtime, req, kind, 'update', byKind(all, kind));
-  }
-
-  for (const kind of activeKinds(runtime)) {
-    await writeEach(req, collectionOf(runtime, kind), byKind(all, kind), { deletedAt: null });
-  }
+  await setDeletedAt(runtime, req, all, null);
 
   return all.length;
 }
@@ -288,65 +257,41 @@ function itemsOf(body: Record<string, unknown>): DriveItem[] {
   return items;
 }
 
-function transactional(
-  path: string,
-  run: (req: FrogBotRequest, body: Record<string, unknown>) => Promise<Record<string, unknown>>,
-): Endpoint {
-  return {
-    path,
-    method: 'post',
-    handler: async (req) => {
-      let started = false;
-
-      try {
-        requireUser(req);
-
-        const body = await readBody(req);
-
-        started = await initTransaction(req);
-
-        const result = await run(req, body);
-
-        if (started) await commitTransaction(req);
-
-        return Response.json(result);
-      } catch (error) {
-        if (started) await killTransaction(req);
-
-        return failure(req, error);
-      }
-    },
-  };
-}
-
 /**
  * `POST /api/drive/purge`: `mode: 'trash'` moves `items` (or one `folder`) to the trash, each
  * folder with everything inside it; `mode: 'delete'` deletes them for good, stored files included.
  * Needs edit access to each item, which reaches everything inside it.
  */
 export function purgeEndpoint(runtime: DriveRuntime): Endpoint {
-  return transactional('/drive/purge', async (req, body) => {
-    const mode = body.mode;
+  return driveEndpoint({
+    path: '/drive/purge',
+    transaction: true,
+    run: async (req, body) => {
+      const mode = body.mode;
 
-    if (mode !== 'trash' && mode !== 'delete') {
-      throw driveError('drive.invalid', '`mode` is trash or delete.');
-    }
+      if (mode !== 'trash' && mode !== 'delete') {
+        throw driveError('drive.invalid', '`mode` is trash or delete.');
+      }
 
-    const items = itemsOf(body);
-    const count =
-      mode === 'trash'
-        ? await trashItems(runtime, req, items)
-        : await deleteItems(runtime, req, items);
+      const items = itemsOf(body);
+      const count =
+        mode === 'trash'
+          ? await trashItems(runtime, req, items)
+          : await deleteItems(runtime, req, items);
 
-    return { mode, count };
+      return Response.json({ mode, count });
+    },
   });
 }
 
 /** `POST /api/drive/restore`: restores `items` from the trash, as `restoreItems` describes. */
 export function restoreEndpoint(runtime: DriveRuntime): Endpoint {
-  return transactional('/drive/restore', async (req, body) => ({
-    count: await restoreItems(runtime, req, itemsOf(body)),
-  }));
+  return driveEndpoint({
+    path: '/drive/restore',
+    transaction: true,
+    run: async (req, body) =>
+      Response.json({ count: await restoreItems(runtime, req, itemsOf(body)) }),
+  });
 }
 
 const PURGE_BATCH = 500;
@@ -366,11 +311,7 @@ async function deleteExpired(runtime: DriveRuntime, req: FrogBotRequest): Promis
   const before = new Date(Date.now() - TRASH_DAYS * 24 * 60 * 60 * 1000).toISOString();
   let count = 0;
 
-  const purgeOrder: DriveItem['kind'][] = runtime.artifactsSlug
-    ? ['artifact', 'file', 'folder']
-    : ['file', 'folder'];
-
-  for (const kind of purgeOrder) {
+  for (const kind of activeKinds(runtime).reverse()) {
     const collection = collectionOf(runtime, kind);
 
     for (;;) {

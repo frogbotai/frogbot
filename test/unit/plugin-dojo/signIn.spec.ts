@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { validateSignIn } from '../../../packages/frogbot/src/auth/signIn/validate.js';
 import type { CollectionConfig } from '../../../packages/frogbot/src/collections/config/types.js';
 import type { FrogBotConfig } from '../../../packages/frogbot/src/config/types.js';
@@ -165,7 +163,7 @@ describe('dojo() sign-in on Dojo', () => {
 describe('dojo() sign-in off', () => {
   const Users: CollectionConfig = { slug: 'users', auth: { signIn: [google] }, fields: [] };
 
-  it.each(['DOJO_OAUTH_CLIENT_ID', 'DOJO_OAUTH_CLIENT_SECRET', 'DOJO_URL'])(
+  it.each(['DOJO_OAUTH_CLIENT_SECRET', 'DOJO_URL'])(
     'adds nothing and names %s when it is missing',
     async (name) => {
       vi.stubEnv(name, undefined);

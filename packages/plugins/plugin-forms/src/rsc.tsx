@@ -1,9 +1,8 @@
 import { Form } from '@frogbotai/ui/forms';
 import type { AdminViewServerProps } from 'frogbot';
 
-import { FORMS_SLUG, RUNTIME_KEY } from './collection.js';
 import { openLinkLimited } from './links/resolve.js';
-import { definitionFor, findForm, type FormsRuntime } from './lookup.js';
+import { definitionFor, findForm, FORMS_SLUG, loadRuntime } from './lookup.js';
 
 export { FormBuilderField } from './builder/FormBuilderField.js';
 export { FormPreviewView } from './preview/FormPreviewView.js';
@@ -29,8 +28,7 @@ export async function FormView(props: AdminViewServerProps) {
   const segments = (params?.segments ?? []) as string[];
 
   const { req } = initPageResult;
-  const runtime = req.frogbot.collections[FORMS_SLUG]?.config.custom?.[RUNTIME_KEY] as
-    FormsRuntime | undefined;
+  const runtime = loadRuntime(req.frogbot);
 
   const token = searchParams?.link;
   const formApi = (slug: string) =>

@@ -3,8 +3,8 @@ import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ChatDocument } from '../../../../packages/ui/src/chat/adapter';
-import { ChannelConversationNotice } from '../../../../packages/ui/src/chat/channel-conversation-notice';
 import { Chat } from '../../../../packages/ui/src/chat/chat';
+import { ChannelConversationNotice } from '../../../../packages/ui/src/chat/composer-notice';
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
 import { createRestChatAdapter } from '../../../../packages/ui/src/chat/rest/adapter';
 import { QuestionToolRender } from '../../../../packages/ui/src/exports/chat-tools';
@@ -151,7 +151,7 @@ describe('ChannelConversationNotice', () => {
   it('hides Branch when there is nothing to branch', () => {
     const { container } = render(<ChannelConversationNotice channelLabel="Slack" />);
 
-    expect(container.querySelector('.fb-channel-notice')).toBeTruthy();
+    expect(container.querySelector('.fb-composer-notice')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Branch' })).toBeNull();
   });
 });
@@ -300,7 +300,7 @@ describe('Chat for a channel conversation', () => {
 
     const notice = screen
       .getByText('This conversation happens in Slack.')
-      .closest('.fb-channel-notice') as HTMLElement;
+      .closest('.fb-composer-notice') as HTMLElement;
 
     fireEvent.click(within(notice).getByRole('button', { name: 'Branch' }));
 

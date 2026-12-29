@@ -167,16 +167,6 @@ describe('mergeCollection', () => {
     expect(defaulted.trash).toBe(true);
   });
 
-  it('throws when the user redefines a reserved field', () => {
-    expect(() =>
-      mergeChatCollection({
-        user: { slug: 'messages', fields: [{ name: 'parts', type: 'json' }] },
-        base: makeBase({ slug: 'messages' }),
-        reservedFields: ['parts', 'chat'],
-      }),
-    ).toThrow("[frogbot] Field 'parts' on collection 'messages' is reserved by chat persistence.");
-  });
-
   it("throws when the user changes a base field's type", () => {
     expect(() =>
       mergeChatCollection({

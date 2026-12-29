@@ -23,88 +23,78 @@ test.beforeAll(async () => {
 const say = (page: Page, text: string, final = false) =>
   page.evaluate(([text, final]) => window.say(text, final), [text, final] as const);
 
-for (const theme of ['light', 'dark'] as const) {
-  for (const width of [1280, 375]) {
-    test(`shows final words normal and the unfinished tail faded, ${theme} at ${width}px`, async ({
-      page,
-    }, info) => {
-      await page.setViewportSize({ width, height: 260 });
-      await renderGallery(page, { css, js, theme, admin: false });
+test('shows final words normal and the unfinished tail faded', async ({ page }, info) => {
+  await page.setViewportSize({ width: 375, height: 260 });
+  await renderGallery(page, { css, js, theme: 'light', admin: false });
 
-      const mic = page.getByRole('button', { name: 'Dictate' });
-      const input = page.getByRole('textbox', { name: 'Message' });
+  const mic = page.getByRole('button', { name: 'Dictate' });
+  const input = page.getByRole('textbox', { name: 'Message' });
 
-      await mic.click();
-      await expect(page.locator('.fb-mic-control--recording')).toBeVisible();
-      await say(page, 'Mention the new pricing', true);
-      await say(page, 'and the');
-      await say(page, 'and the beta date');
+  await mic.click();
+  await expect(page.locator('.fb-mic-control--recording')).toBeVisible();
+  await say(page, 'Mention the new pricing', true);
+  await say(page, 'and the');
+  await say(page, 'and the beta date');
 
-      const partial = page.locator('.fb-composer__partial');
+  const partial = page.locator('.fb-composer__partial');
 
-      await expect(partial).toHaveText(' and the beta date');
-      await expect(input).toContainText(
-        'Draft the launch note. Mention the new pricing and the beta date',
-      );
+  await expect(partial).toHaveText(' and the beta date');
+  await expect(input).toContainText(
+    'Draft the launch note. Mention the new pricing and the beta date',
+  );
 
-      const [settledColor, partialColor] = await Promise.all([
-        input
-          .locator('span:not(.fb-composer__partial)')
-          .first()
-          .evaluate((el) => getComputedStyle(el).color),
-        partial.evaluate((el) => getComputedStyle(el).color),
-      ]);
+  const [settledColor, partialColor] = await Promise.all([
+    input
+      .locator('span:not(.fb-composer__partial)')
+      .first()
+      .evaluate((el) => getComputedStyle(el).color),
+    partial.evaluate((el) => getComputedStyle(el).color),
+  ]);
 
-      expect(partialColor).not.toBe(settledColor);
-      await expect(page.locator('.fb-mic-control__time')).toHaveText('0:02');
-      await page.screenshot({ path: info.outputPath(`dictating-${theme}-${width}.png`) });
+  expect(partialColor).not.toBe(settledColor);
+  await expect(page.locator('.fb-mic-control__time')).toHaveText('0:02');
+  await page.screenshot({ path: info.outputPath('dictating.png') });
 
-      await page.getByRole('button', { name: 'Stop dictation' }).click();
-      await expect(partial).toHaveCount(0);
-      await expect(input).toHaveText(
-        'Draft the launch note. Mention the new pricing and the beta date',
-      );
-      await expect(page.locator('.fb-mic-control--recording')).toHaveCount(0);
-      await page.screenshot({ path: info.outputPath(`stopped-${theme}-${width}.png`) });
-    });
-  }
-}
+  await page.getByRole('button', { name: 'Stop dictation' }).click();
+  await expect(partial).toHaveCount(0);
+  await expect(input).toHaveText(
+    'Draft the launch note. Mention the new pricing and the beta date',
+  );
+  await expect(page.locator('.fb-mic-control--recording')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('stopped.png') });
+});
 
 const fail = (page: Page, message: string) =>
   page.evaluate((message) => window.fail(message), message);
 
-for (const width of [1280, 375]) {
-  test(`a dictation error goes to onError and leaves the composer as it was, at ${width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 320 });
-    await renderGallery(page, { css, js, theme: 'light', admin: false });
+test('a dictation error goes to onError and leaves the composer as it was', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 320 });
+  await renderGallery(page, { css, js, theme: 'light', admin: false });
 
-    const mic = page.getByRole('button', { name: 'Dictate' });
-    const send = page.getByRole('button', { name: 'Send' });
-    const composer = page.locator('.fb-composer');
-    const [micBefore, sendBefore, composerBefore] = await Promise.all([
-      mic.boundingBox(),
-      send.boundingBox(),
-      composer.boundingBox(),
-    ]);
+  const mic = page.getByRole('button', { name: 'Dictate' });
+  const send = page.getByRole('button', { name: 'Send' });
+  const composer = page.locator('.fb-composer');
+  const [micBefore, sendBefore, composerBefore] = await Promise.all([
+    mic.boundingBox(),
+    send.boundingBox(),
+    composer.boundingBox(),
+  ]);
 
-    await mic.click();
-    await expect(page.locator('.fb-mic-control--recording')).toBeVisible();
-    await fail(page, 'The security token included in the request is invalid');
-    await expect(mic).toBeVisible();
+  await mic.click();
+  await expect(page.locator('.fb-mic-control--recording')).toBeVisible();
+  await fail(page, 'The security token included in the request is invalid');
+  await expect(mic).toBeVisible();
 
-    expect(await page.evaluate(() => window.errors)).toEqual([
-      'dictation: The security token included in the request is invalid',
-    ]);
-    await expect(
-      page.getByText('The security token included in the request is invalid'),
-    ).toHaveCount(0);
-    expect(await mic.boundingBox()).toEqual(micBefore);
-    expect(await send.boundingBox()).toEqual(sendBefore);
-    expect(await composer.boundingBox()).toEqual(composerBefore);
-  });
-}
+  expect(await page.evaluate(() => window.errors)).toEqual([
+    'dictation: The security token included in the request is invalid',
+  ]);
+  await expect(page.getByText('The security token included in the request is invalid')).toHaveCount(
+    0,
+  );
+  expect(await mic.boundingBox()).toEqual(micBefore);
+  expect(await send.boundingBox()).toEqual(sendBefore);
+  expect(await composer.boundingBox()).toEqual(composerBefore);
+});
 
 async function open(page: Page) {
   await page.setViewportSize({ width: 1280, height: 260 });

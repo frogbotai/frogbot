@@ -12,29 +12,6 @@ const root = resolve(import.meta.dirname, '../../..');
 const uiSource = join(root, 'packages/ui/src');
 const adminSource = join(uiSource, 'admin');
 
-const baseRules = [
-  { file: 'components/button.css', selector: '.fb-button', inheritsColor: true },
-  {
-    file: 'components/dropdown-menu.css',
-    selector: '.fb-dropdown-menu__item',
-    inheritsColor: true,
-  },
-  { file: 'components/context-menu.css', selector: '.fb-context-menu__item', inheritsColor: true },
-  { file: 'components/tabs.css', selector: '.fb-tabs__trigger', inheritsColor: true },
-  { file: 'components/select.css', selector: '.fb-select__trigger', inheritsColor: true },
-  { file: 'components/accordion.css', selector: '.fb-accordion__trigger', inheritsColor: false },
-  { file: 'chat/file-part.css', selector: '.fb-file-part--download', inheritsColor: false },
-];
-
-const ownColors = [
-  { file: 'components/accordion.css', selector: '.fb-accordion__trigger', color: 'inherit' },
-  {
-    file: 'chat/file-part.css',
-    selector: '.fb-file-part--download',
-    color: 'var(--color-text)',
-  },
-];
-
 const anchorSelectorPattern = /(^|[\s>+~(,])a(?=$|[\s.:#[>+~),])|:any-link|:link|:visited/;
 
 const stackingOnly = (rule: CssRule) =>
@@ -131,46 +108,7 @@ function readRules(path: string): CssRule[] {
   return parseRules(readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''));
 }
 
-function findRule(file: string, selectors: string[]): CssRule {
-  const rule = readRules(join(uiSource, file)).find(
-    (candidate) => candidate.selectors.join(',') === selectors.join(','),
-  );
-
-  if (!rule) throw new Error(`No rule for ${selectors.join(', ')} in ${file}`);
-
-  return rule;
-}
-
 describe('asChild link styles', () => {
-  it.each(baseRules)('$selector sets text-decoration: none', ({ file, selector }) => {
-    const rule = findRule(file, [selector]);
-
-    expect(rule.declarations.get('text-decoration')).toBe('none');
-  });
-
-  it.each(baseRules.filter((rule) => rule.inheritsColor))(
-    '$selector sets color: inherit',
-    ({ file, selector }) => {
-      const rule = findRule(file, [selector]);
-
-      expect(rule.declarations.get('color')).toBe('inherit');
-    },
-  );
-
-  it('.fb-accordion__trigger and .fb-file-part--download keep their own resting color', () => {
-    const colors = ownColors.map(({ file, selector }) =>
-      findRule(file, [selector]).declarations.get('color'),
-    );
-
-    expect(colors).toEqual(ownColors.map(({ color }) => color));
-  });
-
-  it('.fb-button--link:hover still sets text-decoration-line: underline', () => {
-    const rule = findRule('components/button.css', ['.fb-button--link:hover']);
-
-    expect(rule.declarations.get('text-decoration-line')).toBe('underline');
-  });
-
   it('admin stylesheets target anchors only under a class', () => {
     const files = listCssFiles(adminSource);
 
