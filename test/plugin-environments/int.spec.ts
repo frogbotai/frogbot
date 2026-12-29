@@ -169,6 +169,33 @@ describe('environmentsPlugin', () => {
     }
   });
 
+  it('passes the saved agent policy to both boots, including the more permissive setup boot', async () => {
+    const user = await createUser('policy@example.com', GITHUB);
+    const { id } = await frogbot.vm.create({ environment: 'node-web', user });
+    const start = vi.spyOn(vm, 'start');
+
+    await frogbot.vm.start({ id, user });
+
+    expect(start.mock.calls[0][0].network).toBe('open');
+    expect(start.mock.calls[0][0].machine?.network).toEqual(
+      expect.arrayContaining([...trustedHosts]),
+    );
+    expect(start.mock.calls[1][0].machine).toEqual(start.mock.calls[0][0].machine);
+    expect(start.mock.calls[1][0].network).toEqual(start.mock.calls[0][0].machine?.network);
+  });
+
+  it('refreshes credentials on a running VM without rerunning the scripts', async () => {
+    const user = await createUser('rotated@example.com', GITHUB);
+    const { id, binding } = await frogbot.vm.create({ environment: 'node-web', user });
+
+    await frogbot.vm.start({ id, user });
+    vi.stubEnv('TEST_NPM_TOKEN', 'rotated');
+    await frogbot.vm.start({ id, user });
+
+    expect(fake.simulate.credentials(binding!)?.NPM_TOKEN).toBe('rotated');
+    expect(commands('pnpm install')).toHaveLength(1);
+  });
+
   it('resumes a paused VM on start, so its running processes survive', async () => {
     const user = await createUser('pauser@example.com', GITHUB);
     const created = await frogbot.vm.create({ environment: 'node-web', user });

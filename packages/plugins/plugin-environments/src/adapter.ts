@@ -101,7 +101,11 @@ export function environmentsAdapter({
     const needsSetup = hasSetup(environment) && !setup.ready;
     const prepared = !needsSetup && setup.failure === null;
 
-    if (!cold && prepared) return;
+    if (!cold && (prepared || args.network !== undefined)) {
+      await masked(mask, () => inner.start({ ...args, credentials: values }));
+
+      if (prepared) return;
+    }
 
     if (state === 'paused' && prepared && args.network !== undefined) {
       await masked(mask, () => inner.start({ ...args, credentials: values }));
@@ -150,12 +154,7 @@ export function environmentsAdapter({
       await driver?.close();
       driver = undefined;
 
-      await inner.start({
-        ...ref,
-        ...(args.branchable === undefined ? {} : { branchable: args.branchable }),
-        credentials: values,
-        network,
-      });
+      await inner.start({ ...args, credentials: values, network });
 
       if (environment.repo) {
         const authenticated = Object.hasOwn(values, GIT_CREDENTIAL);

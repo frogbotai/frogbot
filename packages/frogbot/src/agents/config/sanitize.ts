@@ -252,16 +252,26 @@ function sanitizeAgentList({
       );
     }
 
+    for (const option of ['idleTimeoutMs', 'toolIdleTimeoutMs', 'maxDurationMs'] as const) {
+      const value: unknown = agent.turn?.[option];
+
+      if (value !== undefined && value !== false && !(typeof value === 'number' && value > 0)) {
+        throw new Error(
+          `[frogbot] Agent '${agent.slug}' turn.${option} must be a positive number of milliseconds or false.`,
+        );
+      }
+    }
+
+    if (agent.turn?.job !== undefined && typeof agent.turn.job !== 'boolean') {
+      throw new Error(`[frogbot] Agent '${agent.slug}' turn.job must be a boolean.`);
+    }
+
     if (
       agent.environment !== undefined &&
       typeof agent.environment !== 'function' &&
       (typeof agent.environment !== 'string' || !agent.environment)
     ) {
       throw new Error(`[frogbot] Agent '${agent.slug}' environment must be a name or a function.`);
-    }
-
-    if (agent.turn?.job !== undefined && typeof agent.turn.job !== 'boolean') {
-      throw new Error(`[frogbot] Agent '${agent.slug}' turn.job must be a boolean.`);
     }
 
     if (agent.access !== undefined && typeof agent.access !== 'function') {

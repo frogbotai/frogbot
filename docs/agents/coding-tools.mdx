@@ -103,7 +103,7 @@ A chat's VM lives as long as the chat:
 
 ### glob and grep
 
-Both run [ripgrep](https://github.com/BurntSushi/ripgrep) in the VM and return at most `limit` results, 100 by default. `glob` matches file paths against a pattern such as `**/*.ts`, and leaves out hidden files unless the pattern names them, such as `.github/**`; `grep` searches file contents for a regular expression, or exact text with `literal: true`, in files matching `include`. `grep` searches hidden files too. Neither returns the `.git` folder or files that `.gitignore` lists. In a VM without `rg`, they say so, and the model can install it with `bash`.
+Both run [ripgrep](https://github.com/BurntSushi/ripgrep) in the VM and return at most `limit` results, 100 by default. `glob` matches file paths against a pattern such as `**/*.ts`, and leaves out hidden files unless the pattern names them, such as `.github/**`. `grep` searches file contents, hidden files too, for a regular expression, or exact text with `literal: true`, in files matching `include`. Neither returns the `.git` folder, and both leave out what `.gitignore` lists. In a VM without `rg`, they say so, and the model can install it with `bash`.
 
 ## Secret files
 
