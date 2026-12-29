@@ -13,10 +13,13 @@ import {
 
 import { Popover, PopoverAnchor, PopoverContent } from '../components/popover.js';
 import { speechText } from './speech-text.js';
-import { onUserScroll, prefersReducedMotion } from './user-scroll.js';
+import { onUserScroll } from './user-scroll.js';
 
 export interface MessageScrubberProps {
   messages: UIMessage[];
+  /** Puts a message on the page now, if it isn't drawn yet. */
+  onDraw: (id: string) => void;
+  onJump: (scroller: HTMLElement, top: number) => void;
   onPin: (id: string | null) => void;
   pinned: string | null;
   scrollerRef: RefObject<HTMLDivElement | null>;
@@ -79,7 +82,14 @@ export function composerHeight(scroller: HTMLElement) {
   return value.endsWith('px') ? parseFloat(value) : 7 * remOf(document.documentElement);
 }
 
-export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: MessageScrubberProps) {
+export function MessageScrubber({
+  messages,
+  onDraw,
+  onJump,
+  onPin,
+  pinned,
+  scrollerRef,
+}: MessageScrubberProps) {
   const users = useMemo(
     () =>
       messages
@@ -127,16 +137,16 @@ export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: Messag
       const line = top + scroller.clientHeight * 0.25;
       const band = top + scroller.clientHeight - composerHeight(scroller);
       const last = [...items.values()].at(-1)?.getBoundingClientRect().bottom ?? top;
-      const tops = users.map((user) => items.get(user.id)?.getBoundingClientRect().top);
+      const tops = users.map(
+        (user) => items.get(user.id)?.getBoundingClientRect().top ?? -Infinity,
+      );
+
       const seen: string[] = [];
       let next: string | null = null;
 
       users.forEach((user, index) => {
-        const start = tops[index];
-
-        if (start === undefined) return;
-
-        const end = tops.slice(index + 1).find((value) => value !== undefined) ?? last;
+        const start = tops[index] ?? -Infinity;
+        const end = tops[index + 1] ?? last;
 
         if (start <= line) next = user.id;
         if (Math.min(end, band) - Math.max(start, top) >= 1) seen.push(user.id);
@@ -214,6 +224,8 @@ export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: Messag
   if (!shown) return null;
 
   const jump = (id: string) => {
+    onDraw(id);
+
     const scroller = scrollerRef.current;
     const item = scroller && itemsOf(scroller).get(id);
 
@@ -226,7 +238,7 @@ export function MessageScrubber({ messages, onPin, pinned, scrollerRef }: Messag
       remOf(document.documentElement);
 
     onPin(id);
-    scroller.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    onJump(scroller, top);
   };
 
   const show = () => {
