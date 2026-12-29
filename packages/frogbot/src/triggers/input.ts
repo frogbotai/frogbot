@@ -53,6 +53,15 @@ export function decodeSubscriptionCursor(state: unknown): JSONValue | undefined 
   return normalize(Reflect.get(state, 'value'));
 }
 
+/** Parses a trigger's input. Without one, uses the schema's default, else an empty object. */
+export function parseTriggerInput(schema: z.ZodType, input: unknown): unknown {
+  if (input !== undefined) return schema.parse(input);
+
+  const fallback = schema.safeParse(undefined);
+
+  return fallback.success ? fallback.data : schema.parse({});
+}
+
 export function parseSubscriptionInput({
   schema,
   input,
@@ -69,8 +78,8 @@ export function parseSubscriptionInput({
     throw new Error('[frogbot] Subscription input must be a raw-input envelope.');
   }
 
-  if (Object.hasOwn(input, 'value')) return schema.parse(normalize(input.value));
-  const result = schema.safeParse(undefined);
-
-  return result.success ? result.data : schema.parse({});
+  return parseTriggerInput(
+    schema,
+    Object.hasOwn(input, 'value') ? normalize(input.value) : undefined,
+  );
 }

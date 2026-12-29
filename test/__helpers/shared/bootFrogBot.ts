@@ -1,6 +1,5 @@
 import type { MongooseAdapter } from '@frogbotai/db-mongodb';
 import { serve } from '@hono/node-server';
-import type { FrogBotInstance } from 'frogbot';
 import { createGatewayHandler } from 'frogbot';
 import type { FrogBotSanitizedConfig } from 'frogbot/test';
 import { FrogBot, getFrogBotPayload } from 'frogbot/test';
@@ -13,7 +12,7 @@ import { FrogBotRESTClient } from './FrogBotRESTClient';
 import { testDatabaseName } from './testPorts';
 
 export type BootedFrogBot = {
-  frogbot: FrogBotInstance;
+  frogbot: FrogBot;
   payload: Payload;
   restClient: FrogBotRESTClient;
   baseUrl: string;
@@ -32,7 +31,7 @@ export type BootedFrogBot = {
  * when vitest runs files in parallel. Pass `suiteNameOverride` when
  * multiple spec files share a config directory.
  *
- * Returns the FrogBot-vocab `FrogBotInstance` — the same surface
+ * Returns the `FrogBot` instance, the same surface
  * users see on `req.frogbot`. Payload is not exposed; tests speak
  * frogbot, not Payload.
  *
@@ -61,7 +60,7 @@ export async function bootFrogBot(
 
   const config = await mod.default;
 
-  const frogbot: FrogBotInstance = await new FrogBot().init({ config });
+  const frogbot: FrogBot = await new FrogBot().init({ config });
   const payload = getFrogBotPayload(frogbot);
   if (payload.db.name === 'mongoose') {
     const db = payload.db as MongooseAdapter;
@@ -81,7 +80,7 @@ export async function bootFrogBot(
   return { frogbot, payload, restClient, baseUrl, shutdown };
 }
 
-function createTestServer(frogbot: FrogBotInstance): Hono {
+function createTestServer(frogbot: FrogBot): Hono {
   const app = new Hono();
   app.get('/', (c) => c.json({ ok: true, name: 'frogbot' }));
   if (frogbot.config.ai) {

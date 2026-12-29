@@ -2,6 +2,7 @@ import type { ModelId } from '../../../ai/types.js';
 import type { Field, Option, RowField, SelectField, TextField } from '../../config/types.js';
 import { applyFieldKind, kindJSONSchema } from '../applyFieldKind.js';
 import { rejectFieldOptions } from '../rejectFieldOptions.js';
+import type { SingleValueArgs } from '../singleValue.js';
 import {
   aiFieldErrorHook,
   aiFieldQueueHook,
@@ -10,10 +11,7 @@ import {
 } from './hooks.js';
 import { aiFieldPaths, type AIFieldStatus, type AIKind } from './state.js';
 
-export type AIFieldArgs = Omit<
-  Extract<TextField, { hasMany?: false | undefined }>,
-  'type' | 'hasMany' | 'hidden' | 'minRows' | 'maxRows' | 'required' | 'virtual'
-> & {
+export type AIFieldArgs = Omit<SingleValueArgs<TextField>, 'hidden' | 'required' | 'virtual'> & {
   inputs: string[];
   prompt: string;
   model?: ModelId;

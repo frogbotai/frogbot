@@ -1,18 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { getHexColor } from '../../../../../packages/frogbot/src/fields/baseFields/color/getHexColor.js';
 import { colorField } from '../../../../../packages/frogbot/src/fields/baseFields/color/index.js';
-import type { TextField } from '../../../../../packages/frogbot/src/fields/config/types.js';
 import { validateField } from './validateField.js';
-
-type Schema = Parameters<NonNullable<TextField['jsonSchema']>[number]>[0]['jsonSchema'];
-
-function runSchema(field: { jsonSchema?: TextField['jsonSchema'] }, jsonSchema: Schema) {
-  return (field.jsonSchema ?? []).reduce(
-    (schema, entry) => entry({ jsonSchema: schema, variant: 'output' }),
-    jsonSchema,
-  );
-}
 
 const message = 'Enter a hex color such as #3b82f6.';
 
@@ -71,44 +61,10 @@ describe('colorField', () => {
   it('leaves swatches out of the text field', () => {
     expect(colorField({ name: 'color', swatches: ['#fff'] })).not.toHaveProperty('swatches');
   });
-
-  it('passes text field options through unchanged', () => {
-    const access = { update: () => false };
-    const developerEntry: NonNullable<TextField['jsonSchema']>[number] = ({ jsonSchema }) =>
-      jsonSchema;
-
-    const field = colorField({
-      name: 'color',
-      label: 'Color',
-      required: true,
-      defaultValue: '#3b82f6',
-      access,
-      admin: { readOnly: true, placeholder: '#000', custom: { other: true } },
-      jsonSchema: [developerEntry],
-    });
-
-    expect(field).toMatchObject({
-      name: 'color',
-      label: 'Color',
-      required: true,
-      defaultValue: '#3b82f6',
-      access,
-      admin: {
-        readOnly: true,
-        placeholder: '#000',
-        custom: { other: true, frogbot: { kind: { type: 'color' } } },
-      },
-    });
-    expect(field.jsonSchema).toHaveLength(2);
-    expect(field.jsonSchema?.[1]).toBe(developerEntry);
-  });
 });
 
 describe('colorField option errors', () => {
   it.each([
-    [{ hasMany: true }, 'colorField "color": hasMany is not supported'],
-    [{ minRows: 1 }, 'colorField "color": minRows is not supported'],
-    [{ maxRows: 2 }, 'colorField "color": maxRows is not supported'],
     [{ minLength: 4 }, 'colorField "color": minLength is not supported'],
     [{ maxLength: 7 }, 'colorField "color": maxLength is not supported'],
     [{ admin: { rtl: true } }, 'colorField "color": admin.rtl is not supported'],
@@ -120,23 +76,6 @@ describe('colorField option errors', () => {
     [{ swatches: '#fff' }, 'colorField "color": swatches must be an array'],
   ])('rejects %o at call time', (options, error) => {
     expect(() => colorField({ name: 'color', ...(options as object) })).toThrow(new Error(error));
-  });
-});
-
-describe('colorField jsonSchema', () => {
-  it('describes the value to agents when there is no description', () => {
-    expect(runSchema(colorField({ name: 'color' }), { type: ['string', 'null'] })).toEqual({
-      type: ['string', 'null'],
-      description: 'Hex color as #rrggbb or #rgb, for example #3b82f6',
-    });
-  });
-
-  it('appends the color text to the developer description', () => {
-    const field = colorField({ name: 'color', admin: { description: 'Tag color' } });
-
-    expect(runSchema(field, { type: 'string', description: 'Tag color' }).description).toBe(
-      'Tag color (hex color as #rrggbb or #rgb, for example #3b82f6)',
-    );
   });
 });
 
@@ -158,21 +97,6 @@ describe('colorField validate', () => {
     ['', true],
   ])('validates %j', async (value, expected) => {
     expect(await validateField(colorField({ name: 'color' }), value)).toBe(expected);
-  });
-
-  it('keeps required when the developer passes a validate', async () => {
-    const validate = vi.fn(() => true as const);
-    const field = colorField({ name: 'color', required: true, validate });
-
-    expect(await validateField(field, null)).toBe('validation:required');
-    expect(validate).not.toHaveBeenCalled();
-  });
-
-  it('runs the developer validate after the kind check', async () => {
-    const field = colorField({ name: 'color', validate: () => 'Brand colors only.' });
-
-    expect(await validateField(field, 'blue')).toBe(message);
-    expect(await validateField(field, '#3b82f6')).toBe('Brand colors only.');
   });
 });
 

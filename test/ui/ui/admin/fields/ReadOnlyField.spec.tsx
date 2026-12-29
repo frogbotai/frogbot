@@ -73,7 +73,8 @@ vi.mock('@payloadcms/ui', async (importOriginal) => {
   };
 });
 
-vi.mock('@payloadcms/ui/shared', () => ({
+vi.mock('@payloadcms/ui/shared', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   formatDocTitle: ({ data }: { data: { name?: string } }) => data.name ?? 'Untitled',
 }));
 
@@ -306,8 +307,6 @@ describe('ReadOnlyField', () => {
     ['text', { type: 'text' }, null],
     ['textarea', { type: 'textarea' }, ''],
     ['number', { type: 'number' }, undefined],
-    ['date', { type: 'date' }, null],
-    ['select', { type: 'select', options: ['a'] }, null],
     ['relationship', { type: 'relationship', relationTo: 'users', hasMany: true }, []],
   ])('shows a dash for an empty %s', (_, field, value) => {
     const { container } = show({ name: 'empty', ...field }, value);

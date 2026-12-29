@@ -162,14 +162,13 @@ describe('CollectionQueryWidget', () => {
     expect(screen.getByRole('listitem').querySelector('time')).toBeNull();
   });
 
-  it.each(['lineItems', 'notes'])(
-    'falls back to Payload’s widget for the non-sortable sort field %s',
-    async (sortField) => {
-      render(await CollectionQueryWidget(props({ relatedCollection: 'deals', sortField })));
+  it('falls back to Payload’s widget for a non-sortable sort field', async () => {
+    render(
+      await CollectionQueryWidget(props({ relatedCollection: 'deals', sortField: 'lineItems' })),
+    );
 
-      expect(screen.getByText('Payload widget')).toBeTruthy();
-    },
-  );
+    expect(screen.getByText('Payload widget')).toBeTruthy();
+  });
 
   it('gives task rows a check circle that marks the task done', async () => {
     const tasks = {

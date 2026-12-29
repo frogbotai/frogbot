@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { databaseMemory } from 'frogbot/memory';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -60,7 +60,7 @@ describe('recall and notices across a chat', () => {
     providers: { anthropic: { apiKey: 'test-anthropic-key' } },
   });
 
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let user: Awaited<ReturnType<typeof harness.createUser>>;
   let seq = 0;
 

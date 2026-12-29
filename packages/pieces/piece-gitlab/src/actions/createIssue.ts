@@ -28,7 +28,7 @@ export const createIssue = defineAction({
   }),
   output: issue,
   idempotent: false,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(`${projectPath(input.project)}/issues`, issue, {
       method: 'POST',
       body: {
@@ -39,5 +39,6 @@ export const createIssue = defineAction({
         confidential: input.confidential,
         due_date: input.dueDate,
       },
+      signal,
     }),
 });

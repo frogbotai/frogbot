@@ -1,6 +1,5 @@
 import { NavSection } from '@frogbotai/ui';
 import { RecentsSectionClient } from '@frogbotai/ui/admin';
-import type { ChatDocument } from '@frogbotai/ui/chat';
 import { getCachedFrogBot } from 'frogbot';
 import type { PayloadRequest, ServerProps } from 'payload';
 import { formatAdminURL } from 'payload/shared';
@@ -9,40 +8,36 @@ export type RecentsSectionProps = { req?: PayloadRequest } & ServerProps;
 
 export async function RecentsSection({ payload, req }: RecentsSectionProps) {
   const chat = getCachedFrogBot()?.config.chat;
-  const chatsSlug = chat?.enabled ? chat.chatsSlug : '';
-  const messagesSlug = chat?.enabled ? chat.messagesSlug : '';
-  let recents: ChatDocument[] = [];
-  let collectionPath = '';
 
-  if (chat?.enabled && req?.user) {
-    const result = await payload.find({
-      collection: chat.chatsSlug,
-      depth: 0,
-      limit: 30,
-      overrideAccess: false,
-      req,
-      sort: '-lastMessageAt',
-    });
+  if (!chat?.enabled || !req?.user) return null;
 
-    collectionPath = formatAdminURL({
-      adminRoute: payload.config.routes.admin,
-      path: `/collections/${chat.chatsSlug}`,
-    });
+  const { chatsSlug } = chat;
+  const { docs } = await payload.find({
+    collection: chatsSlug,
+    depth: 0,
+    limit: 30,
+    overrideAccess: false,
+    req,
+    sort: '-lastMessageAt',
+  });
 
-    recents = result.docs.map((doc) => ({
-      id: doc.id,
-      title: typeof doc.title === 'string' && doc.title ? doc.title : 'Untitled',
-      agent: typeof doc.agent === 'string' ? doc.agent : '',
-      lastMessageAt: typeof doc.lastMessageAt === 'string' ? doc.lastMessageAt : null,
-    }));
-  }
+  const collectionPath = formatAdminURL({
+    adminRoute: payload.config.routes.admin,
+    path: `/collections/${chatsSlug}`,
+  });
+
+  const recents = docs.map(({ id, agent, lastMessageAt, title }) => ({
+    id,
+    agent,
+    lastMessageAt,
+    title,
+  }));
 
   return (
     <NavSection id="recents" title="Recents">
       <RecentsSectionClient
         chatsSlug={chatsSlug}
         collectionPath={collectionPath}
-        messagesSlug={messagesSlug}
         recents={recents}
       />
     </NavSection>

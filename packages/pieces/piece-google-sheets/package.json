@@ -30,8 +30,9 @@
   },
   "dependencies": {
     "@frogbotai/piece-google": "workspace:*",
+    "@googleapis/drive": "^28.0.0",
+    "@googleapis/sheets": "^18.3.0",
     "csv-parse": "^5.6.0",
-    "googleapis": "^180.0.0",
     "zod": "^4.3.6"
   },
   "peerDependencies": {

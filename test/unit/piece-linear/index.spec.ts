@@ -2,16 +2,10 @@ import { createHmac } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { pieceConformance } from '../../../packages/frogbot/src/pieces/conformance.js';
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import type { FrogBotRequest } from '../../../packages/frogbot/src/types/request.js';
-import {
-  createLinear,
-  linearActions,
-  linearTriggers,
-} from '../../../packages/pieces/piece-linear/src/index.js';
+import { createLinear } from '../../../packages/pieces/piece-linear/src/index.js';
 import { conformanceChannelState } from '../frogbot/pieces/channelState.js';
 
 const auth = { accessToken: 'linear-access-token' };
@@ -23,6 +17,7 @@ afterEach(() => {
 
 describe('linear', () => {
   it('passes channel conformance with a recorded Agent Session delivery', async () => {
+    const { actions, triggers = [] } = pieceFactoryDefinition(createLinear);
     const delivery = {
       action: 'created',
       type: 'AgentSessionEvent',
@@ -81,8 +76,8 @@ describe('linear', () => {
     await expect(
       pieceConformance(createLinear, {
         factoryOptions: { auth, webhookSecret },
-        actions: linearActions.map((slug) => ({ slug, input: {}, expect: { error: /./ } })),
-        triggers: linearTriggers.map((slug) => ({ slug, type: 'webhook' as const })),
+        actions: actions.map(({ slug }) => ({ slug, input: {}, expect: { error: /./ } })),
+        triggers: triggers.map(({ slug }) => ({ slug, type: 'webhook' as const })),
         oauth: true,
         channel: {
           adapter: { name: 'linear' },

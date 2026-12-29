@@ -26,6 +26,7 @@ import {
   readerAgentSlug,
   turnsSlug,
   usersSlug,
+  viewerAgentSlug,
   waiterAgentSlug,
 } from './shared.js';
 
@@ -55,22 +56,13 @@ type StoredMessage = {
   usage?: { model?: string; inputTokens?: number; outputTokens?: number; totalTokens?: number };
 };
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 describe('per-user agent model allowlists', () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
   let samId: Awaited<ReturnType<typeof loginHeaders>>['id'];
   let sam: Record<string, string>;
   let cookie: Record<string, string>;
-  let hold: ReturnType<typeof deferred> | undefined;
+  let hold: PromiseWithResolvers<void> | undefined;
   let running: Promise<unknown> | undefined;
 
   beforeAll(async () => {
@@ -352,18 +344,6 @@ describe('per-user agent model allowlists', () => {
     await clearData();
   });
 
-  it('POST without a model runs and records the user fallback', async () => {
-    const response = await post(`/agents/${questionAgentSlug}`, { prompt: 'Think about paint.' });
-    const messages = await storedMessages(response.body.chatId);
-
-    expect(response.status).toBe(200);
-    expect(model.requests.map(({ model }) => model)).toEqual(['thinker']);
-    expect(messages.find(({ role }) => role === 'user')).toMatchObject({ model: null });
-    expect(messages.find(({ role }) => role === 'assistant')).toMatchObject({
-      usage: { model: 'test/thinker', inputTokens: 3, outputTokens: 2, totalTokens: 5 },
-    });
-  });
-
   it('POST rejects an agent with no user-allowed model', async () => {
     const response = await post(`/agents/${agentSlug}`, { prompt: 'Help.' });
 
@@ -396,7 +376,7 @@ describe('per-user agent model allowlists', () => {
   });
 
   it('a steer naming a blocked model gets 403 while the turn runs on', async () => {
-    hold = deferred();
+    hold = Promise.withResolvers<void>();
 
     model.respond({ text: 'Done.', hold: hold.promise });
 
@@ -431,7 +411,7 @@ describe('per-user agent model allowlists', () => {
   });
 
   it('a stored steer with a blocked model fails the next step with selection-unavailable', async () => {
-    hold = deferred();
+    hold = Promise.withResolvers<void>();
 
     model.respond({
       toolCalls: [{ id: 'call-lookup', name: 'lookup', input: { topic: 'paint' } }],
@@ -544,11 +524,8 @@ describe('per-user agent model allowlists', () => {
     ).resolves.toBe('idle');
   });
 
-  it.each<{ name: string } & Pick<User, 'models'>>([
-    { name: 'a user with an empty model list', models: [] },
-    { name: 'a user without a model policy', models: null },
-  ])('GET /api/agents shows the full manifest for $name', async ({ models }) => {
-    const login = await loginHeaders({ email: 'unrestricted@frogbot.local', models });
+  it('GET /api/agents shows the full manifest for a user without a model policy', async () => {
+    const login = await loginHeaders({ email: 'unrestricted@frogbot.local', models: null });
 
     const result = await manifest(login.jwt);
 
@@ -563,6 +540,7 @@ describe('per-user agent model allowlists', () => {
       builderAgentSlug,
       attachedBuilderAgentSlug,
       waiterAgentSlug,
+      viewerAgentSlug,
       generalAgentSlug,
     ]);
     expect(result.agents.find(({ slug }) => slug === questionAgentSlug)).toMatchObject({

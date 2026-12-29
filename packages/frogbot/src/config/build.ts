@@ -48,18 +48,10 @@ async function runPlugins(config: FrogBotConfig): Promise<FrogBotConfig> {
     .map((plugin, index) => ({ plugin, index }))
     .sort((a, b) => (a.plugin.order ?? 0) - (b.plugin.order ?? 0));
 
-  let current = config;
-
-  for (const { plugin, index } of plugins) {
-    try {
-      current = await plugin(current);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      const name = plugin.slug ? `"${plugin.slug}"` : `at index ${index}`;
-
-      throw new Error(`[frogbot] plugin ${name} failed: ${message}`, { cause: err });
-    }
-  }
+  const steps = plugins.map(({ plugin, index }) => ({
+    plugin,
+    label: plugin.slug ? `plugin "${plugin.slug}"` : `plugin at index ${index}`,
+  }));
 
   const platformPlugin = getPlatformPlugin();
   const listed =
@@ -67,14 +59,23 @@ async function runPlugins(config: FrogBotConfig): Promise<FrogBotConfig> {
     plugins.some(({ plugin }) => plugin.slug === platformPlugin.slug);
 
   if (platformPlugin && !listed) {
+    const name = process.env.FROGBOT_PLATFORM_PLUGIN;
+
+    steps.push({
+      plugin: platformPlugin,
+      label: name ? `platform plugin ${name}` : 'platform plugin',
+    });
+  }
+
+  let current = config;
+
+  for (const { plugin, label } of steps) {
     try {
-      current = await platformPlugin(current);
+      current = await plugin(current);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      const name = process.env.FROGBOT_PLATFORM_PLUGIN;
-      throw new Error(`[frogbot] platform plugin ${name ? `${name} ` : ''}failed: ${message}`, {
-        cause: err,
-      });
+
+      throw new Error(`[frogbot] ${label} failed: ${message}`, { cause: err });
     }
   }
 

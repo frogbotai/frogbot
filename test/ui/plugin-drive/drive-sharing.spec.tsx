@@ -14,12 +14,16 @@ function sharing() {
     <form onSubmit={submit}>
       <SharingEditor
         adapter={adapter}
-        editable
-        item={{ kind: 'artifact', id: 6 }}
+        details={{
+          kind: 'artifact',
+          id: 6,
+          name: 'Launch brief',
+          owner: 1,
+          sharing: { everyone: null, editors: [], viewers: [] },
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        }}
         onSaved={onSaved}
-        owner="You"
-        ownerId={1}
-        sharing={{ everyone: null, editors: [], viewers: [] }}
+        user={1}
       />
     </form>,
   );

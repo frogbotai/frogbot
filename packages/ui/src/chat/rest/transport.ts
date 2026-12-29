@@ -6,6 +6,8 @@ import {
   type UIMessage,
 } from 'ai';
 
+import type { ChatRequestState } from '../adapter.js';
+
 export type FrogBotChatTransportOptions<UI_MESSAGE extends UIMessage> = Omit<
   HttpChatTransportInitOptions<UI_MESSAGE>,
   'api' | 'fetch'
@@ -15,27 +17,14 @@ export type FrogBotChatTransportOptions<UI_MESSAGE extends UIMessage> = Omit<
   onChatId?: (chatId: string) => void;
 };
 
-type ChatRequestValue<T extends string | number> = T | (() => T | undefined);
-
-type ChatRequestFields = {
-  chatId?: ChatRequestValue<string | number>;
-  model?: ChatRequestValue<string>;
-  reasoning?: ChatRequestValue<string>;
-};
-
-function resolveRequestValue<T extends string | number>(
-  value: ChatRequestValue<T> | undefined,
-): T | undefined {
-  return typeof value === 'function' ? value() : value;
-}
-
-export function prepareChatRequest<UI_MESSAGE extends UIMessage>({
-  chatId,
-  model,
-  reasoning,
-}: ChatRequestFields = {}): PrepareSendMessagesRequest<UI_MESSAGE> {
+export function prepareChatRequest<UI_MESSAGE extends UIMessage>(
+  request: () => ChatRequestState,
+): PrepareSendMessagesRequest<UI_MESSAGE> {
   return ({ messages }) => {
-    const unsafe = messages.some((message) =>
+    const { chatId, model, reasoning } = request();
+    const sent = chatId === undefined ? messages : messages.slice(-1);
+
+    const unsafe = sent.some((message) =>
       message.parts.some(
         (part) => part.type === 'file' && (part.url.startsWith('data:') || part.providerReference),
       ),
@@ -43,18 +32,7 @@ export function prepareChatRequest<UI_MESSAGE extends UIMessage>({
 
     if (unsafe) throw new Error('Chat attachments require a stable FrogBot file reference');
 
-    const resolvedChatId = resolveRequestValue(chatId);
-    const resolvedModel = resolveRequestValue(model);
-    const resolvedReasoning = resolveRequestValue(reasoning);
-
-    return {
-      body: {
-        messages,
-        ...(resolvedChatId === undefined ? {} : { chatId: resolvedChatId }),
-        ...(resolvedModel === undefined ? {} : { model: resolvedModel }),
-        ...(resolvedReasoning === undefined ? {} : { reasoning: resolvedReasoning }),
-      },
-    };
+    return { body: { messages: sent, chatId, model, reasoning } };
   };
 }
 
@@ -64,7 +42,6 @@ export class FrogBotChatTransport<
   chatId?: string;
 
   constructor({ agentSlug, sdk, onChatId, ...options }: FrogBotChatTransportOptions<UI_MESSAGE>) {
-    const capture = { chatId: (_chatId: string) => undefined };
     const configuredHeaders = options.headers;
 
     super({
@@ -84,7 +61,11 @@ export class FrogBotChatTransport<
       fetch: async (input, init) => {
         const response = await sdk.fetch(input, init);
         const chatId = response.headers.get('X-FrogBot-Chat-Id');
-        if (chatId) capture.chatId(chatId);
+
+        if (chatId) {
+          this.chatId = chatId;
+          onChatId?.(chatId);
+        }
 
         if (response.status === 499) {
           return new Response(new ReadableStream({ start: (controller) => controller.close() }), {
@@ -95,11 +76,6 @@ export class FrogBotChatTransport<
         return response;
       },
     });
-
-    capture.chatId = (chatId) => {
-      this.chatId = chatId;
-      onChatId?.(chatId);
-    };
   }
 
   override reconnectToStream(): Promise<null> {

@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 import { catalog, ROOT } from './lib/workspace.mjs';
 
@@ -18,8 +19,6 @@ const TABLE_HEADER = /^\|\s*Local\s*\|\s*Upstream\s*\|$/;
 const CELL = /(?<!\\)\|/;
 
 const SPAN = /`([^`]+)`/;
-
-const USAGE = 'usage: pnpm vendored [--to <ref>] [--fetch]';
 
 const FETCH_HINT = 'run `pnpm vendored --fetch`';
 
@@ -257,19 +256,11 @@ export function report({
 }
 
 function main() {
-  const args = process.argv.slice(2);
-  const options = {};
+  const { values } = parseArgs({
+    options: { fetch: { type: 'boolean' }, to: { type: 'string' } },
+  });
 
-  for (let index = 0; index < args.length; index++) {
-    if (args[index] === '--fetch') options.fetch = true;
-    else if (args[index] === '--to' && args[index + 1]) options.to = args[++index];
-    else {
-      console.error(USAGE);
-      process.exit(1);
-    }
-  }
-
-  const { lines, code } = report(options);
+  const { lines, code } = report(values);
 
   console.log(lines.join('\n'));
 

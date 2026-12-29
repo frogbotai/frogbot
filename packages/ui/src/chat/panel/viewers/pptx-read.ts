@@ -101,10 +101,12 @@ function lineOf(properties: Element | undefined, style: Element | undefined, con
   };
 }
 
-function hidden(element: Element): boolean {
-  return Array.from(element.getElementsByTagNameNS('*', 'cNvPr'))
-    .slice(0, 1)
-    .some((item) => flag(item, 'hidden'));
+function styleFill(style: Element | undefined, context: Context): Fill | undefined {
+  const reference = child(style, 'fillRef');
+  const color =
+    (numberAttribute(reference, 'idx') ?? 0) > 0 ? colorIn(reference, context) : undefined;
+
+  return color ? { color } : undefined;
 }
 
 type ShapeContext = Context & { layers: Layers; transform: Transform; decor: boolean };
@@ -119,20 +121,8 @@ function readShape(element: Element, context: ShapeContext): SlideShape | undefi
   const ownBox = boxOf(child(properties, 'xfrm'));
   const box = ownBox ?? defaults.find((item) => item.box)?.box;
   const style = child(element, 'style') ?? defaults.find((item) => item.style)?.style;
-  const fillValue = fillOf(properties, context);
-  const fillRef = child(style, 'fillRef');
-  const fill =
-    fillValue === null
-      ? undefined
-      : (fillValue ??
-        ((numberAttribute(fillRef, 'idx') ?? 0) > 0
-          ? (() => {
-              const color = colorIn(fillRef, context);
-
-              return color ? ({ color } satisfies Fill) : undefined;
-            })()
-          : undefined));
-
+  const ownFill = fillOf(properties, context);
+  const fill = ownFill === null ? undefined : (ownFill ?? styleFill(style, context));
   const geometry = child(properties, 'prstGeom')?.getAttribute('prst') ?? 'rect';
   const line = lineOf(properties, style, context);
   const fontColor = colorIn(child(style, 'fontRef'), context);
@@ -172,7 +162,7 @@ function readShape(element: Element, context: ShapeContext): SlideShape | undefi
   return {
     type: 'shape',
     ...shapeBase(element, properties, box && context.transform(box)),
-    fill: fill ?? undefined,
+    fill,
     line,
     geometry: geometry === 'ellipse' ? 'ellipse' : geometry === 'roundRect' ? 'roundRect' : 'rect',
     radius,
@@ -183,6 +173,9 @@ function readShape(element: Element, context: ShapeContext): SlideShape | undefi
 function readPicture(element: Element, context: ShapeContext): SlideShape | undefined {
   const properties = child(element, 'spPr');
   const placeholder = placeholderOf(element);
+
+  if (context.decor && placeholder) return undefined;
+
   const box =
     boxOf(child(properties, 'xfrm')) ??
     inherited(placeholder, context.layers).find((item) => item.box)?.box;
@@ -206,7 +199,7 @@ function borderOf(line: Element | undefined, context: Context): string | undefin
   const color = colorIn(child(line, 'solidFill'), context);
 
   return color
-    ? `${Math.max(1, Math.round((numberAttribute(line, 'w') ?? 12_700) / EMU_PER_POINT))}px solid ${color}`
+    ? `${Math.max(1, Math.round((numberAttribute(line, 'w') ?? EMU_PER_POINT) / EMU_PER_POINT))}px solid ${color}`
     : undefined;
 }
 
@@ -236,7 +229,6 @@ function readTable(element: Element, context: ShapeContext): SlideShape | undefi
   const rows = children(table, 'tr').map((row, index) => ({
     height: numberAttribute(row, 'h') ?? 0,
     header: header && index === 0,
-    banded: banded && (header ? index - 1 : index) % 2 === 0 && !(header && index === 0),
     cells: children(row, 'tc')
       .filter((cell) => !flag(cell, 'hMerge') && !flag(cell, 'vMerge'))
       .map((cell): TableCell => {
@@ -273,7 +265,7 @@ function readTable(element: Element, context: ShapeContext): SlideShape | undefi
     type: 'table',
     box: box && context.transform(box),
     name: child(element, 'nvGraphicFramePr', 'cNvPr')?.getAttribute('name') ?? '',
-    table: { columns, rows, header },
+    table: { columns, rows },
   };
 }
 
@@ -315,35 +307,34 @@ function groupTransform(element: Element, outer: Transform): Transform {
     });
 }
 
-function readTree(tree: Element | undefined, context: ShapeContext): SlideShape[] {
-  const shapes: SlideShape[] = [];
-
-  for (const element of children(tree)) {
-    if (hidden(element)) continue;
-
-    const read =
-      element.localName === 'sp' || element.localName === 'cxnSp'
-        ? readShape(element, context)
-        : element.localName === 'pic'
-          ? context.decor && placeholderOf(element)
-            ? undefined
-            : readPicture(element, context)
-          : element.localName === 'graphicFrame'
-            ? readGraphic(element, context)
-            : element.localName === 'grpSp'
-              ? readTree(element, {
-                  ...context,
-                  transform: groupTransform(element, context.transform),
-                })
-              : element.localName === 'AlternateContent'
-                ? readTree(child(element, 'Fallback') ?? child(element, 'Choice'), context)
-                : undefined;
-
-    if (Array.isArray(read)) shapes.push(...read);
-    else if (read) shapes.push(read);
+function readElement(
+  element: Element,
+  context: ShapeContext,
+): SlideShape | SlideShape[] | undefined {
+  switch (element.localName) {
+    case 'sp':
+    case 'cxnSp':
+      return readShape(element, context);
+    case 'pic':
+      return readPicture(element, context);
+    case 'graphicFrame':
+      return readGraphic(element, context);
+    case 'grpSp':
+      return readTree(element, {
+        ...context,
+        transform: groupTransform(element, context.transform),
+      });
+    case 'AlternateContent':
+      return readTree(child(element, 'Fallback') ?? child(element, 'Choice'), context);
+    default:
+      return undefined;
   }
+}
 
-  return shapes;
+function readTree(tree: Element | undefined, context: ShapeContext): SlideShape[] {
+  return children(tree)
+    .filter((element) => !flag(descendant(element, 'cNvPr'), 'hidden'))
+    .flatMap((element) => readElement(element, context) ?? []);
 }
 
 function backgroundOf(part: Part | undefined, context: Context): Fill | undefined {
@@ -462,20 +453,3 @@ export function slideImages(slide: Slide): string[] {
 
   return [...images];
 }
-
-export {
-  type Box,
-  type Deck,
-  DEFAULT_SLIDE_SIZE,
-  EMU_PER_POINT,
-  type Fill,
-  type Insets,
-  type Slide,
-  type SlideShape,
-  type SlideTable,
-  type TableCell,
-  type TextBody,
-  type TextParagraph,
-  type TextRun,
-} from './pptx-model.js';
-export { autoNumber } from './pptx-text.js';

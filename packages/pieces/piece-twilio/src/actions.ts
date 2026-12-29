@@ -1,8 +1,9 @@
-import { createPieceFile, filesCollectionSlug } from 'frogbot/pieces';
+import { createPieceFile, filesCollectionSlug, savedPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { TwilioClient } from './client.js';
 import { defineAction, defineCustomApiCall } from './define.js';
+import { listAll } from './pagination.js';
 
 const resource = z.looseObject({ sid: z.string() });
 const phoneNumber = z.string().min(1);
@@ -22,21 +23,18 @@ const downloadRecordingInput = z.object({
   channels: z.union([z.literal(1), z.literal(2)]).optional(),
 });
 
-async function phoneNumberOptions({ client }: { client: TwilioClient }) {
-  const numbers: { friendly_name: string; phone_number: string }[] = [];
-  let path: string | null = `/2010-04-01/Accounts/${client.accountSid}/IncomingPhoneNumbers.json`;
-  let query: Record<string, unknown> | undefined = { PageSize: 1000 };
-
-  while (path) {
-    const body = (await client.request({ path, query })) as {
-      incoming_phone_numbers?: { friendly_name: string; phone_number: string }[];
-      next_page_uri?: string | null;
-    };
-
-    numbers.push(...(body.incoming_phone_numbers ?? []));
-    path = typeof body.next_page_uri === 'string' ? body.next_page_uri : null;
-    query = undefined;
-  }
+async function phoneNumberOptions({
+  client,
+  signal,
+}: {
+  client: TwilioClient;
+  signal?: AbortSignal;
+}) {
+  const numbers = await listAll<{ friendly_name: string; phone_number: string }>(client, {
+    resource: 'IncomingPhoneNumbers',
+    key: 'incoming_phone_numbers',
+    signal,
+  });
 
   return numbers.map((number) => ({
     label: number.friendly_name,
@@ -54,11 +52,12 @@ export const sendSms = defineAction({
   input: z.object({ from: phoneNumber, to: phoneNumber, body: z.string().min(1) }),
   output: resource,
   options: { from: phoneNumberOptions },
-  async run({ input, client }) {
+  async run({ input, client, signal }) {
     return client.request({
       method: 'POST',
       path: `/2010-04-01/Accounts/${client.accountSid}/Messages.json`,
       body: { From: input.from, To: input.to, Body: input.body },
+      signal,
     });
   },
 });
@@ -74,11 +73,12 @@ export const lookupPhoneNumber = defineAction({
   idempotent: true,
   input: z.object({ phoneNumber }),
   output: z.looseObject({ phone_number: z.string() }),
-  async run({ input, client }) {
+  async run({ input, client, signal }) {
     return client.request({
       service: 'lookup',
       path: `/v2/PhoneNumbers/${encodeURIComponent(input.phoneNumber)}`,
       query: { Fields: 'line_type_intelligence' },
+      signal,
     });
   },
 });
@@ -93,7 +93,7 @@ export const makeCall = defineAction({
   input: makeCallInput,
   output: resource,
   options: { from: phoneNumberOptions },
-  async run({ input, client }) {
+  async run({ input, client, signal }) {
     const attributes = [
       input.voice ? ` voice="${input.voice}"` : '',
       input.language ? ` language="${input.language}"` : '',
@@ -116,6 +116,7 @@ export const makeCall = defineAction({
         SendDigits: input.sendDigits,
         Timeout: input.timeout,
       },
+      signal,
     });
   },
 });
@@ -129,9 +130,10 @@ export const getMessage = defineAction({
   idempotent: true,
   input: z.object({ messageSid: z.string().min(1) }),
   output: resource,
-  async run({ input, client }) {
+  async run({ input, client, signal }) {
     return client.request({
       path: `/2010-04-01/Accounts/${client.accountSid}/Messages/${encodeURIComponent(input.messageSid)}.json`,
+      signal,
     });
   },
 });
@@ -146,30 +148,25 @@ export const downloadRecording = defineAction({
   description: 'Download a call recording',
   idempotent: true,
   input: downloadRecordingInput,
-  output: z.object({
-    id: z.union([z.string(), z.number()]),
-    name: z.string(),
-    mimeType: z.string(),
-    url: z.string().optional(),
-  }),
-  async run({ input, client, req, overrideAccess }) {
+  output: savedPieceFile,
+  async run({ input, client, req, signal, overrideAccess }) {
+    filesCollectionSlug(req, 'Twilio');
+
     const data = await client.request({
       path: `/2010-04-01/Accounts/${client.accountSid}/Recordings/${encodeURIComponent(input.recordingSid)}.${input.format}`,
       query: { RequestedChannels: input.channels },
       binary: true,
+      signal,
     });
 
-    filesCollectionSlug(req, 'Twilio');
-
-    const name = `${input.recordingSid}.${input.format}`;
-    const mimeType = input.format === 'mp3' ? 'audio/mpeg' : 'audio/wav';
-    const bytes = Buffer.from(data as Uint8Array);
-    const doc = await createPieceFile(req, 'Twilio', {
-      file: { data: bytes, name, mimetype: mimeType, size: bytes.length },
+    return createPieceFile(req, 'Twilio', {
       overrideAccess,
+      file: {
+        data,
+        name: `${input.recordingSid}.${input.format}`,
+        mimeType: input.format === 'mp3' ? 'audio/mpeg' : 'audio/wav',
+      },
     });
-
-    return { id: doc.id, name, mimeType, url: typeof doc.url === 'string' ? doc.url : undefined };
   },
 });
 

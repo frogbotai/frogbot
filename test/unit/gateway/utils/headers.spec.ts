@@ -4,12 +4,9 @@ import {
   FORWARD_HEADER_ALLOWLIST,
   prepareForwardHeaders,
 } from '../../../../packages/gateway/src/utils/headers.js';
+import { GATEWAY_PACKAGE_VERSION } from '../../../../packages/gateway/src/version.js';
 
 describe('FORWARD_HEADER_ALLOWLIST', () => {
-  it('contains 40+ entries', () => {
-    expect(FORWARD_HEADER_ALLOWLIST.length).toBeGreaterThanOrEqual(25);
-  });
-
   it('includes key vendor headers', () => {
     expect(FORWARD_HEADER_ALLOWLIST).toContain('openai-beta');
     expect(FORWARD_HEADER_ALLOWLIST).toContain('anthropic-beta');
@@ -84,20 +81,11 @@ describe('prepareForwardHeaders', () => {
     expect(result.get('x-goog-request-params')).toBe('project=my-project');
   });
 
-  it('appends gateway user-agent', () => {
+  it('names the gateway as the user agent', () => {
     const incoming = new Headers();
     const result = prepareForwardHeaders(incoming);
 
-    expect(result.get('user-agent')).toBe('@frogbotai/gateway/0.0.0');
-  });
-
-  it('accepts custom user-agent', () => {
-    const incoming = new Headers();
-    const result = prepareForwardHeaders(incoming, {
-      userAgent: '@frogbotai/gateway/1.2.3',
-    });
-
-    expect(result.get('user-agent')).toBe('@frogbotai/gateway/1.2.3');
+    expect(result.get('user-agent')).toBe(`@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`);
   });
 
   it('is case-insensitive', () => {

@@ -7,7 +7,7 @@ export const compact = z.looseObject({
   name: z.string().nullish(),
 });
 
-const person = compact.extend({ email: z.string().nullish() });
+export const user = compact.extend({ email: z.string().nullish() });
 
 export const workspace = compact.extend({ is_organization: z.boolean().optional() });
 
@@ -19,7 +19,7 @@ export const team = compact.extend({
 export const project = compact.extend({
   archived: z.boolean().optional(),
   notes: z.string().nullish(),
-  owner: person.nullish(),
+  owner: user.nullish(),
   team: compact.nullish(),
   created_at: z.string().nullish(),
   modified_at: z.string().nullish(),
@@ -27,8 +27,6 @@ export const project = compact.extend({
 });
 
 export const section = compact.extend({ created_at: z.string().nullish() });
-
-export const user = person;
 
 const customFieldValue = compact.extend({
   type: z.string().nullish(),
@@ -45,7 +43,7 @@ export const task = compact.extend({
   due_on: z.string().nullish(),
   due_at: z.string().nullish(),
   start_on: z.string().nullish(),
-  assignee: person.nullish(),
+  assignee: user.nullish(),
   parent: compact.nullish(),
   memberships: z
     .array(z.looseObject({ project: compact.optional(), section: compact.nullish() }))
@@ -64,7 +62,7 @@ export const story = compact.extend({
   resource_subtype: z.string().optional(),
   text: z.string().nullish(),
   created_at: z.string().nullish(),
-  created_by: person.nullish(),
+  created_by: user.nullish(),
   target: compact.nullish(),
 });
 

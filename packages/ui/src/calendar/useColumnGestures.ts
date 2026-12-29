@@ -18,7 +18,7 @@ const LONG_PRESS_TOLERANCE_PX = 6;
 /** A range drawn on the grid that is not a record yet, or a record's new place while moving. */
 export type CalendarDraft = { end: number; start: number };
 
-/** The time grid's edge auto-scroll (115): `redraw` runs after each scrolled frame. */
+/** The time grid's edge auto-scroll: `redraw` runs after each scrolled frame. */
 export type ColumnAutoScroll = {
   begin: (origin: { x: number; y: number }, redraw: () => void) => void;
   end: () => void;
@@ -26,7 +26,7 @@ export type ColumnAutoScroll = {
 };
 
 /**
- * Create and resize in one day column (112–114): a drag draws a snapped draft, a click creates
+ * Create and resize in one day column: a drag draws a snapped draft, a click creates
  * `defaultDuration` minutes, a long-press starts a create on touch, and a resize previews its new
  * edge. Alt snaps to 5 minutes and Shift to 60, read again as the keys change.
  */

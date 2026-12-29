@@ -389,6 +389,7 @@ export interface UsageLog {
   cacheWriteTokens?: number | null;
   reasoningTokens?: number | null;
   totalTokens: number;
+  audioSeconds?: number | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -427,8 +428,6 @@ export interface FrogBotWaitpoint {
     | boolean
     | null;
   dispatched: boolean;
-  dispatchOwner?: string | null;
-  dispatchLeaseUntil?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -587,6 +586,7 @@ export interface UsageLogsSelect {
   cacheWriteTokens?: boolean;
   reasoningTokens?: boolean;
   totalTokens?: boolean;
+  audioSeconds?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
   clientUserId?: boolean;
@@ -610,8 +610,6 @@ export interface FrogBotWaitpointsSelect {
   until?: boolean;
   data?: boolean;
   dispatched?: boolean;
-  dispatchOwner?: boolean;
-  dispatchLeaseUntil?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }

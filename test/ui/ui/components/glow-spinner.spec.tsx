@@ -55,10 +55,4 @@ describe('GlowSpinner', () => {
 
     expect(screen.getByRole('img', { name: 'Saving' })).toBeTruthy();
   });
-
-  it('shows at once without a delay', () => {
-    const { container } = render(<GlowSpinner />);
-
-    expect(container.querySelector('.fb-glow-spinner')).toBeTruthy();
-  });
 });

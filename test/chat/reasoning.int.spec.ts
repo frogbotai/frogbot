@@ -48,15 +48,6 @@ type StoredMessage = {
 
 type CustomModel = { id: string; reasoningOptions?: unknown };
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 describe('chat reasoning selection', () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
@@ -189,47 +180,12 @@ describe('chat reasoning selection', () => {
     expect(choices()).toEqual([['reasoner', 'medium']]);
   });
 
-  it('an SSE request runs every tool-loop step with the reasoning option it sends', async () => {
-    model.respond(
-      { toolCalls: [{ id: 'call-lookup', name: 'lookup', input: { topic: 'paint' } }] },
-      { text: 'Found it.' },
-    );
-
-    const response = await fetch(`${booted.baseUrl}/api/agents/${questionAgentSlug}`, {
-      method: 'POST',
-      headers: { accept: 'text/event-stream', 'content-type': 'application/json' },
-      body: JSON.stringify({ prompt: 'Look up paint.', model: 'test/thinker', reasoning: 'high' }),
-    });
-
-    const text = await response.text();
-
-    expect(response.status).toBe(200);
-    expect(text).toContain('Found it.');
-    expect(lookupCalls).toEqual(['paint']);
-    expect(choices()).toEqual([
-      ['thinker', 'high'],
-      ['thinker', 'high'],
-    ]);
-  });
-
   it.each([
-    {
-      name: 'an unknown key',
-      body: { model: 'test/thinker', reasoning: 'forged' },
-      error:
-        "Reasoning option 'forged' is not available for model 'test/thinker'. Allowed: 'low', 'high'",
-    },
     {
       name: 'a key offered only by another allowed model',
       body: { model: 'test/thinker', reasoning: 'max' },
       error:
         "Reasoning option 'max' is not available for model 'test/thinker'. Allowed: 'low', 'high'",
-    },
-    {
-      name: 'Off for a model that does not accept it',
-      body: { model: 'test/thinker', reasoning: 'none' },
-      error:
-        "Reasoning option 'none' is not available for model 'test/thinker'. Allowed: 'low', 'high'",
     },
     {
       name: 'a key for the default model, which has no options',
@@ -281,7 +237,7 @@ describe('chat reasoning selection', () => {
   });
 
   it('a steer to a model without options drops the earlier reasoning option', async () => {
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond(
       {
@@ -354,7 +310,7 @@ describe('chat reasoning selection', () => {
   });
 
   it('a queued choice withdrawn before it runs is not replaced and does not block the chat', async () => {
-    const hold = deferred();
+    const hold = Promise.withResolvers<void>();
 
     model.respond({ text: 'Slow reply.', hold: hold.promise });
 

@@ -21,11 +21,11 @@ export type FormQuestion = {
   maxFiles?: number;
   /** File questions: the largest file accepted, in bytes. */
   maxFileSize?: number;
-  /** File questions: accepted types, like `image/*`. */
+  /** File questions: accepted types, like `image/*`. Absent accepts any. */
   mimeTypes?: string[];
   /** Show the question only when these pass. Absent, it is always shown. */
   rules?: FormRule[];
-  /** Set to `any` when one passing rule is enough. Absent, every rule must pass. */
+  /** `any` when one passing rule is enough. Absent, every rule must pass. */
   match?: FormRuleMatch;
 };
 
@@ -37,19 +37,31 @@ export type FormStep = {
 export type FormConfirmation =
   { type: 'message'; message: string } | { type: 'redirect'; url: string };
 
-/** A form's render definition, as `GET /api/forms/<slug>/definition` returns it. */
+/**
+ * What a renderer needs to show a form, as `GET /api/forms/<slug>/definition` returns it. It never
+ * names the target collection or its fields beyond the questions.
+ */
 export type FormDefinition = {
   slug: string;
   title: string;
   steps: FormStep[];
+  /** URL parameter names the page sends back with the answers. */
   hiddenParams: string[];
   confirmation: FormConfirmation;
   closed: boolean;
+  /**
+   * Name of the hidden input people never see. Send its value as `honeypot`; a bot that fills it
+   * gets the confirmation and nothing is saved.
+   */
   honeypot: string;
+  /** Set when the app uses Cloudflare Turnstile. Send the widget's token as `turnstile`. */
   turnstile?: { siteKey: string };
-  /** Through an edit link: the record's current answers, which the form starts from. */
+  /** Through an edit link: the record's current answers by question key, which the form starts from. */
   values?: Record<string, unknown>;
-  /** Set when the app counts views and starts, which `<Form>` sends to its `eventUrl`. */
+  /**
+   * Set when the app counts views and starts: send `{ type: 'view' }` and `{ type: 'start' }` to
+   * `POST /api/forms/<slug>/events`, as `<Form>` does with its `eventUrl`.
+   */
   analytics?: true;
 };
 

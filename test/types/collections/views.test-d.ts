@@ -137,19 +137,6 @@ export const calendarPagination: CollectionView = {
   pagination: { defaultLimit: 25 },
 };
 
-export const timelineScales: CollectionView = {
-  type: 'timeline',
-  start: 'startDate',
-  // @ts-expect-error Scales are now modes.
-  scales: ['week'],
-};
-
-export const listSearchable: CollectionView = {
-  type: 'list',
-  // @ts-expect-error Search uses the collection's search config.
-  searchableFields: ['title'],
-};
-
 export const listLoading: CollectionView = {
   type: 'list',
   // @ts-expect-error The list renders on the server; it has no loading state.
@@ -167,13 +154,6 @@ export const timelinePagination: CollectionView = {
   start: 'startDate',
   // @ts-expect-error A timeline loads its visible range; it has no pages.
   pagination: { defaultLimit: 50 },
-};
-
-export const timelineSearchable: CollectionView = {
-  type: 'timeline',
-  start: 'startDate',
-  // @ts-expect-error Search uses the collection's search config.
-  searchableFields: ['title'],
 };
 
 export const timelineMinimal: TimelineView = { type: 'timeline', start: 'startDate' };

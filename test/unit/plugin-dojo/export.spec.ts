@@ -7,10 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sqliteSnapshot } from '../../../packages/db-sqlite/src/snapshot.js';
 import type { DojoEnv } from '../../../packages/plugins/plugin-dojo/src/env.js';
-import {
-  databaseFile,
-  dojoExportEndpoint,
-} from '../../../packages/plugins/plugin-dojo/src/export.js';
+import { dojoExportEndpoint } from '../../../packages/plugins/plugin-dojo/src/export.js';
 import { tempDir } from './cli/helpers.js';
 
 const env = { jobsSecret: 'jobs-secret' } as DojoEnv;
@@ -218,12 +215,5 @@ describe('POST /api/dojo/export', () => {
 
     expect(response.status).toBe(200);
     expect(sessions).toEqual([0]);
-  });
-
-  it('reads the database path from a file: URL', () => {
-    expect(databaseFile('file:/data/frogbot.db', '/app')).toBe('/data/frogbot.db');
-    expect(databaseFile('file:./frogbot.db?mode=rw', '/app')).toBe('/app/frogbot.db');
-    expect(databaseFile('postgres://x', '/app')).toBeUndefined();
-    expect(databaseFile('file::memory:', '/app')).toBeUndefined();
   });
 });

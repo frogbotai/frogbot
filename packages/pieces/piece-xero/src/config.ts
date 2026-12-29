@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 export const xeroAuth = z.object({
   accessToken: z.string().min(1).meta({ label: 'Access token', secret: true }),
-  refreshToken: z.string().min(1).optional().meta({ label: 'Refresh token', secret: true }),
 });
 
 export type XeroAuth = z.output<typeof xeroAuth>;

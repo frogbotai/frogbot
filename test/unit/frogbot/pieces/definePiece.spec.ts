@@ -7,7 +7,6 @@ vi.mock('../../../../packages/frogbot/src/getFrogBot.js', () => ({
 
 import { oauthScopes } from '../../../../packages/frogbot/src/connections/oauth/scopes.js';
 import {
-  createPieceHelpers,
   definePiece,
   pieceActionTool,
   pieceInstanceRuntime,
@@ -284,6 +283,61 @@ describe('definePiece', () => {
     await expect(piece.read.execute({}, ctx(false))).resolves.toBe(false);
     await expect(piece.read({ input: {}, req })).resolves.toBe(false);
     await expect(piece.read({ input: {}, req, overrideAccess: true })).resolves.toBe(true);
+  });
+
+  it('stops a running action when the agent run or the request aborts', async () => {
+    const run = vi.fn(
+      ({ signal }: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason as Error), { once: true });
+        }),
+    );
+
+    const piece = definePiece({
+      slug: 'slow',
+      label: 'Slow',
+      actions: [{ slug: 'wait', description: 'Wait', input: z.object({}), run }],
+    })();
+
+    const stopped = new AbortController();
+    const cancelled = new AbortController();
+    const { req } = request();
+    const agent = { slug: 'a', runId: 'r' };
+    const ctx = { req, agent, overrideAccess: false, abortSignal: stopped.signal };
+    const fromAgent = piece.wait.execute({}, ctx);
+    const direct = piece.wait({
+      input: {},
+      req: Object.assign({ signal: cancelled.signal }, req),
+    });
+
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+    stopped.abort(new Error('The run stopped.'));
+    cancelled.abort(new Error('The request was cancelled.'));
+
+    await expect(fromAgent).rejects.toThrow('The run stopped.');
+    await expect(direct).rejects.toThrow('The request was cancelled.');
+    await expect(piece.wait.execute({}, ctx)).rejects.toThrow('The run stopped.');
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives an action its instance's slug", async () => {
+    const createKeyed = definePiece({
+      slug: 'keyed',
+      label: 'Keyed',
+      actions: [
+        {
+          slug: 'key',
+          description: 'Key',
+          input: z.object({}),
+          run: ({ instanceSlug }) => Promise.resolve(instanceSlug),
+        },
+      ],
+    });
+
+    const { req } = request();
+
+    await expect(createKeyed().key({ input: {}, req })).resolves.toBe('keyed');
+    await expect(createKeyed({ slug: 'second' }).key({ input: {}, req })).resolves.toBe('second');
   });
 
   it('labels each action tool with the piece and action names', () => {
@@ -831,61 +885,5 @@ describe('definePiece piece-run sign-in', () => {
     expect(
       createRedirect({ oauth: { clientId: 'id', clientSecret: 'secret' } })[pieceCapabilities],
     ).toMatchObject({ factoryOAuth: true, pieceOAuth: false });
-  });
-});
-
-describe('createPieceHelpers', () => {
-  it('returns each definition unchanged', () => {
-    const { defineAction, defineAppTrigger, definePollingTrigger, defineWebhookTrigger } =
-      createPieceHelpers();
-
-    const action = {
-      slug: 'echo',
-      description: 'Echo',
-      input: z.object({ text: z.string() }),
-      run({ input }: { input: { text: string } }) {
-        return Promise.resolve(input.text);
-      },
-    };
-
-    const appTrigger = {
-      slug: 'received',
-      description: 'Received',
-      type: 'app' as const,
-      event: 'received',
-      input: z.object({}),
-      run() {
-        return Promise.resolve([]);
-      },
-    };
-
-    const pollingTrigger = {
-      slug: 'polled',
-      description: 'Polled',
-      type: 'polling' as const,
-      input: z.object({}),
-      run() {
-        return Promise.resolve({ events: [] });
-      },
-    };
-
-    const webhookTrigger = {
-      slug: 'hooked',
-      description: 'Hooked',
-      type: 'webhook' as const,
-      input: z.object({}),
-      onEnable() {
-        return Promise.resolve(null);
-      },
-      async onDisable() {},
-      run() {
-        return Promise.resolve([]);
-      },
-    };
-
-    expect(defineAction(action)).toBe(action);
-    expect(defineAppTrigger(appTrigger)).toBe(appTrigger);
-    expect(definePollingTrigger(pollingTrigger)).toBe(pollingTrigger);
-    expect(defineWebhookTrigger(webhookTrigger)).toBe(webhookTrigger);
   });
 });

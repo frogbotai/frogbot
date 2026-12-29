@@ -55,13 +55,8 @@ type SchemaGroup = {
 
 type ConfigJSONSchema = {
   properties?: Record<string, SchemaGroup | undefined>;
-  definitions?: Record<string, unknown>;
   $defs?: Record<string, unknown>;
 };
-
-function definitionGroups(schema: ConfigJSONSchema): Record<string, unknown>[] {
-  return [schema.definitions, schema.$defs].filter((group) => group !== undefined);
-}
 
 const RELATIONSHIP_NODE_TYPE = /\b(SerializedRelationshipNode(?:Input)?)<([^>]*)>/g;
 
@@ -100,7 +95,7 @@ function stripRefs(schema: unknown, stripped: ReadonlySet<string>): void {
   }
 
   if (typeof obj.$ref === 'string') {
-    const match = /#\/(?:definitions|\$defs)\/(.+)/.exec(obj.$ref);
+    const match = /#\/\$defs\/(.+)/.exec(obj.$ref);
     if (match && stripped.has(match[1])) {
       delete obj.$ref;
       obj.type = 'null';
@@ -134,13 +129,12 @@ export function stripInternalCollections(schema: ConfigJSONSchema): void {
     }
   }
 
-  const groups = definitionGroups(schema);
-  const internalDefs = new Set(groups.flatMap((group) => Object.keys(group)).filter(isInternal));
+  const definitions = schema.$defs ?? {};
+  const internalDefs = new Set(Object.keys(definitions).filter(isInternal));
+
   if (internalDefs.size === 0) return;
 
-  for (const group of groups) {
-    for (const name of internalDefs) delete group[name];
-  }
+  for (const name of internalDefs) delete definitions[name];
 
   stripRefs(schema, internalDefs);
 }
@@ -159,9 +153,7 @@ export function internalSelectName(slug: string): string {
 }
 
 export function nameInternalSelects(schema: ConfigJSONSchema): void {
-  for (const [name, definition] of definitionGroups(schema).flatMap((group) =>
-    Object.entries(group),
-  )) {
+  for (const [name, definition] of Object.entries(schema.$defs ?? {})) {
     const slug = INTERNAL_SELECT.exec(name)?.[1];
 
     if (slug && definition && typeof definition === 'object') {
@@ -223,28 +215,24 @@ async function compileTypes(
     language,
   });
 
-  const result = configToJSONSchema(config, config.db.defaultIDType, i18n) as
-    { jsonSchema: unknown; typeStringDefinitions?: Set<string> } | object;
-
-  const jsonSchema =
-    'jsonSchema' in result ? (result as { jsonSchema: unknown }).jsonSchema : result;
+  const { jsonSchema, typeStringDefinitions } = configToJSONSchema(
+    config,
+    config.db.defaultIDType,
+    i18n,
+  );
 
   stripInternalCollections(jsonSchema as ConfigJSONSchema);
   nameInternalSelects(jsonSchema as ConfigJSONSchema);
-  const extraTypeStrings =
-    'typeStringDefinitions' in result
-      ? (result as { typeStringDefinitions?: Set<string> }).typeStringDefinitions
-      : undefined;
 
-  let compiled = await compile(jsonSchema as Parameters<typeof compile>[0], 'Config', {
+  let compiled = await compile(jsonSchema, 'Config', {
     bannerComment: BANNER,
     style: { singleQuote: true },
     unreachableDefinitions: true,
     cwd: process.cwd(),
   });
 
-  if (extraTypeStrings && extraTypeStrings.size > 0) {
-    compiled = `${compiled.trimEnd()}\n\n${[...extraTypeStrings].join('\n\n')}\n`;
+  if (typeStringDefinitions.size > 0) {
+    compiled = `${compiled.trimEnd()}\n\n${[...typeStringDefinitions].join('\n\n')}\n`;
   }
 
   const output = `${toFrogBotMessage(compiled).trimEnd()}\n\n\n${buildGeneratedTypesFooter(agentSlugs, ai)}\n`;

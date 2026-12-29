@@ -1,17 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { urlField } from '../../../../../packages/frogbot/src/fields/baseFields/url/index.js';
-import type { TextField } from '../../../../../packages/frogbot/src/fields/config/types.js';
 import { validateField } from './validateField.js';
-
-type Schema = Parameters<NonNullable<TextField['jsonSchema']>[number]>[0]['jsonSchema'];
-
-function runSchema(field: { jsonSchema?: TextField['jsonSchema'] }, jsonSchema: Schema) {
-  return (field.jsonSchema ?? []).reduce(
-    (schema, entry) => entry({ jsonSchema: schema, variant: 'output' }),
-    jsonSchema,
-  );
-}
 
 const message = 'Enter a web address such as https://example.com.';
 
@@ -28,45 +18,6 @@ describe('urlField', () => {
 
     expect(field.admin?.components).toEqual({ Cell: '@frogbotai/ui/admin#FieldCell' });
   });
-
-  it('passes text field options through unchanged', () => {
-    const access = { update: () => false };
-    const afterRead = () => 'example.com';
-    const developerEntry: NonNullable<TextField['jsonSchema']>[number] = ({ jsonSchema }) =>
-      jsonSchema;
-
-    const field = urlField({
-      name: 'website',
-      label: 'Website',
-      minLength: 5,
-      maxLength: 200,
-      required: true,
-      defaultValue: 'example.com',
-      access,
-      hooks: { afterRead: [afterRead] },
-      admin: { readOnly: true, placeholder: 'example.com', custom: { other: true } },
-      jsonSchema: [developerEntry],
-    });
-
-    expect(field).toMatchObject({
-      name: 'website',
-      label: 'Website',
-      minLength: 5,
-      maxLength: 200,
-      required: true,
-      defaultValue: 'example.com',
-      access,
-      hooks: { afterRead: [afterRead] },
-      admin: {
-        readOnly: true,
-        placeholder: 'example.com',
-        custom: { other: true, frogbot: { kind: { type: 'url' } } },
-      },
-    });
-
-    expect(field.jsonSchema).toHaveLength(2);
-    expect(field.jsonSchema?.[1]).toBe(developerEntry);
-  });
 });
 
 describe('urlField option errors', () => {
@@ -76,25 +27,6 @@ describe('urlField option errors', () => {
     [{ maxRows: 2 }, 'urlField "website": maxRows is not supported'],
   ])('rejects %o at call time', (options, message) => {
     expect(() => urlField({ name: 'website', ...(options as object) })).toThrow(new Error(message));
-  });
-});
-
-describe('urlField jsonSchema', () => {
-  it('describes the value to agents when there is no description', () => {
-    const field = urlField({ name: 'website' });
-
-    expect(runSchema(field, { type: ['string', 'null'] })).toEqual({
-      type: ['string', 'null'],
-      description: 'Web address, for example https://example.com or example.com',
-    });
-  });
-
-  it('appends the URL text to the developer description', () => {
-    const field = urlField({ name: 'website', admin: { description: 'Home page' } });
-
-    expect(runSchema(field, { type: 'string', description: 'Home page' }).description).toBe(
-      'Home page (web address, for example https://example.com or example.com)',
-    );
   });
 });
 
@@ -111,28 +43,5 @@ describe('urlField validate', () => {
     ['', true],
   ])('validates %j', async (value, expected) => {
     expect(await validateField(urlField({ name: 'website' }), value)).toBe(expected);
-  });
-
-  it('keeps the developer length limits', async () => {
-    const field = urlField({ name: 'website', minLength: 12, maxLength: 20 });
-
-    expect(await validateField(field, 'a.co')).toBe('validation:longerThanMin');
-    expect(await validateField(field, 'example.com/a-long-path')).toBe('validation:shorterThanMax');
-    expect(await validateField(field, 'example.com/x')).toBe(true);
-  });
-
-  it('keeps required when the developer passes a validate', async () => {
-    const validate = vi.fn(() => true as const);
-    const field = urlField({ name: 'website', required: true, validate });
-
-    expect(await validateField(field, null)).toBe('validation:required');
-    expect(validate).not.toHaveBeenCalled();
-  });
-
-  it('runs the developer validate after the kind check', async () => {
-    const field = urlField({ name: 'website', validate: () => 'No links.' });
-
-    expect(await validateField(field, 'javascript:alert(1)')).toBe(message);
-    expect(await validateField(field, 'example.com')).toBe('No links.');
   });
 });

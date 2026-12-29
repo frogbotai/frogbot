@@ -8,9 +8,7 @@ import {
   runHooks,
 } from '../hooks.js';
 import type { GatewayLogger } from '../observability/logger.js';
-
-export type StreamDoneOutcome =
-  { kind: 'done' } | { kind: 'error'; error: unknown } | { kind: 'cancel'; reason?: unknown };
+import type { StreamDoneOutcome } from './toSseStream.js';
 
 export type StreamLifecycle = {
   /** Wire directly into `streamText({ onFinish: lifecycle.onFinish })`. */

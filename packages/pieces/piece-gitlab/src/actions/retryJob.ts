@@ -19,8 +19,9 @@ export const retryJob = defineAction({
   input: z.object({ project, jobId }),
   output: job,
   idempotent: false,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(`${projectPath(input.project)}/jobs/${input.jobId}/retry`, job, {
       method: 'POST',
+      signal,
     }),
 });

@@ -21,4 +21,14 @@
     height: auto;
     border-radius: 0.25rem;
   }
+
+  .fb-tool-part__waiting {
+    border-radius: 0.5rem;
+    outline: none;
+  }
+
+  .fb-tool-part__waiting:focus-visible {
+    outline: 2px solid var(--accessibility-focus-color);
+    outline-offset: 2px;
+  }
 }

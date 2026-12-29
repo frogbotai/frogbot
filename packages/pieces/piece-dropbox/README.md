@@ -29,7 +29,7 @@ Change the requested scopes with the factory's `scopes` option: `createDropbox({
 | ------------------------------ | -------------------------- | ------------------ | -------------------------------------------------------------------------- |
 | `search_dropbox`               | `searchDropbox`            | `searchFiles`      |                                                                            |
 | `create_new_dropbox_text_file` | `createNewDropboxTextFile` | `createTextFile`   |                                                                            |
-| `upload_dropbox_file`          | `uploadDropboxFile`        | `uploadFile`       | Reads an access-checked FrogBot file.                                      |
+| `upload_dropbox_file`          | `uploadDropboxFile`        | `uploadFile`       | `file` is a FrogBot file pointer or ID; `path` names it in Dropbox.        |
 | `downloadFile`                 | `downloadFile`             | `downloadFile`     | Writes an access-checked FrogBot file.                                     |
 | `get_dropbox_file_link`        | `getDropboxFileLink`       | `getTemporaryLink` |                                                                            |
 | `delete_dropbox_file`          | `deleteDropboxFile`        | `deleteFile`       |                                                                            |

@@ -1,10 +1,5 @@
 import { createGoogle } from '@frogbotai/piece-google';
-import type {
-  FrogBotInstance,
-  FrogBotRequest,
-  Subscription,
-  SubscriptionEnableProps,
-} from 'frogbot';
+import type { FrogBot, FrogBotRequest, Subscription, SubscriptionEnableProps } from 'frogbot';
 import { definePiece } from 'frogbot/pieces';
 import { z } from 'zod';
 
@@ -56,7 +51,7 @@ export async function enableMountedTrigger({
   frogbot,
   mount,
 }: {
-  frogbot: FrogBotInstance;
+  frogbot: FrogBot;
   mount: SubscriptionEnableProps;
 }) {
   const subscription = await frogbot.triggers.enable(mount);
@@ -69,7 +64,7 @@ export async function disableMountedTrigger({
   frogbot,
   subscription,
 }: {
-  frogbot: FrogBotInstance;
+  frogbot: FrogBot;
   subscription: Subscription;
 }) {
   await frogbot.triggers.disable(subscription.id);

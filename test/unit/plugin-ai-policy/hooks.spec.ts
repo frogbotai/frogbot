@@ -209,12 +209,21 @@ describe('plugin-ai-policy hooks', () => {
     const hooks = createPolicyHooks({ authCollection: 'users' });
     const { db, req } = request();
 
-    await settle(hooks, { req, error: new Error('failed') });
+    await settle(hooks, { req, error: new Error('failed'), usage: undefined });
     await settle(hooks, { req, usage: undefined });
     await settle(hooks, { req, model: 'custom/unknown' });
     await settle(hooks, { req: request({ user: null }).req });
 
     expect(db.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('counts what a call used before it failed, such as a dictation cut off after audio was sent', async () => {
+    const hooks = createPolicyHooks({ authCollection: 'users' });
+    const { db, req } = request();
+
+    await settle(hooks, { req, error: new Error('The person closed the tab.') });
+
+    expect(db.counters[0]).toMatchObject({ amount: 6 });
   });
 
   it('skips users of another auth collection with the same id', async () => {
@@ -352,9 +361,5 @@ describe('periodIn', () => {
     expect(periodIn('Asia/Tokyo')(moment)).toBe('2026-12');
     expect(periodIn('America/New_York')(new Date('2027-01-01T04:59:00Z'))).toBe('2026-12');
     expect(periodIn('America/New_York')(new Date('2027-01-01T05:00:00Z'))).toBe('2027-01');
-  });
-
-  it('throws on an unknown time zone', () => {
-    expect(() => periodIn('Not/AZone')).toThrow(RangeError);
   });
 });

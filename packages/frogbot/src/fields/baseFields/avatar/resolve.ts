@@ -4,8 +4,8 @@ import type { CollectionConfig } from '../../../collections/config/types.js';
 import { flattenTopLevelFields } from '../../../seams/config.js';
 import { toPayloadRequest } from '../../../seams/request.js';
 import type { FrogBotRequest } from '../../../types/request.js';
-import type { Block, Field, FieldHook, TextField } from '../../config/types.js';
-import { AVATAR_FILES_PLACEHOLDER } from './index.js';
+import type { Block, Field, FieldHook, TabAsField, TextField } from '../../config/types.js';
+import { assertTopLevelOnly } from '../assertTopLevelOnly.js';
 import { AVATAR_URL_FIELD, isAvatarField } from './select.js';
 
 export type ResolveAvatarFieldsArgs = {
@@ -18,66 +18,24 @@ type FileDoc = { thumbnailURL?: unknown; url?: unknown };
 
 type RecordID = number | string;
 
-function fieldName(field: Field): string {
+function fieldName(field: Field | TabAsField): string {
   return 'name' in field && typeof field.name === 'string' ? field.name : '';
 }
 
-function childFieldLists(field: Field): Field[][] {
-  if (field.type === 'tabs') return field.tabs.map((tab) => tab.fields);
-
-  if (field.type === 'blocks') {
-    return field.blocks.filter((block) => typeof block !== 'string').map((block) => block.fields);
-  }
-
-  return 'fields' in field && Array.isArray(field.fields) ? [field.fields] : [];
-}
-
-function rejectNested(fields: Field[], where: string): void {
-  for (const field of fields) {
-    if (isAvatarField(field)) {
-      throw new Error(
-        `[frogbot] avatarField "${fieldName(field)}" must be a top-level field of the users collection; found in ${where}`,
-      );
-    }
-
-    for (const children of childFieldLists(field)) rejectNested(children, where);
-  }
-}
-
-function isLayout(field: Field): boolean {
-  return (
-    field.type === 'row' ||
-    field.type === 'collapsible' ||
-    (field.type === 'group' && !fieldName(field))
-  );
-}
-
-function mapTopLevel(fields: Field[], where: string, visit: (field: Field) => Field): Field[] {
+function pointAvatarAt(fields: Field[], relationTo: string): Field[] {
   return fields.map((field) => {
-    if (isAvatarField(field)) return visit(field);
-
-    if (isLayout(field) && 'fields' in field) {
-      return { ...field, fields: mapTopLevel(field.fields, where, visit) };
-    }
+    if (isAvatarField(field)) return { ...field, relationTo } as Field;
 
     if (field.type === 'tabs') {
       return {
         ...field,
-        tabs: field.tabs.map((tab) => {
-          if ('name' in tab && tab.name) {
-            rejectNested(tab.fields, where);
-
-            return tab;
-          }
-
-          return { ...tab, fields: mapTopLevel(tab.fields, where, visit) };
-        }),
+        tabs: field.tabs.map((tab) => ({ ...tab, fields: pointAvatarAt(tab.fields, relationTo) })),
       };
     }
 
-    for (const children of childFieldLists(field)) rejectNested(children, where);
-
-    return field;
+    return 'fields' in field
+      ? { ...field, fields: pointAvatarAt(field.fields, relationTo) }
+      : field;
   });
 }
 
@@ -131,7 +89,7 @@ function loadFile({
   );
 }
 
-function avatarURLField({ field, slug }: { field: Field; slug: string }): TextField {
+function avatarURLField({ field, slug }: { field: Field | TabAsField; slug: string }): TextField {
   const name = fieldName(field);
   const read = 'access' in field ? field.access?.read : undefined;
 
@@ -185,22 +143,15 @@ function avatarURLField({ field, slug }: { field: Field; slug: string }): TextFi
  * it. A field kind can't see the config, so this runs once the files collection is known.
  */
 export function resolveAvatarFields({
-  blocks = [],
+  blocks,
   collections,
   files,
 }: ResolveAvatarFieldsArgs): CollectionConfig[] {
-  for (const block of blocks) rejectNested(block.fields, `block "${block.slug}"`);
+  assertTopLevelOnly({ blocks, collections, factory: 'avatarField', isKind: isAvatarField });
 
   return collections.map((collection) => {
-    const found: Field[] = [];
-    const where = `an array, blocks, named group or named tab in collection "${collection.slug}"`;
-
-    const fields = mapTopLevel(collection.fields, where, (field) => {
-      found.push(field);
-
-      return { ...field, relationTo: files?.slug ?? AVATAR_FILES_PLACEHOLDER } as Field;
-    });
-
+    const topLevelFields = flattenTopLevelFields(collection.fields);
+    const found = topLevelFields.filter(isAvatarField);
     const [avatar] = found;
 
     if (!avatar) return collection;
@@ -218,15 +169,16 @@ export function resolveAvatarFields({
 
     if (!files) throw fail('the app has no files collection. Mark one collection `file: true`');
 
-    const taken = flattenTopLevelFields(collection.fields).some(
-      (field) => 'name' in field && field.name === AVATAR_URL_FIELD,
-    );
+    const taken = topLevelFields.some((field) => fieldName(field) === AVATAR_URL_FIELD);
 
     if (taken) throw fail(`"${AVATAR_URL_FIELD}" is already used by another field`);
 
     return {
       ...collection,
-      fields: [...fields, avatarURLField({ field: avatar, slug: files.slug })],
+      fields: [
+        ...pointAvatarAt(collection.fields, files.slug),
+        avatarURLField({ field: avatar, slug: files.slug }),
+      ],
     };
   });
 }

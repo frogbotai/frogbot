@@ -2,7 +2,7 @@ import { GatewayError as AIGatewayError } from '@ai-sdk/gateway';
 import { APICallError } from '@ai-sdk/provider';
 
 import { filterResponseHeaders } from './filterResponseHeaders.js';
-import { buildRetryHeaders, isRetryableStatus } from './retryHeaders.js';
+import { buildRetryHeaders } from './retryHeaders.js';
 import { unwrapRetryError } from './unwrapRetryError.js';
 
 /**
@@ -11,7 +11,7 @@ import { unwrapRetryError } from './unwrapRetryError.js';
  * upstream statuses.
  */
 export function headersForError(err: unknown, status: number): Record<string, string> {
-  let upstreamHeaders: Headers | Record<string, string> | undefined;
+  let upstreamHeaders: Record<string, string> | undefined;
 
   if (
     typeof err === 'object' &&
@@ -31,23 +31,6 @@ export function headersForError(err: unknown, status: number): Record<string, st
   }
 
   const filtered = filterResponseHeaders(upstreamHeaders);
-  const retry = buildRetryHeaders({ status, upstreamHeaders });
 
-  return { ...filtered, ...retry };
-}
-
-export function isRetryableError(err: unknown, status: number): boolean {
-  if (isRetryableStatus(status)) return true;
-
-  const cause = unwrapRetryError(err);
-
-  if (APICallError.isInstance(cause) && typeof cause.statusCode === 'number') {
-    return isRetryableStatus(cause.statusCode);
-  }
-
-  if (AIGatewayError.isInstance(cause)) {
-    return isRetryableStatus(cause.statusCode);
-  }
-
-  return false;
+  return { ...filtered, ...buildRetryHeaders({ status, upstreamHeaders: filtered }) };
 }

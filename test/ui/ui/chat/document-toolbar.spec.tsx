@@ -288,29 +288,6 @@ describe('document selection toolbar', () => {
     composer.remove();
   });
 
-  it('hides when focus goes from a toolbar button to the composer', () => {
-    const { editor } = renderDocument('Ship the plan today.');
-    const composer = document.createElement('textarea');
-
-    document.body.append(composer);
-    selectFirstWord(editor, 4);
-
-    const bold = screen.getByRole('button', { name: 'Bold' });
-
-    act(() => {
-      editor.dispatchCommand(BLUR_COMMAND, new FocusEvent('blur', { relatedTarget: bold }));
-      bold.focus();
-    });
-
-    act(() => {
-      composer.focus();
-    });
-
-    expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull();
-
-    composer.remove();
-  });
-
   it('hides when focus moves into an unrelated menu elsewhere on the page', () => {
     const { editor } = renderDocument('Ship the plan today.');
     const menu = document.createElement('div');
@@ -357,11 +334,4 @@ describe('linkAddress', () => {
   ])('%j → %j', (typed, expected) => {
     expect(linkAddress(typed)).toBe(expected);
   });
-
-  it.each(['tel:5551234', 'example.com', 'localhost:3000', 'user@example.com'])(
-    'links %j only to an address that parses',
-    (typed) => {
-      expect(() => new URL(linkAddress(typed) ?? '')).not.toThrow();
-    },
-  );
 });

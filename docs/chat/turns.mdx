@@ -35,6 +35,8 @@ When the current turn ends, FrogBot promotes the oldest queued message and runs 
 
 A turn that continues after a question is answered uses the model and reasoning option of the chat's latest user message, not the ones sent with the answer. If a stored model or reasoning option is no longer offered when its turn runs, for example after a configuration change, the turn fails with `code: "turn.selection-unavailable"` before calling the model. FrogBot never substitutes another model or option.
 
+A message sent with an [API key](/plugins/api-keys) or another [custom strategy](/authentication/custom-strategies) is never queued. A queued message runs as its author's user record, without the limits that sign-in had. While a turn is `running` or `awaiting`, the message is refused with `409` and `code: "turn.in-progress"`. Send it again when the turn ends.
+
 In the chat UI, a queued message shows a queued indicator, and the chat reloads when the turn ends so the promoted turn appears once it is saved.
 
 ## Steer a running turn
@@ -56,7 +58,7 @@ Steering applies only when the sender is the user who drives the current run:
 - The sender of the message being answered.
 - The user who answered the question that the turn is continuing from.
 
-A steer from anyone else, or one that arrives after the last step, runs as an ordinary queued message.
+A steer from anyone else, one sent to a turn that an API key or another custom strategy is running, or one that arrives after the last step runs as an ordinary queued message.
 
 A steer that joins a turn is stored just before that turn's reply, so history reads in the order the model saw it.
 
@@ -89,7 +91,7 @@ curl http://localhost:3000/api/agents/support/chats/CHAT_ID/messages/MESSAGE_ID 
   --data '{ "parts": [{ "type": "text", "text": "Only look at yesterday" }], "delivery": "steer" }'
 ```
 
-Send `parts`, `delivery`, or both. A `DELETE` request to the same path removes the message and returns `204 No Content`. Both return `403` for anyone other than the author, and `409` with `code: "turn.not-queued"` once the message has been promoted.
+Send `parts`, `delivery`, or both. A `DELETE` request to the same path removes the message and returns `204 No Content`. Both return `403` for anyone other than the author and for requests made with an API key or another custom strategy, which can't change a queued message through the messages collection either, and `409` with `code: "turn.not-queued"` once the message has been promoted.
 
 ## Compaction
 

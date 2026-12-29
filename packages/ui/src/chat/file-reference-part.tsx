@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useSidePanel } from '../components/side-panel-host.js';
 import type { ChatPlatformAdapter } from './adapter.js';
 import { AttachmentCard, isLargeFile, LargeFileHint } from './attachment-card.js';
-import { extensionLabel, HEAD_BYTES, kindFrom, officeKind, typeLabel } from './attachment-kind.js';
+import { HEAD_BYTES, kindFrom, typeLabel } from './attachment-kind.js';
 import { FilePart } from './file-part.js';
 import { fileEntry } from './panel/entries.js';
 import { useChatProvider } from './provider.js';
@@ -20,7 +20,7 @@ type FileReferencePartProps = {
 
 type LoadedAttachment = { size?: number } & (
   | { kind: 'text'; filename: string; mediaType: string; text: string }
-  | { kind: 'file'; part: FileUIPart }
+  | { kind: 'file'; part: Omit<FileUIPart, 'url'> & { url?: string } }
 );
 
 function AttachmentStatus({ filename, loading }: { filename?: string; loading: boolean }) {
@@ -51,6 +51,8 @@ function FileReferencePartInner({
   role,
   adapter,
 }: FileReferencePartProps & { adapter: ChatPlatformAdapter }) {
+  const panel = useSidePanel();
+  const opens = Boolean(panel);
   const [state, setState] = useState<{
     adapter: ChatPlatformAdapter;
     attachment?: LoadedAttachment;
@@ -64,7 +66,14 @@ function FileReferencePartInner({
     setState({ adapter });
 
     const load = async () => {
-      const stored = await adapter.readAttachment?.(id, { signal: controller.signal });
+      const { signal } = controller;
+      let stored = await adapter.readAttachment?.(id, { signal });
+
+      const needsBytes = !opens || stored?.mediaType.startsWith('image/');
+
+      if (stored && needsBytes && !('text' in stored) && !('blob' in stored)) {
+        stored = await adapter.readAttachment?.(id, { as: 'blob', signal });
+      }
 
       if (controller.signal.aborted) return;
 
@@ -76,6 +85,21 @@ function FileReferencePartInner({
         setState({
           adapter,
           attachment: { kind: 'text', filename: storedName, mediaType, size, text: stored.text },
+        });
+
+        return;
+      }
+
+      if (!('blob' in stored)) {
+        if (needsBytes) throw new Error('Attachment unavailable');
+
+        setState({
+          adapter,
+          attachment: {
+            kind: 'file',
+            size,
+            part: { type: 'file', filename: storedName, mediaType },
+          },
         });
 
         return;
@@ -121,9 +145,8 @@ function FileReferencePartInner({
 
       if (objectURL) URL.revokeObjectURL(objectURL);
     };
-  }, [adapter, id]);
+  }, [adapter, id, opens]);
 
-  const panel = useSidePanel();
   const attachment = state.adapter === adapter ? state.attachment : undefined;
   const open = (name: string) => (panel ? () => panel.open(fileEntry({ id, name })) : undefined);
 
@@ -145,25 +168,10 @@ function FileReferencePartInner({
 
   if (attachment?.kind === 'file') {
     const part = { ...attachment.part, filename: filename || attachment.part.filename };
-    const name = part.filename ?? 'Attachment';
-    const onOpen = open(name);
+    const onOpen = open(part.filename ?? 'Attachment');
 
     if (!part.mediaType.startsWith('image/') && role === 'user') {
-      const tag =
-        officeKind({ mediaType: part.mediaType, filename: name })?.toUpperCase() ??
-        extensionLabel(name);
-
-      return (
-        <AttachmentCard
-          name={name}
-          state="ready"
-          typeLabel={tag}
-          size={attachment.size}
-          onOpen={onOpen}
-          href={onOpen ? undefined : part.url}
-          download={onOpen ? undefined : name}
-        />
-      );
+      return <FilePart variant="tile" size={attachment.size} onOpen={onOpen} part={part} />;
     }
 
     if (!isLargeFile(attachment.size)) return <FilePart onOpen={onOpen} part={part} />;

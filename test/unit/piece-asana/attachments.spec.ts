@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createAsana } from '../../../packages/pieces/piece-asana/src/index.js';
 import { api, calls, filesReq, json, req, stubAsana } from './fixtures.js';
 
@@ -53,8 +51,8 @@ describe('Asana downloadAttachment', () => {
     expect(result).toEqual({
       attachment: hosted,
       file: {
-        fileId: 'file-log.txt',
-        name: 'log.txt',
+        id: 'file-log.txt',
+        filename: 'log.txt',
         mimeType: 'text/plain',
         size: 8,
         url: '/api/files/file/log.txt',

@@ -3,10 +3,7 @@ import type { UIMessage } from 'ai';
 import { describe, expect, it } from 'vitest';
 
 import { MessageList } from '../../../../packages/ui/src/chat/message-list';
-import {
-  messageDocumentToUIMessage,
-  uiMessageToDocument,
-} from '../../../../packages/ui/src/chat/messages';
+import { messageDocumentToUIMessage } from '../../../../packages/ui/src/chat/messages';
 
 const conversation: UIMessage[] = [
   { id: 'user-1', role: 'user', parts: [{ type: 'text', text: 'Summarize the report' }] },
@@ -49,8 +46,7 @@ function html(messages: UIMessage[]) {
 describe('chat acceptance', () => {
   it('renders a streamed conversation identically after database round-trip', () => {
     const live = html(conversation);
-    const documents = conversation.map((message) => uiMessageToDocument(message, 'chat-1'));
-    const reloaded = documents.map((message) =>
+    const reloaded = conversation.map((message) =>
       messageDocumentToUIMessage(JSON.parse(JSON.stringify(message))),
     );
 

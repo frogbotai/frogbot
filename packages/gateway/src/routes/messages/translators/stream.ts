@@ -1,18 +1,10 @@
 import type { TextStreamPart, ToolSet } from 'ai';
 
+import type { ErrorResponseOptions } from '../../../errors/envelope.js';
 import { extractReasoningMetadata } from '../../../shared/extractReasoningMetadata.js';
-import {
-  extractAnthropicStreamErrorInfo,
-  type StreamErrorMaskOptions,
-} from '../../../shared/extractStreamErrorInfo.js';
+import { extractAnthropicStreamErrorInfo } from '../../../shared/extractStreamErrorInfo.js';
 import { peekRawValue } from '../../../shared/rawPeek.js';
-import {
-  extractCacheCreation,
-  extractThinkingTokens,
-  mapStopReason,
-  usageDetailFields,
-} from './toAnthropicResponse.js';
-import type { AnthropicStopReason } from './types.js';
+import { mapStopReason, toAnthropicUsage } from './toAnthropicResponse.js';
 
 /**
  * Creates a TransformStream that converts AI SDK TextStreamParts into
@@ -21,7 +13,7 @@ import type { AnthropicStopReason } from './types.js';
 export function createAnthropicStreamTransform(
   args: {
     model: string;
-  } & StreamErrorMaskOptions,
+  } & ErrorResponseOptions,
 ): TransformStream<TextStreamPart<ToolSet>, string> {
   const state = createStreamState(args);
 
@@ -38,24 +30,24 @@ type StreamState = {
   messageStarted: boolean;
   blockIndex: number;
   currentToolCallId: string | undefined;
-  openBlockIndex: number | undefined;
-  signatureEmittedForBlockIndex: number | undefined;
+  blockOpen: boolean;
+  signatureSent: boolean;
   responseId: string;
   model: string;
   errored: boolean;
   refusalBlockOpen: boolean;
   stopSequence: string | undefined;
   rawUsage: Record<string, unknown> | undefined;
-  maskOpts: StreamErrorMaskOptions;
+  maskOpts: ErrorResponseOptions;
 };
 
-function createStreamState(args: { model: string } & StreamErrorMaskOptions): StreamState {
+function createStreamState(args: { model: string } & ErrorResponseOptions): StreamState {
   return {
     messageStarted: false,
     blockIndex: 0,
     currentToolCallId: undefined,
-    openBlockIndex: undefined,
-    signatureEmittedForBlockIndex: undefined,
+    blockOpen: false,
+    signatureSent: false,
     responseId: `msg_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`,
     model: args.model,
     errored: false,
@@ -75,7 +67,7 @@ function partToEvents(part: TextStreamPart<ToolSet>, state: StreamState): string
     state.messageStarted = true;
 
     events.push(
-      formatEvent('message_start', {
+      formatEvent({
         type: 'message_start',
         message: {
           id: state.responseId,
@@ -88,111 +80,42 @@ function partToEvents(part: TextStreamPart<ToolSet>, state: StreamState): string
           usage: { input_tokens: 0, output_tokens: 0 },
         },
       }),
+      formatEvent({ type: 'ping' }),
     );
-
-    events.push(formatEvent('ping', { type: 'ping' }));
   }
 
   switch (part.type) {
     case 'reasoning-start': {
-      events.push(
-        formatEvent('content_block_start', {
-          type: 'content_block_start',
-          index: state.blockIndex,
-          content_block: { type: 'thinking', thinking: '' },
-        }),
-      );
-
-      state.openBlockIndex = state.blockIndex;
+      events.push(openBlock(state, { type: 'thinking', thinking: '' }));
       break;
     }
 
     case 'reasoning-delta': {
-      const signature = extractSignature(part);
-      if (signature && state.signatureEmittedForBlockIndex !== state.blockIndex) {
-        events.push(
-          formatEvent('content_block_delta', {
-            type: 'content_block_delta',
-            index: state.blockIndex,
-            delta: { type: 'signature_delta', signature },
-          }),
-        );
-
-        state.signatureEmittedForBlockIndex = state.blockIndex;
-      }
-
+      events.push(...signatureDelta(state, part));
       if (part.text) {
-        events.push(
-          formatEvent('content_block_delta', {
-            type: 'content_block_delta',
-            index: state.blockIndex,
-            delta: { type: 'thinking_delta', thinking: part.text },
-          }),
-        );
+        events.push(blockDelta(state, { type: 'thinking_delta', thinking: part.text }));
       }
 
       break;
     }
 
     case 'reasoning-end': {
-      const signature = extractSignature(part);
-      if (signature && state.signatureEmittedForBlockIndex !== state.blockIndex) {
-        events.push(
-          formatEvent('content_block_delta', {
-            type: 'content_block_delta',
-            index: state.blockIndex,
-            delta: { type: 'signature_delta', signature },
-          }),
-        );
-      }
-
-      events.push(
-        formatEvent('content_block_stop', {
-          type: 'content_block_stop',
-          index: state.blockIndex,
-        }),
-      );
-
-      state.openBlockIndex = undefined;
-      state.blockIndex++;
+      events.push(...signatureDelta(state, part), closeBlock(state));
       break;
     }
 
     case 'text-start': {
-      events.push(
-        formatEvent('content_block_start', {
-          type: 'content_block_start',
-          index: state.blockIndex,
-          content_block: { type: 'text', text: '' },
-        }),
-      );
-
-      state.openBlockIndex = state.blockIndex;
+      events.push(openBlock(state, { type: 'text', text: '' }));
       break;
     }
 
     case 'text-delta': {
-      events.push(
-        formatEvent('content_block_delta', {
-          type: 'content_block_delta',
-          index: state.blockIndex,
-          delta: { type: 'text_delta', text: part.text },
-        }),
-      );
-
+      events.push(blockDelta(state, { type: 'text_delta', text: part.text }));
       break;
     }
 
     case 'text-end': {
-      events.push(
-        formatEvent('content_block_stop', {
-          type: 'content_block_stop',
-          index: state.blockIndex,
-        }),
-      );
-
-      state.openBlockIndex = undefined;
-      state.blockIndex++;
+      events.push(closeBlock(state));
       break;
     }
 
@@ -200,83 +123,32 @@ function partToEvents(part: TextStreamPart<ToolSet>, state: StreamState): string
       state.currentToolCallId = part.id;
 
       events.push(
-        formatEvent('content_block_start', {
-          type: 'content_block_start',
-          index: state.blockIndex,
-          content_block: {
-            type: 'tool_use',
-            id: part.id,
-            name: part.toolName,
-            input: {},
-          },
-        }),
+        openBlock(state, { type: 'tool_use', id: part.id, name: part.toolName, input: {} }),
       );
 
-      state.openBlockIndex = state.blockIndex;
       break;
     }
 
     case 'tool-input-delta': {
-      events.push(
-        formatEvent('content_block_delta', {
-          type: 'content_block_delta',
-          index: state.blockIndex,
-          delta: { type: 'input_json_delta', partial_json: part.delta },
-        }),
-      );
-
+      events.push(blockDelta(state, { type: 'input_json_delta', partial_json: part.delta }));
       break;
     }
 
     case 'tool-call': {
       if (state.currentToolCallId === part.toolCallId) {
-        events.push(
-          formatEvent('content_block_stop', {
-            type: 'content_block_stop',
-            index: state.blockIndex,
-          }),
-        );
-
-        state.openBlockIndex = undefined;
-        state.blockIndex++;
         state.currentToolCallId = undefined;
       } else {
-        events.push(
-          formatEvent('content_block_start', {
-            type: 'content_block_start',
-            index: state.blockIndex,
-            content_block: {
-              type: 'tool_use',
-              id: part.toolCallId,
-              name: part.toolName,
-              input: {},
-            },
-          }),
-        );
+        const { toolCallId: id, toolName: name, input } = part;
+        const inputJson = typeof input === 'string' ? input : JSON.stringify(input);
 
-        state.openBlockIndex = state.blockIndex;
-        const inputStr = typeof part.input === 'string' ? part.input : JSON.stringify(part.input);
-        if (inputStr && inputStr !== '{}') {
-          events.push(
-            formatEvent('content_block_delta', {
-              type: 'content_block_delta',
-              index: state.blockIndex,
-              delta: { type: 'input_json_delta', partial_json: inputStr },
-            }),
-          );
+        events.push(openBlock(state, { type: 'tool_use', id, name, input: {} }));
+
+        if (inputJson && inputJson !== '{}') {
+          events.push(blockDelta(state, { type: 'input_json_delta', partial_json: inputJson }));
         }
-
-        events.push(
-          formatEvent('content_block_stop', {
-            type: 'content_block_stop',
-            index: state.blockIndex,
-          }),
-        );
-
-        state.openBlockIndex = undefined;
-        state.blockIndex++;
       }
 
+      events.push(closeBlock(state));
       break;
     }
 
@@ -303,123 +175,51 @@ function partToEvents(part: TextStreamPart<ToolSet>, state: StreamState): string
 
     case 'finish': {
       if (state.refusalBlockOpen) {
-        events.push(
-          formatEvent('content_block_stop', {
-            type: 'content_block_stop',
-            index: state.blockIndex,
-          }),
-        );
-
-        state.openBlockIndex = undefined;
-        state.blockIndex++;
+        events.push(closeBlock(state));
         state.refusalBlockOpen = false;
       }
 
-      const stopReason: AnthropicStopReason = mapStopReason(
-        part.finishReason,
-        part.rawFinishReason,
-      );
-
-      const rawUsage = state.rawUsage ?? part.totalUsage?.raw;
-      const serviceTier =
-        typeof rawUsage?.service_tier === 'string' ? rawUsage.service_tier : undefined;
-
-      const thinkingTokens =
-        extractThinkingTokens(rawUsage) ?? part.totalUsage?.outputTokenDetails?.reasoningTokens;
-
-      const cacheCreation = extractCacheCreation(rawUsage);
-
       events.push(
-        formatEvent('message_delta', {
+        formatEvent({
           type: 'message_delta',
           delta: {
-            stop_reason: stopReason,
+            stop_reason: mapStopReason(part.finishReason, part.rawFinishReason),
             stop_sequence: state.stopSequence ?? null,
           },
-          usage: {
-            input_tokens: part.totalUsage?.inputTokens ?? 0,
-            output_tokens: part.totalUsage?.outputTokens ?? 0,
-            ...(part.totalUsage?.inputTokenDetails?.cacheWriteTokens !== undefined
-              ? {
-                  cache_creation_input_tokens: part.totalUsage.inputTokenDetails.cacheWriteTokens,
-                }
-              : {}),
-            ...(part.totalUsage?.inputTokenDetails?.cacheReadTokens !== undefined
-              ? {
-                  cache_read_input_tokens: part.totalUsage.inputTokenDetails.cacheReadTokens,
-                }
-              : {}),
-            ...(serviceTier !== undefined ? { service_tier: serviceTier } : {}),
-            ...usageDetailFields({ thinkingTokens, cacheCreation }),
-          },
+          usage: toAnthropicUsage(part.totalUsage, state.rawUsage ?? part.totalUsage.raw),
         }),
+        formatEvent({ type: 'message_stop' }),
       );
 
-      events.push(formatEvent('message_stop', { type: 'message_stop' }));
       break;
     }
 
     case 'raw': {
-      const extras = peekRawValue(part.rawValue);
-      if (extras?.refusal) {
-        if (!state.refusalBlockOpen) {
-          events.push(
-            formatEvent('content_block_start', {
-              type: 'content_block_start',
-              index: state.blockIndex,
-              content_block: { type: 'text', text: '' },
-            }),
-          );
+      const refusal = peekRawValue(part.rawValue)?.refusal;
+      if (!refusal) break;
 
-          state.openBlockIndex = state.blockIndex;
-
-          events.push(
-            formatEvent('content_block_delta', {
-              type: 'content_block_delta',
-              index: state.blockIndex,
-              delta: { type: 'text_delta', text: '[refusal] ' },
-            }),
-          );
-
-          state.refusalBlockOpen = true;
-        }
-
+      if (!state.refusalBlockOpen) {
         events.push(
-          formatEvent('content_block_delta', {
-            type: 'content_block_delta',
-            index: state.blockIndex,
-            delta: { type: 'text_delta', text: extras.refusal },
-          }),
+          openBlock(state, { type: 'text', text: '' }),
+          blockDelta(state, { type: 'text_delta', text: '[refusal] ' }),
         );
+
+        state.refusalBlockOpen = true;
       }
 
+      events.push(blockDelta(state, { type: 'text_delta', text: refusal }));
       break;
     }
 
     case 'error': {
-      const errorInfo = extractAnthropicStreamErrorInfo(part.error, state.maskOpts);
-      if (state.openBlockIndex !== undefined) {
-        events.push(
-          formatEvent('content_block_stop', {
-            type: 'content_block_stop',
-            index: state.openBlockIndex,
-          }),
-        );
+      const { type, message } = extractAnthropicStreamErrorInfo(part.error, state.maskOpts);
 
-        state.openBlockIndex = undefined;
-        state.blockIndex++;
-      }
+      if (state.blockOpen) events.push(closeBlock(state));
 
       events.push(
-        formatEvent('error', {
-          type: 'error',
-          error: { type: errorInfo.type, message: errorInfo.message },
-        }),
+        formatEvent({ type: 'error', error: { type, message } }),
+        formatEvent({ type: 'message_stop' }),
       );
-
-      if (state.messageStarted) {
-        events.push(formatEvent('message_stop', { type: 'message_stop' }));
-      }
 
       state.errored = true;
       break;
@@ -432,12 +232,42 @@ function partToEvents(part: TextStreamPart<ToolSet>, state: StreamState): string
   return events;
 }
 
-function formatEvent(eventType: string, data: unknown): string {
-  return `event: ${eventType}\ndata: ${JSON.stringify(data)}\n\n`;
+function formatEvent(event: { type: string; [field: string]: unknown }): string {
+  return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
 }
 
-function extractSignature(part: {
-  providerMetadata?: Record<string, Record<string, unknown>>;
-}): string | undefined {
-  return extractReasoningMetadata(part.providerMetadata).signature;
+function openBlock(state: StreamState, block: { type: string; [field: string]: unknown }): string {
+  state.blockOpen = true;
+
+  return formatEvent({
+    type: 'content_block_start',
+    index: state.blockIndex,
+    content_block: block,
+  });
+}
+
+function blockDelta(state: StreamState, delta: { type: string; [field: string]: unknown }): string {
+  return formatEvent({ type: 'content_block_delta', index: state.blockIndex, delta });
+}
+
+function closeBlock(state: StreamState): string {
+  const event = formatEvent({ type: 'content_block_stop', index: state.blockIndex });
+
+  state.blockIndex++;
+  state.blockOpen = false;
+  state.signatureSent = false;
+
+  return event;
+}
+
+function signatureDelta(
+  state: StreamState,
+  part: { providerMetadata?: Record<string, Record<string, unknown>> },
+): string[] {
+  const { signature } = extractReasoningMetadata(part.providerMetadata);
+  if (!signature || state.signatureSent) return [];
+
+  state.signatureSent = true;
+
+  return [blockDelta(state, { type: 'signature_delta', signature })];
 }

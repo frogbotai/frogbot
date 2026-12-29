@@ -8,10 +8,8 @@ import { PresentMode } from '../../../packages/plugins/plugin-slides/src/client/
 import { SlideCanvas } from '../../../packages/plugins/plugin-slides/src/client/SlideCanvas';
 import { SlidesArtifact } from '../../../packages/plugins/plugin-slides/src/client/SlidesArtifact';
 import { buildSlideSvg } from '../../../packages/plugins/plugin-slides/src/export';
-import {
-  createStarterDeck,
-  type SlidesDeck,
-} from '../../../packages/plugins/plugin-slides/src/index';
+import type { SlidesDeck } from '../../../packages/plugins/plugin-slides/src/index';
+import { createStarterDeck } from '../../../packages/plugins/plugin-slides/src/layouts';
 import type {
   ArtifactAction,
   ArtifactViewBase,
@@ -381,6 +379,72 @@ describe('@frogbotai/plugin-slides SlidesArtifact UI', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'Pause' }), { key: 'Enter' });
 
     expect(screen.getByText('1 / 2')).toBeTruthy();
+  });
+
+  it('steps from the speaker window, starting from the slide on screen', () => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const speaker = frame.contentWindow!;
+
+    vi.spyOn(window, 'open').mockReturnValue(speaker);
+    render(<PresentMode deck={makeDeck()} onExit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Speaker notes' }));
+
+    const click = (name: string) =>
+      act(() => within(speaker.document.body).getByRole('button', { name }).click());
+
+    const heading = () => speaker.document.getElementById('fb-sn-head')?.textContent;
+
+    click('Next');
+
+    expect(heading()).toBe('Speaker notes · 2 / 2 · step 0 of 2');
+
+    click('Next');
+
+    expect(heading()).toBe('Speaker notes · 2 / 2 · step 1 of 2');
+
+    click('Previous');
+    click('Previous');
+
+    expect(heading()).toBe('Speaker notes · 1 / 2');
+
+    frame.remove();
+  });
+
+  it('reveals fragments in the order the slide numbers them, unnumbered ones last', () => {
+    const slide = {
+      id: 's',
+      html: '<section id="s"><p class="fragment">Third</p><p class="fragment" data-fragment-index="2">Second</p><p class="fragment" data-fragment-index="1">First</p></section>',
+    };
+
+    render(<PresentMode deck={{ ...makeDeck(), slides: [slide] }} onExit={vi.fn()} />);
+
+    const shown = ['First', 'Second', 'Third'].map(() => {
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+
+      return document.querySelector('.current-fragment')?.textContent;
+    });
+
+    expect(shown).toEqual(['First', 'Second', 'Third']);
+  });
+
+  it('loads a deck font once for all of its slides, and only from Google Fonts', () => {
+    const href = 'https://fonts.googleapis.com/css2?family=Lora&display=swap';
+    const deck = {
+      ...makeDeck(),
+      faces: { lora: { family: 'Lora', href }, other: { family: 'X', href: 'https://evil.test/' } },
+    };
+
+    render(
+      deck.slides.map((slide) => (
+        <SlideCanvas faces={deck.faces} key={slide.id} mode="thumbnail" slide={slide} />
+      )),
+    );
+
+    const added = [...document.head.querySelectorAll('link')].filter((link) =>
+      /Lora|evil/.test(link.href),
+    );
+
+    expect(added.map((link) => link.href)).toEqual([href]);
   });
 
   it('edits speaker notes and updates composer context when switching slides', () => {

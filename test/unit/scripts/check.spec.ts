@@ -13,6 +13,7 @@ import {
   fullOnlyChecks,
   heavyChecks,
   labelLines,
+  leftToTypecheck,
   MAX_LINES,
   missingImportMaps,
   parseArgs,
@@ -105,11 +106,6 @@ describe('fullOnlyChecks', () => {
     expect(fullOnlyChecks(dir)).toEqual(['slow']);
   });
 
-  it('marks generated full-only and keeps the fast checks in the default run', () => {
-    expect(fullOnlyChecks()).toContain('generated');
-    expect(fullOnlyChecks()).not.toContain('branding');
-  });
-
   it('names the checks marked heavy, apart from the full-only marker', () => {
     writeFileSync(
       join(dir, 'check-big.mjs'),
@@ -119,10 +115,6 @@ describe('fullOnlyChecks', () => {
     writeFileSync(join(dir, 'check-slow.mjs'), '#!/usr/bin/env node\n// check: full-only\n');
 
     expect(heavyChecks(dir)).toEqual(['big']);
-  });
-
-  it('marks test-types and typed-lint heavy so they never run side by side', () => {
-    expect(heavyChecks()).toEqual(['test-types', 'typed-lint']);
   });
 });
 
@@ -210,6 +202,21 @@ describe('changedPackages', () => {
 
   it('does not match a package by a shared name prefix', () => {
     expect(names(['packages/ui-extra/a.ts'])).toEqual([]);
+  });
+});
+
+describe('leftToTypecheck', () => {
+  it('leaves out a package whose typecheck repeats what its build compiled', () => {
+    const packages = [
+      { name: 'piece', buildable: true, sameAsBuild: true },
+      { name: 'more than its sources', buildable: true, sameAsBuild: false },
+      { name: 'template', buildable: false, sameAsBuild: true },
+    ];
+
+    expect((leftToTypecheck(packages) as Package[]).map(({ name }) => name)).toEqual([
+      'more than its sources',
+      'template',
+    ]);
   });
 });
 

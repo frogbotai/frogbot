@@ -1,10 +1,10 @@
 import type { UIMessage, UIMessageChunk } from 'ai';
-import { consumeStream, createUIMessageStream, generateId, toUIMessageStream } from 'ai';
+import { consumeStream, generateId, toUIMessageStream } from 'ai';
 
 import { withAgentAccessChecked } from '../../agents/service.js';
 import type { AgentInstance, AgentSelection, AgentStreamResult } from '../../agents/types.js';
 import { aiErrorText } from '../../ai/aiError.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { toCompactedModelMessages } from '../compaction/history.js';
@@ -19,6 +19,7 @@ import {
   repairInterruptedParts,
 } from './messages.js';
 import { releaseIdleTurn } from './releaseIdleTurn.js';
+import { createReplyStream } from './replyStream.js';
 import { assertStoredSelection } from './selection.js';
 import { toolSources } from './sources.js';
 import { holdTurn, releaseTurn } from './state.js';
@@ -225,7 +226,7 @@ export async function streamTurn({
     return text;
   };
 
-  const stream = createUIMessageStream({
+  const stream = createReplyStream({
     originalMessages: uiMessages,
     generateId: () => messageId,
     onError: errorText,

@@ -363,6 +363,7 @@ export interface User {
         | 'openai/gpt-6.2-sol-healthcare'
         | 'openai/gpt-6.3-astra'
         | 'openai/gpt-6.3-astra-healthcare'
+        | 'openai/gpt-realtime-whisper'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -463,6 +464,19 @@ export interface File {
   };
   focalX?: number | null;
   focalY?: number | null;
+  variants?: {
+    thumbnail?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -746,7 +760,7 @@ export interface Comment {
 export interface DriveMark {
   id: number;
   user: number | User;
-  kind: 'file' | 'folder';
+  kind: 'file' | 'folder' | 'artifact';
   item: string;
   starred?: boolean | null;
   openedAt?: string | null;
@@ -892,12 +906,19 @@ export interface FrogBotChatArtifact {
     | number
     | boolean
     | null;
-  chat: number | Chat;
+  chat?: (number | null) | Chat;
   revision?: number | null;
   updatedBy?: ('agent' | 'person') | null;
   assets?: (number | FrogBotChatAsset)[] | null;
+  _h_folders?: (number | null) | Folder;
+  owner?: (number | null) | User;
+  viewers?: (number | User)[] | null;
+  editors?: (number | User)[] | null;
+  everyone?: ('view' | 'edit') | null;
+  driveStamped?: boolean | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -927,6 +948,7 @@ export interface UsageLog {
   cacheWriteTokens?: number | null;
   reasoningTokens?: number | null;
   totalTokens: number;
+  audioSeconds?: number | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -965,8 +987,6 @@ export interface FrogBotWaitpoint {
     | boolean
     | null;
   dispatched: boolean;
-  dispatchOwner?: string | null;
-  dispatchLeaseUntil?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1115,6 +1135,23 @@ export interface FilesSelect {
       };
   focalX?: boolean;
   focalY?: boolean;
+  variants?:
+    | boolean
+    | {
+        thumbnail?:
+          | boolean
+          | {
+              url?: boolean;
+              width?: boolean;
+              height?: boolean;
+              mimeType?: boolean;
+              filesize?: boolean;
+              filename?: boolean;
+              prefix?: boolean;
+              _objectKey?: boolean;
+              _stored?: boolean;
+            };
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1411,8 +1448,15 @@ export interface FrogBotChatArtifactsSelect {
   revision?: boolean;
   updatedBy?: boolean;
   assets?: boolean;
+  _h_folders?: boolean;
+  owner?: boolean;
+  viewers?: boolean;
+  editors?: boolean;
+  everyone?: boolean;
+  driveStamped?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
+  deletedAt?: boolean;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1431,6 +1475,7 @@ export interface UsageLogsSelect {
   cacheWriteTokens?: boolean;
   reasoningTokens?: boolean;
   totalTokens?: boolean;
+  audioSeconds?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
   clientUserId?: boolean;
@@ -1454,8 +1499,6 @@ export interface FrogBotWaitpointsSelect {
   until?: boolean;
   data?: boolean;
   dispatched?: boolean;
-  dispatchOwner?: boolean;
-  dispatchLeaseUntil?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -1665,7 +1708,7 @@ export interface TaskDriveAdopt {
   input: {
     collection: string;
     owned?: number | null;
-    opened?: number | null;
+    toFirstUser?: number | null;
     named?: number | null;
   };
   output?: unknown;
@@ -1902,6 +1945,7 @@ declare module 'frogbot' {
       | 'openai/gpt-6.2-sol-healthcare'
       | 'openai/gpt-6.3-astra'
       | 'openai/gpt-6.3-astra-healthcare'
+      | 'openai/gpt-realtime-whisper'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

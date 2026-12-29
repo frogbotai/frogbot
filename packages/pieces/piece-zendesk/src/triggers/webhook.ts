@@ -1,5 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
-
+import { hmacMatches } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type ZendeskClient, ZendeskError } from '../client.js';
@@ -52,10 +51,7 @@ function verifySignature(body: string, headers: Headers, secret: string) {
 
   if (!signature || !timestamp) throw new Error('Zendesk webhook signature headers are missing.');
 
-  const expected = createHmac('sha256', secret).update(`${timestamp}${body}`).digest();
-  const received = Buffer.from(signature, 'base64');
-
-  if (received.length !== expected.length || !timingSafeEqual(expected, received)) {
+  if (!hmacMatches({ secret, body: `${timestamp}${body}`, signature, encoding: 'base64' })) {
     throw new Error('Zendesk webhook signature is invalid.');
   }
 }
@@ -124,23 +120,21 @@ function webhookTrigger<const TSlug extends string, TInput extends z.ZodObject>(
       if (!webhook.id) throw new Error(`Zendesk did not return an id for the ${slug} webhook.`);
 
       const webhookId = webhook.id;
-      let secret: string | undefined;
 
       try {
-        secret = (
-          await client.data(secretOutput, { path: `/api/v2/webhooks/${webhookId}/signing_secret` })
-        ).signing_secret.secret;
+        const { signing_secret } = await client.data(secretOutput, {
+          path: `/api/v2/webhooks/${webhookId}/signing_secret`,
+        });
+
+        if (!signing_secret.secret) {
+          throw new Error(`Zendesk did not return a signing secret for the ${slug} webhook.`);
+        }
+
+        return { webhookId, secret: signing_secret.secret };
       } catch (error) {
         await deleteWebhook(client, webhookId);
         throw error;
       }
-
-      if (!secret) {
-        await deleteWebhook(client, webhookId);
-        throw new Error(`Zendesk did not return a signing secret for the ${slug} webhook.`);
-      }
-
-      return { webhookId, secret };
     },
     async onDisable({ client, state }) {
       await deleteWebhook(client, state.webhookId);

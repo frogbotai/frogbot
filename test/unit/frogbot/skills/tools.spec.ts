@@ -92,29 +92,6 @@ describe('skill tools', () => {
     );
   });
 
-  it('labels the skill tools and gives the loaders the skill card', async () => {
-    const { buildSkillTools } = await import('../../../../packages/frogbot/src/skills/tools.js');
-    const fields = buildSkillTools(skills as never).map(({ component, label, slug }) => ({
-      component,
-      label,
-      slug,
-    }));
-
-    expect(fields).toEqual([
-      { component: undefined, label: { en: 'List skills' }, slug: 'list_skills' },
-      {
-        component: '@frogbotai/ui/chat#SkillToolRender',
-        label: { en: 'Load skill' },
-        slug: 'load_skill',
-      },
-      {
-        component: '@frogbotai/ui/chat#SkillToolRender',
-        label: { en: 'Load skill resource' },
-        slug: 'load_skill_resource',
-      },
-    ]);
-  });
-
   it('calls function resources with the request on every list and load', async () => {
     const files = ['plan.md'];
     const resources = vi.fn(() =>

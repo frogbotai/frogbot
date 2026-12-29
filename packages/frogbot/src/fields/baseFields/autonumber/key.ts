@@ -1,16 +1,16 @@
 import { type FlattenedField, getFieldByPath } from 'payload';
 
-import type { DocID, FieldAccess } from '../../../collections/config/types.js';
+import type { DocID } from '../../../collections/config/types.js';
 import type {
   AutonumberEntry,
   AutonumberKeyDeclaration,
   AutonumberKeyEntry,
 } from '../../../config/sanitized.js';
-import { toPayloadRequest } from '../../../seams/request.js';
+import { toPayloadDatabase, toPayloadRequest } from '../../../seams/request.js';
 import type { PayloadRequest } from '../../../types/payload.js';
 import type { FieldHook, TextField } from '../../config/types.js';
 import { applyFieldKind } from '../applyFieldKind.js';
-import { rejectFieldOptions } from '../rejectFieldOptions.js';
+import { assignedField, type AssignedFieldArgs } from './assignedField.js';
 import { AUTONUMBER_KEYS_SLUG } from './collection.js';
 import {
   formatAutonumberKey,
@@ -22,22 +22,7 @@ import {
 } from './counter.js';
 import { sharedAutonumber } from './index.js';
 
-type SingleTextField = Extract<TextField, { hasMany?: false | undefined }>;
-
-export type AutonumberKeyFieldArgs = Omit<
-  SingleTextField,
-  | 'access'
-  | 'defaultValue'
-  | 'hasMany'
-  | 'localized'
-  | 'maxRows'
-  | 'minRows'
-  | 'required'
-  | 'type'
-  | 'unique'
-  | 'virtual'
-> & {
-  access?: { read?: FieldAccess };
+export type AutonumberKeyFieldArgs = AssignedFieldArgs<TextField> & {
   /** A sibling `autonumberField` with a `scope`. */
   number: string;
   /** A required, unique text field on the scope's collection, such as a project's `key`. */
@@ -108,7 +93,7 @@ const assignKey: FieldHook = async ({
   if (scopeID === undefined) return keep();
 
   const payloadReq = toPayloadRequest(req);
-  const db = req.frogbot.db;
+  const db = toPayloadDatabase(req.frogbot.db);
   const prefix = await readAutonumberPrefix({ db, entry, req: payloadReq, scopeID });
 
   if (prefix === undefined) return keep();
@@ -123,49 +108,17 @@ const assignKey: FieldHook = async ({
   return key;
 };
 
-const clearOnDuplicate: FieldHook = () => undefined;
-
 /**
  * A read-only text key such as `APP-123`, built from a scoped `autonumberField`
  * and a prefix on the scope's record. Stored, so it filters, sorts, searches and
  * can be the title.
  */
 export function autonumberKeyField({ number, prefix, ...args }: AutonumberKeyFieldArgs): TextField {
-  rejectFieldOptions({
-    factory: 'autonumberKeyField',
-    field: args,
-    keys: [
-      'hasMany',
-      'minRows',
-      'maxRows',
-      'localized',
-      'defaultValue',
-      'required',
-      'unique',
-      'virtual',
-      'access.create',
-      'access.update',
-    ],
-  });
-
-  const read = args.access?.read;
-
   return applyFieldKind(
     {
-      ...args,
+      ...assignedField({ args, assign: assignKey, factory: 'autonumberKeyField' }),
       type: 'text',
       unique: true,
-      admin: { ...args.admin, readOnly: true },
-      access: {
-        ...(read ? { read } : {}),
-        create: () => false,
-        update: () => false,
-      },
-      hooks: {
-        ...args.hooks,
-        beforeChange: [assignKey, ...(args.hooks?.beforeChange ?? [])],
-        beforeDuplicate: [clearOnDuplicate, ...(args.hooks?.beforeDuplicate ?? [])],
-      },
     },
     {
       kind: { type: 'autonumberKey', number, prefix },

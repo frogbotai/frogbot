@@ -6,12 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { coreFileViewers } from '../../../../packages/ui/src/chat/panel/core-viewers';
 import { FileView } from '../../../../packages/ui/src/chat/panel/file-view';
 import { readOffice } from '../../../../packages/ui/src/chat/panel/viewers/office-read';
-import {
-  autoNumber,
-  readDeck,
-  readSlide,
-  type SlideShape,
-} from '../../../../packages/ui/src/chat/panel/viewers/pptx-read';
+import type { SlideShape } from '../../../../packages/ui/src/chat/panel/viewers/pptx-model';
+import { readDeck, readSlide } from '../../../../packages/ui/src/chat/panel/viewers/pptx-read';
+import { autoNumber } from '../../../../packages/ui/src/chat/panel/viewers/pptx-text';
 
 const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const NS =
@@ -211,6 +208,26 @@ describe('reading a deck', () => {
       underline: true,
       color: '#ffffff',
     });
+  });
+
+  it('fills a shape from its style unless it says no fill, skips hidden shapes and reads fallbacks', async () => {
+    const box = xfrm(0, 0, 914_400, 914_400);
+    const styled = (name: string, fill = '') =>
+      `<p:sp>${plain(name)}<p:spPr>${box}${fill}</p:spPr><p:style><a:lnRef idx="0"/><a:fillRef idx="1"><a:srgbClr val="16A34A"/></a:fillRef></p:style><p:txBody><a:bodyPr/><a:p>${run(name, '>')}</a:p></p:txBody></p:sp>`;
+
+    const slide = `<?xml version="1.0"?><p:sld ${NS} xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><p:cSld><p:spTree>${[
+      styled('Styled'),
+      styled('Bare', '<a:noFill/>'),
+      styled('Gone').replace('<p:cNvPr ', '<p:cNvPr hidden="1" '),
+      `<mc:AlternateContent><mc:Choice Requires="p14">${styled('New')}</mc:Choice><mc:Fallback>${styled('Old')}</mc:Fallback></mc:AlternateContent>`,
+    ].join('')}</p:spTree></p:cSld></p:sld>`;
+
+    const { files } = await parts(deck({ slides: [slide] }));
+    const { shapes } = readSlide(files, 'ppt/slides/slide1.xml');
+
+    expect(find(shapes, 'shape', 'Styled').fill).toEqual({ color: '#16a34a' });
+    expect(find(shapes, 'shape', 'Bare').fill).toBeUndefined();
+    expect(shapes.map((shape) => shape.name).slice(-3)).toEqual(['Styled', 'Bare', 'Old']);
   });
 
   it("draws the master's own shapes and background under the slide's", async () => {

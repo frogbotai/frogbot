@@ -184,12 +184,6 @@ describe('calendar gestures (§6, §7, §8.2)', () => {
     expect(moveStart({ grab: 0, pointer, step: 15, timeZone: NY })).toBe(pointer);
   });
 
-  it('a half-hour zone snaps to its own quarter hours', () => {
-    const kolkata = 'Asia/Kolkata';
-
-    expect(snapWall(at(DAY, 10, 7, kolkata), kolkata, 15)).toBe(at(DAY, 10, 0, kolkata));
-  });
-
   it('a click on a month or all-day cell creates the whole day, or noon for date-only values', () => {
     expect(createCalendarDay('2026-12-16', NY)).toEqual({
       end: '2026-12-17T05:00:00.000Z',

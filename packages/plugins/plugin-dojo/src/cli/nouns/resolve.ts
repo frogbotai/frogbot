@@ -1,11 +1,15 @@
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 
 /** An app as `GET /api/apps/:app/cli` describes it to its editors and owners. */
 export type DojoApp = {
   id: string | number;
   slug: string;
+  url: string;
+  status?: string;
+  /** The id of the live deployment. */
+  deployment?: string | number | null;
   started: boolean;
   level?: 'editor' | 'owner';
   /** The id of the workspace the app is in. */
@@ -21,9 +25,13 @@ export function relationId(value: unknown): string | number | undefined {
 
 /**
  * The app named by slug or id, read with `GET /api/apps/:app/cli`. Refuses digits that are one app's id
- * and another app's slug.
+ * and another app's slug, unless `ref` is the folder's `linked` app, which is always an id.
  */
-export async function findApp(dojo: DojoClient, ref: string): Promise<DojoApp> {
+export async function findApp(
+  dojo: DojoClient,
+  ref: string,
+  { linked = false }: { linked?: boolean } = {},
+): Promise<DojoApp> {
   const app = await dojoJSON<Partial<Omit<DojoApp, 'workspace'>> & { workspace?: unknown }>(
     dojo,
     `/api/apps/${segment(ref)}/cli`,
@@ -34,10 +42,10 @@ export async function findApp(dojo: DojoClient, ref: string): Promise<DojoApp> {
   );
 
   if ((typeof app.id !== 'string' && typeof app.id !== 'number') || typeof app.slug !== 'string') {
-    throw new ShareError("Couldn't read the app: Dojo sent no id or slug.");
+    throw new DojoStop("Couldn't read the app: Dojo sent no id or slug.");
   }
 
-  if (/^\d+$/.test(ref) && app.slug !== ref) {
+  if (!linked && /^\d+$/.test(ref) && app.slug !== ref) {
     const { docs } = await dojoJSON<{ docs: unknown[] }>(
       dojo,
       `/api/apps?depth=0&limit=1&${whereEquals('slug', ref)}`,
@@ -45,7 +53,7 @@ export async function findApp(dojo: DojoClient, ref: string): Promise<DojoApp> {
     );
 
     if (docs.length > 0) {
-      throw new ShareError(
+      throw new DojoStop(
         `"${ref}" is the id of ${app.slug} and the slug of another app. Name that app by its id.`,
       );
     }
@@ -56,10 +64,38 @@ export async function findApp(dojo: DojoClient, ref: string): Promise<DojoApp> {
   return {
     id: app.id,
     slug: app.slug,
+    url: app.url ?? appAddress(app.slug),
+    status: app.status,
+    deployment: app.deployment,
     started: app.started === true,
     level: app.level,
     ...(workspace !== undefined && { workspace }),
   };
+}
+
+/** The item `ref` names by id, or by its name in any case. Refuses a name two items have. */
+export function byIdOrName<T extends { id: string | number; name: string }>(
+  items: T[],
+  ref: string,
+  { many, none }: { many: string; none: string },
+): T {
+  const byId = items.find(({ id }) => String(id) === ref);
+
+  if (byId) return byId;
+
+  const wanted = ref.trim().toLowerCase();
+  const named = items.filter(({ name }) => name.trim().toLowerCase() === wanted);
+  const [only] = named;
+
+  if (named.length > 1) {
+    throw new DojoStop(
+      `"${ref}" names ${named.length} ${many} (${named.map(({ id }) => id).join(', ')}). Name one by its id.`,
+    );
+  }
+
+  if (!only) throw new DojoStop(none);
+
+  return only;
 }
 
 /** The live address of an app on Dojo. */
@@ -70,9 +106,4 @@ export function appAddress(slug: string): string {
 /** Payload's `where` query for one field equal to a value. */
 export function whereEquals(field: string, value: string | number): string {
   return `where[${field}][equals]=${encodeURIComponent(String(value))}`;
-}
-
-/** `1 app`, `2 apps`. */
-export function count(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
 }

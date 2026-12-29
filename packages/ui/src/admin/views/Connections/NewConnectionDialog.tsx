@@ -38,18 +38,8 @@ export function NewConnectionDialog({
     `${piece.label} ${piece.slug}`.toLowerCase().includes(query),
   );
 
-  const changeOpen = (next: boolean) => {
-    if (busy) return;
-    if (!next) {
-      setSelected(undefined);
-      setSearch('');
-    }
-
-    onOpenChange(next);
-  };
-
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
+    <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent
         className={`frogbot-connections__dialog${selected ? ' frogbot-connections__dialog--selected' : ''}`}
         onInteractOutside={(event) => event.preventDefault()}
@@ -66,13 +56,9 @@ export function NewConnectionDialog({
             apiPath={apiPath}
             returnTo={returnTo}
             onBack={() => setSelected(undefined)}
-            onCancel={() => changeOpen(false)}
+            onCancel={() => onOpenChange(false)}
             onBusyChange={setBusy}
-            onCreated={() => {
-              setSelected(undefined);
-              setSearch('');
-              onCreated();
-            }}
+            onCreated={onCreated}
           />
         ) : (
           <>
@@ -104,7 +90,7 @@ export function NewConnectionDialog({
                     <span className="frogbot-connections__muted">
                       {[
                         piece.oauth && (piece.oauthLabel ?? 'OAuth'),
-                        piece.secret && 'Static credentials',
+                        piece.secretSchema && 'Static credentials',
                       ]
                         .filter(Boolean)
                         .join(' · ')}

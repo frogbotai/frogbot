@@ -11,6 +11,6 @@ export const brandGoogleIcon: IconNode = [
   ],
 ];
 
-const BrandGoogleIcon = createLucideIcon('BrandGoogleIcon', brandGoogleIcon, 0, '0 0 24 24');
+const BrandGoogleIcon = createLucideIcon('BrandGoogleIcon', brandGoogleIcon, 0);
 
 export default BrandGoogleIcon;

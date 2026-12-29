@@ -1,11 +1,13 @@
 'use client';
 
+import './FindReplaceBar.css';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { sanitizeSlideHtml } from '../sanitizer.js';
 import type { SlidesDeck } from '../schema.js';
 
-export type FindMatch = {
+type FindMatch = {
   slideIndex: number;
   slideId: string;
   occurrences: number;
@@ -60,7 +62,6 @@ function replaceInSlideText(html: string, pattern: RegExp, replacement: string):
   return changed ? parsed.section.outerHTML : html;
 }
 
-/** Find and replace toolbar across the current slide or every slide in the deck. */
 export function FindReplaceBar({
   deck,
   currentSlideIndex,

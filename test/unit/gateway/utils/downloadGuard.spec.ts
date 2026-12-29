@@ -1,47 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   assertPublicHttpsUrl,
   guardedDownload,
   isPrivateAddress,
 } from '../../../../packages/gateway/src/utils/downloadGuard.js';
+import { privateAddresses, publicAddresses } from '../../../__helpers/shared/privateAddresses.js';
 
 describe('isPrivateAddress', () => {
-  it.each([
-    '0.0.0.0',
-    '10.1.2.3',
-    '100.100.100.200',
-    '127.0.0.1',
-    '169.254.169.254',
-    '172.16.0.1',
-    '172.31.255.255',
-    '192.0.0.1',
-    '192.168.1.1',
-    '198.18.0.1',
-    '224.0.0.1',
-    '255.255.255.255',
-    '::',
-    '::1',
-    'fe80::1',
-    'fd00::1',
-    'fc00::1',
-    '::ffff:127.0.0.1',
-    '::ffff:169.254.169.254',
-  ])('flags %s as private', (address) => {
+  it.each(privateAddresses)('flags %s as private', (address) => {
     expect(isPrivateAddress(address)).toBe(true);
   });
 
-  it.each([
-    '8.8.8.8',
-    '1.1.1.1',
-    '93.184.216.34',
-    '172.15.0.1',
-    '172.32.0.1',
-    '100.63.0.1',
-    '100.128.0.1',
-    '2606:4700::1111',
-    '::ffff:8.8.8.8',
-  ])('allows %s as public', (address) => {
+  it.each(publicAddresses)('allows %s as public', (address) => {
     expect(isPrivateAddress(address)).toBe(false);
   });
 
@@ -89,6 +60,23 @@ describe('assertPublicHttpsUrl', () => {
 });
 
 describe('guardedDownload', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const tooBig = 21 * 1024 * 1024;
+
+  it.each([
+    ['says so up front', () => new Response('x', { headers: { 'content-length': `${tooBig}` } })],
+    ['streams past the cap', () => new Response(new Blob([new Uint8Array(tooBig)]).stream())],
+  ])('rejects a file over 20 MB that %s', async (_, respond) => {
+    vi.stubGlobal('fetch', () => Promise.resolve(respond()));
+
+    await expect(
+      guardedDownload([{ url: new URL('https://93.184.216.34/'), isUrlSupportedByModel: false }]),
+    ).rejects.toMatchObject({ status: 400, message: expect.stringContaining('download limit') });
+  });
+
   it('passes through model-supported URLs without validating or fetching', async () => {
     const result = await guardedDownload([
       { url: new URL('http://169.254.169.254/'), isUrlSupportedByModel: true },

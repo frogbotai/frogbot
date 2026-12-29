@@ -41,7 +41,7 @@ export type ArtifactAction<TContent = unknown> = {
   disabled?: boolean;
 };
 
-/** What the open artifact sends with the next message, shown as the composer chip. */
+/** What the open artifact sends, out of sight, with the next message. */
 export type ArtifactPanelContext = { label?: string; selection?: string };
 
 /** Every field optional, at any depth: what a streaming write has sent so far. */

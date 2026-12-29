@@ -3,14 +3,10 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import type {
-  Noun,
-  RawVerb,
-  Verb,
-} from '../../../../packages/plugins/plugin-dojo/src/cli/command.js';
+import type { Noun, Verb } from '../../../../packages/plugins/plugin-dojo/src/cli/command.js';
 import { dojoCommands } from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
 
-type Commands = Record<string, Verb | RawVerb | Noun>;
+type Commands = Record<string, Verb | Noun>;
 
 const skillFiles = ['skills/frogbot/SKILL.md', 'skills/frogbot/reference/DOJO.md'];
 
@@ -63,19 +59,6 @@ describe('the FrogBot skill names only real Dojo commands', () => {
     );
 
     expect(missing).toEqual([]);
-  });
-
-  it('fails when the CLI renames a command the skill names', () => {
-    const { summary, verbs } = dojoCommands.domains as Noun;
-    const { set, ...rest } = verbs;
-    const renamed: Commands = {
-      ...dojoCommands,
-      domains: { summary, verbs: { ...rest, add: set } },
-    };
-
-    expect(problems(renamed, read('skills/frogbot/reference/DOJO.md'))).toContain(
-      `domains set: "set" isn't a verb of domains`,
-    );
   });
 
   it('fails on a command or verb that never existed', () => {

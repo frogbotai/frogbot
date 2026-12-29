@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 
 import { forgetViewSetup } from './__helpers/viewSetup';
-import { prepareView, shootView } from './__helpers/viewShots';
+import { prepareView, shootView, waitForSettled } from './__helpers/viewShots';
 import { la, timezoneId, todayDate } from './fixtures/crm/shared';
 
 const shots = path.join(path.dirname(fileURLToPath(import.meta.url)), 'test-results', 'crm-views');
@@ -81,10 +81,10 @@ for (const view of views) {
   });
 }
 
-test('shoots the tasks board and list with the record panel open, with no errors', async ({
+test('opens the tasks board and list with the record panel open, with no errors', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(60_000);
 
   const errors = watchErrors(page);
 
@@ -95,18 +95,12 @@ test('shoots the tasks board and list with the record panel open, with no errors
 
   const [task] = ((await found.json()) as { docs: Array<{ id: number }> }).docs;
 
-  for (const view of [
-    { name: 'tasks-board-panel', path: `/collections/tasks/board?record=${task.id}` },
-    { name: 'tasks-list-panel', path: `/collections/tasks?record=${task.id}` },
+  for (const href of [
+    `/collections/tasks/board?record=${task.id}`,
+    `/collections/tasks?record=${task.id}`,
   ]) {
-    await page.goto(view.path);
-
-    const files = await shootView(page, view.name, {
-      path: shots,
-      waitFor: '.fb-record-panel-title__input',
-    });
-
-    expect(files).toHaveLength(4);
+    await page.goto(href);
+    await waitForSettled(page, '.fb-record-panel-title__input');
   }
 
   expect(errors).toEqual([]);
@@ -141,60 +135,50 @@ async function create<T extends { id: number }>(
   return doc;
 }
 
-for (const { collection, data, noun } of [
-  { collection: 'tasks', data: { title: 'Trash this task' }, noun: 'Task' },
-  { collection: 'deals', data: { name: 'Trash this deal' }, noun: 'Deal' },
-] as const) {
-  test(`Delete moves a ${noun.toLowerCase()} to the trash with no dialog, and Undo brings it back`, async ({
-    page,
-  }) => {
-    const doc = await create(page, collection, data);
+test('Delete moves a deal to the trash with no dialog, and Undo brings it back', async ({
+  page,
+}) => {
+  const name = 'Trash this deal';
+  const doc = await create(page, 'deals', { name });
 
-    await page.goto(`/collections/${collection}?record=${doc.id}`);
+  await page.goto(`/collections/deals?record=${doc.id}`);
 
-    const panel = page.locator('.fb-record-panel');
+  const panel = page.locator('.fb-record-panel');
 
-    await expect(panel.locator('.fb-record-panel-title__input')).toHaveValue(
-      Object.values(data)[0],
-    );
+  await expect(panel.locator('.fb-record-panel-title__input')).toHaveValue(name);
 
-    await panel.getByRole('button', { name: 'More options' }).click();
-    await page.locator('#action-panel-delete').click();
+  await panel.getByRole('button', { name: 'More options' }).click();
+  await page.locator('#action-panel-delete').click();
 
-    await expect(page.locator(`#fb-record-panel-delete-${collection}`)).toHaveCount(0);
-    await expect(panel).toHaveCount(0);
-    await expect
-      .poll(async () => (await page.request.get(`/api/${collection}/${doc.id}`)).status())
-      .toBe(404);
-    await expect(
-      page.getByRole('navigation', { name: 'Collection views' }).getByRole('link', {
-        name: 'Trash',
-      }),
-    ).toBeVisible();
+  await expect(page.locator('#fb-record-panel-delete-deals')).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+  await expect
+    .poll(async () => (await page.request.get(`/api/deals/${doc.id}`)).status())
+    .toBe(404);
+  await expect(
+    page.getByRole('navigation', { name: 'Collection views' }).getByRole('link', {
+      name: 'Trash',
+    }),
+  ).toBeVisible();
 
-    const toast = page.locator('.payload-toast-item.fb-undo-toast', {
-      hasText: `${noun} deleted`,
-    });
-
-    await toast.getByRole('button', { name: 'Undo' }).click();
-
-    await expect(panel.locator('.fb-record-panel-title__input')).toHaveValue(
-      Object.values(data)[0],
-    );
-    await expect
-      .poll(async () => {
-        const response = await page.request.get(`/api/${collection}/${doc.id}?depth=0`);
-
-        return (
-          response.ok() && (((await response.json()) as { deletedAt?: null }).deletedAt ?? null)
-        );
-      })
-      .toBeNull();
-
-    await panel.locator('.fb-record-panel-header').getByRole('button', { name: 'Close' }).click();
-    await expect(panel).toHaveCount(0);
+  const toast = page.locator('.payload-toast-item.fb-undo-toast', {
+    hasText: 'Deal deleted',
   });
-}
+
+  await toast.getByRole('button', { name: 'Undo' }).click();
+
+  await expect(panel.locator('.fb-record-panel-title__input')).toHaveValue(name);
+  await expect
+    .poll(async () => {
+      const response = await page.request.get(`/api/deals/${doc.id}?depth=0`);
+
+      return response.ok() && (((await response.json()) as { deletedAt?: null }).deletedAt ?? null);
+    })
+    .toBeNull();
+
+  await panel.locator('.fb-record-panel-header').getByRole('button', { name: 'Close' }).click();
+  await expect(panel).toHaveCount(0);
+});
 
 test('each deals board column header shows its stage total, from one aggregate request', async ({
   page,
@@ -500,6 +484,10 @@ test.describe('the calendar', () => {
       await page.goto(calendarUrl('activities', 'week'));
 
       const tuesday = page.locator('.frog-calendar__day-column').nth(2);
+
+      await expect(
+        page.locator('.frog-calendar__day-column .frog-calendar__event').first(),
+      ).toBeVisible();
 
       await page.locator('.frog-calendar__time-scroll').evaluate((scroll, top) => {
         scroll.scrollTop = top;

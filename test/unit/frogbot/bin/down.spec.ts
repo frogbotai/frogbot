@@ -31,6 +31,7 @@ describe('frogbot down', () => {
     frogbot: '0.38.0',
     startedAt: new Date().toISOString(),
     state: 'running',
+    mode: 'production',
     log: join(dir, '.frogbot', 'service.log'),
     autostart: false,
   });

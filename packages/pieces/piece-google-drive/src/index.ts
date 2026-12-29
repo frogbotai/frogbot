@@ -18,47 +18,9 @@ import { listFiles, searchFiles } from './actions/list.js';
 import { createPermission, deletePermission, setPublicAccess } from './actions/permissions.js';
 import { createGoogleDriveClient, googleDriveAuth } from './client.js';
 
-export type {
-  CopyFileInput,
-  CreateFileInput,
-  CreateFolderInput,
-  DeleteFileInput,
-  DownloadFileInput,
-  ExportPdfInput,
-  GetFileInput,
-  MoveFileInput,
-  TrashFileInput,
-  UploadFileInput,
-} from './actions/files.js';
-export type { ListFilesInput, ListFilesOutput, SearchFilesInput } from './actions/list.js';
-export type {
-  CreatePermissionInput,
-  DeletePermissionInput,
-  DeletePermissionOutput,
-  SetPublicAccessInput,
-  SetPublicAccessOutput,
-} from './actions/permissions.js';
 export type { GoogleDriveAuth, GoogleDriveClient } from './client.js';
-export type { DriveFile, DrivePermission, SavedFile } from './schemas.js';
+export type { DriveFile, DrivePermission } from './schemas.js';
 
-export const googleDriveActions = [
-  'createFolder',
-  'createFile',
-  'uploadFile',
-  'downloadFile',
-  'getFile',
-  'listFiles',
-  'searchFiles',
-  'copyFile',
-  'exportPdf',
-  'createPermission',
-  'deletePermission',
-  'setPublicAccess',
-  'moveFile',
-  'deleteFile',
-  'trashFile',
-  'customApiCall',
-] as const;
 export const googleDriveScopes = {
   drive: 'https://www.googleapis.com/auth/drive',
   'drive.file': 'https://www.googleapis.com/auth/drive.file',
@@ -87,10 +49,7 @@ export const createGoogleDrive = definePiece({
       defaults: ['drive'],
       required: googleOAuth.scopes.required,
     },
-    toAuth: ({ tokens }) => ({
-      accessToken: tokens.access_token ?? '',
-      refreshToken: tokens.refresh_token,
-    }),
+    toAuth: ({ tokens }) => ({ accessToken: tokens.access_token ?? '' }),
   },
   actions: [
     createFolder,

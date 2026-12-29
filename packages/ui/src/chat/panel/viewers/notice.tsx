@@ -5,7 +5,10 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '../../../components/button.js';
 import { GlowSpinner } from '../../../components/glow-spinner.js';
 import DownloadIcon from '../../../icons/icons/DownloadIcon.js';
+import { downloadBlob } from '../../../lib/download-blob.js';
+import { formatBytes } from '../../../lib/format-bytes.js';
 import type { PanelFile } from '../file-viewers.js';
+import type { OfficeZipError } from './office-zip.js';
 
 /** One mebibyte, the unit the built-in viewers' byte caps are set in. */
 export const MIB = 1024 * 1024;
@@ -14,25 +17,6 @@ const counts = new Intl.NumberFormat('en-US');
 
 export function formatCount(count: number): string {
   return counts.format(count);
-}
-
-/** A byte count as people read it: `512 bytes`, `96 KB`, `2 MB`, `41.6 MB`, in powers of 1,024. */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${formatCount(bytes)} bytes`;
-
-  const [size, unit] = bytes < MIB ? [bytes / 1024, 'KB'] : [bytes / MIB, 'MB'];
-  const rounded = size >= 10 || Number.isInteger(size) ? Math.round(size) : size.toFixed(1);
-
-  return `${rounded} ${unit}`;
-}
-
-/** Saves the panel's file under its own name. */
-export function downloadFile(file: PanelFile) {
-  const link = document.createElement('a');
-
-  link.href = file.url;
-  link.download = file.name;
-  link.click();
 }
 
 /** The line under a viewer that says what it left out, or why it can't show the file. */
@@ -53,24 +37,42 @@ export function ViewerNotice({ action, children }: { action?: ReactNode; childre
   );
 }
 
-/** A Download button for a notice, for a file the panel won't show in full. */
-export function ViewerDownload({ file }: { file: PanelFile }) {
+/** A notice for a file the panel can't show, or not in full, with a Download button. */
+export function ViewerDownloadNotice({ children, file }: { children: ReactNode; file: PanelFile }) {
   return (
-    <Button onClick={() => downloadFile(file)} size="sm" type="button" variant="outline">
-      <DownloadIcon aria-hidden size={16} />
-      Download
-    </Button>
+    <ViewerNotice
+      action={
+        <Button
+          onClick={() => downloadBlob(file.blob, file.name)}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          <DownloadIcon aria-hidden size={16} />
+          Download
+        </Button>
+      }
+    >
+      {children}
+    </ViewerNotice>
   );
 }
 
 /** The notice for a file past a viewer's byte cap, which it won't load at all. */
 export function ViewerTooLarge({ file, limit }: { file: PanelFile; limit: number }) {
   return (
-    <ViewerNotice action={<ViewerDownload file={file} />}>
+    <ViewerDownloadNotice file={file}>
       This file is {formatBytes(file.blob.size)}, which is too large to preview here. The panel
       previews files up to {formatBytes(limit)}. Download it to open it.
-    </ViewerNotice>
+    </ViewerDownloadNotice>
   );
+}
+
+/** What a viewer says when an Office file can't be read. */
+export function officeMessage(reason: OfficeZipError['reason'], label: string): string {
+  return reason === 'too-large'
+    ? `This ${label} file is too large to preview. Download it to open it.`
+    : `This ${label} file couldn't be read. Download it to open it.`;
 }
 
 /** What a viewer shows while it loads: nothing for 150 ms, so a fast open doesn't flicker, then a quiet line. */

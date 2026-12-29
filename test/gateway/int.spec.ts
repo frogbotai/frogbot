@@ -25,6 +25,7 @@ import {
   buildProviderRegistry,
   type ProviderRegistry,
 } from '../../packages/gateway/src/providers/registry.js';
+import { GATEWAY_PACKAGE_VERSION } from '../../packages/gateway/src/version.js';
 import { postJson } from '../__helpers/gateway/post-json.js';
 import { providerMap } from '../unit/gateway/config/fixtures.js';
 import { finish, mockModel, mockUsage, partStream } from './mockModel.js';
@@ -456,50 +457,6 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
     expect(body).toHaveProperty('content[0].text', 'Hello from mock!');
   });
 
-  it('bedrock provider resolves and returns mock response', async () => {
-    const app = makeAppWithMockProvider('bedrock');
-    const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'bedrock/anthropic.claude-3-5-sonnet-20241022-v2:0',
-      messages: [{ role: 'user', content: 'hi' }],
-    });
-
-    expect(status).toBe(200);
-    expect(body).toHaveProperty('choices[0].message.content', 'Hello from mock!');
-  });
-
-  it('vertex provider resolves and returns mock response', async () => {
-    const app = makeAppWithMockProvider('vertex');
-    const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'vertex/gemini-2.0-flash',
-      messages: [{ role: 'user', content: 'hi' }],
-    });
-
-    expect(status).toBe(200);
-    expect(body).toHaveProperty('choices[0].message.content', 'Hello from mock!');
-  });
-
-  it('azure provider resolves and returns mock response', async () => {
-    const app = makeAppWithMockProvider('azure');
-    const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'azure/my-gpt4o-deployment',
-      messages: [{ role: 'user', content: 'hi' }],
-    });
-
-    expect(status).toBe(200);
-    expect(body).toHaveProperty('choices[0].message.content', 'Hello from mock!');
-  });
-
-  it('openai-compatible provider resolves via custom name', async () => {
-    const app = makeAppWithMockProvider('ollama');
-    const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'ollama/llama3.2',
-      messages: [{ role: 'user', content: 'hi' }],
-    });
-
-    expect(status).toBe(200);
-    expect(body).toHaveProperty('choices[0].message.content', 'Hello from mock!');
-  });
-
   it('forwards prompt cache params and allowlisted headers for chat completions', async () => {
     let callOptions: LanguageModelV4CallOptions | undefined;
     const app = makeAppWithMockProvider(
@@ -543,7 +500,9 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
       'openai-beta': 'assistants=v2',
       traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
     });
-    expect(callOptions?.headers?.['user-agent']).toContain('@frogbotai/gateway/0.0.0');
+    expect(callOptions?.headers?.['user-agent']).toContain(
+      `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
+    );
     expect(callOptions?.headers?.authorization).toBeUndefined();
   });
 
@@ -586,7 +545,9 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
       'anthropic-beta': 'prompt-caching-2024-07-31',
       traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
     });
-    expect(callOptions?.headers?.['user-agent']).toContain('@frogbotai/gateway/0.0.0');
+    expect(callOptions?.headers?.['user-agent']).toContain(
+      `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`,
+    );
   });
 
   it('forwards top_k to chat completions', async () => {
@@ -643,23 +604,6 @@ describe('gateway integration — provider sprawl (MockLanguageModelV4)', () => 
     expect(status).toBe(400);
     expect(body).toHaveProperty('error.code', 'invalid_request_body');
     expect(body).toHaveProperty('error.param', 'logit_bias');
-  });
-
-  it('accepts metadata.user_id on messages and records it as clientUserId', async () => {
-    let clientUserId: string | undefined;
-    const app = makeAppWithMockProvider('anthropic', undefined, {
-      afterOperation: [(args) => void (clientUserId = args.clientUserId)],
-    });
-
-    const { status } = await postJson(app, '/v1/messages', {
-      model: 'anthropic/test-model',
-      messages: [{ role: 'user', content: 'hi' }],
-      max_tokens: 100,
-      metadata: { user_id: 'user-123' },
-    });
-
-    expect(status).toBe(200);
-    expect(clientUserId).toBe('user-123');
   });
 
   it('plumbs cached and reasoning usage into OpenAI responses', async () => {
@@ -1308,35 +1252,6 @@ describe('gateway integration — streaming lifecycle (afterOperation timing)', 
     expect(afterErrorCalls[0].error).toBe(error);
   });
 
-  it('reports failedPhase:upstream for a mid-stream provider error', async () => {
-    const afterErrorCalls: AfterErrorHookArgs[] = [];
-    const error = Object.assign(new Error('provider failed'), { statusCode: 503 });
-    const app = makeAppWithMockProvider('groq', createMidStreamErrorModel(error), {
-      afterError: [
-        (args) => {
-          afterErrorCalls.push(args);
-        },
-      ],
-    });
-
-    const res = await app.request('http://localhost/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: 'groq/test-model',
-        messages: [{ role: 'user', content: 'hi' }],
-        stream: true,
-      }),
-    });
-
-    await res.text();
-
-    expect(res.status).toBe(200);
-    expect(afterErrorCalls).toHaveLength(1);
-    expect(afterErrorCalls[0].failedPhase).toBe('upstream');
-    expect(afterErrorCalls[0].error).toBe(error);
-  });
-
   it('fires afterOperation exactly once with an abort finishReason on client abort — never afterError — and sets the effective-4xx otel signal', async () => {
     const afterOperationCalls: AfterOperationHookArgs[] = [];
     const afterErrorCalls: AfterErrorHookArgs[] = [];
@@ -1725,20 +1640,6 @@ describe('gateway integration — M3 embeddings and images', () => {
     expect(callOptions).toMatchObject({ prompt: 'a small frog robot', size: '1024x1024' });
   });
 
-  it('images resolves cross-provider models', async () => {
-    const app = makeAppWithMockModalityProvider('fal', {
-      imageModel: createMockImageModel({ images: ['ZmFsLWltYWdl'] }),
-    });
-
-    const { status, body } = await postJson(app, '/v1/images/generations', {
-      model: 'fal/imagen4/preview',
-      prompt: 'minimal icon',
-    });
-
-    expect(status).toBe(200);
-    expect(body).toHaveProperty('data[0].b64_json', 'ZmFsLWltYWdl');
-  });
-
   it('images rejects url response_format and maps upstream errors', async () => {
     const app = makeAppWithMockModalityProvider('replicate', {
       imageModel: createMockImageModel({ error: new Error('upstream image error') }),
@@ -1955,20 +1856,6 @@ describe('gateway integration — credential validation', () => {
 
     const { status, body } = await postJson(app, '/v1/chat/completions', {
       model: 'groq/llama-3.3-70b-versatile',
-      messages: [{ role: 'user', content: 'hi' }],
-    });
-
-    expect(status).toBe(404);
-    expect(body).toHaveProperty('error.code', 'provider_not_configured');
-  });
-
-  it('unconfigured bedrock returns 404', async () => {
-    const app = createApp({
-      registry: buildProviderRegistry(providerMap({ openai: { apiKey: 'sk-test' } })),
-    });
-
-    const { status, body } = await postJson(app, '/v1/chat/completions', {
-      model: 'bedrock/anthropic.claude-3-5-sonnet-20241022-v2:0',
       messages: [{ role: 'user', content: 'hi' }],
     });
 

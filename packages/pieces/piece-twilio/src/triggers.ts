@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import type { TwilioClient } from './client.js';
 import { definePollingTrigger } from './define.js';
+import { listAll } from './pagination.js';
 
 const output = z.looseObject({ sid: z.string(), date_created: z.string() });
 const emptyInput = z.object({});
@@ -11,159 +11,103 @@ type Cursor = z.output<typeof cursorSchema>;
 
 type Resource = z.output<typeof output>;
 
-function compare(item: Record<string, unknown>, cursor: Cursor) {
-  const date = new Date(String(item.date_created)).getTime();
-  const sid = String(item.sid);
+const cursorOf = (item: Resource): Cursor => ({
+  date: Date.parse(item.date_created),
+  sid: item.sid,
+});
 
-  return date - cursor.date || sid.localeCompare(cursor.sid);
-}
+const compare = (left: Cursor, right: Cursor) =>
+  left.date - right.date || left.sid.localeCompare(right.sid);
 
-async function listAll({
-  client,
-  path,
-  key,
-  query,
-}: {
-  client: TwilioClient;
-  path: string;
-  key: string;
-  query?: Record<string, unknown>;
-}) {
-  const items: Resource[] = [];
-  let next: string | null = path;
+const completed = (item: Resource) => item.status === 'completed';
 
-  while (next) {
-    const body = (await client.request({ path: next, query })) as Record<string, unknown>;
-
-    if (Array.isArray(body[key])) items.push(...(body[key] as Resource[]));
-
-    next = typeof body.next_page_uri === 'string' ? body.next_page_uri : null;
-    query = undefined;
-  }
-
-  return items;
-}
-
-function pollingTrigger<const TSlug extends string>({
+function pollingTrigger<const TSlug extends string, TInput extends z.ZodType>({
   slug,
   description,
+  input,
   resource,
   key,
-  completed,
+  query,
+  keep = () => true,
 }: {
   slug: TSlug;
   description: string;
+  input: TInput;
   resource: string;
   key: string;
-  completed?: boolean;
+  query?: (input: z.output<TInput>) => Record<string, unknown>;
+  keep?: (item: Resource) => boolean;
 }) {
   return definePollingTrigger({
     slug,
     description,
     type: 'polling',
     schedule: '*/5 * * * *',
-    input: emptyInput,
+    input,
     output,
-    async run({ client, cursor }) {
+    async run({ client, input, cursor, signal }) {
       const previous = cursorSchema.safeParse(cursor).data;
-
-      const items = await listAll({
-        client,
-        path: `/2010-04-01/Accounts/${client.accountSid}/${resource}.json`,
+      const items = await listAll<Resource>(client, {
+        resource,
         key,
-        query: { PageSize: 1000 },
+        query: query?.(input),
+        signal,
       });
 
-      const eligible = items.filter((item) => {
-        if (completed && item.status !== 'completed') return false;
-
-        return true;
-      });
-
-      const sorted = eligible.sort((left, right) =>
-        compare(left, {
-          date: new Date(String(right.date_created)).getTime(),
-          sid: String(right.sid),
-        }),
-      );
+      const sorted = items
+        .filter(keep)
+        .sort((left, right) => compare(cursorOf(left), cursorOf(right)));
 
       const newest = sorted.at(-1);
-      const nextCursor = newest
-        ? { date: new Date(String(newest.date_created)).getTime(), sid: String(newest.sid) }
-        : previous;
 
       return {
-        events: previous ? sorted.filter((item) => compare(item, previous) > 0) : [],
-        cursor: nextCursor,
+        events: previous ? sorted.filter((item) => compare(cursorOf(item), previous) > 0) : [],
+        cursor: newest ? cursorOf(newest) : (previous ?? { date: 0, sid: '' }),
       };
     },
   });
 }
 
-export const incomingSms = definePollingTrigger({
+export const incomingSms = pollingTrigger({
   slug: 'incomingSms',
   description: 'Emit newly received inbound SMS messages',
-  type: 'polling',
-  schedule: '*/5 * * * *',
   input: z.object({ phoneNumber: z.string().min(1) }),
-  output,
-  async run({ client, input, cursor }) {
-    const previous = cursorSchema.safeParse(cursor).data;
-
-    const items = await listAll({
-      client,
-      path: `/2010-04-01/Accounts/${client.accountSid}/Messages.json`,
-      key: 'messages',
-      query: { PageSize: 1000, To: input.phoneNumber },
-    });
-
-    const messages = items
-      .filter((message) => {
-        if (message.direction !== 'inbound') return false;
-
-        return true;
-      })
-      .sort((left, right) =>
-        compare(left, {
-          date: new Date(String(right.date_created)).getTime(),
-          sid: String(right.sid),
-        }),
-      );
-
-    const newest = messages.at(-1);
-
-    return {
-      events: previous ? messages.filter((message) => compare(message, previous) > 0) : [],
-      cursor: newest
-        ? { date: new Date(String(newest.date_created)).getTime(), sid: String(newest.sid) }
-        : previous,
-    };
-  },
+  resource: 'Messages',
+  key: 'messages',
+  query: ({ phoneNumber }) => ({ To: phoneNumber }),
+  keep: (item) => item.direction === 'inbound',
 });
 
 export const phoneNumberAdded = pollingTrigger({
   slug: 'phoneNumberAdded',
   description: 'Emit newly added incoming phone numbers',
+  input: emptyInput,
   resource: 'IncomingPhoneNumbers',
   key: 'incoming_phone_numbers',
 });
+
 export const recordingCompleted = pollingTrigger({
   slug: 'recordingCompleted',
   description: 'Emit newly completed call recordings',
+  input: emptyInput,
   resource: 'Recordings',
   key: 'recordings',
 });
+
 export const transcriptionCompleted = pollingTrigger({
   slug: 'transcriptionCompleted',
   description: 'Emit newly completed recording transcriptions',
+  input: emptyInput,
   resource: 'Transcriptions',
   key: 'transcriptions',
-  completed: true,
+  keep: completed,
 });
+
 export const callCompleted = pollingTrigger({
   slug: 'callCompleted',
   description: 'Emit newly completed incoming and outgoing calls',
+  input: emptyInput,
   resource: 'Calls',
   key: 'calls',
-  completed: true,
+  keep: completed,
 });

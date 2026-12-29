@@ -68,9 +68,7 @@ function clusterItems(sorted: TimedItem[], collide: (a: TimedItem, b: TimedItem)
 }
 
 /**
- * Lays out the timed events of one day column so every shown title stays readable. Own code,
- * written from the saas-views `tiling/VERDICT.md` "Recommended" rule (owner-approved 2026-12-07)
- * and upgrades 104 and 132, which restate logic-specs §1:
+ * Lays out the timed events of one day column so every shown title stays readable:
  *
  * - Events collide at their drawn size, in transitive clusters.
  * - Each takes the first free column, then widens right through free columns.

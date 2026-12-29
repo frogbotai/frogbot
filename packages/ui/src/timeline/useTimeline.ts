@@ -3,7 +3,9 @@
 import { type RefObject, useMemo, useRef, useState } from 'react';
 
 import { useEdgeAutoScroll } from '../calendar/useEdgeAutoScroll.js';
+import { trackGesture } from '../calendar/useGesture.js';
 import { useChangeHold } from '../hooks/use-change-hold.js';
+import { isMobile } from '../hooks/use-mobile.js';
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
 import {
   moveTimelineItem,
@@ -13,7 +15,7 @@ import {
   type TimelineEdge,
   type TimelineItem,
 } from './core.js';
-import { visibleTrack } from './trackGeometry.js';
+import { sidewaysDrag, visibleTrack } from './trackGeometry.js';
 
 /** What a pointer is doing to a bar: moving it, or dragging one of its edges, by `days`. */
 export type TimelineDrag = { days: number; id: string; kind: 'move' | TimelineEdge };
@@ -29,11 +31,7 @@ export type UseTimelineProps<T extends TimelineItem> = {
   timeZone: string;
 };
 
-const MOUSE_THRESHOLD = 4;
-const TOUCH_THRESHOLD = 8;
 const DRAGGING = 'frog-timeline__bar--dragging';
-
-const PHONE_QUERY = '(max-width: 767px)';
 
 /**
  * Drag state for a timeline. A press on a bar becomes a drag after 4px, or 8px for a touch, which
@@ -81,39 +79,42 @@ export function useTimeline<T extends TimelineItem>({
     [items, overrides],
   );
 
-  const preview = (current: T, next: TimelineDrag | null): T => {
-    if (!next || next.id !== current.id || next.days === 0) return current;
-    const change =
-      next.kind === 'move'
-        ? moveTimelineItem(current, next.days, timeZone, dateOnly)
-        : resizeTimelineItem(current, next.kind, next.days, timeZone, dateOnly);
+  const changeFor = (item: T, { days, kind }: TimelineDrag) =>
+    kind === 'move'
+      ? moveTimelineItem(item, days, timeZone, dateOnly)
+      : resizeTimelineItem(item, kind, days, timeZone, dateOnly);
 
-    return { ...current, end: change.end, start: change.start };
+  const preview = (item: T, next: TimelineDrag | null): T => {
+    if (!next || next.id !== item.id || next.days === 0) return item;
+
+    const { end, start } = changeFor(item, next);
+
+    return { ...item, end, start };
   };
 
   const shown = rest.map((item) => preview(item, drag));
 
   const commit = async (item: T, next: TimelineDrag) => {
-    const override = overrides[item.id];
-    const current = override ? { ...item, ...override } : item;
-    const change =
-      next.kind === 'move'
-        ? moveTimelineItem(current, next.days, timeZone, dateOnly)
-        : resizeTimelineItem(current, next.kind, next.days, timeZone, dateOnly);
+    const change = changeFor(item, next);
 
-    if (change.start === current.start && change.end === current.end) return;
+    if (change.start === item.start && change.end === item.end) return;
 
     const save = next.kind === 'move' ? onMove : onResize;
 
-    await run(item.id, { end: change.end, start: change.start }, () =>
-      save?.({ ...change, item: current }),
-    );
+    await run(item.id, { end: change.end, start: change.start }, () => save?.(change));
   };
 
   const begin = (
     item: T,
     kind: TimelineDrag['kind'],
-    pointer: { button: number; clientX: number; pointerType?: string },
+    pointer: {
+      button: number;
+      clientX: number;
+      clientY: number;
+      currentTarget: HTMLElement;
+      pointerId: number;
+      pointerType?: string;
+    },
     dayWidth: number,
     bar?: Element | null,
   ) => {
@@ -121,8 +122,8 @@ export function useTimeline<T extends TimelineItem>({
     if (pointer.button !== 0 || !canEdit(item) || dayWidth <= 0) return;
     const touch = pointer.pointerType === 'touch';
 
-    if (touch && window.matchMedia(PHONE_QUERY).matches) return;
-    const threshold = touch ? TOUCH_THRESHOLD : MOUSE_THRESHOLD;
+    if (touch && isMobile()) return;
+
     const startX = pointer.clientX;
     const scrolled = () => scroller?.current?.scrollLeft ?? 0;
     const startScroll = scrolled();
@@ -132,10 +133,6 @@ export function useTimeline<T extends TimelineItem>({
       edge.end();
       bar?.classList.remove(DRAGGING);
       setDrag(null);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', finish);
-      window.removeEventListener('pointercancel', stop);
-      window.removeEventListener('keydown', cancel);
     };
 
     update.current = (clientX) => {
@@ -146,32 +143,26 @@ export function useTimeline<T extends TimelineItem>({
       setDrag(latest);
     };
 
-    const move = (event: PointerEvent) => {
-      if (!dragged.current && Math.abs(event.clientX - startX) < threshold) return;
-      if (!dragged.current) {
-        edge.begin({ x: startX, y: event.clientY });
-        bar?.classList.add(DRAGGING);
-      }
+    trackGesture({
+      element: pointer.currentTarget,
+      onCancel: stop,
+      onDrag: (point) => {
+        if (!dragged.current) {
+          edge.begin({ x: startX, y: point.y });
+          bar?.classList.add(DRAGGING);
+        }
 
-      dragged.current = true;
-      edge.move({ x: event.clientX, y: event.clientY });
-      update.current(event.clientX);
-    };
-
-    const finish = () => {
-      const next = latest;
-      stop();
-      if (next.days !== 0) void commit(item, next);
-    };
-
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') stop();
-    };
-
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', finish);
-    window.addEventListener('pointercancel', stop);
-    window.addEventListener('keydown', cancel);
+        dragged.current = true;
+        edge.move(point);
+        update.current(point.x);
+      },
+      onEnd: () => {
+        stop();
+        if (latest.days !== 0) void commit(item, latest);
+      },
+      press: pointer,
+      startsDrag: sidewaysDrag(touch),
+    });
   };
 
   return {

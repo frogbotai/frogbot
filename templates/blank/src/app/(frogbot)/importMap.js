@@ -52,8 +52,6 @@ import { QueryPresetsWhereField as QueryPresetsWhereField_53ccb9913b2925da8adcdf
 import { CollectionQuerySortField as CollectionQuerySortField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { ActivityWidget as ActivityWidget_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 import { CollectionFilter as CollectionFilter_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
-import { UploadDropzoneWidget as UploadDropzoneWidget_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
-import { UploadDropzoneCollectionsField as UploadDropzoneCollectionsField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { DojoBadge as DojoBadge_9ffc089388a556cc3f5fcdbf59693fab } from '@frogbotai/plugin-dojo/client';
 import { SignInButtons as SignInButtons_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
 
@@ -157,10 +155,6 @@ export const importMap = {
     ActivityWidget_a9b31afd548db1251f21130da6e46588,
   '@frogbotai/ui/admin#CollectionFilter':
     CollectionFilter_53ccb9913b2925da8adcdf5fd85e01f4,
-  '@frogbotai/ui/admin/rsc#UploadDropzoneWidget':
-    UploadDropzoneWidget_a9b31afd548db1251f21130da6e46588,
-  '@frogbotai/ui/admin#UploadDropzoneCollectionsField':
-    UploadDropzoneCollectionsField_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/plugin-dojo/client#DojoBadge':
     DojoBadge_9ffc089388a556cc3f5fcdbf59693fab,
   '@frogbotai/ui/admin/rsc#SignInButtons':

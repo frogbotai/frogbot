@@ -1,10 +1,9 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { objectType, objectTypeName, recordId } from '../config.js';
 import { defineAction } from '../define.js';
-import { cursorPage, pageInput, pageOutput } from '../pagination.js';
+import { cursorPage, pageInput, pageOutput, paging } from '../pagination.js';
 import {
   associationLabel,
   crmRecord,
@@ -44,7 +43,7 @@ export const listRecords = defineAction({
   }),
   output: pageOutput(crmRecord),
   idempotent: true,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return client.request(cursorPage(crmRecord), {
       path: `/crm/v3/objects/${input.objectType}`,
       query: {
@@ -53,7 +52,7 @@ export const listRecords = defineAction({
         properties: input.properties,
         associations: input.associations,
       },
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -68,7 +67,7 @@ const associationsPage = z.object({
           associationTypes: z.array(associationLabel),
         }),
       ),
-      paging: z.object({ next: z.object({ after: z.string() }).optional() }).optional(),
+      paging,
     }),
   ),
   errors: z
@@ -106,7 +105,7 @@ export const listAssociations = defineAction({
     errors: z.array(z.object({ message: z.string(), category: z.string().optional() })),
   }),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const page = await client.request(associationsPage, {
       method: 'POST',
       path: `/crm/v4/associations/${input.fromType}/${input.toType}/batch/read`,
@@ -117,14 +116,14 @@ export const listAssociations = defineAction({
           return after === undefined ? { id } : { id, after };
         }),
       },
-      signal: signal(req),
+      signal,
     });
 
     return {
       results: page.results.map((result) => ({
         id: result.from.id,
         associations: result.to.map((to) => ({ id: to.toObjectId, labels: to.associationTypes })),
-        nextCursor: result.paging?.next?.after ?? null,
+        nextCursor: result.paging,
       })),
       errors: page.errors,
     };
@@ -165,7 +164,7 @@ export const listLists = defineAction({
   }),
   output: pageOutput(list),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const page = await client.request(listsPage, {
       method: 'POST',
       path: '/crm/v3/lists/search',
@@ -176,7 +175,7 @@ export const listLists = defineAction({
         additionalProperties: [],
         ...(input.objectTypeId ? { objectTypeId: input.objectTypeId } : {}),
       },
-      signal: signal(req),
+      signal,
     });
 
     return { results: page.lists, nextCursor: page.hasMore ? String(page.offset) : null };
@@ -194,11 +193,11 @@ export const listListMembers = defineAction({
   input: z.object({ listId: recordId('List ID'), ...pageInput }),
   output: pageOutput(listMember),
   idempotent: true,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return client.request(cursorPage(listMember), {
       path: `/crm/v3/lists/${input.listId}/memberships`,
       query: { limit: input.limit, after: input.cursor },
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -206,8 +205,7 @@ export const listListMembers = defineAction({
 export const listOwners = defineAction({
   slug: 'listOwners',
   label: { en: 'List owners' },
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'listed HubSpot owners' : `listed HubSpot owners ${calls.length} times`,
+  summary: times('listed HubSpot owners'),
   description: 'List one page of the account’s owners: the users records can be assigned to.',
   input: z.object({
     archived: z
@@ -218,11 +216,11 @@ export const listOwners = defineAction({
   }),
   output: pageOutput(owner),
   idempotent: true,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return client.request(cursorPage(owner), {
       path: '/crm/v3/owners',
       query: { limit: input.limit, after: input.cursor, archived: input.archived },
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -238,10 +236,10 @@ export const listPipelines = defineAction({
   input: z.object({ objectType: z.enum(['deals', 'tickets']).meta({ label: 'Object type' }) }),
   output: z.object({ results: z.array(pipeline) }),
   idempotent: true,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return client.request(z.object({ results: z.array(pipeline) }), {
       path: `/crm/v3/pipelines/${input.objectType}`,
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -261,11 +259,11 @@ export const listProperties = defineAction({
   }),
   output: z.object({ results: z.array(property) }),
   idempotent: true,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return client.request(z.object({ results: z.array(property) }), {
       path: `/crm/v3/properties/${input.objectType}`,
       query: { archived: input.archived },
-      signal: signal(req),
+      signal,
     });
   },
 });

@@ -2,7 +2,8 @@ import { getConfiguredEmbeddingModelIds, getConfiguredModelIds } from '../ai/mod
 import type { AIConfig } from '../ai/types.js';
 import type { CollectionConfig } from '../collections/config/types.js';
 import type { ValidationMode } from '../config/validationContext.js';
-import type { Block, Field } from '../fields/config/types.js';
+import type { Block, Field, TabAsField } from '../fields/config/types.js';
+import { flattenTopLevelFields } from '../seams/config.js';
 import { getEmbedFromOptions } from './embedFrom.js';
 
 export type SanitizeEmbedFromArgs = {
@@ -18,7 +19,7 @@ type Level = { fields: Field[]; localized: boolean; name: string };
 
 const TEXT_TYPES = new Set(['text', 'textarea', 'email', 'code']);
 
-function fieldName(field: Field): string | undefined {
+function fieldName(field: Field | TabAsField): string | undefined {
   const name = 'name' in field ? field.name : undefined;
 
   return typeof name === 'string' && name !== '' ? name : undefined;
@@ -32,39 +33,7 @@ function joinPath(parent: string, name: string): string {
   return [parent, name].filter(Boolean).join('.');
 }
 
-function dataLevel(fields: readonly Field[]): { fields: Field[]; tabs: Level[] } {
-  const level: { fields: Field[]; tabs: Level[] } = { fields: [], tabs: [] };
-
-  for (const field of fields) {
-    if (
-      field.type === 'row' ||
-      field.type === 'collapsible' ||
-      (field.type === 'group' && !fieldName(field))
-    ) {
-      const inner = dataLevel(field.fields);
-
-      level.fields.push(...inner.fields);
-      level.tabs.push(...inner.tabs);
-    } else if (field.type === 'tabs') {
-      for (const tab of field.tabs) {
-        if ('name' in tab && tab.name) {
-          level.tabs.push({ fields: tab.fields, localized: isLocalized(tab), name: tab.name });
-        } else {
-          const inner = dataLevel(tab.fields);
-
-          level.fields.push(...inner.fields);
-          level.tabs.push(...inner.tabs);
-        }
-      }
-    } else {
-      level.fields.push(field);
-    }
-  }
-
-  return level;
-}
-
-function childLevels(field: Field, path: string): Level[] {
+function childLevels(field: Field | TabAsField, path: string): Level[] {
   const localized = isLocalized(field);
 
   if (field.type === 'blocks') {
@@ -73,7 +42,7 @@ function childLevels(field: Field, path: string): Level[] {
       .map((block) => ({ fields: block.fields, localized, name: joinPath(path, block.slug) }));
   }
 
-  if ((field.type === 'group' || field.type === 'array') && Array.isArray(field.fields)) {
+  if (field.type === 'group' || field.type === 'array' || field.type === 'tab') {
     return [{ fields: field.fields, localized, name: path }];
   }
 
@@ -99,7 +68,12 @@ export function sanitizeEmbedFrom({
     return embeddingModels.has(model) ? undefined : `model '${model}' is not an embedding model`;
   };
 
-  const checkField = (field: Field, siblings: Field[], path: string, scope: Scope): void => {
+  const checkField = (
+    field: Field | TabAsField,
+    siblings: (Field | TabAsField)[],
+    path: string,
+    scope: Scope,
+  ): void => {
     const hooks = ('hooks' in field ? field.hooks : undefined) as
       Record<string, unknown[] | undefined> | undefined;
 
@@ -149,13 +123,13 @@ export function sanitizeEmbedFrom({
   };
 
   const walk = (fields: readonly Field[], scope: Scope): void => {
-    const level = dataLevel(fields);
+    const siblings = flattenTopLevelFields(fields);
 
-    for (const field of level.fields) {
+    for (const field of siblings) {
       const name = fieldName(field);
       const path = name ? joinPath(scope.parent, name) : scope.parent;
 
-      checkField(field, level.fields, path, scope);
+      checkField(field, siblings, path, scope);
 
       for (const child of childLevels(field, path)) {
         walk(child.fields, {
@@ -164,14 +138,6 @@ export function sanitizeEmbedFrom({
           parent: child.name,
         });
       }
-    }
-
-    for (const tab of level.tabs) {
-      walk(tab.fields, {
-        localized: scope.localized || tab.localized,
-        owner: scope.owner,
-        parent: joinPath(scope.parent, tab.name),
-      });
     }
   };
 

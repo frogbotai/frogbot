@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { type AsanaClient, AsanaError, signal } from '../client.js';
+import { type AsanaClient, AsanaError } from '../client.js';
 import { gid } from '../config.js';
 import { definePollingTrigger } from '../define.js';
 import { asanaEvent } from './webhook.js';
@@ -44,7 +44,7 @@ async function readEvents(
   client: AsanaClient,
   projectGid: string,
   sync: string | undefined,
-  abort?: AbortSignal,
+  signal?: AbortSignal,
 ) {
   try {
     return {
@@ -52,7 +52,7 @@ async function readEvents(
         await client.json({
           path: '/events',
           query: { resource: projectGid, sync, opt_fields: eventFields },
-          signal: abort,
+          signal,
         }),
       ),
     };
@@ -74,13 +74,13 @@ export const projectChanged = definePollingTrigger({
   type: 'polling',
   input: z.object({ projectGid: gid('Project') }),
   output,
-  async run({ client, input, cursor, req }) {
+  async run({ client, input, cursor, signal }) {
     const previous = syncCursor.safeParse(cursor);
     let sync = previous.success ? previous.data.sync : undefined;
     const events: Output[] = [];
 
     for (let pages = 0; pages < maxPages; pages++) {
-      const result = await readEvents(client, input.projectGid, sync, signal(req));
+      const result = await readEvents(client, input.projectGid, sync, signal);
 
       if (result.expired !== undefined) {
         if (sync !== undefined) {

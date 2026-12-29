@@ -10,12 +10,15 @@ const alpha = 0.99;
 
 const gamma = 1e-5;
 
-function solve(f: (x: number) => number, low: number, high: number, tolerance = 0.01) {
-  if (low === high) return low;
-
+function solve(
+  f: (x: number) => number,
+  low: number,
+  high: number,
+  tolerance = 0.01,
+): number | undefined {
   let lowF = f(low);
 
-  if (lowF > tolerance || f(high) < -tolerance) throw new Error('No root in range');
+  if (lowF > tolerance || f(high) < -tolerance) return undefined;
 
   while (lowF < -tolerance) {
     const middle = (low + high) / 2;
@@ -77,21 +80,21 @@ export class TextSmoother {
     const low = Math.max(due, this.x);
     const high = Math.min(arrived, this.text.length);
 
-    try {
-      if (low >= high) this.x = high;
-      else {
-        const cost = (x: number) =>
-          2 * gamma * (1 / dt) * ((x - this.x) / dt - this.velocity) -
-          1 / (x - due + 0.1) +
-          1 / (arrived - x + 0.1);
+    if (low >= high) this.x = high;
+    else {
+      const cost = (x: number) =>
+        2 * gamma * (1 / dt) * ((x - this.x) / dt - this.velocity) -
+        1 / (x - due + 0.1) +
+        1 / (arrived - x + 0.1);
 
-        const next = solve(cost, low, high);
+      const next = solve(cost, low, high);
 
+      if (next === undefined) {
+        this.x = Math.max(Math.min(Math.floor(this.velocity * elapsed), this.text.length), this.x);
+      } else {
         this.velocity = alpha * this.velocity + (1 - alpha) * ((next - this.x) / dt);
         this.x = Math.max(next, this.x);
       }
-    } catch {
-      this.x = Math.max(Math.min(Math.floor(this.velocity * elapsed), this.text.length), this.x);
     }
 
     this.t = elapsed;

@@ -3,16 +3,16 @@
 import type { RefObject } from 'react';
 import { useEffect, useRef } from 'react';
 
-/** How near an edge of the scroller, in px, the pointer must be for it to scroll (§9). */
+/** How near an edge of the scroller, in px, the pointer must be for it to scroll. */
 export const EDGE_ZONE_PX = 32;
 
-/** How far, in px, the pointer must have moved toward an edge before that edge scrolls (§9). */
+/** How far, in px, the pointer must have moved toward an edge before that edge scrolls. */
 export const EDGE_MIN_TRAVEL_PX = 20;
 
-/** The fastest scroll, in px per frame, with the pointer at the very edge (§9). */
+/** The fastest scroll, in px per frame, with the pointer at the very edge. */
 export const EDGE_MAX_SPEED = 18;
 
-/** How long, in ms, the pointer rests at a side edge before the calendar pages (§9). */
+/** How long, in ms, the pointer rests at a side edge before the calendar pages. */
 export const EDGE_PAGE_DELAY_MS = 600;
 
 /** How often, in ms, the calendar keeps paging while the pointer stays at a side edge. */
@@ -43,8 +43,8 @@ export function edgeScrollSpeed({
 
 /**
  * The px to scroll this frame for a pointer in a scroller's box, negative toward the start. A
- * pointer above the box, such as over the all-day row, never scrolls up (115 rule 5); one left of
- * it, such as over the timeline's band column, scrolls left at full speed (309 rule 6).
+ * pointer above the box, such as over the all-day row, never scrolls up; one left of
+ * it, such as over the timeline's band column, scrolls left at full speed.
  */
 export function edgeScrollDelta(
   rect: EdgeRect,
@@ -65,7 +65,7 @@ export function edgeScrollDelta(
 }
 
 /**
- * Scrolls `scroller` while a gesture's pointer rests near its edge (§9), one frame at a time, and
+ * Scrolls `scroller` while a gesture's pointer rests near its edge, one frame at a time, and
  * calls `onFrame` after each scroll so the gesture can re-read the content under the pointer. The
  * edges are the scroller's box, or `area`'s when something sticky covers part of it, such as the
  * timeline's band column.
@@ -136,7 +136,7 @@ export function useEdgeAutoScroll({
 
 /**
  * Pages the calendar while a moved chip rests at the side of the day area: after 600 ms there,
- * then every 700 ms, `onPage` gets -1 at the left edge and 1 at the right (§9 rule 4).
+ * then every 700 ms, `onPage` gets -1 at the left edge and 1 at the right.
  */
 export function useEdgePaging({
   area,

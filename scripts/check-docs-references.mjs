@@ -4,9 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
+import { docsFences } from './lib/markdown.mjs';
 import { publishablePackages, readJSON, ROOT } from './lib/workspace.mjs';
-
-export const ALLOWLIST = [];
 
 const IMPORT_LANGUAGES = new Set(['ts', 'tsx', 'typescript', 'js', 'jsx', 'mjs']);
 const SHELL_LANGUAGES = new Set(['bash', 'sh', 'shell', 'zsh', 'console']);
@@ -124,48 +123,6 @@ function packageCommands(packages) {
 
     return existsSync(index) ? pluginCommands(readFileSync(index, 'utf8')) : [];
   });
-}
-
-export function docsFences(content) {
-  const fences = [];
-  const outside = [];
-  let open;
-
-  content.split('\n').forEach((line, index) => {
-    const match = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-
-    if (open) {
-      if (
-        match &&
-        match[1][0] === open.char &&
-        match[1].length >= open.length &&
-        !match[2].trim()
-      ) {
-        fences.push(open);
-        open = undefined;
-      } else {
-        open.content += `${line}\n`;
-      }
-
-      return;
-    }
-
-    if (match) {
-      open = {
-        char: match[1][0],
-        length: match[1].length,
-        language: match[2].trim().split(/\s+/, 1)[0],
-        line: index + 2,
-        content: '',
-      };
-    } else {
-      outside.push({ line: index + 1, content: line });
-    }
-  });
-
-  if (open) fences.push(open);
-
-  return { fences, outside };
 }
 
 function packageName(name) {
@@ -368,14 +325,7 @@ function installArguments(tokens) {
   return undefined;
 }
 
-export function checkDocsReferences({
-  files,
-  packages,
-  commands,
-  exportsOf,
-  allowlist = ALLOWLIST,
-  reportStale = false,
-}) {
+export function checkDocsReferences({ files, packages, commands, exportsOf }) {
   const manifests = new Map(packages.map((pkg) => [pkg.name, pkg]));
   const bins = new Set(
     packages.flatMap((pkg) =>
@@ -393,15 +343,11 @@ export function checkDocsReferences({
     '-v',
   ]);
 
-  const used = new Set();
   const problems = [];
   const named = [];
 
   function report({ file, line, kind, name, reason }) {
-    const entry = allowlist.find((item) => item.name === name);
-
-    if (entry) used.add(entry.name);
-    else if (reason) problems.push({ file, line, kind, name, reason });
+    if (reason) problems.push({ file, line, kind, name, reason });
   }
 
   function checkPackage({ file, line, kind, name }) {
@@ -525,20 +471,6 @@ export function checkDocsReferences({
     }
   }
 
-  if (reportStale) {
-    for (const entry of allowlist) {
-      if (!used.has(entry.name)) {
-        problems.push({
-          file: 'scripts/check-docs-references.mjs',
-          line: 1,
-          kind: 'allowlist',
-          name: entry.name,
-          reason: `stale entry: ${entry.reason}`,
-        });
-      }
-    }
-  }
-
   return problems.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 
@@ -551,7 +483,6 @@ function main() {
     packages,
     commands: [...docsCommands(), ...packageCommands(packages)],
     exportsOf: moduleExports(packages),
-    reportStale: !directory,
   });
 
   if (problems.length > 0) {

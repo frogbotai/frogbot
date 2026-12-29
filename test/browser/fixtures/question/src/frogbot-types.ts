@@ -152,6 +152,7 @@ export interface Config {
     secrets: Secret;
     stories: Story;
     approvals: Approval;
+    milestones: Milestone;
     photos: Photo;
     archives: Archive;
     'board-first': BoardFirst;
@@ -180,6 +181,7 @@ export interface Config {
     secrets: SecretsSelect;
     stories: StoriesSelect;
     approvals: ApprovalsSelect;
+    milestones: MilestonesSelect;
     photos: PhotosSelect;
     archives: ArchivesSelect;
     'board-first': BoardFirstSelect;
@@ -384,6 +386,7 @@ export interface User {
         | 'bedrock/qwen.qwen3-coder-next'
         | 'bedrock/qwen.qwen3-next-80b-a3b'
         | 'bedrock/qwen.qwen3-vl-235b-a22b'
+        | 'bedrock/transcribe'
         | 'bedrock/us-gov.openai.gpt-oss-120b-1:0'
         | 'bedrock/us-gov.openai.gpt-oss-20b-1:0'
         | 'bedrock/us.amazon.ergo-1.0'
@@ -974,6 +977,7 @@ export interface ApiKey {
         | 'bedrock/qwen.qwen3-coder-next'
         | 'bedrock/qwen.qwen3-next-80b-a3b'
         | 'bedrock/qwen.qwen3-vl-235b-a22b'
+        | 'bedrock/transcribe'
         | 'bedrock/us-gov.openai.gpt-oss-120b-1:0'
         | 'bedrock/us-gov.openai.gpt-oss-20b-1:0'
         | 'bedrock/us.amazon.ergo-1.0'
@@ -1675,6 +1679,28 @@ export interface Folder {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "milestones".
+ */
+export interface Milestone {
+  id: number;
+  _order?: string | null;
+  title: string;
+  status?: ('todo' | 'doing' | 'done') | null;
+  project: number | Project;
+  due: string;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "archives".
  */
 export interface Archive {
@@ -1901,6 +1927,7 @@ export interface UsageLog {
   cacheWriteTokens?: number | null;
   reasoningTokens?: number | null;
   totalTokens: number;
+  audioSeconds?: number | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -1987,8 +2014,6 @@ export interface FrogBotWaitpoint {
     | boolean
     | null;
   dispatched: boolean;
-  dispatchOwner?: string | null;
-  dispatchLeaseUntil?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2165,6 +2190,21 @@ export interface ApprovalsSelect {
   status?: boolean;
   approver?: boolean;
   photo?: boolean;
+  createdBy?: boolean;
+  updatedBy?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "milestones_select".
+ */
+export interface MilestonesSelect {
+  _order?: boolean;
+  title?: boolean;
+  status?: boolean;
+  project?: boolean;
+  due?: boolean;
   createdBy?: boolean;
   updatedBy?: boolean;
   updatedAt?: boolean;
@@ -2360,6 +2400,7 @@ export interface UsageLogsSelect {
   cacheWriteTokens?: boolean;
   reasoningTokens?: boolean;
   totalTokens?: boolean;
+  audioSeconds?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
   clientUserId?: boolean;
@@ -2468,8 +2509,6 @@ export interface FrogBotWaitpointsSelect {
   until?: boolean;
   data?: boolean;
   dispatched?: boolean;
-  dispatchOwner?: boolean;
-  dispatchLeaseUntil?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -2533,6 +2572,7 @@ export interface CollectionQueryWidget {
       | 'secrets'
       | 'stories'
       | 'approvals'
+      | 'milestones'
       | 'photos'
       | 'archives'
       | 'board-first'
@@ -2577,6 +2617,7 @@ export interface ActivityWidget {
           | 'secrets'
           | 'stories'
           | 'approvals'
+          | 'milestones'
           | 'photos'
           | 'archives'
           | 'board-first'
@@ -2783,6 +2824,7 @@ declare module 'frogbot' {
       | 'bedrock/qwen.qwen3-coder-next'
       | 'bedrock/qwen.qwen3-next-80b-a3b'
       | 'bedrock/qwen.qwen3-vl-235b-a22b'
+      | 'bedrock/transcribe'
       | 'bedrock/us-gov.openai.gpt-oss-120b-1:0'
       | 'bedrock/us-gov.openai.gpt-oss-20b-1:0'
       | 'bedrock/us.amazon.ergo-1.0'

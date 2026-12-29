@@ -1,13 +1,36 @@
-import type { FormRule, FormRuleMatch, FormRuleOperator } from '@frogbotai/ui/forms/rules';
-import type { CollectionAccess, CollectionSlug, FrogBotRequest, Problem } from 'frogbot';
+import type { FormRuleMatch, FormRuleOperator } from '@frogbotai/ui/forms';
+import type { CollectionOverrides, CollectionSlug, FrogBotRequest } from 'frogbot';
 
-export type { FormRule, FormRuleMatch, FormRuleOperator };
+export type {
+  FormConfirmation,
+  FormDefinition,
+  FormFieldError,
+  FormIgnoredAnswer,
+  FormOption,
+  FormQuestion,
+  FormQuestionType,
+  FormRule,
+  FormRuleMatch,
+  FormRuleOperator,
+  FormStep,
+  FormSubmitResponse,
+} from '@frogbotai/ui/forms';
 
 export type FormsPluginOptions<S extends CollectionSlug = CollectionSlug> = {
   /** Collections that forms may create records in. Others are left untouched. */
   collections: S[];
-  /** Access for the `forms` collection, merged over the defaults: anyone reads, signed-in users write. */
-  access?: CollectionAccess;
+  /** Changes to the `forms` collection. By default anyone reads it and signed-in users write it. */
+  formOverrides?: Omit<CollectionOverrides, 'slug'>;
+  /**
+   * Changes to the `form-links` collection. By default people who can update a record read, revoke
+   * and delete its links. Links are only made by `createFormLink`, whatever `access.create` says.
+   */
+  formLinkOverrides?: Omit<CollectionOverrides, 'slug'>;
+  /**
+   * Changes to the `form-stats` collection, which `analytics` adds. By default signed-in users read
+   * and delete its rows.
+   */
+  formStatOverrides?: Omit<CollectionOverrides, 'slug'>;
   /** Cloudflare Turnstile keys. When set, every submit needs a token that Cloudflare accepts. */
   turnstile?: FormsTurnstileOptions;
   /**
@@ -24,7 +47,7 @@ export type FormsPluginOptions<S extends CollectionSlug = CollectionSlug> = {
    * @default false
    */
   trustProxy?: boolean;
-  /** Edit links: how long they last, and who manages them. */
+  /** Edit links: how long they last. */
   links?: FormsLinksOptions;
   /**
    * Count views, starts and completions per form per day in a `form-stats` collection that
@@ -62,11 +85,6 @@ export type FormsLinksOptions = {
    * @default '30d'
    */
   maxExpiry?: FormLinkDuration;
-  /**
-   * Access for the `form-links` collection, merged over the default: people who can update a
-   * record read, revoke and delete its links. Links are only made by `createFormLink`.
-   */
-  access?: Pick<CollectionAccess, 'delete' | 'read' | 'update'>;
 };
 
 export type FormsTurnstileOptions = {
@@ -90,9 +108,6 @@ export type FormsRateLimitOptions = {
    */
   window?: number;
 };
-
-export type FormQuestionType =
-  'checkbox' | 'date' | 'email' | 'number' | 'radio' | 'select' | 'text' | 'textarea' | 'upload';
 
 export type FormQuestionConfig = {
   id?: string | null;
@@ -154,57 +169,6 @@ export type FormDocument = {
   maxResponses?: number | null;
 };
 
-export type FormConfirmation =
-  { type: 'message'; message: string } | { type: 'redirect'; url: string };
-
-export type FormOption = { label: string; value: string };
-
-export type FormQuestion = {
-  key: string;
-  type: FormQuestionType;
-  label: string;
-  description?: string;
-  placeholder?: string;
-  required: boolean;
-  options?: FormOption[];
-  hasMany?: boolean;
-  defaultValue?: unknown;
-  /** File questions: how many files may be attached. */
-  maxFiles?: number;
-  /** File questions: the largest file accepted, in bytes. */
-  maxFileSize?: number;
-  /** File questions: accepted types, like `image/*`. Absent accepts any. */
-  mimeTypes?: string[];
-  /** Show the question only when these pass. Absent, it is always shown. */
-  rules?: FormRule[];
-  /** `any` when one passing rule is enough. Absent, every rule must pass. */
-  match?: FormRuleMatch;
-};
-
-export type FormStep = {
-  title?: string;
-  questions: FormQuestion[];
-};
-
-/** What a renderer needs to show a form. It never names the target collection or its fields beyond the questions. */
-export type FormDefinition = {
-  slug: string;
-  title: string;
-  steps: FormStep[];
-  /** URL parameter names the page sends back with the answers. */
-  hiddenParams: string[];
-  confirmation: FormConfirmation;
-  closed: boolean;
-  /** Name of the hidden input people never see. Send its value as `honeypot`; a bot that fills it gets the confirmation and nothing is saved. */
-  honeypot: string;
-  /** Set when the app uses Cloudflare Turnstile. Send the widget's token as `turnstile`. */
-  turnstile?: { siteKey: string };
-  /** Through an edit link: the record's current answers, by question key. */
-  values?: Record<string, unknown>;
-  /** Set when the app counts views and starts: send `{ type: 'view' }` and `{ type: 'start' }` to `POST /api/forms/<slug>/events`. */
-  analytics?: true;
-};
-
 /**
  * The submit body: answers by question key, URL parameters by name, and the spam checks. With
  * files, send `multipart/form-data` with this object as JSON in the `_payload` part and each file
@@ -216,20 +180,6 @@ export type FormSubmitBody = {
   honeypot?: string;
   turnstile?: string;
 };
-
-export type FormFieldError = {
-  field?: string;
-  message: string;
-  /** `invalid_answer` when the answer has the wrong type for its question. */
-  code?: 'invalid_answer';
-};
-
-/** An answer a confirmed submission didn't use. `reason` is for reading and may be reworded. */
-export type FormIgnoredAnswer = { field: string; reason: string };
-
-/** A confirmed submission, or the `Problem` that says why it was refused. */
-export type FormSubmitResponse =
-  { confirmation: FormConfirmation; ignored?: FormIgnoredAnswer[] } | Problem;
 
 /** `req.context.form` while a submission creates its record. */
 export type FormSubmission = {

@@ -1,4 +1,5 @@
 import { providerKeyEnvVar, usedCallCredential } from '@frogbotai/gateway';
+import { isInsufficientQuota } from '@frogbotai/gateway/errors';
 import { APICallError, RetryError } from 'ai';
 
 import { isOverflowError } from '../chat/compaction/overflow.js';
@@ -114,12 +115,6 @@ function linkedPiece({ model, config }: Omit<AIErrorProps, 'error'>) {
   const piece = provider ? config?.linkedProviders?.[provider] : undefined;
 
   return piece ? pieceInstanceDefinition(piece) : undefined;
-}
-
-function isInsufficientQuota(error: APICallError) {
-  const detail = (error.data as { error?: { code?: unknown; type?: unknown } } | undefined)?.error;
-
-  return detail?.code === 'insufficient_quota' || detail?.type === 'insufficient_quota';
 }
 
 function keyHint({ model, config }: Omit<AIErrorProps, 'error'>) {

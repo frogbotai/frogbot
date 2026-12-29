@@ -6,7 +6,6 @@ import type { CommentsTarget } from '../shared.js';
 
 const pinned = new Map<string, number>();
 const listeners = new Set<() => void>();
-const posted = new Map<string, Set<() => void>>();
 const postCounts = new Map<string, number>();
 
 /** The key the pinned box and the list of one record share. */
@@ -52,27 +51,17 @@ export function usePinnedBox(key: string): boolean {
 /** Tells the record's list that the pinned box posted a comment. */
 export function announcePosted(key: string): void {
   postCounts.set(key, (postCounts.get(key) ?? 0) + 1);
-
-  for (const listener of posted.get(key) ?? []) listener();
-}
-
-/** Calls `listener` each time the record's pinned box posts a comment. */
-export function onPosted(key: string, listener: () => void): () => void {
-  const set = posted.get(key) ?? new Set();
-
-  set.add(listener);
-  posted.set(key, set);
-
-  return () => {
-    set.delete(listener);
-    if (!set.size) posted.delete(key);
-  };
+  emit();
 }
 
 /**
- * Whether the record's pinned box has posted since the page loaded, so a list mounting with the
- * server-rendered comments may be missing them and should reload, as when its tab opens again.
+ * How many comments the record's pinned box has posted since the page loaded. A list that mounts
+ * with a count above zero may be missing them, as when its tab opens again.
  */
-export function hasPinnedPosts(key: string): boolean {
-  return (postCounts.get(key) ?? 0) > 0;
+export function usePostCount(key: string): number {
+  return useSyncExternalStore(
+    subscribe,
+    () => postCounts.get(key) ?? 0,
+    () => 0,
+  );
 }

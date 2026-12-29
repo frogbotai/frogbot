@@ -27,7 +27,7 @@ const polling = definePiece({
 })();
 
 function task(jobs: ReturnType<typeof resolvePollTasks>): TaskConfig {
-  return jobs!.tasks!.find(({ slug }) => slug === TRIGGER_POLL_TASK_SLUG)!;
+  return jobs.tasks!.find(({ slug }) => slug === TRIGGER_POLL_TASK_SLUG)!;
 }
 
 describe('resolvePollTasks', () => {

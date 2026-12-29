@@ -1,32 +1,28 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { type AsanaClient, signal } from '../client.js';
+import type { AsanaClient } from '../client.js';
 import { gid } from '../config.js';
 import { defineAction } from '../define.js';
 import { compact, fields, task } from '../records.js';
+import { page } from './lists.js';
 
-const tagPage = z.object({
-  data: z.array(compact),
-  next_page: z.object({ offset: z.string() }).nullish(),
-});
-
-async function workspaceTags(client: AsanaClient, workspaceGid: string, abort?: AbortSignal) {
+async function workspaceTags(client: AsanaClient, workspaceGid: string, signal?: AbortSignal) {
   const tags: z.output<typeof compact>[] = [];
-  let offset: string | undefined;
+  let cursor: string | undefined;
 
   do {
-    const result = tagPage.parse(
-      await client.json({
-        path: `/workspaces/${workspaceGid}/tags`,
-        query: { limit: 100, offset, opt_fields: ['name'] },
-        signal: abort,
-      }),
-    );
+    const { data, pagination } = await page(client, compact, {
+      path: `/workspaces/${workspaceGid}/tags`,
+      query: { opt_fields: ['name'] },
+      limit: 100,
+      cursor,
+      signal,
+    });
 
-    tags.push(...result.data);
-    offset = result.next_page?.offset;
-  } while (offset);
+    tags.push(...data);
+    cursor = pagination.nextCursor ?? undefined;
+  } while (cursor);
 
   return tags;
 }
@@ -58,11 +54,11 @@ export const createTask = defineAction({
   }),
   output: task,
   idempotent: false,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     let tags: string[] | undefined;
 
     if (input.tags?.length) {
-      const known = await workspaceTags(client, input.workspaceGid, signal(req));
+      const known = await workspaceTags(client, input.workspaceGid, signal);
 
       tags = input.tags.map((value) => {
         const match =
@@ -88,7 +84,7 @@ export const createTask = defineAction({
         assignee: input.assignee,
         tags,
       },
-      signal: signal(req),
+      signal,
     });
   },
 });

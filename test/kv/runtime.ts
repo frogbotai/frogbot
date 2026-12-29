@@ -5,14 +5,14 @@ import { fileURLToPath } from 'node:url';
 import type { MongooseAdapter } from '@frogbotai/db-mongodb';
 import type { PostgresAdapter } from '@frogbotai/db-postgres';
 import { RedisKVAdapter } from '@frogbotai/kv-redis';
-import type { FrogBotConfig, FrogBotInstance } from 'frogbot';
+import type { FrogBotConfig } from 'frogbot';
 import { FrogBot, getFrogBotPayload, resetFrogBotCache } from 'frogbot/test';
 import type { Payload } from 'payload';
 
 import { buildTestConfig } from '../__helpers/shared/buildTestConfig.js';
 
 export type KVRuntime = {
-  frogbot: FrogBotInstance;
+  frogbot: FrogBot;
   payload: Payload;
   shutdown: () => Promise<void>;
 };

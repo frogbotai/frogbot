@@ -1,5 +1,9 @@
-import type { FlattenedField, PayloadRequest } from 'payload';
-import { addDataAndFileToRequest, executeAccess } from 'payload';
+import {
+  addDataAndFileToRequest,
+  executeAccess,
+  type FlattenedField,
+  type FrogBotRequest,
+} from 'frogbot';
 
 import type { ImportTarget } from '../columns/suggest.js';
 import { listImportTargets } from '../columns/suggest.js';
@@ -37,13 +41,13 @@ export type ColumnsEndpointProps = {
  * or `json`. Throws an `import-export.*` error on any failure.
  */
 export async function readColumnsRequest(
-  req: PayloadRequest,
+  req: FrogBotRequest,
   { listCollections }: ColumnsEndpointProps,
 ): Promise<ColumnsRequest> {
   await addDataAndFileToRequest(req);
 
   const importsSlug = String(req.routeParams?.collection ?? '');
-  const imports = req.payload.collections[importsSlug]?.config;
+  const imports = req.frogbot.collections[importsSlug]?.config;
 
   if (!imports) throw importExportError('import-export.unknown-import-collection');
 
@@ -60,7 +64,7 @@ export async function readColumnsRequest(
     ?.collectionSlugs;
 
   const collectionSlug = typeof body.collectionSlug === 'string' ? body.collectionSlug : '';
-  const collection = req.payload.collections[collectionSlug]?.config;
+  const collection = req.frogbot.collections[collectionSlug]?.config;
 
   if (!collection || (served && !served.includes(collectionSlug))) {
     const message = `Collection "${collectionSlug}" can't be imported here.`;

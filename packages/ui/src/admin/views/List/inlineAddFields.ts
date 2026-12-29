@@ -14,11 +14,12 @@ import {
   tabHasName,
 } from 'payload/shared';
 
-import { canCreateField, collectRequired } from '../Board/inlineAdd.js';
-import { getPath, setPath } from '../cells.js';
+import { isEmptyValue } from '../../fields/kind.js';
+import { getPath, mergePaths, setPath } from '../cells.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
+import { canCreateField } from '../fieldPermissions.js';
 import { newRecordData, type WhereDefaultField } from '../groups/whereDefaults.js';
-import { mergePatch } from '../records/saveQueue.js';
-import { resolveFieldAtPath } from './cellEdit/fieldPath.js';
+import { collectRequired, isPickable } from '../inlineAdd/requiredFields.js';
 
 const SYSTEM_PATHS = new Set(['createdAt', 'id', 'updatedAt']);
 
@@ -32,10 +33,6 @@ export type InlineAddSetup = {
   pickers: string[];
   titlePath: string;
 };
-
-type PickerField = Field & { hasMany?: boolean; relationTo?: unknown };
-
-const INPUT_TYPES = new Set(['date', 'email', 'number', 'radio', 'select', 'text', 'textarea']);
 
 type Gate = { condition: Condition; siblings: string };
 
@@ -76,31 +73,29 @@ function gatesAt(fields: Field[], parts: string[], prefix = ''): Gate[] | undefi
 function staticDefaults(fields: Field[], prefix = ''): Record<string, unknown> {
   return fields.reduce<Record<string, unknown>>((data, field) => {
     if (field.type === 'tabs') {
-      return field.tabs.reduce(
-        (merged, tab) =>
-          mergePatch(
-            merged,
-            staticDefaults(tab.fields, tabHasName(tab) ? `${prefix}${tab.name}.` : prefix),
-          ),
+      return mergePaths(
         data,
+        ...field.tabs.map((tab) =>
+          staticDefaults(tab.fields, tabHasName(tab) ? `${prefix}${tab.name}.` : prefix),
+        ),
       );
     }
 
     if (!fieldAffectsData(field)) {
       return fieldHasSubFields(field)
-        ? mergePatch(data, staticDefaults(field.fields, prefix))
+        ? mergePaths(data, staticDefaults(field.fields, prefix))
         : data;
     }
 
     if (field.type === 'group') {
-      return mergePatch(data, staticDefaults(field.fields, `${prefix}${field.name}.`));
+      return mergePaths(data, staticDefaults(field.fields, `${prefix}${field.name}.`));
     }
 
     const value = 'defaultValue' in field ? field.defaultValue : undefined;
 
     return value === undefined || typeof value === 'function'
       ? data
-      : mergePatch(data, setPath(`${prefix}${field.name}`, value));
+      : mergePaths(data, setPath(`${prefix}${field.name}`, value));
   }, {});
 }
 
@@ -138,20 +133,6 @@ function emptiedPaths(data: Record<string, unknown>, prefix = ''): string[] {
       ? emptiedPaths(value as Record<string, unknown>, `${path}.`)
       : [];
   });
-}
-
-function hasOwnField({ admin }: PickerField): boolean {
-  if (!admin?.components || !('Field' in admin.components)) return false;
-
-  return admin.custom?.frogbot?.readOnlyField !== true;
-}
-
-function isRowPicker(field: PickerField): boolean {
-  if (fieldIsVirtual(field) || field.hasMany === true) return false;
-  if (hasOwnField(field)) return false;
-  if (field.type === 'relationship') return typeof field.relationTo === 'string';
-
-  return INPUT_TYPES.has(field.type);
 }
 
 /**
@@ -218,7 +199,7 @@ export function resolveInlineAdd({
 
   return (group) => {
     const data = newRecordData({ field, group, where });
-    const created = mergePatch(defaults, data);
+    const created = mergePaths(defaults, data);
     const emptied = emptiedPaths(group ?? {}).filter((path) => {
       const found = resolveFieldAtPath<Field>(collectionConfig.fields, path)?.field;
 
@@ -231,24 +212,17 @@ export function resolveInlineAdd({
       );
     });
 
-    const empty = [...required, ...emptied].filter((path) => {
-      const value = getPath(data, path);
-
-      return (
-        (value === undefined ||
-          value === null ||
-          value === '' ||
-          (Array.isArray(value) && value.length === 0)) &&
-        isShown(collectionConfig.fields, path, created, user)
-      );
-    });
+    const empty = [...required, ...emptied].filter(
+      (path) =>
+        isEmptyValue(getPath(data, path)) && isShown(collectionConfig.fields, path, created, user),
+    );
 
     const pickers = empty.filter((path) => {
       const found = resolveFieldAtPath<Field>(collectionConfig.fields, path)?.field;
 
       return (
         found !== undefined &&
-        isRowPicker(found) &&
+        isPickable(found) &&
         canCreateField(permissions?.fields, path.split('.'))
       );
     });

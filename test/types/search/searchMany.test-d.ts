@@ -1,14 +1,9 @@
-import type {
-  FrogBotInstance,
-  SearchManyCollection,
-  SearchManyCollectionResult,
-  Where,
-} from 'frogbot';
+import type { FrogBot, SearchManyCollection, SearchManyCollectionResult, Where } from 'frogbot';
 import { expectTypeOf } from 'vitest';
 
 import type { SdkMedia, SdkPage } from '../../sdk/frogbot-types.js';
 
-declare const frogbot: FrogBotInstance;
+declare const frogbot: FrogBot;
 
 const query = { text: 'frogs' };
 

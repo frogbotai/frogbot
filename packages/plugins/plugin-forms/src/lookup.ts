@@ -1,5 +1,4 @@
 import type { FrogBot, FrogBotRequest } from 'frogbot';
-import { getPayloadConfig } from 'frogbot/internal';
 
 import { formIsClosed, isClosed } from './closing.js';
 import { buildDefinition, type UploadLimits } from './definition.js';
@@ -7,6 +6,10 @@ import type { LinkLimits } from './links/token.js';
 import { describeFields, type FormTarget } from './questions.js';
 import { HONEYPOT_FIELD, type SpamOptions } from './spam.js';
 import type { FormDefinition, FormDocument } from './types.js';
+
+export const FORMS_SLUG = 'forms';
+
+export const RUNTIME_KEY = 'plugin-forms';
 
 /** What the endpoints and the page share, kept on the `forms` collection's `custom['plugin-forms']`. */
 export type FormsRuntime = {
@@ -18,11 +21,8 @@ export type FormsRuntime = {
 };
 
 /** The runtime the plugin put on the `forms` collection. */
-export async function loadRuntime(frogbot: FrogBot): Promise<FormsRuntime | undefined> {
-  const config = await getPayloadConfig(frogbot.config);
-  const forms = config.collections.find(({ slug }) => slug === 'forms');
-
-  return forms?.custom?.['plugin-forms'] as FormsRuntime | undefined;
+export function loadRuntime(frogbot: FrogBot): FormsRuntime | undefined {
+  return frogbot.collections[FORMS_SLUG]?.config.custom?.[RUNTIME_KEY] as FormsRuntime | undefined;
 }
 
 export type FoundForm = {
@@ -39,7 +39,7 @@ export async function findForm(
   if (typeof slug !== 'string' || !slug) return;
 
   const result = await req.frogbot.find({
-    collection: 'forms',
+    collection: FORMS_SLUG,
     where: { slug: { equals: slug } },
     limit: 1,
     depth: 0,

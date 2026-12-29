@@ -120,11 +120,10 @@ describe('trigger ingress registry', () => {
     ]);
   });
 
-  it('resolves each instance even when the compatibility list contains only another instance', () => {
+  it('resolves each mounted instance', () => {
     const first = createEchoPiece({ slug: 'first', prefix: 'first: ' });
     const second = createEchoPiece({ slug: 'second', prefix: 'second: ' });
     const registry = buildIngressRegistry({
-      instances: [first],
       agents: [agent(second.triggers.received, 'second'), agent(first.triggers.received, 'first')],
     });
 
@@ -146,10 +145,7 @@ describe('trigger ingress registry', () => {
 
     for (const reference of references) {
       expect(() =>
-        buildIngressRegistry({
-          instances: [instance],
-          agents: [agent(reference as PieceTriggerReference)],
-        }),
+        buildIngressRegistry({ agents: [agent(reference as PieceTriggerReference)] }),
       ).toThrow(/unknown trigger reference.*agent 'ops'/i);
     }
   });
@@ -476,10 +472,9 @@ describe('trigger ingress registry', () => {
     ]);
   });
 
-  it('ignores unmounted compatibility instances and schedule triggers', () => {
+  it('ignores schedule triggers', () => {
     expect(
       buildIngressRegistry({
-        instances: [createEchoPiece({ prefix: '' }), createEchoPiece({ prefix: '' })],
         agents: [
           {
             slug: 'scheduled',

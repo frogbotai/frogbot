@@ -31,7 +31,7 @@ export const createMergeRequest = defineAction({
   }),
   output: mergeRequest,
   idempotent: false,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(`${projectPath(input.project)}/merge_requests`, mergeRequest, {
       method: 'POST',
       body: {
@@ -45,5 +45,6 @@ export const createMergeRequest = defineAction({
         remove_source_branch: input.removeSourceBranch,
         squash: input.squash,
       },
+      signal,
     }),
 });

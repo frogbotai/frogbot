@@ -28,3 +28,6 @@ export const brokenCompanyMessage = 'Broken company names are not allowed';
 
 /** The rows the app's `hooks.before` on `notes` received, one entry per batch. */
 export const notesHookCalls: Record<string, unknown>[][] = [];
+
+/** What the import collection override's `read` access got as `req.frogbot`, one entry per call. */
+export const importReadFrogBots: unknown[] = [];

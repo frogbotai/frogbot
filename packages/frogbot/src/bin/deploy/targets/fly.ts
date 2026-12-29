@@ -128,7 +128,7 @@ export const flyTarget: DeployTarget = {
       'Install flyctl: https://fly.io/docs/flyctl/install/',
     );
 
-    if (!command) return issue ? [issue] : [];
+    if (issue) return [issue];
 
     const issues: PreflightIssue[] = [];
     const existing = readToml(context.root, 'app');

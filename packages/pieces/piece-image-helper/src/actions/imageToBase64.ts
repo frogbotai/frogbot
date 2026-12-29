@@ -1,10 +1,10 @@
+import { pieceFileId, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
-import { imageFile, loadImage } from '../files.js';
 
 const inputSchema = z.object({
-  image: imageFile.meta({ label: 'Image' }),
+  image: pieceFileId.meta({ label: 'Image' }),
   mimeType: z.string().min(1).optional().meta({ label: 'Override MIME type' }),
 });
 
@@ -19,8 +19,11 @@ export const imageToBase64 = defineAction({
   input: inputSchema,
   output: z.string().regex(/^data:[^;,]+;base64,[A-Za-z0-9+/]*={0,2}$/),
   async run({ input, req, overrideAccess }) {
-    const image = await loadImage(req, input.image, overrideAccess);
+    const { data, mimeType } = await readPieceFile(req, 'Image Helper', {
+      id: input.image,
+      overrideAccess,
+    });
 
-    return `data:${input.mimeType ?? image.mimeType};base64,${image.data.toString('base64')}`;
+    return `data:${input.mimeType ?? mimeType};base64,${data.toString('base64')}`;
   },
 });

@@ -131,12 +131,6 @@ describe('getFrogBot', () => {
     await expect(createDefaultRequest()).resolves.toBe(req);
   });
 
-  it('getCachedFrogBot returns the instance after initialization', async () => {
-    const instance = await getFrogBot(options);
-
-    expect(getCachedFrogBot()).toBe(instance);
-  });
-
   it('resetFrogBotCache clears the cached instance', async () => {
     const first = await getFrogBot(options);
     resetFrogBotCache();

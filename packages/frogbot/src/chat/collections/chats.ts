@@ -2,9 +2,9 @@ import { assertAgentAccess, assertChattable, getAgent } from '../../agents/servi
 import type { Access, CollectionAccess } from '../../collections/config/types.js';
 import type { CollectionConfig } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
+import { FIELD_CELL_PATH } from '../../fields/config/fieldCell.js';
 import type { FieldHook } from '../../fields/config/types.js';
 import type { Where } from '../../types/payload.js';
-import type { FrogBotRequest } from '../../types/request.js';
 import { resolveChannelLabel } from '../channelLabel.js';
 
 /** Why server code started a chat. A chat with no `kind` is a person's own conversation. */
@@ -21,17 +21,16 @@ export type DefaultChatsCollectionProps = {
   access?: CollectionAccess;
 };
 
-function userID(req: FrogBotRequest): number | string | undefined {
-  return req.user?.id;
-}
-
 const owner: Access = ({ req }) => {
-  const id = userID(req);
+  const id = req.user?.id;
 
   return id !== undefined ? { user: { equals: id } } : false;
 };
 
 const readOnly = { create: () => false, update: () => false };
+
+const invalidAgent = (message: string) =>
+  frogbotError('request.invalid', { detail: message, fields: [{ path: 'agent', message }] });
 
 const chattableAgent: FieldHook = async ({
   req,
@@ -44,14 +43,7 @@ const chattableAgent: FieldHook = async ({
     return value;
   }
 
-  if (typeof value !== 'string' || !value) {
-    const message = '`agent` must be an agent slug.';
-
-    throw frogbotError('request.invalid', {
-      detail: message,
-      fields: [{ path: 'agent', message }],
-    });
-  }
+  if (typeof value !== 'string' || !value) throw invalidAgent('`agent` must be an agent slug.');
 
   const agent = getAgent({ req, slug: value });
 
@@ -59,12 +51,7 @@ const chattableAgent: FieldHook = async ({
   assertChattable({ agent });
 
   if (agent.config.hidden) {
-    const message = `Agent '${value}' is hidden, so a chat can't move to it.`;
-
-    throw frogbotError('request.invalid', {
-      detail: message,
-      fields: [{ path: 'agent', message }],
-    });
+    throw invalidAgent(`Agent '${value}' is hidden, so a chat can't move to it.`);
   }
 
   return value;
@@ -106,7 +93,7 @@ export function defaultChatsCollection({
         relationTo: userSlug,
         index: true,
         hooks: {
-          beforeChange: [({ req, value }) => value ?? userID(req)],
+          beforeChange: [({ req, value }) => value ?? req.user?.id],
         },
       },
       { name: 'agent', type: 'text', index: true, hooks: { beforeChange: [chattableAgent] } },
@@ -132,7 +119,7 @@ export function defaultChatsCollection({
         index: true,
         access: readOnly,
         admin: {
-          components: { Cell: '@frogbotai/ui/admin#FieldCell' },
+          components: { Cell: FIELD_CELL_PATH },
           custom: { frogbot: { kind: { type: 'channel' } } },
         },
       },

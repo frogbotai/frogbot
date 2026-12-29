@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { iconNames } from '../../../../packages/frogbot/src/admin/icons.js';
 import { pieceInstanceDefinition } from '../../../../packages/frogbot/src/pieces/definePiece.js';
@@ -26,23 +26,6 @@ import { createSalesforce } from '../../../../packages/pieces/piece-salesforce/s
 import { createSlack } from '../../../../packages/pieces/piece-slack/src/index.js';
 import { createXero } from '../../../../packages/pieces/piece-xero/src/index.js';
 import { createZoom } from '../../../../packages/pieces/piece-zoom/src/index.js';
-
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  '@frogbotai/piece-google',
-  () => import('../../../../packages/pieces/piece-google/src/index.js'),
-);
-
-vi.mock(
-  '@frogbotai/piece-microsoft',
-  () => import('../../../../packages/pieces/piece-microsoft/src/index.js'),
-);
-
-vi.mock(
-  '@frogbotai/piece-oidc',
-  () => import('../../../../packages/pieces/piece-oidc/src/index.js'),
-);
 
 const oauth = { clientId: 'id', clientSecret: 'secret' };
 const issuer = 'https://acme.okta.com';

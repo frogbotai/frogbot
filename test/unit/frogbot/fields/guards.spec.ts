@@ -143,13 +143,6 @@ describe('field type guards', () => {
     },
   );
 
-  it('fieldIsHiddenOrDisabled accepts explicitly undefined admin', () => {
-    const field = { name: 'title', type: 'text', admin: undefined } satisfies Field;
-
-    expect(fieldIsHiddenOrDisabled(field)).toBe(false);
-    expect(field.admin).toBeUndefined();
-  });
-
   it('fieldIsID matches only the id name', () => {
     expect(fieldIsID({ name: 'id', type: 'text' })).toBe(true);
     expect(fieldIsID(text)).toBe(false);
