@@ -321,6 +321,25 @@ describe('frogbot.vm', () => {
     await frogbot.vm.delete({ id: made.id });
   });
 
+  it('refuses a named environment without a resolver before creating a default VM', async () => {
+    const original = frogbot.config.vm!;
+    const machines = vm.simulate.machines();
+
+    onTestFinished(() => {
+      frogbot.config.vm = original;
+    });
+
+    frogbot.config.vm = { ...original };
+    delete frogbot.config.vm.machineFor;
+
+    await expect(frogbot.vm.create({ environment: 'node-web' })).rejects.toMatchObject({
+      code: 'vm.invalid',
+      message: expect.stringContaining('machineFor'),
+    });
+    expect(vm.simulate.machines()).toBe(machines);
+    expect(await storedRows()).toBe('[]');
+  });
+
   it('refuses an unknown environment, or one with a machine too, before any machine exists', async () => {
     const machines = vm.simulate.machines();
 

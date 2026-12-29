@@ -409,6 +409,11 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
       const target = { binding, ...(signal ? { signal } : {}) };
       const savedNetwork = saved?.network;
 
+      if (saved) {
+        requireCredentialPorts(adapter, saved);
+        requireEnforceable(adapter, saved.network);
+      }
+
       const restoreNetwork = async () => {
         if (network === undefined || savedNetwork === undefined) return;
 
