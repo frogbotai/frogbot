@@ -15,6 +15,7 @@ import type {
   CollectionConfig,
 } from '../collections/config/types.js';
 import type { FrogBotConfig } from '../config/types.js';
+import { transactionEnded } from '../jobs/transactions.js';
 import type { Where } from '../types/payload.js';
 import { cascadeTrash } from './cascadeTrash.js';
 import { CHAT_ASSETS_SLUG, defaultChatAssetsCollection } from './collections/assets.js';
@@ -27,7 +28,7 @@ import {
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
 import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
-import { markTurnStopped } from './turn/state.js';
+import { findTurn, requestStop } from './turn/state.js';
 import { usesJobTurns } from './turn/usesJobTurns.js';
 import type { SanitizedChatConfig } from './types.js';
 
@@ -131,17 +132,30 @@ const keepTrashState: CollectionBeforeChangeHook = ({ data, operation, originalD
   return rest;
 };
 
-const stopTrashedThread: CollectionAfterChangeHook = async ({
-  doc,
-  previousDoc,
-  operation,
-  req,
-}) => {
+const stopTrashedThread: CollectionAfterChangeHook = ({ doc, previousDoc, operation, req }) => {
   if (operation !== 'update' || doc.kind !== 'thread' || !doc.deletedAt || previousDoc?.deletedAt) {
     return doc;
   }
 
-  await markTurnStopped({ req, chatId: doc.id });
+  const chatId = doc.id;
+
+  void transactionEnded(req)
+    .then(async (committed) => {
+      if (!committed) return;
+
+      const stopReq = await req.frogbot.createRequest({});
+      const turn = await findTurn({ req: stopReq, chatId });
+
+      if (turn?.state === 'running' && turn.attempt) {
+        await requestStop({ req: stopReq, chatId, turnId: turn.attempt });
+      }
+    })
+    .catch((error: unknown) => {
+      req.frogbot.logger.error(
+        { err: error, chatId },
+        '[frogbot] Failed to stop a trashed thread.',
+      );
+    });
 
   return doc;
 };

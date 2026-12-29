@@ -372,6 +372,34 @@ describe('thread chats: a saved status, and a life of their own', () => {
     expect(await stored(child.id)).toMatchObject({ status: 'working', kind: 'thread' });
   });
 
+  it('stops its turn once its owner trashes it directly', async () => {
+    const child = await thread(await serverChat({ title: 'Plan the release' }));
+    const claim = await claimTurn({
+      req: await booted.frogbot.createRequest({}),
+      chatId: child.id,
+      from: 'idle',
+    });
+
+    const response = await fetch(`${booted.baseUrl}/api/${chatsSlug}/${child.id}?trash=true`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ deletedAt: new Date().toISOString() }),
+    });
+
+    expect(response.status).toBe(200);
+
+    await vi.waitFor(async () => {
+      const turn = await booted.frogbot.findByID({
+        collection: turnsSlug,
+        id: String(child.id),
+        depth: 0,
+        overrideAccess: true,
+      });
+
+      expect(turn).toMatchObject({ attempt: claim!.attempt, stopRequestedAt: expect.any(String) });
+    });
+  });
+
   it('goes to Trash with its parent and stops working, and comes back with it without starting', async () => {
     const parent = await serverChat({ title: 'Plan the release' });
     const child = await thread(parent);
