@@ -176,9 +176,7 @@ describe(`AI calls on linked OpenAI accounts, with an app key [${process.env.FRO
 
     const gina = await booted.member('gina@example.com');
 
-    await (
-      await booted.frogbot.connections.store
-    ).upsert({
+    await booted.frogbot.connections.store.upsert({
       owner: { id: gina.user!.id, collection: 'members' },
       piece: 'openai',
       method: 'secret',

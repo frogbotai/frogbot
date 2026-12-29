@@ -1,8 +1,7 @@
 import { mentionText, type SerializedMentionNode } from '@frogbotai/richtext-lexical';
 import { convertLexicalToPlaintext } from '@frogbotai/richtext-lexical/plaintext';
-import type { CollectionAfterChangeHook, FrogBotRequest } from 'frogbot';
-
-import { authorName } from './shared.js';
+import { personName } from '@frogbotai/ui/shared';
+import { type CollectionAfterChangeHook, formatAdminURL, type FrogBotRequest } from 'frogbot';
 
 type Id = number | string;
 
@@ -130,10 +129,13 @@ export function notifyMentions(userSlug: string): CollectionAfterChangeHook {
     const author = authorId === undefined ? undefined : byId.get(String(authorId));
     const collection = String(saved.collection);
     const documentId = String(saved.documentId);
-    const admin = req.frogbot.config.routes.admin;
-    const link = `${admin === '/' ? '' : admin}/collections/${collection}/${documentId}`;
+    const link = formatAdminURL({
+      adminRoute: req.frogbot.config.routes.admin,
+      path: `/collections/${collection}/${documentId}`,
+    });
+
     const excerpt = excerptOf(saved[saved.bodyField as string], userSlug);
-    const title = `${authorName(author, titleField)} mentioned you in a comment`;
+    const title = `${personName(author, titleField)} mentioned you in a comment`;
 
     for (const id of fresh) {
       const person = byId.get(id);

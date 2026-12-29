@@ -1,5 +1,4 @@
-import type { SanitizedConfig } from 'payload';
-
+import type { FrogBotSanitizedConfig } from '../../config/sanitized.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { FrogBotRequest } from '../../types/request.js';
 
@@ -28,7 +27,7 @@ export function oauthCallbackURL({
   req,
   path,
 }: {
-  config: SanitizedConfig;
+  config: Pick<FrogBotSanitizedConfig, 'routes' | 'serverURL'>;
   req: FrogBotRequest;
   path: string[];
 }): string {

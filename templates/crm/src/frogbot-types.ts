@@ -387,6 +387,19 @@ export interface Media {
   };
   focalX?: number | null;
   focalY?: number | null;
+  variants?: {
+    thumbnail?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1328,6 +1341,23 @@ export interface MediaSelect {
       };
   focalX?: boolean;
   focalY?: boolean;
+  variants?:
+    | boolean
+    | {
+        thumbnail?:
+          | boolean
+          | {
+              url?: boolean;
+              width?: boolean;
+              height?: boolean;
+              mimeType?: boolean;
+              filesize?: boolean;
+              filename?: boolean;
+              prefix?: boolean;
+              _objectKey?: boolean;
+              _stored?: boolean;
+            };
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
