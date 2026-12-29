@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
+const { compareAndSet } = vi.hoisted(() => ({ compareAndSet: vi.fn() }));
+
+vi.mock('../../../../../packages/frogbot/src/database/compareAndSet.js', () => ({ compareAndSet }));
+
 import {
   threadStatus,
   topThreadStatus,
@@ -18,21 +22,24 @@ function makeReq(
     ),
   );
 
-  const update = vi.fn(({ data }: { data: Record<string, unknown> }) => {
-    if (chat) Object.assign(chat, data);
+  const update = compareAndSet
+    .mockReset()
+    .mockImplementation(({ data }: { data: Record<string, unknown> }) => {
+      if (chat) Object.assign(chat, data);
 
-    return Promise.resolve({});
-  });
+      return Promise.resolve(true);
+    });
 
   const error = vi.fn();
   const req = {
     frogbot: {
       config: { chat: { enabled: true, chatsSlug: 'chats', messagesSlug: 'messages' } },
       findByID,
-      update,
       logger: { error },
     },
   } as unknown as FrogBotRequest;
+
+  Object.assign(req.frogbot, { createRequest: vi.fn(() => Promise.resolve(req)) });
 
   return { req, findByID, update, error };
 }
@@ -74,9 +81,9 @@ describe('writeThreadStatus', () => {
     expect(update).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         collection: 'chats',
-        id: 4,
+        where: { id: { equals: 4 } },
         data: { lastOutcome: 'failed', status: 'failed' },
-        overrideAccess: true,
+        touch: false,
       }),
     );
   });

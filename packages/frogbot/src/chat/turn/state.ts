@@ -298,6 +298,31 @@ export async function requestStop({
 }
 
 /**
+ * Marks the chat's running turn stopped and does nothing else, for code inside a transaction: the
+ * runner sees it within `TURN_STOP_POLL_INTERVAL`, after the transaction ends, and a turn whose
+ * server went away is never resumed. Returns whether there was a running turn to mark.
+ */
+export async function markTurnStopped({
+  req,
+  chatId,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+}): Promise<boolean> {
+  const turn = await findTurn({ req, chatId });
+
+  if (turn?.state !== 'running' || !turn.attempt) return false;
+  if (turn.stopRequestedAt) return true;
+
+  return compareAndSet({
+    req,
+    collection: CHAT_TURNS_SLUG,
+    where: runningWhere({ chatId, attempt: turn.attempt }),
+    data: { stopRequestedAt: new Date().toISOString() },
+  });
+}
+
+/**
  * Whether `claim` still holds the chat's turn, even past its lease, because nobody else has
  * claimed it: a runner that no longer holds it, such as one another server resumed, writes nothing.
  */

@@ -268,6 +268,46 @@ describe('chat turns as jobs', () => {
     expect(await assistantTexts(body.chatId)).toEqual(['Later.']);
   });
 
+  async function startConversation() {
+    model.respond({ text: 'First.' }, { text: 'Follow-up.' });
+
+    const first = await post(`/agents/${agentSlug}`, { prompt: 'Hi' });
+    const { chatId } = (await first.json()) as { chatId: number | string };
+
+    await finishedJobs(1);
+
+    return chatId;
+  }
+
+  it('runs a REST follow-up on an existing chat as a second job', async () => {
+    const chatId = await startConversation();
+    const response = await post(`/agents/${agentSlug}`, { chatId, prompt: 'Continue' });
+
+    expect(await response.json()).toMatchObject({ status: 'completed', text: 'Follow-up.' });
+    expect(await turnJobs()).toHaveLength(2);
+
+    const jobs = await finishedJobs(2);
+
+    expect(jobs.map(outcome)).toEqual(['finished', 'finished']);
+  });
+
+  it('starts a detached SDK follow-up on an existing chat without waiting for a commit', async () => {
+    const chatId = await startConversation();
+    const started = await booted.frogbot.agents[agentSlug].streamMessage({
+      chatId,
+      prompt: 'Continue',
+      req: await memberReq(),
+      wait: false,
+    });
+
+    expect(started).toMatchObject({ status: 'started' });
+    expect(await turnJobs()).toHaveLength(2);
+
+    await finishedJobs(2);
+
+    expect(await assistantTexts(chatId)).toEqual(['First.', 'Follow-up.']);
+  });
+
   it('keeps an agent with turn.job false in the request', async () => {
     model.respond({ text: 'Inline.' });
 

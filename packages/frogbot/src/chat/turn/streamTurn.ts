@@ -211,7 +211,7 @@ export async function streamTurn({
     });
   } catch (error) {
     endHold();
-    await releaseIdle('failed');
+    await releaseIdle(lease.stopped() || turnSignal.aborted ? 'stopped' : 'failed');
 
     throw error;
   }

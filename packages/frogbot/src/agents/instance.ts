@@ -1081,7 +1081,7 @@ export function createAgentInstance(
             }),
       });
 
-    if (wait === false && (await req.transactionID) !== undefined) {
+    if (wait === false && (await req.transactionID) != null) {
       void startAfterCommit({ req, chatId: context.chatId, host });
 
       return { status: 'started', ...started };

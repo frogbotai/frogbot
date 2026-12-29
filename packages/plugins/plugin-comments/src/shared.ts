@@ -1,3 +1,5 @@
+import { personName } from '@frogbotai/ui/shared';
+
 /** An agent's answer comment: who answered, where its chat is, and how far it got. */
 export type CommentAgent = {
   /** The admin path of the agent's chat, once it has one. */
@@ -42,24 +44,6 @@ type Doc = Record<string, unknown> & { id: number | string };
 /** How many of the latest comments the list shows. */
 export const COMMENTS_LIMIT = 50;
 
-const EMAIL = /^\S+@\S+$/;
-
-/** A user's display name: their title field, or the part of their email before the @. */
-export function authorName(author: unknown, titleField: string | undefined): string {
-  if (!author || typeof author !== 'object') return 'Someone';
-
-  const doc = author as Doc;
-  const name = titleField ? doc[titleField] : undefined;
-
-  if (typeof name === 'string' && name.trim() && !EMAIL.test(name.trim())) return name.trim();
-
-  const email = [doc.email, name].find(
-    (value): value is string => typeof value === 'string' && EMAIL.test(value.trim()),
-  );
-
-  return email ? email.trim().split('@')[0] : `#${doc.id}`;
-}
-
 const STATUSES = new Set<unknown>(['done', 'failed', 'needs-you', 'working']);
 
 function agentOf(value: unknown): CommentAgent | undefined {
@@ -95,7 +79,7 @@ export function toCommentItem(doc: Doc, titleField: string | undefined): Comment
     authorAvatarURL: typeof loaded?.avatarURL === 'string' ? loaded.avatarURL : undefined,
     authorEmail: typeof loaded?.email === 'string' ? loaded.email : undefined,
     authorId: loaded ? loaded.id : (author as number | string | undefined),
-    authorName: authorName(author, titleField),
+    authorName: personName(author, titleField),
     body: doc.body,
     createdAt: String(doc.createdAt),
     edited: !agentOf(doc.agent) && updated - created > 1000,

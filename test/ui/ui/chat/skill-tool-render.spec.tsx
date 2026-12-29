@@ -111,13 +111,17 @@ describe('SkillToolRender', () => {
     ).toBeTruthy();
   });
 
-  it('shows only the first line of a coded error', () => {
+  it('shows only what went wrong of a coded error', () => {
     const { container } = render(
       <SkillToolRender
         part={part({
           state: 'output-error',
           output: undefined,
-          errorText: 'auth.forbidden: Not allowed.\n{"code":"auth.forbidden"}',
+          errorText: `auth.forbidden: Not allowed.\n${JSON.stringify({
+            code: 'auth.forbidden',
+            title: 'You are not allowed to do that.',
+            detail: 'Not allowed.',
+          })}`,
         })}
       />,
     );

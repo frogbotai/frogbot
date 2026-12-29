@@ -10,6 +10,7 @@ import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import { resolveMarkedCollection } from '../collections/config/resolveMarkedCollection.js';
 import type {
   CollectionAfterChangeHook,
+  CollectionBeforeChangeHook,
   CollectionBeforeDeleteHook,
   CollectionConfig,
 } from '../collections/config/types.js';
@@ -26,7 +27,7 @@ import {
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
 import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
-import { findTurn, requestStop } from './turn/state.js';
+import { markTurnStopped } from './turn/state.js';
 import { usesJobTurns } from './turn/usesJobTurns.js';
 import type { SanitizedChatConfig } from './types.js';
 
@@ -113,12 +114,22 @@ function chatLifecycle({
     ...withTrash,
     hooks: {
       ...withTrash.hooks,
+      beforeChange: [...(withTrash.hooks?.beforeChange ?? []), keepTrashState],
       afterChange: [...(withTrash.hooks?.afterChange ?? []), stopTrashedThread],
     },
   });
 }
 
 const OWN_CHATS: Where = { or: [{ kind: { equals: 'consult' } }, { kind: { equals: 'thread' } }] };
+
+const keepTrashState: CollectionBeforeChangeHook = ({ data, operation, originalDoc }) => {
+  if (operation !== 'update' || !originalDoc) return data;
+  if ((data.deletedAt ?? null) !== (originalDoc.deletedAt ?? null)) return data;
+
+  const { deletedAt: _unchanged, ...rest } = data;
+
+  return rest;
+};
 
 const stopTrashedThread: CollectionAfterChangeHook = async ({
   doc,
@@ -130,11 +141,7 @@ const stopTrashedThread: CollectionAfterChangeHook = async ({
     return doc;
   }
 
-  const turn = await findTurn({ req, chatId: doc.id });
-
-  if (turn?.state === 'running' && turn.attempt) {
-    await requestStop({ req, chatId: doc.id, turnId: turn.attempt });
-  }
+  await markTurnStopped({ req, chatId: doc.id });
 
   return doc;
 };

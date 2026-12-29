@@ -106,7 +106,7 @@ describe(`app-owned connection slots [${process.env.FROGBOT_DATABASE || 'sqlite'
   const store = () => frogbot.connections.store;
 
   const linkSecret = async (holder: { app: string } | { owner: number | string }, apiKey: string) =>
-    (await store()).upsert({
+    store().upsert({
       ...('app' in holder ? holder : { owner: { id: holder.owner, collection: 'users' } }),
       piece: 'mail',
       method: 'secret',

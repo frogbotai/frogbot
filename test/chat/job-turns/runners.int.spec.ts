@@ -353,7 +353,7 @@ describe('job turns and their runners', () => {
     const runByID = frogbot.jobs.runByID.bind(frogbot.jobs);
     let failNext = false;
 
-    vi.spyOn(frogbot.jobs, 'runByID').mockImplementation((args) => {
+    vi.spyOn(frogbot.jobs, 'runByID').mockImplementationOnce((args) => {
       failNext = true;
 
       return runByID(args);
@@ -382,5 +382,10 @@ describe('job turns and their runners', () => {
 
     expect(await findTurnState({ req, chatId: docs[0].id })).toBe('idle');
     expect((await post(route, { prompt: 'Again', chatId: docs[0].id })).status).toBe(202);
+    expect(await turnJobs()).toHaveLength(2);
+
+    await vi.waitFor(async () => expect(await assistantTexts(docs[0].id)).toEqual(['Done.']), {
+      timeout: 10_000,
+    });
   });
 });

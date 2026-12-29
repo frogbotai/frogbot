@@ -22,6 +22,14 @@ export const PERSON_CHATS: Where = {
   and: [{ kind: { not_equals: 'consult' } }, { kind: { not_equals: 'thread' } }],
 };
 
+const writtenByTurns: FieldHook = ({ field, operation, siblingData, value }) => {
+  if (operation === 'create' || !('name' in field)) return value;
+
+  delete siblingData[field.name];
+
+  return undefined;
+};
+
 export type DefaultChatsCollectionProps = {
   slug: string;
   userSlug: string;
@@ -127,6 +135,7 @@ export function defaultChatsCollection({
         index: true,
         access: readOnly,
         admin: { readOnly: true },
+        hooks: { beforeChange: [writtenByTurns] },
       },
       {
         name: 'lastOutcome',
@@ -134,6 +143,7 @@ export function defaultChatsCollection({
         options: [...TURN_OUTCOMES],
         access: readOnly,
         admin: { readOnly: true },
+        hooks: { beforeChange: [writtenByTurns] },
       },
       {
         name: 'channel',

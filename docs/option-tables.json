@@ -85,6 +85,11 @@
     "type": "import('frogbot/tools').RecordToolsOptions"
   },
   {
+    "page": "agents/coding-tools",
+    "heading": "Add one tool at a time",
+    "type": "import('frogbot/tools').CodingToolOptions"
+  },
+  {
     "page": "agents/overview",
     "heading": "Agent options",
     "type": "import('frogbot').AgentConfig"

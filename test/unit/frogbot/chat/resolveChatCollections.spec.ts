@@ -283,6 +283,30 @@ describe('resolveChatCollections', () => {
     ).rejects.toThrow('The turn could not be stopped.');
   });
 
+  it("leaves a chat's Trash state alone on an update that doesn't change it", async () => {
+    const chats = resolveChatCollections(make([])).collections.find((c) => c.slug === 'chats');
+    const hooks = chats?.hooks?.beforeChange ?? [];
+    const run = (data: Record<string, unknown>, deletedAt: string | null) =>
+      hooks.at(-1)?.({
+        collection: chats,
+        context: {},
+        data,
+        operation: 'update',
+        originalDoc: { id: 1, deletedAt },
+        req: {},
+      } as never);
+
+    expect(await Promise.resolve(run({ title: 'New', deletedAt: null }, null))).toEqual({
+      title: 'New',
+    });
+    expect(
+      await Promise.resolve(run({ instructions: {}, deletedAt: null }, '2026-12-29T00:00:00.000Z')),
+    ).toEqual({ instructions: {}, deletedAt: null });
+    expect(await Promise.resolve(run({ deletedAt: '2026-12-29T00:00:00.000Z' }, null))).toEqual({
+      deletedAt: '2026-12-29T00:00:00.000Z',
+    });
+  });
+
   it('wires the chats user relation to the derived user collection', () => {
     const result = resolveChatCollections(make([{ slug: 'members', auth: true, fields: [] }]));
     const chats = result.collections.find((c) => c.slug === 'chats');

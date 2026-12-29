@@ -1,3 +1,4 @@
+export { BashToolRender, EditToolRender } from '../chat/coding-tool-cards.js';
 export type { LinkListItem, LinkListProps } from '../chat/link-list.js';
 export { LinkList } from '../chat/link-list.js';
 export { OpenRecordToolRender } from '../chat/open-record-tool.js';

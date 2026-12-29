@@ -54,7 +54,7 @@ export async function findActorUser({
 }): Promise<FrogBotRequest['user'] | undefined> {
   if (!user) return null;
 
-  const collection = user.collection || (await frogbot.config._internal.payloadConfig).admin.user;
+  const collection = user.collection || frogbot.config.admin.user;
 
   const found = await frogbot.findByID({
     collection,

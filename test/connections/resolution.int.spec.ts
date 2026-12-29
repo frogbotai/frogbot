@@ -143,7 +143,7 @@ describe(`connection resolution and static routes [${process.env.FROGBOT_DATABAS
     });
 
     frogbot = await new FrogBot().init({ config, disableOnInit: true });
-    store = await frogbot.connections.store;
+    store = frogbot.connections.store;
     payload = await getPayload({ config: await getPayloadConfig(config) });
     const registered = payload.collections.connections.config.endpoints;
     if (!registered) throw new Error('Connection endpoints are missing');

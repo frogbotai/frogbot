@@ -144,7 +144,10 @@ describe('thread chats: a saved status, and a life of their own', () => {
     expect(settled.status).toBe(200);
     expect(approvedCalls).toEqual([{ tool: 'close_ticket', input: { ticket: 'T-1' } }]);
     expect(await stored(child.id)).toMatchObject({ status: 'done', lastOutcome: 'completed' });
-    expect(await stored(parent.id)).toMatchObject({ status: null, lastOutcome: null });
+
+    const plan = await stored(parent.id);
+
+    expect([plan.status ?? null, plan.lastOutcome ?? null]).toEqual([null, null]);
   });
 
   it('reads stopped when the person stops its turn', async () => {
@@ -221,9 +224,11 @@ describe('thread chats: a saved status, and a life of their own', () => {
 
     const { body } = await send(agentSlug, { prompt: 'Hi.' });
 
-    await vi.waitFor(async () =>
-      expect(await stored(body.chatId)).toMatchObject({ lastOutcome: 'completed', status: null }),
-    );
+    await vi.waitFor(async () => {
+      const chat = await stored(body.chatId);
+
+      expect([chat.lastOutcome, chat.status ?? null]).toEqual(['completed', null]);
+    });
   });
 
   it("leaves threads out of the person's chat list, and lists them by parent and status over REST", async () => {
@@ -339,15 +344,23 @@ describe('thread chats: a saved status, and a life of their own', () => {
     expect(await stored(child.id)).toMatchObject({ status: 'working', lastOutcome: 'completed' });
   });
 
-  it('ignores a status, outcome or kind its owner writes over REST', async () => {
-    const child = await thread(await serverChat({ title: 'Plan the release' }));
+  it('keeps its status through any other update, and ignores one its owner writes over REST', async () => {
+    const parent = await serverChat({ title: 'Plan the release' });
+    const child = await serverChat({
+      title: 'Close the ticket',
+      parentChat: parent.id,
+      kind: 'thread',
+      status: 'working',
+    });
 
     await booted.frogbot.update({
       collection: chatsSlug,
       id: child.id,
-      data: { status: 'working' },
+      data: { title: 'Close T-1', status: 'done', lastOutcome: 'completed' },
       overrideAccess: true,
     });
+
+    expect(await stored(child.id)).toMatchObject({ title: 'Close T-1', status: 'working' });
 
     const response = await fetch(`${booted.baseUrl}/api/${chatsSlug}/${child.id}`, {
       method: 'PATCH',
@@ -372,6 +385,7 @@ describe('thread chats: a saved status, and a life of their own', () => {
     const running = send(approverAgentSlug, { chatId: child.id, prompt: 'Close T-1.' });
 
     await vi.waitFor(async () => expect((await stored(child.id)).status).toBe('working'));
+    await vi.waitFor(() => expect(model.requests).toHaveLength(1));
 
     const response = await fetch(`${booted.baseUrl}/api/${chatsSlug}/${parent.id}?trash=true`, {
       method: 'PATCH',
@@ -381,19 +395,23 @@ describe('thread chats: a saved status, and a life of their own', () => {
 
     expect(response.status).toBe(200);
 
+    const trashed = () =>
+      booted.frogbot.findByID({
+        collection: chatsSlug,
+        id: child.id,
+        depth: 0,
+        trash: true,
+        overrideAccess: true,
+      }) as Promise<Chat>;
+
+    await vi.waitFor(async () =>
+      expect(await trashed()).toMatchObject({ status: 'stopped', lastOutcome: 'stopped' }),
+    );
+
     release();
     await running;
 
-    const trashed = (await booted.frogbot.findByID({
-      collection: chatsSlug,
-      id: child.id,
-      depth: 0,
-      trash: true,
-      overrideAccess: true,
-    })) as Chat & { deletedAt?: string | null };
-
-    expect(trashed.deletedAt).toBeTruthy();
-    expect(trashed).toMatchObject({ status: 'stopped', lastOutcome: 'stopped' });
+    expect((await trashed()).deletedAt).toBeTruthy();
 
     const requests = model.requests.length;
 
@@ -405,7 +423,9 @@ describe('thread chats: a saved status, and a life of their own', () => {
       overrideAccess: true,
     });
 
-    expect(await stored(child.id)).toMatchObject({ status: 'stopped', deletedAt: null });
+    const restored = await stored(child.id);
+
+    expect([restored.status, restored.deletedAt ?? null]).toEqual(['stopped', null]);
     await expect(
       findTurnState({ req: await booted.frogbot.createRequest({}), chatId: child.id }),
     ).resolves.toBe('idle');
