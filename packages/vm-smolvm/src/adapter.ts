@@ -397,6 +397,11 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
       const restoreNetwork = async () => {
         if (network === undefined || savedNetwork === undefined) return;
 
+        const { machine, url } = bindingOf(binding);
+        const current = await info(server(url), machine).catch(() => undefined);
+
+        if (current && matchesNetwork(current, savedNetwork)) return;
+
         await setNetwork({ binding }, savedNetwork)
           .catch(async () => {
             await bringTo('stopped', { binding }, () => lifecycle({ binding }, 'stop'));

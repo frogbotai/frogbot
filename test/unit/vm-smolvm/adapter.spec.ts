@@ -290,11 +290,11 @@ describe('smolvmAdapter', () => {
 
   const hosts: VMMachineSpec = { network: ['git.example.com'] };
 
-  async function runningVM(url: string, vmId: string) {
+  async function runningVM(url: string, vmId: string, machine = hosts) {
     const adapter = smolvmAdapter({ url });
     const labels = { 'frogbot-vm': vmId };
-    const { binding } = await adapter.create({ vmId, labels, machine: hosts });
-    const ref = { vmId, binding, machine: hosts, credentials: {} };
+    const { binding } = await adapter.create({ vmId, labels, machine });
+    const ref = { vmId, binding, machine, credentials: {} };
 
     await adapter.start(ref);
 
@@ -317,6 +317,27 @@ describe('smolvmAdapter', () => {
           mode: 'allowCidrs',
           hosts: ['git.example.com'],
         });
+
+        await adapter.destroy(ref);
+      },
+    );
+  });
+
+  it('leaves a running machine running when the request to change an open network is lost', async () => {
+    let changes = 0;
+
+    await withProxy(
+      (line) => (line.endsWith('/network') && changes++ === 0 ? 'before' : undefined),
+      async (url) => {
+        const adapter = smolvmAdapter({ url });
+        const machine: VMMachineSpec = { network: 'open' };
+        const { ref } = await runningVM(url, 'policy-lost-request', machine);
+
+        await expect(adapter.start({ ...ref, network: 'none' })).rejects.toMatchObject({
+          code: 'vm.unreachable',
+        });
+
+        expect(await adapter.inspect(ref)).toMatchObject({ state: 'running' });
 
         await adapter.destroy(ref);
       },
