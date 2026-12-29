@@ -9,6 +9,7 @@ import { queueWakes } from '../agents/queue.js';
 import { idFor } from '../idFor.js';
 import { notifyPeople } from '../people.js';
 import type { MentionsConfig } from '../types.js';
+import { linkWhere } from './linkWhere.js';
 import { scanDocument } from './scan.js';
 import { type Origin, syncRows } from './sync.js';
 
@@ -99,12 +100,6 @@ async function savedValues(args: {
   return Object.fromEntries(keys.filter((key) => key in source).map((key) => [key, source[key]]));
 }
 
-function sourceWhere(collection: string, id: Id): Where {
-  return {
-    and: [{ 'source.relationTo': { equals: collection } }, { 'source.value': { equals: id } }],
-  };
-}
-
 /**
  * Re-indexes the mentions in the rich text this save wrote, then notifies the people it newly
  * mentions and queues a chat turn for each agent it newly mentions. Trashing a record hides its
@@ -122,7 +117,7 @@ export function indexMentions(config: MentionsConfig): CollectionAfterChangeHook
       await setTrashed(
         config,
         req,
-        sourceWhere(collection.slug, saved.id),
+        linkWhere(req, 'source', { relationTo: collection.slug, value: saved.id }),
         Boolean(saved.deletedAt),
       );
     }
@@ -176,28 +171,21 @@ export function indexMentions(config: MentionsConfig): CollectionAfterChangeHook
  */
 export function deleteMentions(config: MentionsConfig): CollectionBeforeDeleteHook {
   return async ({ collection, id, req }) => {
-    const or: Where[] = [];
+    const link = { relationTo: collection.slug, value: id };
+    const wheres: Where[] = [];
 
-    if (collection.slug === config.commentsSlug) or.push({ comment: { equals: id } });
-    if (config.sources.includes(collection.slug)) or.push(sourceWhere(collection.slug, id));
+    if (collection.slug === config.commentsSlug) wheres.push({ comment: { equals: id } });
+    if (config.sources.includes(collection.slug)) wheres.push(linkWhere(req, 'source', link));
+    if (config.targets.includes(collection.slug)) wheres.push(linkWhere(req, 'target', link));
 
-    if (config.targets.includes(collection.slug)) {
-      or.push({
-        and: [
-          { 'target.relationTo': { equals: collection.slug } },
-          { 'target.value': { equals: id } },
-        ],
+    for (const where of wheres) {
+      await req.frogbot.delete({
+        collection: config.slug,
+        context: { [MENTIONS_WRITE]: true },
+        overrideAccess: true,
+        req,
+        where,
       });
     }
-
-    if (!or.length) return;
-
-    await req.frogbot.delete({
-      collection: config.slug,
-      context: { [MENTIONS_WRITE]: true },
-      overrideAccess: true,
-      req,
-      where: { or },
-    });
   };
 }

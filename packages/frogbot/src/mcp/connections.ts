@@ -9,6 +9,17 @@ import { FROGBOT_VERSION } from '../version.js';
 import type { MCPServer } from './types.js';
 
 export const DEFAULT_STARTUP_TIMEOUT = 30_000;
+export const DEFAULT_CATALOG_TIMEOUT = 30_000;
+
+const SHORT_WAIT = 1_000;
+
+const FAILURE_KEPT = 5 * 60_000;
+
+const GOODBYE_LIMIT = 1_000;
+
+type MCPOutcome = { at: number; reason?: string };
+
+type Retry<T> = { result: Promise<T>; tooLong: AbortSignal };
 
 const byAgent = new WeakMap<object, MCPConnections>();
 
@@ -24,6 +35,9 @@ export function mcpConnectionsOf(agent: object): MCPConnections | undefined {
 /** One client per agent and server, opened on first use and kept across runs. */
 export class MCPConnections {
   readonly #clients = new Map<string, Promise<MCPClient>>();
+  readonly #outcomes = new Map<string, MCPOutcome>();
+  readonly #goodbyes = new Set<Promise<void>>();
+  readonly #retrying = new Map<string, Retry<unknown>>();
   readonly #logger: Pick<Logger, 'warn'>;
   readonly #warned = new Set<string>();
   readonly #closing = new AbortController();
@@ -37,27 +51,91 @@ export class MCPConnections {
       return Promise.reject(new Error('MCP connections are closed'));
     }
 
-    const key = `${agent}\0${server.name}`;
+    const key = keyOf(agent, server);
     const existing = this.#clients.get(key);
 
     if (existing) return existing;
 
+    const startedAt = Date.now();
     const opening = this.#open(agent, server, () => this.#drop(key, opening));
 
     this.#clients.set(key, opening);
-    opening.catch(() => this.#drop(key, opening));
+
+    opening.catch((error: unknown) => {
+      this.#drop(key, opening);
+      this.settled(agent, server, startedAt, errorMessage(error));
+    });
 
     return opening;
   }
 
-  /** Closes a client that failed, so the next run opens a new one. */
+  /**
+   * Closes a client that failed, so the next try opens a new one. Waits only for a local process:
+   * a remote goodbye ends behind the run, and `closeAll` waits for it.
+   */
   async discard(agent: string, server: MCPServer, client: MCPClient): Promise<void> {
-    const key = `${agent}\0${server.name}`;
+    if (this.#closing.signal.aborted) return;
+
+    const key = keyOf(agent, server);
     const current = this.#clients.get(key);
 
     if (current && (await current.catch(() => undefined)) === client) this.#drop(key, current);
 
-    await client.close().catch(() => {});
+    const goodbye = client
+      .close()
+      .catch(() => {})
+      .finally(() => this.#goodbyes.delete(goodbye));
+
+    this.#goodbyes.add(goodbye);
+
+    if (server.type === 'local') await goodbye;
+  }
+
+  /** Why the server's last try failed, while runs go ahead without it. */
+  failure(agent: string, server: MCPServer): string | undefined {
+    const outcome = this.#outcomes.get(keyOf(agent, server));
+
+    return outcome && Date.now() - outcome.at < FAILURE_KEPT ? outcome.reason : undefined;
+  }
+
+  /**
+   * Records how a try ended. A failure keeps its reason, so later runs skip the server, only when it
+   * was slow and the host didn't pause the try. A failure older than the last outcome changes nothing.
+   */
+  settled(agent: string, server: MCPServer, startedAt: number, reason?: string): void {
+    const key = keyOf(agent, server);
+    const at = Date.now();
+    const last = this.#outcomes.get(key);
+
+    if (reason !== undefined && last && last.at > startedAt) return;
+
+    const took = at - startedAt;
+
+    const limit =
+      (server.timeout?.startup ?? DEFAULT_STARTUP_TIMEOUT) +
+      (server.timeout?.catalog ?? DEFAULT_CATALOG_TIMEOUT);
+
+    const kept = took >= SHORT_WAIT && took < limit + FAILURE_KEPT;
+
+    this.#outcomes.set(key, { at, reason: kept ? reason : undefined });
+  }
+
+  /**
+   * The try running for this server, or a new one from `attempt`. `tooLong` aborts a second after it
+   * started: no run waits longer for a server that failed.
+   */
+  retryOnce<T>(agent: string, server: MCPServer, attempt: () => Promise<T>): Retry<T> {
+    const key = keyOf(agent, server);
+    const running = this.#retrying.get(key) as Retry<T> | undefined;
+
+    if (running) return running;
+
+    const result = attempt().finally(() => this.#retrying.delete(key));
+    const retry = { result, tooLong: AbortSignal.timeout(SHORT_WAIT) };
+
+    this.#retrying.set(key, retry);
+
+    return retry;
   }
 
   async closeAll(): Promise<void> {
@@ -67,7 +145,10 @@ export class MCPConnections {
 
     this.#clients.clear();
 
-    await Promise.allSettled(clients.map(async (client) => (await client).close()));
+    await Promise.allSettled([
+      ...clients.map(async (client) => (await client).close()),
+      ...this.#goodbyes,
+    ]);
   }
 
   #drop(key: string, client: Promise<MCPClient>) {
@@ -105,7 +186,12 @@ export class MCPConnections {
               }
             },
           )
-        : { type: 'http' as const, url: server.url, headers: server.headers };
+        : {
+            type: 'http' as const,
+            url: server.url,
+            headers: server.headers,
+            fetch: fetchWithGoodbyeLimit,
+          };
 
     try {
       const client = await createMCPClient({
@@ -130,6 +216,21 @@ export class MCPConnections {
       throw error;
     }
   }
+}
+
+const fetchWithGoodbyeLimit: typeof fetch = (input, init) => {
+  if (init?.method !== 'DELETE') return fetch(input, init);
+
+  const limit = AbortSignal.timeout(GOODBYE_LIMIT);
+
+  return fetch(input, {
+    ...init,
+    signal: init.signal ? AbortSignal.any([init.signal, limit]) : limit,
+  });
+};
+
+function keyOf(agent: string, server: MCPServer): string {
+  return `${agent}\0${server.name}`;
 }
 
 export function errorMessage(error: unknown): string {

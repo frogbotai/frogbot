@@ -31,6 +31,7 @@ const FROGBOT_SERVER_PACKAGES = [
   '@frogbotai/db-sqlite',
   '@frogbotai/db-vercel-postgres',
   '@frogbotai/kv-redis',
+  '@frogbotai/vm-smolvm',
 ];
 
 const ALWAYS_SERVER_PACKAGES = ['@frogbotai/gateway'];
@@ -258,6 +259,9 @@ export function withFrogBot(
         ...(nextConfig.outputFileTracingIncludes?.['**/*'] || []),
         ...getLibsqlTracingIncludes(),
         ...getRuntimeImportTracingIncludes(),
+        ...(process.env.TURBOPACK
+          ? []
+          : [`${distDir ?? nextConfig.distDir ?? '.next'}/server/chunks/**/*.js`]),
       ],
     },
     webpack: (webpackConfig, webpackOptions) => {
@@ -267,9 +271,11 @@ export function withFrogBot(
           : webpackConfig;
 
       const outputPath = incoming?.output?.path;
+      const isNodeServer = webpackOptions?.isServer && webpackOptions.nextRuntime === 'nodejs';
 
       return {
         ...incoming,
+        ...(isNodeServer && { output: { ...incoming?.output, workerPublicPath: './' } }),
         ...(instantLoader && {
           module: {
             ...incoming?.module,
@@ -285,7 +291,7 @@ export function withFrogBot(
           },
         }),
         externals: [
-          ...(webpackOptions?.isServer && webpackOptions.nextRuntime === 'nodejs' && outputPath
+          ...(isNodeServer && outputPath
             ? [runtimeImportExternal(join(dirname(outputPath), 'node_modules'))]
             : []),
           ...(incoming?.externals || []),

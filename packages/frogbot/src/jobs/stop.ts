@@ -1,5 +1,7 @@
 import type { Job, Payload } from 'payload';
 
+import { onStopSignal } from '../utilities/stopSignal.js';
+
 type JobsStopState = {
   held: Set<string>;
   claims: Set<Promise<unknown>>;
@@ -7,65 +9,11 @@ type JobsStopState = {
   stopped?: Promise<void>;
 };
 
-const SIGNALS = ['SIGTERM', 'SIGINT'] as const;
-const EXIT_GRACE_MS = 2000;
-
 const states = new WeakMap<Payload, JobsStopState>();
 const servers = new Set<Payload>();
-const drains = new Set<() => Promise<unknown>>();
-let drained: Promise<unknown> = Promise.resolve();
-let watching = false;
 
-function holdSignal() {}
-
-function onSignal(signal: NodeJS.Signals) {
-  const alone = process.listenerCount(signal) === 1;
-
-  for (const name of SIGNALS) {
-    process.off(name, onSignal);
-    process.on(name, holdSignal);
-  }
-
-  watching = false;
-
-  drained = Promise.allSettled([...drains].map((drain) => drain()));
-
-  const stopped = Promise.allSettled([
-    drained,
-    ...[...servers].map((payload) => stopJobs({ payload })),
-  ]);
-
-  let timer: NodeJS.Timeout | undefined;
-  const grace = drained.then(
-    () =>
-      new Promise((resolve) => {
-        timer = setTimeout(resolve, EXIT_GRACE_MS);
-      }),
-  );
-
-  const settled = Promise.race([stopped, grace]).finally(() => {
-    clearTimeout(timer);
-
-    for (const name of SIGNALS) process.off(name, holdSignal);
-  });
-
-  const exit = process.exit.bind(process);
-
-  process.exit = ((code) => {
-    void settled.then(() => exit(code));
-  }) as typeof process.exit;
-
-  if (alone) void settled.then(() => process.kill(process.pid, signal));
-}
-
-function watchSignals(payload?: Payload) {
-  if (payload) servers.add(payload);
-
-  if (watching) return;
-
-  watching = true;
-
-  for (const name of SIGNALS) process.prependListener(name, onSignal);
+function stopServers() {
+  return Promise.allSettled([...servers].map((payload) => stopJobs({ payload })));
 }
 
 /**
@@ -114,7 +62,10 @@ export function assertNotStopping({ payload, job }: { payload: Payload; job: Job
 export function holdLease({ payload, token }: { payload: Payload; token: string }): void {
   states.get(payload)?.held.add(token);
 
-  if (payload.crons.length) watchSignals(payload);
+  if (!payload.crons.length) return;
+
+  servers.add(payload);
+  onStopSignal(stopServers);
 }
 
 /** Whether this process holds the job lease `token`: one of its own runners claimed that job. */

@@ -84,6 +84,17 @@ Use one of these, covering the schedule's queue:
 
 FrogBot's own tasks run on the `frogbot` queue and its `frogbot-*` queues, and plugins schedule theirs on `frogbot` (`FROGBOT_QUEUE`, exported from `frogbot`) or queue them on a `frogbot-*` queue of their own. Any of that work, including a plugin's scheduled task or a workflow whose `queue` is one of them, turns on a per-minute runner for those queues with no `jobs` config; jobs on `default` or your own queues run only if you add `jobs.autoRun` or a worker. FrogBot's `frogbot-sweep-waitpoints` and `frogbot-cleanup-kv` tasks don't turn it on: they run on `default` without it and move to `frogbot` with it.
 
+A server that runs FrogBot's runner starts a job on one of these queues as soon as it queues it, or when the transaction it was queued in commits. It runs up to 10 jobs at once per queue and takes the next one as each finishes, so one slow job doesn't hold back the rest. The minute check starts what is left:
+
+- jobs whose `waitUntil` has passed
+- retries
+- jobs whose `concurrency` sets `supersedes`, such as AI fields, so a burst of saves ends in one run
+- jobs another process queued
+
+The minute check picks retries by comparing its own clock with the time stored on the job, so keep the clocks of servers that share a database in sync.
+
+On Vercel, AWS Lambda, Google Cloud Run and Cloudflare Workers, which can stop a process between requests, only the minute check starts jobs.
+
 Handle schedules often, every minute or faster. The cron decides when a job runs; the handling interval only needs to be shorter than the gap between occurrences.
 
 Run schedule handling in one place, such as a single scheduler process. If web replicas also autorun, see [Disable web autorun](/jobs-queue/workers#disable-web-autorun).
