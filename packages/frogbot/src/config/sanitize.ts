@@ -22,6 +22,7 @@ import { resolveChannelTask } from '../channels/task.js';
 import { buildChatEndpoints } from '../chat/endpoints.js';
 import { resolveChatCollections } from '../chat/resolveChatCollections.js';
 import { resolveUserSlug } from '../chat/resolveUserSlug.js';
+import { resolveTurnTask } from '../chat/turn/task.js';
 import {
   resolveConnectionsCollections,
   resolveLinkedProviders,
@@ -328,11 +329,15 @@ export function sanitize(
     );
   }
 
+  const jobTurns =
+    config.ai?.turn?.job === true || agents?.some((agent) => agent.turn?.job === true);
+
   const kv = config.kv ?? databaseKVAdapter();
   const resolvedJobs = resolveJobsConfig(config.jobs);
+  const turnJobs = jobTurns ? resolveTurnTask(resolvedJobs) : resolvedJobs;
   const channelJobs = agents?.some((agent) => agent.channels?.length)
-    ? resolveChannelTask(resolvedJobs)
-    : resolvedJobs;
+    ? resolveChannelTask(turnJobs)
+    : turnJobs;
 
   const resolved = resolveAIFieldTask({
     collections: config.collections,

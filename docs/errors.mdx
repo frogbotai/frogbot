@@ -1014,6 +1014,16 @@ The search index couldn't be set up.
 
 **Read more:** [Collection search › Setup checks](/search/overview#setup-checks)
 
+### <code id="turn.actor-not-found">turn.actor-not-found</code>
+
+`404` · Not retryable
+
+The user this turn runs as no longer exists.
+
+**What to do:** Send the message again as an existing user.
+
+**Read more:** [Turns and queued messages › Run turns as jobs](/chat/turns#run-turns-as-jobs)
+
 ### <code id="turn.already-settled">turn.already-settled</code>
 
 `409` · Not retryable
@@ -1053,6 +1063,16 @@ The chat couldn't be compacted.
 **What to do:** Retry, or pick another model for compaction.
 
 **Read more:** [Turns and queued messages › Compaction](/chat/turns#compaction)
+
+### <code id="turn.context-not-serializable">turn.context-not-serializable</code>
+
+`400` · Not retryable
+
+A job turn can't carry this request's context.
+
+**What to do:** Job turns save `req.context` as JSON. Keep only JSON values in it, or turn off `turn.job` for this agent.
+
+**Read more:** [Turns and queued messages › Run turns as jobs](/chat/turns#run-turns-as-jobs)
 
 ### <code id="turn.forbidden">turn.forbidden</code>
 
@@ -1123,6 +1143,16 @@ That turn is no longer running.
 **What to do:** It already ended, or another turn replaced it. `data.currentTurnId` names the turn running now, if any.
 
 **Read more:** [Turns and queued messages › Stop a turn](/chat/turns#stop-a-turn)
+
+### <code id="turn.not-started">turn.not-started</code>
+
+`503` · Retryable
+
+The turn's job could not start on this server.
+
+**What to do:** The server may be shutting down. Send the message again.
+
+**Read more:** [Turns and queued messages › Run turns as jobs](/chat/turns#run-turns-as-jobs)
 
 ### <code id="turn.nothing-to-compact">turn.nothing-to-compact</code>
 

@@ -14,6 +14,7 @@ import { isProviderName } from '../providerNames.js';
 import type {
   AIChatConfig,
   AIConfig,
+  AITurnConfig,
   RouterConfig,
   SanitizedAICompactionConfig,
   SanitizedAIConfig,
@@ -347,6 +348,17 @@ export function sanitizeAI(
     access,
     telemetry,
     ...(ai.chat === undefined ? {} : { chat: sanitizeChat(ai.chat) }),
+    ...(ai.turn === undefined ? {} : { turn: sanitizeTurn(ai.turn) }),
     _internal,
   };
+}
+
+function sanitizeTurn(turn: AITurnConfig): AITurnConfig {
+  if (!isRecord(turn)) throw new Error('[frogbot] `ai.turn` must be an object.');
+
+  if (turn.job !== undefined && typeof turn.job !== 'boolean') {
+    throw new Error('[frogbot] `ai.turn.job` must be a boolean.');
+  }
+
+  return turn.job === undefined ? {} : { job: turn.job };
 }

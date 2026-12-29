@@ -248,6 +248,19 @@ export async function requestStop({
   };
 }
 
+/** Whether `claim` is still the chat's running turn, so its runner may write. */
+export async function isCurrentClaim({
+  req,
+  claim,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+}): Promise<boolean> {
+  const turn = await findTurn({ req, chatId: claim.chatId });
+
+  return turn?.state === 'running' && turn.attempt === claim.attempt && !isExpired(turn.leaseUntil);
+}
+
 /** When someone stopped `claim`'s turn with `requestStop`, or `undefined` if nobody did. */
 export async function findStopRequestedAt({
   req,

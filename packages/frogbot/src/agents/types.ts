@@ -105,10 +105,15 @@ export type AgentChatOptions = {
 };
 
 /**
- * When a chat turn that outlives its request stops on its own. Each is in milliseconds, or `false`
- * for no limit.
+ * How the agent's chat turns run, and when a turn that outlives its request stops on its own.
+ * Each timeout is in milliseconds, or `false` for no limit.
  */
 export type AgentTurnOptions = {
+  /**
+   * Runs the agent's turns as `frogbot-run-turn` jobs (`true`) or inside the request (`false`).
+   * @default the app's `ai.turn.job`, which defaults to `false`
+   */
+  job?: boolean;
   /**
    * Stops the turn when the model sends nothing for this long while no tool runs.
    * @default 300000 (5 min)
@@ -242,6 +247,11 @@ export type AgentStreamMessageOpts = AgentRunOpts & {
   channelAccess?: ChannelChatAccess;
   clientTools?: ClientToolsOption;
   delivery?: MessageDelivery;
+  /**
+   * `false` starts the turn and resolves at once with its `turnId`, without the reply. Read the
+   * reply from the chat's stream, `GET /api/agents/<slug>/chats/<chatId>/stream`.
+   */
+  wait?: false;
 };
 
 export type AgentGenerateResult<O extends AIOutput = never> = GenerateTextResult<
@@ -267,6 +277,13 @@ export type AgentStreamMessageQueuedResult = {
   chatId: DocID;
   messageId: string;
   delivery: MessageDelivery;
+};
+
+/** What `streamMessage({ wait: false })` resolves with once the turn has started. */
+export type AgentStreamMessageStartedResult = {
+  status: 'started';
+  chatId: DocID;
+  turnId: string;
 };
 
 export type AgentCallOptions = {
@@ -298,7 +315,9 @@ export type AgentInstance = {
   stream: <O extends AIOutput = never>(opts: AgentStreamOpts<O>) => Promise<AgentStreamResult<O>>;
   streamMessage: (
     opts: AgentStreamMessageOpts,
-  ) => Promise<AgentStreamMessageResult | AgentStreamMessageQueuedResult>;
+  ) => Promise<
+    AgentStreamMessageResult | AgentStreamMessageQueuedResult | AgentStreamMessageStartedResult
+  >;
 };
 
 export type AgentRegistry = Record<AgentSlug, AgentInstance>;

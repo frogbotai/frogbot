@@ -1,0 +1,97 @@
+import type { JobsConfig, TaskConfig } from 'payload';
+
+import { frogbotError } from '../../errors/catalog.js';
+import { getFrogBotInstance } from '../../instanceRegistry.js';
+import { findActorUser } from './actor.js';
+import type { TurnJobInput, TurnJobOutcome } from './hostTurn.js';
+import { takeTurnWaiter, TURN_TASK_SLUG } from './hostTurn.js';
+import { loadChatHistory } from './messages.js';
+import { isCurrentClaim, releaseTurn } from './state.js';
+import { streamTurn } from './streamTurn.js';
+
+type TurnTask = {
+  input: TurnJobInput;
+  output: { outcome: TurnJobOutcome };
+};
+
+/** Adds `frogbot-run-turn`, which runs one job turn. It never retries: the turn lease decides. */
+export function resolveTurnTask(jobs?: JobsConfig): JobsConfig {
+  if (jobs?.tasks?.some((task) => task.slug === TURN_TASK_SLUG)) {
+    throw new Error(`[frogbot] Job task slug '${TURN_TASK_SLUG}' is reserved for job turns.`);
+  }
+
+  const handler: TaskConfig<TurnTask>['handler'] = async ({ input, req: jobReq }) => {
+    const frogbot = getFrogBotInstance(jobReq.payload);
+
+    if (!frogbot) throw new Error('[frogbot] The turn task requires an initialized FrogBot.');
+
+    const claim = { chatId: input.chatId, attempt: input.turnId };
+    const base = await frogbot.createRequest({});
+    const waiter = takeTurnWaiter(input.turnId);
+
+    if (!(await isCurrentClaim({ req: base, claim }))) {
+      waiter?.reject(frogbotError('turn.in-progress', 'Another turn now holds this chat.'));
+
+      return { output: { outcome: 'superseded' } };
+    }
+
+    try {
+      const agent = frogbot.agents[input.agent];
+
+      if (!agent) throw new Error(`[frogbot] Agent '${input.agent}' is no longer configured.`);
+
+      const user = await findActorUser({ frogbot, user: input.user });
+
+      if (user === undefined) {
+        throw frogbotError('turn.actor-not-found', { data: { user: input.user } });
+      }
+
+      const req = await frogbot.createRequest({
+        user,
+        context: input.context,
+        ...(input.locale ? { locale: input.locale } : {}),
+      });
+
+      const turn = await streamTurn({
+        req,
+        agent,
+        claim,
+        uiMessages: await loadChatHistory({
+          req,
+          chatId: claim.chatId,
+          tools: agent.aiAgent.tools,
+        }),
+        selection: input.selection,
+        clientTools: input.clientTools,
+        overrideAccess: input.overrideAccess,
+        autoApprove: input.autoApprove,
+        remember: input.remember,
+        strictAttachments: waiter?.strictAttachments,
+        onError: waiter?.onError,
+      });
+
+      waiter?.resolve(turn);
+
+      return { output: { outcome: await turn.ended } };
+    } catch (error) {
+      await releaseTurn({ req: base, claim, state: 'idle' });
+
+      if (waiter) {
+        waiter.reject(error);
+      } else {
+        frogbot.logger.error({ err: error, chatId: claim.chatId }, '[frogbot] A job turn failed.');
+      }
+
+      return { output: { outcome: 'error' } };
+    }
+  };
+
+  const task: TaskConfig<TurnTask> = {
+    slug: TURN_TASK_SLUG,
+    interfaceName: 'TaskFrogBotRunTurn',
+    retries: 0,
+    handler,
+  };
+
+  return { ...jobs, tasks: [...(jobs?.tasks ?? []), task] };
+}

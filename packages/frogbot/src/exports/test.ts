@@ -5,6 +5,7 @@ export { compactChat } from '../chat/compaction/compactChat.js';
 export { persistAssistantMessage } from '../chat/messagePersistence.js';
 export { continueTurn } from '../chat/turn/continueTurn.js';
 export { TURN_EVENT_TIMING } from '../chat/turn/events.js';
+export { queueTurn, TURN_TASK_SLUG } from '../chat/turn/hostTurn.js';
 export { runQueuedTurn } from '../chat/turn/queue.js';
 export { listPendingCalls, settleClientToolCall } from '../chat/turn/settle.js';
 export { claimTurn, findTurnState, releaseTurn } from '../chat/turn/state.js';

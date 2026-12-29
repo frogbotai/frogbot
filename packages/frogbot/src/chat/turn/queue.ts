@@ -8,11 +8,13 @@ import type { FrogBotRequest } from '../../types/request.js';
 import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
 import { messagesToUIMessages } from '../messagesToUIMessages.js';
+import { requestForActor } from './actor.js';
+import { hostTurn } from './hostTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { loadChatHistory, messagesConfig, updateMessageIfVersion } from './messages.js';
 import { readSelection } from './selection.js';
 import { claimTurn, releaseTurn } from './state.js';
-import { allClientTools, streamTurn } from './streamTurn.js';
+import { allClientTools } from './streamTurn.js';
 import type { MessageDelivery, TurnActor, TurnClaim } from './types.js';
 
 export type TurnRunnerArgs = {
@@ -138,7 +140,7 @@ export async function runQueuedTurn({
 
     if (runner && (await runner.run({ req, agent, chat, claim, uiMessages, selection }))) return;
 
-    const turn = await streamTurn({
+    const turn = await hostTurn({
       req,
       agent,
       claim,
@@ -274,49 +276,4 @@ async function findQueuedMessages({
   });
 
   return result.docs as TurnMessageDocument[];
-}
-
-async function requestForActor({
-  frogbot,
-  chat,
-  actor,
-}: {
-  frogbot: FrogBot;
-  chat: ChatDocument;
-  actor?: TurnActor | null;
-}): Promise<FrogBotRequest> {
-  const collection =
-    actor?.user?.collection || (await frogbot.config._internal.payloadConfig).admin.user;
-
-  const user = actor?.user
-    ? await frogbot.findByID({
-        collection,
-        id: actor.user.id,
-        depth: 0,
-        disableErrors: true,
-        overrideAccess: true,
-      })
-    : null;
-
-  const channel = actor?.channel;
-  const threadId = chat.channelThread?.thread.id;
-
-  return frogbot.createRequest({
-    user: user ? { ...user, collection } : null,
-    ...(channel && threadId
-      ? {
-          context: {
-            channel: {
-              piece: channel.piece,
-              threadId,
-              author: {
-                id: channel.id,
-                ...(channel.username ? { username: channel.username } : {}),
-                ...(channel.name ? { name: channel.name } : {}),
-              },
-            },
-          },
-        }
-      : {}),
-  });
 }

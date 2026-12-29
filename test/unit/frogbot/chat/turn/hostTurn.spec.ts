@@ -1,0 +1,141 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { AgentInstance } from '../../../../../packages/frogbot/src/agents/types.js';
+import type { StreamTurnProps } from '../../../../../packages/frogbot/src/chat/turn/streamTurn.js';
+import type { FrogBotRequest } from '../../../../../packages/frogbot/src/types/request.js';
+
+const mocks = vi.hoisted(() => ({
+  releaseTurn: vi.fn(),
+  streamTurn: vi.fn(),
+}));
+
+vi.mock('../../../../../packages/frogbot/src/chat/turn/state.js', () => ({
+  claimTurn: vi.fn(),
+  releaseTurn: mocks.releaseTurn,
+  requestStop: vi.fn(),
+}));
+
+vi.mock('../../../../../packages/frogbot/src/chat/turn/streamTurn.js', () => ({
+  streamTurn: mocks.streamTurn,
+}));
+
+const { hostTurn, isJobTurn, takeTurnWaiter } =
+  await import('../../../../../packages/frogbot/src/chat/turn/hostTurn.js');
+
+function agent(job?: boolean): AgentInstance {
+  return {
+    slug: 'support',
+    config: { slug: 'support', ...(job === undefined ? {} : { turn: { job } }) },
+  } as AgentInstance;
+}
+
+function props({
+  job,
+  appJob,
+  context = {},
+}: {
+  job?: boolean;
+  appJob?: boolean;
+  context?: Record<string, unknown>;
+}) {
+  const queue = vi.fn(() => Promise.resolve({ id: 'job-1' }));
+  const runByID = vi.fn(() => new Promise<void>(() => {}));
+
+  const req = {
+    user: { id: 7, collection: 'users' },
+    context,
+    locale: 'en',
+    headers: new Headers({ authorization: 'JWT secret' }),
+    frogbot: {
+      config: { ai: appJob === undefined ? {} : { turn: { job: appJob } } },
+      jobs: { queue, runByID },
+      logger: { error: vi.fn() },
+    },
+  };
+
+  return {
+    queue,
+    runByID,
+    props: {
+      req: req as never as FrogBotRequest,
+      agent: agent(job),
+      claim: { chatId: 'chat-1', attempt: 'turn-1' },
+      uiMessages: [],
+      selection: { model: 'test/thinker' },
+      clientTools: { kinds: [] },
+    } satisfies StreamTurnProps,
+  };
+}
+
+describe('isJobTurn', () => {
+  it('follows the agent, then the app, then defaults to false', () => {
+    expect(isJobTurn({ agent: agent(), config: { ai: undefined } })).toBe(false);
+    expect(isJobTurn({ agent: agent(), config: { ai: { turn: { job: true } } as never } })).toBe(
+      true,
+    );
+    expect(
+      isJobTurn({ agent: agent(false), config: { ai: { turn: { job: true } } as never } }),
+    ).toBe(false);
+    expect(isJobTurn({ agent: agent(true), config: { ai: {} as never } })).toBe(true);
+  });
+});
+
+describe('hostTurn', () => {
+  beforeEach(() => {
+    mocks.releaseTurn.mockReset();
+    mocks.streamTurn.mockReset();
+  });
+
+  it('runs an in-request turn inline and queues nothing', async () => {
+    const { props: turn, queue } = props({});
+    const stream = { ended: Promise.resolve('finished') };
+
+    mocks.streamTurn.mockResolvedValue(stream);
+
+    await expect(hostTurn(turn)).resolves.toBe(stream);
+    expect(queue).not.toHaveBeenCalled();
+  });
+
+  it('queues a job turn with only its input, and starts it at once', async () => {
+    const { props: turn, queue, runByID } = props({ appJob: true });
+
+    void hostTurn(turn);
+
+    await vi.waitFor(() =>
+      expect(runByID).toHaveBeenCalledWith({ id: 'job-1', overrideAccess: true }),
+    );
+
+    expect(queue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        task: 'frogbot-run-turn',
+        queue: 'frogbot',
+        input: {
+          chatId: 'chat-1',
+          agent: 'support',
+          turnId: 'turn-1',
+          user: { collection: 'users', id: 7 },
+          overrideAccess: false,
+          locale: 'en',
+          context: {},
+          selection: { model: 'test/thinker' },
+          clientTools: { kinds: [] },
+        },
+      }),
+    );
+    expect(mocks.streamTurn).not.toHaveBeenCalled();
+    expect(takeTurnWaiter('turn-1')).toBeDefined();
+  });
+
+  it('refuses a context JSON cannot carry before queueing, naming the key', async () => {
+    const { props: turn, queue } = props({ job: true, context: { ok: 'yes', send: () => {} } });
+
+    await expect(hostTurn(turn)).rejects.toMatchObject({
+      code: 'turn.context-not-serializable',
+      data: { key: 'send' },
+    });
+    expect(queue).not.toHaveBeenCalled();
+    expect(mocks.releaseTurn).toHaveBeenCalledWith(
+      expect.objectContaining({ claim: turn.claim, state: 'idle' }),
+    );
+  });
+});

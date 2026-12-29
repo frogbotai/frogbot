@@ -132,6 +132,7 @@ A provider's `models` list decides what the app can use, while an [agent's `mode
 | `deploymentId` | `string` | `FROGBOT_DEPLOYMENT_ID`, then `'local'` | Added to every AI span as the `frogbot.deployment` attribute. |
 | `telemetry` | `AITelemetryConfig` | Enabled | Span registration settings. See [Trace calls](#trace-calls). |
 | `chat` | `AIChatConfig` | — | The agent New chat opens, and whether people can pick the agent and model. See [Chat options](#chat-options). |
+| `turn` | `AITurnConfig` | `{ job: false }` | How agent turns run, app-wide. `{ job: true }` runs every agent's turns as jobs; an agent's own `turn.job` overrides it. See [Run turns as jobs](/chat/turns#run-turns-as-jobs). |
 
 ### Compaction options
 

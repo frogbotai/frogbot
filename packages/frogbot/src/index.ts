@@ -127,6 +127,7 @@ export type {
   AgentStreamMessageOpts,
   AgentStreamMessageQueuedResult,
   AgentStreamMessageResult,
+  AgentStreamMessageStartedResult,
   AgentStreamOpts,
   AgentStreamResult,
 } from './agents/types.js';
@@ -166,6 +167,7 @@ export type {
   AIChatConfig,
   AIConfig,
   AIOutput,
+  AITurnConfig,
   BaseAIOpts,
   EmbedManyOpts,
   EmbedOpts,

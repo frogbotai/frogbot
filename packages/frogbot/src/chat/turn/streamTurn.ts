@@ -51,10 +51,18 @@ export type StreamTurnProps = {
   onError?: (error: unknown) => string;
 };
 
+/**
+ * How a turn ended: it `finished`, waits on a person (`awaiting`), someone `stopped` it, it ended
+ * on an `error`, or it was cut off (`interrupted`) by a lost lease or an abort.
+ */
+export type TurnEnd = 'finished' | 'awaiting' | 'stopped' | 'error' | 'interrupted';
+
 export type TurnStream = {
   result: AgentStreamResult;
   uiMessageStream: ReadableStream<UIMessageChunk>;
   persistence: Promise<void>;
+  /** Settles once the turn is saved and released. */
+  ended: Promise<TurnEnd>;
 };
 
 const TURN_ERROR_MESSAGE =
@@ -217,6 +225,11 @@ export async function streamTurn({
     );
 
   let awaiting = false;
+  let failed = false;
+  let endTurn!: (end: TurnEnd) => void;
+  const ended = new Promise<TurnEnd>((resolve) => {
+    endTurn = resolve;
+  });
 
   const describeError =
     onError ??
@@ -284,6 +297,8 @@ export async function streamTurn({
                 const code = chunk.type === 'error' ? errorCodes.get(chunk.errorText) : undefined;
                 const coded = code ? { ...chunk, code } : chunk;
 
+                if (chunk.type === 'error') failed = true;
+
                 controller.enqueue(coded);
               },
             }),
@@ -329,6 +344,18 @@ export async function streamTurn({
         await log.drain();
 
         if (!awaiting) await releaseIdle();
+
+        endTurn(
+          awaiting
+            ? 'awaiting'
+            : lease.stopped()
+              ? 'stopped'
+              : failed
+                ? 'error'
+                : turnSignal.aborted
+                  ? 'interrupted'
+                  : 'finished',
+        );
       }
     },
   });
@@ -342,7 +369,7 @@ export async function streamTurn({
     },
   });
 
-  void persistence.catch(() => {});
+  void persistence.catch(() => endTurn('error'));
 
-  return { result, uiMessageStream, persistence };
+  return { result, uiMessageStream, persistence, ended };
 }
