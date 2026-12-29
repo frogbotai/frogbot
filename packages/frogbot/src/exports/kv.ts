@@ -7,6 +7,7 @@ export type {
   KVDatabaseAdapter,
   KVLock,
   KVLockCallback,
+  KVLockOptions,
   KVMessageHandler,
   KVPubSubAdapter,
   KVSetOptions,

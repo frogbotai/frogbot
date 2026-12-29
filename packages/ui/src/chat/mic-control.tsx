@@ -50,7 +50,7 @@ export function MicControl({
   onRecordingChange?: (recording: boolean) => void;
 }) {
   const provider = useChatProvider();
-  const dictate = provider?.adapter.dictate;
+  const dictate = provider?.manifest?.dictate ? provider.adapter.dictate : undefined;
   const transcribe = provider?.manifest?.transcribe ? provider.adapter.transcribe : undefined;
   const dictation = use(ComposerDictationContext);
   const transcription = useMic({

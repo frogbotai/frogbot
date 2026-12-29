@@ -418,6 +418,11 @@
     z-index: 2;
   }
 
+  .fb-file-view__table tbody .fb-file-view__row-number {
+    font-weight: 400;
+    top: auto;
+  }
+
   .fb-file-view__table .fb-file-view__spacer td {
     border: 0;
     height: auto;

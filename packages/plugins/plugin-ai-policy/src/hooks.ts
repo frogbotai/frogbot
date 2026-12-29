@@ -64,19 +64,24 @@ export function createPolicyHooks({
 } {
   const options = { authCollection, keysCollection, period };
 
+  const spendSubjects = async (req: FrogBotRequest, id: SpendSubject['id']) => {
+    const key = keysCollection ? policyKey(req.user) : undefined;
+    const lineage = key && keysCollection ? await keyLineage(req, keysCollection, key) : [];
+    const subjects: SpendSubject[] = [
+      { collection: authCollection, id },
+      ...lineage.map((each) => ({ collection: keysCollection as string, id: each.id })),
+    ];
+
+    return { lineage, subjects };
+  };
+
   return {
     beforeOperation: async ({ req }) => {
       const user = policyUser(req?.user, authCollection);
 
       if (!req || user?.id === undefined) return;
 
-      const key = keysCollection ? policyKey(user) : undefined;
-      const lineage = key && keysCollection ? await keyLineage(req, keysCollection, key) : [];
-      const subjects: SpendSubject[] = [
-        { collection: authCollection, id: user.id },
-        ...lineage.map(({ id }) => ({ collection: keysCollection as string, id })),
-      ];
-
+      const { lineage, subjects } = await spendSubjects(req, user.id);
       const spend = await readSpend(req, subjects, period);
 
       assertBudget({ ...readPolicy(user), spendThisPeriodUSD: spendOf(spend, subjects[0]) });
@@ -85,10 +90,10 @@ export function createPolicyHooks({
         assertKeyBudget({ ...each, spendThisPeriodUSD: spendOf(spend, subjects[index + 1]) }),
       );
     },
-    afterOperation: async ({ req, model, usage, error }) => {
+    afterOperation: async ({ req, model, usage }) => {
       const user = policyUser(req?.user, authCollection);
 
-      if (!req || user?.id === undefined || error || !usage) return;
+      if (!req || user?.id === undefined || !usage) return;
 
       const cost = calculateUsageCostUSD({
         model,
@@ -98,13 +103,7 @@ export function createPolicyHooks({
 
       if (!Number.isFinite(cost) || cost <= 0) return;
 
-      const key = keysCollection ? policyKey(user) : undefined;
-      const lineage = key && keysCollection ? await keyLineage(req, keysCollection, key) : [];
-      const subjects: SpendSubject[] = [
-        { collection: authCollection, id: user.id },
-        ...lineage.map(({ id }) => ({ collection: keysCollection as string, id })),
-      ];
-
+      const { subjects } = await spendSubjects(req, user.id);
       const settle = holdSpend(req, subjects, cost);
 
       const record = async () => {

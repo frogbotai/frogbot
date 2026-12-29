@@ -80,16 +80,16 @@ export function SourceList({ parts }: { parts: readonly SourceListPart[] }) {
   const views = useToolViews();
   const held = heldRecords(parts, (toolCallId) => views?.streamed(toolCallId) ?? false);
 
-  const sources = [...new Map(all.map((part) => [part.sourceId, part])).values()]
-    .map((part) => ({ part, key: part.sourceId }))
-    .filter(({ part }) => !isLinked(part, linked) || heldFor(part, held));
+  const sources = [...new Map(all.map((part) => [part.sourceId, part])).values()].filter(
+    (part) => !isLinked(part, linked) || heldFor(part, held),
+  );
 
   if (sources.length === 0) return null;
 
   return (
     <ul data-part="sources" className="fb-source-list" aria-label="Sources">
-      {sources.map(({ part, key }) => (
-        <li key={key} className="fb-source-list__item">
+      {sources.map((part) => (
+        <li key={part.sourceId} className="fb-source-list__item">
           <SourcePart part={part} held={heldFor(part, held)} />
         </li>
       ))}

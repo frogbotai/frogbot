@@ -11,6 +11,6 @@ export const brandTrelloIcon: IconNode = [
   ],
 ];
 
-const BrandTrelloIcon = createLucideIcon('BrandTrelloIcon', brandTrelloIcon, 0, '0 0 24 24');
+const BrandTrelloIcon = createLucideIcon('BrandTrelloIcon', brandTrelloIcon, 0);
 
 export default BrandTrelloIcon;

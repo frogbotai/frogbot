@@ -1,5 +1,5 @@
 import type { DojoErrorBody } from './error.js';
-import { ShareError } from './error.js';
+import { dojoError, DojoStop, dojoStop } from './error.js';
 
 /**
  * A Dojo slug from an app name: lowercase letters, digits and dashes, at most 63. Refuses a slug of
@@ -13,7 +13,7 @@ export function toSlug(name: string): string {
     .replace(/^-+|-+$/g, '');
 
   if (/^\d+$/.test(slug)) {
-    throw new ShareError(
+    throw new DojoStop(
       `"${name}" would make the slug "${slug}", which reads as an app id. Add a letter.`,
       2,
     );
@@ -22,8 +22,25 @@ export function toSlug(name: string): string {
   return slug || 'app';
 }
 
-/** Dojo refused a new app because its slug is taken. */
-export function nameTaken(status: number, body: DojoErrorBody | undefined): boolean {
+/** The stop for a new app Dojo refused: that `slug` is taken, with `advice`, or Dojo's own words. */
+export async function createRefusal(
+  response: Response,
+  slug: string,
+  advice: string,
+): Promise<DojoStop> {
+  const { body } = await dojoError(response.clone());
+
+  if (!nameTaken(response.status, body)) {
+    return dojoStop(response, "Dojo couldn't create the app");
+  }
+
+  return new DojoStop(`The name "${slug}" is taken on Dojo. ${advice}`, 1, {
+    code: 'name_taken',
+    status: response.status,
+  });
+}
+
+function nameTaken(status: number, body: DojoErrorBody | undefined): boolean {
   if (status === 409 && body?.error === 'name_taken') return true;
 
   return (

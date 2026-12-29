@@ -130,12 +130,6 @@ describe('simple kind cells', () => {
     );
   });
 
-  it('formats a percent', () => {
-    render(<PercentCell {...cell(fields.percent, 0.42)} />);
-
-    expect(screen.getByTestId('default-cell').textContent).toBe('42%');
-  });
-
   it('formats a percent in the admin language', () => {
     translation.language = 'de';
 

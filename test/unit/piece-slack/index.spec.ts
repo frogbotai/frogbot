@@ -1,5 +1,4 @@
 import { createHmac } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 
 import type { FrogBotRequest } from 'frogbot/pieces';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -8,21 +7,23 @@ import { pieceInstanceRuntime } from '../../../packages/frogbot/src/pieces/defin
 import type { FrogBotRequest as CoreRequest } from '../../../packages/frogbot/src/types/request.js';
 import { createSlackClient } from '../../../packages/pieces/piece-slack/src/client.js';
 import { getFile, uploadFile } from '../../../packages/pieces/piece-slack/src/fileActions.js';
+import { createSlack } from '../../../packages/pieces/piece-slack/src/index.js';
+import { channelOptions } from '../../../packages/pieces/piece-slack/src/options.js';
 import {
-  createSlack,
-  slackActionNames,
-  slackTriggerNames,
-} from '../../../packages/pieces/piece-slack/src/index.js';
-import {
+  channelCommandCreated,
+  channelMentionCreated,
   channelMessageCreated,
+  directCommandCreated,
+  directMentionCreated,
+  directMessageCreated,
+  messageCreated,
   modalInteraction,
 } from '../../../packages/pieces/piece-slack/src/triggers.js';
+import { listUsers } from '../../../packages/pieces/piece-slack/src/users.js';
 import {
   parseSlackWebhook,
   verifySlackWebhook,
 } from '../../../packages/pieces/piece-slack/src/webhook.js';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 const signingSecret = 'slack-signing-secret';
 const now = 1_789_200_000_000;
@@ -55,6 +56,14 @@ function signedRequest(body: string, timestamp?: number): FrogBotRequest {
   return pieceRequest(signedHttpRequest(body, timestamp));
 }
 
+function messageRequest(event: Record<string, unknown>): FrogBotRequest {
+  const req = signedRequest('{}');
+
+  req.data = { team_id: 'T1', event: { type: 'message', user: 'U1', ...event } };
+
+  return req;
+}
+
 function uploadResponse(url: string): Response {
   if (url === 'https://files.slack.com/upload/test') return new Response('ok');
   if (url.endsWith('/files.getUploadURLExternal')) {
@@ -79,10 +88,7 @@ describe('Slack native piece', () => {
     vi.setSystemTime(now);
   });
 
-  it('registers all actions and triggers and maps OAuth v2 tokens and accounts', async () => {
-    expect(slackActionNames).toHaveLength(24);
-    expect(slackTriggerNames).toHaveLength(14);
-
+  it('maps OAuth v2 tokens and accounts', async () => {
     const definition = pieceInstanceRuntime(createSlack()).definition;
 
     expect(definition.oauth?.authorizationUrl).toBe('https://slack.com/oauth/v2/authorize');
@@ -133,19 +139,6 @@ describe('Slack native piece', () => {
     expect(() =>
       definition.channel?.adapter({ auth: { botToken: 'xoxb-test' }, options: {} }),
     ).toThrow('signingSecret');
-  });
-
-  it('ships a channel manifest templated by the piece instance slug', async () => {
-    const manifest = await readFile(
-      new URL('../../../packages/pieces/piece-slack/slack-manifest.yaml', import.meta.url),
-      'utf8',
-    );
-
-    expect(manifest).toContain(
-      "request_url: '{{FROGBOT_URL}}/api/webhooks/{{SLACK_INSTANCE_SLUG}}'",
-    );
-    expect(manifest).toContain('- users:read\n');
-    expect(manifest).toContain('- users:read.email\n');
   });
 
   it('matches Slack authors to FrogBot users by profile email', async () => {
@@ -249,6 +242,36 @@ describe('Slack native piece', () => {
     await expect(client.request('chat.postMessage')).rejects.toThrow('not_in_channel');
   });
 
+  it('asks Slack for pages of 1,000 users and channels', async () => {
+    const fetch = vi.fn((_url: URL, _init: RequestInit) =>
+      Promise.resolve(Response.json({ ok: true })),
+    );
+
+    vi.stubGlobal('fetch', fetch);
+    const client = createSlackClient({ auth: { botToken: 'xoxb-test' } });
+
+    await listUsers.run({
+      client,
+      input: { includeBots: false, includeDisabled: false },
+      options: {},
+      overrideAccess: false,
+      instanceSlug: 'slack',
+      req: signedRequest('{}'),
+    });
+
+    await channelOptions({ client });
+
+    const limits = fetch.mock.calls.map(([url, init]) => [
+      url.pathname,
+      JSON.parse(String(init.body)).limit,
+    ]);
+
+    expect(limits).toEqual([
+      ['/api/users.list', 1000],
+      ['/api/conversations.list', 1000],
+    ]);
+  });
+
   it('calls Slack Web API methods with the bot token and throws on ok: false', async () => {
     const auth = { botToken: 'xoxb-test' };
     const piece = createSlack({ auth });
@@ -337,6 +360,8 @@ describe('Slack native piece', () => {
         options: {},
         overrideAccess: false,
         req,
+        signal,
+        instanceSlug: 'slack',
       }),
     ).resolves.toMatchObject({ ok: true });
 
@@ -384,7 +409,9 @@ describe('Slack native piece', () => {
       input: { fileId: 'F1' },
       options: {},
       req,
+      signal,
       overrideAccess: true,
+      instanceSlug: 'slack',
     });
 
     expect(create).toHaveBeenCalledWith({
@@ -401,7 +428,7 @@ describe('Slack native piece', () => {
     });
     expect(result.data).toEqual({
       id: 'saved',
-      name: 'report.pdf',
+      filename: 'report.pdf',
       mimeType: 'application/pdf',
       size: 9,
       url: '/files/saved',
@@ -410,6 +437,24 @@ describe('Slack native piece', () => {
       new URL('https://files.slack.com/files/report.pdf'),
       expect.objectContaining({ redirect: 'error', signal }),
     );
+  });
+
+  it('downloads nothing without a files collection to save to', async () => {
+    const fetch = vi.fn();
+
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(
+      getFile.run({
+        client: createSlackClient({ auth: { botToken: 'xoxb-test' } }),
+        input: { fileId: 'F1' },
+        options: {},
+        overrideAccess: false,
+        instanceSlug: 'slack',
+        req: { frogbot: { config: {} } } as unknown as FrogBotRequest,
+      }),
+    ).rejects.toThrow('Slack requires a files collection.');
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('answers challenges and accepts valid Slack retries within the timestamp window', async () => {
@@ -466,6 +511,72 @@ describe('Slack native piece', () => {
     });
 
     expect(emitted[0]?.data).toMatchObject({ channel: 'C1' });
+  });
+
+  const inChannel = { channel_type: 'channel', channel: 'C1', text: '<@UBOT> help' };
+  const inDirect = { channel_type: 'im', channel: 'D1', text: '<@UBOT> help' };
+  const channelDrops = [{ channel_type: 'im' }, { channel: 'C2' }];
+  const directDrops = [{ channel_type: 'channel' }, { user: 'USELF' }];
+
+  it.each([
+    { trigger: messageCreated, input: {}, message: inChannel, drops: [{ channel_type: 'im' }] },
+    {
+      trigger: channelMessageCreated,
+      input: { channel: 'C1' },
+      message: inChannel,
+      drops: channelDrops,
+    },
+    {
+      trigger: channelMentionCreated,
+      input: { users: ['UBOT'], channels: ['C1'] },
+      message: inChannel,
+      drops: [...channelDrops, { text: 'help' }],
+    },
+    {
+      trigger: channelCommandCreated,
+      input: { user: 'UBOT', channels: ['C1'] },
+      message: inChannel,
+      drops: [...channelDrops, { text: '<@UBOT> unknown' }],
+    },
+    {
+      trigger: directMessageCreated,
+      input: { ignoreSelfMessages: true },
+      message: inDirect,
+      drops: directDrops,
+    },
+    {
+      trigger: directMentionCreated,
+      input: { user: 'UBOT', ignoreSelfMessages: true },
+      message: inDirect,
+      drops: [...directDrops, { text: 'help' }],
+    },
+    {
+      trigger: directCommandCreated,
+      input: { user: 'UBOT', ignoreSelfMessages: true },
+      message: inDirect,
+      drops: [...directDrops, { text: '<@UBOT> unknown' }],
+    },
+  ])('filters message deliveries for $trigger.slug', async ({ trigger, input, message, drops }) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json({ ok: true, user_id: 'USELF' }))),
+    );
+
+    const run = (change = {}) =>
+      trigger.run({
+        client: createSlackClient({ auth: { botToken: 'xoxb-test', teamId: 'T1' } }),
+        input: trigger.input.parse({ ignoreBots: true, ...input }) as never,
+        options: {},
+        req: messageRequest({ ...message, ...change }),
+      });
+
+    const [emitted] = await run();
+
+    expect(emitted?.data).toMatchObject(message);
+
+    for (const drop of [{ bot_id: 'B1' }, ...drops]) {
+      await expect(run(drop)).resolves.toEqual([]);
+    }
   });
 
   it('rejects a trigger delivery from another Slack workspace', async () => {

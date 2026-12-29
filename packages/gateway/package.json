@@ -98,7 +98,9 @@
     "@hono/node-server": "^1.13.7",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@opentelemetry/api": "^1.9.0",
+    "@smithy/eventstream-codec": "^4.3.3",
     "ai": "7.0.181",
+    "aws4fetch": "^1.0.20",
     "hono": "^4.6.14",
     "zod": "^4.3.6"
   },

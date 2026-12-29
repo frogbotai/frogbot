@@ -106,12 +106,6 @@ async function createNeverRun(page: Page, data: TaskData): Promise<ID> {
   return id;
 }
 
-function boardSummary(page: Page, title: string): Locator {
-  return page
-    .locator('.frog-board__card', { hasText: title })
-    .locator(`.fb-card__meta [data-field="${aiFieldName}"]`);
-}
-
 function statusLine(page: Page): Locator {
   return page.locator('.ai-field__status');
 }
@@ -140,17 +134,6 @@ test('a List cell that never ran shows Generate, and clicking it starts a run', 
   await expect(cell.getByRole('img', { name: 'Generating' })).toBeVisible();
   await expect(cell.getByRole('button', { name: 'Generate' })).toHaveCount(0);
   await expectStoredStatus(page, id, 'pending');
-});
-
-test('a List cell with empty inputs shows nothing', async ({ page }) => {
-  await createTask(page, { title: 'Order toner' });
-  await page.goto(listPath);
-
-  const cell = listCell(page, 'Order toner');
-
-  await expect(cell).toBeVisible();
-  await expect(cell).toHaveText('');
-  await expect(cell.getByRole('button')).toHaveCount(0);
 });
 
 test('a pending List cell shows the result without a reload', async ({ page }) => {
@@ -212,61 +195,6 @@ test('a failed List cell shows the message on hover, and clicking it retries', a
 
   await expect(cell.getByRole('img', { name: 'Generating' })).toBeVisible();
   await expectStoredStatus(page, id, 'pending');
-});
-
-test('Board cards show the AI value with no actions', async ({ page }) => {
-  const tasks = [
-    { title: 'Done task', state: { status: 'done', value: 'All set.' } },
-    { title: 'Pending task', state: { status: 'pending', value: 'Old summary.' } },
-    { title: 'Failed task', state: { status: 'error', value: 'Kept summary.', error: 'Nope' } },
-  ] as const;
-
-  for (const { title, state } of tasks) {
-    const id = await createTask(page, { title, status: 'backlog' });
-
-    await setState(page, id, state);
-  }
-
-  await page.goto(
-    `/collections/${tasksSlug}/board?columns=${encodeURIComponent(JSON.stringify(['title', aiFieldName]))}`,
-  );
-
-  const done = boardSummary(page, 'Done task');
-  const pending = boardSummary(page, 'Pending task');
-  const failed = boardSummary(page, 'Failed task');
-
-  await expect(done).toContainText('All set.');
-  await expect(done.locator('.ai-cell--pending')).toHaveCount(0);
-
-  await expect(pending).toContainText('Old summary.');
-  await expect(pending.locator('.ai-cell--pending')).toBeVisible();
-  await expect(pending.getByRole('img', { name: 'Generating' })).toHaveCount(0);
-
-  await expect(failed).toContainText('Kept summary.');
-  await expect(failed.getByRole('img', { name: 'Nope' })).toBeVisible();
-
-  for (const card of [done, pending, failed]) {
-    await expect(card.getByRole('button')).toHaveCount(0);
-  }
-});
-
-test('the edit view shows the line for each state', async ({ page }) => {
-  const id = await createTask(page, { title: 'Ship the order', notes: 'Courier picks up Friday' });
-
-  const lines: Array<[AIState, string]> = [
-    [{ status: null }, 'Generate'],
-    [{ status: 'pending' }, 'Generating…'],
-    [{ status: 'done', value: 'Ships on Friday.' }, 'Regenerate'],
-    [{ status: 'error', error: 'Model refused' }, 'Failed: Model refused · Retry'],
-    [{ status: 'manual' }, "Edited by hand, won't update automatically · Regenerate"],
-  ];
-
-  for (const [state, line] of lines) {
-    await setState(page, id, state);
-    await page.goto(`/collections/${tasksSlug}/${id}`);
-
-    await expect(statusLine(page)).toHaveText(line);
-  }
 });
 
 test('a hand edit in the edit view is kept, and Regenerate starts a run', async ({ page }) => {

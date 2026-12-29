@@ -1,21 +1,12 @@
 import { parse } from 'csv-parse/sync';
 import { z } from 'zod';
 
+import { readValues, requestOptions, worksheet } from './client.js';
+import { cells, columnIndex, sheetRange } from './columns.js';
 import { defineAction } from './define.js';
+import { readHeaders } from './readRows.js';
 import { updatesOutput } from './rows.js';
-import {
-  cells,
-  columnIndex,
-  readValues,
-  requestOptions,
-  rowNumber,
-  rowValues,
-  sheetInput,
-  sheetRange,
-  updateOutput,
-  valueInputOption,
-  worksheet,
-} from './shared.js';
+import { rowNumber, rowValues, sheetInput, updateOutput, valueInputOption } from './schemas.js';
 
 const appendRowsInput = sheetInput.extend({
   data: z.discriminatedUnion('format', [
@@ -47,7 +38,7 @@ export const appendRows = defineAction({
       : `added ${data.rows.length} rows to Google Sheets`;
   },
   description:
-    'Append CSV, JSON, or column-keyed rows; optionally overwrite data or exclude keys already in the worksheet.',
+    'Append CSV, JSON, or column-keyed rows; optionally overwrite data or exclude keys already in the worksheet. Rows with a blank key are always added.',
   input: appendRowsInput,
   output: z.object({
     insertedRows: z.number().int().nonnegative(),
@@ -56,13 +47,9 @@ export const appendRows = defineAction({
   }),
   idempotent: false,
   async run(args) {
-    const { input, client, req } = args;
+    const { input, client, signal } = args;
     const sheet = await worksheet(args);
-    const headerRange = sheetRange(sheet.title!, `${input.headerRow}:${input.headerRow}`);
-    const headers: string[] = (
-      (await readValues({ ...args, spreadsheetId: input.spreadsheetId, range: headerRange }))[0] ??
-      []
-    ).map(String);
+    const headers = (await readHeaders(args, sheet.title!)).map(String);
 
     let rows: ReturnType<typeof cells>[];
     if (input.data.format === 'columns') rows = input.data.rows.map((row) => cells(row));
@@ -92,11 +79,11 @@ export const appendRows = defineAction({
         await client.sheets.spreadsheets.values.update(
           {
             spreadsheetId: input.spreadsheetId,
-            range: headerRange,
+            range: sheetRange(sheet.title!, `${input.headerRow}:${input.headerRow}`),
             valueInputOption: 'USER_ENTERED',
             requestBody: { values: [headers] },
           },
-          requestOptions(req),
+          requestOptions(signal),
         );
       }
 
@@ -122,7 +109,7 @@ export const appendRows = defineAction({
                     ],
                   },
                 },
-                requestOptions(req),
+                requestOptions(signal),
               )
             ).data,
           )
@@ -139,7 +126,7 @@ export const appendRows = defineAction({
                     ranges: [sheetRange(sheet.title!, `${start + rows.length}:${end}`)],
                   },
                 },
-                requestOptions(req),
+                requestOptions(signal),
               )
             ).data.clearedRanges ?? [])
           : [];
@@ -149,32 +136,20 @@ export const appendRows = defineAction({
 
     if (input.duplicateColumn) {
       const index = columnIndex(input.duplicateColumn);
+      const key = (row: unknown[]) =>
+        String(row[index] ?? '')
+          .trim()
+          .toLowerCase();
+
       const existing = await readValues({
         ...args,
         spreadsheetId: input.spreadsheetId,
         range: sheetRange(sheet.title!),
       });
 
-      const keys = new Set(
-        existing
-          .filter((row) => index < Math.max(headers.length, row.length))
-          .map((row) =>
-            String(row[index] ?? '')
-              .trim()
-              .toLowerCase(),
-          ),
-      );
+      const keys = new Set(existing.map(key));
 
-      rows = rows.filter((row, rowIndex) => {
-        const original = input.data.format === 'columns' ? input.data.rows[rowIndex] : undefined;
-        const value = original
-          ? Array.isArray(original)
-            ? original[index]
-            : original[input.duplicateColumn!]
-          : row[index];
-
-        return value == null || !keys.has(String(value).trim().toLowerCase());
-      });
+      rows = rows.filter((row) => !key(row) || !keys.has(key(row)));
     }
 
     if (!rows.length) return { insertedRows: 0, updates: {} };
@@ -185,7 +160,7 @@ export const appendRows = defineAction({
         valueInputOption: input.valueInputOption,
         requestBody: { majorDimension: 'ROWS', values: rows },
       },
-      requestOptions(req),
+      requestOptions(signal),
     );
 
     return { insertedRows: rows.length, updates: updateOutput.parse(data.updates ?? {}) };

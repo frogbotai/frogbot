@@ -1,6 +1,7 @@
 'use client';
 
 import '../records/records.css';
+import './PanelJoinField.css';
 
 import { getTranslation } from '@payloadcms/translations';
 import { useAuth, useConfig, useDocumentInfo, useTranslation, withCondition } from '@payloadcms/ui';
@@ -10,14 +11,15 @@ import * as qs from 'qs-esm';
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 import { PanelSection } from '../../elements/PanelSection/index.client.js';
+import { serverMessage } from '../../utilities/serverMessage.js';
 import { getPath, setPath } from '../cells.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
 import { useNotify } from '../notify.js';
 import { DoneCheck } from '../records/DoneCheck.client.js';
 import { getUseAsDone } from '../records/state.js';
 import { useToggleDone } from '../records/useRecordState.js';
-import { findPanelField } from './config.js';
 import { usePanelLayout } from './PanelConfig.client.js';
-import { useRecordPanel } from './RecordPanelProvider.client.js';
+import { useRecordPanel } from './recordPanelContext.client.js';
 
 type Row = Record<string, unknown> & { id: number | string };
 
@@ -69,7 +71,9 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
   const collectionConfig =
     usePanelLayout()?.collectionConfig ?? getEntityConfig({ collectionSlug });
 
-  const field = findPanelField(collectionConfig.fields, path)?.field as JoinFieldClient | undefined;
+  const field = resolveFieldAtPath(collectionConfig.fields, path)?.field as
+    JoinFieldClient | undefined;
+
   const useAsDone = getUseAsDone(collectionConfig);
   const useAsTitle = collectionConfig.admin?.useAsTitle;
   const titleField = useAsTitle && useAsTitle !== 'id' ? useAsTitle : undefined;
@@ -177,14 +181,13 @@ function PanelJoinFieldComponent({ path }: { path: string }) {
         },
       ).catch(() => undefined);
 
-      const result = (await response?.json().catch(() => undefined)) as
-        { doc?: Row; errors?: { message?: string }[] } | undefined;
+      const result = (await response?.json().catch(() => undefined)) as { doc?: Row } | undefined;
 
       if (!response?.ok || !result?.doc) {
         setDraft(undefined);
 
         report.error(
-          result?.errors?.[0]?.message ??
+          serverMessage(result) ??
             report.t('frogbot:toastCouldNotAdd', { object: singular.toLowerCase() }),
         );
 

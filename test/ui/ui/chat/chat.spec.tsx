@@ -51,7 +51,7 @@ vi.mock('../../../../packages/ui/src/chat/provider', () => ({
   }),
 }));
 
-vi.mock('../../../../packages/ui/src/chat/use-chat', () => ({
+vi.mock('../../../../packages/ui/src/chat/use-chat-messages', () => ({
   useChatMessages: () => state.history,
 }));
 
@@ -122,8 +122,6 @@ const renderSidebar = (context: ChatSidebarContext) => (
 
 const props = {
   agent: 'support',
-  submitContent: 'Send',
-  stopContent: 'Stop',
   fallbackTitle: 'Untitled',
   emptyContent: 'Empty',
   errorContent: (error: Error) => error.message,
@@ -227,7 +225,6 @@ describe('Chat', () => {
 
   it.each([
     ['an avatar', { name: 'Ada', avatar: '/ada.png', description: 'Answers billing questions' }],
-    ['initials only', { name: 'Ada Lovelace' }],
     ['no profile', undefined],
   ])('renders assistant messages without an agent avatar for %s', (_, profile) => {
     state.agents = [{ ...supportAgent, profile }];
@@ -241,7 +238,6 @@ describe('Chat', () => {
 
     expect(message.children).toHaveLength(1);
     expect(message.querySelector('img')).toBeNull();
-    expect(screen.queryByText('AL')).toBeNull();
     expect(message.querySelector('.fb-message__content')?.textContent).toBe('Hello');
   });
 
@@ -405,6 +401,7 @@ describe('Chat', () => {
 
     fireEvent.drop(container.querySelector('form') as HTMLFormElement, {
       dataTransfer: {
+        types: ['Files'],
         files: [new File([new Uint8Array([0x89, 0x50])], 'photo.png', { type: 'image/png' })],
       },
     });
@@ -989,7 +986,11 @@ describe('Chat', () => {
   });
 
   it.each([
-    ['stop', 'ready', (): void => void fireEvent.click(screen.getByText('Stop'))],
+    [
+      'stop',
+      'ready',
+      (): void => void fireEvent.click(screen.getByRole('button', { name: 'Stop' })),
+    ],
     ['error', 'error', (): void => undefined],
   ] as const)(
     'ends the turn on %s with a tool still running, so a retry counts from 0s',
@@ -1064,7 +1065,7 @@ describe('Chat', () => {
 
     expect(screen.getByText('Stream failed')).toBeTruthy();
 
-    fireEvent.click(screen.getByText('Stop'));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
 
     expect(state.stop).toHaveBeenCalledOnce();
     expect(screen.getByText('Aborted')).toBeTruthy();
@@ -2106,17 +2107,6 @@ describe('Chat queue', () => {
     setAdapter();
   });
 
-  function deferred() {
-    let resolve!: () => void;
-    let reject!: (error: Error) => void;
-    const promise = new Promise<void>((done, fail) => {
-      resolve = done;
-      reject = fail;
-    });
-
-    return { promise, resolve, reject };
-  }
-
   function rows() {
     return [...document.querySelectorAll('[aria-label="Queued messages"] li')].map(
       (row) =>
@@ -2145,7 +2135,7 @@ describe('Chat queue', () => {
     (state.sendMessage.mock.calls[call]?.[0] as { parts: UIMessage['parts'] }).parts.at(-1);
 
   it('queues sends mid-turn and runs them one at a time after a normal end', async () => {
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const { rerender } = render(<Chat {...props} />);
 
     await queue('One');
@@ -2251,7 +2241,7 @@ describe('Chat queue', () => {
     expect(state.sendMessage).not.toHaveBeenCalled();
     expect(state.addToolOutput).not.toHaveBeenCalled();
 
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
 
     state.sendMessage.mockReturnValueOnce(first.promise);
     state.messages = [message, questionMessage('output-available')];
@@ -2615,7 +2605,7 @@ describe('Chat queue', () => {
   });
 
   it('runs entries in order after Send now on a later one', async () => {
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const { rerender } = render(<Chat {...props} defaultChatId="one" />);
 
     await queue('One');

@@ -132,12 +132,10 @@ describe('MessageParts', () => {
     expect(cards()).toHaveLength(4);
   });
 
-  it('starts the line with a list icon and opens it to one line per step', () => {
+  it('opens the line to one line per step', () => {
     renderParts({ parts: run, level: 'normal' });
 
     const toggle = screen.getByRole('button', { name: 'Used read page ×3, used run command' });
-
-    expect(toggle.querySelector('svg.fb-part-run__icon')).toBeTruthy();
 
     fireEvent.click(toggle);
 
@@ -151,7 +149,6 @@ describe('MessageParts', () => {
       ),
     ).toEqual(['false', 'false', 'false', 'false']);
     expect(steps[0].querySelector('.fb-tool-card__title')?.textContent).toBe('read_page');
-    expect(steps[0].querySelector('.fb-tool-card__icon svg')).toBeTruthy();
   });
 
   it('opens a step line to its own card', () => {
@@ -212,18 +209,17 @@ describe('MessageParts', () => {
   });
 
   it('shows a reloaded stopped call as its own Stopped row at every level, never Failed', () => {
-    const interrupted = { state: 'output-error', output: undefined };
+    const interrupted = {
+      state: 'output-error',
+      output: undefined,
+      errorText: 'Interrupted before the tool call completed.',
+      toolMetadata: { interrupted: true },
+    };
+
     const parts = [
       tool('read_page', 'a'),
-      tool('bash', 'b', {
-        ...interrupted,
-        errorText: 'Interrupted before the tool call completed.',
-        toolMetadata: { interrupted: true },
-      }),
-      tool('bash', 'c', {
-        ...interrupted,
-        errorText: 'Interrupted before the tool call completed.',
-      }),
+      tool('bash', 'b', interrupted),
+      tool('bash', 'c', interrupted),
       text('Done.'),
     ];
 

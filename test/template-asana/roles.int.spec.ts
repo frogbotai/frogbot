@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { CollectionSlug, FrogBotInstance } from 'frogbot';
+import type { CollectionSlug, FrogBot } from 'frogbot';
 import { ensureAutonumbers } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -19,7 +19,7 @@ type User = Doc & { collection: 'users'; roles: string[]; name?: string | null }
 
 describe('asana template roles', () => {
   let booted: BootedFrogBot;
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
 
   beforeAll(async () => {
     booted = await bootFrogBot(dirname, 'template-asana-roles');
@@ -124,22 +124,6 @@ describe('asana template roles', () => {
     const moved = await as(admin).update('users', mia.id, { email: 'Mia@Example.com' });
 
     expect(moved).toMatchObject({ email: 'mia@example.com', name: 'mia@example.com' });
-  });
-
-  it('shows a user saved before names were filled in by their email', async () => {
-    const { admin, member } = await team();
-
-    await frogbot.db.updateOne({ collection: 'users', data: { name: null }, id: member.id });
-
-    const found = await frogbot.findByID({
-      collection: 'users',
-      id: member.id,
-      overrideAccess: false,
-      select: { name: true },
-      user: admin,
-    });
-
-    expect(found.name).toBe('member@example.com');
   });
 
   it('lets managers run projects and members only read them', async () => {
@@ -347,6 +331,23 @@ describe('asana template roles', () => {
     ).resolves.toMatchObject({ name: 'brief-v2.txt' });
     await expect(as(manager).delete('files', file.id)).rejects.toThrow();
     await expect(as(member).delete('files', file.id)).resolves.toMatchObject({ id: file.id });
+  });
+
+  it('keeps a file uploaded into a private folder from the team', async () => {
+    const { manager, member } = await team();
+    const folder = await as(manager).create('folders', { name: 'Reviews' });
+    const data = Buffer.from('review');
+
+    await frogbot.create({
+      collection: 'files',
+      data: { _h_folders: folder.id as number },
+      file: { data, mimetype: 'text/plain', name: 'review.txt', size: data.length },
+      user: manager,
+      overrideAccess: false,
+    });
+
+    expect(await as(manager).count('files')).toBe(1);
+    expect(await as(member).count('files')).toBe(0);
   });
 
   it('keeps roles and other people’s profiles out of a member’s reach', async () => {

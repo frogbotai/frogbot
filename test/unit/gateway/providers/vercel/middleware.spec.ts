@@ -103,6 +103,31 @@ describe('vercelBeforeUpstream', () => {
     expect(google.thinkingConfig?.thinkingBudget).toBe(8000);
   });
 
+  it.each([
+    ['high', 'high'],
+    ['none', 'minimal'],
+  ])('maps effort %s to thinking level %s on Gemini 3', async (effort, thinkingLevel) => {
+    const { providerOptions } = await run(
+      makeArgs('vercel/google/gemini-3-flash', {
+        providerOptions: { unknown: { reasoning_effort: effort } },
+      }),
+    );
+
+    const google = providerOptions.google as GoogleGenerativeAIProviderOptions;
+
+    expect(google.thinkingConfig).toEqual({ includeThoughts: true, thinkingLevel });
+  });
+
+  it('sends no thinking config for effort none on Gemini 2.5', async () => {
+    const { providerOptions } = await run(
+      makeArgs('vercel/google/gemini-2.5-pro', {
+        providerOptions: { unknown: { reasoning_effort: 'none' } },
+      }),
+    );
+
+    expect(providerOptions.google).not.toHaveProperty('thinkingConfig');
+  });
+
   it('passes routing options through under providerOptions.gateway', async () => {
     const routing = { order: ['bedrock', 'anthropic'], only: ['bedrock', 'anthropic'] };
 

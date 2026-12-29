@@ -259,8 +259,10 @@ export const renderRecordPanelHandler: ServerFunction<
 
   await canAccessAdmin({ req });
 
+  let doc: Data | undefined;
+
   if (id !== undefined) {
-    const doc = await req.payload.findByID({
+    doc = (await req.payload.findByID({
       id,
       collection: collectionSlug,
       depth: 0,
@@ -268,7 +270,7 @@ export const renderRecordPanelHandler: ServerFunction<
       overrideAccess: false,
       req,
       trash: false,
-    });
+    })) as Data | undefined;
 
     if (!doc) {
       const trashed =
@@ -286,7 +288,7 @@ export const renderRecordPanelHandler: ServerFunction<
       return trashed && trashed.deletedAt ? { notFound: true, trashed: true } : { notFound: true };
     }
 
-    id = (doc as Data).id as number | string;
+    id = doc.id as number | string;
   }
 
   const components = getPanelComponents(collection);
@@ -318,20 +320,11 @@ export const renderRecordPanelHandler: ServerFunction<
   };
 
   if (components.Component) {
-    const doc =
-      id === undefined
-        ? (initialData ?? {})
-        : await req.payload.findByID({
-            id,
-            collection: collectionSlug,
-            depth: 0,
-            overrideAccess: false,
-            req,
-          });
+    const data = doc ?? initialData ?? {};
 
-    serverProps = { ...serverProps, doc };
+    serverProps = { ...serverProps, doc: data };
 
-    return { data: doc, Panel: render(components.Component, 'panel') };
+    return { data, Panel: render(components.Component, 'panel') };
   }
 
   const { data, Document } = await renderDocumentHandler({

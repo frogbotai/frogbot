@@ -1,4 +1,4 @@
-import type { Job, PayloadRequest, TaskConfig, Where } from 'payload';
+import type { Job, JobsConfig, PayloadRequest, TaskConfig, Where } from 'payload';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -182,10 +182,10 @@ function harness() {
 
   const payload = {};
   registerFrogBotInstance(payload, frogbot as never);
-  const pollTask = resolvePollTasks({
+  const pollTask = resolvePollTasks<JobsConfig>({
     registry: config._internal.triggers,
     jobs: { tasks: [] },
-  })!.tasks!.find(({ slug }) => slug === TRIGGER_POLL_TASK_SLUG) as TaskConfig;
+  }).tasks!.find(({ slug }) => slug === TRIGGER_POLL_TASK_SLUG) as TaskConfig;
 
   const { handler } = pollTask;
 

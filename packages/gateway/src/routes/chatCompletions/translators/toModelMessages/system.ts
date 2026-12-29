@@ -1,22 +1,15 @@
 import type { SystemModelMessage } from '@ai-sdk/provider-utils';
 
 import type { GatewayLogger } from '../../../../observability/logger.js';
+import { cacheOptions } from '../../../../shared/cacheOptions.js';
 import type { OpenAISystemMessage, OpenAIUnknownMessage } from '../types.js';
 
 export function parseSystemMessage(msg: OpenAISystemMessage): SystemModelMessage {
-  let content = msg.content;
+  const content = Array.isArray(msg.content)
+    ? msg.content.map((part) => part.text).join('')
+    : msg.content;
 
-  if (Array.isArray(content)) {
-    content = content.map((p) => p.text).join('');
-  }
-
-  const result: SystemModelMessage = { role: 'system', content };
-
-  if (msg.cache_control) {
-    result.providerOptions = { unknown: { cache_control: msg.cache_control } };
-  }
-
-  return result;
+  return { role: 'system', content, providerOptions: cacheOptions(msg.cache_control) };
 }
 
 /**
@@ -34,10 +27,7 @@ export function parseSystemMessages(msg: OpenAISystemMessage): SystemModelMessag
     const cacheControl =
       part.cache_control ?? (index === parts.length - 1 ? msg.cache_control : undefined);
 
-    const result: SystemModelMessage = { role: 'system', content: part.text };
-    if (cacheControl) result.providerOptions = { unknown: { cache_control: cacheControl } };
-
-    return result;
+    return { role: 'system', content: part.text, providerOptions: cacheOptions(cacheControl) };
   });
 }
 

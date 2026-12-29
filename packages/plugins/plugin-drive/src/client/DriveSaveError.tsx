@@ -1,6 +1,12 @@
 'use client';
 
-import { Button, ConfirmationDialog, useSidePanel, useSidePanelLayer } from '@frogbotai/ui';
+import {
+  Button,
+  ConfirmationDialog,
+  downloadBlob,
+  useSidePanel,
+  useSidePanelLayer,
+} from '@frogbotai/ui';
 import { useState } from 'react';
 
 import type { useDriveDraft } from './use-drive-draft.js';
@@ -18,12 +24,7 @@ function download(content: unknown, title: string, kind: string) {
     type: text ? 'text/plain' : 'application/json',
   });
 
-  const link = document.createElement('a');
-
-  link.href = URL.createObjectURL(blob);
-  link.download = `${title} - edits.${suffix}`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 0);
+  downloadBlob(blob, `${title} - edits.${suffix}`);
 }
 
 /** Keeps the local draft visible and recoverable until a save or an explicit discard. */

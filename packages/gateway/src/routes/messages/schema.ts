@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-import { RequestValidationError } from '../../errors/gatewayError.js';
-import { formatZodPath } from '../../shared/formatZodPath.js';
+import { parseWithSchema } from '../../shared/parseWithSchema.js';
 
 const cacheControlSchema = z
   .object({
@@ -78,7 +77,7 @@ const documentBlockSchema = z
   })
   .loose();
 
-const unknownUserBlockSchema = z
+const unknownBlockSchema = z
   .object({
     type: z.string(),
   })
@@ -89,16 +88,8 @@ const userContentBlockSchema = z.union([
   imageBlockSchema,
   toolResultBlockSchema,
   documentBlockSchema,
-  unknownUserBlockSchema,
+  unknownBlockSchema,
 ]);
-
-const assistantTextBlockSchema = z
-  .object({
-    type: z.literal('text'),
-    text: z.string(),
-    cache_control: cacheControlSchema.nullish(),
-  })
-  .loose();
 
 const thinkingBlockSchema = z
   .object({
@@ -125,18 +116,12 @@ const toolUseBlockSchema = z
   })
   .loose();
 
-const unknownAssistantBlockSchema = z
-  .object({
-    type: z.string(),
-  })
-  .loose();
-
 const assistantContentBlockSchema = z.union([
-  assistantTextBlockSchema,
+  textBlockSchema,
   thinkingBlockSchema,
   redactedThinkingBlockSchema,
   toolUseBlockSchema,
-  unknownAssistantBlockSchema,
+  unknownBlockSchema,
 ]);
 
 const userMessageSchema = z
@@ -155,15 +140,7 @@ const assistantMessageSchema = z
 
 const messageSchema = z.union([userMessageSchema, assistantMessageSchema]);
 
-const systemTextBlockSchema = z
-  .object({
-    type: z.literal('text'),
-    text: z.string(),
-    cache_control: cacheControlSchema.nullish(),
-  })
-  .loose();
-
-const systemSchema = z.union([z.string(), z.array(systemTextBlockSchema).min(1)]);
+const systemSchema = z.union([z.string(), z.array(textBlockSchema).min(1)]);
 
 const toolInputSchemaSchema = z
   .object({
@@ -277,12 +254,5 @@ export const messagesRequestSchema = z
 export type MessagesRequest = z.infer<typeof messagesRequestSchema>;
 
 export function parseMessagesRequest(body: unknown): MessagesRequest {
-  const result = messagesRequestSchema.safeParse(body);
-  if (!result.success) {
-    const first = result.error.issues[0];
-    const path = formatZodPath(first.path);
-    throw new RequestValidationError({ message: first.message, param: path });
-  }
-
-  return result.data;
+  return parseWithSchema(messagesRequestSchema, body);
 }

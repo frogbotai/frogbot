@@ -1,5 +1,7 @@
 'use client';
 
+import './SlideRail.css';
+
 import { CopyIcon, DeleteIcon } from '@frogbotai/ui/icons';
 import { type DragEvent, useEffect, useRef } from 'react';
 
@@ -17,7 +19,6 @@ export type SlideRailProps = {
   onDrop: (idx: number) => (event: DragEvent) => void;
 };
 
-/** Responsive left-side (or bottom-strip) slide thumbnail rail with drag-to-reorder. */
 export function SlideRail({
   deck,
   activeIndex,

@@ -13,7 +13,7 @@ import type { SanitizedAIConfig } from '../ai/types.js';
 import { keepsOwnRow } from '../chat/turn/summaries.js';
 import type { ManifestResponse } from '../chat/types.js';
 import { frogbotError } from '../errors/catalog.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import { mcpConnectionsOf } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
 import { pieceInstanceDefinition, pieceToolInstance } from '../pieces/definePiece.js';
@@ -80,16 +80,6 @@ export function assertChattable({ agent }: { agent: AgentInstance }): void {
   throw frogbotError(
     'agent.subagent-only',
     `Agent '${agent.slug}' is mode 'subagent': only other agents can call it.`,
-  );
-}
-
-/** Refuses another agent's call to a `primary` agent, which only people chat with. */
-export function assertCallable({ agent }: { agent: AgentInstance }): void {
-  if (agent.config.mode !== 'primary') return;
-
-  throw frogbotError(
-    'agent.primary-only',
-    `Agent '${agent.slug}' is mode 'primary': only people chat with it.`,
   );
 }
 
@@ -212,9 +202,19 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
 
     if (defaultModel === undefined) continue;
 
-    const names = agentNames({ config: req.frogbot.config.ai!, models });
-    const reasoning = agentReasoning({ config: req.frogbot.config.ai!, models });
-    const inputs = agentInputs({ config: req.frogbot.config.ai!, models });
+    const ai = config!;
+    const names = perModel(
+      models,
+      (model) => resolveModelName({ config: ai, model })?.trim() || undefined,
+    );
+
+    const reasoning = perModel(models, (model) => {
+      const variants = resolveModelReasoning({ config: ai, model });
+
+      return variants.length > 0 ? variants.map(({ key, label }) => ({ key, label })) : undefined;
+    });
+
+    const inputs = perModel(models, (model) => resolveModelInputs({ config: ai, model }).inputs);
     const shown = agentNotices({ notices, models });
     const toolLabels = agentToolLabels({ agent, req });
     const toolIcons = agentToolIcons(agent);
@@ -312,6 +312,19 @@ function agentToolIcons(agent: AgentInstance): AgentManifestEntry['toolIcons'] {
   });
 
   return icons.length > 0 ? Object.fromEntries(icons) : undefined;
+}
+
+function perModel<T>(
+  models: AgentModelId[],
+  read: (model: AgentModelId) => T | undefined,
+): Partial<Record<AgentModelId, T>> | undefined {
+  const entries = models.flatMap((model) => {
+    const value = read(model);
+
+    return value === undefined ? [] : [[model, value] as const];
+  });
+
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function asksApproval(agent: AgentInstance): boolean {
@@ -483,58 +496,4 @@ export async function userDefaultModel({
   req: FrogBotRequest;
 }): Promise<AgentModelId | undefined> {
   return defaultAgentModel({ agent, models: await userAgentModels({ agent, req }) });
-}
-
-function agentNames({
-  config,
-  models,
-}: {
-  config: SanitizedAIConfig;
-  models: AgentModelId[];
-}): AgentManifestEntry['names'] {
-  const names: NonNullable<AgentManifestEntry['names']> = {};
-
-  for (const model of models) {
-    const name = resolveModelName({ config, model });
-
-    if (name?.trim()) names[model] = name;
-  }
-
-  return Object.keys(names).length === 0 ? undefined : names;
-}
-
-function agentReasoning({
-  config,
-  models,
-}: {
-  config: SanitizedAIConfig;
-  models: AgentModelId[];
-}): AgentManifestEntry['reasoning'] {
-  const reasoning: NonNullable<AgentManifestEntry['reasoning']> = {};
-
-  for (const model of models) {
-    const variants = resolveModelReasoning({ config, model });
-
-    if (variants.length > 0) reasoning[model] = variants.map(({ key, label }) => ({ key, label }));
-  }
-
-  return Object.keys(reasoning).length === 0 ? undefined : reasoning;
-}
-
-function agentInputs({
-  config,
-  models,
-}: {
-  config: SanitizedAIConfig;
-  models: AgentModelId[];
-}): AgentManifestEntry['inputs'] {
-  const inputs: NonNullable<AgentManifestEntry['inputs']> = {};
-
-  for (const model of models) {
-    const resolved = resolveModelInputs({ config, model }).inputs;
-
-    if (resolved) inputs[model] = resolved;
-  }
-
-  return Object.keys(inputs).length === 0 ? undefined : inputs;
 }

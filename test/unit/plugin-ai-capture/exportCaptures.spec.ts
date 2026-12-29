@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseExportCapturesArgs } from '../../../packages/plugins/plugin-ai-capture/src/commands/exportCapturesArgs.js';
+import { parseExportCapturesArgs } from '../../../packages/plugins/plugin-ai-capture/src/commands/exportCaptures.js';
 import { writeCaptureLine } from '../../../packages/plugins/plugin-ai-capture/src/commands/exportCapturesStream.js';
 
 describe('frogbot export:captures', () => {
@@ -21,7 +21,7 @@ describe('frogbot export:captures', () => {
       ]),
     ).toEqual({
       user: 'user-1',
-      apiKey: 'key-1',
+      'api-key': 'key-1',
       from: '2026-08-01',
       to: '2026-08-20',
       operation: 'responses',
@@ -30,7 +30,12 @@ describe('frogbot export:captures', () => {
   });
 
   it('rejects invalid options and dates', () => {
-    expect(() => parseExportCapturesArgs(['--wat', 'x'])).toThrow('unknown option');
+    expect(() => parseExportCapturesArgs(['--wat', 'x'])).toThrow(
+      expect.objectContaining({ code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' }),
+    );
+    expect(() => parseExportCapturesArgs(['--from'])).toThrow(
+      expect.objectContaining({ code: 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE' }),
+    );
     expect(() => parseExportCapturesArgs(['--from', 'never'])).toThrow('valid date');
   });
 

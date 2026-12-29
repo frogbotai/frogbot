@@ -1,10 +1,10 @@
+import { pieceFileInput } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { dataRoot, recordId } from '../config.js';
 import { defineAction } from '../define.js';
-import { fileInput, loadFile } from '../files.js';
-import { created, queryPage, soqlString } from '../records.js';
+import { loadFile } from '../files.js';
+import { create, created, queryPage, soqlString } from '../records.js';
 
 export const uploadFile = defineAction({
   slug: 'uploadFile',
@@ -14,23 +14,20 @@ export const uploadFile = defineAction({
       ? 'added a file to a Salesforce record'
       : `added ${calls.length} files to Salesforce records`,
   description: 'Upload a FrogBot file to Salesforce Files and share it with a record.',
-  input: z.object({ recordId: recordId('Record ID'), file: fileInput }),
+  input: z.object({ recordId: recordId('Record ID'), file: pieceFileInput }),
   output: created,
   idempotent: false,
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     const file = await loadFile(req, input.file, overrideAccess);
 
-    return client.request(created, {
-      method: 'POST',
-      path: `${dataRoot}/sobjects/ContentVersion`,
-      body: {
-        Title: file.name,
-        PathOnClient: file.name,
-        VersionData: Buffer.from(file.data).toString('base64'),
-        FirstPublishLocationId: input.recordId,
-      },
-      signal: signal(req),
-    });
+    const version = {
+      Title: file.name,
+      PathOnClient: file.name,
+      VersionData: Buffer.from(file.data).toString('base64'),
+      FirstPublishLocationId: input.recordId,
+    };
+
+    return create(client, 'ContentVersion', version, signal);
   },
 });
 
@@ -43,22 +40,19 @@ export const createAttachment = defineAction({
       : `attached ${calls.length} files to Salesforce records`,
   description:
     'Attach a FrogBot file to a record as a classic Attachment. Salesforce recommends Add File to Record instead.',
-  input: z.object({ parentId: recordId('Record ID'), file: fileInput }),
+  input: z.object({ parentId: recordId('Record ID'), file: pieceFileInput }),
   output: created,
   idempotent: false,
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     const file = await loadFile(req, input.file, overrideAccess);
 
-    return client.request(created, {
-      method: 'POST',
-      path: `${dataRoot}/sobjects/Attachment`,
-      body: {
-        ParentId: input.parentId,
-        Name: file.name,
-        Body: Buffer.from(file.data).toString('base64'),
-      },
-      signal: signal(req),
-    });
+    const body = {
+      ParentId: input.parentId,
+      Name: file.name,
+      Body: Buffer.from(file.data).toString('base64'),
+    };
+
+    return create(client, 'Attachment', body, signal);
   },
 });
 
@@ -83,7 +77,7 @@ export const listAttachments = defineAction({
   input: z.object({ recordId: recordId('Record ID') }),
   output: z.object({ attachments: z.array(attachment), files: z.array(document) }),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const id = soqlString(input.recordId);
     const [attachments, links] = await Promise.all([
       client.request(queryPage, {
@@ -91,14 +85,14 @@ export const listAttachments = defineAction({
         query: {
           q: `SELECT Id, Name, BodyLength, ContentType FROM Attachment WHERE ParentId = ${id}`,
         },
-        signal: signal(req),
+        signal,
       }),
       client.request(queryPage, {
         path: `${dataRoot}/query`,
         query: {
           q: `SELECT ContentDocument.Id, ContentDocument.Title FROM ContentDocumentLink WHERE LinkedEntityId = ${id}`,
         },
-        signal: signal(req),
+        signal,
       }),
     ]);
 

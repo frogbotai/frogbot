@@ -1,5 +1,5 @@
 import { generateId } from 'ai';
-import type { Adapter, Message as ChatMessage, Thread } from 'chat';
+import type { Message as ChatMessage, Thread } from 'chat';
 import { Message } from 'chat';
 
 import { canUseAgent, withAgentAccessChecked } from '../agents/service.js';
@@ -9,7 +9,6 @@ import type { TurnRunnerArgs } from '../chat/turn/queue.js';
 import { registerTurnRunner, runQueuedTurn } from '../chat/turn/queue.js';
 import { streamTurn } from '../chat/turn/streamTurn.js';
 import type { DocID } from '../collections/config/types.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
 import type { FrogBot } from '../frogbot.js';
 import { pieceInstanceRuntime } from '../pieces/definePiece.js';
 import type { PieceInstance } from '../pieces/types.js';
@@ -23,14 +22,17 @@ import {
 } from './conversation.js';
 import { createChannelRequest } from './createChannelRequest.js';
 import { deserializeThread, serializeThread } from './deserializeThread.js';
+import { ChannelGateway } from './gateway.js';
 import { postTurn } from './postTurn.js';
 import { continueAfterQuestions } from './questions/continueAfterQuestions.js';
-import { createQuestionsBinding } from './questions/createQuestionsBinding.js';
+import { createQuestionStore } from './questions/createQuestionStore.js';
 import { getQuestionClientTools } from './questions/getQuestionClientTools.js';
 import { renderPendingQuestions } from './questions/renderPendingQuestions.js';
-import { routeQuestionAction } from './questions/routeQuestionAction.js';
-import { routeQuestionModalSubmit } from './questions/routeQuestionModalSubmit.js';
-import { routeQuestionReply } from './questions/routeQuestionReply.js';
+import {
+  routeQuestionAction,
+  routeQuestionModalSubmit,
+  routeQuestionReply,
+} from './questions/routeQuestion.js';
 import { runQuestionUpdate } from './questions/runQuestionUpdate.js';
 import { queueChannelTask } from './queueChannelTask.js';
 import { createChannelStateAdapter } from './state.js';
@@ -40,38 +42,20 @@ import type {
   ChannelTaskInput,
   ChannelThreadReference,
 } from './types.js';
+import { withBackgroundTasks } from './withBackgroundTasks.js';
 
 export { CHANNEL_QUESTION_UPDATE_TASK_SLUG, CHANNEL_TASK_SLUG } from './queueChannelTask.js';
-
-const GATEWAY_LEASE_KEY = 'channels:gateway:listener';
-const GATEWAY_LEASE_TTL = 30_000;
-const GATEWAY_RETRY_DELAY = 5_000;
-const GATEWAY_CYCLE_DURATION = 10 * 60_000;
-
-type GatewayAdapter = Adapter & {
-  startGatewayListener(
-    options: { waitUntil(task: Promise<unknown>): void },
-    durationMs?: number,
-    signal?: AbortSignal,
-    webhookUrl?: string,
-  ): Promise<void>;
-};
-
-type ChannelGatewayListenerOptions = {
-  durationMs: number;
-  signal?: AbortSignal;
-};
 
 const hosts = new WeakMap<FrogBot, ChannelHost>();
 
 export class ChannelHost {
+  readonly gateway: ChannelGateway;
   private readonly bindings = new Map<string, ChannelBinding>();
-  private readonly gatewayController = new AbortController();
-  private readonly gatewayRuns = new Set<Promise<boolean>>();
-  private gatewayLoop?: Promise<void>;
   private unregisterRunner?: () => void;
 
-  constructor(private readonly frogbot: FrogBot) {}
+  constructor(private readonly frogbot: FrogBot) {
+    this.gateway = new ChannelGateway(frogbot, this.bindings);
+  }
 
   async initialize(startGateway = true): Promise<void> {
     try {
@@ -98,9 +82,7 @@ export class ChannelHost {
       run: (args) => this.runQueued(args),
     });
 
-    if (startGateway && this.hasGatewayAdapters()) {
-      this.gatewayLoop = this.runGatewayLoop(this.gatewayController.signal);
-    }
+    if (startGateway) this.gateway.start();
   }
 
   private async initializeBinding({
@@ -130,16 +112,20 @@ export class ChannelHost {
       concurrency: 'concurrent',
     });
 
-    const questions = createQuestionsBinding({
-      adapter,
-      agent,
-      hooks: runtime.definition.channel!.questions,
-      kv: this.frogbot.kv,
-      namespace,
-    });
+    const hooks = runtime.definition.channel!.questions;
 
     const binding: ChannelBinding = agent
-      ? { kind: 'conversation', adapter, agent, chat, instance, questions }
+      ? {
+          kind: 'conversation',
+          adapter,
+          agent,
+          chat,
+          instance,
+          questions: hooks && {
+            hooks,
+            store: createQuestionStore({ adapter, kv: this.frogbot.kv, namespace }),
+          },
+        }
       : { kind: 'ingress', adapter, chat, instance };
 
     this.bindings.set(instance.slug, binding);
@@ -155,9 +141,9 @@ export class ChannelHost {
       if (binding.questions) {
         chat.onAction((event) => routeQuestionAction({ binding, event, frogbot: this.frogbot }));
 
-        chat.onModalSubmit(async (event) => {
-          await routeQuestionModalSubmit({ binding, event, frogbot: this.frogbot });
-        });
+        chat.onModalSubmit((event) =>
+          routeQuestionModalSubmit({ binding, event, frogbot: this.frogbot }),
+        );
       }
 
       if (adapter.name === 'telegram') {
@@ -174,122 +160,10 @@ export class ChannelHost {
 
   async shutdown(): Promise<void> {
     this.unregisterRunner?.();
-    this.gatewayController.abort();
-    await this.gatewayLoop;
-    await Promise.allSettled(this.gatewayRuns);
 
+    await this.gateway.shutdown();
     await Promise.all([...this.bindings.values()].map(({ chat }) => chat.shutdown()));
     this.bindings.clear();
-  }
-
-  hasGatewayAdapters(): boolean {
-    return [...this.bindings.values()].some(({ adapter }) => this.isGatewayAdapter(adapter));
-  }
-
-  async runGatewayListener(options: ChannelGatewayListenerOptions): Promise<boolean> {
-    const run = this.listenGateway(options);
-
-    this.gatewayRuns.add(run);
-
-    try {
-      return await run;
-    } finally {
-      this.gatewayRuns.delete(run);
-    }
-  }
-
-  private async listenGateway({
-    durationMs,
-    signal,
-  }: ChannelGatewayListenerOptions): Promise<boolean> {
-    if (!this.hasGatewayAdapters()) return false;
-
-    const controller = new AbortController();
-    let work: Promise<void> | undefined;
-
-    try {
-      await this.frogbot.kv.lock(
-        GATEWAY_LEASE_KEY,
-        GATEWAY_LEASE_TTL,
-        ({ signal: leaseSignal }) => {
-          const timeoutSignal = AbortSignal.timeout(durationMs);
-          const listenerSignal = AbortSignal.any([
-            controller.signal,
-            this.gatewayController.signal,
-            leaseSignal,
-            timeoutSignal,
-            ...(signal ? [signal] : []),
-          ]);
-
-          work = (async () => {
-            listenerSignal.throwIfAborted();
-
-            const pending: Promise<unknown>[] = [];
-            const pendingErrors: unknown[] = [];
-            const waitUntil = (task: Promise<unknown>) => {
-              pending.push(
-                task.catch((error: unknown) => {
-                  pendingErrors.push(error);
-                }),
-              );
-            };
-
-            const listeners = [...this.bindings.values()]
-              .filter((binding): binding is ChannelBinding & { adapter: GatewayAdapter } =>
-                this.isGatewayAdapter(binding.adapter),
-              )
-              .map(async ({ adapter, instance }) =>
-                adapter.startGatewayListener(
-                  { waitUntil },
-                  durationMs,
-                  listenerSignal,
-                  `${this.frogbot.getAPIURL()}/webhooks/${instance.slug}`,
-                ),
-              );
-
-            try {
-              await Promise.all(listeners);
-            } catch (error) {
-              controller.abort(error);
-
-              throw error;
-            } finally {
-              await Promise.allSettled(listeners);
-
-              while (pending.length) {
-                await Promise.all(pending.splice(0));
-              }
-            }
-
-            if (pendingErrors.length) {
-              throw new AggregateError(pendingErrors, 'Channel gateway background work failed.');
-            }
-          })();
-
-          return work;
-        },
-      );
-
-      return true;
-    } catch (error) {
-      if (!work && isFrogBotError(error, 'kv.lock-held')) return false;
-
-      const aborted = signal?.aborted || this.gatewayController.signal.aborted;
-      const abortError =
-        (signal?.aborted && error === signal.reason) ||
-        (this.gatewayController.signal.aborted && error === this.gatewayController.signal.reason) ||
-        (error instanceof Error && error.name === 'AbortError');
-
-      if (aborted && abortError) return true;
-
-      throw error;
-    } finally {
-      controller.abort();
-
-      if (work) {
-        await Promise.allSettled([work]);
-      }
-    }
   }
 
   async webhook(instanceSlug: string, request: Request): Promise<Response | undefined> {
@@ -297,33 +171,11 @@ export class ChannelHost {
 
     if (!binding) return undefined;
 
-    const webhook = binding.chat.webhooks[binding.adapter.name];
+    const handle = binding.chat.webhooks[binding.adapter.name];
 
-    const pending: Promise<unknown>[] = [];
-    const errors: unknown[] = [];
-    const waitUntil = (task: Promise<unknown>) => {
-      pending.push(
-        task.catch((error: unknown) => {
-          errors.push(error);
-        }),
-      );
-    };
-
-    let response: Response;
-
-    try {
-      response = await webhook(request, { waitUntil });
-    } finally {
-      while (pending.length) {
-        await Promise.all(pending.splice(0));
-      }
-    }
-
-    if (errors.length) {
-      throw new AggregateError(errors, '[frogbot] Channel webhook processing failed.');
-    }
-
-    return response;
+    return withBackgroundTasks('[frogbot] Channel webhook processing failed.', (waitUntil) =>
+      handle(request, { waitUntil }),
+    );
   }
 
   async run(input: ChannelTaskInput, signal?: AbortSignal): Promise<void> {
@@ -376,13 +228,7 @@ export class ChannelHost {
     await queueChannelTask({
       binding,
       frogbot: this.frogbot,
-      input: {
-        kind: 'message',
-        agentSlug: binding.agent.slug,
-        instanceSlug: binding.instance.slug,
-        message: message.toJSON(),
-        thread: thread.toJSON(),
-      },
+      task: { kind: 'message', message: message.toJSON(), thread: thread.toJSON() },
     });
   }
 
@@ -434,7 +280,7 @@ export class ChannelHost {
       thread: threadReference(binding, thread),
     });
 
-    const reply = await routeQuestionReply({
+    const answered = await routeQuestionReply({
       binding,
       chatId,
       frogbot: this.frogbot,
@@ -442,7 +288,7 @@ export class ChannelHost {
       request: { ...channel, allowed: true },
     });
 
-    if (reply.status !== 'ignored') return;
+    if (answered) return;
 
     await thread.subscribe();
 
@@ -495,13 +341,7 @@ export class ChannelHost {
     await queueChannelTask({
       binding,
       frogbot: this.frogbot,
-      input: {
-        kind: 'promote',
-        agentSlug: binding.agent.slug,
-        instanceSlug: binding.instance.slug,
-        chatId,
-        thread: reference.thread,
-      },
+      task: { kind: 'promote', chatId, thread: reference.thread },
     });
 
     return true;
@@ -544,50 +384,6 @@ export class ChannelHost {
     await renderPendingQuestions({ binding, chatId: chat.id, frogbot: this.frogbot, thread });
 
     return true;
-  }
-
-  private isGatewayAdapter(adapter: Adapter): adapter is GatewayAdapter {
-    return 'startGatewayListener' in adapter && typeof adapter.startGatewayListener === 'function';
-  }
-
-  private async runGatewayLoop(signal: AbortSignal): Promise<void> {
-    if (!this.hasGatewayAdapters()) return;
-
-    while (!signal.aborted) {
-      try {
-        const ran = await this.runGatewayListener({
-          durationMs: GATEWAY_CYCLE_DURATION,
-          signal,
-        });
-
-        if (!ran && !signal.aborted) {
-          await this.waitForRetry(signal);
-        }
-      } catch (error) {
-        this.frogbot.logger.error(
-          { error },
-          '[frogbot] Channel gateway listener failed; retrying.',
-        );
-
-        if (!signal.aborted) await this.waitForRetry(signal);
-      }
-    }
-  }
-
-  private waitForRetry(signal: AbortSignal): Promise<void> {
-    return new Promise((resolve) => {
-      const done = () => {
-        clearTimeout(timer);
-        signal.removeEventListener('abort', done);
-        resolve();
-      };
-
-      const timer = setTimeout(done, GATEWAY_RETRY_DELAY);
-
-      signal.addEventListener('abort', done, { once: true });
-
-      if (signal.aborted) done();
-    });
   }
 }
 

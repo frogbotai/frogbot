@@ -1,6 +1,6 @@
 import type { Noun } from '../command.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
 import { done } from '../io.js';
 import { findApp } from './resolve.js';
 
@@ -26,8 +26,6 @@ function describe(slug: string, repo: RepoLink | null): string[] {
       : `[frogbot] Each push to ${repo.branch} deploys ${slug}.`,
   ];
 }
-
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : undefined);
 
 /** `git status | connect | disconnect`: the repo whose pushes deploy an app. */
 export const git: Noun = {
@@ -80,14 +78,15 @@ export const git: Noun = {
           help: 'A self-hosted GitLab address. Defaults to gitlab.com.',
         },
       },
-      run: async ({ io, dojo, positionals: [ref = ''], values }) => {
-        const provider = (text(values.provider) || 'github').toLowerCase();
-        const repoID = text(values.repo);
-        const choices = { branch: text(values.branch), folder: text(values.folder) };
+      run: async ({ io, dojo, positionals: [ref = ''], text }) => {
+        const provider = (text('provider')?.trim() || 'github').toLowerCase();
+        const repoID = text('repo')?.trim();
+        const choices = { branch: text('branch')?.trim(), folder: text('folder')?.trim() };
+        const instanceURL = text('instance')?.trim();
 
         if (provider === 'github') {
-          if (repoID || choices.branch || choices.folder || values.instance !== undefined) {
-            throw new ShareError(
+          if (repoID || choices.branch || choices.folder || instanceURL !== undefined) {
+            throw new DojoStop(
               'GitHub connects in the browser, where the person picks the repo, branch and folder; drop --repo, --branch, --folder and --instance.',
               2,
             );
@@ -110,9 +109,9 @@ export const git: Noun = {
           return;
         }
 
-        if (!repoID) throw new ShareError(`--repo names the repo's id on ${provider}.`, 2);
+        if (!repoID) throw new DojoStop(`--repo names the repo's id on ${provider}.`, 2);
         if (!io.readSecret) {
-          throw new ShareError(`There's no stdin to read the ${provider} token from.`, 2);
+          throw new DojoStop(`There's no stdin to read the ${provider} token from.`, 2);
         }
 
         const app = await findApp(dojo(), ref);
@@ -121,7 +120,7 @@ export const git: Noun = {
         ).trim();
 
         if (!credential) {
-          throw new ShareError(
+          throw new DojoStop(
             `Pipe a ${provider} access token on stdin, or type it at the prompt; nothing was connected.`,
             2,
           );
@@ -138,7 +137,7 @@ export const git: Noun = {
               credential,
               ...(choices.branch && { branch: choices.branch }),
               ...(choices.folder && { folder: choices.folder }),
-              ...(values.instance !== undefined && { instanceURL: text(values.instance) }),
+              ...(instanceURL !== undefined && { instanceURL }),
             },
             what: `Dojo couldn't connect ${app.slug} to ${provider}`,
             needs: adminNeeded,

@@ -1,5 +1,6 @@
 'use client';
 
+import '../inputGroup.css';
 import './index.css';
 
 import { getTranslation } from '@payloadcms/translations';
@@ -102,8 +103,10 @@ function MoneyFieldComponent(props: NumberFieldClientProps) {
           {formatMoney({ value, currency, precision, locale })}
         </ReadOnlyValue>
       ) : (
-        <div className="money-field__control">
-          <span className="money-field__currency">{currencySymbol({ currency, locale })}</span>
+        <div className="fb-input-group">
+          <span className="fb-input-group__addon money-field__currency">
+            {currencySymbol({ currency, locale })}
+          </span>
           <Input
             autoComplete={autoComplete || undefined}
             disabled={disabled}

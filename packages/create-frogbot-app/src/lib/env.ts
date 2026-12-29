@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type { ScaffoldPlan } from '../types.js';
-import { providerEnv, providerKeyEnv } from './ai.js';
+import { AI_PROVIDERS } from './ai.js';
 import { databaseUrl } from './db.js';
 
 function setLine(source: string, key: string, value: string): string {
@@ -21,22 +21,23 @@ export function writeEnv(
   dest: string,
   plan: Pick<ScaffoldPlan, 'ai' | 'apiKey' | 'database' | 'projectName'>,
 ): void {
+  const provider = plan.ai === 'none' ? undefined : AI_PROVIDERS[plan.ai];
   const examplePath = path.join(dest, '.env.example');
   let example = fs.readFileSync(examplePath, 'utf8');
 
   example = setLine(example, 'DATABASE_URL', databaseUrl(plan.database, plan.projectName));
 
-  for (const line of providerEnv(plan.ai)) {
-    const [key, ...value] = line.split('=');
-    example = setLine(example, key, value.join('='));
+  if (provider) {
+    for (const [key, value] of Object.entries({ [provider.keyEnv]: '', ...provider.env })) {
+      example = setLine(example, key, value);
+    }
   }
 
   fs.writeFileSync(examplePath, example);
 
   let env = setLine(example, 'FROGBOT_SECRET', randomBytes(24).toString('hex'));
-  const keyEnv = providerKeyEnv(plan.ai);
 
-  if (keyEnv && plan.apiKey) env = setLine(env, keyEnv, plan.apiKey);
+  if (provider && plan.apiKey) env = setLine(env, provider.keyEnv, plan.apiKey);
 
   fs.writeFileSync(path.join(dest, '.env'), env);
 }

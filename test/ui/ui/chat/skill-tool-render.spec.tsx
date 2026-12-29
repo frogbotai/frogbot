@@ -71,7 +71,7 @@ describe('SkillToolRender', () => {
     expect(screen.getByRole('heading', { name: 'Deploy' })).toBeTruthy();
     expect(screen.getByText('checklist').tagName).toBe('STRONG');
     expect(container.querySelector('pre')).toBeNull();
-    expect(container.querySelector('.fb-skill-tool__text--collapsed')).toBeTruthy();
+    expect(container.querySelector('.fb-read-more__text--clamped')).toBeTruthy();
   });
 
   it('expands and collapses long output', () => {
@@ -82,11 +82,11 @@ describe('SkillToolRender', () => {
     fireEvent.click(header(container) as Element);
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
 
-    expect(container.querySelector('.fb-skill-tool__text--collapsed')).toBeNull();
+    expect(container.querySelector('.fb-read-more__text--clamped')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
 
-    expect(container.querySelector('.fb-skill-tool__text--collapsed')).toBeTruthy();
+    expect(container.querySelector('.fb-read-more__text--clamped')).toBeTruthy();
   });
 
   it('shows the error message without its code on a failed load', () => {

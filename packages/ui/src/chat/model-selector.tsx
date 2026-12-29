@@ -11,7 +11,7 @@ import CheckIcon from '../icons/icons/CheckIcon.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import ChevronLeftIcon from '../icons/icons/ChevronLeftIcon.js';
 import ChevronRightIcon from '../icons/icons/ChevronRightIcon.js';
-import { compactModelSearch, matchesModelSearch, normalizeModelSearch } from './model-search.js';
+import { matchesModelSearch } from './model-search.js';
 import { ProviderLogo } from './provider-logo.js';
 import { providers } from './providers.js';
 import { useTriggerTooltip } from './use-trigger-tooltip.js';
@@ -293,18 +293,12 @@ function ModelSelectorList({
     [models],
   );
 
-  const searchableModels = useMemo(
+  const filteredModels = useMemo(
     () =>
-      models.map((model) => ({
-        model,
-        values: [model.name, model.id, model.provider ?? '', labels.get(model.provider) ?? ''].map(
-          (value) => ({
-            normalized: normalizeModelSearch(value),
-            compact: compactModelSearch(value),
-          }),
-        ),
-      })),
-    [models, labels],
+      models.filter(({ id, name, provider }) =>
+        matchesModelSearch(query, [name, id, provider ?? '', labels.get(provider) ?? '']),
+      ),
+    [labels, models, query],
   );
 
   const nameCounts = useMemo(
@@ -315,10 +309,6 @@ function ModelSelectorList({
       ),
     [models],
   );
-
-  const filteredModels = searchableModels
-    .filter(({ values }) => matchesModelSearch(query, values))
-    .map(({ model }) => model);
 
   const groups = filteredModels.reduce<Map<string | undefined, ModelSelectorModel[]>>(
     (result, model) => result.set(model.provider, [...(result.get(model.provider) ?? []), model]),

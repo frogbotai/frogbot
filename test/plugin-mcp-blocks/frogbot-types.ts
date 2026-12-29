@@ -386,8 +386,6 @@ export interface FrogBotWaitpoint {
     | boolean
     | null;
   dispatched: boolean;
-  dispatchOwner?: string | null;
-  dispatchLeaseUntil?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -687,8 +685,6 @@ export interface FrogBotWaitpointsSelect {
   until?: boolean;
   data?: boolean;
   dispatched?: boolean;
-  dispatchOwner?: boolean;
-  dispatchLeaseUntil?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }

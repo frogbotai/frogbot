@@ -156,10 +156,11 @@ describe('commentsPlugin', () => {
     await expect(apply(base)).rejects.toThrow("Collection 'deals' has comments fields");
   });
 
-  it('rejects a taken slug', async () => {
+  it('rejects a taken or empty slug', async () => {
     await expect(apply(config([{ slug: 'comments', fields: [] }]))).rejects.toThrow(
       "Collection slug 'comments' already exists",
     );
+    await expect(apply(config([]), { overrides: { slug: '' } })).rejects.toThrow('cannot be empty');
   });
 
   it('takes overrides', async () => {

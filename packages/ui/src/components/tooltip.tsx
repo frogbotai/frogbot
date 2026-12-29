@@ -1,7 +1,7 @@
 'use client';
 
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
-import type { ComponentPropsWithRef, ReactElement, ReactNode } from 'react';
+import type { ComponentPropsWithRef, FocusEvent, ReactElement, ReactNode } from 'react';
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 
 import { composeRefs } from '../lib/utils.js';
@@ -77,6 +77,11 @@ function TooltipCaret() {
       <path className="fb-tooltip__caret-fill" d="M0,0 H14 L7.875,6.125 Q7,7 6.125,6.125 Z" />
     </svg>
   );
+}
+
+/** A tooltip's `onFocus` for a button that code focuses: only keyboard focus shows the tooltip. */
+export function showTooltipOnKeyboardFocus(event: FocusEvent<HTMLButtonElement>) {
+  if (!event.currentTarget.matches(':focus-visible')) event.preventDefault();
 }
 
 /** A label shown beside `children` on hover and keyboard focus, styled like the admin panel's tooltips. */

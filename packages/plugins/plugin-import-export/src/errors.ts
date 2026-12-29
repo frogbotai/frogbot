@@ -43,12 +43,6 @@ export const importExportError = defineErrors({
     exit: 2,
     docs: '/plugins/import-export#column-endpoints',
   },
-  'import-export.ai-model-missing': {
-    status: 404,
-    title: 'No AI model is configured.',
-    hint: 'Set `ai.smallModel` or `ai.defaultModel` in the config.',
-    docs: '/plugins/import-export#column-endpoints',
-  },
   'import-export.ai-suggestion-failed': {
     status: 502,
     title: 'AI suggestion failed.',

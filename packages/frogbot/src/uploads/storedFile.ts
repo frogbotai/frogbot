@@ -112,21 +112,13 @@ async function responseBytes({
 }): Promise<Uint8Array> {
   const location = response.headers.get('location');
   const redirected = response.status >= 300 && response.status < 400 && location;
-  const file = redirected ? await fetch(location, ...(signal ? [{ signal }] : [])) : response;
+  const file = redirected ? await fetch(location, { signal }) : response;
 
   if (!file.ok) throw frogbotError('chat.file-unavailable', `File '${filename}' is unavailable.`);
 
-  if (!signal) return new Uint8Array(await file.arrayBuffer());
+  const body = file.body?.pipeThrough(new TransformStream(), { signal });
 
-  const cancel = () => void file.body?.cancel(signal.reason).catch(() => undefined);
-
-  signal.addEventListener('abort', cancel, { once: true });
-
-  try {
-    return new Uint8Array(await abortable(file.arrayBuffer(), signal));
-  } finally {
-    signal.removeEventListener('abort', cancel);
-  }
+  return new Uint8Array(await new Response(body).arrayBuffer());
 }
 
 const READ_TIMEOUT_MS = 30_000;
@@ -150,9 +142,40 @@ function tooLarge(label: string, maxBytes: number): Error {
   return frogbotError('chat.file-too-large', `File '${label}' is larger than ${maxBytes} bytes.`);
 }
 
+/** The argument of `readStoredBytes`. */
+export type ReadStoredBytesProps = {
+  /** Gives the storage handlers the user and context. Nothing checks its access. */
+  req: FrogBotRequest;
+  /** The upload collection's slug. */
+  collection: string;
+  /** The upload record, or at least its `id`, `filename`, `prefix` and `filesize`. */
+  doc: StoredDocument & { filesize?: unknown };
+  /** The name errors use for the file, such as its filename. */
+  label: string;
+  /** Stops the read, for example when the person stops a chat turn. */
+  signal?: AbortSignal | null;
+  /** Fails with `chat.file-too-large` above this many bytes. */
+  maxBytes?: number;
+  /** @default 30000 */
+  timeoutMs?: number;
+};
+
 /**
- * Reads a stored document's bytes with a size cap, a timeout (30 seconds by default) and the
- * caller's signal, so a stopped turn stops the read. Errors name the file by `label`.
+ * Reads a stored upload's bytes through the collection's storage handlers, else from its
+ * `staticDir`, with a size cap, a timeout (30 seconds by default) and the caller's signal, so a
+ * stopped turn stops the read. Errors name the file by `label`. It checks no access: fetch the doc
+ * with `findByID` and the user's `req` first.
+ *
+ * @example
+ * const media = await req.frogbot.findByID({ collection: 'media', id, req });
+ * if (typeof media.filename === 'string') {
+ *   const bytes = await readStoredBytes({
+ *     req,
+ *     collection: 'media',
+ *     doc: { id: media.id, filename: media.filename, filesize: media.filesize },
+ *     label: media.filename,
+ *   });
+ * }
  */
 export async function readStoredBytes({
   req,
@@ -162,15 +185,7 @@ export async function readStoredBytes({
   signal,
   maxBytes,
   timeoutMs = READ_TIMEOUT_MS,
-}: {
-  req: FrogBotRequest;
-  collection: string;
-  doc: StoredDocument & { filesize?: unknown };
-  label: string;
-  signal?: AbortSignal | null;
-  maxBytes?: number;
-  timeoutMs?: number;
-}): Promise<Buffer> {
+}: ReadStoredBytesProps): Promise<Buffer> {
   if (maxBytes !== undefined && typeof doc.filesize === 'number' && doc.filesize > maxBytes) {
     throw tooLarge(label, maxBytes);
   }

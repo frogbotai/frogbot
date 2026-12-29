@@ -1,12 +1,12 @@
-import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import type { BuildSearchSchema } from 'frogbot/search';
 
+import { asMongooseAdapter } from '../collection.js';
 import { buildSearchIndexes } from './buildSearchIndexes.js';
 import { ensureSearchIndexes } from './ensureSearchIndexes.js';
 import { setSearchIndexes } from './getSearchIndexes.js';
 
 export const buildSchema: BuildSearchSchema = ({ collections, db }) => {
-  const adapter = db as MongooseAdapter;
+  const adapter = asMongooseAdapter(db);
 
   const indexes = collections.flatMap(({ slug, search }) =>
     Object.values(search).flatMap((index) =>

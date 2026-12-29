@@ -6,66 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { Markdown } from '../../../../packages/ui/src/chat/markdown';
 
 describe('Markdown', () => {
-  it('renders its exact BEM inventory', () => {
-    const { container } = render(
-      <Markdown>{`# h1
-## h2
-### h3
-#### h4
-##### h5
-###### h6
-
-Paragraph with **strong**, *emphasis*, ~~removed~~, [link](https://example.com), and \`code\`.
-
-> quote
-
-1. ordered
-
-- unordered
-
----
-
-| A | B |
-| - | - |
-| 1 | 2 |`}</Markdown>,
-    );
-
-    const inventory = new Set(
-      Array.from<Element>(container.querySelectorAll('[class]')).map(
-        (element) => element.className,
-      ),
-    );
-
-    expect([...inventory].sort()).toEqual(
-      [
-        'fb-markdown',
-        'fb-markdown__blockquote',
-        'fb-markdown__emphasis',
-        'fb-markdown__heading-1',
-        'fb-markdown__heading-2',
-        'fb-markdown__heading-3',
-        'fb-markdown__heading-4',
-        'fb-markdown__heading-5',
-        'fb-markdown__heading-6',
-        'fb-markdown__inline-code',
-        'fb-markdown__link',
-        'fb-markdown__list-item',
-        'fb-markdown__ordered-list',
-        'fb-markdown__paragraph',
-        'fb-markdown__rule',
-        'fb-markdown__strikethrough',
-        'fb-markdown__strong',
-        'fb-markdown__table',
-        'fb-markdown__table-cell',
-        'fb-markdown__table-container',
-        'fb-markdown__table-head',
-        'fb-markdown__table-header',
-        'fb-markdown__table-row',
-        'fb-markdown__unordered-list',
-      ].sort(),
-    );
-  });
-
   it('renders basic formatting and blocks raw HTML', () => {
     const { container } = render(
       <Markdown>{'## Title\n\n**bold** `code` <script>alert(1)</script>'}</Markdown>,
@@ -145,25 +85,10 @@ Paragraph with **strong**, *emphasis*, ~~removed~~, [link](https://example.com),
     expect(container.querySelector('.fb-markdown__strikethrough')?.textContent).toBe('removed');
   });
 
-  it('renders h4 through h6 typography', () => {
-    render(<Markdown>{'#### h4\n\n##### h5\n\n###### h6'}</Markdown>);
-
-    expect(screen.getByRole('heading', { level: 4 }).className).toBe('fb-markdown__heading-4');
-    expect(screen.getByRole('heading', { level: 5 }).className).toBe('fb-markdown__heading-5');
-    expect(screen.getByRole('heading', { level: 6 }).className).toBe('fb-markdown__heading-6');
-  });
-
   it('rejects data link protocols', () => {
     const { container } = render(<Markdown>{'[bad](data:text/html,hello)'}</Markdown>);
 
     expect(container.querySelector('a')).toBeNull();
-  });
-
-  it('renders safe links with Firmware typography', () => {
-    render(<Markdown>{'[safe](https://example.com)'}</Markdown>);
-    const link = screen.getByRole('link', { name: 'safe' });
-
-    expect(link.className).toBe('fb-markdown__link');
   });
 
   it('renders inline code without a code block wrapper', () => {

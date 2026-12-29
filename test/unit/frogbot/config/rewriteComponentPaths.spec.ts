@@ -10,10 +10,7 @@ function makeConfig(admin: Record<string, unknown>): SanitizedConfig {
 describe('rewriteComponentPaths', () => {
   it.each([
     '@payloadcms/plugin-form-builder/client#X',
-    '@payloadcms/plugin-import-export/rsc#X',
     '@payloadcms/plugin-import-export/rsc/other#X',
-    '@payloadcms/plugin-seo/client#X',
-    '@payloadcms/plugin-seo/client/other#X',
   ])('leaves the plugin specifier %s to its plugin', (path) => {
     const config = makeConfig({ components: { beforeLogin: [path] } });
 
@@ -44,20 +41,6 @@ describe('rewriteComponentPaths', () => {
         minWidth: 'full',
       },
     ]);
-  });
-
-  it('rewrites Payload-referenced @payloadcms/ui component strings', () => {
-    const config = makeConfig({
-      dashboard: {
-        widgets: [{ slug: 'welcome', Component: '@payloadcms/ui/rsc#WelcomeWidget' }],
-      },
-    });
-
-    rewriteComponentPaths(config);
-
-    expect(config.admin.dashboard?.widgets?.[0].Component).toBe(
-      '@frogbotai/ui/admin/rsc#WelcomeWidget',
-    );
   });
 
   it('rewrites storage adapter admin.dependencies keys and paths', () => {

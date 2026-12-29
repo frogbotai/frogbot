@@ -2,7 +2,7 @@ import type {
   Access,
   CollectionConfig,
   FieldAccess,
-  FrogBotInstance,
+  FrogBot,
   FrogBotRequest,
   NumberField,
 } from 'frogbot';
@@ -77,7 +77,7 @@ export async function enforceUserAccess({
   frogbot,
   user,
 }: {
-  frogbot: FrogBotInstance;
+  frogbot: FrogBot;
   user: FrogBotRequest['user'];
 }) {
   const result = await frogbot.find({

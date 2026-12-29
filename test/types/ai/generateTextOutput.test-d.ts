@@ -1,8 +1,8 @@
-import { type FrogBotInstance, type GenerateTextOpts, Output, type StreamTextOpts } from 'frogbot';
+import { type FrogBot, type GenerateTextOpts, Output, type StreamTextOpts } from 'frogbot';
 import { expectTypeOf } from 'vitest';
 import { z } from 'zod';
 
-declare const frogbot: FrogBotInstance;
+declare const frogbot: FrogBot;
 
 const triage = Output.object({
   schema: z.object({ priority: z.enum(['low', 'high']), team: z.string() }),

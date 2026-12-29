@@ -135,16 +135,6 @@ test.describe('SearchNavItem in navItems', () => {
     await expect(dialog).toHaveCount(0);
   }
 
-  test('opens the palette with the sidebar open, showing its label and hint', async ({ page }) => {
-    await gotoTasks(page);
-
-    await expect(shell(page)).toHaveAttribute('data-nav-state', 'desktop-nav-open');
-    await expect(search(page)).toContainText('Search');
-    await expect(search(page).locator('.fb-shortcut')).toHaveText(/^(⌘|Ctrl) \+ K$/);
-
-    await expectPaletteFromSearch(page);
-  });
-
   test('opens the palette from the collapsed rail without expanding it', async ({ page }) => {
     await gotoTasks(page);
     await page.getByRole('button', { name: 'Close sidebar' }).click();

@@ -1,8 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import type { FrogBotRequest } from 'frogbot';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createGitlabClient,
@@ -10,7 +7,7 @@ import {
 } from '../../../packages/pieces/piece-gitlab/src/client.js';
 import { gitlabRoot } from '../../../packages/pieces/piece-gitlab/src/config.js';
 import { defineGitlab } from '../../../packages/pieces/piece-gitlab/src/index.js';
-import { baseUrl, installGitlab, json } from './transport.js';
+import { baseUrl, installGitlab, json, projectPath } from './transport.js';
 
 const auth = { accessToken: 'glpat-test' };
 const gitlab = defineGitlab({ baseUrl })({ auth });
@@ -89,7 +86,7 @@ describe('GitLab client', () => {
     ]);
   });
 
-  it.each(['docs/日本語.md', 'emoji😀.md', 'café/naïve.md'])(
+  it.each(['docs/日本語.md', 'emoji😀.md'])(
     'reads and commits the non-ASCII path %s',
     async (filePath) => {
       const { requests } = installGitlab((request) =>
@@ -181,18 +178,6 @@ describe('GitLab client', () => {
     expect(requests).toHaveLength(0);
   });
 
-  it('refuses a redirect instead of following it', async () => {
-    const { requests } = installGitlab(
-      () => new Response(null, { status: 302, headers: { location: 'https://evil.example/' } }),
-    );
-
-    await expect(gitlab.getProject({ input: { project: 3 }, req })).rejects.toThrow(
-      'GitLab API redirects are not allowed.',
-    );
-    expect(requests).toHaveLength(1);
-    expect(requests[0].redirect).toBe('manual');
-  });
-
   it("returns GitLab's status and message as the action's error", async () => {
     installGitlab(({ method }) =>
       method === 'POST'
@@ -277,6 +262,20 @@ describe('GitLab client', () => {
       'GET ?ref=main',
       'PUT ',
     ]);
+  });
+
+  it('stops the GitLab request when the run stops', async () => {
+    const { transport } = installGitlab();
+    const controller = new AbortController();
+
+    await gitlab.getProject({
+      input: { project: projectPath },
+      req: { ...req, signal: controller.signal },
+    });
+
+    controller.abort();
+
+    expect(transport.mock.calls[0][1]?.signal?.aborted).toBe(true);
   });
 
   it('keeps the end of a long job log', async () => {

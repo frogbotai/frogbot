@@ -29,8 +29,3 @@ export function inboxLimit(value: unknown): number {
 export function badge(count: number): string {
   return count > 99 ? '99+' : String(count);
 }
-
-/** Joins the admin route and a path, so `/` as the admin route gives `/notifications`. */
-export function adminPath(adminRoute: string, path: string): string {
-  return `${adminRoute === '/' ? '' : adminRoute.replace(/\/$/, '')}${path}`;
-}

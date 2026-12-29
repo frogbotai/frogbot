@@ -7,8 +7,12 @@ import { resolveModel } from '../ai/resolve.js';
 import type { ModelId } from '../ai/types.js';
 import type { DocID } from '../collections/config/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { firstUserText, type TextMessage } from './firstUserText.js';
-import { messagesToUIMessages, type PersistedMessage } from './messagesToUIMessages.js';
+import { truncate } from '../utilities/truncate.js';
+import { chatOwnerId } from './access/canWriteChat.js';
+import type { ChatDocument } from './findChat.js';
+import { messagesToUIMessages } from './messagesToUIMessages.js';
+import { messageTextParts } from './messageText.js';
+import { findSentMessages } from './turn/messages.js';
 
 type SuggestChatTitleProps = {
   req: FrogBotRequest;
@@ -19,13 +23,6 @@ type SuggestChatTitleProps = {
 type GenerateChatTitleProps = SuggestChatTitleProps & {
   chatId: DocID;
   assistantMessage: UIMessage;
-};
-
-type ChatDocument = {
-  id?: DocID;
-  agent?: string | null;
-  title?: string | null;
-  user?: { id: DocID } | DocID | null;
 };
 
 export async function suggestChatTitleForChat({
@@ -45,26 +42,16 @@ export async function suggestChatTitleForChat({
     overrideAccess: false,
   })) as ChatDocument;
 
-  const owner = typeof chat.user === 'object' && chat.user !== null ? chat.user.id : chat.user;
-  if (owner === undefined || owner === null || String(owner) !== String(req.user?.id)) {
-    return undefined;
-  }
+  const owner = chatOwnerId(chat);
 
-  const messages = await req.frogbot.find({
-    collection: config.messagesSlug,
-    where: { and: [{ chat: { equals: chatId } }, { status: { not_equals: 'queued' } }] },
-    sort: ['createdAt', 'id'],
-    pagination: false,
-    depth: 0,
-    req,
-    overrideAccess: false,
-  });
+  if (owner === null || String(owner) !== String(req.user?.id)) return undefined;
 
+  const messages = await findSentMessages({ req, chatId, overrideAccess: false });
   const agent = getAgent({ req, slug: chat.agent ?? undefined });
   try {
     return await suggestChatTitle({
       req,
-      history: messagesToUIMessages(messages.docs as PersistedMessage[]),
+      history: messagesToUIMessages(messages),
       mainModel: resolveModel(agent.config.model.default, req.frogbot.config.ai!),
     });
   } catch (error) {
@@ -186,8 +173,18 @@ export async function suggestChatTitle({
   return cleanTitle(result.text);
 }
 
-export function placeholderChatTitle(messages: TextMessage[]): string | undefined {
-  return firstUserText(messages, 48);
+const PLACEHOLDER_LENGTH = 48;
+
+export function placeholderChatTitle(
+  messages: { role: unknown; parts: unknown }[],
+): string | undefined {
+  const text = messages
+    .filter(({ role }) => role === 'user')
+    .flatMap(messageTextParts)
+    .map((part) => part.trim())
+    .find(Boolean);
+
+  return text && truncate(text, PLACEHOLDER_LENGTH);
 }
 
 function canReplaceTitle(chat: ChatDocument, placeholder: string | undefined): boolean {
@@ -222,17 +219,11 @@ export async function generateChatTitle({
 
     if (!canReplaceTitle(chat, placeholder)) return;
 
-    let title: string | undefined;
-
-    try {
-      title = await suggestChatTitle({
-        req,
-        history: [...history, assistantMessage],
-        mainModel,
-      });
-    } catch (error) {
-      req.frogbot.logger.error({ err: error, chatId }, '[frogbot] Failed to suggest chat title');
-    }
+    const title = await suggestChatTitle({
+      req,
+      history: [...history, assistantMessage],
+      mainModel,
+    });
 
     if (!title) return;
 

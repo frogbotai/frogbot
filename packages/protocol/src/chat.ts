@@ -29,6 +29,8 @@ export type ChatManifest<TModel extends string = string> = {
   defaultAgent: string;
   agents: (AgentManifestEntry<TModel> & { profile?: AgentProfile })[];
   transcribe: boolean;
+  /** Live dictation is available: the mic calls the adapter's `dictate`. Without it the mic records a clip for `transcribe`. */
+  dictate?: boolean;
   /** `false` hides the agent, model and reasoning pickers and opens `defaultAgent` with its default model. */
   pickers?: false;
   /** Read aloud is available: the adapter's `speak` may be called. */

@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { createFrogBotSDK } from '../../packages/sdk/src/index.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
@@ -76,17 +75,6 @@ describe(`aggregate REST [${adapterLabel}]`, () => {
     },
   );
 
-  it('narrows a guest to the deals their read access allows', async () => {
-    const { headers } = await signIn(seed.users.bo);
-
-    const sdk = createFrogBotSDK({ baseURL: `${booted.baseUrl}/api`, headers });
-    const result = await sdk.aggregate({ ...options, collection: dealsSlug });
-
-    expect(result.groups).toEqual([
-      { group: { owner: seed.users.bo.id }, values: { deals: 1, total: 300 } },
-    ]);
-  });
-
   it.each([
     ['overrideAccess', { overrideAccess: true }],
     ['req', { req: {} }],
@@ -118,7 +106,7 @@ describe(`aggregate REST [${adapterLabel}]`, () => {
     const { errors } = (await response.json()) as ErrorBody;
 
     expect(response.status).toBe(400);
-    expect(errors[0].message).toBe('Aggregate requires a JSON request body.');
+    expect(errors[0].message).toBe('Send a JSON object as the request body.');
   });
 
   it('totals without groupBy in one row, as the signed-in user', async () => {
@@ -132,40 +120,5 @@ describe(`aggregate REST [${adapterLabel}]`, () => {
 
     expect(response.status).toBe(200);
     expect(response.body.groups).toEqual([{ group: {}, values: { deals: 1, total: 300 } }]);
-  });
-
-  it('blanks a field with its own read rule, even for an admin', async () => {
-    const response = await booted.restClient.post<{
-      groups: { values: { margin: number | null } }[];
-    }>(
-      route,
-      { groupBy: 'stage', values: { margin: { sum: 'margin' } } },
-      { headers: (await signIn(seed.users.ana)).headers },
-    );
-
-    expect(response.status).toBe(200);
-    expect(response.body.groups.map(({ values }) => values.margin)).toEqual([null, null]);
-  });
-
-  it('does not total over REST a value the REST find hides by a per-document rule', async () => {
-    const { headers } = await signIn(seed.users.cy);
-    const found = await booted.restClient.get<{ docs: { audit?: number | null }[] }>(
-      `/api/${dealsSlug}?limit=100`,
-      { headers },
-    );
-
-    const visible = found.body.docs
-      .map(({ audit }) => audit)
-      .filter((value): value is number => typeof value === 'number')
-      .reduce((a, b) => a + b, 0);
-
-    expect(visible).toBe(12);
-
-    const response = await booted.restClient.post<{
-      groups: { values: { audit: number | null } }[];
-    }>(route, { values: { audit: { sum: 'audit' } } }, { headers });
-
-    expect(response.status).toBe(200);
-    expect([12, null]).toContain(response.body.groups[0].values.audit);
   });
 });

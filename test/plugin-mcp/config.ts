@@ -19,6 +19,7 @@ import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig
 export const usersSlug = 'users';
 export const postsSlug = 'posts';
 export const ticketsSlug = 'tickets';
+export const articlesSlug = 'articles';
 export const secretsSlug = 'secrets';
 export const membersSlug = 'members';
 export const staffNotesSlug = 'staff-notes';
@@ -142,6 +143,14 @@ const Tickets: CollectionConfig = {
   fields: [{ name: 'title', type: 'text' }, autonumberField({ name: 'number' })],
 };
 
+const Articles: CollectionConfig = {
+  slug: articlesSlug,
+  access: openAccess,
+  trash: true,
+  versions: { drafts: true },
+  fields: [{ name: 'title', type: 'text', required: true }],
+};
+
 const getMcpActor: Tool = {
   slug: actorToolName,
   description: 'Returns the authenticated MCP actor.',
@@ -174,10 +183,10 @@ const getMcpSecret: Tool = {
 
 export default await buildTestConfig({
   admin: { user: usersSlug },
-  collections: [Users, Members, Posts, Tickets, Secrets, StaffNotes],
+  collections: [Users, Members, Posts, Tickets, Secrets, StaffNotes, Articles],
   plugins: [
     rolesPlugin(),
-    apiKeysPlugin({ authCollection: usersSlug, collectionSlug: apiKeysSlug }),
+    apiKeysPlugin({ authCollection: usersSlug, overrides: { slug: apiKeysSlug } }),
     mcpPlugin({
       resourceMetadataURL,
       tools: [

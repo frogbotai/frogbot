@@ -83,22 +83,6 @@ export function toFitItem(doc: Record<string, unknown>, start: string, end?: str
 }
 
 /**
- * Where a timeline opens when its fit query is rejected, such as for a date field the person can't
- * read: the given mode or week, about 200px before today, as with nothing upcoming.
- */
-export function fitTimelineFallback({
-  mode,
-  modes,
-  today = new Date().toISOString().slice(0, 10),
-}: {
-  mode?: TimelineMode;
-  modes: TimelineMode[];
-  today?: string;
-}) {
-  return fitRange({ items: [], mode, modes, today });
-}
-
-/**
  * The opening mode and first visible day for a timeline set to fit: it reads the next five
  * upcoming records the person can see and fits them in UTC days, which the lead-in absorbs.
  */
@@ -111,7 +95,7 @@ export async function fitTimeline({
   modes,
   req,
   start,
-  today = new Date().toISOString().slice(0, 10),
+  today,
 }: {
   collectionSlug: string;
   dateOnly: TimelineDateOnly;
@@ -122,7 +106,8 @@ export async function fitTimeline({
   modes: TimelineMode[];
   req: PayloadRequest;
   start: string;
-  today?: string;
+  /** Today as a `yyyy-MM-dd` key. */
+  today: string;
 }): Promise<{ date: string; mode: TimelineMode }> {
   const query = getUpcomingQuery({ end, filter, start, today });
   const { docs } = await req.payload.find({

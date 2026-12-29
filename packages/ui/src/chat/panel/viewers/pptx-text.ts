@@ -330,7 +330,9 @@ export function readTextBody(
       numberAttribute(child(layer, 'lnSpc', 'spcPct'), 'val'),
     );
 
-    const endSize = numberAttribute(child(paragraph, 'endParaRPr'), 'sz');
+    const size =
+      numberAttribute(child(paragraph, 'endParaRPr'), 'sz') ??
+      first(layers, (layer) => numberAttribute(child(layer, 'defRPr'), 'sz'));
 
     return {
       align,
@@ -344,12 +346,7 @@ export function readTextBody(
       spaceBefore: first(layers, (layer) => spacing(child(layer, 'spcBef'))),
       spaceAfter: first(layers, (layer) => spacing(child(layer, 'spcAft'))),
       runs: runs.filter((run) => run.text !== ''),
-      size: (() => {
-        const points =
-          endSize ?? first(layers, (layer) => numberAttribute(child(layer, 'defRPr'), 'sz'));
-
-        return points === undefined ? undefined : (points / 100) * textStyle.fontScale;
-      })(),
+      size: size === undefined ? undefined : (size / 100) * textStyle.fontScale,
     };
   });
 

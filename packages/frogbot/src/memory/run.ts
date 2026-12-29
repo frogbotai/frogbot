@@ -4,7 +4,7 @@ import { frogbotError } from '../errors/catalog.js';
 import type { FrogBotError } from '../errors/FrogBotError.js';
 import type { FrogBot } from '../frogbot.js';
 import type { MemoryOperationKind } from './access.js';
-import { checkMemoryAccess } from './access.js';
+import { mayAccessMemory } from './access.js';
 import { resolveMemoryScope } from './scopes.js';
 import type { MemoryAdapter, MemoryCallArgs, MemoryTarget } from './types.js';
 
@@ -80,7 +80,7 @@ export function boundedInteger({
   return value;
 }
 
-function requireAdapter(frogbot: FrogBot): MemoryAdapter {
+export function requireAdapter(frogbot: FrogBot): MemoryAdapter {
   const adapter = frogbot.config.memory;
 
   if (!adapter) {
@@ -132,8 +132,18 @@ export async function resolveMemoryTarget({
 
   const target: MemoryTarget = { req, namespace: adapter.namespace ?? '', scope, scopeId };
 
-  if (args.overrideAccess === false) {
-    await checkMemoryAccess({ adapter, ...(agent ? { agent: agent.slug } : {}), kind, target });
+  if (
+    args.overrideAccess === false &&
+    !(await mayAccessMemory({
+      access: adapter.access,
+      kind,
+      req,
+      scope,
+      scopeId,
+      ...(agent ? { agent: agent.slug } : {}),
+    }))
+  ) {
+    throw new Forbidden(req.t);
   }
 
   return { adapter, target };

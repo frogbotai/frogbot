@@ -1,35 +1,33 @@
-import { randomUUID } from 'node:crypto';
-
 import type { Job, PayloadRequest, Where } from 'payload';
 
 import { compareAndSet } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { runnableNow, unleased } from '../run.js';
-import { updateWaitpoint } from './atomic.js';
 import { WAITPOINTS_SLUG } from './collection.js';
 import { copyResumeData } from './json.js';
 import type { Waitpoint, WaitpointReplay } from './types.js';
 
-const DISPATCH_LEASE_DURATION = 60_000;
-
 type WaitpointHolder = Job & { waitpoint?: WaitpointReplay | null };
+
+async function updateWaitpoint({
+  req,
+  where,
+  data,
+}: {
+  req: PayloadRequest;
+  where: Where;
+  data: Partial<Omit<Waitpoint, 'id'>>;
+}): Promise<boolean> {
+  return compareAndSet({ req, collection: WAITPOINTS_SLUG, where, data });
+}
 
 export async function findWaitpoint({
   req,
-  token,
-  jobId,
-  name,
-}: {
-  req: PayloadRequest;
-  token?: string;
-  jobId?: string;
-  name?: string;
-}): Promise<Waitpoint | undefined> {
-  if (token !== undefined && (typeof token !== 'string' || !token)) return undefined;
-
-  if (token === undefined && (jobId === undefined || name === undefined)) {
-    throw new Error('FrogBot waitpoint lookup requires a token or a job ID and name.');
-  }
+  ...key
+}: { req: PayloadRequest } & ({ token: string } | { jobId: string; name: string })): Promise<
+  Waitpoint | undefined
+> {
+  if ('token' in key && (typeof key.token !== 'string' || !key.token)) return undefined;
 
   const result = await req.payload.db.find({
     collection: WAITPOINTS_SLUG,
@@ -37,9 +35,9 @@ export async function findWaitpoint({
     limit: 1,
     pagination: false,
     where:
-      token === undefined
-        ? { and: [{ jobId: { equals: jobId } }, { name: { equals: name } }] }
-        : { token: { equals: token } },
+      'token' in key
+        ? { token: { equals: key.token } }
+        : { and: [{ jobId: { equals: key.jobId } }, { name: { equals: key.name } }] },
   });
 
   return result.docs[0] as Waitpoint | undefined;
@@ -73,13 +71,40 @@ export async function markWaitpointReady({
   });
 }
 
-function dispatchAvailable(now: string): Where {
-  return {
-    or: [
-      { dispatchLeaseUntil: { exists: false } },
-      { dispatchLeaseUntil: { less_than_equal: now } },
-    ],
-  };
+/** Expires a wait nobody answered in time; an answer that got there first wins. */
+export async function expireWaitpoint({
+  req,
+  waitpoint,
+}: {
+  req: PayloadRequest;
+  waitpoint: Waitpoint;
+}): Promise<void> {
+  await updateWaitpoint({
+    req,
+    where: {
+      and: [
+        { id: { equals: waitpoint.id } },
+        { status: { equals: 'pending' } },
+        { expiresAt: { less_than_equal: new Date().toISOString() } },
+      ],
+    },
+    data: { status: 'expired' },
+  });
+}
+
+/** Marks a wait as done, so the sweep stops looking at it. */
+export async function closeWaitpoint({
+  req,
+  waitpoint,
+}: {
+  req: PayloadRequest;
+  waitpoint: Waitpoint;
+}): Promise<void> {
+  await updateWaitpoint({
+    req,
+    where: { and: [{ id: { equals: waitpoint.id } }, { dispatched: { equals: false } }] },
+    data: { dispatched: true },
+  });
 }
 
 async function findHolder({
@@ -154,6 +179,7 @@ async function wakeHolder({
   return woken ? { jobId: row.id } : { retry: true };
 }
 
+/** Wakes the job paused at a wait that has its answer or has expired. Doing it twice is harmless. */
 export async function dispatchWaitpoint({
   req,
   waitpoint,
@@ -161,120 +187,17 @@ export async function dispatchWaitpoint({
   req: PayloadRequest;
   waitpoint: Waitpoint;
 }): Promise<{ jobId?: number | string }> {
-  const now = new Date().toISOString();
+  if (waitpoint.status === 'pending') await expireWaitpoint({ req, waitpoint });
 
-  if (waitpoint.status === 'pending') {
-    await updateWaitpoint({
-      req,
-      where: {
-        and: [
-          { id: { equals: waitpoint.id } },
-          { status: { equals: 'pending' } },
-          ...(waitpoint.kind === 'delay'
-            ? [{ kind: { equals: 'delay' } }]
-            : [{ kind: { equals: 'resumable' } }, { expiresAt: { less_than_equal: now } }]),
-        ],
-      },
-      data: { status: waitpoint.kind === 'delay' ? 'resumed' : 'expired' },
-    });
-  }
+  const current = await findWaitpoint({ req, token: waitpoint.token });
 
-  const owner = randomUUID();
-  const claimed = await updateWaitpoint({
-    req,
-    where: {
-      and: [
-        { id: { equals: waitpoint.id } },
-        { ready: { equals: true } },
-        { dispatched: { equals: false } },
-        { status: { not_equals: 'pending' } },
-        dispatchAvailable(now),
-      ],
-    },
-    data: {
-      dispatchOwner: owner,
-      dispatchLeaseUntil: new Date(Date.now() + DISPATCH_LEASE_DURATION).toISOString(),
-    },
-  });
+  if (!current?.ready || current.dispatched || current.status === 'pending') return {};
 
-  if (!claimed) return {};
+  const { jobId, retry } = await wakeHolder({ req, waitpoint: current });
 
-  const owned: Where = {
-    and: [
-      { id: { equals: waitpoint.id } },
-      { dispatchOwner: { equals: owner } },
-      { dispatched: { equals: false } },
-    ],
-  };
+  if (!retry) await closeWaitpoint({ req, waitpoint: current });
 
-  let renewal: Promise<void> | undefined;
-  let leaseLost = false;
-  const timer = setInterval(() => {
-    if (renewal) return;
-
-    renewal = updateWaitpoint({
-      req,
-      where: owned,
-      data: { dispatchLeaseUntil: new Date(Date.now() + DISPATCH_LEASE_DURATION).toISOString() },
-    })
-      .then((renewed) => {
-        if (!renewed) leaseLost = true;
-      })
-      .catch((err: unknown) => {
-        leaseLost = true;
-
-        req.payload.logger.error({ err, msg: 'FrogBot waitpoint dispatch lease renewal failed.' });
-      })
-      .finally(() => {
-        renewal = undefined;
-      });
-  }, DISPATCH_LEASE_DURATION / 5);
-
-  timer.unref();
-
-  try {
-    const current = await findWaitpoint({ req, token: waitpoint.token });
-
-    if (!current || current.dispatchOwner !== owner || leaseLost) {
-      throw new Error('FrogBot waitpoint dispatch claim was lost.');
-    }
-
-    const result = await wakeHolder({ req, waitpoint: current });
-
-    const marked = await updateWaitpoint({
-      req,
-      where: owned,
-      data: {
-        ...(result.retry ? {} : { dispatched: true }),
-        dispatchOwner: null,
-        dispatchLeaseUntil: null,
-      },
-    });
-
-    if (!marked) {
-      const closed = (await findWaitpoint({ req, token: current.token }))?.dispatched === true;
-
-      if (!closed) throw new Error('FrogBot waitpoint dispatch claim was lost.');
-
-      return {};
-    }
-
-    return result.jobId === undefined ? {} : { jobId: result.jobId };
-  } catch (error) {
-    await updateWaitpoint({
-      req,
-      where: owned,
-      data: { dispatchOwner: null, dispatchLeaseUntil: null },
-    }).catch((err: unknown) => {
-      req.payload.logger.error({ err, msg: 'FrogBot waitpoint dispatch claim release failed.' });
-    });
-
-    throw error;
-  } finally {
-    clearInterval(timer);
-
-    await renewal;
-  }
+  return jobId === undefined ? {} : { jobId };
 }
 
 export async function resumeWaitpoint({
@@ -344,14 +267,9 @@ export async function sweepWaitpoints({ req }: { req: PayloadRequest }): Promise
       where: {
         and: [
           { dispatched: { equals: false } },
-          dispatchAvailable(now),
           ...(after === undefined ? [] : [{ id: { greater_than: after } }]),
           {
-            or: [
-              { kind: { equals: 'delay' } },
-              { status: { not_equals: 'pending' } },
-              { expiresAt: { less_than_equal: now } },
-            ],
+            or: [{ status: { not_equals: 'pending' } }, { expiresAt: { less_than_equal: now } }],
           },
         ],
       },

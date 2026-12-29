@@ -1,4 +1,5 @@
 import { getTranslation, type I18nClient } from '@payloadcms/translations';
+import { truncate } from 'frogbot';
 
 type Label = Parameters<typeof getTranslation>[0];
 
@@ -76,22 +77,6 @@ export function fieldInfo(
   }
 
   return info;
-}
-
-/** Finds a top-level data field by name, including inside rows, collapsibles and unnamed tabs. */
-export function findField(
-  fields: ConfigField[],
-  name: string | undefined,
-): ConfigField | undefined {
-  for (const field of fields) {
-    if (field.name === name) return field;
-    if (typeof field.name !== 'string') {
-      const found = findField(childFields(field), name);
-      if (found) return found;
-    }
-  }
-
-  return undefined;
 }
 
 function list(value: unknown): unknown[] {
@@ -203,10 +188,6 @@ function scalar(
   return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
 }
 
-function clip(text: string): string {
-  return text.length > MAX_LENGTH ? `${text.slice(0, MAX_LENGTH - 1)}…` : text;
-}
-
 /** Whether a date field's picker includes a time. */
 export function showsTime(field: ConfigField): boolean {
   const admin = field.admin as { date?: { pickerAppearance?: string } } | undefined;
@@ -235,5 +216,5 @@ export function formatValue(
   const parts = list(value).map((item) => scalar(field, item, titles, i18n, dates));
   if (parts.some((part) => part === undefined)) return undefined;
 
-  return parts.length ? clip(parts.join(', ')) : 'None';
+  return parts.length ? truncate(parts.join(', '), MAX_LENGTH) : 'None';
 }

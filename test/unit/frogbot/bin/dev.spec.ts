@@ -34,12 +34,6 @@ describe('frogbot dev command', () => {
     expect(mocks.runNext).toHaveBeenCalledWith('dev', ['-p', '4000']);
   });
 
-  it('defaults to no extra args', async () => {
-    await dev();
-
-    expect(mocks.runNext).toHaveBeenCalledWith('dev', []);
-  });
-
   it('generates the import map before starting next', async () => {
     await dev(['-p', '4000']);
 

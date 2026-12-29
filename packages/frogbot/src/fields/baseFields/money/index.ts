@@ -1,12 +1,10 @@
 import type { NumberField } from '../../config/types.js';
 import { applyFieldKind } from '../applyFieldKind.js';
 import { describeOptionValue, rejectFieldOptions } from '../rejectFieldOptions.js';
+import { SINGLE_VALUE_KEYS, type SingleValueArgs } from '../singleValue.js';
 import type { MoneyPrecision } from './formatMoney.js';
 
-export type MoneyFieldArgs = Omit<
-  Extract<NumberField, { hasMany?: false | undefined }>,
-  'type' | 'hasMany' | 'minRows' | 'maxRows'
-> & {
+export type MoneyFieldArgs = SingleValueArgs<NumberField> & {
   currency?: string;
   precision?: MoneyPrecision;
 };
@@ -14,7 +12,7 @@ export type MoneyFieldArgs = Omit<
 export function moneyField(args: MoneyFieldArgs): NumberField {
   const { currency = 'USD', precision = 'auto', ...rest } = args;
 
-  rejectFieldOptions({ factory: 'moneyField', field: args, keys: ['hasMany'] });
+  rejectFieldOptions({ factory: 'moneyField', field: args, keys: SINGLE_VALUE_KEYS });
 
   if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) {
     throw new Error(

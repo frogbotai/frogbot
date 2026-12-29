@@ -259,32 +259,6 @@ describe('G52 — max_tokens/max_completion_tokens precedence', () => {
 });
 
 describe('G53 — stream_options.include_usage wire semantics', () => {
-  it('stream_options.include_usage produces a usage-only chunk before [DONE]', async () => {
-    const app = makeAppWithModel('openai', createRecordingModel());
-    const { status, text } = await postRaw(app, '/v1/chat/completions', {
-      model: 'openai/gpt-6-sol',
-      messages: [{ role: 'user', content: 'hi' }],
-      stream: true,
-      stream_options: { include_usage: true },
-    });
-
-    expect(status).toBe(200);
-
-    const chunks = parseSse(text)
-      .filter((f) => f.data !== '[DONE]')
-      .map((f) => JSON.parse(f.data) as Record<string, unknown>);
-
-    const usageChunk = chunks.find(
-      (c) =>
-        c.usage !== null &&
-        c.usage !== undefined &&
-        Array.isArray(c.choices) &&
-        (c.choices as unknown[]).length === 0,
-    );
-
-    expect(usageChunk, 'no usage-only chunk found before [DONE]').toBeDefined();
-  });
-
   it('include_usage: true → usage:null on non-final chunks, one dedicated usage chunk last, sharing id/model', async () => {
     const app = makeAppWithModel('openai', createRecordingModel());
     const { status, text } = await postRaw(app, '/v1/chat/completions', {

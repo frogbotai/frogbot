@@ -19,5 +19,6 @@ export const getProject = defineAction({
   input: z.object({ project }),
   output: projectOutput,
   idempotent: true,
-  run: ({ client, input }) => client.request(projectPath(input.project), projectOutput),
+  run: ({ client, input, signal }) =>
+    client.request(projectPath(input.project), projectOutput, { signal }),
 });

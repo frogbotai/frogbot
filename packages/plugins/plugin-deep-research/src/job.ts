@@ -17,7 +17,7 @@ import {
   RunStopped,
   writeReport,
 } from './research.js';
-import { RUNS_SLUG, TASK_SLUG } from './runs.js';
+import { findRun, RUNS_SLUG, TASK_SLUG } from './runs.js';
 import { type SearchResult, searchResults } from './search.js';
 import type { DeepResearchSearch } from './types.js';
 
@@ -93,16 +93,15 @@ async function saveRun({
   const chatId = typeof run.chat === 'string' && run.chat ? run.chat : undefined;
 
   if (chat.enabled && chatId !== undefined) {
-    const found = await req.frogbot.find({
+    const target = await req.frogbot.findByID({
       collection: chat.chatsSlug,
-      where: { id: { equals: chatId } },
-      limit: 1,
+      id: chatId,
       depth: 0,
+      disableErrors: true,
       overrideAccess: true,
       req,
     });
 
-    const target = found.docs[0];
     if (target) {
       const asset = await saveChatAsset({
         ctx: {
@@ -144,35 +143,18 @@ export function researchTask(settings: ResearchSettings): TaskConfig {
       const update = (data: Record<string, unknown>) =>
         req.frogbot.update({ collection: RUNS_SLUG, id, data, overrideAccess: true, req });
 
-      const run = await req.frogbot.findByID({
-        collection: RUNS_SLUG,
-        id,
-        depth: 0,
-        overrideAccess: true,
-        req,
-      });
-
-      if (run.status !== 'queued' && run.status !== 'running') return { output: {} };
-      if ((typeof run.attempt === 'number' ? run.attempt : 0) !== attempt) return { output: {} };
-
-      const finishNow = new AbortController();
-
       const latest = async () => {
-        const current = await req.frogbot.find({
-          collection: RUNS_SLUG,
-          where: { id: { equals: id } },
-          limit: 1,
-          depth: 0,
-          overrideAccess: true,
-          req,
-        });
-
-        const doc = current.docs[0];
+        const doc = await findRun(req, id, { overrideAccess: true });
 
         return doc && (typeof doc.attempt === 'number' ? doc.attempt : 0) === attempt
           ? doc
           : undefined;
       };
+
+      const run = await latest();
+      if (run?.status !== 'queued' && run?.status !== 'running') return { output: {} };
+
+      const finishNow = new AbortController();
 
       const stillWanted = async () => {
         const doc = await latest();

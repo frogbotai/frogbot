@@ -1,4 +1,4 @@
-import type { CollectionConfig, Field, FrogBotConfig } from 'frogbot';
+import type { CollectionOverrides, FrogBotConfig } from 'frogbot';
 
 /** A rich text editor, such as `lexicalEditor({ features: commentFeatures() })`. */
 export type CommentsEditor = NonNullable<FrogBotConfig['editor']>;
@@ -9,11 +9,6 @@ export type CommentsCollectionOptions = {
   editor?: CommentsEditor;
 };
 
-/** Overrides for the comments collection, in Payload's collection-override shape. */
-export type CommentsCollectionOverrides = Partial<Omit<CollectionConfig, 'fields'>> & {
-  fields?: (args: { defaultFields: Field[] }) => Field[];
-};
-
 export type CommentsPluginOptions = {
   /**
    * Collections that get a comments field at the end of their fields, by slug, or a map from slug
@@ -22,7 +17,7 @@ export type CommentsPluginOptions = {
   collections?: string[] | Record<string, CommentsCollectionOptions | true>;
   /** The editor for every collection's comments. Default: the app's `editor`, plus mentions. */
   editor?: CommentsEditor;
-  overrides?: CommentsCollectionOverrides;
+  overrides?: CollectionOverrides;
 };
 
 /** What the plugin stores in the config's `custom`: the comments slug and each collection's body field. */

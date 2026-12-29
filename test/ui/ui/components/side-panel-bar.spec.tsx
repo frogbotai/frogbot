@@ -155,9 +155,9 @@ describe('SidePanelBar', () => {
 
     const start = container.querySelector('.fb-side-panel-bar__start')!;
 
-    expect([...start.children].map((node) => node.className)).toEqual([
+    expect([...start.children].map((node) => node.classList[0])).toEqual([
       'fb-side-panel-bar__lead',
-      'fb-side-panel-bar__back fb-slide-left-1 fb-side-panel-bar__back--capped',
+      'fb-side-panel-bar__back',
       'fb-side-panel-bar__separator',
       'fb-side-panel-bar__title',
     ]);
@@ -165,6 +165,18 @@ describe('SidePanelBar', () => {
       within(start as HTMLElement).getByRole('button', { name: 'Mark complete' }),
     ).toBeTruthy();
     expect(container.querySelector('.fb-side-panel-bar__end')!.textContent).toBe('Saved');
+  });
+
+  it('shows the title after the back link when the body has none', () => {
+    render(
+      <SidePanelBar
+        back={{ label: 'Budget feature', onBack: vi.fn() }}
+        title="Spec the cap rules"
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Back to Budget feature' })).toBeTruthy();
+    expect(screen.getByText('Spec the cap rules')).toBeTruthy();
   });
 
   it('caps the back link only when the title follows it', () => {

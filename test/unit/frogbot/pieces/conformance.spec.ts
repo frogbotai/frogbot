@@ -463,7 +463,7 @@ describe('pieceConformance', () => {
 });
 
 describe('built-in pieces', () => {
-  it('forward the run overrideAccess instead of hard-coding it', () => {
+  it('forward the run overrideAccess in actions and never refuse it in triggers', () => {
     const root = join(import.meta.dirname, '../../../../packages/pieces');
     const hardCoded = readdirSync(root, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
@@ -473,7 +473,13 @@ describe('built-in pieces', () => {
         readdirSync(src, { recursive: true, encoding: 'utf8' }).map((file) => join(src, file)),
       )
       .filter((file) => file.endsWith('.ts'))
-      .filter((file) => /overrideAccess:\s*(true|false)\b/.test(readFileSync(file, 'utf8')));
+      .filter((file) => {
+        const literal = file.includes('/triggers/')
+          ? /overrideAccess:\s*false\b/
+          : /overrideAccess:\s*(true|false)\b/;
+
+        return literal.test(readFileSync(file, 'utf8'));
+      });
 
     expect(hardCoded).toEqual([]);
   });

@@ -1,19 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { createRecord, removeRecords } from './__helpers/records';
 import { prepareView } from './__helpers/viewShots';
 import { timezoneId } from './fixtures/crm/shared';
 
 test.use({ timezoneId });
 
+test.afterEach(({ page }) => removeRecords(page));
+
 const stamp = () => `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
-
-async function create(page: Page, collection: string, data: Record<string, unknown>) {
-  const response = await page.request.post(`/api/${collection}`, { data });
-
-  expect(response.ok()).toBe(true);
-
-  return (await response.json()).doc as { id: number | string };
-}
 
 async function openTasks(page: Page, search: string, extra = '') {
   await prepareView(page);
@@ -33,7 +28,7 @@ for (const [label, extra] of [
 ] as const) {
   test(`a moved title is a real link in ${label}`, async ({ page }) => {
     const name = `Moved ${stamp()}`;
-    const task = await create(page, 'tasks', { title: name, status: 'todo' });
+    const task = await createRecord(page, 'tasks', { title: name, status: 'todo' });
 
     await openTasks(page, name, extra);
 

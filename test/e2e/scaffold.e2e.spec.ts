@@ -305,32 +305,6 @@ describe.skipIf(!RUN_E2E).each(templates)(
         expectPersisted(body.chatId);
       });
 
-      it('fully consumed SSE agent POST persists one complete turn', async () => {
-        const response = await fetch(`${baseURL}/api/agents/assistant`, {
-          method: 'POST',
-          headers: {
-            accept: 'text/event-stream',
-            'content-type': 'application/json',
-            authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ prompt: 'Reply with exactly: hello' }),
-        });
-
-        expect(response.status).toBe(200);
-
-        const reader = response.body!.getReader();
-
-        for (;;) {
-          if ((await reader.read()).done) break;
-        }
-
-        const chatId = response.headers.get('X-FrogBot-Chat-Id');
-
-        expect(chatId).not.toBeNull();
-
-        expectPersisted(chatId!);
-      });
-
       it('sends homepage chat messages through the FrogBot transport', async () => {
         const page = await fetch(baseURL);
 
@@ -349,7 +323,7 @@ describe.skipIf(!RUN_E2E).each(templates)(
               return response;
             },
           }),
-          prepareSendMessagesRequest: prepareChatRequest(),
+          prepareSendMessagesRequest: prepareChatRequest(() => ({})),
         });
 
         const stream = await transport.sendMessages({

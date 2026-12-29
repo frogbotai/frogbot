@@ -27,23 +27,6 @@ import { projectRemoved } from './triggers/projectRemoved.js';
 import { projectUpdated } from './triggers/projectUpdated.js';
 import { linearWebhook } from './webhook.js';
 
-export const linearActions = [
-  'createIssue',
-  'updateIssue',
-  'createProject',
-  'updateProject',
-  'createComment',
-  'rawGraphqlQuery',
-] as const;
-export const linearTriggers = [
-  'commentCreated',
-  'issueCreated',
-  'issueUpdated',
-  'issueRemoved',
-  'projectCreated',
-  'projectUpdated',
-  'projectRemoved',
-] as const;
 export const linearScopes = {
   read: 'read',
   write: 'write',

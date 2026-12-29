@@ -1,17 +1,16 @@
 import './ActivityField.css';
 
 import { PanelSection } from '@frogbotai/ui/admin';
+import { type FieldPlacementProps, soleInTab } from '@frogbotai/ui/admin/rsc';
 import type { getTranslation, I18nClient } from '@payloadcms/translations';
 
 import { defaultAuditSlug } from '../collection.js';
 import { auditLogCustomKey } from '../fields/activity.js';
 import type { AuditOperation } from '../types.js';
-import { type PlacementProps, soleInTab } from './heading.js';
 import {
   type ConfigField,
   type FieldInfo,
   fieldInfo,
-  findField,
   formatDate,
   formatValue,
   relatedIds,
@@ -30,10 +29,17 @@ type FindArgs = {
   req: unknown;
 };
 
-type ActivityPayload = {
+type ActivityFrogBot = {
   collections: Record<
     string,
-    { config: { admin?: { useAsTitle?: string }; fields: ConfigField[] } } | undefined
+    | {
+        config: {
+          admin?: { useAsTitle?: string };
+          fields: ConfigField[];
+          flattenedFields: ConfigField[];
+        };
+      }
+    | undefined
   >;
   config: { custom?: Record<string, unknown> };
   find: (
@@ -42,13 +48,13 @@ type ActivityPayload = {
   findByID: (args: FindArgs & { disableErrors: true; id: number | string }) => Promise<Doc | null>;
 };
 
-/** The server props Payload gives a field component that `ActivityField` reads. */
-export type ActivityFieldProps = PlacementProps & {
+/** The server props FrogBot gives a field component that `ActivityField` reads. */
+export type ActivityFieldProps = FieldPlacementProps & {
   collectionSlug?: string;
   field?: { label?: Label };
   i18n?: Pick<I18nClient, 'fallbackLanguage' | 'language' | 't'>;
   id?: number | string;
-  req?: { payload: ActivityPayload; user?: unknown };
+  req?: { frogbot: ActivityFrogBot; user?: unknown };
 };
 
 type Entry = {
@@ -63,25 +69,27 @@ type Label = Parameters<typeof getTranslation>[0];
 
 const LIMIT = 20;
 
-function auditSlugOf(payload: ActivityPayload): string {
-  const options = payload.config.custom?.[auditLogCustomKey] as { auditSlug?: string } | undefined;
+function auditSlugOf(frogbot: ActivityFrogBot): string {
+  const options = frogbot.config.custom?.[auditLogCustomKey] as { auditSlug?: string } | undefined;
 
   return options?.auditSlug ?? defaultAuditSlug;
 }
 
-function titleKeyOf(payload: ActivityPayload, slug: unknown): string | undefined {
-  return typeof slug === 'string' ? payload.collections[slug]?.config.admin?.useAsTitle : undefined;
+function titleKeyOf(frogbot: ActivityFrogBot, slug: unknown): string | undefined {
+  return typeof slug === 'string' ? frogbot.collections[slug]?.config.admin?.useAsTitle : undefined;
 }
 
 type DatesFor = (field: ConfigField) => Intl.DateTimeFormat;
 
 function titleFormat(
-  payload: ActivityPayload,
+  frogbot: ActivityFrogBot,
   slug: string,
   titleKey: string | undefined,
   datesFor: DatesFor,
 ) {
-  const titleField = findField(payload.collections[slug]?.config.fields ?? [], titleKey);
+  const titleField = frogbot.collections[slug]?.config.flattenedFields.find(
+    ({ name }) => name === titleKey,
+  );
 
   return titleField?.type === 'date'
     ? (value: string) => formatDate(value, datesFor(titleField))
@@ -97,7 +105,7 @@ function userName(user: Entry['user'], titleKey: string | undefined): string {
 }
 
 async function relatedTitles(
-  payload: ActivityPayload,
+  frogbot: ActivityFrogBot,
   req: unknown,
   entries: Entry[],
   info: Map<string, FieldInfo>,
@@ -110,9 +118,9 @@ async function relatedTitles(
       info,
     ),
   ].map(async ([collection, ids]) => {
-    if (!payload.collections[collection]) return;
+    if (!frogbot.collections[collection]) return;
 
-    const { docs } = await payload
+    const { docs } = await frogbot
       .find({
         collection,
         depth: 0,
@@ -124,8 +132,8 @@ async function relatedTitles(
       })
       .catch(() => ({ docs: [] as Doc[] }));
 
-    const titleKey = titleKeyOf(payload, collection);
-    const format = titleFormat(payload, collection, titleKey, datesFor);
+    const titleKey = titleKeyOf(frogbot, collection);
+    const format = titleFormat(frogbot, collection, titleKey, datesFor);
 
     for (const doc of docs) {
       const title = titleOf(doc, titleKey, format);
@@ -221,11 +229,11 @@ export async function ActivityField({
 }: ActivityFieldProps) {
   if (!req?.user || !collectionSlug || id === undefined || id === null || id === '') return null;
 
-  const { payload } = req;
-  const collection = payload.collections[collectionSlug];
+  const { frogbot } = req;
+  const collection = frogbot.collections[collectionSlug];
   if (!collection) return null;
 
-  const record = await payload
+  const record = await frogbot
     .findByID({
       id,
       collection: collectionSlug,
@@ -238,8 +246,8 @@ export async function ActivityField({
 
   if (!record) return null;
 
-  const auditSlug = auditSlugOf(payload);
-  const { docs } = await payload
+  const auditSlug = auditSlugOf(frogbot);
+  const { docs } = await frogbot
     .find({
       collection: auditSlug,
       depth: 1,
@@ -260,11 +268,11 @@ export async function ActivityField({
     .catch(() => ({ docs: [] as Doc[] }));
 
   const entries = (docs as Entry[]).reverse();
-  const userField = payload.collections[auditSlug]?.config.fields.find(
+  const userField = frogbot.collections[auditSlug]?.config.fields.find(
     (auditField) => auditField.name === 'user',
   );
 
-  const userTitleKey = titleKeyOf(payload, userField?.relationTo);
+  const userTitleKey = titleKeyOf(frogbot, userField?.relationTo);
   const info = fieldInfo(collection.config.fields, i18n);
   const readable = new Map([...info].filter(([key]) => key in record));
   const heading = translate(field?.label, i18n) ?? 'Activity';
@@ -274,7 +282,7 @@ export async function ActivityField({
   const thisYear = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' });
   const year = new Date().getFullYear();
   const short = (date: Date) => (date.getFullYear() === year ? thisYear : day).format(date);
-  const titles = await relatedTitles(payload, req, entries, readable, (config) =>
+  const titles = await relatedTitles(frogbot, req, entries, readable, (config) =>
     showsTime(config) ? full : day,
   );
 

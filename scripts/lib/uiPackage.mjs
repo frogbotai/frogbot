@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
 export const OPTIONAL_PEERS = ['@payloadcms/translations', '@payloadcms/ui', 'frogbot', 'payload'];
 
 const FRAMEWORK_PACKAGES = ['next', '@payloadcms/next'];
@@ -63,4 +66,12 @@ export function declarationProblems(files) {
     .filter(({ file }) => file.endsWith('.d.ts') && !SERVER_DECLARATIONS.test(file))
     .filter(({ text }) => SERVER_IMPORT.test(text))
     .map(({ file }) => file);
+}
+
+/** The text of every file under `dir` with the extension. */
+export function readAll(dir, extension) {
+  return readdirSync(dir, { recursive: true })
+    .filter((file) => file.endsWith(extension))
+    .map((file) => readFileSync(path.join(dir, file), 'utf8'))
+    .join('\n');
 }

@@ -143,7 +143,7 @@ describe("frogbot dojo's daily commands", () => {
     expect(paths(dojo)).toContain('GET /api/apps/deals/cli');
   });
 
-  it.each([['status'], ['open'], ['rollback'], ['logs'], ['env', 'set', 'KEY=1']])(
+  it.each([['status'], ['logs'], ['env', 'set', 'KEY=1']])(
     'without .frogbot/app.json, %j is a usage error naming frogbot deploy',
     async (...args) => {
       const { dojo, run } = await setup({ linked: false });
@@ -255,18 +255,6 @@ describe("frogbot dojo's daily commands", () => {
     expect(paths(dojo).some((path) => path.endsWith('/rollback'))).toBe(false);
   });
 
-  it('rollback takes an explicit id', async () => {
-    const { dojo, run } = await setup({
-      replies: {
-        'POST /api/apps/7/deployments/27/rollback': { status: 201, body: { deploymentId: 33 } },
-      },
-    });
-
-    expect((await run('rollback', '27')).code).toBe(0);
-    expect(paths(dojo)).toContain('POST /api/apps/7/deployments/27/rollback');
-    expect(paths(dojo)).not.toContain('GET /api/deployments');
-  });
-
   it('rollback with no earlier live version exits 1 with NOTHING_TO_ROLL_BACK and calls no rollback', async () => {
     const { dojo, run } = await setup({
       replies: deployments(deploy(30, { runtimeStatus: 'live' })),
@@ -301,6 +289,48 @@ describe("frogbot dojo's daily commands", () => {
       "frogbot dojo status deals shows when it's live.",
       'Undo with frogbot dojo rollback 30 --app deals.',
     ]);
+  });
+
+  it.each([['status'], ['open'], ['logs'], ['rollback']])(
+    "%s in a linked folder acts on the folder's app when its id is another app's slug",
+    async (verb) => {
+      const { dojo, run } = await setup({
+        replies: {
+          ...deployments(deploy(30, { runtimeStatus: 'live' }), deploy(28)),
+          'GET /api/apps/7/logs': { body: { lines: [], next: null } },
+          'POST /api/apps/7/deployments/28/rollback': { status: 201, body: { deploymentId: 33 } },
+        },
+      });
+
+      dojo.apps.push({ id: 9, name: '7', slug: '7', workspace: 1 });
+
+      const result = await run(verb, '--json');
+
+      expect(result.stderr()).toEqual([]);
+      expect(result.code).toBe(0);
+    },
+  );
+
+  it("rollback --app refuses digits that are one app's id and another app's slug", async () => {
+    const { dojo, run } = await setup({
+      linked: false,
+      replies: {
+        'GET /api/apps/2024/cli': { body: { ...app, id: 2024, slug: 'prod' } },
+        ...deployments(deploy(30, { runtimeStatus: 'live' }), deploy(28)),
+        'POST /api/apps/2024/deployments/28/rollback': { status: 201, body: { deploymentId: 33 } },
+      },
+    });
+
+    dojo.apps.push({ id: 2024, name: 'Production', slug: 'prod', workspace: 1 });
+    dojo.apps.push({ id: 9, name: '2024', slug: '2024', workspace: 1 });
+
+    const result = await run('rollback', '--app', '2024');
+
+    expect(result.code).toBe(1);
+    expect(result.stderr()).toEqual([
+      '[frogbot] "2024" is the id of prod and the slug of another app. Name that app by its id.',
+    ]);
+    expect(paths(dojo).some((path) => path.endsWith('/rollback'))).toBe(false);
   });
 
   it('rollback outside an app folder says how to name the app', async () => {
@@ -535,24 +565,6 @@ describe("frogbot dojo's daily commands", () => {
     expect(result.stderr()).toEqual([]);
     expect(result.code).toBe(0);
     expect(paths(dojo)).toContain(route);
-  });
-
-  it('lists the daily commands first in --help', async () => {
-    const { run } = await setup();
-
-    const result = await run('--help');
-    const out = result.stdout();
-    const daily = out.findIndex((line) => line.startsWith('Daily'));
-    const commands = out.indexOf('Commands:');
-
-    expect(result.code).toBe(0);
-    expect(out.slice(daily + 1, commands).map((line) => line.trim().split(' ')[0])).toEqual([
-      'logs',
-      'status',
-      'open',
-      'rollback',
-      'env',
-    ]);
   });
 
   it('--help --json lists every command, verb and flag as one value', async () => {

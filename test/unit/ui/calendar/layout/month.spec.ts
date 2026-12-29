@@ -4,30 +4,20 @@ import {
   layoutWeekRow,
   packRows,
 } from '../../../../../packages/ui/src/calendar/core/layout/allDay';
-import {
-  MONTH_SLOT_METRICS,
-  monthSlots,
-} from '../../../../../packages/ui/src/calendar/core/layout/month';
-
-const NOTION = { bottomPad: 8, dateHeader: 24, pitch: 21 };
+import { monthSlots } from '../../../../../packages/ui/src/calendar/core/layout/month';
 
 describe('monthSlots', () => {
   it.each([
-    [120, 4],
-    [100, 3],
-    [76, 2],
+    [30, 1],
     [40, 1],
-  ])('fits %i px of Notion cell into %i slots', (cell, slots) => {
-    expect(monthSlots(cell, NOTION)).toBe(slots);
-  });
-
-  it.each([
+    [76, 2],
+    [100, 3],
     [112, 3],
+    [120, 4],
     [140, 5],
     [160, 6],
-    [30, 1],
-  ])('fits %i px of FrogBot cell into %i slots', (cell, slots) => {
-    expect(monthSlots(cell, MONTH_SLOT_METRICS)).toBe(slots);
+  ])('fits a %i px cell into %i slots', (cell, slots) => {
+    expect(monthSlots(cell)).toBe(slots);
   });
 
   it.each([
@@ -44,7 +34,7 @@ describe('monthSlots', () => {
       }));
 
       const layout = layoutWeekRow(items, packRows(items), {
-        cap: monthSlots(cell, NOTION),
+        cap: monthSlots(cell),
         weekStart: 0,
       });
 

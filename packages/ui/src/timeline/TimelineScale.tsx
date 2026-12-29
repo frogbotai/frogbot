@@ -1,8 +1,7 @@
 'use client';
 
 import type { TimelineTick, TimelineTicks } from './ticks.js';
-
-const percent = (value: number, days: number) => `${(value / days) * 100}%`;
+import { percent } from './trackGeometry.js';
 
 function Row({ days, row, ticks }: { days: number; row: 'bottom' | 'top'; ticks: TimelineTick[] }) {
   return (
@@ -26,14 +25,14 @@ function Row({ days, row, ticks }: { days: number; row: 'bottom' | 'top'; ticks:
  * the track scrolls, the narrower one below with the today pill and the hovered bar's days.
  */
 export function TimelineScale({
-  active = false,
+  active,
   days,
   hovered,
   now,
   ticks,
 }: {
   /** Tints `hovered` more strongly, as while a drag or a create is under way. */
-  active?: boolean;
+  active: boolean;
   days: number;
   /** The hovered bar's first and last day, tinted in the header. */
   hovered?: { first: number; last: number };

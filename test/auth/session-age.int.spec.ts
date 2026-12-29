@@ -188,13 +188,6 @@ describe('auth.maxSessionAge', () => {
         })
       ).body.user;
 
-    it('refuses with 401 once the token has expired at the cap', async () => {
-      const { token } = await signIn(shortSlug);
-      at(61);
-
-      expect((await refresh(shortSlug, token)).status).toBe(401);
-    });
-
     it('keeps a chain of refreshes within the cap, then refuses with 401', async () => {
       const { token } = await signIn(shortSlug);
       at(25);

@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed/index.js';
-import { brokenSeedError, brokenSeedPath, ownerCredentials } from './shared.js';
+import { ownerCredentials } from './shared.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -52,12 +52,10 @@ describe('asana template seed', () => {
     return { headers: { Authorization: `JWT ${body.token}` }, id: body.user!.id };
   }
 
-  async function seed(headers?: Record<string, string>, route = '/seed') {
-    return booted.restClient.post<{ error?: string; success?: boolean }>(
-      `/api${route}`,
-      undefined,
-      { headers },
-    );
+  async function seed(headers?: Record<string, string>) {
+    return booted.restClient.post<{ error?: string; success?: boolean }>('/api/seed', undefined, {
+      headers,
+    });
   }
 
   async function counts() {
@@ -194,23 +192,10 @@ describe('asana template seed', () => {
     expect(docs.map(({ email }) => email)).toEqual([ownerCredentials.email]);
   });
 
-  it('logs a failing seed and answers 500', async () => {
-    const { headers } = await signUp(ownerCredentials);
-    const errors = vi.spyOn(booted.frogbot.logger, 'error');
-
-    const response = await seed(headers, brokenSeedPath);
-
-    expect(response.status).toBe(500);
-    expect(response.body.error).toBe('Seeding the database failed.');
-    expect(errors).toHaveBeenCalledWith(
-      { err: expect.objectContaining({ message: brokenSeedError }) },
-      'Seeding the database failed',
-    );
-  });
-
   it('undoes a seed that fails midway, so a retry adds the full sample data', async () => {
     const { headers } = await signUp(ownerCredentials);
     const create = booted.frogbot.create.bind(booted.frogbot);
+    const errors = vi.spyOn(booted.frogbot.logger, 'error');
     let taskCreates = 0;
 
     vi.spyOn(booted.frogbot, 'create').mockImplementation((args) => {
@@ -221,7 +206,14 @@ describe('asana template seed', () => {
       return create(args);
     });
 
-    expect((await seed(headers)).status).toBe(500);
+    const response = await seed(headers);
+
+    expect(response.status).toBe(500);
+    expect(response.body.error).toBe('Seeding the database failed.');
+    expect(errors).toHaveBeenCalledWith(
+      { err: expect.objectContaining({ message: 'connection lost mid-seed' }) },
+      'Seeding the database failed',
+    );
     expect(await counts()).toEqual(empty);
 
     vi.restoreAllMocks();

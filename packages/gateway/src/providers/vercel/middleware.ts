@@ -4,19 +4,11 @@ import { claudeThinkingEffort } from '../anthropic/middleware.js';
 import { geminiThinkingBudget } from '../google/middleware.js';
 import { openaiPromptCacheBreakpoint, openaiReasoningEffort } from '../openai/middleware.js';
 
-type CreatorTranslation = { namespace: string; hooks: BeforeUpstreamHook[] };
-
-const CREATORS: Record<string, CreatorTranslation> = {
-  anthropic: { namespace: 'anthropic', hooks: [claudeThinkingEffort] },
-  google: { namespace: 'google', hooks: [geminiThinkingBudget('google')] },
-  openai: { namespace: 'openai', hooks: [openaiReasoningEffort, openaiPromptCacheBreakpoint] },
+const CREATORS: Record<string, BeforeUpstreamHook[]> = {
+  anthropic: [claudeThinkingEffort],
+  google: [geminiThinkingBudget('google')],
+  openai: [openaiReasoningEffort, openaiPromptCacheBreakpoint],
 };
-
-function creatorOf(model: string): string | undefined {
-  const [, creator] = model.split('/');
-
-  return creator;
-}
 
 /**
  * Moves a passthrough `gateway` body field into `providerOptions.gateway`,
@@ -39,18 +31,16 @@ export const vercelGatewayOptions: BeforeUpstreamHook = (args) => {
  * creator's namespace so they are not stranded under `providerOptions.vercel`.
  */
 export const vercelCreatorOptions: BeforeUpstreamHook = async (args) => {
-  const creator = creatorOf(args.model);
-  const translation = creator ? CREATORS[creator] : undefined;
+  const creator = args.model.split('/')[1] ?? '';
+  const hooks = CREATORS[creator];
 
-  if (!translation) return;
+  if (!hooks) return;
 
-  for (const hook of translation.hooks) {
-    await hook(args);
-  }
+  for (const hook of hooks) await hook(args);
 
-  if (args.messages) forwardMessageProviderOptions(args.messages, translation.namespace);
+  if (args.messages) forwardMessageProviderOptions(args.messages, creator);
 
-  forwardLanguageParams(args.providerOptions, translation.namespace);
+  forwardLanguageParams(args.providerOptions, creator);
 };
 
 export const vercelBeforeUpstream: BeforeUpstreamHook[] = [

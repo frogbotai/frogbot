@@ -7,6 +7,6 @@ export const arrowRightToLineIcon: IconNode = [
   ['path', { d: 'M21 5v14' }],
 ];
 
-const ArrowRightToLineIcon = createLucideIcon('ArrowRightToLine', arrowRightToLineIcon);
+const ArrowRightToLineIcon = createLucideIcon('ArrowRightToLineIcon', arrowRightToLineIcon);
 
 export default ArrowRightToLineIcon;

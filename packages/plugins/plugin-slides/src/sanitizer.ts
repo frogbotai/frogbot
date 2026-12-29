@@ -1,8 +1,10 @@
-import { sanitizeInlineStyle } from './css-scope.js';
-import { resolveSlideIconName } from './icons.js';
-import { SLIDE_LIMITS } from './schema.js';
+import { type DefaultTreeAdapterTypes, html as parse5Html } from 'parse5';
 
-export { sanitizeDeckCss, sanitizeInlineStyle, scopeDeckCss } from './css-scope.js';
+import { loadsFile, sanitizeInlineStyle } from './css-scope.js';
+import { escapeAttr, escapeText } from './html-entities.js';
+import { resolveSlideIconName } from './icons.js';
+import { SLIDE_LIMITS } from './limits.js';
+import { PARSE_LIMIT_REASON, parseSlide, readText } from './parse-slide.js';
 
 export const ALLOWED_SHAPE_KINDS = [
   'rect',
@@ -60,34 +62,38 @@ export const ALLOWED_HTML_TAGS = new Set([
   'th',
   'td',
   'hr',
-  'aside',
   'x-shape',
   'x-icon',
   'x-connector',
   'x-embed',
 ]);
 
-const FORBIDDEN_TAGS = new Set([
-  'script',
-  'iframe',
-  'object',
-  'embed',
+const TOO_BIG_REASON = `Slide exceeds the ${Math.round(SLIDE_LIMITS.maxSlideHtmlLength / 1000)} KB size limit.`;
+
+const VOID_TAGS = new Set(['br', 'hr', 'img']);
+
+const DROPPED_TAGS = new Set([
   'applet',
-  'form',
-  'input',
-  'textarea',
-  'select',
-  'button',
-  'meta',
-  'link',
+  'aside',
   'base',
-  'style',
-  'title',
-  'head',
-  'html',
-  'body',
+  'button',
   'canvas',
+  'desc',
+  'embed',
   'foreignobject',
+  'form',
+  'iframe',
+  'input',
+  'link',
+  'meta',
+  'noscript',
+  'object',
+  'script',
+  'select',
+  'style',
+  'template',
+  'textarea',
+  'title',
 ]);
 
 const ALLOWED_SVG_TAGS = new Set([
@@ -116,8 +122,6 @@ const ALLOWED_SVG_TAGS = new Set([
   'femergenode',
   'fedropshadow',
   'marker',
-  'title',
-  'desc',
   'symbol',
   'use',
   'animate',
@@ -127,6 +131,40 @@ const ALLOWED_SVG_TAGS = new Set([
   'mpath',
 ]);
 
+const ALLOWED_ATTRIBUTES = new Set([
+  'alt',
+  'class',
+  'colspan',
+  'dir',
+  'height',
+  'hidden',
+  'id',
+  'lang',
+  'role',
+  'rowspan',
+  'title',
+  'width',
+]);
+
+const TAG_ATTRIBUTES: Record<string, Set<string>> = {
+  'x-shape': new Set(['kind']),
+  'x-icon': new Set(['name']),
+  'x-connector': new Set([
+    'x1',
+    'y1',
+    'x2',
+    'y2',
+    'head',
+    'head-start',
+    'head-end',
+    'route',
+    'bend',
+    'from',
+  ]),
+};
+
+const ATTRIBUTE_NAME = /^[a-z_][\w:.-]*$/i;
+
 export type SlideDiagnostic = {
   level: 'warning' | 'error';
   message: string;
@@ -134,11 +172,9 @@ export type SlideDiagnostic = {
 
 export type SanitizedSlideResult = {
   html: string;
-  notes: string;
   held: boolean;
   holdReason?: string;
   diagnostics: SlideDiagnostic[];
-  elementCount: number;
 };
 
 export function isSafeHref(url: string): boolean {
@@ -182,379 +218,265 @@ export function isSafeImageSrc(src: string): boolean {
   }
 }
 
-function escapeAttr(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+type Element = DefaultTreeAdapterTypes.Element;
+
+type Walk = {
+  diagnostics: SlideDiagnostic[];
+  elements: number;
+  embeds: number;
+  deepestDiv: number;
+  holdReason?: string;
+};
+
+function warn(walk: Walk, message: string): void {
+  walk.diagnostics.push({ level: 'warning', message });
 }
 
-function sanitizeTagAttributes(
-  tag: string,
-  rawAttrs: string,
-  diagnostics: SlideDiagnostic[],
+function isSvg(element: Element): boolean {
+  return element.namespaceURI === parse5Html.NS.SVG;
+}
+
+function getAttribute(element: Element, name: string): string | undefined {
+  return element.attrs.find((attribute) => attribute.name === name)?.value;
+}
+
+function isAllowedAttribute(element: Element, name: string): boolean {
+  return (
+    isSvg(element) ||
+    ALLOWED_ATTRIBUTES.has(name) ||
+    name.startsWith('aria-') ||
+    name.startsWith('data-') ||
+    Boolean(TAG_ATTRIBUTES[element.tagName]?.has(name))
+  );
+}
+
+function cleanLink(element: Element, name: string, href: string, walk: Walk): string {
+  if (isSvg(element)) return href.startsWith('#') ? ` ${name}="${escapeAttr(href)}"` : '';
+  if (element.tagName !== 'a') return '';
+
+  if (!isSafeHref(href)) {
+    warn(walk, `Dropped unsafe link href "${href.slice(0, 40)}".`);
+
+    return '';
+  }
+
+  return ` href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer"`;
+}
+
+function cleanImageSource(element: Element, src: string, walk: Walk): string {
+  if (element.tagName !== 'img') return '';
+
+  if (!isSafeImageSrc(src)) {
+    warn(walk, `Dropped unsafe image src "${src.slice(0, 40)}".`);
+
+    return '';
+  }
+
+  return ` src="${escapeAttr(src)}"`;
+}
+
+function cleanAttribute(
+  element: Element,
+  { name: localName, prefix, value }: Element['attrs'][number],
+  walk: Walk,
 ): string {
-  const attrRegex = /([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-  const kept: string[] = [];
-  let match: RegExpExecArray | null;
+  const name = prefix ? `${prefix}:${localName}` : localName;
 
-  while ((match = attrRegex.exec(rawAttrs)) !== null) {
-    const name = match[1].toLowerCase();
-    const value = match[2] ?? match[3] ?? match[4] ?? '';
+  if (/^on/i.test(localName)) {
+    walk.diagnostics.push({ level: 'error', message: `Stripped event handler "${name}".` });
 
-    if (name.startsWith('on')) {
-      diagnostics.push({ level: 'error', message: `Stripped event handler "${name}".` });
-      continue;
+    return '';
+  }
+
+  if (!ATTRIBUTE_NAME.test(name)) return '';
+  if (localName === 'href') return cleanLink(element, name, value, walk);
+  if (localName === 'src') return cleanImageSource(element, value, walk);
+
+  if (localName === 'style') {
+    const style = sanitizeInlineStyle(value);
+
+    return style ? ` style="${escapeAttr(style)}"` : '';
+  }
+
+  if (isSvg(element) && loadsFile(value)) return '';
+  if (localName === 'attributeName' && /^\s*(?:on|(?:xlink:)?href)/i.test(value)) return '';
+
+  return isAllowedAttribute(element, name) ? ` ${name}="${escapeAttr(value)}"` : '';
+}
+
+function cleanAttributes(element: Element, walk: Walk): string {
+  return element.attrs.map((attribute) => cleanAttribute(element, attribute, walk)).join('');
+}
+
+function cleanChildren(
+  parent: DefaultTreeAdapterTypes.ParentNode,
+  walk: Walk,
+  divs: number,
+): string {
+  return parent.childNodes.map((node) => cleanNode(node, walk, divs)).join('');
+}
+
+function cleanEmbed(element: Element, walk: Walk): string {
+  const inner = readText(element);
+  const document = inner.trim() ? inner : (getAttribute(element, 'data-embed-srcdoc') ?? '');
+
+  if (walk.embeds >= SLIDE_LIMITS.maxEmbedsPerSlide) {
+    warn(walk, `Dropped <x-embed> past the ${SLIDE_LIMITS.maxEmbedsPerSlide}-per-slide limit.`);
+
+    return '';
+  }
+
+  if (document.length > SLIDE_LIMITS.maxEmbedBytes) {
+    warn(walk, `Dropped <x-embed> over ${SLIDE_LIMITS.maxEmbedBytes} bytes.`);
+
+    return '';
+  }
+
+  walk.embeds += 1;
+
+  const attributes = cleanAttributes(
+    { ...element, attrs: element.attrs.filter(({ name }) => name !== 'data-embed-srcdoc') },
+    walk,
+  );
+
+  return `<x-embed${attributes} data-embed-srcdoc="${escapeAttr(document)}"></x-embed>`;
+}
+
+function checkCustomElement(element: Element, walk: Walk): void {
+  if (element.tagName === 'x-shape') {
+    const kind = (getAttribute(element, 'kind') ?? 'rect').toLowerCase();
+
+    if (!ALLOWED_SHAPE_SET.has(kind)) walk.holdReason = `Unknown <x-shape kind="${kind}">.`;
+  }
+
+  if (element.tagName === 'x-icon') {
+    const name = getAttribute(element, 'name');
+
+    if (name && !resolveSlideIconName(name)) {
+      warn(walk, `Unknown <x-icon name="${name}">; fell back to Star.`);
+    }
+  }
+}
+
+function cleanElement(element: Element, walk: Walk, outerDivs: number): string {
+  const tag = element.tagName.toLowerCase();
+  const svg = isSvg(element);
+
+  if (tag === 'aside') return '';
+
+  if (DROPPED_TAGS.has(tag)) {
+    if (tag === 'script' || tag === 'iframe' || tag === 'object') {
+      walk.diagnostics.push({
+        level: 'error',
+        message: `Disallowed <${tag}> tag removed outside <x-embed>.`,
+      });
+    } else {
+      warn(walk, `Removed unsupported <${tag}> tag.`);
     }
 
-    if (name === 'style') {
-      const cleanStyle = sanitizeInlineStyle(value);
+    return '';
+  }
 
-      if (cleanStyle) kept.push(`style="${escapeAttr(cleanStyle)}"`);
+  const allowed = (svg ? ALLOWED_SVG_TAGS : ALLOWED_HTML_TAGS).has(tag);
 
-      continue;
-    }
+  if (!allowed) {
+    warn(walk, `Unsupported tag <${tag}> stripped.`);
 
-    if (name === 'href') {
-      if (tag === 'a') {
-        if (isSafeHref(value)) {
-          kept.push(`href="${escapeAttr(value)}"`);
-          kept.push('target="_blank"');
-          kept.push('rel="noopener noreferrer"');
-        } else {
-          diagnostics.push({
-            level: 'warning',
-            message: `Dropped unsafe link href "${value.slice(0, 40)}".`,
-          });
-        }
-      }
+    if (!svg) return cleanChildren(element, walk, outerDivs);
+  }
 
-      continue;
-    }
+  if (tag === 'x-embed') return cleanEmbed(element, walk);
 
-    if (name === 'src') {
-      if (tag === 'img') {
-        if (isSafeImageSrc(value)) {
-          kept.push(`src="${escapeAttr(value)}"`);
-        } else {
-          diagnostics.push({
-            level: 'warning',
-            message: `Dropped unsafe image src "${value.slice(0, 40)}".`,
-          });
-        }
-      }
+  if (tag === 'svg') {
+    const { startOffset, endOffset } = element.sourceCodeLocation!;
 
-      continue;
-    }
+    if (endOffset - startOffset > SLIDE_LIMITS.maxSvgBytes) {
+      warn(walk, `Inline <svg> exceeded ${SLIDE_LIMITS.maxSvgBytes} bytes and was omitted.`);
 
-    if (
-      name === 'id' ||
-      name === 'class' ||
-      name === 'lang' ||
-      name === 'dir' ||
-      name === 'hidden' ||
-      name === 'alt' ||
-      name === 'title' ||
-      name === 'width' ||
-      name === 'height' ||
-      name === 'colspan' ||
-      name === 'rowspan' ||
-      name === 'viewbox' ||
-      name === 'preserveaspectratio' ||
-      name === 'xmlns' ||
-      name === 'fill' ||
-      name === 'stroke' ||
-      name === 'stroke-width' ||
-      name === 'role' ||
-      name.startsWith('aria-') ||
-      name.startsWith('data-') ||
-      (tag === 'x-shape' && name === 'kind') ||
-      (tag === 'x-icon' && name === 'name') ||
-      (tag === 'x-connector' &&
-        (name === 'x1' ||
-          name === 'y1' ||
-          name === 'x2' ||
-          name === 'y2' ||
-          name === 'head' ||
-          name === 'head-start' ||
-          name === 'head-end' ||
-          name === 'route' ||
-          name === 'bend' ||
-          name === 'from'))
-    ) {
-      if (
-        name === 'hidden' &&
-        match[2] === undefined &&
-        match[3] === undefined &&
-        match[4] === undefined
-      ) {
-        kept.push('hidden');
-      } else {
-        const preservedName =
-          name === 'viewbox'
-            ? 'viewBox'
-            : name === 'preserveaspectratio'
-              ? 'preserveAspectRatio'
-              : name;
-
-        kept.push(`${preservedName}="${escapeAttr(value)}"`);
-      }
+      return '';
     }
   }
 
-  return kept.length ? ` ${kept.join(' ')}` : '';
+  const divs = outerDivs + (tag === 'div' ? 1 : 0);
+
+  if (!svg || tag === 'svg') walk.elements += 1;
+
+  walk.deepestDiv = Math.max(walk.deepestDiv, divs);
+  checkCustomElement(element, walk);
+
+  const name = allowed ? element.tagName : 'g';
+  const open = `<${name}${cleanAttributes(element, walk)}>`;
+
+  if (VOID_TAGS.has(tag)) return open;
+
+  const children = cleanChildren(element, walk, divs);
+
+  if (tag === 'pre' && children.startsWith('\n')) return `${open}\n${children}</${name}>`;
+
+  return Object.hasOwn(TAG_ATTRIBUTES, tag)
+    ? `${open}</${name}>${children}`
+    : `${open}${children}</${name}>`;
+}
+
+function cleanNode(node: DefaultTreeAdapterTypes.ChildNode, walk: Walk, divs: number): string {
+  if ('tagName' in node) return cleanElement(node, walk, divs);
+  if ('value' in node) return escapeText(node.value);
+
+  return '';
+}
+
+function getLimitReason(walk: Walk): string | undefined {
+  if (walk.elements > SLIDE_LIMITS.maxElementsPerSlide) {
+    return `Slide has ${walk.elements} elements (limit is ${SLIDE_LIMITS.maxElementsPerSlide}).`;
+  }
+
+  if (walk.deepestDiv > SLIDE_LIMITS.maxDivNesting) {
+    return `Slide nests <div> ${walk.deepestDiv} levels deep (limit is ${SLIDE_LIMITS.maxDivNesting}).`;
+  }
+
+  return walk.holdReason;
+}
+
+function holdSlide(
+  holdReason: string,
+  { diagnostics = [], html = '' }: { diagnostics?: SlideDiagnostic[]; html?: string } = {},
+): SanitizedSlideResult {
+  return {
+    html,
+    held: true,
+    holdReason,
+    diagnostics: [...diagnostics, { level: 'error', message: holdReason }],
+  };
 }
 
 /**
- * Regex-based structural sanitizer that works in both Node (unit tests / server validation) and
- * Browser environments. Enforces Claude Desktop Slides' untrusted-input boundary (`format.md:55`),
- * strips dangerous tags/handlers/URLs, extracts `<aside>` speaker notes, and holds invalid slides.
+ * Parses a slide and writes it again from the tags and attributes on the allow lists, so nothing
+ * from the source is passed through. Slides over a limit are held. Runs in Node and the browser.
  */
 export function sanitizeSlideHtml(rawHtml: string, slideId = 'slide'): SanitizedSlideResult {
-  const diagnostics: SlideDiagnostic[] = [];
+  if (rawHtml.length > SLIDE_LIMITS.maxSlideHtmlLength) return holdSlide(TOO_BIG_REASON);
 
-  if (!rawHtml || !rawHtml.trim()) {
-    return {
-      html: `<section id="${escapeAttr(slideId)}"></section>`,
-      notes: '',
-      held: false,
-      diagnostics: [],
-      elementCount: 0,
-    };
-  }
+  const slide = parseSlide(rawHtml);
 
-  if (rawHtml.length > SLIDE_LIMITS.maxSlideHtmlLength) {
-    return {
-      html: '',
-      notes: '',
-      held: true,
-      holdReason: `Slide exceeds the ${Math.round(SLIDE_LIMITS.maxSlideHtmlLength / 1000)} KB size limit.`,
-      diagnostics: [{ level: 'error', message: 'Slide HTML exceeds maximum size.' }],
-      elementCount: 0,
-    };
-  }
+  if (!slide) return holdSlide(PARSE_LIMIT_REASON);
 
-  let notes = '';
-  let working = rawHtml.replace(/<!--[\s\S]*?-->/g, '');
-  const asideMatch = /<aside\b[^>]*>([\s\S]*?)<\/aside>/i.exec(working);
-
-  if (asideMatch) {
-    notes = asideMatch[1]
-      .replace(/<[^>]+>/g, '')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .trim()
-      .slice(0, SLIDE_LIMITS.maxNotesLength);
-
-    working = working.replace(asideMatch[0], '');
-  }
-
-  const embeds: Array<{ token: string; style: string; payload: string }> = [];
-
-  working = working.replace(
-    /<x-embed\b([^>]*)>([\s\S]*?)<\/x-embed>/gi,
-    (_full, attrs: string, inner: string) => {
-      if (embeds.length >= SLIDE_LIMITS.maxEmbedsPerSlide) {
-        diagnostics.push({
-          level: 'warning',
-          message: `Dropped <x-embed> past the ${SLIDE_LIMITS.maxEmbedsPerSlide}-per-slide limit.`,
-        });
-
-        return '';
-      }
-
-      if (inner.length > SLIDE_LIMITS.maxEmbedBytes) {
-        diagnostics.push({
-          level: 'warning',
-          message: `Dropped <x-embed> over ${SLIDE_LIMITS.maxEmbedBytes} bytes.`,
-        });
-
-        return '';
-      }
-
-      const styleMatch = /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
-      const style = sanitizeInlineStyle(styleMatch?.[1] ?? styleMatch?.[2] ?? '');
-      const token = `__FROGBOT_SLIDE_EMBED_${embeds.length}__`;
-
-      embeds.push({ token, style, payload: inner });
-
-      return token;
-    },
-  );
-
-  for (const forbidden of FORBIDDEN_TAGS) {
-    const tagRe = new RegExp(
-      `<${forbidden}\\b[^>]*>[\\s\\S]*?<\\/${forbidden}>|<${forbidden}\\b[^>]*\\/?>`,
-      'gi',
-    );
-
-    if (tagRe.test(working)) {
-      if (forbidden === 'script' || forbidden === 'iframe' || forbidden === 'object') {
-        diagnostics.push({
-          level: 'error',
-          message: `Disallowed <${forbidden}> tag removed outside <x-embed>.`,
-        });
-      } else {
-        diagnostics.push({
-          level: 'warning',
-          message: `Removed unsupported <${forbidden}> tag.`,
-        });
-      }
-
-      working = working.replace(tagRe, '');
-    }
-  }
-
-  working = working.replace(
-    /<svg\b([^>]*)>([\s\S]*?)<\/svg>/gi,
-    (full, attrs: string, inner: string) => {
-      if (full.length > SLIDE_LIMITS.maxSvgBytes) {
-        diagnostics.push({
-          level: 'warning',
-          message: `Inline <svg> exceeded ${SLIDE_LIMITS.maxSvgBytes} bytes and was omitted.`,
-        });
-
-        return '';
-      }
-
-      if (/<(?:script|foreignobject)\b/i.test(inner)) {
-        diagnostics.push({
-          level: 'error',
-          message: 'Inline <svg> contained disallowed <script> or <foreignObject>.',
-        });
-
-        return '';
-      }
-
-      const cleanInner = inner
-        .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-        .replace(/\s+(?:xlink:)?href\s*=\s*(?:"(?!#)[^"]*"|'(?!#)[^']*')/gi, '')
-        .replace(/<\/?([a-zA-Z][\w:-]*)/g, (tagMatch, tagName: string) => {
-          if (!ALLOWED_SVG_TAGS.has(tagName.toLowerCase())) {
-            return tagMatch.startsWith('</') ? '</g' : '<g';
-          }
-
-          return tagMatch;
-        });
-
-      const cleanAttrs = sanitizeTagAttributes('svg', attrs, diagnostics);
-
-      return `<svg${cleanAttrs}>${cleanInner}</svg>`;
-    },
-  );
-
-  let elementCount = 0;
-  let divDepth = 0;
-  let maxDivDepth = 0;
-  let tableCells = 0;
-  let holdReason: string | undefined;
-
-  const svgs: string[] = [];
-
-  working = working.replace(/<svg\b[\s\S]*?<\/svg>/gi, (svgBlock) => {
-    const token = `__FROGBOT_SLIDE_SVG_${svgs.length}__`;
-
-    svgs.push(svgBlock);
-    elementCount += 1;
-
-    return token;
-  });
-
-  working = working.replace(
-    /<(\/?)([a-zA-Z][\w-]*)([^>]*)(\/?)>/g,
-    (_full, slash: string, rawTag: string, rawAttrs: string, selfClose: string) => {
-      const tag = rawTag.toLowerCase();
-
-      if (!ALLOWED_HTML_TAGS.has(tag)) {
-        diagnostics.push({ level: 'warning', message: `Unsupported tag <${tag}> stripped.` });
-
-        return '';
-      }
-
-      if (slash) {
-        if (tag === 'div') divDepth = Math.max(0, divDepth - 1);
-
-        return `</${tag}>`;
-      }
-
-      elementCount += 1;
-
-      if (tag === 'div' && !selfClose) {
-        divDepth += 1;
-        maxDivDepth = Math.max(maxDivDepth, divDepth);
-      }
-
-      if (tag === 'td' || tag === 'th') {
-        tableCells += 1;
-      }
-
-      if (tag === 'x-shape') {
-        const kindMatch = /\bkind\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(rawAttrs);
-        const kind = (kindMatch?.[1] ?? kindMatch?.[2] ?? 'rect').toLowerCase();
-
-        if (!ALLOWED_SHAPE_SET.has(kind)) {
-          holdReason = `Unknown <x-shape kind="${kind}">.`;
-          diagnostics.push({ level: 'error', message: holdReason });
-        }
-      }
-
-      if (tag === 'x-icon') {
-        const nameMatch = /\bname\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(rawAttrs);
-        const iconName = nameMatch?.[1] ?? nameMatch?.[2] ?? '';
-
-        if (iconName && !resolveSlideIconName(iconName)) {
-          diagnostics.push({
-            level: 'warning',
-            message: `Unknown <x-icon name="${iconName}">; fell back to Star.`,
-          });
-        }
-      }
-
-      const cleanAttrs = sanitizeTagAttributes(tag, rawAttrs, diagnostics);
-
-      return `<${tag}${cleanAttrs}${selfClose ? ' /' : ''}>`;
-    },
-  );
-
-  if (elementCount > SLIDE_LIMITS.maxElementsPerSlide) {
-    holdReason = `Slide has ${elementCount} elements (limit is ${SLIDE_LIMITS.maxElementsPerSlide}).`;
-    diagnostics.push({ level: 'error', message: holdReason });
-  } else if (maxDivDepth > SLIDE_LIMITS.maxDivNesting) {
-    holdReason = `Slide nests <div> ${maxDivDepth} levels deep (limit is ${SLIDE_LIMITS.maxDivNesting}).`;
-    diagnostics.push({ level: 'error', message: holdReason });
-  } else if (tableCells > SLIDE_LIMITS.maxTableCells) {
-    holdReason = `Slide has ${tableCells} table cells (limit is ${SLIDE_LIMITS.maxTableCells}).`;
-    diagnostics.push({ level: 'error', message: holdReason });
-  }
-
-  svgs.forEach((svgBlock, idx) => {
-    working = working.replace(`__FROGBOT_SLIDE_SVG_${idx}__`, svgBlock);
-  });
-
-  embeds.forEach((embed) => {
-    const encoded = escapeAttr(embed.payload);
-
-    working = working.replace(
-      embed.token,
-      `<x-embed style="${escapeAttr(embed.style)}" data-embed-srcdoc="${encoded}"></x-embed>`,
-    );
-  });
-
-  const trimmed = working.trim();
-  const hasSection = /^<section\b/i.test(trimmed);
-  const finalHtml = hasSection
-    ? trimmed
-    : `<section id="${escapeAttr(slideId)}">${trimmed}</section>`;
-
-  return {
-    html: finalHtml,
-    notes,
-    held: Boolean(holdReason),
-    holdReason,
-    diagnostics,
-    elementCount,
+  const walk: Walk = {
+    diagnostics: [],
+    elements: 0,
+    embeds: 0,
+    deepestDiv: 0,
   };
+
+  const content = cleanChildren(slide, walk, 0).trim();
+  const html = /^<section\b/.test(content)
+    ? content
+    : `<section id="${escapeAttr(slideId)}">${content}</section>`;
+
+  if (html.length > SLIDE_LIMITS.maxSlideHtmlLength) return holdSlide(TOO_BIG_REASON);
+
+  const reason = getLimitReason(walk);
+
+  return reason
+    ? holdSlide(reason, { diagnostics: walk.diagnostics, html })
+    : { html, held: false, diagnostics: walk.diagnostics };
 }

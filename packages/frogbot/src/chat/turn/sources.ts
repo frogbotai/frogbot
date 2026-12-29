@@ -17,7 +17,7 @@ export function sourceId({ collection, id }: Pick<ToolSource, 'collection' | 'id
   return `${collection}:${id}`;
 }
 
-function isToolSource(source: unknown): source is ToolSource {
+export function isToolSource(source: unknown): source is ToolSource {
   const { collection, id } = (source ?? {}) as Partial<Record<keyof ToolSource, unknown>>;
 
   return typeof collection === 'string' && (typeof id === 'string' || typeof id === 'number');

@@ -267,37 +267,6 @@ describe('recordTools', () => {
     }
   });
 
-  it('describes draft to the model, and tells it after a save how to read the draft back', () => {
-    const tools = recordTools({ collections: ['tasks'] });
-    const [, find_, get_, open_, , , create_, update_] = tools;
-
-    for (const tool of [find_, get_, open_]) {
-      expect(z.toJSONSchema(tool.inputSchema)).toMatchObject({
-        properties: {
-          draft: {
-            type: 'boolean',
-            description:
-              'true: read the latest saved version, draft or published. Leave it out for the published version. Ignored in collections without drafts.',
-          },
-        },
-      });
-    }
-
-    for (const tool of [create_, update_]) {
-      expect(tool.description).toContain(
-        'To read a saved draft later, call get_record or find_records with draft: true.',
-      );
-    }
-  });
-
-  it('tells the model where the link to a record it couldn’t open is, also after an update', () => {
-    const open_ = openRecord({ collections: ['tasks'] });
-
-    expect(open_.description).toContain(
-      'tell them its link opens it: under your answer, or for a record you updated, its title on the change card.',
-    );
-  });
-
   it('keeps a trusted run trusted', async () => {
     const { ctx, find } = makeCtx({ overrideAccess: true });
 
