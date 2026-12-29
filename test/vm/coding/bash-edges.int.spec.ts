@@ -71,7 +71,10 @@ describe('coding tools: bash edge cases', () => {
 
       const bin = mkdtempSync(join(tmpdir(), 'frogbot-shell-'));
       const execute = () =>
-        spawnSync(command[0], command.slice(1), { env: { PATH: bin }, encoding: 'utf8' });
+        spawnSync(command[0], command.slice(1), {
+          env: { PATH: bin, NODE_ENV: 'test' },
+          encoding: 'utf8',
+        });
 
       onTestFinished(() => rmSync(bin, { recursive: true, force: true }));
       symlinkSync('/bin/sh', join(bin, 'sh'));
