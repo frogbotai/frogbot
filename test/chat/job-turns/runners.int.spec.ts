@@ -34,7 +34,7 @@ describe('job turns and their runners', () => {
 
   beforeAll(async () => {
     model = await startStubChatModel(modelPort);
-    booted = await bootFrogBot(dirname, 'chat-job-turns');
+    booted = await bootFrogBot(dirname, 'chat-job-turn-runners');
   });
 
   beforeEach(async () => {
@@ -196,6 +196,47 @@ describe('job turns and their runners', () => {
     expect(model.requests).toHaveLength(1);
   });
 
+  async function ownClaim(id: number | string, ms = 60_000) {
+    await booted.payload.db.updateJobs({
+      data: {
+        processingToken: `own-${Date.now()}`,
+        processingUntil: new Date(Date.now() + ms).toISOString(),
+      },
+      where: { id: { equals: id } },
+      returning: false,
+    });
+  }
+
+  it('waits for this process runner that holds the lease, then answers with the reply', async () => {
+    const jobs = booted.frogbot.jobs;
+    const runByID = jobs.runByID.bind(jobs);
+
+    vi.spyOn(jobs, 'runByID').mockImplementation(async (args) => {
+      await ownClaim(args.id);
+
+      setTimeout(() => {
+        void booted.payload.db
+          .updateOne({
+            collection: 'payload-jobs',
+            id: args.id,
+            data: { processingUntil: null, processingToken: null },
+          })
+          .then(() => runByID(args));
+      }, 300);
+
+      return undefined as never;
+    });
+
+    model.respond({ text: 'Here.' });
+
+    const response = await post(`/agents/${agentSlug}`, { prompt: 'Hi' });
+
+    expect({ status: response.status, body: await response.json() }).toMatchObject({
+      status: 200,
+      body: { status: 'completed', text: 'Here.' },
+    });
+  });
+
   it('runs the frogbot queue, so a turn job runByID did not start is still picked up', async () => {
     const autoRun = booted.payload.config.jobs.autoRun;
     const entries = typeof autoRun === 'function' ? await autoRun(booted.payload) : (autoRun ?? []);
@@ -267,7 +308,7 @@ describe('job turns and their runners', () => {
   it.each([
     ['a job agent', agentSlug],
     ['an agent with turn.job false', inlineAgentSlug],
-  ])('runs a streamMessage turn on %s whose req is inside a transaction', async (_label, slug) => {
+  ])('starts a wait: false turn on %s whose req is inside a transaction', async (_label, slug) => {
     const chat = await booted.frogbot.create({
       collection: chatsSlug,
       data: { agent: slug, user: member.id as number },

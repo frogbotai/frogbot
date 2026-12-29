@@ -41,6 +41,7 @@ import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
+import { transactionEnded } from '../jobs/claims.js';
 import { bindMCPConnections, type MCPConnections } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
 import type { CompactionInput } from '../memory/agent.js';
@@ -1038,30 +1039,39 @@ export function createAgentInstance(
 
     if (context.status === 'queued') return context;
 
-    const turn = await hostTurn({
-      req,
-      agent: instance,
-      claim: context.claim,
-      uiMessages: context.uiMessages,
-      selection: context.selection,
-      clientTools,
-      overrideAccess,
-      autoApprove: runOpts.autoApprove,
-      abortSignal: runOpts.abortSignal,
-      ...(wait === false
-        ? { detached: true }
-        : {
-            onError: (error: unknown) => {
-              throw error;
-            },
-          }),
-    }).catch((error: unknown) => {
+    const started = { chatId: context.chatId, turnId: context.claim.attempt };
+
+    const host = () =>
+      hostTurn({
+        req,
+        agent: instance,
+        claim: context.claim,
+        uiMessages: context.uiMessages,
+        selection: context.selection,
+        clientTools,
+        overrideAccess,
+        autoApprove: runOpts.autoApprove,
+        abortSignal: runOpts.abortSignal,
+        ...(wait === false
+          ? { detached: true }
+          : {
+              onError: (error: unknown) => {
+                throw error;
+              },
+            }),
+      });
+
+    if (wait === false && (await req.transactionID) !== undefined) {
+      void startAfterCommit({ req, chatId: context.chatId, host });
+
+      return { status: 'started', ...started };
+    }
+
+    const turn = await host().catch((error: unknown) => {
       if (isRunningElsewhere(error)) return undefined;
 
       throw error;
     });
-
-    const started = { chatId: context.chatId, turnId: context.claim.attempt };
 
     if (wait === false) return { status: 'started', ...started };
 
@@ -1086,6 +1096,31 @@ export function createAgentInstance(
   bindMCPConnections(instance, deps.mcp);
 
   return instance;
+}
+
+async function startAfterCommit({
+  req,
+  chatId,
+  host,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  host: () => Promise<unknown>;
+}): Promise<void> {
+  try {
+    if (!(await transactionEnded(req))) return;
+
+    delete req.transactionID;
+
+    await host();
+  } catch (error) {
+    if (isRunningElsewhere(error)) return;
+
+    req.frogbot.logger.error(
+      { err: error, chatId },
+      '[frogbot] A turn started inside a transaction failed after it committed.',
+    );
+  }
 }
 
 async function generateResultOf({ result }: TurnStream): Promise<AgentGenerateResult> {

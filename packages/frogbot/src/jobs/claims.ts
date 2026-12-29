@@ -1,7 +1,28 @@
 import type { Payload } from 'payload';
 
+import { toPayloadRequest } from '../seams/request.js';
+import type { FrogBotRequest } from '../types/request.js';
 import { getJobRunContext, isJobClaim } from './run.js';
 import { dropLeases, holdLease, isStopping, trackClaim, trackJobs } from './stop.js';
+
+const endings = new WeakMap<Payload, Map<number | string, ((committed: boolean) => void)[]>>();
+
+/**
+ * Settles once the transaction `req` is in ends: `true` when it committed, `false` when it rolled
+ * back. Work that must see the transaction's rows from outside it, such as a turn started inside a
+ * collection hook that outlives the hook, waits for it.
+ */
+export async function transactionEnded(req: FrogBotRequest): Promise<boolean> {
+  const payloadReq = toPayloadRequest(req);
+  const transactionID = await payloadReq.transactionID;
+  const waiting = endings.get(payloadReq.payload);
+
+  if (transactionID === undefined || !waiting) return true;
+
+  return new Promise((resolve) => {
+    waiting.set(transactionID, [...(waiting.get(transactionID) ?? []), resolve]);
+  });
+}
 
 /** Tracks the job leases `payload` claims, so a stopping server gives them back and claims no more. */
 export function trackClaims({ payload }: { payload: Payload }): void {
@@ -18,25 +39,40 @@ export function trackClaims({ payload }: { payload: Payload }): void {
   trackJobs({ payload, release });
 
   const transactions = new Map<number | string, (() => void)[]>();
+  const waiters = new Map<number | string, ((committed: boolean) => void)[]>();
 
-  const endTransaction = (end: typeof payload.db.commitTransaction): typeof end => {
+  endings.set(payload, waiters);
+
+  const endTransaction = (
+    end: typeof payload.db.commitTransaction,
+    committing: boolean,
+  ): typeof end => {
     const nativeEnd = end.bind(payload.db);
 
     return async (id) => {
+      let committed = false;
+
       try {
-        return await nativeEnd(id);
+        const result = await nativeEnd(id);
+
+        committed = committing;
+
+        return result;
       } finally {
         const key = await id;
 
         for (const resolve of transactions.get(key) ?? []) resolve();
 
+        for (const resolve of waiters.get(key) ?? []) resolve(committed);
+
         transactions.delete(key);
+        waiters.delete(key);
       }
     };
   };
 
-  payload.db.commitTransaction = endTransaction(payload.db.commitTransaction);
-  payload.db.rollbackTransaction = endTransaction(payload.db.rollbackTransaction);
+  payload.db.commitTransaction = endTransaction(payload.db.commitTransaction, true);
+  payload.db.rollbackTransaction = endTransaction(payload.db.rollbackTransaction, false);
 
   payload.db.updateJobs = async (args) => {
     if (!isJobClaim(args.data)) return nativeUpdateJobs(args);
