@@ -14,6 +14,7 @@ import { mongooseAggregateAdapter } from './aggregate/index.js';
 import { installPartialCompoundIndexes } from './compoundIndexes.js';
 import { installJobIndexes } from './jobIndexes.js';
 import { pruneJobLogs } from './jobLogs.js';
+import { installOrderIndexes } from './orderIndexes.js';
 import { mongooseSearchAdapter } from './search/index.js';
 import { createUpdateJobs } from './updateJobs.js';
 
@@ -84,6 +85,7 @@ export const mongooseAdapter = (
 
       installJobIndexes(database);
       installPartialCompoundIndexes(database);
+      installOrderIndexes(database);
 
       database.updateJobs = createUpdateJobs(database);
 
