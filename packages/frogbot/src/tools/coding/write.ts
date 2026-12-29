@@ -57,7 +57,7 @@ export function write(options: CodingToolOptions = {}): Tool<typeof writeInput, 
     async execute(input, ctx) {
       const vmId = await chatVMId(ctx);
 
-      return oneAtATime(vmId, () =>
+      return oneAtATime(vmId, ctx.abortSignal, () =>
         onChatVM(ctx, (target) =>
           plainFileErrors(input.path, async () => {
             await refuseLinks(ctx, target, input.path);
@@ -67,8 +67,10 @@ export function write(options: CodingToolOptions = {}): Tool<typeof writeInput, 
 
             if (existing?.type === 'directory') refuse(`'${input.path}' is a directory.`);
 
+            ctx.abortSignal?.throwIfAborted();
             await files.mkdir({ ...target, path: posix.dirname(input.path) });
 
+            ctx.abortSignal?.throwIfAborted();
             const body = encoder.encode(input.content);
 
             await files.write({ ...target, path: input.path, body });

@@ -111,6 +111,8 @@ async function applyEdit(
       text,
     );
 
+  ctx.abortSignal?.throwIfAborted();
+
   try {
     await ctx.req.frogbot.vm.files.write({
       ...target,
@@ -157,7 +159,7 @@ export function edit(options: CodingToolOptions = {}): Tool<typeof editInput, Ed
     async execute(input, ctx) {
       const vmId = await chatVMId(ctx);
 
-      return oneAtATime(vmId, () =>
+      return oneAtATime(vmId, ctx.abortSignal, () =>
         onChatVM(ctx, (target) => plainFileErrors(input.path, () => applyEdit(ctx, target, input))),
       );
     },
