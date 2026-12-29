@@ -278,7 +278,7 @@ export function withDrive(
       : {}),
     trash: true,
     ...(kind === 'file' ? { versions: collection.versions ?? true } : {}),
-    access: { ...collection.access, ...driveAccess(runtime, collection.access) },
+    access: { ...collection.access, ...driveAccess(runtime, kind, collection.access) },
     fields: [
       ...collection.fields,
       ...(kind === 'file' ? fileFields() : []),
