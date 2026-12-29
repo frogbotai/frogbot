@@ -10,7 +10,10 @@ const stopModule = pathToFileURL(resolve('packages/frogbot/dist/jobs/stop.js')).
 
 type Exit = { code: number | null; signal: NodeJS.Signals | null; stdout: string };
 
-function server(body: string): Promise<Exit> {
+function server(
+  body: string,
+  signals: Array<[number, NodeJS.Signals]> = [[0, 'SIGTERM']],
+): Promise<Exit> {
   const file = join(mkdtempSync(join(tmpdir(), 'frogbot-stop-')), 'server.mjs');
 
   writeFileSync(
@@ -31,7 +34,9 @@ console.log('ready');
 
       stdout += chunk.toString();
 
-      if (ready && stdout.includes('ready')) child.kill('SIGTERM');
+      if (!ready || !stdout.includes('ready')) return;
+
+      for (const [delay, signal] of signals) setTimeout(() => child.kill(signal), delay);
     });
 
     child.on('exit', (code, signal) => done({ code, signal, stdout }));
@@ -82,4 +87,20 @@ setInterval(() => {}, 1000);
 
   expect({ code: result.code, signal: result.signal }).toEqual({ code: null, signal: 'SIGTERM' });
   expect(result.stdout).toContain('drained');
+});
+
+it('a second signal during the drain waits for the drain instead of killing the process', async () => {
+  const result = await server(
+    `
+drainOnStop(() => new Promise((done) => setTimeout(() => { console.log('drained'); done(); }, 1000)));
+setInterval(() => {}, 1000);
+`,
+    [
+      [0, 'SIGTERM'],
+      [200, 'SIGINT'],
+    ],
+  );
+
+  expect(result.stdout).toContain('drained');
+  expect({ code: result.code, signal: result.signal }).toEqual({ code: null, signal: 'SIGTERM' });
 });

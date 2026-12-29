@@ -5,6 +5,7 @@ import type { UIMessage, UIMessageChunk } from 'ai';
 import {
   drainTurns,
   findTurnState,
+  MAX_TURN_RESUMES,
   resetTurnDrain,
   RESTART_NOTE,
   resumeExpiredTurns,
@@ -105,6 +106,29 @@ describe('draining job turns', () => {
     expect(response.status).toBe(202);
 
     return (await response.json()) as { chatId: string };
+  }
+
+  async function send(body: Record<string, unknown>): Promise<Response> {
+    return fetch(`${booted.baseUrl}/api/agents/${agentSlug}`, {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function sweep(): Promise<number> {
+    return resumeExpiredTurns(await booted.frogbot.createRequest({}));
+  }
+
+  async function logged(chatId: string): Promise<UIMessageChunk[]> {
+    const { docs } = await booted.payload.db.find<{ chunks: UIMessageChunk[] }>({
+      collection: turnEventsSlug,
+      where: { chat: { equals: String(chatId) } },
+      sort: 'seq',
+      limit: 0,
+    });
+
+    return docs.flatMap(({ chunks }) => chunks);
   }
 
   async function turnRow(chatId: string): Promise<TurnRow> {
@@ -279,5 +303,82 @@ describe('draining job turns', () => {
     expect(model.requests).toHaveLength(1);
     expect(JSON.stringify(model.requests[0])).not.toContain(RESTART_NOTE);
     expect((await turnRow(chatId)).resumes).toBe(1);
+  });
+
+  it('answers a send queued while draining when another server runs its job before the sweep', async () => {
+    model.respond({ text: 'Done.' });
+
+    await drainTurns();
+
+    const { chatId } = await start('Hi');
+
+    expect((await turnRow(chatId)).job).toBeTruthy();
+
+    resetTurnDrain();
+    await booted.payload.jobs.run({ queue: 'frogbot', overrideAccess: true });
+    await sweep();
+    await idle(chatId);
+
+    expect(texts((await replies(chatId))[0])).toEqual(['Done.']);
+    expect(model.requests).toHaveLength(1);
+    expect(JSON.stringify(model.requests[0])).not.toContain(RESTART_NOTE);
+  });
+
+  it('ends a turn that never started on the claim past the resume cap', async () => {
+    model.respond({ text: 'Should not run.' });
+
+    await drainTurns();
+
+    const { chatId } = await start('Hi');
+
+    await booted.payload.db.updateOne({
+      collection: turnsSlug,
+      where: { id: { equals: String(chatId) } },
+      data: { resumes: MAX_TURN_RESUMES },
+    });
+
+    resetTurnDrain();
+    await sweep();
+    await idle(chatId);
+
+    expect(model.requests).toHaveLength(0);
+    expect(await logged(chatId)).toContainEqual(
+      expect.objectContaining({ type: 'error', code: 'turn.resume-limit' }),
+    );
+  });
+
+  it('hands over a queued message promoted while draining', async () => {
+    const hold = deferred();
+
+    release.push(hold.resolve);
+    model.respond({ text: 'First.', hold: hold.promise }, { text: 'Second.' });
+
+    const { chatId } = await start('One');
+
+    await running(chatId);
+
+    const drained = drainTurns({ window: 10_000 });
+    const queued = await send({ prompt: 'Two', chatId, delivery: 'queue' });
+
+    expect(queued.status).toBe(202);
+
+    hold.resolve();
+    await drained;
+
+    const { docs } = await booted.payload.db.find<{ status?: string }>({
+      collection: messagesSlug,
+      where: { chat: { equals: String(chatId) }, role: { equals: 'user' } },
+      sort: 'createdAt',
+      limit: 0,
+    });
+
+    expect(docs.map(({ status }) => status)).not.toContain('queued');
+    expect((await turnRow(chatId)).state).toBe('running');
+
+    resetTurnDrain();
+    await sweep();
+    await idle(chatId);
+
+    expect((await replies(chatId)).map(texts)).toEqual([['First.'], ['Second.']]);
   });
 });
