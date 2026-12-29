@@ -104,16 +104,23 @@ describe('a thread trashed while its job turn has lost its server', () => {
     });
 
     const resumed = await resumeExpiredTurns(await booted.frogbot.createRequest({}));
-    const { totalDocs: jobs } = await booted.frogbot.find({
-      collection: 'payload-jobs',
-      where: { taskSlug: { equals: TURN_TASK_SLUG } },
-      limit: 0,
-      overrideAccess: true,
-    });
 
     open();
 
     expect(resumed).toBe(0);
-    expect(jobs).toBe(1);
+
+    await vi.waitFor(
+      async () => {
+        const { docs } = await booted.payload.db.find<{ completedAt?: string | null }>({
+          collection: 'payload-jobs',
+          where: { taskSlug: { equals: TURN_TASK_SLUG } },
+          limit: 0,
+        });
+
+        expect(docs).toHaveLength(1);
+        expect(docs[0]?.completedAt).toBeTruthy();
+      },
+      { timeout: 10_000 },
+    );
   });
 });

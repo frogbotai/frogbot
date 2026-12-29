@@ -18,6 +18,7 @@ import {
   modelPort,
   notesSlug,
   turnEventsSlug,
+  turnsSlug,
   usersSlug,
 } from '../shared.js';
 import { inlineAgentSlug } from './config.js';
@@ -157,6 +158,17 @@ describe('chat turns as jobs', () => {
     });
 
     return docs.map((doc) => String((doc as { text?: string | null }).text ?? ''));
+  }
+
+  async function lastOutcome(chatId: number | string): Promise<string | null | undefined> {
+    const chat = await booted.frogbot.findByID({
+      collection: chatsSlug,
+      id: chatId,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    return chat.lastOutcome;
   }
 
   async function newChat(): Promise<number | string> {
@@ -457,6 +469,44 @@ describe('chat turns as jobs', () => {
 
     expect(outcome(job)).toBe('stopped');
     await expect(turnState(started.chatId)).resolves.toBe('idle');
+    expect(await lastOutcome(started.chatId)).toBe('stopped');
+  });
+
+  it('saves a job turn stopped before it started as stopped', async () => {
+    const chatId = await newChat();
+    const claim = await claimTurn({
+      req: await booted.frogbot.createRequest({}),
+      chatId,
+      from: 'idle',
+    });
+
+    await booted.payload.db.updateOne({
+      collection: turnsSlug,
+      where: { id: { equals: String(chatId) } },
+      data: { stopRequestedAt: new Date().toISOString() },
+    });
+
+    const job = await booted.frogbot.jobs.queue({
+      task: TURN_TASK_SLUG as never,
+      input: {
+        chatId,
+        agent: agentSlug,
+        turnId: claim!.attempt,
+        user: { collection: usersSlug, id: users[memberName].id },
+        overrideAccess: false,
+        context: {},
+        selection: {},
+      },
+      overrideAccess: true,
+    });
+
+    await booted.frogbot.jobs.runByID({ id: job.id, overrideAccess: true });
+
+    const [done] = await finishedJobs(1);
+
+    expect(outcome(done)).toBe('stopped');
+    expect(model.requests).toEqual([]);
+    expect(await lastOutcome(chatId)).toBe('stopped');
   });
 
   it('keeps generate without a chatId in its caller', async () => {
