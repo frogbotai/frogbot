@@ -1,9 +1,13 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { FrogBot } from 'frogbot';
 import type { BashOutputResult, BashResult } from 'frogbot/tools';
 import { bash, bashOutput } from 'frogbot/tools';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { codingHarness } from './harness.js';
 import { HUGE_LINES, ran } from './shared.js';
@@ -52,6 +56,33 @@ describe('coding tools: bash edge cases', () => {
     expect(ran.map(({ command }) => command)).toEqual(['echo first', 'echo second']);
     expect([first.output, second.output]).toEqual(['echo first\n', 'echo second\n']);
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'prefers Bash but runs once with only sh installed',
+    async () => {
+      const exec = vi.spyOn(frogbot.vm.exec, 'run');
+      const input = `printf '%s' "$0" ':$1 with spaces'; exit 7`;
+
+      await run(input);
+
+      const command = exec.mock.calls[0][0].command as string[];
+
+      expect(command).toEqual(['sh', '-c', expect.any(String), 'sh', input]);
+
+      const bin = mkdtempSync(join(tmpdir(), 'frogbot-shell-'));
+      const execute = () =>
+        spawnSync(command[0], command.slice(1), { env: { PATH: bin }, encoding: 'utf8' });
+
+      onTestFinished(() => rmSync(bin, { recursive: true, force: true }));
+      symlinkSync('/bin/sh', join(bin, 'sh'));
+
+      expect(execute()).toMatchObject({ status: 7, stdout: 'sh:$1 with spaces' });
+
+      symlinkSync('/bin/bash', join(bin, 'bash'));
+
+      expect(execute()).toMatchObject({ status: 7, stdout: 'bash:$1 with spaces' });
+    },
+  );
 
   it('does not launch a background command if stopped while the VM starts', async () => {
     const stop = new AbortController();
