@@ -1,12 +1,14 @@
 import type { UIMessageChunk } from 'ai';
 import { generateId } from 'ai';
-import type { JobsConfig, TaskConfig } from 'payload';
+import type { Job, JobsConfig, Payload, TaskConfig } from 'payload';
 
 import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { getFrogBotInstance } from '../../instanceRegistry.js';
+import { dropLeases } from '../../jobs/stop.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { findActorUser } from './actor.js';
+import { wasHandedOver } from './drain.js';
 import { openTurnEventLog } from './events.js';
 import type { TurnJobInput, TurnJobOutcome } from './hostTurn.js';
 import { takeTurnWaiter, TURN_TASK_SLUG } from './hostTurn.js';
@@ -34,6 +36,7 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
 
     if (!frogbot) throw new Error('[frogbot] The turn task requires an initialized FrogBot.');
 
+    const token = job.processingToken;
     const claim = { chatId: input.chatId, attempt: input.turnId };
     const base = await frogbot.createRequest({});
 
@@ -103,11 +106,14 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
         strictAttachments: waiter?.strictAttachments,
         onError: waiter?.onError,
         ...(input.resume ? { resumed: true as const } : {}),
+        job: true,
       });
 
       waiter?.resolve(turn);
 
-      return { output: { outcome: await turn.ended } };
+      const outcome = await turn.ended;
+
+      if (!wasHandedOver(input.turnId)) return { output: { outcome } };
     } catch (error) {
       if (!streaming) await logTurnError({ req: base, claim, error });
 
@@ -121,6 +127,8 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
 
       return { output: { outcome: 'error' } };
     }
+
+    return keepJobForResume({ payload: jobReq.payload, job, token });
   };
 
   const task: TaskConfig<TurnTask> = {
@@ -131,6 +139,22 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
   };
 
   return withResumeTask({ ...jobs, tasks: [...(jobs.tasks ?? []), task] });
+}
+
+function keepJobForResume({
+  payload,
+  job,
+  token,
+}: {
+  payload: Payload;
+  job: Job;
+  token: string | null | undefined;
+}): never {
+  if (token) dropLeases({ payload, tokens: [token] });
+
+  job.processingToken = null;
+
+  throw new Error(`[frogbot] Job ${job.id} handed its turn to another server.`);
 }
 
 async function logTurnError({

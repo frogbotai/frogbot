@@ -248,12 +248,24 @@ The job saves only what rebuilds the turn: the chat, agent, turn id, the user's 
 
 `?wait=false` on the agent endpoint, or `wait: false` on `streamMessage`, answers as soon as the turn starts, with `202` and `{ "status": "started", "chatId": "CHAT_ID", "turnId": "TURN_ID" }`. Read the reply from the chat's [stream](#pick-up-a-reply-in-another-tab). A job turn ends with its request only when the agent sets `stopOnDisconnect: true`. The task's output, `output.outcome` on the job's `log` entry, records how the turn ended: `finished`, `awaiting`, `stopped`, `error`, `interrupted`, or `superseded` when another turn, or another run of the same job, held the chat. A job is deleted when it completes unless `jobs.deleteJobOnComplete` is `false`, so set that to keep each turn's job as its history.
 
+### When to turn it on
+
+Turn it on when your servers are replaced while they work: a long-running server that redeploys on every merge, Kubernetes rolling a deployment, autoscaling removing an instance. A turn in the request dies with its process; a job turn finishes on the stopping server or [resumes](#resume) on another. Leave it off for a single server you rarely restart, and on a host whose functions can't outlive their request.
+
+Job turns need no Redis and work on SQLite, PostgreSQL and MongoDB. Every server must share the database, and some process must run the `frogbot` queue every minute so a turn left by a server that went away is picked up even when nobody opens its chat. [FrogBot's runner](/jobs-queue/schedules#frogbots-runner) does this on any long-running server. On a serverless host it doesn't run: call the [run URL](/jobs-queue/queues#run-jobs-over-http) for the `frogbot` queue from a cron every minute, or run `frogbot jobs:run --queue frogbot` on a long-running worker. A turn still starts at once in the function that took the request, so the function's time limit is the turn's time limit. A turn the platform cuts off resumes in the next function to touch the chat or run the queue.
+
+### Shut down
+
+On `SIGTERM` or `SIGINT` a server stops starting turn jobs and waits up to 25 seconds for the turns it runs. A send that arrives meanwhile is saved and its turn queued for another server, which starts it as soon as someone sends to the chat, opens its stream, or the queue runs. After the 25 seconds, each job turn still running is cut off where it is: its finished steps are kept, its cut-off calls are left for the resume instead of being marked interrupted, and its lease is given up, so another server resumes it at once. A turn in the request ends with the process, as in [Crash recovery](#crash-recovery). A server with no running turn exits at once.
+
+Give your platform's shutdown grace at least 30 seconds, for example `terminationGracePeriodSeconds: 30` on Kubernetes. `frogbot up` and its swaps already wait 30 seconds before they kill a server.
+
 ### Resume
 
 When the server running a job turn goes away mid-turn, its lease runs out after about a minute and another server resumes the turn: at once when someone sends to the chat or opens its stream, otherwise within a minute, when `frogbot-resume-turns` runs on the `frogbot` queue. The resumed turn continues the same reply:
 
 - Steps that finished are kept, and their tool calls don't run again.
-- A step cut off before it called a tool is dropped and its model call runs again, so that call is billed twice.
+- A step cut off before it called a tool is dropped and its model call runs again, so that call is billed twice. A turn handed over on [shutdown](#shut-down) is cut off the same way.
 - A call cut off mid-run reads as interrupted, with "Interrupted before the tool call completed.", and the model decides what to do. A tool with `resumable: true` runs again instead, with the same input and `ctx.agent.toolCallId`, so it can reconnect to the work it started, such as a VM command keyed by the call's id. Set it only when a second run with the same `toolCallId` does no more than the first. A tool with an `approval` rule never runs again on a resume, because the call may not have been approved: it reads as interrupted.
 - The resumed model call ends with a note that the server restarted, which isn't saved.
 - A tab following the reply ends when the turn resumes. Opening the stream again replays the reply once, then follows the resumed turn.

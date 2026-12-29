@@ -15,7 +15,7 @@ function server(body: string): Promise<Exit> {
 
   writeFileSync(
     file,
-    `import { trackJobs, holdLease } from ${JSON.stringify(stopModule)};
+    `import { drainOnStop, trackJobs, holdLease } from ${JSON.stringify(stopModule)};
 const payload = { crons: [{ stop() {} }] };
 ${body}
 console.log('ready');
@@ -58,4 +58,28 @@ setInterval(() => {}, 1000);
 
   expect(result.code).toBe(0);
   expect(result.stdout).toContain('released a');
+});
+
+it('a drain longer than the exit grace holds the release and the exit until it settles', async () => {
+  const result = await server(`
+process.on('SIGTERM', () => process.exit(0));
+trackJobs({ payload, release: async (tokens) => console.log('released ' + tokens.join(',')) });
+holdLease({ payload, token: 'a' });
+drainOnStop(() => new Promise((done) => setTimeout(() => { console.log('drained'); done(); }, 2500)));
+setInterval(() => {}, 1000);
+`);
+
+  expect(result.code).toBe(0);
+  expect(result.stdout.indexOf('drained')).toBeGreaterThan(-1);
+  expect(result.stdout.indexOf('released a')).toBeGreaterThan(result.stdout.indexOf('drained'));
+});
+
+it('a drain alone, with no job runner, still holds a SIGTERM until it settles', async () => {
+  const result = await server(`
+drainOnStop(() => new Promise((done) => setTimeout(() => { console.log('drained'); done(); }, 300)));
+setInterval(() => {}, 1000);
+`);
+
+  expect({ code: result.code, signal: result.signal }).toEqual({ code: null, signal: 'SIGTERM' });
+  expect(result.stdout).toContain('drained');
 });

@@ -13,7 +13,8 @@ import { toPayloadRequest } from '../../seams/request.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { isRecord } from '../../utilities/isRecord.js';
 import { actorFromRequest, canRunLater } from './actor.js';
-import { releaseTurn, requestStop, TURN_LEASE_DURATION } from './state.js';
+import { isDraining } from './drain.js';
+import { handOverTurn, releaseTurn, requestStop, TURN_LEASE_DURATION } from './state.js';
 import type { StreamTurnProps, TurnEnd, TurnStream } from './streamTurn.js';
 import { streamTurn } from './streamTurn.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
@@ -167,7 +168,8 @@ export function takeTurnWaiter(turnId: string): Waiter | undefined {
 
 /**
  * Queues the job turn `input` for `claim` and starts it at once in this process. A job that can't
- * be queued or started releases the turn.
+ * be queued or started releases the turn. A draining process starts nothing: it hands the turn
+ * over, so another server resumes it from the job's input.
  */
 export async function startTurnJob({
   req,
@@ -213,6 +215,18 @@ export async function startTurnJob({
     await notStarted(error);
 
     throw error;
+  }
+
+  if (isDraining()) {
+    await handOverTurn({ req, claim, job: jobId });
+
+    takeTurnWaiter(claim.attempt)?.reject(
+      frogbotError('turn.running-elsewhere', {
+        data: { chatId: claim.chatId, turnId: claim.attempt, jobId },
+      }),
+    );
+
+    return jobId;
   }
 
   void req.frogbot.jobs

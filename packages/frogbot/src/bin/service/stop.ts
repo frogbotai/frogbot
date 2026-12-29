@@ -84,13 +84,19 @@ export function signalGroup(child: ChildProcess, signal: NodeJS.Signals) {
   }
 }
 
-/** `SIGTERM` to a server's group, `SIGKILL` after 5 s, resolving once it has exited. */
+/**
+ * How long a server gets to exit after `SIGTERM` before `SIGKILL`: room for its turn drain (25 s),
+ * the handover and the job exit grace. A server with no running turn exits at once.
+ */
+export const SERVER_STOP_GRACE = 30_000;
+
+/** `SIGTERM` to a server's group, `SIGKILL` after {@link SERVER_STOP_GRACE}, resolving once it has exited. */
 export async function stopServer(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return;
 
   signalGroup(child, 'SIGTERM');
 
-  const timer = setTimeout(() => signalGroup(child, 'SIGKILL'), 5000);
+  const timer = setTimeout(() => signalGroup(child, 'SIGKILL'), SERVER_STOP_GRACE);
 
   await exited(child);
   clearTimeout(timer);

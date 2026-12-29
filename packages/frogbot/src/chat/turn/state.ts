@@ -6,6 +6,7 @@ import { frogbotError } from '../../errors/catalog.js';
 import type { Where } from '../../types/payload.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
+import { isDraining } from './drain.js';
 import { deleteTurnEvents, expireTurnEvents } from './events.js';
 import { findTurnMessage, hasPendingCalls } from './messages.js';
 import { resumeTurn } from './resume.js';
@@ -45,6 +46,8 @@ export async function findTurnState({
   if (turn.state === 'running' && !isExpired(turn.leaseUntil)) return 'running';
 
   if (turn.state === 'running' && turn.job) {
+    if (isDraining()) return 'running';
+
     const resumed = await resumeTurn({ req, turn });
 
     if (resumed === 'claimed') return 'running';
@@ -308,6 +311,30 @@ export async function markTurnJob({
       ],
     },
     data: { job: String(job) },
+  });
+}
+
+/**
+ * Gives `claim`'s turn up for another server to resume: its lease ends now, and `job`, when given,
+ * records the job that holds its input. A stopping server hands its job turns over this way.
+ */
+export async function handOverTurn({
+  req,
+  claim,
+  job,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  job?: DocID;
+}): Promise<boolean> {
+  return compareAndSet({
+    req,
+    collection: CHAT_TURNS_SLUG,
+    where: runningWhere(claim),
+    data: {
+      leaseUntil: new Date(Date.now() - 1).toISOString(),
+      ...(job === undefined ? {} : { job: String(job) }),
+    },
   });
 }
 

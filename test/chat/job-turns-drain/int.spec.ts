@@ -1,0 +1,273 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { UIMessage, UIMessageChunk } from 'ai';
+import {
+  drainTurns,
+  findTurnState,
+  resetTurnDrain,
+  resumeExpiredTurns,
+  TURN_TASK_SLUG,
+} from 'frogbot/test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot';
+import { bootFrogBot } from '../../__helpers/shared/bootFrogBot';
+import { clearAndSeed } from '../../__helpers/shared/clearAndSeed';
+import type { StubChatModel } from '../../__helpers/shared/StubChatModel';
+import { startStubChatModel } from '../../__helpers/shared/StubChatModel';
+import { work } from '../job-turns-resume/tools.js';
+import { agentSlug, messagesSlug, modelPort, turnEventsSlug, usersSlug } from '../shared.js';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+const password = 'frogbot-int-password';
+const turnsSlug = 'frogbot-chat-turns';
+
+type TurnJob = {
+  id: number | string;
+  input: { turnId: string; resume?: { from: string } };
+  completedAt?: string | null;
+  hasError?: boolean | null;
+};
+
+type TurnRow = { attempt: string; state: string; job?: string | null; leaseUntil?: string | null };
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+
+  return { promise, resolve };
+}
+
+describe('draining job turns', () => {
+  let booted: BootedFrogBot;
+  let model: StubChatModel;
+  let headers: Record<string, string>;
+  let release: Array<() => void>;
+
+  beforeAll(async () => {
+    model = await startStubChatModel(modelPort);
+    booted = await bootFrogBot(dirname, 'chat-job-turns-drain');
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(booted.frogbot, 'empty');
+    await booted.payload.db.deleteMany({ collection: 'payload-jobs', where: {} });
+    work.reset();
+    release = [];
+
+    const email = 'member@frogbot.local';
+
+    await booted.frogbot.create({
+      collection: usersSlug,
+      data: { email, password, name: 'Member' },
+      overrideAccess: true,
+    });
+
+    const login = await booted.restClient.post<{ token: string }>(`/api/${usersSlug}/login`, {
+      email,
+      password,
+    });
+
+    headers = { Authorization: `JWT ${login.body.token}` };
+  });
+
+  afterEach(() => {
+    resetTurnDrain();
+    release.forEach((open) => open());
+    work.slowGate.open();
+    work.commandGate.open();
+    model.reset();
+  });
+
+  afterAll(async () => {
+    await booted.shutdown();
+    await model.close();
+  });
+
+  async function start(prompt: string): Promise<{ chatId: string }> {
+    const response = await fetch(`${booted.baseUrl}/api/agents/${agentSlug}?wait=false`, {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json', ...headers },
+      body: JSON.stringify({ prompt }),
+    });
+
+    expect(response.status).toBe(202);
+
+    return (await response.json()) as { chatId: string };
+  }
+
+  async function turnRow(chatId: string): Promise<TurnRow> {
+    const row = await booted.payload.db.findOne<TurnRow>({
+      collection: turnsSlug,
+      where: { id: { equals: String(chatId) } },
+    });
+
+    if (!row) throw new Error(`Chat ${chatId} has no turn row.`);
+
+    return row;
+  }
+
+  async function turnJobs(): Promise<TurnJob[]> {
+    const { docs } = await booted.payload.db.find<TurnJob>({
+      collection: 'payload-jobs',
+      where: { taskSlug: { equals: TURN_TASK_SLUG } },
+      sort: 'createdAt',
+      limit: 0,
+    });
+
+    return docs;
+  }
+
+  async function running(chatId: string): Promise<TurnRow> {
+    return vi.waitFor(
+      async () => {
+        const row = await turnRow(chatId);
+
+        expect(row.job).toBeTruthy();
+
+        return row;
+      },
+      { timeout: 5_000 },
+    );
+  }
+
+  async function idle(chatId: string): Promise<void> {
+    await vi.waitFor(
+      async () =>
+        expect(await findTurnState({ req: await booted.frogbot.createRequest({}), chatId })).toBe(
+          'idle',
+        ),
+      { timeout: 10_000 },
+    );
+  }
+
+  async function replies(chatId: string): Promise<UIMessage[]> {
+    const { docs } = await booted.frogbot.find({
+      collection: messagesSlug,
+      where: { chat: { equals: chatId }, role: { equals: 'assistant' } },
+      sort: 'createdAt',
+      pagination: false,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    return docs;
+  }
+
+  async function loggedText(chatId: string): Promise<string[]> {
+    const { docs } = await booted.payload.db.find<{ chunks: UIMessageChunk[] }>({
+      collection: turnEventsSlug,
+      where: { chat: { equals: String(chatId) } },
+      sort: 'seq',
+      limit: 0,
+    });
+
+    return docs
+      .flatMap(({ chunks }) => chunks)
+      .flatMap((chunk) => (chunk.type === 'text-delta' ? [chunk.delta] : []));
+  }
+
+  function texts(message: UIMessage | undefined): string[] {
+    return (message?.parts ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : []));
+  }
+
+  it('waits for a turn that ends within the window', async () => {
+    const hold = deferred();
+
+    model.respond({ text: 'Done.', hold: hold.promise });
+
+    const { chatId } = await start('Hi');
+
+    await running(chatId);
+
+    const drained = drainTurns({ window: 10_000 });
+
+    setTimeout(hold.resolve, 300);
+    await drained;
+
+    expect((await turnRow(chatId)).state).toBe('idle');
+    expect(texts((await replies(chatId))[0])).toEqual(['Done.']);
+  });
+
+  it('hands over a turn that outlasts the window, and another runner finishes it once', async () => {
+    const hold = deferred();
+
+    release.push(hold.resolve);
+    model.respond({ text: 'Never sent.', hold: hold.promise }, { text: 'Done.' });
+
+    const { chatId } = await start('Hi');
+    const before = await running(chatId);
+
+    await drainTurns({ window: 200 });
+
+    const handed = await turnRow(chatId);
+
+    expect(handed).toMatchObject({ state: 'running', attempt: before.attempt, job: before.job });
+    expect(new Date(handed.leaseUntil!).getTime()).toBeLessThanOrEqual(Date.now());
+    expect(await findTurnState({ req: await booted.frogbot.createRequest({}), chatId })).toBe(
+      'running',
+    );
+    expect(
+      (await turnJobs()).map(({ id, completedAt }) => ({ id: String(id), completedAt })),
+    ).toEqual([{ id: before.job, completedAt: null }]);
+
+    resetTurnDrain();
+    await resumeExpiredTurns(await booted.frogbot.createRequest({}));
+    await idle(chatId);
+
+    const saved = await replies(chatId);
+
+    expect(saved).toHaveLength(1);
+    expect(texts(saved[0])).toEqual(['Done.']);
+    expect(await loggedText(chatId)).toEqual(['Done.']);
+    expect(model.requests).toHaveLength(2);
+  });
+
+  it('keeps a call cut off by the handover for the resume, which runs it once', async () => {
+    model.respond(
+      { toolCalls: [{ id: 'call-run', name: 'run_command', input: { command: 'deploy' } }] },
+      { text: 'Deployed.' },
+    );
+
+    const { chatId } = await start('Deploy');
+
+    await vi.waitFor(() => expect(work.commandCalls).toEqual(['call-run']), { timeout: 5_000 });
+    await drainTurns({ window: 200 });
+
+    resetTurnDrain();
+    await resumeExpiredTurns(await booted.frogbot.createRequest({}));
+    work.commandGate.open();
+    await idle(chatId);
+
+    const saved = await replies(chatId);
+
+    expect(work.commandCalls).toEqual(['call-run', 'call-run']);
+    expect(work.commandRuns.size).toBe(1);
+    expect(saved).toHaveLength(1);
+    expect(JSON.stringify(saved[0])).toContain('Ran deploy once.');
+    expect(texts(saved[0])).toEqual(['Deployed.']);
+  });
+
+  it('queues a send that arrives while draining for another runner', async () => {
+    model.respond({ text: 'Done.' });
+
+    await drainTurns();
+
+    const { chatId } = await start('Hi');
+    const handed = await turnRow(chatId);
+
+    expect(handed.state).toBe('running');
+    expect(handed.job).toBeTruthy();
+    expect(model.requests).toHaveLength(0);
+
+    resetTurnDrain();
+    await resumeExpiredTurns(await booted.frogbot.createRequest({}));
+    await idle(chatId);
+
+    expect(texts((await replies(chatId))[0])).toEqual(['Done.']);
+    expect(model.requests).toHaveLength(1);
+  });
+});

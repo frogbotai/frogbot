@@ -13,6 +13,7 @@ import { createCompactionParts } from '../compaction/stream.js';
 import { createMessageUsage, persistAssistantMessage } from '../messagePersistence.js';
 import { toolErrorText } from '../toolErrorText.js';
 import { detachedRequest } from './detachedRequest.js';
+import { trackLocalTurn } from './drain.js';
 import { openTurnEventLog, type TurnEventLog } from './events.js';
 import {
   findMessage,
@@ -24,11 +25,12 @@ import { releaseIdleTurn } from './releaseIdleTurn.js';
 import { createReplyStream } from './replyStream.js';
 import { assertStoredSelection } from './selection.js';
 import { toolSources } from './sources.js';
-import { holdsClaim, holdTurn, releaseTurn } from './state.js';
+import { handOverTurn, holdsClaim, holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
 import { turnWatchdog } from './timeouts.js';
 import { liveToolOutput } from './toolOutput.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
+import { usesJobTurns } from './usesJobTurns.js';
 
 export type StreamTurnProps = {
   req: FrogBotRequest;
@@ -53,6 +55,11 @@ export type StreamTurnProps = {
   onError?: (error: unknown) => string;
   /** Set on a job turn that resumed: its first model call ends with the restart note. */
   resumed?: true;
+  /**
+   * Set on a turn its `frogbot-run-turn` job runs. A draining server hands it over when it outlasts
+   * the drain: cut off with its calls unrepaired, and its lease given up for another server.
+   */
+  job?: true;
 };
 
 /**
@@ -96,6 +103,7 @@ export async function streamTurn({
   detached = !abortSignal,
   onError,
   resumed,
+  job,
 }: StreamTurnProps): Promise<TurnStream> {
   const chatId = claim.chatId;
   const turnReq = await requestReq.frogbot.createRequest({
@@ -106,9 +114,11 @@ export async function streamTurn({
   const lease = holdTurn({ req: turnReq, claim });
   const watchdog = detached ? turnWatchdog(agent.config.turn) : undefined;
   const checkpointFailure = new AbortController();
+  const handover = new AbortController();
   const turnSignal = AbortSignal.any([
     lease.signal,
     checkpointFailure.signal,
+    handover.signal,
     ...(abortSignal ? [abortSignal] : []),
     ...(watchdog ? [watchdog.signal] : []),
   ]);
@@ -350,6 +360,18 @@ export async function streamTurn({
     onEnd: async ({ responseMessage }) => {
       endHold();
 
+      if (handover.signal.aborted && !awaiting) {
+        await log.drain();
+
+        await handOverTurn({ req: turnReq, claim }).catch((error: unknown) => {
+          req.frogbot.logger.error({ err: error, chatId }, '[frogbot] Failed to hand a turn over.');
+        });
+
+        endTurn('interrupted');
+
+        return;
+      }
+
       try {
         if (responseMessage.parts.length > 0) {
           await persistAssistantMessage({
@@ -396,6 +418,19 @@ export async function streamTurn({
   });
 
   void persistence.catch(() => endTurn('error'));
+
+  if (usesJobTurns(req.frogbot.config)) {
+    trackLocalTurn({
+      turnId: claim.attempt,
+      ended,
+      ...(job
+        ? {
+            handOver: () =>
+              handover.abort(frogbotError('turn.in-progress', 'The server is shutting down.')),
+          }
+        : {}),
+    });
+  }
 
   return { result, uiMessageStream, persistence, ended };
 }

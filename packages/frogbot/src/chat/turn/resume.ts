@@ -9,6 +9,7 @@ import { FROGBOT_QUEUE } from '../../jobs/autoRun.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
+import { isDraining } from './drain.js';
 import { appendTurnEvents, readTurnLog, truncateTurnLog } from './events.js';
 import type { TurnJobInput } from './hostTurn.js';
 import { startTurnJob, TURN_TASK_SLUG } from './hostTurn.js';
@@ -175,8 +176,10 @@ export function withResumeTask<T extends JobsConfig>(jobs: T): T {
   return { ...jobs, tasks: [...(jobs.tasks ?? []), task] };
 }
 
-/** Resumes every job turn whose lease ran out. Returns how many it resumed. */
+/** Resumes every job turn whose lease ran out, unless this process is draining. Returns how many it resumed. */
 export async function resumeExpiredTurns(req: FrogBotRequest): Promise<number> {
+  if (isDraining()) return 0;
+
   const { docs } = await req.frogbot.find({
     collection: CHAT_TURNS_SLUG,
     where: {
