@@ -7,9 +7,23 @@ import {
 } from '../../../../../packages/frogbot/src/chat/turn/threadStatus.js';
 import type { FrogBotRequest } from '../../../../../packages/frogbot/src/types/request.js';
 
-function makeReq(chat: Record<string, unknown> | null) {
-  const findByID = vi.fn().mockResolvedValue(chat);
-  const update = vi.fn().mockResolvedValue({});
+function makeReq(
+  chat: Record<string, unknown> | null,
+  turns: Array<Record<string, unknown> | null> = [null],
+) {
+  let read = 0;
+  const findByID = vi.fn(({ collection }: { collection: string }) =>
+    Promise.resolve(
+      collection === 'chats' ? chat : (turns[Math.min(read++, turns.length - 1)] ?? null),
+    ),
+  );
+
+  const update = vi.fn(({ data }: { data: Record<string, unknown> }) => {
+    if (chat) Object.assign(chat, data);
+
+    return Promise.resolve({});
+  });
+
   const error = vi.fn();
   const req = {
     frogbot: {
@@ -109,6 +123,40 @@ describe('writeThreadStatus', () => {
     await writeThreadStatus({ req, chatId: 4, state: 'awaiting' });
 
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('saves working when a turn was claimed after the one that ended', async () => {
+    const live = new Date(Date.now() + 60_000).toISOString();
+    const { req, update } = makeReq({ kind: 'thread', status: 'working' }, [
+      { id: '4', state: 'running', attempt: 'next', leaseUntil: live },
+    ]);
+
+    await writeThreadStatus({ req, chatId: 4, state: 'idle', outcome: 'completed' });
+
+    expect(update).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ data: { lastOutcome: 'completed' } }),
+    );
+  });
+
+  it('saves again when the turn changed while it saved', async () => {
+    const live = new Date(Date.now() + 60_000).toISOString();
+    const { req, update } = makeReq({ kind: 'thread', status: 'working' }, [
+      { id: '4', state: 'idle', attempt: 'a' },
+      { id: '4', state: 'running', attempt: 'b', leaseUntil: live },
+      { id: '4', state: 'running', attempt: 'b', leaseUntil: live },
+    ]);
+
+    await writeThreadStatus({ req, chatId: 4, state: 'idle', outcome: 'completed' });
+
+    expect(update).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ data: { lastOutcome: 'completed', status: 'done' } }),
+    );
+    expect(update).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ data: { status: 'working' } }),
+    );
+    expect(update).toHaveBeenCalledTimes(2);
   });
 
   it('logs a failed write instead of throwing it', async () => {

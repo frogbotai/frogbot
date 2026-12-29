@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { toPayloadRequest } from 'frogbot/internal';
-import { findTurnState } from 'frogbot/test';
+import { claimTurn, findTurnState, releaseTurn } from 'frogbot/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
@@ -281,6 +281,95 @@ describe('thread chats: a saved status, and a life of their own', () => {
     expect(page.docs.map(({ id, kind, status }) => ({ id, kind, status }))).toEqual([
       { id: done.id, kind: 'thread', status: 'done' },
     ]);
+
+    const chatList = new URLSearchParams({
+      depth: '0',
+      'where[and][0][kind][not_equals]': 'consult',
+      'where[and][1][kind][not_equals]': 'thread',
+    });
+
+    const sidebar = (await (
+      await fetch(`${booted.baseUrl}/api/${chatsSlug}?${chatList}`, { headers })
+    ).json()) as { docs: Chat[] };
+
+    expect(sidebar.docs.map(({ id }) => id)).toEqual([parent.id]);
+  });
+
+  it('reads working when a turn is claimed while the one before it saves its end', async () => {
+    const child = await thread(await serverChat({ title: 'Plan the release' }));
+    const req = await booted.frogbot.createRequest({});
+    const first = await claimTurn({ req, chatId: child.id, from: 'idle' });
+
+    expect((await stored(child.id)).status).toBe('working');
+
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+
+    let reached!: () => void;
+    const atGate = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+
+    let gated = false;
+    const findByID = req.frogbot.findByID.bind(req.frogbot);
+
+    const spy = vi.spyOn(req.frogbot, 'findByID').mockImplementation(async (args) => {
+      if (!gated && (args as { select?: { lastOutcome?: boolean } }).select?.lastOutcome) {
+        gated = true;
+        reached();
+        await gate;
+      }
+
+      return findByID(args as never);
+    });
+
+    const released = releaseTurn({ req, claim: first!, state: 'idle', outcome: 'completed' });
+
+    await atGate;
+
+    expect(await claimTurn({ req, chatId: child.id, from: 'idle' })).toBeDefined();
+
+    open();
+    await released;
+    spy.mockRestore();
+
+    expect(await stored(child.id)).toMatchObject({ status: 'working', lastOutcome: 'completed' });
+  });
+
+  it('ignores a status, outcome or kind its owner writes over REST', async () => {
+    const child = await thread(await serverChat({ title: 'Plan the release' }));
+
+    await booted.frogbot.update({
+      collection: chatsSlug,
+      id: child.id,
+      data: { status: 'working' },
+      overrideAccess: true,
+    });
+
+    const response = await fetch(`${booted.baseUrl}/api/${chatsSlug}/${child.id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ status: 'done', lastOutcome: 'completed', kind: null }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await stored(child.id)).toMatchObject({ status: 'working', kind: 'thread' });
+  });
+
+  it("becomes a person's own chat when the chat that started it is deleted", async () => {
+    const parent = await serverChat({ title: 'Plan the release' });
+    const child = await serverChat({
+      title: 'Close the ticket',
+      parentChat: parent.id,
+      kind: 'thread',
+      status: 'done',
+    });
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: parent.id, overrideAccess: true });
+
+    expect(await stored(child.id)).toMatchObject({ kind: null, parentChat: null, status: null });
   });
 
   it('lets its person write to it, but no consult', async () => {

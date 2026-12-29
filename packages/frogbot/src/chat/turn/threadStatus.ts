@@ -1,5 +1,6 @@
 import type { DocID } from '../../collections/config/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { CHAT_TURNS_SLUG } from '../collections/turns.js';
 import { messagesConfig } from './messages.js';
 import type { TurnState } from './types.js';
 
@@ -55,9 +56,20 @@ type StatusChat = {
   lastOutcome?: TurnOutcome | null;
 };
 
+type StatusTurn = {
+  id: string;
+  state: TurnState;
+  attempt?: string | null;
+  leaseUntil?: string | null;
+};
+
+const STATUS_WRITE_ATTEMPTS = 3;
+
 /**
  * Saves on the chat how its turn now stands: `outcome`, when a turn just ended, as `lastOutcome`,
- * and, for a thread, the `status` that follows from `state`. A failed write is logged, never
+ * and, for a thread, the `status` that follows. A thread's status follows its turn row as it
+ * stands, so a turn claimed while an earlier one saves its end still reads `working`; `state`
+ * counts only while the row agrees or is a lease that ran out. A failed write is logged, never
  * thrown, so the turn's own state change always stands.
  */
 export async function writeThreadStatus({
@@ -73,41 +85,87 @@ export async function writeThreadStatus({
 }): Promise<void> {
   try {
     const collection = messagesConfig(req).chatsSlug;
-    const chat = (await req.frogbot.findByID({
-      collection,
-      id: chatId,
-      depth: 0,
-      disableErrors: true,
-      select: { kind: true, status: true, lastOutcome: true },
-      trash: true,
-      req,
-      overrideAccess: true,
-    })) as StatusChat | null;
+    const write = (data: Partial<StatusChat>) =>
+      req.frogbot.update({
+        collection,
+        id: chatId,
+        data,
+        depth: 0,
+        trash: true,
+        req,
+        overrideAccess: true,
+      });
 
-    if (!chat) return;
+    let turn: StatusTurn | null | undefined;
 
-    const status =
-      chat.kind === 'thread'
-        ? threadStatus({ state, lastOutcome: outcome ?? chat.lastOutcome })
+    for (let attempt = 0; attempt < STATUS_WRITE_ATTEMPTS; attempt += 1) {
+      const chat = (await req.frogbot.findByID({
+        collection,
+        id: chatId,
+        depth: 0,
+        disableErrors: true,
+        select: { kind: true, status: true, lastOutcome: true },
+        trash: true,
+        req,
+        overrideAccess: true,
+      })) as StatusChat | null;
+
+      if (!chat) return;
+
+      const isThread = chat.kind === 'thread';
+
+      if (isThread && turn === undefined) turn = await findStatusTurn({ req, chatId });
+
+      const status = isThread
+        ? threadStatus({
+            state: currentState({ turn: turn ?? null, state }),
+            lastOutcome: outcome ?? chat.lastOutcome,
+          })
         : undefined;
 
-    const data = {
-      ...(outcome && outcome !== chat.lastOutcome ? { lastOutcome: outcome } : {}),
-      ...(status && status !== chat.status ? { status } : {}),
-    };
+      const data = {
+        ...(outcome && outcome !== chat.lastOutcome ? { lastOutcome: outcome } : {}),
+        ...(status && status !== chat.status ? { status } : {}),
+      };
 
-    if (Object.keys(data).length === 0) return;
+      if (Object.keys(data).length > 0) await write(data);
+      if (!isThread) return;
 
-    await req.frogbot.update({
-      collection,
-      id: chatId,
-      data,
-      depth: 0,
-      trash: true,
-      req,
-      overrideAccess: true,
-    });
+      const after = await findStatusTurn({ req, chatId });
+
+      if (sameTurn(after, turn ?? null)) return;
+
+      turn = after;
+    }
   } catch (error) {
     req.frogbot.logger.error({ err: error, chatId }, "[frogbot] Failed to save a chat's status.");
   }
+}
+
+async function findStatusTurn({
+  req,
+  chatId,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+}): Promise<StatusTurn | null> {
+  return (await req.frogbot.findByID({
+    collection: CHAT_TURNS_SLUG,
+    id: String(chatId),
+    depth: 0,
+    disableErrors: true,
+    req,
+    overrideAccess: true,
+  })) as StatusTurn | null;
+}
+
+function currentState({ turn, state }: { turn: StatusTurn | null; state: TurnState }): TurnState {
+  if (!turn) return state;
+  if (turn.state !== 'running') return turn.state;
+
+  return turn.leaseUntil && new Date(turn.leaseUntil).getTime() > Date.now() ? 'running' : state;
+}
+
+function sameTurn(a: StatusTurn | null, b: StatusTurn | null): boolean {
+  return a?.state === b?.state && a?.attempt === b?.attempt;
 }

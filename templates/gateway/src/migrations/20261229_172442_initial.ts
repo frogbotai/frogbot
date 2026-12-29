@@ -6,7 +6,9 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   CREATE TYPE "public"."enum_users_roles" AS ENUM('admin', 'user');
   CREATE TYPE "public"."enum_usage_logs_operation" AS ENUM('chat.completions', 'messages', 'responses', 'embeddings', 'images', 'speech', 'transcriptions', 'videos', 'rerank', 'evaluate');
   CREATE TYPE "public"."enum_api_keys_models" AS ENUM('anthropic/claude-haiku-5-5', 'anthropic/claude-sonnet-5-5', 'bedrock/openai.gpt-oss-120b-1:0', 'bedrock/qwen.qwen3-32b-v1:0', 'bedrock/us.amazon.nova-lite-v1:0', 'bedrock/us.anthropic.claude-haiku-5-5', 'bedrock/us.anthropic.claude-sonnet-5-5', 'bedrock/us.zai.glm-5.4', 'openai/gpt-5.4-mini', 'openai/gpt-5.5');
-  CREATE TYPE "public"."enum_chats_kind" AS ENUM('consult');
+  CREATE TYPE "public"."enum_chats_kind" AS ENUM('consult', 'thread');
+  CREATE TYPE "public"."enum_chats_status" AS ENUM('blocked', 'failed', 'working', 'done', 'stopped');
+  CREATE TYPE "public"."enum_chats_last_outcome" AS ENUM('completed', 'failed', 'stopped');
   CREATE TYPE "public"."enum_messages_role" AS ENUM('user', 'assistant', 'system');
   CREATE TYPE "public"."enum_messages_status" AS ENUM('active', 'queued');
   CREATE TYPE "public"."enum_messages_delivery" AS ENUM('queue', 'steer');
@@ -137,6 +139,8 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   	"agent" varchar,
   	"parent_chat_id" integer,
   	"kind" "enum_chats_kind",
+  	"status" "enum_chats_status",
+  	"last_outcome" "enum_chats_last_outcome",
   	"channel" varchar,
   	"external_id" varchar,
   	"channel_key" varchar,
@@ -159,6 +163,7 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   	"text" varchar,
   	"status" "enum_messages_status" DEFAULT 'active',
   	"delivery" "enum_messages_delivery",
+  	"client_nonce" varchar,
   	"model" varchar,
   	"reasoning" varchar,
   	"author" jsonb,
@@ -215,6 +220,18 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   	"state" "enum_frogbot_chat_turns_state" DEFAULT 'idle' NOT NULL,
   	"attempt" varchar,
   	"lease_until" timestamp(3) with time zone,
+  	"stop_requested_at" timestamp(3) with time zone,
+  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
+  );
+  
+  CREATE TABLE "frogbot_chat_turn_events" (
+  	"id" serial PRIMARY KEY NOT NULL,
+  	"chat" varchar NOT NULL,
+  	"message_id" varchar NOT NULL,
+  	"turn_id" varchar NOT NULL,
+  	"seq" numeric NOT NULL,
+  	"chunks" jsonb NOT NULL,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
@@ -300,6 +317,7 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   	"messages_id" varchar,
   	"frogbot_chat_assets_id" integer,
   	"frogbot_chat_turns_id" varchar,
+  	"frogbot_chat_turn_events_id" integer,
   	"frogbot_waitpoints_id" integer
   );
   
@@ -382,6 +400,7 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_messages_fk" FOREIGN KEY ("messages_id") REFERENCES "public"."messages"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_frogbot_chat_assets_fk" FOREIGN KEY ("frogbot_chat_assets_id") REFERENCES "public"."frogbot_chat_assets"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_frogbot_chat_turns_fk" FOREIGN KEY ("frogbot_chat_turns_id") REFERENCES "public"."frogbot_chat_turns"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_frogbot_chat_turn_events_fk" FOREIGN KEY ("frogbot_chat_turn_events_id") REFERENCES "public"."frogbot_chat_turn_events"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_frogbot_waitpoints_fk" FOREIGN KEY ("frogbot_waitpoints_id") REFERENCES "public"."frogbot_waitpoints"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_preferences_rels" ADD CONSTRAINT "payload_preferences_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."payload_preferences"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "payload_preferences_rels" ADD CONSTRAINT "payload_preferences_rels_users_fk" FOREIGN KEY ("users_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
@@ -431,6 +450,7 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "chats_agent_idx" ON "chats" USING btree ("agent");
   CREATE INDEX "chats_parent_chat_idx" ON "chats" USING btree ("parent_chat_id");
   CREATE INDEX "chats_kind_idx" ON "chats" USING btree ("kind");
+  CREATE INDEX "chats_status_idx" ON "chats" USING btree ("status");
   CREATE INDEX "chats_channel_idx" ON "chats" USING btree ("channel");
   CREATE INDEX "chats_external_id_idx" ON "chats" USING btree ("external_id");
   CREATE UNIQUE INDEX "chats_channel_key_idx" ON "chats" USING btree ("channel_key");
@@ -440,6 +460,7 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "chats_deleted_at_idx" ON "chats" USING btree ("deleted_at");
   CREATE INDEX "messages_chat_idx" ON "messages" USING btree ("chat_id");
   CREATE INDEX "messages_status_idx" ON "messages" USING btree ("status");
+  CREATE INDEX "messages_client_nonce_idx" ON "messages" USING btree ("client_nonce");
   CREATE INDEX "messages_updated_at_idx" ON "messages" USING btree ("updated_at");
   CREATE INDEX "messages_created_at_idx" ON "messages" USING btree ("created_at");
   CREATE INDEX "messages_deleted_at_idx" ON "messages" USING btree ("deleted_at");
@@ -451,6 +472,11 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "frogbot_chat_assets_original_original_filename_idx" ON "frogbot_chat_assets" USING btree ("original_filename");
   CREATE INDEX "frogbot_chat_turns_updated_at_idx" ON "frogbot_chat_turns" USING btree ("updated_at");
   CREATE INDEX "frogbot_chat_turns_created_at_idx" ON "frogbot_chat_turns" USING btree ("created_at");
+  CREATE INDEX "frogbot_chat_turn_events_chat_idx" ON "frogbot_chat_turn_events" USING btree ("chat");
+  CREATE INDEX "frogbot_chat_turn_events_turn_id_idx" ON "frogbot_chat_turn_events" USING btree ("turn_id");
+  CREATE INDEX "frogbot_chat_turn_events_updated_at_idx" ON "frogbot_chat_turn_events" USING btree ("updated_at");
+  CREATE INDEX "frogbot_chat_turn_events_created_at_idx" ON "frogbot_chat_turn_events" USING btree ("created_at");
+  CREATE UNIQUE INDEX "chat_messageId_seq_idx" ON "frogbot_chat_turn_events" USING btree ("chat","message_id","seq");
   CREATE INDEX "frogbot_waitpoints_holder_idx" ON "frogbot_waitpoints" USING btree ("holder_id");
   CREATE UNIQUE INDEX "frogbot_waitpoints_token_idx" ON "frogbot_waitpoints" USING btree ("token");
   CREATE INDEX "frogbot_waitpoints_expires_at_idx" ON "frogbot_waitpoints" USING btree ("expires_at");
@@ -488,6 +514,7 @@ export async function up({ db, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "payload_locked_documents_rels_messages_id_idx" ON "payload_locked_documents_rels" USING btree ("messages_id");
   CREATE INDEX "payload_locked_documents_rels_frogbot_chat_assets_id_idx" ON "payload_locked_documents_rels" USING btree ("frogbot_chat_assets_id");
   CREATE INDEX "payload_locked_documents_rels_frogbot_chat_turns_id_idx" ON "payload_locked_documents_rels" USING btree ("frogbot_chat_turns_id");
+  CREATE INDEX "payload_locked_documents_rels_frogbot_chat_turn_events_i_idx" ON "payload_locked_documents_rels" USING btree ("frogbot_chat_turn_events_id");
   CREATE INDEX "payload_locked_documents_rels_frogbot_waitpoints_id_idx" ON "payload_locked_documents_rels" USING btree ("frogbot_waitpoints_id");
   CREATE INDEX "payload_preferences_key_idx" ON "payload_preferences" USING btree ("key");
   CREATE INDEX "payload_preferences_updated_at_idx" ON "payload_preferences" USING btree ("updated_at");
@@ -522,6 +549,7 @@ export async function down({ db, req }: MigrateDownArgs): Promise<void> {
   DROP TABLE "messages" CASCADE;
   DROP TABLE "frogbot_chat_assets" CASCADE;
   DROP TABLE "frogbot_chat_turns" CASCADE;
+  DROP TABLE "frogbot_chat_turn_events" CASCADE;
   DROP TABLE "frogbot_waitpoints" CASCADE;
   DROP TABLE "payload_kv" CASCADE;
   DROP TABLE "payload_jobs_log" CASCADE;
@@ -539,6 +567,8 @@ export async function down({ db, req }: MigrateDownArgs): Promise<void> {
   DROP TYPE "public"."enum_usage_logs_operation";
   DROP TYPE "public"."enum_api_keys_models";
   DROP TYPE "public"."enum_chats_kind";
+  DROP TYPE "public"."enum_chats_status";
+  DROP TYPE "public"."enum_chats_last_outcome";
   DROP TYPE "public"."enum_messages_role";
   DROP TYPE "public"."enum_messages_status";
   DROP TYPE "public"."enum_messages_delivery";

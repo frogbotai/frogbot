@@ -92,6 +92,7 @@ function chatLifecycle({
 
   const withCleanup = prependBeforeDelete(withArtifacts, [
     ...(hasArtifacts ? beforeChatDelete : []),
+    keepThreads(chatsSlug),
     deleteChatAssets({
       chatsSlug,
       messagesSlug,
@@ -106,6 +107,20 @@ function chatLifecycle({
 }
 
 const CONSULTS: Where = { kind: { equals: 'consult' } };
+
+function keepThreads(chatsSlug: string): CollectionBeforeDeleteHook {
+  return async ({ id, req }) => {
+    await req.frogbot.update({
+      collection: chatsSlug,
+      where: { and: [{ parentChat: { equals: id } }, { kind: { equals: 'thread' } }] },
+      data: { kind: null, parentChat: null, status: null },
+      trash: true,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    });
+  };
+}
 
 function withoutServerChats(collection: CollectionConfig): CollectionConfig {
   const views: CollectionView[] = (collection.admin?.views ?? []).map((view) => ({

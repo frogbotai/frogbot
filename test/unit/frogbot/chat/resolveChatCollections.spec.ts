@@ -370,8 +370,8 @@ describe('resolveChatCollections', () => {
 
       expect(artifacts?.fields.at(-1)).toMatchObject({ name: 'folder', label: 'chats' });
       expect(beforeDelete?.[0]).toBe(extension.beforeChatDelete);
-      expect(beforeDelete?.[2]).toBe(own);
-      expect(beforeDelete).toHaveLength(7);
+      expect(beforeDelete?.[3]).toBe(own);
+      expect(beforeDelete).toHaveLength(8);
     });
 
     it('ignores it when no agent has artifacts', () => {
