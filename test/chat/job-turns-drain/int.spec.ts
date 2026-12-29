@@ -6,6 +6,7 @@ import {
   drainTurns,
   findTurnState,
   resetTurnDrain,
+  RESTART_NOTE,
   resumeExpiredTurns,
   TURN_TASK_SLUG,
 } from 'frogbot/test';
@@ -30,7 +31,14 @@ type TurnJob = {
   hasError?: boolean | null;
 };
 
-type TurnRow = { attempt: string; state: string; job?: string | null; leaseUntil?: string | null };
+type TurnRow = {
+  id: string;
+  attempt: string;
+  state: string;
+  job?: string | null;
+  leaseUntil?: string | null;
+  resumes?: number | null;
+};
 
 function deferred() {
   let resolve!: () => void;
@@ -269,5 +277,7 @@ describe('draining job turns', () => {
 
     expect(texts((await replies(chatId))[0])).toEqual(['Done.']);
     expect(model.requests).toHaveLength(1);
+    expect(JSON.stringify(model.requests[0])).not.toContain(RESTART_NOTE);
+    expect((await turnRow(chatId)).resumes).toBe(0);
   });
 });

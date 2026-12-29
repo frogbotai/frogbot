@@ -28,7 +28,8 @@ type JobDocument = { taskSlug?: string; input?: TurnJobInput };
 
 /**
  * Resumes a job turn whose lease ran out, as when its server went away mid-turn: claims it with a
- * new `attempt` and queues a job that continues it. `lost` when another runner claimed it first,
+ * new `attempt` and queues a job that continues it. A turn that never started, such as one a
+ * draining server queued, starts fresh: no restart note and no resume counted. `lost` when another runner claimed it first,
  * `unavailable` when it can't resume, because someone stopped it or its job is gone.
  */
 export async function resumeTurn({
@@ -53,6 +54,8 @@ export async function resumeTurn({
   if (job?.taskSlug !== TURN_TASK_SLUG || !job.input) return 'unavailable';
 
   const claim: TurnClaim = { chatId: turn.id, attempt: randomUUID() };
+  const ran =
+    (await readTurnLog({ req: jobReq, chatId: turn.id, turnId: turn.attempt })) !== undefined;
 
   const claimed = await compareAndSet({
     req: jobReq,
@@ -65,7 +68,11 @@ export async function resumeTurn({
         { leaseUntil: { less_than: new Date().toISOString() } },
       ],
     },
-    data: { attempt: claim.attempt, leaseUntil: leaseUntil(), resumes: (turn.resumes ?? 0) + 1 },
+    data: {
+      attempt: claim.attempt,
+      leaseUntil: leaseUntil(),
+      ...(ran ? { resumes: (turn.resumes ?? 0) + 1 } : {}),
+    },
   });
 
   if (!claimed) return 'lost';
@@ -73,7 +80,11 @@ export async function resumeTurn({
   await startTurnJob({
     req: jobReq,
     claim,
-    input: { ...job.input, turnId: claim.attempt, resume: { from: turn.attempt } },
+    input: {
+      ...job.input,
+      turnId: claim.attempt,
+      ...(ran ? { resume: { from: turn.attempt } } : {}),
+    },
   }).catch(() => {});
 
   return 'claimed';
