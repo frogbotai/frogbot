@@ -187,8 +187,8 @@ function hasDrafts(ctx: ToolCtx, collection: CollectionSlug): boolean {
  * The `update_records` tool: changes only the fields it is sent, on one record by `id` or on every
  * record a `where` matches, in the listed collections, as the run's user. Tells the model, for each
  * saved record, the fields that changed and their saved values, and gives an error for each match
- * the user may not change. The chat shows each record's values before and after, as saved, and
- * lists the records as sources. Asks a person first unless `approval` says otherwise.
+ * the user may not change. The chat shows each record's values before and after, as saved,
+ * under a heading that links the record. Asks a person first unless `approval` says otherwise.
  */
 export function updateRecords(
   options: RecordToolOptions,
@@ -234,10 +234,6 @@ export function updateRecords(
         return output;
       });
     },
-    sources: (result, ctx, input) =>
-      writtenOf(result).map(({ doc, write }) =>
-        recordSource(ctx, input.collection, write ? { ...write.doc, id: doc.id } : doc),
-      ),
     changes: (result, _ctx, input) => [
       ...writtenOf(result).map(({ doc, status, write }): ToolChange => ({
         collection: input.collection,

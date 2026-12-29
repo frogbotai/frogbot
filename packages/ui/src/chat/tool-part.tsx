@@ -1,10 +1,13 @@
 import { type DynamicToolUIPart, getToolName, type ToolUIPart, type UITools } from 'ai';
+import { use } from 'react';
 
 import { isIconName } from '../icons/registry.js';
 import { isRecord } from '../lib/isRecord.js';
 import { prettyJson } from '../lib/pretty-json.js';
 import { PanelToolCard } from './panel/tool-panel.js';
 import { useChatProvider } from './provider.js';
+import { RecordChangeCard } from './record-change-card.js';
+import { RecordChangesContext } from './record-changes.js';
 import { useToolActions } from './tool-actions.js';
 import {
   ToolCard,
@@ -181,6 +184,7 @@ function ToolPartBody({
   const provider = useChatProvider();
   const actions = useToolActions();
   const renderer = resolveToolRenderer(renderers ?? provider?.toolRenderers ?? [], name);
+  const changes = use(RecordChangesContext)?.get(part.toolCallId);
 
   if (renderer) {
     const dismissToolCall = actions?.dismissToolCall;
@@ -209,6 +213,8 @@ function ToolPartBody({
 
     return <renderer.render {...props} />;
   }
+
+  if (changes?.length) return <RecordChangeCard changes={changes} part={part} />;
 
   return <GenericToolPart name={name} part={part} />;
 }

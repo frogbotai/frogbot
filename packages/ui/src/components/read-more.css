@@ -17,6 +17,8 @@
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--fb-read-more-lines, 2);
+    line-clamp: var(--fb-read-more-lines, 2);
   }
 
   .fb-read-more__toggle {
