@@ -1,12 +1,15 @@
 'use client';
 
-import { createElement, Fragment, type ReactNode } from 'react';
+import { createElement, Fragment, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
+import { Button } from '../components/button.js';
+import { commandFailure } from './command-failure.js';
 import { toolCard, toolCardStatus } from './tool-card.js';
 import { ToolError } from './tool-error.js';
 import type { ToolPartValue } from './tool-registry.js';
 
-const MAX_DIFF_LINES = 400;
+const CONTEXT_LINES = 3;
+const PREVIEW_LINES = 16;
 
 type Fields = Record<string, unknown>;
 
@@ -39,20 +42,25 @@ function Note({ children, alert }: { children: string; alert?: boolean }) {
   );
 }
 
-function ending(output: Fields): string | undefined {
-  if (output.timeout === true) return 'timed out';
-  if (typeof output.signal === 'string') return `killed (${output.signal})`;
-  if (typeof output.exit === 'number' && output.exit !== 0) return `exit ${output.exit}`;
-
-  return undefined;
-}
-
 function describeBash(part: ToolPartValue) {
-  const command = text(fieldsOf(part.input).command) ?? '';
+  const input = fieldsOf(part.input);
+  const command = text(input.command) ?? '';
+  const settings = [
+    text(input.workdir),
+    input.background === true ? 'Background' : '',
+    input.timeout === 0 || (input.background === true && input.timeout === undefined)
+      ? 'No timeout'
+      : typeof input.timeout === 'number'
+        ? `Timeout ${input.timeout} ms`
+        : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   const done = part.state === 'output-available';
   const output = done ? fieldsOf(part.output) : {};
   const shellId = text(output.shellId);
-  const failed = done && !shellId ? ending(output) : undefined;
+  const failed = commandFailure(part);
   const error = failure(part);
   const printed = text(output.output);
   const outputPath = text(output.outputPath);
@@ -60,17 +68,27 @@ function describeBash(part: ToolPartValue) {
 
   return {
     icon: 'terminal' as const,
-    title: shellId
-      ? 'Started a background command'
-      : running(part)
-        ? 'Running a command'
-        : done
-          ? 'Ran a command'
-          : 'Run a command',
-    subtitle: [firstLine, failed].filter(Boolean).join(' · '),
+    defaultOpen: toolCardStatus(part) === 'awaiting',
+    title:
+      failed ??
+      (shellId
+        ? 'Started a background command'
+        : running(part)
+          ? 'Running a command'
+          : done
+            ? 'Ran a command'
+            : 'Run a command'),
+    subtitle: firstLine,
     body: shown(
+      settings && <Note>{settings}</Note>,
       command !== '' && (
-        <pre className="fb-coding-card__terminal" data-testid="bash-terminal">
+        <pre
+          role="region"
+          aria-label="Command and output"
+          tabIndex={0}
+          className="fb-coding-card__terminal"
+          data-testid="bash-terminal"
+        >
           <span className="fb-coding-card__prompt">$ </span>
           {command}
           {printed ? `\n${printed.replace(/\n$/, '')}` : ''}
@@ -130,22 +148,68 @@ function editLines(oldText: string, newText: string): DiffLine[] {
 const MARK: Record<DiffLine['kind'], string> = { context: ' ', removed: '-', added: '+' };
 
 function Diff({ lines }: { lines: DiffLine[] }) {
-  const shown = lines.slice(0, MAX_DIFF_LINES);
-  const hidden = lines.length - shown.length;
+  const [expanded, setExpanded] = useState(false);
+  const box = useRef<HTMLPreElement>(null);
+  const start = Math.max(0, lines.findIndex((line) => line.kind !== 'context') - CONTEXT_LINES);
+  let last = lines.length - 1;
+
+  while (last >= 0 && lines[last].kind === 'context') last -= 1;
+
+  const end = last < 0 ? lines.length : Math.min(lines.length, last + CONTEXT_LINES + 1);
+  const changed = lines.slice(start, end);
+  const omitted = changed.length - PREVIEW_LINES;
+  const preview =
+    omitted > 0
+      ? [
+          ...changed.slice(0, PREVIEW_LINES / 2),
+          { kind: 'more' as const, text: `… ${omitted} more ${omitted === 1 ? 'line' : 'lines'}` },
+          ...changed.slice(-PREVIEW_LINES / 2),
+        ]
+      : changed;
+
+  const compact = lines.length > PREVIEW_LINES;
+  const visible = expanded || !compact ? lines : preview;
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+
+    const row = el.children[expanded ? start : 0];
+
+    el.scrollTop = row
+      ? row.getBoundingClientRect().top - el.children[0].getBoundingClientRect().top
+      : 0;
+  }, [expanded, start]);
 
   return (
-    <pre className="fb-coding-card__diff" data-testid="edit-diff">
-      {shown.map((line, index) => (
-        <span key={index} className={`fb-coding-card__line fb-coding-card__line--${line.kind}`}>
-          {`${MARK[line.kind]} ${line.text}\n`}
-        </span>
-      ))}
-      {hidden > 0 && (
-        <span className="fb-coding-card__line fb-coding-card__line--more">
-          {`… ${hidden} more ${hidden === 1 ? 'line' : 'lines'}\n`}
-        </span>
+    <div className="fb-coding-card__review">
+      {compact && (
+        <Button
+          type="button"
+          className="fb-coding-card__toggle"
+          variant="link"
+          size="sm"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? 'Show preview' : `Show all ${lines.length} lines`}
+        </Button>
       )}
-    </pre>
+      <pre
+        ref={box}
+        role="region"
+        aria-label="File preview"
+        tabIndex={0}
+        className="fb-coding-card__diff"
+        data-testid="edit-diff"
+      >
+        {visible.map((line, index) => (
+          <span key={index} className={`fb-coding-card__line fb-coding-card__line--${line.kind}`}>
+            {line.kind === 'more' ? line.text + '\n' : `${MARK[line.kind]} ${line.text}\n`}
+          </span>
+        ))}
+      </pre>
+    </div>
   );
 }
 
@@ -165,11 +229,17 @@ function describeEdit(part: ToolPartValue) {
   const path = text(output.path) ?? text(input.path) ?? '';
   const content = text(input.content);
   const writing = content !== undefined;
+  const awaiting = toolCardStatus(part) === 'awaiting';
+  const empty = content === '';
+  const replacement = writing && output.created !== true;
   const lines = writing
-    ? linesOf(content).map((line): DiffLine => ({ kind: 'added', text: line }))
+    ? linesOf(content).map((line): DiffLine => ({
+        kind: replacement ? 'context' : 'added',
+        text: line,
+      }))
     : editLines(text(input.oldString) ?? '', text(input.newString) ?? '');
 
-  const name = path ? baseName(path) : 'a file';
+  const name = path ? (awaiting ? path : baseName(path)) : 'a file';
   const replacements = typeof output.replacements === 'number' ? output.replacements : 1;
   const error = failure(part);
   const verbs = writing
@@ -177,18 +247,42 @@ function describeEdit(part: ToolPartValue) {
     : { running: 'Editing', done: 'Edited', not: 'Edit' };
 
   const verb = running(part) ? verbs.running : done ? verbs.done : verbs.not;
+  const summary = replacement
+    ? `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`
+    : counts(lines);
 
   return {
     icon: 'pencil-edit' as const,
-    title: `${verb} ${name}`,
-    subtitle: [
-      path !== name ? path : '',
-      counts(lines),
-      replacements > 1 ? `${replacements} replacements` : '',
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    body: shown(lines.length > 0 && <Diff lines={lines} />, error),
+    defaultOpen: awaiting,
+    title:
+      awaiting && empty
+        ? `Write empty file ${name}`
+        : awaiting && input.replaceAll === true
+          ? `Edit all matches in ${name}`
+          : `${verb} ${name}`,
+    subtitle: awaiting ? (
+      !empty && summary ? (
+        <span className="fb-coding-card__counts">{summary}</span>
+      ) : undefined
+    ) : (
+      [path !== name ? path : '', summary, replacements > 1 ? `${replacements} replacements` : '']
+        .filter(Boolean)
+        .join(' · ')
+    ),
+    body: shown(
+      awaiting && writing && (
+        <Note alert={empty}>
+          {empty
+            ? 'This clears any existing contents.'
+            : 'This replaces the entire file if it already exists.'}
+        </Note>
+      ),
+      awaiting && !writing && input.replaceAll === true && (
+        <Note>This changes every match in the file.</Note>
+      ),
+      lines.length > 0 && <Diff lines={lines} />,
+      error,
+    ),
   };
 }
 
@@ -201,6 +295,6 @@ export const BashToolRender = toolCard('bash', describeBash).render;
 /**
  * The card for an `edit` or `write` call: the file, the lines added and removed, then the change as a diff. An edit
  * shows its `oldString` lines as removed and its `newString` lines as added, with the lines both share as context;
- * a write shows the whole content as added.
+ * a write previews the replacement content. Expand a long preview to inspect every line.
  */
 export const EditToolRender = toolCard('edit', describeEdit).render;

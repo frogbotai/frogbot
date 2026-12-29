@@ -110,6 +110,18 @@ describe('summarizeRuns', () => {
     ).toEqual({ 'a+1': 'Used read page' });
   });
 
+  it('leaves failed command results out of folded summaries', () => {
+    const result = summarize([
+      call('bash', 'a', { output: { exit: 0 } }),
+      call('bash', 'b', { output: { exit: 2 } }),
+      call('bash', 'c', { output: { timeout: true } }),
+      call('bash', 'd', { output: { signal: 'SIGKILL' } }),
+      call('bash', 'e', { output: { exit: 0 } }),
+    ]);
+
+    expect(Object.keys(result)).toEqual(['a+1', 'e+1']);
+  });
+
   it('splits a run at failed, denied and approval-waiting calls, and at interactive cards', () => {
     const card = tool('write_todos', {
       component: '@frogbotai/ui/chat#TodoToolRender',

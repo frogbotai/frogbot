@@ -106,7 +106,7 @@ describe('coding tools: bash', () => {
     expect((await chatVMs()).filter(({ state }) => state === 'running')).toHaveLength(1);
   });
 
-  it('runs bash -c with the non-interactive env, in workdir, and strips colour and progress', async () => {
+  it('runs the command with the non-interactive env, in workdir, and strips colour and progress', async () => {
     const result = await run('progress', { workdir: '/workspace/app' });
 
     expect(ran.at(-1)).toMatchObject({

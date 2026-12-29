@@ -38,6 +38,7 @@ const turn = vi.hoisted(() => ({
 vi.mock('../../../../packages/frogbot/src/chat/turn/state.js', () => ({
   claimTurn: turn.claimTurn,
   holdTurn: turn.holdTurn,
+  findStopRequestedAt: () => Promise.resolve(undefined),
   releaseTurn: turn.releaseTurn,
 }));
 
@@ -380,9 +381,11 @@ describe('agent persisted stream with the installed AI SDK', () => {
   beforeEach(() => {
     turn.claimTurn.mockReset().mockResolvedValue(claim);
 
-    turn.holdTurn
-      .mockReset()
-      .mockReturnValue({ signal: new AbortController().signal, stop: vi.fn() });
+    turn.holdTurn.mockReset().mockReturnValue({
+      signal: new AbortController().signal,
+      stop: vi.fn(),
+      stopped: () => false,
+    });
 
     turn.promoteQueuedMessage.mockReset();
     turn.promoteSteerMessages.mockReset().mockResolvedValue([]);
@@ -1087,9 +1090,11 @@ describe('agent model and reasoning selection with the installed AI SDK', () => 
   beforeEach(() => {
     turn.claimTurn.mockReset().mockResolvedValue(claim);
 
-    turn.holdTurn
-      .mockReset()
-      .mockReturnValue({ signal: new AbortController().signal, stop: vi.fn() });
+    turn.holdTurn.mockReset().mockReturnValue({
+      signal: new AbortController().signal,
+      stop: vi.fn(),
+      stopped: () => false,
+    });
 
     turn.promoteQueuedMessage.mockReset();
     turn.promoteSteerMessages.mockReset().mockResolvedValue([]);
@@ -1418,9 +1423,11 @@ describe('structured agent runs with the installed AI SDK', () => {
   beforeEach(() => {
     turn.claimTurn.mockReset().mockResolvedValue(claim);
 
-    turn.holdTurn
-      .mockReset()
-      .mockReturnValue({ signal: new AbortController().signal, stop: vi.fn() });
+    turn.holdTurn.mockReset().mockReturnValue({
+      signal: new AbortController().signal,
+      stop: vi.fn(),
+      stopped: () => false,
+    });
 
     turn.promoteQueuedMessage.mockReset();
     turn.promoteSteerMessages.mockReset().mockResolvedValue([]);

@@ -128,9 +128,9 @@ export async function connectionSetup(pieceDefinition: OAuthPieceDefinition = de
     kv,
     logger: { warn: vi.fn() },
     config: {
-      _internal: {
-        payloadConfig: Promise.resolve({ admin: { user: 'users' }, routes: { api: '/api' } }),
-      },
+      admin: { user: 'users' },
+      routes: { api: '/api' },
+      _internal: { payloadConfig: Promise.resolve({ admin: { user: 'users' } }) },
     },
     find: vi.fn(() => Promise.resolve({ docs: row ? [row] : [] })),
     update: vi.fn(({ data }: { data: Partial<ConnectionRow> }) => {
