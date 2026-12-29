@@ -110,6 +110,41 @@ describe('mergeSavedDoc', () => {
   });
 });
 
+describe('mergeSavedDoc with a select', () => {
+  const select = { meta: { label: true }, owner: true, title: true } as const;
+  const previous = { id: 5, meta: { label: 'x' }, owner: row.owner, title: 'Old' };
+
+  it('needs no read for relationships and nested fields the row never held', () => {
+    const doc = { ...saved, meta: { label: 'x', notes: 'long' } };
+
+    expect(mergeSavedDoc({ doc, fields, previous, select })).toMatchObject({
+      complete: true,
+      row: { owner: row.owner, title: 'New' },
+    });
+    expect(mergeSavedDoc({ doc, fields, previous }).complete).toBe(false);
+  });
+
+  it.each([
+    ['relationship', { owner: 2 }],
+    ['nested field', { meta: { label: 'y' } }],
+  ])('still reads when a selected %s changed', (_, change) => {
+    expect(mergeSavedDoc({ doc: { ...saved, ...change }, fields, previous, select }).complete).toBe(
+      false,
+    );
+  });
+
+  it('sends the select with the read', async () => {
+    const { result } = renderHook(() => useSavedDoc({ collectionSlug: 'tasks', select }));
+
+    await result.current({ ...saved, owner: 2 }, previous, vi.fn());
+
+    const url = new URL(String(fetchMock.mock.calls[0][0]), 'http://localhost');
+
+    expect(url.searchParams.get('select[owner]')).toBe('true');
+    expect(url.searchParams.get('select[meta][label]')).toBe('true');
+  });
+});
+
 describe('useSavedDoc', () => {
   it('applies the merged row and makes no request when the saved doc is enough', async () => {
     const apply = vi.fn();

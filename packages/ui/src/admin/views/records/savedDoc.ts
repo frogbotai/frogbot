@@ -1,10 +1,11 @@
 'use client';
 
 import { useConfig } from '@payloadcms/ui';
-import type { ClientField } from 'payload';
+import type { ClientField, SelectIncludeType } from 'payload';
 import { flattenTopLevelFields, formatAdminURL } from 'payload/shared';
 import { useRef } from 'react';
 
+import { isRecord } from '../../../lib/isRecord.js';
 import type { CardRow as Doc } from '../cards/RecordCard.js';
 import { appendQuery } from '../cells.js';
 import { useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
@@ -41,21 +42,34 @@ function refs(value: unknown): string | undefined {
   return each.every((item) => item !== undefined) ? each.join(',') : undefined;
 }
 
+function pickSelected(value: unknown, select: SelectIncludeType[string] | undefined): unknown {
+  if (!isRecord(value) || !isRecord(select)) return value;
+
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, item]) =>
+      select[key] ? [[key, pickSelected(item, select[key])]] : [],
+    ),
+  );
+}
+
 /**
  * The row a view shows after a save, from the saved doc, which Payload's save event carries at
  * depth 0. Relationships that still point at the same records keep the row's populated values, and
  * ones the doc leaves out, as a join after an update on a SQL database, keep the row's value.
  * `complete` is false when the row still needs a read for populated values: a relationship, or a
- * field holding one, changed, or there is no row to take populated values from.
+ * field holding one, changed, or there is no row to take populated values from. With `select`, the
+ * fields the view's rows hold, a change to any other field needs no read.
  */
 export function mergeSavedDoc({
   doc,
   fields,
   previous,
+  select,
 }: {
   doc: Doc;
   fields: ClientField[];
   previous: Record<string, unknown> | undefined;
+  select?: SelectIncludeType;
 }): { complete: boolean; row: Doc } {
   const row: Doc = { ...doc };
   let complete = true;
@@ -67,6 +81,7 @@ export function mergeSavedDoc({
     const relation = RELATION_TYPES.has(field.type);
 
     if (!relation && !NESTED_TYPES.has(field.type)) continue;
+    if (select && !select[name]) continue;
 
     if (!(name in doc)) {
       if (relation && previous && name in previous) row[name] = previous[name];
@@ -74,8 +89,8 @@ export function mergeSavedDoc({
       continue;
     }
 
-    const saved = doc[name];
-    const shown = previous?.[name];
+    const saved = pickSelected(doc[name], select?.[name]);
+    const shown = pickSelected(previous?.[name], select?.[name]);
 
     if (JSON.stringify(saved) === JSON.stringify(shown)) continue;
 
@@ -91,14 +106,16 @@ export function mergeSavedDoc({
 /**
  * Turns a saved doc from the record panel into the row a view shows. `apply` gets the merged row at
  * once, then, when it needs populated values, the record read once at depth 1 with the view's
- * `populate`, drafts included. A read is dropped when a later save of the same record came first.
+ * `populate` and `select`, drafts included. A read is dropped when a later save of the same record came first.
  */
 export function useSavedDoc({
   collectionSlug,
   populate,
+  select,
 }: {
   collectionSlug: string;
   populate?: unknown;
+  select?: SelectIncludeType;
 }): (
   doc: Doc,
   previous: Record<string, unknown> | undefined,
@@ -111,7 +128,12 @@ export function useSavedDoc({
   return async (doc, previous, apply) => {
     const id = String(doc.id);
     const save = (saves.current.get(id) ?? 0) + 1;
-    const { complete, row } = mergeSavedDoc({ doc, fields: collection?.fields ?? [], previous });
+    const { complete, row } = mergeSavedDoc({
+      doc,
+      fields: collection?.fields ?? [],
+      previous,
+      select,
+    });
 
     saves.current.set(id, save);
     apply(row);
@@ -122,6 +144,7 @@ export function useSavedDoc({
 
     if (collection?.versions?.drafts) params.set('draft', 'true');
     appendQuery(params, 'populate', populate);
+    appendQuery(params, 'select', select);
 
     const response = await fetch(
       formatAdminURL({

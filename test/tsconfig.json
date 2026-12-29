@@ -50,6 +50,7 @@
     "graphql",
     "hooks-access",
     "kv",
+    "gallery-select",
     "list-grouping",
     "localized-rows",
     "plugin-comments",
