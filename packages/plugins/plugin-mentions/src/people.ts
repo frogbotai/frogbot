@@ -1,4 +1,5 @@
-import type { FrogBotRequest } from 'frogbot';
+import { personName } from '@frogbotai/ui/shared';
+import { formatAdminURL, type FrogBotRequest } from 'frogbot';
 
 import type { FreshMention, Origin } from './indexing/sync.js';
 
@@ -95,13 +96,15 @@ export async function notifyPeople(args: {
   const users = collections[userSlug]?.config;
   const source = collections[origin.source.relationTo]?.config;
   const userTitle = users?.admin?.useAsTitle;
-  const nameOf = (person: Doc | undefined) =>
-    text(userTitle && person?.[userTitle]) ?? text(person?.email) ?? 'Someone';
+  const nameOf = (person: Doc) => personName(person, userTitle);
 
   const sourceTitle = text(source?.admin?.useAsTitle && sourceDoc[source.admin.useAsTitle]);
   const singular = labelOf(source?.labels?.singular, origin.source.relationTo).toLowerCase();
-  const admin = config.routes.admin;
-  const link = `${admin === '/' ? '' : admin}/collections/${origin.source.relationTo}/${String(origin.source.value)}`;
+  const link = formatAdminURL({
+    adminRoute: config.routes.admin,
+    path: `/collections/${origin.source.relationTo}/${origin.source.value}`,
+  });
+
   const byId = new Map((docs as Doc[]).map((person) => [String(person.id), person]));
   const unreached: string[] = [];
 

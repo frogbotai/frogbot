@@ -97,7 +97,7 @@ describe('native piece e2e — authenticated direct and agent execution', () => 
     credentials: PieceJSON;
     data?: Partial<Pick<ConnectionRow, 'status' | 'expiresAt' | 'credential'>>;
   }) {
-    const store = await frogbot.connections.store;
+    const store = frogbot.connections.store;
     const doc = await store.upsert({
       owner: { id: user.id, collection: 'users' },
       piece: 'resend',

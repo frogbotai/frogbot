@@ -259,7 +259,7 @@ describe('github', () => {
       req: {
         frogbot: {
           config: {
-            _internal: { payloadConfig: Promise.resolve({ admin: { user: 'members' } }) },
+            admin: { user: 'members' },
           },
           find,
         },

@@ -6,8 +6,7 @@ export async function findUserByEmail(
   req: FrogBotRequest,
   email: string,
 ): Promise<TypedUser | null> {
-  const payloadConfig = await req.frogbot.config._internal.payloadConfig;
-  const collection = payloadConfig.admin.user;
+  const collection = req.frogbot.config.admin.user;
   const result = await req.frogbot.find({
     collection,
     where: { email: { equals: email } },
