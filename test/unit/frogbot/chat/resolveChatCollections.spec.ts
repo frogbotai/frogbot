@@ -261,6 +261,28 @@ describe('resolveChatCollections', () => {
     );
   });
 
+  it('fails the trash when a consult or thread could not follow its chat', async () => {
+    const chats = resolveChatCollections(make([])).collections.find((c) => c.slug === 'chats');
+    const update = vi.fn().mockResolvedValue({
+      docs: [],
+      errors: [{ id: 2, message: 'The turn could not be stopped.' }],
+    });
+
+    const trashHook = chats?.hooks?.afterChange?.at(-2);
+
+    await expect(
+      trashHook?.({
+        collection: chats,
+        context: {},
+        data: {},
+        doc: { id: 1, deletedAt: '2026-12-29T00:00:00.000Z' },
+        previousDoc: { id: 1, deletedAt: null },
+        operation: 'update',
+        req: { frogbot: { update } },
+      } as never),
+    ).rejects.toThrow('The turn could not be stopped.');
+  });
+
   it('wires the chats user relation to the derived user collection', () => {
     const result = resolveChatCollections(make([{ slug: 'members', auth: true, fields: [] }]));
     const chats = result.collections.find((c) => c.slug === 'chats');
