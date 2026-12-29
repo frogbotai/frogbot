@@ -67,7 +67,7 @@ export function usePanelPlacement({
     if (!view) return;
     view.classList.toggle('collection-view--panel-open', shown && layout === 'push');
     view.classList.toggle('collection-view--panel-overlay', shown && layout !== 'push');
-    view.style.setProperty('--fb-record-panel-width', `${shownWidth}px`);
+    if (shown) view.style.setProperty('--fb-record-panel-width', `${shownWidth}px`);
 
     return () =>
       view.classList.remove('collection-view--panel-open', 'collection-view--panel-overlay');
