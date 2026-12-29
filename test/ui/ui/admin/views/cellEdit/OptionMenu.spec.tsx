@@ -1,11 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ClientField } from 'payload';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { OptionMenu } from '../../../../../../packages/ui/src/admin/views/List/cellEdit/OptionMenu.client';
-
-const mocks = vi.hoisted(() => ({ setValue: vi.fn(), value: 'medium' as unknown }));
 
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
@@ -13,7 +11,6 @@ vi.mock('@payloadcms/ui', () => ({
     getEntityConfig: ({ collectionSlug }: { collectionSlug: string }) =>
       collectionSlug === 'users' ? { admin: { useAsTitle: 'name' } } : undefined,
   }),
-  useField: () => ({ setValue: mocks.setValue, value: mocks.value }),
   useTranslation: () => ({ i18n: { language: 'en' }, t: (key: string) => key }),
 }));
 
@@ -38,7 +35,9 @@ function renderMenu({
   field,
   required = false,
   settling = false,
-}: { field?: ClientField; required?: boolean; settling?: boolean } = {}) {
+  value = 'medium',
+}: { field?: ClientField; required?: boolean; settling?: boolean; value?: null | string } = {}) {
+  const onChange = vi.fn();
   const onPick = vi.fn();
   const cell = document.createElement('td');
 
@@ -46,21 +45,18 @@ function renderMenu({
     <OptionMenu
       cell={cell}
       field={field ?? priority(required)}
+      onChange={onChange}
       onPick={onPick}
       path="priority"
       settling={settling}
+      value={value}
     />,
   );
 
-  return { input: screen.getByRole('combobox'), onPick };
+  return { input: screen.getByRole('combobox'), onChange, onPick };
 }
 
 const options = () => screen.getAllByRole('option').map((option) => option.textContent);
-
-beforeEach(() => {
-  mocks.setValue.mockClear();
-  mocks.value = 'medium';
-});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -84,32 +80,30 @@ describe('OptionMenu', () => {
   });
 
   it('opens on the current option, so Enter right away keeps it', () => {
-    mocks.value = 'high';
-
-    const { input, onPick } = renderMenu({ required: true });
+    const { input, onChange, onPick } = renderMenu({ required: true, value: 'high' });
 
     expect(screen.getByRole('option', { name: 'High' }).hasAttribute('data-active')).toBe(true);
 
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    expect(mocks.setValue).not.toHaveBeenCalled();
-    expect(onPick).toHaveBeenCalledWith('saved', expect.anything());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onPick).toHaveBeenCalledWith('saved');
   });
 
   it('moves with the arrows, and Enter on the current option keeps it', () => {
-    const { input, onPick } = renderMenu();
+    const { input, onChange, onPick } = renderMenu();
 
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'ArrowUp' });
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    expect(mocks.setValue).not.toHaveBeenCalled();
-    expect(onPick).toHaveBeenCalledWith('saved', expect.anything());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onPick).toHaveBeenCalledWith('saved');
     expect(screen.getByRole('option', { name: 'Medium' }).hasAttribute('data-active')).toBe(true);
   });
 
   it('filters as you type and Enter picks the first match', () => {
-    const { input, onPick } = renderMenu();
+    const { input, onChange, onPick } = renderMenu();
 
     fireEvent.change(input, { target: { value: 'hi' } });
 
@@ -117,31 +111,31 @@ describe('OptionMenu', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    expect(mocks.setValue).toHaveBeenCalledWith('high');
-    expect(onPick).toHaveBeenCalledWith('saved', expect.objectContaining({ value: 'high' }));
+    expect(onChange).toHaveBeenCalledWith('high', 'High');
+    expect(onPick).toHaveBeenCalledWith('saved');
   });
 
   it('picks with Tab and moves on, or back with Shift+Tab', () => {
-    const { input, onPick } = renderMenu();
+    const { input, onChange, onPick } = renderMenu();
 
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'Tab' });
 
-    expect(mocks.setValue).toHaveBeenCalledWith('high');
-    expect(onPick).toHaveBeenLastCalledWith('next', expect.objectContaining({ value: 'high' }));
+    expect(onChange).toHaveBeenCalledWith('high', 'High');
+    expect(onPick).toHaveBeenLastCalledWith('next');
 
     fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
 
-    expect(onPick).toHaveBeenLastCalledWith('prev', expect.anything());
+    expect(onPick).toHaveBeenLastCalledWith('prev');
   });
 
   it('picks "No value" as an empty value', () => {
-    const { onPick } = renderMenu();
+    const { onChange, onPick } = renderMenu();
 
     fireEvent.click(screen.getByRole('option', { name: 'No value' }));
 
-    expect(mocks.setValue).toHaveBeenCalledWith(null);
-    expect(onPick).toHaveBeenCalledWith('saved', expect.objectContaining({ value: null }));
+    expect(onChange).toHaveBeenCalledWith(null, 'No value');
+    expect(onPick).toHaveBeenCalledWith('saved');
   });
 
   it('lists plain labels for a select without option colors, as its cell shows them', () => {
@@ -172,10 +166,9 @@ describe('OptionMenu', () => {
       ),
     );
 
-    mocks.value = undefined;
-
     renderMenu({
       field: { name: 'assignee', relationTo: 'users', type: 'relationship' } as ClientField,
+      value: null,
     });
 
     await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2));

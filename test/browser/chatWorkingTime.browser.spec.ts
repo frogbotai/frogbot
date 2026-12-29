@@ -1,13 +1,7 @@
-import { mkdirSync } from 'node:fs';
-import path from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
 
-import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
-
-import { setAdminTheme } from './__helpers/adminTheme';
 import { content, openChat, send } from './__helpers/dojoChat';
 import { agentSlug } from './fixtures/dojo/shared';
-
-const evidence = process.env.CHAT_WORKING_TIME_EVIDENCE;
 
 const time = (page: Page) => page.locator('.fb-working__time');
 
@@ -93,21 +87,19 @@ async function scriptLongTurn(page: Page) {
   }, agentSlug);
 }
 
-async function expectLongTurn(page: Page, shoot?: (name: string) => Promise<void>) {
+async function expectLongTurn(page: Page) {
   await scriptLongTurn(page);
   await openChat(page, 2);
   await send(page, 'Summarize the launch plan.');
 
   await expect(time(page)).toHaveText(/^[0-5]s$/);
   await expect(time(page)).toHaveCSS('user-select', 'none');
-  await shoot?.('tool');
 
   await expect(content(page).getByText('Thinking')).toBeVisible({ timeout: 10_000 });
   await expect(time(page)).toBeHidden();
 
   await expect(content(page).getByText('Thought for 5s')).toBeVisible({ timeout: 10_000 });
   await expect(time(page)).toHaveText(/^1[0-5]s$/);
-  await shoot?.('second-tool');
 
   await expect(content(page)).toContainText('part 1.', { timeout: 10_000 });
   await expect(time(page)).toBeHidden();
@@ -124,38 +116,3 @@ test('counts one turn across a tool, thinking and a second tool, hidden while th
   await page.setViewportSize({ width: 1280, height: 800 });
   await expectLongTurn(page);
 });
-
-async function expectRecordedTurn(browser: Browser, testInfo: TestInfo, theme: 'light' | 'dark') {
-  const dir = evidence!;
-  const context = await browser.newContext({
-    ...testInfo.project.use,
-    colorScheme: theme,
-    viewport: { width: 1280, height: 800 },
-    recordVideo: { dir: path.join(dir, `video-${theme}`), size: { width: 1280, height: 800 } },
-  });
-
-  const page = await context.newPage();
-
-  await setAdminTheme(page, theme);
-
-  const shoot = async (name: string) => {
-    for (const width of [1280, 375]) {
-      await page.setViewportSize({ width, height: 800 });
-      await page.screenshot({ path: path.join(dir, `after-${name}-${width}-${theme}.png`) });
-    }
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-  };
-
-  await expectLongTurn(page, shoot);
-  await context.close();
-}
-
-for (const theme of ['light', 'dark'] as const) {
-  test(`records the long turn in ${theme}`, async ({ browser }, testInfo) => {
-    test.skip(!evidence, 'set CHAT_WORKING_TIME_EVIDENCE to a folder to record');
-    test.setTimeout(90_000);
-    mkdirSync(evidence!, { recursive: true });
-    await expectRecordedTurn(browser, testInfo, theme);
-  });
-}

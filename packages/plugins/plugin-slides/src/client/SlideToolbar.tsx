@@ -1,5 +1,7 @@
 'use client';
 
+import './SlideToolbar.css';
+
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,

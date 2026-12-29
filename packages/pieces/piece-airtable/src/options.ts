@@ -3,10 +3,7 @@ import type { AirtableClient } from './client.js';
 type PartialSelection = { baseId?: string; tableId?: string };
 
 export async function baseOptions({ client }: { client: AirtableClient }) {
-  const bases = await client.listAll<{ id: string; name: string }>({
-    path: '/meta/bases',
-    key: 'bases',
-  });
+  const bases = await client.listBases();
 
   return bases.map(({ id, name }) => ({ label: name, value: id }));
 }
@@ -20,10 +17,7 @@ export async function tableOptions({
 }) {
   if (!input.baseId) return [];
 
-  const tables = await client.listAll<{ id: string; name: string }>({
-    path: `/meta/bases/${input.baseId}/tables`,
-    key: 'tables',
-  });
+  const tables = await client.listTables(input.baseId);
 
   return tables.map(({ id, name }) => ({ label: name, value: id }));
 }
@@ -31,11 +25,7 @@ export async function tableOptions({
 export async function table(client: AirtableClient, input: PartialSelection) {
   if (!input.baseId || !input.tableId) return undefined;
 
-  const tables = await client.listAll<{
-    id: string;
-    fields: Array<{ id: string; name: string; type: string }>;
-    views?: Array<{ id: string; name: string }>;
-  }>({ path: `/meta/bases/${input.baseId}/tables`, key: 'tables' });
+  const tables = await client.listTables(input.baseId);
 
   return tables.find(({ id }) => id === input.tableId);
 }

@@ -59,6 +59,11 @@
     color: var(--color-icon-warning);
   }
 
+  /* A finished call keeps a piece's logo in the brand's own ink, not success green. */
+  .fb-tool-card__icon--logo.fb-tool-card__icon--done {
+    color: inherit;
+  }
+
   .fb-tool-card__footer {
     margin-top: 0.75rem;
   }

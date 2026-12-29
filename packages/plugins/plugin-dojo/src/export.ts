@@ -1,8 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdtemp, rm, stat, statfs } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 
 import { S3Client } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
@@ -16,6 +15,7 @@ import {
 
 import { cleanSnapshot } from './cli/data/inventory.js';
 import { uploadFoldersSql } from './cli/data/uploadFolders.js';
+import { databaseFile } from './cli/files.js';
 import type { DojoEnv } from './env.js';
 import { dojoError } from './errors.js';
 
@@ -40,16 +40,6 @@ async function refuse(req: FrogBotRequest, error: keyof typeof codes): Promise<R
 }
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
-
-/** The SQLite file a `file:` URL names, as the app's own process resolves it. */
-export function databaseFile(url: string | undefined, cwd: string): string | undefined {
-  if (!url?.startsWith('file:')) return undefined;
-
-  const [location = ''] = url.split('?');
-  const path = location.startsWith('file://') ? fileURLToPath(location) : location.slice(5);
-
-  return path && path !== ':memory:' ? resolve(cwd, decodeURIComponent(path)) : undefined;
-}
 
 async function sizeOf(path: string): Promise<number> {
   const sizes = await Promise.all(
@@ -96,7 +86,7 @@ export function r2Upload(env: DojoEnv): ExportUpload {
 
 /**
  * `POST /api/dojo/export`, for Dojo only (`Authorization: Bearer <DOJO_JOBS_SECRET>`): copies the
- * database with the adapter's snapshot, so writers don't wait, empties what a share empties (jobs,
+ * database with the adapter's snapshot, so writers don't wait, empties what a deploy empties (jobs,
  * waitpoints, locks, KV, trigger subscriptions and the sessions of every auth collection in the
  * sanitized config), records each upload collection's folder for `apps pull`, and uploads the copy
  * to `key` in the app's bucket. Refusals are Problems (`dojo.export-*`) that also carry Dojo's `error`. Refuses with `disk_full` when the database's disk lacks room for the

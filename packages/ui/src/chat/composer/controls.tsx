@@ -44,24 +44,14 @@ export type ComposerControls = {
   setRecording: (recording: boolean) => void;
   /** Reports a microphone failure to the chat's `onError`, which the admin shows as a toast. */
   reportError: (error: Error) => void;
-  submitLabel: ReactNode;
-  stopLabel: ReactNode;
 };
 
-const ComposerControlsContext = createContext<ComposerControls | undefined>(undefined);
-
-export const ComposerControlsProvider = ComposerControlsContext;
+export const ComposerControlsContext = createContext<ComposerControls | undefined>(undefined);
 
 /** An action asked for the prompt's focus; the + menu gives it back when it closes. */
 export type PromptFocus = { requested: boolean; focus: () => void };
 
-const PromptFocusContext = createContext<PromptFocus>({ requested: false, focus: () => {} });
-
-export const PromptFocusProvider = PromptFocusContext;
-
-export function usePromptFocus(): PromptFocus {
-  return use(PromptFocusContext);
-}
+export const PromptFocusContext = createContext<PromptFocus>({ requested: false, focus: () => {} });
 
 /** The composer's state and actions, for a custom `AddMenu`, `MicButton`, `SendButton` or menu item. */
 export function useComposer(): ComposerControls {
@@ -91,17 +81,13 @@ export function ComposerMenuItem({ children, disabled, icon, onSelect }: Compose
 
 /** The default `MicButton`: dictates or transcribes into the prompt at the caret when the app can. */
 export function ComposerMicButton() {
-  const { appendText, disabled, reportError, setRecording } = useComposer();
+  const { disabled, reportError, setRecording } = useComposer();
   const dictation = use(ComposerDictationContext);
 
-  if (disabled) return null;
+  if (disabled || !dictation) return null;
 
   return (
-    <MicControl
-      onError={reportError}
-      onRecordingChange={setRecording}
-      onText={dictation?.write ?? (({ partial, text }) => appendText(text + partial))}
-    />
+    <MicControl onError={reportError} onRecordingChange={setRecording} onText={dictation.write} />
   );
 }
 
@@ -110,9 +96,7 @@ export function ComposerMicButton() {
  * reply runs it becomes Stop, with a Queue button beside it once there is something to queue.
  */
 export function ComposerSendButton() {
-  const { disabled, pending, queueing, sendable, stop, stopLabel, submit, submitLabel, uploading } =
-    useComposer();
-
+  const { disabled, pending, queueing, sendable, stop, submit, uploading } = useComposer();
   const uploadingId = useId();
 
   if (disabled) return null;
@@ -141,10 +125,9 @@ export function ComposerSendButton() {
             stop?.();
           }}
           className="fb-composer__action fb-composer__stop fb-slide-up-1"
-          aria-label={typeof stopLabel === 'string' ? stopLabel : 'Stop response'}
+          aria-label="Stop"
         >
           <StopSquareIcon className="fb-composer__action-icon fb-composer__stop-icon" />
-          <span className="fb-composer__sr-only">{stopLabel}</span>
         </button>
       </>
     );
@@ -164,10 +147,9 @@ export function ComposerSendButton() {
       aria-describedby={uploading ? uploadingId : undefined}
       data-uploading={uploading ? '' : undefined}
       className="fb-composer__action fb-composer__submit fb-slide-up-1"
-      aria-label={typeof submitLabel === 'string' ? submitLabel : 'Submit'}
+      aria-label="Send"
     >
       <ArrowUpIcon className="fb-composer__action-icon" />
-      <span className="fb-composer__sr-only">{submitLabel}</span>
       {uploadingHint && (
         <span id={uploadingId} className="fb-composer__sr-only">
           {uploadingHint}

@@ -11,8 +11,6 @@ import {
   TextNode,
 } from 'lexical';
 
-import type { DocumentFeature } from './features.js';
-
 type SerializedFootnoteReference = Spread<{ label: string }, SerializedTextNode>;
 
 type SerializedFootnoteDefinition = Spread<{ label: string }, SerializedElementNode>;
@@ -130,7 +128,8 @@ export function $isFootnoteDefinitionNode(
   return node instanceof FootnoteDefinitionNode;
 }
 
-const FOOTNOTE_REFERENCE: TextMatchTransformer = {
+/** A footnote reference, `[^1]`. */
+export const FOOTNOTE_REFERENCE: TextMatchTransformer = {
   dependencies: [FootnoteReferenceNode],
   type: 'text-match',
   importRegExp: /\[\^([^\]\s]+)\](?!:)/,
@@ -142,7 +141,8 @@ const FOOTNOTE_REFERENCE: TextMatchTransformer = {
   },
 };
 
-const FOOTNOTE_DEFINITION: ElementTransformer = {
+/** A footnote's text, `[^1]: text`. */
+export const FOOTNOTE_DEFINITION: ElementTransformer = {
   dependencies: [FootnoteDefinitionNode],
   type: 'element',
   regExp: /^\[\^([^\]\s]+)\]:\s/,
@@ -154,12 +154,4 @@ const FOOTNOTE_DEFINITION: ElementTransformer = {
     definition.append(...children);
     parent.replace(definition);
   },
-};
-
-/** GFM footnotes: `[^1]` references and `[^1]: text` definitions. */
-export const footnotesFeature: DocumentFeature = {
-  key: 'footnotes',
-  nodes: [FootnoteReferenceNode, FootnoteDefinitionNode],
-  transformers: [FOOTNOTE_DEFINITION, FOOTNOTE_REFERENCE],
-  notTyped: [FOOTNOTE_DEFINITION],
 };

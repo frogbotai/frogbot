@@ -1086,12 +1086,6 @@ describe('agent client tool gate', () => {
     expect(Object.keys(prepared.tools as object)).toEqual(['lookup', 'docs_search', 'docs_read']);
   });
 
-  it('keeps every MCP tool and allowed server tool when one is denied', async () => {
-    const prepared = await runWithMCP([lookup, { ...lookup, slug: 'refund', access: () => false }]);
-
-    expect(prepared.activeTools).toEqual(['lookup', 'docs_search', 'docs_read']);
-  });
-
   it('applies client kinds and MCP names next to a denial', async () => {
     const prepared = await runWithMCP(
       [lookup, question, { ...lookup, slug: 'refund', access: () => false }],
@@ -1999,6 +1993,50 @@ describe('agent model input pass', () => {
       photoMarker,
       { role: 'user', content: [{ type: 'text', text: 'Shorter' }] },
     ]);
+  });
+
+  it('sends tool calls and results as the same bytes before and after a jsonb reload', async () => {
+    const { prepareStep } = await startRun({ model: LOCAL_MEDIA });
+    const thinking = { anthropic: { signature: 'sig', kind: 'z' } };
+
+    const step = async (input: unknown, value: object) => {
+      const { messages } = await prepareStep({
+        messages: [
+          {
+            role: 'assistant',
+            content: [
+              { type: 'reasoning', text: 'Look', providerOptions: thinking },
+              { type: 'tool-call', toolCallId: 'call-1', toolName: 'find', input },
+            ],
+          },
+          {
+            role: 'tool',
+            content: [
+              {
+                type: 'tool-result',
+                toolCallId: 'call-1',
+                toolName: 'find',
+                output: { type: 'json', value: value as never },
+              },
+            ],
+          },
+        ],
+        stepNumber: 0,
+      });
+
+      return messages;
+    };
+
+    const input = { collection: 'tasks', where: { b: [{ to: 1, by: 2 }, 3] }, limit: 5 };
+    const live = await step(input, { total: 2, docs: [] });
+    const reloaded = await step(
+      { limit: 5, where: { b: [{ by: 2, to: 1 }, 3] }, collection: 'tasks' },
+      { docs: [], total: 2 },
+    );
+
+    expect(JSON.stringify(live)).toBe(JSON.stringify(reloaded));
+    expect(JSON.stringify(live)).toContain(JSON.stringify(thinking));
+    expect(Object.keys(input)).toEqual(['collection', 'where', 'limit']);
   });
 
   it('loads steered pasted text with its label', async () => {

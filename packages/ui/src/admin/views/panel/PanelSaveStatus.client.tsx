@@ -12,9 +12,9 @@ import {
 import type { ClientCollectionConfig } from 'payload';
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 
+import { useDelayedFlag } from '../../../hooks/use-delayed-flag.js';
 import { HeaderCopy } from './HeaderCopy.client.js';
 import { type PanelSaveButton, panelSaveMode, recordPanelStatus } from './status.js';
-import { useDelayed } from './useDelayed.js';
 import { useOnline } from './useOnline.js';
 
 const baseClass = 'fb-record-panel-header';
@@ -89,7 +89,7 @@ export function PanelSaveStatus({
 
   const saveMode = panelSaveMode(collectionConfig);
   const editing = id !== undefined && id !== null && id !== '';
-  const saving = useDelayed(
+  const saving = useDelayedFlag(
     processing || backgroundProcessing || (saveMode.autosave && modified && online),
     SAVING_DELAY,
   );

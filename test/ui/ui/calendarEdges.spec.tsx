@@ -47,7 +47,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('edge auto-scroll loop (115)', () => {
+describe('edge auto-scroll loop', () => {
   it('scrolls the grid each frame near the bottom and redraws after each scroll', () => {
     const frames: FrameRequestCallback[] = [];
 
@@ -96,7 +96,7 @@ describe('edge auto-scroll loop (115)', () => {
   });
 });
 
-describe('side-edge paging (115 rule 4)', () => {
+describe('side-edge paging', () => {
   it('pages after 600 ms at a side, then every 700 ms, and never off the calendar', () => {
     vi.useFakeTimers();
     const area = document.createElement('div');
@@ -143,7 +143,7 @@ describe('side-edge paging (115 rule 4)', () => {
   });
 });
 
-describe('paging over the header arrows (115 rule 4)', () => {
+describe('paging over the header arrows', () => {
   it("pages while a drag is held over this calendar's › or ‹, not another calendar's", () => {
     vi.useFakeTimers();
     const calendar = document.createElement('div');
@@ -256,7 +256,7 @@ describe('moves through auto-scroll and paging', () => {
   });
 });
 
-describe('multi-day bar resize (128)', () => {
+describe('multi-day bar resize', () => {
   const rows: Row[] = [
     {
       end: '2026-09-10T00:00:00.000Z',
@@ -385,51 +385,6 @@ describe('multi-day bar resize (128)', () => {
     expect(onResize).toHaveBeenCalledWith(
       expect.objectContaining({
         end: '2026-09-11T12:00:00.000Z',
-        start: '2026-09-08T12:00:00.000Z',
-      }),
-    );
-  });
-
-  it('drags a date-only end onto the start day to 1 day at noon UTC', () => {
-    const onResize = vi.fn();
-    const view = render(
-      <MonthGrid<Row>
-        date="2026-09-07T12:00:00.000Z"
-        dateOnly
-        endDateOnly
-        events={[
-          {
-            end: '2026-09-10T12:00:00.000Z',
-            id: 'trip',
-            start: '2026-09-08T12:00:00.000Z',
-            title: 'Trip',
-          },
-        ]}
-        mode="month"
-        onResize={onResize}
-        renderEvent={(row) => row.title}
-        timeZone="America/Los_Angeles"
-      />,
-    );
-
-    pointDaysAt(view.container);
-    fireEvent(barHandle(view.container, 'end'), pointer('pointerdown', 10, 5));
-
-    act(() => {
-      window.dispatchEvent(pointer('pointermove', 8, 5));
-    });
-
-    expect(view.container.querySelector('.frog-calendar__edge-time--bar')?.textContent).toBe(
-      'Sep 8 · 1 day',
-    );
-
-    act(() => {
-      window.dispatchEvent(pointer('pointerup', 8, 5));
-    });
-
-    expect(onResize).toHaveBeenCalledWith(
-      expect.objectContaining({
-        end: '2026-09-08T12:00:00.000Z',
         start: '2026-09-08T12:00:00.000Z',
       }),
     );

@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { capabilities } from '../../../packages/db-mongodb/src/search/capabilities.js';
 import { createSearchSetupError } from '../../../packages/db-mongodb/src/search/createSearchSetupError.js';
@@ -20,8 +20,6 @@ import type {
   SearchIndex,
 } from '../../../packages/db-mongodb/src/search/types.js';
 import type { SearchIndexDescriptor } from '../../../packages/frogbot/src/search/types.js';
-
-vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
 
 const require = createRequire(
   new URL('../../../packages/db-mongodb/package.json', import.meta.url),

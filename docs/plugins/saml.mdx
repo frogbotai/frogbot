@@ -16,14 +16,14 @@ pnpm add @frogbotai/plugin-saml
 ## Configure
 
 ```ts
-import { saml } from '@frogbotai/plugin-saml'
+import { samlPlugin } from '@frogbotai/plugin-saml'
 import { buildConfig } from 'frogbot'
 
 export default buildConfig({
   serverURL: 'https://app.example.com',
   collections: [{ slug: 'users', auth: true, fields: [] }],
   plugins: [
-    saml({
+    samlPlugin({
       collection: 'users',
       slug: 'okta',
       label: 'Okta',
@@ -39,7 +39,7 @@ export default buildConfig({
 })
 ```
 
-`serverURL` is required: the IdP sends people back to it. List `saml()` once per IdP, each with its own `slug`. Run `frogbot generate:importmap` in build-only workflows after adding the plugin; `frogbot dev` does it for you.
+`serverURL` is required: the IdP sends people back to it. List `samlPlugin()` once per IdP, each with its own `slug`. Run `frogbot generate:importmap` in build-only workflows after adding the plugin; `frogbot dev` does it for you.
 
 ## Set up the identity provider
 

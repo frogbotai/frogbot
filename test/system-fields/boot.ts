@@ -1,4 +1,4 @@
-import type { FrogBotInstance } from 'frogbot';
+import type { FrogBot } from 'frogbot';
 import { ensureAutonumbers, resetFrogBotCache } from 'frogbot/test';
 import { expect, vi } from 'vitest';
 
@@ -18,13 +18,13 @@ export async function bootFresh<T>(boot: () => Promise<T>): Promise<T> {
   });
 }
 
-export async function countCounters(frogbot: FrogBotInstance): Promise<number> {
+export async function countCounters(frogbot: FrogBot): Promise<number> {
   const { totalDocs } = await frogbot.db.count({ collection: countersSlug });
 
   return totalDocs;
 }
 
-export async function waitForStartupNumbering(frogbot: FrogBotInstance): Promise<void> {
+export async function waitForStartupNumbering(frogbot: FrogBot): Promise<void> {
   const fields = frogbot.config._internal.autonumbers.length;
 
   await vi.waitFor(async () => expect(await countCounters(frogbot)).toBe(fields), {
@@ -32,7 +32,7 @@ export async function waitForStartupNumbering(frogbot: FrogBotInstance): Promise
   });
 }
 
-export async function clearAndNumber(frogbot: FrogBotInstance): Promise<void> {
+export async function clearAndNumber(frogbot: FrogBot): Promise<void> {
   await clearAndSeed(frogbot, 'empty');
   await ensureAutonumbers(frogbot);
 }

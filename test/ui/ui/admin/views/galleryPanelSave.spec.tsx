@@ -60,7 +60,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/Gallery/GalleryDocumentCard.
   ),
 }));
 
-vi.mock('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanelEvents: (handler: (event: Event) => void) => {
     mocks.handler = handler;
   },

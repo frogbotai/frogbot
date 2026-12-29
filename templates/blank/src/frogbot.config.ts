@@ -1,7 +1,7 @@
 import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { aiPolicyPlugin } from '@frogbotai/plugin-ai-policy';
 import { dojo } from '@frogbotai/plugin-dojo';
-import { drivePlugin } from '@frogbotai/plugin-drive';
+import { drivePlugin, driveTools } from '@frogbotai/plugin-drive';
 import { lexicalEditor } from '@frogbotai/richtext-lexical';
 import { sharpTransformer } from '@frogbotai/transformer-sharp';
 import type { FrogBotConfig } from 'frogbot';
@@ -20,7 +20,7 @@ const config: FrogBotConfig = {
   }),
   editor: lexicalEditor(),
   collections: [Users, Files],
-  tools: [...todoTools],
+  tools: [...todoTools, ...driveTools],
   ai: {
     defaultModel: 'openai/gpt-5.4-mini',
     providers: { openai: true },
@@ -28,7 +28,23 @@ const config: FrogBotConfig = {
   admin: { autoLogin: {} },
   agents: [general(), assistant],
   plugins: [aiPolicyPlugin(), dojo(), drivePlugin()],
-  upload: { transformers: [sharpTransformer()] },
+  upload: {
+    transformers: [
+      sharpTransformer({
+        collections: {
+          files: {
+            variants: [
+              {
+                name: 'thumbnail',
+                width: 480,
+                formatOptions: { format: 'webp' },
+              },
+            ],
+          },
+        },
+      }),
+    ],
+  },
 };
 
 export default buildConfig(config);

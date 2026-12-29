@@ -82,8 +82,22 @@ export const PROPERTIES = [
 
 const reactRoot = path.join(repoRoot, 'packages', 'ui');
 
+const env: Record<string, string | undefined> = process.env;
+const nodeEnv = env.NODE_ENV;
+let building = 0;
+
+function restoreNodeEnv() {
+  building -= 1;
+  if (building) return;
+  if (nodeEnv === undefined) delete env.NODE_ENV;
+  else env.NODE_ENV = nodeEnv;
+}
+
 async function bundle(entry: string, files: readonly string[] = [], forbid?: RegExp) {
   const virtual = '\0ui-parity-css.js';
+
+  building += 1;
+
   const output = (await build({
     configFile: false,
     logLevel: 'error',
@@ -116,7 +130,7 @@ async function bundle(entry: string, files: readonly string[] = [], forbid?: Reg
       cssCodeSplit: false,
       rollupOptions: { input: entry === 'css' ? virtual : entry },
     },
-  })) as Rollup.RollupOutput;
+  }).finally(restoreNodeEnv)) as Rollup.RollupOutput;
 
   const chunk = output.output.find((item) => item.type === 'chunk' && item.isEntry);
   const css = output.output.find((item) => item.type === 'asset' && item.fileName.endsWith('.css'));

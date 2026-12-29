@@ -1,10 +1,10 @@
 import ExifReader from 'exifreader';
+import { pieceFileId, readPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
-import { imageFile, loadImage } from '../files.js';
 
-const inputSchema = z.object({ image: imageFile.meta({ label: 'Image' }) });
+const inputSchema = z.object({ image: pieceFileId.meta({ label: 'Image' }) });
 
 export const getMetadata = defineAction({
   slug: 'getMetadata',
@@ -21,8 +21,8 @@ export const getMetadata = defineAction({
     }),
   ),
   async run({ input, req, overrideAccess }) {
-    const image = await loadImage(req, input.image, overrideAccess);
+    const { data } = await readPieceFile(req, 'Image Helper', { id: input.image, overrideAccess });
 
-    return ExifReader.load(image.data);
+    return ExifReader.load(data);
   },
 });

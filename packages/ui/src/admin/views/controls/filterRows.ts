@@ -1,5 +1,7 @@
 import type { Where } from 'payload';
 
+import { isRecord } from '../../../lib/isRecord.js';
+
 /** How a field is filtered: which operators it offers and which value input it shows. */
 export type FilterKind = 'checkbox' | 'date' | 'number' | 'relationship' | 'select' | 'text';
 
@@ -130,10 +132,6 @@ const NEGATIVE_OPS: Partial<Record<FilterOperatorId, string>> = {
 
 export function needsValue(operator: FilterOperatorId): boolean {
   return !VALUELESS.has(operator);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 function hasValue(value: unknown): boolean {

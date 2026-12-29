@@ -11,7 +11,7 @@ import {
 import { relationID } from 'frogbot/internal';
 
 import { createSpendFields, mergePolicyFields } from './fields.js';
-import { formatUSD, type PolicyKey, policyKey, readPolicy } from './policy.js';
+import { formatUSD, keyLabel, type PolicyKey, policyKey, readPolicy } from './policy.js';
 
 export type KeyLimitsOptions = {
   authCollection: string;
@@ -20,7 +20,7 @@ export type KeyLimitsOptions = {
   models: string[];
 };
 
-type OwnerDocument = Record<string, unknown> & { id?: number | string };
+export type OwnerDocument = Record<string, unknown> & { id?: number | string };
 
 const rsc = '@frogbotai/plugin-ai-policy/rsc';
 
@@ -45,7 +45,7 @@ export function budgetDescription(owner: string, budget: number | undefined): st
     : `Up to ${formatUSD(budget)}, ${owner}'s monthly budget.`;
 }
 
-async function loadOwner(
+export async function loadOwner(
   req: FrogBotRequest,
   authCollection: string,
   data: unknown,
@@ -64,10 +64,6 @@ const isRotated = (req: FrogBotRequest) => req.context?.apiKeyRotatedFrom !== un
 const isRotation = (req: FrogBotRequest) => isRotated(req) && !policyKey(req.user);
 
 const bounded = { 'plugin-api-keys': { inherit: false } };
-
-function parentName(key: PolicyKey): string {
-  return `API key "${typeof key.name === 'string' ? key.name : String(key.id)}"`;
-}
 
 const toList = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
@@ -93,7 +89,7 @@ function createModelsValidate({ authCollection, titleField, models }: KeyLimitsO
       parentModels.length > 0 &&
       added.find((model) => !parentModels.includes(model as string));
 
-    if (outside) return `"${String(outside)}" isn't allowed for ${parentName(parent)}.`;
+    if (outside) return `"${String(outside)}" isn't allowed for ${keyLabel(parent)}.`;
 
     const owner = await loadOwner(req, authCollection, data);
     const allowed = owner ? readPolicy(owner).models : [];
@@ -123,7 +119,7 @@ function createBudgetValidate({ authCollection, titleField }: KeyLimitsOptions):
     const cap = parent ? readPolicy(parent).monthlyBudgetUSD : undefined;
 
     if (parent && cap !== undefined && value > cap) {
-      return `Can't exceed ${parentName(parent)}'s monthly cap of ${formatUSD(cap)}.`;
+      return `Can't exceed ${keyLabel(parent)}'s monthly cap of ${formatUSD(cap)}.`;
     }
 
     const owner = await loadOwner(req, authCollection, data);

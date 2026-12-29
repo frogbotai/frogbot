@@ -1,3 +1,4 @@
+import { times } from 'frogbot/pieces';
 import json2xml from 'json2xml';
 import { z } from 'zod';
 
@@ -14,17 +15,19 @@ const inputSchema = z.object({
 
 export const convertJsonToXml = defineAction({
   slug: 'convertJsonToXml',
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'converted JSON to XML' : `converted JSON to XML ${calls.length} times`,
+  summary: times('converted JSON to XML'),
   label: 'Convert JSON to XML',
   description: 'Convert JSON to XML.',
   input: inputSchema,
   output: z.string().meta({ label: 'XML' }),
   run({ input }) {
     const json = JSON.parse(JSON.stringify(input.json));
-    const attributesKey = input.attributesKey ? input.attributesKey : 'attr';
-    const header = input.header ? input.header : false;
 
-    return Promise.resolve(json2xml(json, { attributes_key: attributesKey, header }));
+    return Promise.resolve(
+      json2xml(json, {
+        attributes_key: input.attributesKey || 'attr',
+        header: input.header ?? false,
+      }),
+    );
   },
 });

@@ -11,11 +11,6 @@ import {
 import { type GatewayConfig, parseGatewayConfig } from './schema.js';
 import { interpolateConfigText } from './variable.js';
 
-/** Symbol placed on the parsed config object so we can detect and skip re-parsing. */
-export const kParsed: unique symbol = Symbol.for('frogbotai.gateway.parsed');
-
-type ParsedMarked = GatewayConfig & { [kParsed]?: true };
-
 const SUPPORTED_EXTS = new Set(['.ts', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json']);
 
 /**
@@ -210,16 +205,7 @@ function applyAllowDeny(config: GatewayConfig): GatewayConfig {
   };
 }
 
-/**
- * Finalize a config: apply allow/deny lists, validate, and mark idempotent.
- * Calling this on an already-finalized config returns it unchanged.
- */
+/** Applies the allow and deny lists, then validates what is left. */
 export function finalizeConfig(config: GatewayConfig): GatewayConfig {
-  const marked = config as ParsedMarked;
-  if (marked[kParsed] === true) return config;
-  const filtered = applyAllowDeny(config);
-  const validated = parseGatewayConfig(filtered) as ParsedMarked;
-  Object.defineProperty(validated, kParsed, { value: true, enumerable: false });
-
-  return validated;
+  return parseGatewayConfig(applyAllowDeny(config));
 }

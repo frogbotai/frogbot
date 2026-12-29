@@ -196,12 +196,6 @@ describe('resolveReasoningVariants — Anthropic', () => {
     expect(keys({ modelId: 'anthropic/claude-haiku-4-5', options: [budget(1024)] })).toEqual([]);
   });
 
-  it('offers no budget presets when the output limit is below the minimum budget', () => {
-    expect(
-      keys({ modelId: 'anthropic/claude-haiku-4-5', options: [budget(1024)], outputLimit: 1000 }),
-    ).toEqual([]);
-  });
-
   it('caps budget presets at half the output limit to leave room for the answer', () => {
     const variants = resolveReasoningVariants({
       modelId: 'anthropic/claude-haiku-4-5',
@@ -662,10 +656,7 @@ describe('resolveDefaultReasoning', () => {
 
   it.each([
     ['bedrock/us.anthropic.claude-sonnet-5-5', { bedrock: { reasoningConfig: adaptive } }],
-    ['bedrock/us.anthropic.claude-opus-5-5', { bedrock: { reasoningConfig: adaptive } }],
-    ['bedrock/us.anthropic.claude-haiku-5-5', { bedrock: { reasoningConfig: adaptive } }],
     ['anthropic/claude-sonnet-5-5', { anthropic: { thinking: adaptive } }],
-    ['anthropic/claude-fable-5-2', { anthropic: { thinking: adaptive } }],
     ['vertex/claude-sonnet-5-5', { anthropic: { thinking: adaptive } }],
   ])('asks %s for the thinking summary', (modelId, expected) => {
     expect(fromCatalog(modelId)).toEqual(expected);

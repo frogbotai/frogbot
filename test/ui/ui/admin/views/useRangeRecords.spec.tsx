@@ -5,11 +5,15 @@ import {
   type RecordRange,
   useRangeRecords,
 } from '../../../../../packages/ui/src/admin/views/records/useRangeRecords';
+import { FakeEventSource, stubEventSource } from '../../../../__helpers/shared/fakeEventSource.js';
 
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
     config: { routes: { api: '/api' } },
-    getEntityConfig: () => ({ admin: { useAsTitle: 'title' }, slug: 'tasks' }),
+    getEntityConfig: () => ({
+      admin: { custom: { frogbot: { live: true } }, useAsTitle: 'title' },
+      slug: 'tasks',
+    }),
   }),
   useListQuery: () => ({ hasActiveFilters: false, query: {} }),
 }));
@@ -30,12 +34,12 @@ const renderRange = (range: RecordRange, neighbours: RecordRange[] = []) =>
   renderHook(() =>
     useRangeRecords<Row>({
       collectionSlug: 'tasks',
+      end: 'endsAt',
       limit: 100,
       neighbours,
       normalize: (doc) =>
         ({ ...doc, end: doc.endsAt, id: String(doc.id), start: doc.dueAt }) as Row,
       range,
-      rangeWhere: () => ({ id: { exists: true } }),
       start: 'dueAt',
     }),
   );
@@ -120,7 +124,6 @@ describe('useRangeRecords', () => {
         limit: 100,
         normalize: (doc) => ({ ...doc, id: String(doc.id), start: doc.dueAt }) as Row,
         range: week('2026-08-23T00:00:00.000Z', '2026-08-30T00:00:00.000Z'),
-        rangeWhere: () => ({ id: { exists: true } }),
         sort: '-priority',
         start: 'dueAt',
       }),
@@ -133,25 +136,6 @@ describe('useRangeRecords', () => {
 });
 
 describe('useRangeRecords with live changes', () => {
-  class FakeEventSource {
-    static all: FakeEventSource[] = [];
-    listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
-
-    constructor(public url: string) {
-      FakeEventSource.all.push(this);
-    }
-
-    addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-      this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-    }
-
-    close() {}
-
-    emit(type: string, data = '') {
-      this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
-    }
-  }
-
   type Doc = { dueAt: string; id: number; title: string; updatedAt: string };
 
   let server: Doc[];
@@ -165,9 +149,8 @@ describe('useRangeRecords with live changes', () => {
   });
 
   beforeEach(() => {
-    FakeEventSource.all = [];
     idRequests = [];
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
 
     vi.stubGlobal(
       'fetch',

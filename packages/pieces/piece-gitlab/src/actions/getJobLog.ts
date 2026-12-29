@@ -23,8 +23,11 @@ export const getJobLog = defineAction({
   }),
   output: z.object({ log: z.string(), truncated: z.boolean() }),
   idempotent: true,
-  async run({ client, input }) {
-    const log = await client.text(`${projectPath(input.project)}/jobs/${input.jobId}/trace`);
+  async run({ client, input, signal }) {
+    const log = await client.text(`${projectPath(input.project)}/jobs/${input.jobId}/trace`, {
+      signal,
+    });
+
     const truncated = log.length > input.maxCharacters;
 
     return { log: truncated ? log.slice(-input.maxCharacters) : log, truncated };

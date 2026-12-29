@@ -6,7 +6,7 @@ import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { BaseDatabaseAdapter, KVStoreValue } from 'payload';
 import toSnakeCase from 'to-snake-case';
 
-import { kvUnsupported } from '../errors.js';
+import { frogbotError } from '../../errors/catalog.js';
 import type { KVDatabaseAdapter, KVLock, KVSetOptions } from '../types.js';
 import { kvAtomic } from '../types.js';
 import { validateKVTTL } from '../validateTTL.js';
@@ -18,10 +18,6 @@ type SQLKVTable = SQLiteTable & {
 };
 
 const overflowMarker = 'frogbot_kv_ttl_overflow';
-
-function unsupported(message: string): never {
-  throw kvUnsupported(message);
-}
 
 async function mutation<T>(query: PromiseLike<T>): Promise<T> {
   try {
@@ -57,13 +53,17 @@ export function createSQLKV({
     };
 
     if (!clientConfig?.url?.startsWith('file:') || clientConfig.syncUrl) {
-      unsupported('SQL KV requires local SQLite; remote or replicated libSQL is not qualified');
+      throw frogbotError(
+        'kv.unsupported',
+        'SQL KV requires local SQLite; remote or replicated libSQL is not qualified',
+      );
     }
   } else if (
     adapter.name !== 'postgres' ||
     !['@payloadcms/db-postgres', '@frogbotai/db-postgres'].includes(adapter.packageName)
   ) {
-    unsupported(
+    throw frogbotError(
+      'kv.unsupported',
       'SQL KV supports local SQLite and PostgreSQL; D1 and Vercel transports are not qualified',
     );
   }
@@ -72,7 +72,10 @@ export function createSQLKV({
   const rawTable = tableName ? adapter.tables[tableName] : undefined;
   const mappedTable = rawTable as SQLKVTable | undefined;
   if (!mappedTable?.key || !mappedTable.data || !mappedTable.expiresAt) {
-    unsupported(`SQL KV collection "${collectionSlug}" requires key, data, and expiresAt columns`);
+    throw frogbotError(
+      'kv.unsupported',
+      `SQL KV collection "${collectionSlug}" requires key, data, and expiresAt columns`,
+    );
   }
 
   const table = mappedTable;

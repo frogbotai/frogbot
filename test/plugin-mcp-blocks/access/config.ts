@@ -146,7 +146,7 @@ export default await buildTestConfig({
   localization: { locales: ['en', 'es'], defaultLocale: 'en' },
   plugins: [
     rolesPlugin(),
-    apiKeysPlugin({ authCollection: 'users', collectionSlug: 'api-keys' }),
+    apiKeysPlugin({ authCollection: 'users' }),
     mcpPlugin({ tools: blockTools() }),
   ],
 });

@@ -1,8 +1,7 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-
+import { hmacMatches, payloadDedupeKey } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { type AsanaClient, AsanaError, signal } from '../client.js';
+import { type AsanaClient, AsanaError } from '../client.js';
 import { gid } from '../config.js';
 import { defineWebhookTrigger } from '../define.js';
 import { compact, fields, story, task } from '../records.js';
@@ -43,15 +42,6 @@ const output = z.object({
 
 type Output = z.output<typeof output>;
 
-function signed(body: Buffer, signature: string | null, secret: string) {
-  if (!signature || !/^[\da-f]{64}$/i.test(signature)) return false;
-
-  const expected = createHmac('sha256', secret).update(body).digest();
-  const actual = Buffer.from(signature, 'hex');
-
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
 function matches(event: AsanaEvent, filter: WebhookFilter) {
   return (
     event.resource.resource_type === filter.resource_type &&
@@ -63,9 +53,9 @@ function matches(event: AsanaEvent, filter: WebhookFilter) {
   );
 }
 
-async function enrich(client: AsanaClient, event: AsanaEvent, abort?: AbortSignal) {
+async function enrich(client: AsanaClient, event: AsanaEvent, signal?: AbortSignal) {
   const read = <T>(schema: z.ZodType<T>, path: string, optFields: readonly string[]) =>
-    client.data(schema, { path, query: { opt_fields: optFields }, signal: abort });
+    client.data(schema, { path, query: { opt_fields: optFields }, signal });
 
   if (event.resource.resource_type === 'task') {
     return { event, task: await read(task, `/tasks/${event.resource.gid}`, fields.task) };
@@ -103,13 +93,13 @@ export function webhookTrigger<const TSlug extends string>({
     type: 'webhook',
     input: z.object({ projectGid: gid('Project') }),
     output,
-    async onEnable({ client, input, webhookUrl, req }): Promise<WebhookState> {
+    async onEnable({ client, input, webhookUrl, signal }): Promise<WebhookState> {
       const result = created.parse(
         await client.json({
           method: 'POST',
           path: '/webhooks',
           body: { resource: input.projectGid, target: webhookUrl, filters: [filter] },
-          signal: signal(req),
+          signal,
         }),
       );
 
@@ -125,37 +115,42 @@ export function webhookTrigger<const TSlug extends string>({
 
       return { webhookGid: result.data.gid, secret };
     },
-    async onDisable({ client, state, req }) {
+    async onDisable({ client, state, signal }) {
       try {
         await client.json({
           method: 'DELETE',
           path: `/webhooks/${state.webhookGid}`,
-          signal: signal(req),
+          signal,
         });
       } catch (error) {
         if (!(error instanceof AsanaError && error.status === 404)) throw error;
       }
     },
-    async run({ client, req, state }) {
+    async run({ client, req, signal, state }) {
       if (!req.arrayBuffer) throw new Error('Asana webhook raw body is unavailable.');
 
       const body = Buffer.from(await req.arrayBuffer());
 
-      if (!signed(body, req.headers.get('x-hook-signature'), state.secret)) {
-        throw new Error('Asana webhook signature is invalid.');
-      }
+      const signed = hmacMatches({
+        secret: state.secret,
+        body,
+        signature: req.headers.get('x-hook-signature'),
+        encoding: 'hex',
+      });
+
+      if (!signed) throw new Error('Asana webhook signature is invalid.');
 
       const events = delivery.parse(req.data).events.filter((event) => matches(event, filter));
       const results = [];
 
       for (const event of events) {
-        const dedupeKey = createHash('sha256').update(JSON.stringify(event)).digest('hex');
+        const dedupeKey = payloadDedupeKey(event);
         let data: Output;
 
         try {
-          data = await enrich(client, event, signal(req));
+          data = await enrich(client, event, signal);
         } catch (error) {
-          if (req.signal?.aborted) throw req.signal.reason ?? error;
+          if (signal?.aborted) throw signal.reason ?? error;
 
           results.push({ dedupeKey, data: { event } });
           continue;

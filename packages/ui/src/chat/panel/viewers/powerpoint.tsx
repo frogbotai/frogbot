@@ -8,14 +8,16 @@ import ChevronRightIcon from '../../../icons/icons/ChevronRightIcon.js';
 import type { FileViewerProps } from '../file-viewers.js';
 import {
   formatCount,
-  ViewerDownload,
+  officeMessage,
+  ViewerDownloadNotice,
   ViewerLoading,
   ViewerNotice,
   ViewerTooLarge,
 } from './notice.js';
-import { type DeferredEntry, inflateEntry, officeMessage } from './office-zip.js';
+import { type DeferredEntry, inflateEntry } from './office-zip.js';
+import type { Deck, Slide } from './pptx-model.js';
 import { imageType } from './pptx-parts.js';
-import { type Deck, readDeck, readSlide, type Slide, slideImages } from './pptx-read.js';
+import { readDeck, readSlide, slideImages } from './pptx-read.js';
 import { SlideCanvas, type SlideMedia } from './pptx-slide.js';
 import { useOffice } from './use-office.js';
 
@@ -298,9 +300,9 @@ function DeckView({
         </ol>
       ) : null}
       {deck.total > count ? (
-        <ViewerNotice action={<ViewerDownload file={file} />}>
+        <ViewerDownloadNotice file={file}>
           Showing the first {formatCount(count)} of {formatCount(deck.total)} slides.
-        </ViewerNotice>
+        </ViewerDownloadNotice>
       ) : null}
     </div>
   );
@@ -331,9 +333,9 @@ export default function PowerPointViewer({ caps, file }: FileViewerProps) {
 
   if ((result && 'error' in result) || deck === null) {
     return (
-      <ViewerNotice action={<ViewerDownload file={file} />}>
+      <ViewerDownloadNotice file={file}>
         {officeMessage(result && 'error' in result ? result.error : 'invalid', 'PowerPoint')}
-      </ViewerNotice>
+      </ViewerDownloadNotice>
     );
   }
 

@@ -1,27 +1,24 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { defineAction } from '../define.js';
 import { listOutput, offsetPage, pageInput } from '../pagination.js';
 
-const item = z
-  .object({
-    id: z.number(),
-    name: z.string(),
-    state: z.string(),
-    startDate: z.string().optional(),
-    endDate: z.string().optional(),
-    completeDate: z.string().optional(),
-    goal: z.string().optional(),
-    originBoardId: z.number().optional(),
-  })
-  .passthrough();
+const item = z.looseObject({
+  id: z.number(),
+  name: z.string(),
+  state: z.string(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  completeDate: z.string().optional(),
+  goal: z.string().optional(),
+  originBoardId: z.number().optional(),
+});
 
 export const listSprints = defineAction({
   slug: 'listSprints',
   label: { en: 'List sprints' },
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'listed Jira sprints' : `listed Jira sprints ${calls.length} times`,
+  summary: times('listed Jira sprints'),
   description: "List one page of a board's sprints, optionally by state.",
   input: z.object({
     boardId: z.number().int().positive(),
@@ -31,7 +28,7 @@ export const listSprints = defineAction({
   output: listOutput(item),
   idempotent: true,
 
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return offsetPage(client, item, {
       path: `/board/${input.boardId}/sprint`,
       api: 'agile',
@@ -39,7 +36,7 @@ export const listSprints = defineAction({
       query: { state: input.state?.join(',') },
       limit: input.limit,
       cursor: input.cursor,
-      signal: signal(req),
+      signal,
     });
   },
 });

@@ -6,13 +6,13 @@ import { DefaultCell } from '@payloadcms/ui';
 import { getUrlHref } from 'frogbot/fields';
 import type { DefaultCellComponentProps } from 'payload';
 
-import { isEmptyKindValue } from '../kind.js';
+import { isEmptyValue } from '../kind.js';
 import { KindLink } from '../KindLink/index.client.js';
 
 export function UrlCell(props: DefaultCellComponentProps) {
   const { cellData, link, onClick } = props;
 
-  if (isEmptyKindValue(cellData)) return null;
+  if (isEmptyValue(cellData)) return null;
 
   const href = getUrlHref({ value: cellData });
 

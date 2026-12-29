@@ -1,4 +1,5 @@
-import { definePlugin, type Field, FROGBOT_QUEUE, type JobsConfig, type Plugin } from 'frogbot';
+import { definePlugin, type Field, type Plugin } from 'frogbot';
+import { retentionTask } from 'frogbot/jobs';
 
 import { createCapturesCollection } from './collection.js';
 import { exportCapturesCommand } from './commands/exportCaptures.js';
@@ -8,7 +9,6 @@ import { filesystemCaptureStorage } from './storage/filesystem.js';
 import type { AICapturePluginOptions, CaptureStorage } from './types.js';
 
 export { decodeCapture, encodeCapture } from './blob.js';
-export { createCapturesCollection } from './collection.js';
 export { filesystemCaptureStorage } from './storage/filesystem.js';
 export { exportTrainingData } from './training/exportTrainingData.js';
 export type {
@@ -19,7 +19,8 @@ export type {
 export type { AICapturePluginOptions, CaptureRecord, CaptureStorage } from './types.js';
 
 type CaptureResolvedOptions = AICapturePluginOptions &
-  Required<Pick<AICapturePluginOptions, 'collectionSlug' | 'maxBodyBytes' | 'sampleRate'>> & {
+  Required<Pick<AICapturePluginOptions, 'maxBodyBytes' | 'sampleRate'>> & {
+    collectionSlug: string;
     storage: CaptureStorage;
   };
 
@@ -68,45 +69,10 @@ const aiCapture = definePlugin<CaptureResolvedOptions>({
         : collection,
     );
 
-    const retention = options.retention;
-    const task: NonNullable<JobsConfig['tasks']>[number] | undefined = retention
-      ? {
-          slug: `frogbot-prune-${collectionSlug}`,
-          interfaceName: `TaskFrogBot-prune-${collectionSlug}`,
-          schedule: [{ cron: retention.cron ?? '0 0 * * *', queue: FROGBOT_QUEUE }],
-          handler: async ({ req }) => {
-            const cutoff = new Date(Date.now() - retention.days * 86_400_000).toISOString();
-
-            while (true) {
-              const result = await req.frogbot.find({
-                collection: collectionSlug,
-                where: { requestedAt: { less_than: cutoff } },
-                limit: 100,
-                sort: 'requestedAt',
-                depth: 0,
-                overrideAccess: true,
-                req,
-              });
-
-              if (!result.docs.length) break;
-
-              for (const doc of result.docs as { id: string | number; blobKey: string }[]) {
-                await storage.delete(doc.blobKey);
-
-                await req.frogbot.delete({
-                  collection: collectionSlug,
-                  id: doc.id,
-                  depth: 0,
-                  overrideAccess: true,
-                  req,
-                });
-              }
-            }
-
-            return { output: {} };
-          },
-        }
-      : undefined;
+    const { retention } = options;
+    const prune = retention
+      ? [retentionTask({ collection: collectionSlug, dateField: 'requestedAt', retention })]
+      : [];
 
     return {
       ...config,
@@ -118,8 +84,15 @@ const aiCapture = definePlugin<CaptureResolvedOptions>({
           'export:training-data': exportTrainingDataCommand,
         },
       },
-      collections: [...collections, createCapturesCollection(collectionSlug, options.access)],
-      jobs: task ? { ...config.jobs, tasks: [...(config.jobs?.tasks ?? []), task] } : config.jobs,
+      collections: [
+        ...collections,
+        createCapturesCollection({
+          slug: collectionSlug,
+          overrides: options.overrides ?? {},
+          storage,
+        }),
+      ],
+      jobs: { ...config.jobs, tasks: [...(config.jobs?.tasks ?? []), ...prune] },
       ai: {
         ...config.ai,
         hooks: {
@@ -151,16 +124,9 @@ export function aiCapturePlugin(options: AICapturePluginOptions = {}): Plugin {
     throw new Error('[plugin-ai-capture] maxBodyBytes must be a positive integer.');
   }
 
-  if (
-    options.retention &&
-    (!Number.isInteger(options.retention.days) || options.retention.days < 1)
-  ) {
-    throw new Error('[plugin-ai-capture] retention.days must be a positive integer.');
-  }
-
   return aiCapture({
     ...options,
-    collectionSlug: options.collectionSlug ?? 'ai-captures',
+    collectionSlug: options.overrides?.slug ?? 'ai-captures',
     sampleRate,
     maxBodyBytes,
     storage: options.storage ?? filesystemCaptureStorage(options.storageRoot),

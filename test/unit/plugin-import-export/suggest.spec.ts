@@ -1,4 +1,4 @@
-import type { PayloadRequest } from 'payload';
+import type { FrogBotRequest } from 'frogbot';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -54,9 +54,9 @@ const collections = {
 
 const req = {
   i18n: { language: 'en' },
-  payload: { collections },
+  frogbot: { collections },
   t: (key: string) => key,
-} as unknown as PayloadRequest;
+} as unknown as FrogBotRequest;
 
 const targets = listImportTargets(req, 'contacts');
 
@@ -77,6 +77,34 @@ describe('listImportTargets', () => {
       ['details.city', 'Details › City'],
       ['details.title', 'Details › Job Title'],
       ['address.city', 'Address › City'],
+    ]);
+  });
+
+  it("labels a field in the user's language, else the app's fallback language, else by its name", () => {
+    const flattenedFields = [
+      { name: 'city', type: 'text', label: { de: 'Stadt', en: 'City', fr: 'Ville' } },
+      { name: 'street', type: 'text', label: { de: 'Straße', en: 'Street' } },
+      { name: 'zipCode', type: 'text', label: '' },
+      {
+        name: 'country',
+        type: 'text',
+        label: ({ t }: { t: (key: string) => string }) => t('land'),
+      },
+    ];
+
+    const t = (key: string) => `${key}!`;
+
+    const french = {
+      i18n: { fallbackLanguage: 'en', language: 'fr', t },
+      frogbot: { collections: { places: { config: { admin: {}, flattenedFields } } } },
+      t,
+    } as unknown as FrogBotRequest;
+
+    expect(listImportTargets(french, 'places').map(({ label }) => label)).toEqual([
+      'Ville',
+      'Street',
+      'Zip Code',
+      'land!',
     ]);
   });
 

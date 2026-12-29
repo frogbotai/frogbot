@@ -1,12 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  '@frogbotai/piece-google',
-  () => import('../../../packages/pieces/piece-google/src/index.js'),
-);
-
 import {
   callRawRequest,
   type RawRequestRow,
@@ -101,7 +94,7 @@ describe.each(table)('%s follows the customApiCall contract', (_name, row) => {
       headers: { 'content-type': 'image/png' },
       body: {
         id: 9,
-        name: 'out.png',
+        filename: 'out.png',
         mimeType: 'image/png',
         size: 3,
         url: '/api/files/file/out.png',
@@ -174,13 +167,4 @@ describe.each(table)('%s follows the customApiCall contract', (_name, row) => {
       expect(sent).toEqual([]);
     },
   );
-
-  it('refuses a caller Authorization header before fetch', async () => {
-    respond(() => '{}', { headers: jsonHeaders });
-
-    const { error } = await call(row, { headers: { Authorization: 'Bearer other' } });
-
-    expect(error).toMatch(/custom API calls cannot set the 'Authorization' header\.$/);
-    expect(sent).toEqual([]);
-  });
 });

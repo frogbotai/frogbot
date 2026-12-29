@@ -10,6 +10,7 @@ import type {
   KVDatabaseAdapter,
   KVLock,
   KVLockCallback,
+  KVLockOptions,
   KVSetOptions,
 } from '../../../../packages/frogbot/src/exports/kv.js';
 import type { kvAtomic } from '../../../../packages/frogbot/src/exports/kv.js';
@@ -28,6 +29,7 @@ expectTypeOf<KVDatabaseAdapter>().toMatchTypeOf<KVAtomicAdapter>();
 expectTypeOf<KVDatabaseAdapter['cleanup']>().toEqualTypeOf<() => Promise<void>>();
 
 expectTypeOf<KVSetOptions>().toEqualTypeOf<{ ttl?: number }>();
+expectTypeOf<KVLockOptions>().toEqualTypeOf<{ wait?: number }>();
 expectTypeOf<KVLock>().toEqualTypeOf<{ readonly key: string; readonly token: string }>();
 expectTypeOf<KV['set']>().parameters.toEqualTypeOf<[string, KVStoreValue, KVSetOptions?]>();
 expectTypeOf<KV['set']>().returns.toEqualTypeOf<Promise<void>>();
@@ -42,7 +44,7 @@ expectTypeOf<KV['extendLock']>().toEqualTypeOf<(lock: KVLock, ttl: number) => Pr
 expectTypeOf<KV['releaseLock']>().toEqualTypeOf<(lock: KVLock) => Promise<boolean>>();
 
 expectTypeOf<KV['lock']>().toEqualTypeOf<
-  <T>(key: string, ttl: number, fn: KVLockCallback<T>) => Promise<T>
+  <T>(key: string, ttl: number, fn: KVLockCallback<T>, options?: KVLockOptions) => Promise<T>
 >();
 
 expectTypeOf<KVLockCallback<number>>().parameter(0).toEqualTypeOf<{ signal: AbortSignal }>();

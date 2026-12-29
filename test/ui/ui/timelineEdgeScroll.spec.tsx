@@ -67,20 +67,23 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
-    const width = this.classList.contains('frog-timeline__track')
+    const track = this.classList.contains('frog-timeline__track');
+    const width = track
       ? DAY_WIDTH * 56
       : this.classList.contains('frog-timeline__scroll')
         ? SCROLL_RIGHT
         : 0;
 
+    const left = track ? -(this.closest('.frog-timeline__scroll')?.scrollLeft ?? 0) : 0;
+
     return {
       bottom: 400,
       height: 400,
-      left: 0,
-      right: width,
+      left,
+      right: left + width,
       top: 0,
       width,
-      x: 0,
+      x: left,
       y: 0,
     } as DOMRect;
   });
@@ -91,7 +94,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('timeline edge auto-scroll (309)', () => {
+describe('timeline edge auto-scroll', () => {
   it('a bar dragged to the right edge scrolls the track, and the move counts the scrolled days', () => {
     const onMove = vi.fn();
     const { container } = renderTimeline({ onMove });

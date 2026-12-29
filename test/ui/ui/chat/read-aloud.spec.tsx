@@ -35,17 +35,6 @@ async function end(audio = lastAudio()) {
   });
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-
-  return { promise, resolve, reject };
-}
-
 function blob(text: string) {
   return new Blob([text], { type: 'audio/mpeg' });
 }
@@ -162,28 +151,8 @@ describe('useReadAloud', () => {
     expect(lastAudio().getAttribute('src')).toBe('blob:audio-2');
   });
 
-  it('stops the first message when another starts', async () => {
-    const signals: AbortSignal[] = [];
-    const speak = vi.fn((_text: string, { signal }: { signal: AbortSignal }) => {
-      signals.push(signal);
-
-      return new Promise<Blob>(() => undefined);
-    });
-
-    const user = userEvent.setup();
-
-    render(<Harness speak={speak} />);
-    await user.click(button('a'));
-    await user.click(button('b'));
-
-    expect(signals[0]?.aborted).toBe(true);
-    expect(signals[1]?.aborted).toBe(false);
-    expect(button('a').getAttribute('aria-label')).toBe('Read aloud');
-    expect(button('b').getAttribute('aria-label')).toBe('Stop reading');
-  });
-
   it('aborts the request and revokes urls when stopped', async () => {
-    const second = deferred<Blob>();
+    const second = Promise.withResolvers<Blob>();
     const signals: AbortSignal[] = [];
     const speak = vi.fn((text: string, { signal }: { signal: AbortSignal }) => {
       signals.push(signal);

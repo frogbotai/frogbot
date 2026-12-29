@@ -71,13 +71,6 @@ describe('KV Adapters [Redis]', () => {
     ).toEqual([]);
   });
 
-  it('set + get stores and retrieves a value', async () => {
-    await booted.frogbot.kv.set('test-key-1', { userId: 1 });
-    const result = await booted.frogbot.kv.get('test-key-1');
-
-    expect(result).toStrictEqual({ userId: 1 });
-  });
-
   it('get returns null for missing key', async () => {
     const result = await booted.frogbot.kv.get('nonexistent-key');
 

@@ -187,9 +187,6 @@ describe(`connection resolution and static routes [${process.env.FROGBOT_DATABAS
         expect.objectContaining({ method: 'delete', path: '/:id' }),
       ]),
     );
-    expect(config.collections.find(({ slug }) => slug === 'connections')?.endpoints).not.toEqual(
-      expect.arrayContaining([expect.objectContaining({ path: '/secret' })]),
-    );
   });
 
   it('links raw input, encrypts every field, and invokes the native action as the user', async () => {

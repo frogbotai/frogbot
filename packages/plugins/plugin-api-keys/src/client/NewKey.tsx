@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, DialogDescription, Tooltip } from '@frogbotai/ui';
+import { Button, copyText, DialogDescription, Tooltip } from '@frogbotai/ui';
 import { CopyIcon } from '@frogbotai/ui/icons';
 import { useState } from 'react';
 
@@ -10,8 +10,7 @@ export function NewKey({ message, token }: { message: string; token: string }) {
   const [hoveredControl, setHoveredControl] = useState<'icon' | 'token'>();
 
   async function copyToken() {
-    await navigator.clipboard.writeText(token);
-    setCopied(true);
+    if (await copyText(token)) setCopied(true);
   }
 
   function copyHandlers(control: 'icon' | 'token') {

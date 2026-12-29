@@ -43,6 +43,16 @@
         "context": { "input": 128000, "output": 4096 },
         "cost": { "input": 0.72, "output": 0.72 },
         "providers": ["bedrock"]
+      },
+      {
+        "id": "bedrock/transcribe",
+        "name": "Amazon Transcribe",
+        "modalities": { "input": ["audio"], "output": ["text"] },
+        "operations": ["audio.transcriptions"],
+        "capabilities": { "streaming": true },
+        "context": { "input": 0, "output": 0 },
+        "cost": { "input": 0, "output": 0, "audio_minute": 0.024 },
+        "providers": ["bedrock"]
       }
     ],
     "exclude": [
@@ -66,7 +76,7 @@
         "created": "2026-08-26",
         "modalities": { "input": ["audio"], "output": ["text"] },
         "operations": ["audio.transcriptions"],
-        "capabilities": { "streaming": true },
+        "capabilities": {},
         "context": { "input": 0, "output": 0 },
         "cost": { "input": 2, "output": 12 },
         "providers": ["google"]
@@ -77,7 +87,7 @@
         "created": "2026-12-10",
         "modalities": { "input": ["audio"], "output": ["text"] },
         "operations": ["audio.transcriptions"],
-        "capabilities": { "streaming": true },
+        "capabilities": {},
         "context": { "input": 0, "output": 0 },
         "cost": { "input": 1.25, "output": 7.5 },
         "providers": ["google"]
@@ -142,6 +152,16 @@
         "capabilities": {},
         "context": { "input": 0, "output": 0 },
         "cost": { "input": 1.25, "output": 5 },
+        "providers": ["openai"]
+      },
+      {
+        "id": "openai/gpt-realtime-whisper",
+        "name": "GPT-Realtime-Whisper",
+        "modalities": { "input": ["audio"], "output": ["text"] },
+        "operations": ["audio.transcriptions"],
+        "capabilities": { "streaming": true },
+        "context": { "input": 0, "output": 0 },
+        "cost": { "input": 0, "output": 0, "audio_minute": 0.017 },
         "providers": ["openai"]
       }
     ]

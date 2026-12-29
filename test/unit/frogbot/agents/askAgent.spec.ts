@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import type { UIMessageChunk } from 'ai';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { consultChain } from '../../../../packages/frogbot/src/agents/askAgent/chain.js';
 import { runConsult } from '../../../../packages/frogbot/src/agents/askAgent/run.js';
@@ -8,6 +9,14 @@ import { sanitize } from '../../../../packages/frogbot/src/config/sanitize.js';
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
 import type { Tool, ToolCtx } from '../../../../packages/frogbot/src/tools/types.js';
 import type { FrogBotRequest } from '../../../../packages/frogbot/src/types/request.js';
+
+const { streamTurn } = vi.hoisted(() => ({ streamTurn: vi.fn() }));
+
+vi.mock('../../../../packages/frogbot/src/chat/turn/streamTurn.js', () => ({ streamTurn }));
+
+vi.mock('../../../../packages/frogbot/src/chat/chatContext.js', () => ({
+  resolveChatContext: () => Promise.resolve({ status: 'ready', chatId: 'c1' }),
+}));
 
 const agent = (slug: string, extra: Partial<AgentConfig> = {}): AgentConfig => ({
   slug,
@@ -45,17 +54,13 @@ describe('asks config', () => {
     expect(finance.tools?.some(({ slug }) => slug === 'ask_agent')).toBeFalsy();
   });
 
-  it('tells the model when to ask, when to resume with chatId and what an error means', () => {
+  it('lists an agent with no description as one to ask only when the person names it', () => {
     const result = sanitize(
       config([agent('coordinator', { asks: ['finance'] }), agent('finance', { mode: 'subagent' })]),
     );
 
     const tool = result.agents![0].tools?.find(({ slug }) => slug === 'ask_agent') as Tool;
 
-    expect(tool.description).toContain("falls in a listed agent's area");
-    expect(tool.description).toContain('answer yourself when you can');
-    expect(tool.description).toContain('Leave `chatId` out to start a fresh consult');
-    expect(tool.description).toContain('never present it as an answer');
     expect(tool.description).toContain(
       '- finance: No description. Ask it only when the person names it.',
     );
@@ -172,9 +177,8 @@ describe('consultChain', () => {
 
 describe('runConsult refusals', () => {
   const agents = {
-    a: instance('a', { asks: ['b', 'p'] }),
+    a: instance('a', { asks: ['b'] }),
     b: instance('b', { mode: 'subagent', asks: ['a'] }),
-    p: instance('p', { mode: 'primary' }),
   };
 
   const ctx = (req: FrogBotRequest, slug: string, chatId?: string): ToolCtx => ({
@@ -197,7 +201,6 @@ describe('runConsult refusals', () => {
       { agent: 'c' },
       "You can't ask agent 'c'. Use a slug from the ask_agent tool's list.",
     ],
-    ['a primary agent', 'a', 'top', { agent: 'p' }, "Agent 'p' is mode 'primary'"],
     ['a run with no chat', 'a', undefined, {}, 'ask_agent needs a chat'],
     ['a chat at the depth limit', 'b', 'c1', { agent: 'a' }, 'as many consults deep'],
   ] as const)('returns { error } for %s', async (_, slug, chatId, input, error) => {
@@ -258,5 +261,117 @@ describe('runConsult refusals', () => {
     await expect(runConsult(ask({ chatId: 'c1' }), ctx(req, 'a', 'top'))).resolves.toEqual({
       error: "Chat 'c1' is not a consult with 'b' from this chat.",
     });
+  });
+});
+
+describe('runConsult reply', () => {
+  const agents = {
+    a: instance('a', { asks: ['b'] }),
+    b: { ...instance('b', { mode: 'subagent' }), aiAgent: { tools: {} } } as AgentInstance,
+  };
+
+  function consult(chunks: UIMessageChunk[], persistence = Promise.resolve()) {
+    void persistence.catch(() => {});
+
+    streamTurn.mockResolvedValue({
+      uiMessageStream: new ReadableStream({
+        start(controller) {
+          chunks.forEach((chunk) => controller.enqueue(chunk));
+          controller.close();
+        },
+      }),
+      persistence,
+    });
+
+    const { req } = fakeRequest([{ id: 'top', agent: 'a' }], { agents });
+
+    return runConsult(
+      { agent: 'b', message: 'Hi' },
+      { req, agent: { slug: 'a', runId: 'run-1', chatId: 'top' }, overrideAccess: true },
+    );
+  }
+
+  const toolStep = (toolCallId: string): UIMessageChunk[] => [
+    { type: 'start-step' },
+    { type: 'text-start', id: `t-${toolCallId}` },
+    { type: 'text-delta', id: `t-${toolCallId}`, delta: 'Looking.' },
+    { type: 'text-end', id: `t-${toolCallId}` },
+    { type: 'tool-input-available', toolCallId, toolName: 'lookup', input: {} },
+    { type: 'tool-output-available', toolCallId, output: { rows: ['row'] } },
+    { type: 'finish-step' },
+  ];
+
+  const answerStep = (deltas: string[]): UIMessageChunk[] => [
+    { type: 'start-step' },
+    { type: 'reasoning-start', id: 'r' },
+    { type: 'reasoning-delta', id: 'r', delta: 'Hidden thought.' },
+    { type: 'reasoning-end', id: 'r' },
+    { type: 'text-start', id: 'answer' },
+    ...deltas.map((delta) => ({ type: 'text-delta' as const, id: 'answer', delta })),
+    { type: 'text-end', id: 'answer' },
+    { type: 'finish-step' },
+  ];
+
+  const start: UIMessageChunk = { type: 'start', messageId: 'reply-1' };
+  const finish: UIMessageChunk = { type: 'finish', messageMetadata: { usage: {} } };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('copies the reply no more often when the answer has more tokens', async () => {
+    const clone = vi.spyOn(globalThis, 'structuredClone');
+    const copies = async (tokens: number) => {
+      clone.mockClear();
+
+      const deltas = Array.from({ length: tokens }, () => 'word ');
+
+      await expect(
+        consult([start, ...toolStep('1'), ...answerStep(deltas), finish]),
+      ).resolves.toMatchObject({ answer: deltas.join('') });
+
+      return clone.mock.calls.length;
+    };
+
+    expect(await copies(200)).toBe(await copies(2));
+  });
+
+  it('answers with the text after the last tool call, and its sources', async () => {
+    const source = { collection: 'notes', id: 7 };
+
+    await expect(
+      consult([
+        start,
+        {
+          type: 'source-document',
+          sourceId: 's',
+          mediaType: 'text/plain',
+          title: 'Notes',
+          providerMetadata: { frogbot: source },
+        },
+        ...toolStep('1'),
+        ...answerStep(['Fri', 'days.']),
+        finish,
+      ]),
+    ).resolves.toEqual({
+      answer: 'Fridays.',
+      sources: [{ ...source, title: 'Notes' }],
+      chatId: 'c1',
+    });
+  });
+
+  it('returns every error in the stream, not the text before it', async () => {
+    await expect(
+      consult([
+        start,
+        ...answerStep(['Half']),
+        { type: 'error', errorText: 'Boom.' },
+        { type: 'error', errorText: 'Again.' },
+      ]),
+    ).resolves.toEqual({ error: 'Boom.\nAgain.', chatId: 'c1' });
+  });
+
+  it('returns { error } when the reply could not be saved', async () => {
+    await expect(
+      consult([start, ...answerStep(['Fridays.']), finish], Promise.reject(new Error('disk'))),
+    ).resolves.toEqual({ error: 'The agent failed before it answered.' });
   });
 });

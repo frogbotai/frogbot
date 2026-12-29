@@ -6,7 +6,7 @@ type JSONObject = ProviderOptions[string];
 
 type ImageSize = `${number}x${number}`;
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) return false;
   const proto: unknown = Object.getPrototypeOf(value);
 

@@ -27,22 +27,6 @@ import { newFolder } from './triggers/newFolder.js';
 export type { DropboxAuth, DropboxClient } from './client.js';
 export { dropboxAuth } from './client.js';
 
-export const dropboxActions = [
-  'searchFiles',
-  'createTextFile',
-  'uploadFile',
-  'downloadFile',
-  'getTemporaryLink',
-  'deleteFile',
-  'moveFile',
-  'copyFile',
-  'createFolder',
-  'deleteFolder',
-  'moveFolder',
-  'copyFolder',
-  'listFolder',
-  'customApiCall',
-];
 export const dropboxScopes = {
   'account_info.read': 'account_info.read',
   'account_info.write': 'account_info.write',
@@ -81,10 +65,7 @@ export const dropboxOAuth = {
   },
   pkce: true,
   params: { token_access_type: 'offline' },
-  toAuth: ({ tokens }) => ({
-    accessToken: tokens.access_token ?? '',
-    refreshToken: tokens.refresh_token,
-  }),
+  toAuth: ({ tokens }) => ({ accessToken: tokens.access_token ?? '' }),
   async account({ client, req }) {
     const account = await client.rpc(
       'users/get_current_account',

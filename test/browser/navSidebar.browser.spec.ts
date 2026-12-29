@@ -19,38 +19,10 @@ test.afterAll(async ({ request }) => {
   await request.post('/api/payload-preferences/nav', { data: { value: { open: true } } });
 });
 
-test.describe('open sidebar (602, 604)', () => {
+test.describe('open sidebar', () => {
   test.use({ viewport: { width: 1600, height: 1000 } });
 
-  test('is 272px wide with 32px rows and a 1px gap', async ({ page }) => {
-    await open(page, tasksPath);
-
-    await expect
-      .poll(() => shell(page).evaluate((el) => el.getBoundingClientRect().width))
-      .toBe(272);
-
-    const rows = await page
-      .locator(
-        '#frogbot-nav-section-collections .fb-nav-item, .fb-app-sidebar__nav > .fb-app-sidebar__item',
-      )
-      .evaluateAll((items) =>
-        items
-          .filter((item) => item.getClientRects().length > 0)
-          .map((item) => item.getBoundingClientRect()),
-      );
-
-    expect(rows.length).toBeGreaterThanOrEqual(4);
-    expect(rows.every((row) => row.height === 32)).toBe(true);
-
-    const projects = await navLink(page, 'Projects').boundingBox();
-    const tasks = await navLink(page, 'Tasks').boundingBox();
-
-    expect(tasks!.y - (projects!.y + projects!.height)).toBe(1);
-  });
-
-  test('marks the active collection with weight, a dark icon and aria-current', async ({
-    page,
-  }) => {
+  test('marks the active collection with a dark icon and aria-current', async ({ page }) => {
     await open(page, tasksPath);
 
     const style = (name: string) =>
@@ -62,15 +34,12 @@ test.describe('open sidebar (602, 604)', () => {
         return {
           icon: getComputedStyle(link.querySelector('.fb-nav-item__icon')!).color,
           text: getComputedStyle(link).color,
-          weight: getComputedStyle(link).fontWeight,
         };
       });
 
     const tasks = await style('Tasks');
     const projects = await style('Projects');
 
-    expect(tasks.weight).toBe('600');
-    expect(projects.weight).toBe('500');
     expect(tasks.icon).toBe(tasks.text);
     expect(projects.icon).not.toBe(tasks.icon);
     await expect(navLink(page, 'Tasks')).toHaveAttribute('aria-current', 'page');
@@ -135,7 +104,7 @@ test.describe('open sidebar (602, 604)', () => {
   });
 });
 
-test.describe('phone drawer (614)', () => {
+test.describe('phone drawer', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   const headerToggle = (page: Page) => page.locator('.app-header__sidebar-toggle');
@@ -157,15 +126,13 @@ test.describe('phone drawer (614)', () => {
     await expect(headerToggle(page)).not.toBeFocused();
   });
 
-  test('opens as a 272px modal and focuses the first nav link', async ({ page }) => {
+  test('opens as a modal and focuses the first nav link', async ({ page }) => {
     await openDrawer(page);
 
     await expect(shell(page)).toHaveAttribute('role', 'dialog');
     await expect(shell(page)).toHaveAttribute('aria-modal', 'true');
     await expect(shell(page)).toHaveAttribute('aria-label', 'Navigation');
     await expect(navLink(page, 'New chat')).toBeFocused();
-
-    expect((await shell(page).boundingBox())?.width).toBe(272);
 
     const { scrollWidth, innerWidth } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,

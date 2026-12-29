@@ -1,9 +1,16 @@
 import { is } from 'drizzle-orm';
 import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { FrogBotSanitizedConfig, SchemaSyncResult } from 'frogbot';
-import { convertRowIDs } from 'frogbot/internal';
+import {
+  convertRowIDs,
+  keepLiveSchema,
+  type Kept,
+  keptSummary,
+  type RawTable,
+} from 'frogbot/internal';
 import { BasePayload } from 'payload';
 
+import { databasePath } from '../databasePath.js';
 import {
   changedTables,
   findLosses,
@@ -12,11 +19,11 @@ import {
   withoutKeptTables,
   withoutNoOps,
 } from './guard.js';
+import { keptColumn } from './keptColumn.js';
 import {
   clientQuery,
   countNonNumbers,
   countValues,
-  databasePath,
   type LiveSchema,
   type Query,
   readLiveSchema,
@@ -28,7 +35,6 @@ import {
   type NewColumn,
   withoutRepeatedIndexes,
 } from './rebuild.js';
-import { type Kept, type RawTable, reconcile } from './reconcile.js';
 
 export type SchemaAdapter = {
   client?: {
@@ -38,8 +44,7 @@ export type SchemaAdapter = {
       args: string[];
     }) => Promise<{ rows: Record<string, unknown>[] }>;
   };
-  clientConfig?: { url?: string };
-  prodMigrations?: unknown;
+  clientConfig: { url: string };
   push?: boolean;
   rawTables: Record<string, RawTable>;
   beforeSchemaInit?: SchemaHook[];
@@ -61,11 +66,6 @@ export type SchemaAdapter = {
 
 type SchemaHook = (args: { adapter: SchemaAdapter; schema: unknown }) => unknown;
 
-/** What the reconcile saw before the drizzle tables were built: the live schema and what it kept. */
-export type Reconciled = { live: LiveSchema; path: string | undefined; kept: Kept[] };
-
-class SchemaRefusal extends Error {}
-
 export function isSQLiteAdapter(db: object): db is SchemaAdapter {
   return 'rawTables' in db && 'requireDrizzleKit' in db && 'execute' in db;
 }
@@ -73,48 +73,12 @@ export function isSQLiteAdapter(db: object): db is SchemaAdapter {
 function sqliteAdapterOf(db: object): SchemaAdapter {
   if (isSQLiteAdapter(db)) return db;
 
-  throw new SchemaRefusal('the schema sync needs a SQLite database adapter');
+  throw new Error('the schema sync needs a SQLite database adapter');
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function shown(item: Kept, kept: Kept[]): boolean {
-  if (/^(payload|frogbot)_|^_.+_v(_|$)/.test(item.table)) return false;
-
-  return !kept.some(
-    (other) =>
-      other.kind === 'table' &&
-      other.table !== item.table &&
-      item.table.startsWith(`${other.table}_`),
-  );
-}
-
-/**
- * One line naming every kept table and column a user would recognize, or none. Version and internal
- * tables stay quiet. It carries no counts, so it changes only when the kept set does.
- */
-export function keptSummary({ kept }: Reconciled): string[] {
-  const items = kept.filter((item) => shown(item, kept));
-
-  if (!items.length) return [];
-
-  const columns = items.filter((item) => item.kind === 'column').length;
-  const tables = items.length - columns;
-  const counts = [
-    ...(columns ? [plural(columns, 'removed column', 'removed columns')] : []),
-    ...(tables ? [plural(tables, 'removed table', 'removed tables')] : []),
-  ];
-
-  const names = items.map((item) =>
-    item.kind === 'table' ? item.table : `${item.table}.${item.column}`,
-  );
-
-  return [
-    `Schema sync kept ${counts.join(' and ')} with their data, hidden: ${names.join(', ')}. Nothing is deleted; a field or collection added back shows its data again.`,
-  ];
-}
-
-async function lossText(loss: Loss, live: LiveSchema, query: Query | undefined) {
+async function lossText(loss: Loss, live: LiveSchema, query: Query) {
   if (loss.kind === 'column') {
     const n = await countValues(query, loss.table, loss.column);
 
@@ -134,21 +98,20 @@ async function lossText(loss: Loss, live: LiveSchema, query: Query | undefined) 
  */
 export function keepLive(
   adapter: SchemaAdapter,
-  onReconciled: (state: Reconciled) => void,
+  onKept: (kept: Kept[]) => void,
   when: () => boolean = () => true,
 ) {
   const hook: SchemaHook = async ({ adapter: built, schema }) => {
     if (!when()) return schema;
 
-    const path = databasePath(adapter.clientConfig?.url);
-    const live =
+    const live: LiveSchema =
       process.env.PAYLOAD_DROP_DATABASE === 'true'
         ? new Map()
         : adapter.client
           ? await readLiveSchema(clientQuery(adapter.client))
-          : await withDatabase(path, readLiveSchema);
+          : await withDatabase(databasePath(adapter.clientConfig.url), readLiveSchema);
 
-    onReconciled({ live, path, kept: reconcile(built.rawTables, live) });
+    onKept(keepLiveSchema({ tables: built.rawTables, live, keptColumn, canRequire: () => false }));
 
     return schema;
   };
@@ -159,7 +122,7 @@ export function keepLive(
 async function typeRefusals(
   statements: string[],
   live: LiveSchema,
-  query: Query | undefined,
+  query: Query,
 ): Promise<string[]> {
   const refusals: string[] = [];
 
@@ -210,25 +173,19 @@ function newColumns(schema: Record<string, unknown>): Map<string, NewColumn[]> {
  * handling), one transaction per pass, and applies nothing when a statement would delete data or a type
  * change would hide stored values. Never prompts and never writes `payload_migrations`.
  */
-export function pushAdditive(adapter: SchemaAdapter, reconciled: Reconciled): Promise<PushResult> {
-  return pushPasses(adapter, reconciled, adapter.client && clientQuery(adapter.client));
-}
+export async function pushAdditive(adapter: SchemaAdapter, kept: Kept[]): Promise<PushResult> {
+  if (!adapter.client) throw new Error('the schema sync needs a connected SQLite adapter');
 
-async function pushPasses(
-  adapter: SchemaAdapter,
-  reconciled: Reconciled,
-  query: Query | undefined,
-): Promise<PushResult> {
+  const query = clientQuery(adapter.client);
+
   await convertRowIDs(adapter);
 
   const { pushSchema } = await adapter.requireDrizzleKit();
   const building = newColumns(adapter.schema);
   const applied: string[] = [];
-  const keptTables = new Set(
-    reconciled.kept.flatMap((item) => (item.kind === 'table' ? [item.table] : [])),
-  );
+  const keptTables = new Set(kept.flatMap((item) => (item.kind === 'table' ? [item.table] : [])));
 
-  let live = query ? await readLiveSchema(query) : reconciled.live;
+  let live = await readLiveSchema(query);
 
   for (let pass = 0; pass < 3; pass++) {
     const push = await pushSchema(
@@ -240,8 +197,8 @@ async function pushPasses(
 
     const statements = push.statementsToExecute;
 
-    const kept = withoutKeptTables(withoutNoOps(statements, live), keptTables, live);
-    const copied = copyLiveColumns(keepDefaultedRows(kept, live, building), live);
+    const wanted = withoutKeptTables(withoutNoOps(statements, live), keptTables, live);
+    const copied = copyLiveColumns(keepDefaultedRows(wanted, live, building), live);
 
     statements.splice(0, statements.length, ...withoutRepeatedIndexes(copied));
 
@@ -323,7 +280,7 @@ export async function syncSchema({
 }): Promise<SchemaSyncResult> {
   const payloadConfig = await config._internal.payloadConfig;
   const db = payloadConfig.db;
-  let reconciled: Reconciled = { live: new Map(), path: undefined, kept: [] };
+  let kept: Kept[] = [];
 
   payloadConfig.db = {
     ...db,
@@ -331,15 +288,9 @@ export async function syncSchema({
       const database = db.init(args);
       const adapter = sqliteAdapterOf(database);
 
-      if (adapter.prodMigrations !== undefined) {
-        throw new SchemaRefusal(
-          'prodMigrations is set, so migrations change the schema; run `frogbot migrate:create`.',
-        );
-      }
-
       adapter.push = false;
       syncing.add(database);
-      keepLive(adapter, (state) => (reconciled = state));
+      keepLive(adapter, (found) => (kept = found));
 
       return database;
     },
@@ -350,23 +301,15 @@ export async function syncSchema({
   const payload = new BasePayload();
 
   try {
-    try {
-      await payload.init({ config: payloadConfig, cron: false, disableOnInit: true });
-    } catch (error) {
-      if (error instanceof SchemaRefusal) {
-        return { ok: false, error: error.message, applied: [], kept: [] };
-      }
-
-      throw error;
-    }
+    await payload.init({ config: payloadConfig, cron: false, disableOnInit: true });
 
     const adapter = sqliteAdapterOf(payload.db);
-    const kept = keptSummary(reconciled);
-    const result = await pushAdditive(adapter, reconciled);
+    const summary = keptSummary(kept);
+    const result = await pushAdditive(adapter, kept);
 
     return result.ok
-      ? { ...result, kept }
-      : { ok: false, error: result.error, applied: result.applied, kept };
+      ? { ...result, kept: summary }
+      : { ok: false, error: result.error, applied: result.applied, kept: summary };
   } finally {
     const client = payload.db && isSQLiteAdapter(payload.db) ? payload.db.client : undefined;
 

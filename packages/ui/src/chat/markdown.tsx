@@ -1,12 +1,13 @@
 import {
   type AnchorHTMLAttributes,
+  type ElementType,
   Fragment,
   memo,
   type MouseEvent,
   type ReactNode,
   useMemo,
 } from 'react';
-import ReactMarkdown, { type Components } from 'react-markdown';
+import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 
@@ -19,19 +20,48 @@ import { recordEntry } from './panel/entries.js';
 import { useChatProvider } from './provider.js';
 import { cellSize } from './table-layout.js';
 
-type MessageRole = 'user' | 'assistant' | 'system';
-
 export interface MarkdownProps {
   children: string;
-  role?: MessageRole;
 }
 
 function safeUrl(url: string) {
   return /^(https?:|mailto:|\/|#)/i.test(url);
 }
 
-const createComponents = (role: MessageRole): Components => ({
-  p: ({ node: _, ...props }) => <p className="fb-markdown__paragraph" {...props} />,
+function textOf(node: MarkdownNode | undefined): string {
+  return node?.value ?? node?.children?.map(textOf).join('') ?? '';
+}
+
+function sizeProps(node: MarkdownNode | undefined) {
+  const size = cellSize(textOf(node));
+
+  return size ? { [`data-${size}`]: '' } : {};
+}
+
+function styled(Tag: ElementType, className: string) {
+  return function Styled({ node: _, ...props }: ExtraProps & { children?: ReactNode }) {
+    return <Tag className={className} {...props} />;
+  };
+}
+
+const components: Components = {
+  p: styled('p', 'fb-markdown__paragraph'),
+  hr: styled('hr', 'fb-markdown__rule'),
+  ol: styled('ol', 'fb-markdown__ordered-list'),
+  li: styled('li', 'fb-markdown__list-item'),
+  ul: styled('ul', 'fb-markdown__unordered-list'),
+  strong: styled('strong', 'fb-markdown__strong'),
+  em: styled('span', 'fb-markdown__emphasis'),
+  blockquote: styled('blockquote', 'fb-markdown__blockquote'),
+  del: styled('span', 'fb-markdown__strikethrough'),
+  h1: styled('h1', 'fb-markdown__heading-1'),
+  h2: styled('h2', 'fb-markdown__heading-2'),
+  h3: styled('h3', 'fb-markdown__heading-3'),
+  h4: styled('h4', 'fb-markdown__heading-4'),
+  h5: styled('h5', 'fb-markdown__heading-5'),
+  h6: styled('h6', 'fb-markdown__heading-6'),
+  thead: styled('thead', 'fb-markdown__table-head'),
+  tr: styled('tr', 'fb-markdown__table-row'),
   code: ({ children, className, node: _, ...props }) => {
     const value = String(children);
     const code = value.replace(/\n$/, '');
@@ -45,19 +75,9 @@ const createComponents = (role: MessageRole): Components => ({
 
     const language = className?.match(/language-([\w+#-]+)/)?.[1];
 
-    return <CodeBlock code={code} language={language} role={role} />;
+    return <CodeBlock code={code} language={language} />;
   },
   pre: ({ children }) => <>{children}</>,
-  hr: ({ node: _, ...props }) => <hr className="fb-markdown__rule" {...props} />,
-  ol: ({ node: _, ...props }) => <ol className="fb-markdown__ordered-list" {...props} />,
-  li: ({ node: _, ...props }) => <li className="fb-markdown__list-item" {...props} />,
-  ul: ({ node: _, ...props }) => <ul className="fb-markdown__unordered-list" {...props} />,
-  strong: ({ node: _, ...props }) => <strong className="fb-markdown__strong" {...props} />,
-  em: ({ node: _, ...props }) => <span className="fb-markdown__emphasis" {...props} />,
-  blockquote: ({ node: _, ...props }) => (
-    <blockquote className="fb-markdown__blockquote" {...props} />
-  ),
-  del: ({ node: _, ...props }) => <span className="fb-markdown__strikethrough" {...props} />,
   a: ({ children, href, node: _, ...props }) => {
     if (!href || !safeUrl(href)) return <Fragment>{children}</Fragment>;
 
@@ -67,62 +87,13 @@ const createComponents = (role: MessageRole): Components => ({
       </MarkdownLink>
     );
   },
-  h1: ({ children, node: _, ...props }) => (
-    <h1 className="fb-markdown__heading-1" {...props}>
-      {children}
-    </h1>
-  ),
-  h2: ({ children, node: _, ...props }) => (
-    <h2 className="fb-markdown__heading-2" {...props}>
-      {children}
-    </h2>
-  ),
-  h3: ({ children, node: _, ...props }) => (
-    <h3 className="fb-markdown__heading-3" {...props}>
-      {children}
-    </h3>
-  ),
-  h4: ({ children, node: _, ...props }) => (
-    <h4 className="fb-markdown__heading-4" {...props}>
-      {children}
-    </h4>
-  ),
-  h5: ({ children, node: _, ...props }) => (
-    <h5 className="fb-markdown__heading-5" {...props}>
-      {children}
-    </h5>
-  ),
-  h6: ({ children, node: _, ...props }) => (
-    <h6 className="fb-markdown__heading-6" {...props}>
-      {children}
-    </h6>
-  ),
   table: ({ children, node: _, ...props }) => <MarkdownTable {...props}>{children}</MarkdownTable>,
-  thead: ({ node: _, ...props }) => <thead className="fb-markdown__table-head" {...props} />,
-  tbody: ({ node: _, ...props }) => <tbody {...props} />,
-  tr: ({ node: _, ...props }) => <tr className="fb-markdown__table-row" {...props} />,
   th: ({ node, ...props }) => (
     <th className="fb-markdown__table-header" {...sizeProps(node)} {...props} />
   ),
   td: ({ node, ...props }) => (
     <td className="fb-markdown__table-cell" {...sizeProps(node)} {...props} />
   ),
-});
-
-function textOf(node: MarkdownNode | undefined): string {
-  return node?.value ?? node?.children?.map(textOf).join('') ?? '';
-}
-
-function sizeProps(node: MarkdownNode | undefined) {
-  const size = cellSize(textOf(node));
-
-  return size ? { [`data-${size}`]: '' } : {};
-}
-
-const components: Record<MessageRole, Components> = {
-  assistant: createComponents('assistant'),
-  system: createComponents('system'),
-  user: createComponents('user'),
 };
 
 type MarkdownNode = { type: string; value?: string; children?: MarkdownNode[] };
@@ -147,19 +118,9 @@ const remarkPlugins = [remarkGfm, remarkBreaks, remarkCellBreaks];
 
 const keepUrl = (url: string) => url;
 
-const MarkdownBlock = memo(function MarkdownBlock({
-  children,
-  role,
-}: {
-  children: string;
-  role: MessageRole;
-}) {
+const MarkdownBlock = memo(function MarkdownBlock({ children }: { children: string }) {
   return (
-    <ReactMarkdown
-      components={components[role]}
-      remarkPlugins={remarkPlugins}
-      urlTransform={keepUrl}
-    >
+    <ReactMarkdown components={components} remarkPlugins={remarkPlugins} urlTransform={keepUrl}>
       {children}
     </ReactMarkdown>
   );
@@ -203,15 +164,13 @@ function MarkdownLink({
   );
 }
 
-export function Markdown({ children, role = 'assistant' }: MarkdownProps) {
+export function Markdown({ children }: MarkdownProps) {
   const blocks = useMemo(() => markdownBlocks(children), [children]);
 
   return (
     <div className="fb-markdown">
       {blocks.map((block, index) => (
-        <MarkdownBlock key={index} role={role}>
-          {block}
-        </MarkdownBlock>
+        <MarkdownBlock key={index}>{block}</MarkdownBlock>
       ))}
     </div>
   );

@@ -9,8 +9,8 @@ import { createTwilio } from '@frogbotai/piece-twilio';
 
 export const twilio = createTwilio({
   auth: {
-    accountSid: process.env.TWILIO_ACCOUNT_SID!,
-    authToken: process.env.TWILIO_AUTH_TOKEN!,
+    username: process.env.TWILIO_ACCOUNT_SID!,
+    password: process.env.TWILIO_AUTH_TOKEN!,
   },
 });
 ```
@@ -23,7 +23,7 @@ export const twilio = createTwilio({
 | `phone_number_lookup`      | `phoneNumberLookup`      | `lookupPhoneNumber` | Semantic verb-first name.                                                            |
 | `make_call`                | `makeCall`               | `makeCall`          |                                                                                      |
 | `get_message`              | `getMessage`             | `getMessage`        |                                                                                      |
-| `download_recording_media` | `downloadRecordingMedia` | `downloadRecording` | Returns recording bytes and metadata.                                                |
+| `download_recording_media` | `downloadRecordingMedia` | `downloadRecording` | Saves the recording to the files collection and returns the saved file.              |
 | `custom_api_call`          | `customApiCall`          | `customApiCall`     | Paths are relative to `https://api.twilio.com`; JSON object bodies are form-encoded. |
 
 ## Triggers

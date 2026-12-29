@@ -44,7 +44,7 @@ export type RawRequestRow = {
   origins: string[];
 };
 
-const google = { accessToken: 'google-token', refreshToken: 'google-refresh' };
+const google = { accessToken: 'google-token' };
 
 export const rawRequestRows: RawRequestRow[] = [
   {

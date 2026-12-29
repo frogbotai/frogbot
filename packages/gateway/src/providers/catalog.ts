@@ -17,7 +17,7 @@ export type ModelCapabilities = {
   vision?: boolean;
   /** Supports prompt caching. */
   promptCaching?: boolean;
-  /** Supports streaming. */
+  /** Streams its output: text for a chat model, live words from audio chunks for a transcription model. */
   streaming?: boolean;
 };
 
@@ -33,6 +33,8 @@ export type ModelCost = {
   output: number;
   cache_read?: number;
   cache_write?: number;
+  /** USD per minute of audio, for a model billed by audio duration. */
+  audio_minute?: number;
 };
 
 export type ModelSDK = {
@@ -85,6 +87,7 @@ export type CostUsage = {
   cachedInputTokens?: number;
   cacheWriteTokens?: number;
   reasoningTokens?: number;
+  audioSeconds?: number;
 };
 
 export function calculateCostUSD(usage: CostUsage, cost?: ModelCost): number {
@@ -97,7 +100,8 @@ export function calculateCostUSD(usage: CostUsage, cost?: ModelCost): number {
       cached * (cost.cache_read ?? cost.input) +
       cacheWrite * (cost.cache_write ?? cost.input) +
       usage.outputTokens * cost.output) /
-    1_000_000
+      1_000_000 +
+    ((usage.audioSeconds ?? 0) / 60) * (cost.audio_minute ?? 0)
   );
 }
 

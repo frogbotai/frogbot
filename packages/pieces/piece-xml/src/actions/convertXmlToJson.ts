@@ -1,4 +1,5 @@
 import { XMLParser } from 'fast-xml-parser';
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
@@ -14,15 +15,14 @@ const inputSchema = z.object({
 
 export const convertXmlToJson = defineAction({
   slug: 'convertXmlToJson',
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'converted XML to JSON' : `converted XML to JSON ${calls.length} times`,
+  summary: times('converted XML to JSON'),
   label: 'Convert XML to JSON',
   description: 'Convert XML to JSON.',
   input: inputSchema,
   output: z.json().meta({ label: 'JSON' }),
   run({ input }) {
     const parser = new XMLParser({
-      ignoreAttributes: input.ignoreAttributes ?? false,
+      ignoreAttributes: input.ignoreAttributes,
       ignoreDeclaration: true,
     });
 

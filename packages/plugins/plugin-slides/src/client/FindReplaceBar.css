@@ -1,0 +1,39 @@
+.fb-slides-findbar {
+  background: var(--slides-surface);
+  border-bottom: 1px solid var(--slides-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.45rem 0.65rem;
+}
+
+.fb-slides-findbar__row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.fb-slides-findbar input[type="text"] {
+  background: var(--slides-bg);
+  border: 1px solid var(--slides-border);
+  border-radius: 5px;
+  color: var(--slides-fg);
+  flex: 1;
+  font: inherit;
+  min-width: 8rem;
+  padding: 0.25rem 0.45rem;
+}
+
+.fb-slides-findbar__count {
+  color: var(--slides-muted-fg);
+  font-size: 0.72rem;
+  min-width: 4.5rem;
+}
+
+.fb-slides-findbar__toggle {
+  align-items: center;
+  display: inline-flex;
+  font-size: 0.72rem;
+  gap: 0.2rem;
+}

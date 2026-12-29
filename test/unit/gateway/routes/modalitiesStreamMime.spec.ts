@@ -74,37 +74,4 @@ describe('G78 — speech Content-Type matches requested outputFormat', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('audio/pcm');
   });
-
-  it('POST /v1/audio/speech with response_format:mp3 returns Content-Type: audio/mpeg', async () => {
-    const registry = {
-      openai: new MockProviderV4({
-        speechModels: {
-          'tts-1': new MockSpeechModelV4({
-            doGenerate: () =>
-              Promise.resolve({
-                audio: new Uint8Array([0x49, 0x44, 0x33, 0x03, 0x00, 0x00]),
-                warnings: [],
-                response: { id: 'r', timestamp: new Date(0), modelId: 'tts-1' },
-              }),
-          }),
-        },
-      }),
-    } as unknown as ProviderRegistry;
-
-    const app = createApp({ registry });
-
-    const res = await app.request('/v1/audio/speech', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: 'openai/tts-1',
-        input: 'Hello',
-        voice: 'alloy',
-        response_format: 'mp3',
-      }),
-    });
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toBe('audio/mpeg');
-  });
 });

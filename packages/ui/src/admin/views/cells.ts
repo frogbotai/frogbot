@@ -1,3 +1,5 @@
+import { isRecord } from '../../lib/isRecord.js';
+
 export function toCellData(value: unknown): unknown {
   if (!value || typeof value !== 'object') return value;
   const relationship = value as { id?: unknown; relationTo?: unknown; value?: unknown };
@@ -34,21 +36,33 @@ export function setPath(path: string, value: unknown): Record<string, unknown> {
   return { [first]: rest.reduceRight<unknown>((result, key) => ({ [key]: result }), value) };
 }
 
-/** Deep-merges objects such as `setPath` results, later values winning. */
+/** Deep-merges objects such as `setPath` results: nested groups merge, and any other later value wins. */
 export function mergePaths(...values: Record<string, unknown>[]): Record<string, unknown> {
-  return values.reduce<Record<string, unknown>>((result, value) => {
-    for (const [key, item] of Object.entries(value)) {
-      result[key] =
-        item && typeof item === 'object' && !Array.isArray(item)
-          ? mergePaths(
-              (result[key] as Record<string, unknown>) ?? {},
-              item as Record<string, unknown>,
-            )
-          : item;
+  return values.reduce<Record<string, unknown>>((earlier, later) => {
+    const merged = { ...earlier };
+
+    for (const [key, value] of Object.entries(later)) {
+      const before = merged[key];
+
+      merged[key] = isRecord(before) && isRecord(value) ? mergePaths(before, value) : value;
     }
 
-    return result;
+    return merged;
   }, {});
+}
+
+/**
+ * What to save to put a record at a start and end: `rangePatch({ end, start }, range)`. A view with
+ * no end field, or an undefined value, leaves that side out.
+ */
+export function rangePatch(
+  fields: { end?: string; start: string },
+  values: { end?: unknown; start?: unknown },
+): Record<string, unknown> {
+  return mergePaths(
+    values.start === undefined ? {} : setPath(fields.start, values.start),
+    fields.end && values.end !== undefined ? setPath(fields.end, values.end) : {},
+  );
 }
 
 export function appendQuery(params: URLSearchParams, key: string, value: unknown): void {

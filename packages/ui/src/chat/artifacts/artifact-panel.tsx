@@ -11,8 +11,14 @@ import {
 
 import { Button } from '../../components/button.js';
 import { SidePanelBar, SidePanelMenuItem } from '../../components/side-panel-bar.js';
-import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
+import {
+  type SidePanelEntry,
+  useSidePanel,
+  useSidePanelExpand,
+} from '../../components/side-panel-host.js';
 import { iconRegistry } from '../../icons/registry.js';
+import { copyText } from '../../lib/copy-text.js';
+import { prettyJson } from '../../lib/pretty-json.js';
 import { useChatPanelNav } from '../panel/panel-nav.js';
 import { ViewerLoading, ViewerNotice } from '../panel/viewers/notice.js';
 import { useToolActions } from '../tool-actions.js';
@@ -24,16 +30,6 @@ import type {
   ArtifactSaveStatus,
   ArtifactViewProps,
 } from './types.js';
-
-function serialize(value: unknown): string {
-  if (typeof value === 'string') return value;
-
-  try {
-    return JSON.stringify(value, null, 2) ?? '';
-  } catch {
-    return String(value);
-  }
-}
 
 const SAVE_LABELS: Partial<Record<ArtifactSaveStatus, string>> = {
   unsaved: 'Unsaved',
@@ -52,6 +48,7 @@ const FOLLOW_SLACK = 48;
 export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
   const panel = useSidePanel();
   const nav = useChatPanelNav();
+  const expand = useSidePanelExpand();
   const artifacts = useArtifacts();
   const state = useArtifact(entry.id);
   const toolActions = useToolActions();
@@ -99,7 +96,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
   const context = { content, title: record?.title ?? null };
   const primary = actions.filter((action) => action.primary);
   const listed = actions.filter((action) => !action.primary);
-  const copy = Kind && primary.length === 0 && content !== undefined && navigator.clipboard;
+  const copy = Kind && primary.length === 0 && content !== undefined;
   const stopped = record?.revision === 0 && !streaming;
 
   const menu =
@@ -145,11 +142,10 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
   return (
     <div className="fb-chat-panel fb-artifact-panel" data-artifact-kind={record?.kind}>
       <SidePanelBar
+        {...expand}
         back={nav.back}
-        labels={{ expand: panel?.expanded ? 'Collapse' : 'Expand' }}
         menu={menu}
         onClose={() => panel?.close()}
-        onExpand={() => panel?.setExpanded(!panel.expanded)}
         status={
           saveLabel || primary.length || copy ? (
             <>
@@ -162,7 +158,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
               {copy
                 ? barButton(
                     { label: 'Copy', icon: 'copy' },
-                    () => void navigator.clipboard.writeText(serialize(content)),
+                    () => void copyText(prettyJson(content)),
                   )
                 : null}
             </>
@@ -173,9 +169,9 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
       {state.notice ? (
         <p className="fb-artifact-panel__notice" role="alert">
           {state.notice}
-          {state.lostEdit !== undefined && navigator.clipboard ? (
+          {state.lostEdit !== undefined ? (
             <Button
-              onClick={() => void navigator.clipboard.writeText(serialize(state.lostEdit))}
+              onClick={() => void copyText(prettyJson(state.lostEdit))}
               size="sm"
               type="button"
               variant="ghost"
@@ -241,7 +237,7 @@ export function ArtifactPanel({ entry }: { entry: SidePanelEntry }) {
               status={status}
             />
           ) : (
-            <pre className="fb-artifact-panel__raw">{serialize(content)}</pre>
+            <pre className="fb-artifact-panel__raw">{prettyJson(content)}</pre>
           )}
         </div>
       </div>

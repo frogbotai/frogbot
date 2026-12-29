@@ -125,11 +125,11 @@ describe('PanelUploadField', () => {
     expect(screen.getByText('#1')).toBeTruthy();
   });
 
-  it('offers no + or ✕ when field-level update access on the upload field is denied', async () => {
-    mocks.docPermissions = {
-      fields: { attachments: { create: true, read: true, update: false }, title: true },
-      update: true,
-    };
+  it.each([
+    ['denies the update', { create: true, read: true, update: false }],
+    ['leaves the field out', undefined],
+  ])('offers no + or ✕ when the field access %s', async (_, attachments) => {
+    mocks.docPermissions = { fields: { attachments, title: true }, update: true };
 
     render(<PanelUploadField path="attachments" />);
     await screen.findByText('file-1.pdf');

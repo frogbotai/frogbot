@@ -17,7 +17,7 @@ const inputSchema = z.object({
   statusId: z.string().optional(),
 });
 
-const output = z.object({ success: z.boolean(), lastSyncId: z.number().optional() }).passthrough();
+const output = z.looseObject({ success: z.boolean(), lastSyncId: z.number().optional() });
 
 export const updateProject = defineAction({
   slug: 'updateProject',

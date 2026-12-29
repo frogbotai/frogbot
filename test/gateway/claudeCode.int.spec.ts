@@ -285,7 +285,10 @@ describe('POST /v1/messages/count_tokens', () => {
     });
   });
 
-  it('uses Bedrock CountTokens with the base model ID for Claude models', async () => {
+  it.each([
+    'bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0',
+    'bedrock/in.anthropic.claude-haiku-4-5-20251001-v1:0',
+  ])('uses Bedrock CountTokens with the base model ID for %s', async (model) => {
     const { fetch, calls } = fetchReturning([{ status: 200, body: { inputTokens: 17 } }]);
     const app = createApp({
       registry: realRegistry({ bedrock: { region: 'us-east-1', apiKey: 'bedrock-key', fetch } }),
@@ -293,7 +296,7 @@ describe('POST /v1/messages/count_tokens', () => {
 
     const { status, body } = await postJson(app, '/v1/messages/count_tokens', {
       ...countBody,
-      model: 'bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0',
+      model,
     });
 
     expect(status).toBe(200);
@@ -358,8 +361,20 @@ describe('POST /v1/messages/count_tokens', () => {
 
     const tokens = (body as { input_tokens: number }).input_tokens;
 
-    expect(tokens).toBeGreaterThanOrEqual(100);
-    expect(tokens).toBeLessThan(1_000);
+    expect(tokens).toBeGreaterThanOrEqual(1_700);
+    expect(tokens).toBeLessThan(2_500);
+  });
+
+  it('estimates one token per character for scripts other than Latin', async () => {
+    const app = createApp({ registry: mockRegistry(['openai']) });
+
+    const { status, body } = await postJson(app, '/v1/messages/count_tokens', {
+      model: 'openai/gpt-6-sol',
+      messages: [{ role: 'user', content: '你'.repeat(400) }],
+    });
+
+    expect(status).toBe(200);
+    expect((body as { input_tokens: number }).input_tokens).toBeGreaterThanOrEqual(400);
   });
 
   it('estimates when the provider counter fails', async () => {

@@ -13,11 +13,6 @@ const featureDocs = readFileSync(
   'utf8',
 );
 
-const viewDocs = readFileSync(
-  new URL('../../../docs/rich-text/views.mdx', import.meta.url),
-  'utf8',
-);
-
 const dependencyExample = [...featureDocs.matchAll(/```ts\n([\s\S]*?)```/g)]
   .map((match) => match[1])
   .find((code) => code.includes('DividerFeature requires the paragraph feature'));
@@ -68,13 +63,5 @@ describe('rich text documentation examples', () => {
     expect(config.features.enabledFeatures).toEqual(
       expect.arrayContaining(['divider', 'paragraph']),
     );
-  });
-
-  it('puts the documented PostBody behind a client boundary', () => {
-    const example = [...viewDocs.matchAll(/```tsx\n([\s\S]*?)```/g)]
-      .map((match) => match[1])
-      .find((code) => code.includes('export function PostBody'));
-
-    expect(example).toMatch(/^'use client'\s/);
   });
 });

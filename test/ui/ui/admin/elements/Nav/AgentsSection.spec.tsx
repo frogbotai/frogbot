@@ -16,6 +16,7 @@ vi.mock('@payloadcms/ui', () => ({
     </a>
   ),
   useConfig: () => ({ config: { routes: { api: '/api' } } }),
+  useTranslation: () => ({ i18n: { t: (key: string) => key } }),
 }));
 
 vi.mock('frogbot', () => ({

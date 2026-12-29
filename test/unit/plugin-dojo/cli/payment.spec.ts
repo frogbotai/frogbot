@@ -115,7 +115,7 @@ describe('frogbot deploy: paying for a first deploy', () => {
 
     expect(result.code).toBe(1);
     expect(result.stderr()).toEqual([
-      "[frogbot] Dojo still has no payment for this app after 30 minutes. Once it's paid, run the command again.",
+      "[frogbot] Dojo still has no payment after 30 minutes. Once it's paid, run the command again.",
     ]);
     expect(dojo.paths().filter((path) => path === 'GET /api/workspaces/1')).toHaveLength(360);
     expect(dojo.apps).toEqual([]);

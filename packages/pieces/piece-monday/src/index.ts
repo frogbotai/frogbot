@@ -5,12 +5,10 @@ import { createMondayClient } from './client.js';
 import { mondayAuth } from './config.js';
 import { mondayTriggers } from './triggers.js';
 
-export const mondayActionNames = mondayActions.map((action) => action.slug);
-export const mondayTriggerNames = mondayTriggers.map((trigger) => trigger.slug);
-
 export const createMonday = definePiece({
   slug: 'monday',
   label: 'monday.com',
+  icon: 'brand-monday',
   admin: {
     description: 'Manage monday.com boards, items, columns, updates, files, and webhooks',
     group: 'Productivity',

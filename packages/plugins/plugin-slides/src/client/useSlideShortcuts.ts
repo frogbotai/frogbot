@@ -52,7 +52,7 @@ export type UseSlideShortcutsOptions = {
   onSelectPath: (path: ElementPath | null) => void;
 };
 
-/** Keyboard shortcuts matching Claude Desktop Slides (present, undo/redo, zoom, z-order, nudge, quick insert). */
+/** Keyboard shortcuts for the deck editor (present, undo/redo, zoom, z-order, nudge, quick insert). */
 export function useSlideShortcuts({
   rootRef,
   disabled,
@@ -277,31 +277,5 @@ export function useSlideShortcuts({
     window.addEventListener('keydown', onKeyDown);
 
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    activeIndex,
-    currentSlide,
-    disabled,
-    onClearSelection,
-    onDeleteElement,
-    onDuplicateElement,
-    onDuplicateSlide,
-    onInsertElement,
-    onNavigateSlide,
-    onAsk,
-    onOpenFind,
-    onRedo,
-    onSelectPath,
-    onStartPresenting,
-    onTogglePanels,
-    onUndo,
-    onUpdateSlideHtml,
-    onZoomChange,
-    readOnly,
-    rootRef,
-    selectedInfo?.x,
-    selectedInfo?.y,
-    selectedPath,
-    slideCount,
-    viewMode,
-  ]);
+  });
 }

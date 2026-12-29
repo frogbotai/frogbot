@@ -21,6 +21,15 @@ export const invoiceReference: FieldHook = ({ siblingData, value }) => {
   return value;
 };
 
+/** Hours times rate, added up, then rounded to the cent. */
+export const totalOf = (lines: Line[]) =>
+  Math.round(
+    lines.reduce(
+      (sum, line) => sum + numberOr0(line?.hours) * numberOr0(line?.rate),
+      0,
+    ) * 100,
+  ) / 100;
+
 /**
  * An invoice's total: the sum of its lines' hours times rate, rounded to the cent. It is set on
  * every save, so editing a line, or sending lines alone, keeps the total right.
@@ -29,12 +38,5 @@ export const invoiceTotal: FieldHook = ({ originalDoc, siblingData }) => {
   const lines: unknown =
     siblingData.lines === undefined ? originalDoc?.lines : siblingData.lines;
 
-  if (!Array.isArray(lines)) return 0;
-
-  const total = (lines as Line[]).reduce(
-    (sum, line) => sum + numberOr0(line?.hours) * numberOr0(line?.rate),
-    0,
-  );
-
-  return Math.round(total * 100) / 100;
+  return Array.isArray(lines) ? totalOf(lines) : 0;
 };

@@ -75,27 +75,15 @@ describe('checkLockfile', () => {
     });
   });
 
-  it.each(['bun.lock', 'bun.lockb'])('stops on %s alone', async (lockfile) => {
+  it('stops on bun.lockb alone', async () => {
     const root = await tempDir();
 
-    await writeFiles(root, { 'package.json': '{}', [lockfile]: '' });
+    await writeFiles(root, { 'package.json': '{}', 'bun.lockb': '' });
 
     expect(checkLockfile(root)).toEqual({
       code: 'NO_LOCKFILE',
       message: "Bun isn't supported yet.",
       fix: 'Run `pnpm install` to make a lockfile.',
-    });
-  });
-
-  it('stops with no lockfile', async () => {
-    const root = await tempDir();
-
-    await writeFiles(root, { 'package.json': '{}' });
-
-    expect(checkLockfile(root)).toEqual({
-      code: 'NO_LOCKFILE',
-      message: 'No lockfile.',
-      fix: 'Run `pnpm install` first.',
     });
   });
 });

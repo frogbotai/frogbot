@@ -1,7 +1,7 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from './client.js';
+import type { MicrosoftTeamsClient } from './client.js';
 import { contentType, identifier, meetingIdentifierType } from './config.js';
 import { defineAction, defineCustomApiCall } from './define.js';
 import { channels, chats, members, teams } from './options.js';
@@ -25,6 +25,26 @@ const bodyInput = {
   content: z.string().min(1).meta({ label: 'Message' }),
 };
 
+type MessageBody = z.output<z.ZodObject<typeof bodyInput>>;
+
+export const channelMessages = ({ teamId, channelId }: { teamId: string; channelId: string }) =>
+  `/teams/${encodeURIComponent(teamId)}/channels/${encodeURIComponent(channelId)}/messages`;
+
+export const chatMessages = (chatId: string) => `/chats/${encodeURIComponent(chatId)}/messages`;
+
+function postMessage(
+  client: MicrosoftTeamsClient,
+  path: string,
+  { content, contentType }: MessageBody,
+  signal?: AbortSignal,
+) {
+  return client.request(path, message, {
+    method: 'POST',
+    body: { body: { content, contentType } },
+    signal,
+  });
+}
+
 const channelOptions = { teamId: teams, channelId: channels };
 const chatOptions = { chatId: chats };
 
@@ -33,6 +53,23 @@ const createChannelInput = z.object({
   channelDisplayName: z.string().trim().min(1).meta({ label: 'Channel name' }),
   channelDescription: z.string().optional().meta({ label: 'Channel description' }),
 });
+
+function postChannel(
+  client: MicrosoftTeamsClient,
+  input: z.output<typeof createChannelInput>,
+  signal: AbortSignal | undefined,
+  membershipType?: 'private',
+) {
+  return client.request(`/teams/${encodeURIComponent(input.teamId)}/channels`, channel, {
+    method: 'POST',
+    body: {
+      displayName: input.channelDisplayName,
+      description: input.channelDescription,
+      membershipType,
+    },
+    signal,
+  });
+}
 
 export const createChannel = defineAction({
   slug: 'createChannel',
@@ -50,13 +87,7 @@ export const createChannel = defineAction({
   output: channel,
   options: { teamId: teams },
   idempotent: false,
-  async run({ client, input, req }) {
-    return client.request(`/v1.0/teams/${encodeURIComponent(input.teamId)}/channels`, channel, {
-      method: 'POST',
-      body: { displayName: input.channelDisplayName, description: input.channelDescription },
-      signal: signal(req),
-    });
-  },
+  run: ({ client, input, signal }) => postChannel(client, input, signal),
 });
 
 export const createPrivateChannel = defineAction({
@@ -72,17 +103,7 @@ export const createPrivateChannel = defineAction({
         )
       : `created ${calls.length} private Teams channels`,
   description: 'Create a private channel in a team.',
-  async run({ client, input, req }) {
-    return client.request(`/v1.0/teams/${encodeURIComponent(input.teamId)}/channels`, channel, {
-      method: 'POST',
-      body: {
-        displayName: input.channelDisplayName,
-        description: input.channelDescription,
-        membershipType: 'private',
-      },
-      signal: signal(req),
-    });
-  },
+  run: ({ client, input, signal }) => postChannel(client, input, signal, 'private'),
 });
 
 const sendChannelMessageInput = z.object({ ...channelInput, ...bodyInput });
@@ -99,17 +120,7 @@ export const sendChannelMessage = defineAction({
   output: message,
   options: channelOptions,
   idempotent: false,
-  async run({ client, input, req }) {
-    return client.request(
-      `/v1.0/teams/${encodeURIComponent(input.teamId)}/channels/${encodeURIComponent(input.channelId)}/messages`,
-      message,
-      {
-        method: 'POST',
-        body: { body: { content: input.content, contentType: input.contentType } },
-        signal: signal(req),
-      },
-    );
-  },
+  run: ({ client, input, signal }) => postMessage(client, channelMessages(input), input, signal),
 });
 
 const sendChatMessageInput = z.object({ ...chatInput, ...bodyInput });
@@ -124,13 +135,8 @@ export const sendChatMessage = defineAction({
   output: message,
   options: chatOptions,
   idempotent: false,
-  async run({ client, input, req }) {
-    return client.request(`/v1.0/chats/${encodeURIComponent(input.chatId)}/messages`, message, {
-      method: 'POST',
-      body: { body: { content: input.content, contentType: input.contentType } },
-      signal: signal(req),
-    });
-  },
+  run: ({ client, input, signal }) =>
+    postMessage(client, chatMessages(input.chatId), input, signal),
 });
 
 const replyInput = z.object({ ...channelInput, messageId: identifier, ...bodyInput });
@@ -147,15 +153,13 @@ export const replyToChannelMessage = defineAction({
   output: message,
   options: channelOptions,
   idempotent: false,
-  async run({ client, input, req }) {
-    const path = `/v1.0/teams/${encodeURIComponent(input.teamId)}/channels/${encodeURIComponent(input.channelId)}/messages/${encodeURIComponent(input.messageId)}/replies`;
-
-    return client.request(path, message, {
-      method: 'POST',
-      body: { body: { content: input.content, contentType: input.contentType } },
-      signal: signal(req),
-    });
-  },
+  run: ({ client, input, signal }) =>
+    postMessage(
+      client,
+      `${channelMessages(input)}/${encodeURIComponent(input.messageId)}/replies`,
+      input,
+      signal,
+    ),
 });
 
 const createChatInput = z.object({
@@ -176,29 +180,21 @@ export const createChatAndSendMessage = defineAction({
   output: createChatOutput,
   options: { teamId: teams, members },
   idempotent: false,
-  async run({ client, input, req }) {
-    const current = await client.request('/v1.0/me', user, { signal: signal(req) });
+  async run({ client, input, signal }) {
+    const current = await client.request('/me', user, { signal });
     const bindings = [current.id, ...input.members].map((id) => ({
       '@odata.type': '#microsoft.graph.aadUserConversationMember',
       roles: ['owner'],
       'user@odata.bind': `${client.baseUrl}/v1.0/users('${encodeURIComponent(id)}')`,
     }));
 
-    const created = await client.request('/v1.0/chats', chat, {
+    const created = await client.request('/chats', chat, {
       method: 'POST',
       body: { chatType: input.members.length === 1 ? 'oneOnOne' : 'group', members: bindings },
-      signal: signal(req),
+      signal,
     });
 
-    const sent = await client.request(
-      `/v1.0/chats/${encodeURIComponent(created.id)}/messages`,
-      message,
-      {
-        method: 'POST',
-        body: { body: { content: input.content, contentType: input.contentType } },
-        signal: signal(req),
-      },
-    );
+    const sent = await postMessage(client, chatMessages(created.id), input, signal);
 
     return { chat: created, message: sent };
   },
@@ -216,13 +212,12 @@ export const getChatMessage = defineAction({
   output: message,
   options: chatOptions,
   idempotent: true,
-  async run({ client, input, req }) {
-    return client.request(
-      `/v1.0/chats/${encodeURIComponent(input.chatId)}/messages/${encodeURIComponent(input.messageId)}`,
+  run: ({ client, input, signal }) =>
+    client.request(
+      `${chatMessages(input.chatId)}/${encodeURIComponent(input.messageId)}`,
       message,
-      { signal: signal(req) },
-    );
-  },
+      { signal },
+    ),
 });
 
 const deleteChatMessageOutput = z.object({
@@ -243,11 +238,11 @@ export const deleteChatMessage = defineAction({
   output: deleteChatMessageOutput,
   options: chatOptions,
   idempotent: true,
-  async run({ client, input, req }) {
-    const current = await client.request('/v1.0/me', user, { signal: signal(req) });
-    const path = `/v1.0/users/${encodeURIComponent(current.id)}/chats/${encodeURIComponent(input.chatId)}/messages/${encodeURIComponent(input.messageId)}/softDelete`;
+  async run({ client, input, signal }) {
+    const current = await client.request('/me', user, { signal });
+    const path = `/users/${encodeURIComponent(current.id)}/chats/${encodeURIComponent(input.chatId)}/messages/${encodeURIComponent(input.messageId)}/softDelete`;
 
-    await client.request(path, z.object({}), { method: 'POST', body: {}, signal: signal(req) });
+    await client.request(path, z.object({}), { method: 'POST', body: {}, signal });
 
     return { success: true, messageId: input.messageId, chatId: input.chatId };
   },
@@ -271,11 +266,11 @@ export const getChannelMessage = defineAction({
   output: message,
   options: channelOptions,
   idempotent: true,
-  async run({ client, input, req }) {
-    const root = `/v1.0/teams/${encodeURIComponent(input.teamId)}/channels/${encodeURIComponent(input.channelId)}/messages/${encodeURIComponent(input.messageId)}`;
+  async run({ client, input, signal }) {
+    const root = `${channelMessages(input)}/${encodeURIComponent(input.messageId)}`;
     const path = input.replyId ? `${root}/replies/${encodeURIComponent(input.replyId)}` : root;
 
-    return client.request(path, message, { signal: signal(req) });
+    return client.request(path, message, { signal });
   },
 });
 
@@ -297,12 +292,12 @@ export const findChannel = defineAction({
   output: searchResult(channel),
   options: { teamId: teams },
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const escaped = input.channelName.replaceAll("'", "''");
     const result = await client.request(
-      `/v1.0/teams/${encodeURIComponent(input.teamId)}/allChannels`,
+      `/teams/${encodeURIComponent(input.teamId)}/allChannels`,
       page(channel),
-      { query: { $filter: `displayName eq '${escaped}'` }, signal: signal(req) },
+      { query: { $filter: `displayName eq '${escaped}'` }, signal },
     );
 
     return { found: result.value.length > 0, result: result.value };
@@ -331,15 +326,15 @@ export const findTeamMember = defineAction({
   output: searchResult(member),
   options: { teamId: teams },
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const escaped = input.searchValue.replaceAll("'", "''");
     const field = input.searchBy === 'email' ? 'email' : 'displayName';
     const result = await client.request(
-      `/v1.0/teams/${encodeURIComponent(input.teamId)}/members`,
+      `/teams/${encodeURIComponent(input.teamId)}/members`,
       page(member),
       {
         query: { $filter: `microsoft.graph.aadUserConversationMember/${field} eq '${escaped}'` },
-        signal: signal(req),
+        signal,
       },
     );
 
@@ -366,23 +361,23 @@ export const getMeetingTranscript = defineAction({
   input: transcriptInput,
   output: transcriptOutput,
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const meetingId = await client.meetingId(
       input.meetingIdentifierType,
       input.meetingIdentifierValue,
-      signal(req),
+      signal,
     );
 
-    const root = `/v1.0/me/onlineMeetings/${encodeURIComponent(meetingId)}/transcripts`;
+    const root = `/me/onlineMeetings/${encodeURIComponent(meetingId)}/transcripts`;
 
-    if (!input.transcriptId) return client.request(root, page(transcript), { signal: signal(req) });
+    if (!input.transcriptId) return client.request(root, page(transcript), { signal });
 
-    const content = await client.text(`${root}/${encodeURIComponent(input.transcriptId)}/content`, {
+    const response = await client.raw(`${root}/${encodeURIComponent(input.transcriptId)}/content`, {
       headers: { accept: 'text/vtt' },
-      signal: signal(req),
+      signal,
     });
 
-    return { content };
+    return { content: await response.text() };
   },
 });
 
@@ -400,20 +395,20 @@ export const getMeetingRecording = defineAction({
   input: recordingInput,
   output: recordingOutput,
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const meetingId = await client.meetingId(
       input.meetingIdentifierType,
       input.meetingIdentifierValue,
-      signal(req),
+      signal,
     );
 
-    const root = `/v1.0/me/onlineMeetings/${encodeURIComponent(meetingId)}/recordings`;
+    const root = `/me/onlineMeetings/${encodeURIComponent(meetingId)}/recordings`;
 
     return input.recordingId
       ? client.request(`${root}/${encodeURIComponent(input.recordingId)}`, recording, {
-          signal: signal(req),
+          signal,
         })
-      : client.request(root, page(recording), { signal: signal(req) });
+      : client.request(root, page(recording), { signal });
   },
 });
 

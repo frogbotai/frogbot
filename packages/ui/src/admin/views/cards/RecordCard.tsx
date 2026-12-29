@@ -7,6 +7,7 @@ import { DocumentIcon, useTranslation } from '@payloadcms/ui';
 import type { Column } from 'payload';
 
 import { FieldCell } from '../../fields/FieldCell/index.client.js';
+import { isEmptyValue } from '../../fields/kind.js';
 import { getPath } from '../cells.js';
 import { AssigneeAvatars, readUsers } from './blocks/AssigneeAvatars.client.js';
 import { useCardContext } from './blocks/CardContext.client.js';
@@ -30,12 +31,6 @@ export type RecordCardProps<TRow extends CardRow = CardRow> = {
   thumbnail: CardThumbnail;
   viewType: 'board' | 'gallery';
 };
-
-function isEmpty(value: unknown): boolean {
-  return (
-    value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)
-  );
-}
 
 /** The card's image, when the view shows one. */
 export function CardImage({
@@ -64,13 +59,13 @@ export function CardImage({
  */
 export function BoardCardMeta({ cardColumns, row }: { cardColumns: Column[]; row: CardRow }) {
   const { collectionConfig, dates, groupBy, userSlug } = useCardContext();
-  const hasDue = dates.due !== undefined && !isEmpty(getPath(row, dates.due));
+  const hasDue = dates.due !== undefined && !isEmptyValue(getPath(row, dates.due));
   const facts = cardColumns.filter(
     ({ accessor }) =>
       accessor !== groupBy &&
       !(hasDue && accessor === dates.start) &&
       accessor !== collectionConfig.admin?.useAsTitle &&
-      !isEmpty(getPath(row, accessor)),
+      !isEmptyValue(getPath(row, accessor)),
   );
 
   const people = facts.filter(

@@ -33,6 +33,7 @@ Same-provider upstream errors — an invalid OpenAI key on an OpenAI call, for e
 | `model_not_found` | Provider segment isn't a known or configured name |
 | `provider_not_configured` | Known provider name, but not present in the registry |
 | `model_unsupported_operation` | Catalog says the model doesn't support the requested operation |
+| `model_cannot_stream` | [Live dictation](/ai/overview#live-dictation) was asked of a transcription model that can only transcribe a recorded clip (422) |
 | `unsupported_modality` | Provider has no model for the requested modality (e.g. no `videoModel`) |
 | `invalid_request_body` | Request body failed shape validation |
 | `request_entity_too_large` | Request exceeded `maxBodyBytes` |

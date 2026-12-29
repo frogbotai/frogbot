@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-import { type HubSpotClient, signal } from '../client.js';
+import type { HubSpotClient } from '../client.js';
 import { definePollingTrigger } from '../define.js';
+import { cursorPage } from '../pagination.js';
 import { type PollItem, pollWindow, schedule } from './poll.js';
 
 const maxPages = 100;
@@ -49,7 +50,7 @@ async function offsetPages<T>(
   page: z.ZodType<{ items: T[]; next: string | undefined }>,
   path: string,
   query: Record<string, string | number | undefined>,
-  abort?: AbortSignal,
+  signal?: AbortSignal,
 ) {
   const items: T[] = [];
   let after: string | undefined;
@@ -58,7 +59,7 @@ async function offsetPages<T>(
     const result = await client.request(page, {
       path,
       query: { ...query, limit: 1000, offset: after },
-      signal: abort,
+      signal,
     });
 
     items.push(...result.items);
@@ -80,14 +81,14 @@ export const newEmailEvent = definePollingTrigger({
     eventType: z.enum(eventTypes).optional().meta({ label: 'Event type' }),
   }),
   output: emailEvent,
-  run({ client, input, cursor, req }) {
+  run({ client, input, cursor, signal }) {
     return pollWindow(cursor, async (floor, now) => {
       const events = await offsetPages(
         client,
         eventsPage,
         '/email/public/v1/events',
         { eventType: input.eventType, startTimestamp: floor, endTimestamp: now },
-        signal(req),
+        signal,
       );
 
       return events.map((event) => ({ id: event.id, epoch: event.created, event }));
@@ -102,14 +103,14 @@ export const newEmailSubscriptionsTimeline = definePollingTrigger({
   schedule,
   input: z.object({}),
   output: timelineItem,
-  run({ client, cursor, req }) {
+  run({ client, cursor, signal }) {
     return pollWindow(cursor, async (floor, now) => {
       const timeline = await offsetPages(
         client,
         timelinePage,
         '/email/public/v1/subscriptions/timeline',
         { startTimestamp: floor, endTimestamp: now },
-        signal(req),
+        signal,
       );
 
       return timeline.map((event) => ({ id: event.recipient, epoch: event.timestamp, event }));
@@ -122,11 +123,6 @@ const submission = z.object({
   submittedAt: z.number(),
   pageUrl: z.string().optional(),
   values: z.array(z.object({ name: z.string(), value: z.string() })).optional(),
-});
-
-const submissionsPage = z.object({
-  results: z.array(submission),
-  paging: z.object({ next: z.object({ after: z.string() }).optional() }).optional(),
 });
 
 const form = z.object({
@@ -168,22 +164,23 @@ export const newFormSubmission = definePollingTrigger({
       .meta({ label: 'Allow multiple files', description: 'Return every file field as an array.' }),
   }),
   output: submissionOutput,
-  run({ client, input, cursor, req }) {
+  run({ client, input, cursor, signal }) {
     return pollWindow(cursor, async (floor) => {
       const submissions: z.output<typeof submission>[] = [];
       let after: string | undefined;
 
       for (let page = 0; page < maxPages; page++) {
-        const result = await client.request(submissionsPage, {
+        const { results, nextCursor } = await client.request(cursorPage(submission), {
           path: `/form-integrations/v1/submissions/forms/${input.formId}`,
           query: { limit: 50, after },
-          signal: signal(req),
+          signal,
         });
 
-        submissions.push(...result.results);
-        after = result.paging?.next?.after;
+        submissions.push(...results);
 
-        if (!after || result.results.some((found) => found.submittedAt <= floor)) break;
+        if (!nextCursor || results.some((found) => found.submittedAt <= floor)) break;
+
+        after = nextCursor;
       }
 
       const fresh = submissions.filter((found) => found.submittedAt > floor);
@@ -192,7 +189,7 @@ export const newFormSubmission = definePollingTrigger({
 
       const definition = await client.request(form, {
         path: `/marketing/v3/forms/${input.formId}`,
-        signal: signal(req),
+        signal,
       });
 
       const fields = new Map(

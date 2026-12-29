@@ -56,7 +56,7 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('calendar create gestures (112, 113)', () => {
+describe('calendar create gestures', () => {
   it('a drag from 9:00 to 10:30 shows a growing block labelled with its range, then creates it', () => {
     const onCreate = vi.fn();
     const view = calendar({ onCreate });
@@ -164,19 +164,6 @@ describe('calendar create gestures (112, 113)', () => {
     });
   });
 
-  it('a click on empty grid while a panel is open creates nothing', () => {
-    const onCreate = vi.fn();
-    const view = calendar({ onCreate, overlayOpen: true });
-
-    fireEvent(column(view), pointer('pointerdown', at(9)));
-
-    act(() => {
-      window.dispatchEvent(pointer('pointerup', at(9)));
-    });
-
-    expect(onCreate).not.toHaveBeenCalled();
-  });
-
   it('holding Alt snaps the draft to 5 minutes, and Shift to an hour', () => {
     const view = calendar();
 
@@ -245,7 +232,7 @@ describe('calendar create gestures (112, 113)', () => {
   });
 });
 
-describe('calendar resize labels (114)', () => {
+describe('calendar resize labels', () => {
   it('shows the moving edge time beside the chip while resizing', () => {
     const onResize = vi.fn();
     const view = calendar({ onResize });

@@ -10,6 +10,7 @@ expectTypeOf<Awaited<typeof _frame>['kind']>().toEqualTypeOf<'frame' | 'file'>()
 const _nodes = figma.inspectNode({ input: { link: 'k', nodeIds: ['1:2'] } });
 
 expectTypeOf<Awaited<typeof _nodes>['nodes']>().toEqualTypeOf<InspectedNode[]>();
+expectTypeOf<NonNullable<InspectedNode['children']>[number]>().toEqualTypeOf<InspectedNode>();
 
 const _preview = figma.renderPreview({ input: { link: 'k', nodeId: '1:2' } });
 

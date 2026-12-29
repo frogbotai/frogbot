@@ -10,15 +10,6 @@ export type { FigmaAuth, FigmaClient } from './client.js';
 export { figmaAuth } from './client.js';
 export type { InspectedNode } from './nodes.js';
 
-export const figmaActions = [
-  'findFrame',
-  'inspectNode',
-  'renderPreview',
-  'exportNodes',
-  'exportImageFills',
-  'customApiCall',
-];
-
 /** Figma's OAuth scopes. The piece's actions need only `file_content:read`. */
 export const figmaScopes = {
   'file_content:read': 'file_content:read',
@@ -57,7 +48,6 @@ export const figmaOAuth = {
   scopes: { catalog: figmaScopes, defaults: ['file_content:read'] },
   toAuth: ({ tokens }) => ({
     accessToken: tokens.access_token ?? '',
-    refreshToken: tokens.refresh_token,
     tokenType: 'oauth' as const,
   }),
   async refresh({ tokens, req, app }) {

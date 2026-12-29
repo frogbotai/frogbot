@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { oauthScopes } from '../../../packages/frogbot/src/connections/oauth/scopes.js';
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import {
@@ -17,14 +15,6 @@ const definition = pieceFactoryDefinition(createSalesforce);
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Salesforce piece', () => {
-  it('is the Salesforce piece in Sales and CRM', () => {
-    expect(definition).toMatchObject({
-      slug: 'salesforce',
-      label: 'Salesforce',
-      admin: { group: 'Sales and CRM' },
-    });
-  });
-
   it('marks every read primitive idempotent', () => {
     const reads = [
       'query',

@@ -28,7 +28,7 @@ export const front = createFront({ auth: { apiToken: process.env.FRONT_API_TOKEN
 | `findContact`                | `findContact`                | `searchContacts`          |                                                               |
 | `findConversation`           | `findConversation`           | `searchConversations`     |                                                               |
 | `removeContactHandle`        | `removeContactHandle`        | `removeContactHandle`     |                                                               |
-| `removeConversationLinks`    | `removeConversationLinks`    | `removeConversationLinks` |                                                               |
+| `removeConversationLinks`    | `removeConversationLinks`    | `removeConversationLinks` | Takes link IDs (`linkIds`), not URLs.                         |
 | `removeConversationTags`     | Not exposed                  | `removeConversationTags`  |                                                               |
 | `sendMessage`                | `sendMessage`                | `sendMessage`             |                                                               |
 | `sendReply`                  | `sendReply`                  | `sendReply`               |                                                               |

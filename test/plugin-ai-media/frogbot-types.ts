@@ -151,6 +151,7 @@ export interface Config {
     messages: Message;
     'frogbot-chat-assets': FrogBotChatAsset;
     'frogbot-chat-turns': FrogBotChatTurn;
+    'frogbot-chat-turn-events': FrogBotChatTurnEvent;
     'frogbot-chat-artifacts': FrogBotChatArtifact;
     'usage-logs': UsageLog;
     'frogbot-waitpoints': FrogBotWaitpoint;
@@ -164,6 +165,7 @@ export interface Config {
     messages: MessagesSelect;
     'frogbot-chat-assets': FrogBotChatAssetsSelect;
     'frogbot-chat-turns': FrogBotChatTurnsSelect;
+    'frogbot-chat-turn-events': FrogBotChatTurnEventsSelect;
     'frogbot-chat-artifacts': FrogBotChatArtifactsSelect;
     'usage-logs': UsageLogsSelect;
     'frogbot-waitpoints': FrogBotWaitpointsSelect;
@@ -383,6 +385,7 @@ export interface Message {
   summaries?: Record<string, string>;
   status?: ('active' | 'queued') | null;
   delivery?: ('queue' | 'steer') | null;
+  clientNonce?: string | null;
   model?: string | null;
   reasoning?: string | null;
   author?: import('frogbot').TurnActor;
@@ -447,6 +450,21 @@ export interface FrogBotChatTurn {
   state: 'idle' | 'running' | 'awaiting';
   attempt?: string | null;
   leaseUntil?: string | null;
+  stopRequestedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-turn-events".
+ */
+export interface FrogBotChatTurnEvent {
+  id: number;
+  chat: string;
+  messageId: string;
+  turnId: string;
+  seq: number;
+  chunks: import('frogbot').UIMessageChunk[];
   updatedAt: string;
   createdAt: string;
 }
@@ -467,7 +485,7 @@ export interface FrogBotChatArtifact {
     | number
     | boolean
     | null;
-  chat: number | Chat;
+  chat?: (number | null) | Chat;
   revision?: number | null;
   updatedBy?: ('agent' | 'person') | null;
   assets?: (number | FrogBotChatAsset)[] | null;
@@ -502,6 +520,7 @@ export interface UsageLog {
   cacheWriteTokens?: number | null;
   reasoningTokens?: number | null;
   totalTokens: number;
+  audioSeconds?: number | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -540,8 +559,6 @@ export interface FrogBotWaitpoint {
     | boolean
     | null;
   dispatched: boolean;
-  dispatchOwner?: string | null;
-  dispatchLeaseUntil?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -683,6 +700,7 @@ export interface MessagesSelect {
   summaries?: boolean;
   status?: boolean;
   delivery?: boolean;
+  clientNonce?: boolean;
   model?: boolean;
   reasoning?: boolean;
   author?: boolean;
@@ -750,6 +768,20 @@ export interface FrogBotChatTurnsSelect {
   state?: boolean;
   attempt?: boolean;
   leaseUntil?: boolean;
+  stopRequestedAt?: boolean;
+  updatedAt?: boolean;
+  createdAt?: boolean;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "frogbot-chat-turn-events_select".
+ */
+export interface FrogBotChatTurnEventsSelect {
+  chat?: boolean;
+  messageId?: boolean;
+  turnId?: boolean;
+  seq?: boolean;
+  chunks?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -785,6 +817,7 @@ export interface UsageLogsSelect {
   cacheWriteTokens?: boolean;
   reasoningTokens?: boolean;
   totalTokens?: boolean;
+  audioSeconds?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
   clientUserId?: boolean;
@@ -808,8 +841,6 @@ export interface FrogBotWaitpointsSelect {
   until?: boolean;
   data?: boolean;
   dispatched?: boolean;
-  dispatchOwner?: boolean;
-  dispatchLeaseUntil?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }

@@ -35,8 +35,6 @@ export function defaultWaitpointsCollection(): CollectionConfig {
       { name: 'until', type: 'date' },
       { name: 'data', type: 'json' },
       { name: 'dispatched', type: 'checkbox', required: true, defaultValue: false },
-      { name: 'dispatchOwner', type: 'text' },
-      { name: 'dispatchLeaseUntil', type: 'date' },
     ],
     indexes: [
       { fields: ['jobId', 'name'], unique: true },

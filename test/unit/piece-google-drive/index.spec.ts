@@ -1,29 +1,14 @@
+import { auth as google } from '@googleapis/drive';
 import { pieceConformance } from 'frogbot/pieces/test';
-import { google } from 'googleapis';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  'frogbot/pieces/test',
-  () => import('../../../packages/frogbot/src/exports/pieces-test.js'),
-);
-
-vi.mock(
-  '@frogbotai/piece-google',
-  () => import('../../../packages/pieces/piece-google/src/index.js'),
-);
+import { z } from 'zod';
 
 import { oauthScopes } from '../../../packages/frogbot/src/connections/oauth/scopes.js';
-import {
-  pieceFactoryDefinition,
-  pieceInstanceTools,
-} from '../../../packages/frogbot/src/pieces/definePiece.js';
+import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { googleOAuth } from '../../../packages/pieces/piece-google/src/index.js';
 import { googleDriveAuth } from '../../../packages/pieces/piece-google-drive/src/client.js';
 import {
   createGoogleDrive,
-  googleDriveActions,
   googleDriveScopes,
 } from '../../../packages/pieces/piece-google-drive/src/index.js';
 import { auth, fixture, json, metadata, networkFixture } from './fixtures.js';
@@ -34,15 +19,10 @@ afterEach(() => {
 });
 
 describe('native Google Drive contract', () => {
-  it('exposes exactly 16 semantic actions, typed schemas, and no triggers', () => {
+  it('exposes typed schemas for every action and no triggers', () => {
     const drive = createGoogleDrive({ auth });
     const definition = pieceFactoryDefinition(createGoogleDrive);
 
-    expect(googleDriveActions).toHaveLength(16);
-    expect(definition.actions.map(({ slug }) => slug)).toEqual(googleDriveActions);
-    expect(pieceInstanceTools(drive)?.map(({ slug }) => slug)).toEqual(
-      googleDriveActions.map((slug) => `google-drive_${slug}`),
-    );
     expect(drive.triggers).toEqual({});
 
     for (const action of definition.actions) {
@@ -51,6 +31,18 @@ describe('native Google Drive contract', () => {
       expect(typeof action.idempotent).toBe('boolean');
       expect(drive).toHaveProperty(action.slug, expect.any(Function));
     }
+  });
+
+  it('tells the model how to point at the file to upload', () => {
+    const upload = pieceFactoryDefinition(createGoogleDrive).actions.find(
+      ({ slug }) => slug === 'uploadFile',
+    );
+
+    expect(z.toJSONSchema(upload!.input)).toMatchObject({
+      properties: {
+        file: { properties: { fileId: { description: expect.stringContaining('asset:12') } } },
+      },
+    });
   });
 
   it('extends the shared Google identity recipe and maps stored tokens', () => {
@@ -71,11 +63,7 @@ describe('native Google Drive contract', () => {
     expect(definition.oauth?.account).toBe(googleOAuth.account);
     expect(
       definition.oauth?.toAuth?.({ tokens: { access_token: 'access', refresh_token: 'refresh' } }),
-    ).toEqual({ accessToken: 'access', refreshToken: 'refresh' });
-    expect(definition.oauth?.toAuth?.({ tokens: { access_token: 'access' } })).toEqual({
-      accessToken: 'access',
-      refreshToken: undefined,
-    });
+    ).toEqual({ accessToken: 'access' });
     expect(googleDriveAuth.safeParse({ accessToken: '' }).success).toBe(false);
     expect(googleDriveAuth.safeParse({ accessToken: 'access' }).success).toBe(true);
   });
@@ -102,10 +90,10 @@ describe('native Google Drive contract', () => {
     });
 
     vi.stubGlobal('fetch', network);
-    const setCredentials = google.auth.OAuth2.prototype.setCredentials;
+    const setCredentials = google.OAuth2.prototype.setCredentials;
 
-    vi.spyOn(google.auth.OAuth2.prototype, 'setCredentials').mockImplementation(function (
-      this: InstanceType<typeof google.auth.OAuth2>,
+    vi.spyOn(google.OAuth2.prototype, 'setCredentials').mockImplementation(function (
+      this: InstanceType<typeof google.OAuth2>,
       credentials: Parameters<typeof setCredentials>[0],
     ) {
       setCredentials.call(this, credentials);

@@ -96,7 +96,7 @@ With it, `commentsField()` in the panel shows only the list, and a comment poste
 
 Comments, the `@` menu and mentions name people the way the rest of the admin does:
 
-- **Name**: the users collection's `admin.useAsTitle`, then their email. Set `useAsTitle: 'name'` on a users collection with a name field to show names rather than emails.
+- **Name**: the users collection's `admin.useAsTitle`. When that is empty or an email address, comments and their notifications show the part of the email before the @, and the `@` menu shows the whole email. Set `useAsTitle: 'name'` on a users collection with a name field to show names.
 - **Picture**: the person's photo when the users collection lists [`avatarField()`](/fields/avatar), as everywhere else in the admin. A person without one is drawn as the app's [`admin.avatar`](/admin/overview) says, with no extra setting.
   - `'default'` (the default) shows initials.
   - `'gravatar'` shows each person's Gravatar, or their initials when they have none.
@@ -111,7 +111,7 @@ export function UserPhoto({ size = 24, user }: { size?: number; user?: { name?: 
 }
 ```
 
-A mention shows the person's current name whenever the comment is read with `depth`, so a renamed person reads correctly in old comments.
+A mention shows the person's current name whenever the comment is read, so a renamed person reads correctly in old comments.
 
 ## Choosing the editor
 
@@ -147,8 +147,9 @@ Each different editor gets its own hidden rich text field on the comments collec
 | `collection` | The record's collection slug. Can't be changed after create. |
 | `documentId` | The record's id, as text. Can't be changed after create. |
 | `author` | The user who wrote it, set from the signed-in user. |
-| `mentions` | The users the body mentions, filled from its mention nodes on every save. |
+| `mentions` | The users the body mentions, filled from its mention nodes on every save. Chips for other records and for agents are left out. |
 | `body` | The rich text, in the editor of the record's collection. |
+| `agent` | Added by the [mentions plugin](/plugins/mentions#agents) in an app with agents, and set on an agent's answer: its `slug`, `name`, `chat`, the chat `message` that asked, and `status` (`working`, `needs-you`, `done` or `failed`). `link`, the chat's admin path, is built from `chat` when it's read. Never written through the API. |
 
 ```ts
 await fetch('/api/comments', {
@@ -169,13 +170,16 @@ FrogBot adds no tenant rules. The defaults:
 
 - **Read**: signed in, and only comments on records the user may read, checked with each collection's own read access.
 - **Create**: signed in, on a collection with comments, on a record the user may read.
-- **Update and delete**: the comment's author.
+- **Update**: the comment's author. With the mentions plugin, nobody updates an agent's answer, whatever `overrides.access` allows.
+- **Delete**: the comment's author, including an agent's answer to them.
 
 Change them with `overrides.access`.
 
 ## Notifications
 
-With the [notifications plugin](/plugins/notifications) installed, a comment notifies each user it newly mentions, once. Editing a comment notifies only the users the edit adds, and a user who can't read the record isn't notified. Without it, mentions are still recorded in `mentions`.
+With the [notifications plugin](/plugins/notifications) installed, a comment notifies each user it newly mentions, once. Editing a comment notifies only the users the edit adds, and a user who can't read the record isn't notified. The notification's excerpt shows mentioned people and agents by name and any other mentioned record as `@…`, since the recipient may not be allowed to read it. Without it, mentions are still recorded in `mentions`.
+
+With the [mentions plugin](/plugins/mentions), each record a comment mentions also lists the commented record under **Mentioned in**, and mentioning an agent posts its answer in the thread, shown as "Assistant, asked by Sam". The list reloads every few seconds while an answer is on its way.
 
 ## Custom views
 
@@ -197,4 +201,4 @@ export async function DealSummary({ id, req }) {
 | --- | --- | --- | --- |
 | `collections` | `string[] \| Record<string, { editor?: CommentsEditor } \| true>` | None | Collections that get a comments field at the end of their fields, with an optional editor each. Collections that place `commentsField()` need no entry. |
 | `editor` | `CommentsEditor` | The app's `editor` | The editor for every collection's comments. `MentionFeature()` is added when it's missing. |
-| `overrides` | `Partial<CollectionConfig>` with `fields?: ({ defaultFields }) => Field[]` | None | Changes the comments collection: `slug` (default `'comments'`), `access`, `admin`, `hooks`, `fields` and any other collection key. |
+| `overrides` | `CollectionOverrides` | None | Changes the comments collection: `slug` (default `'comments'`), `access`, `admin`, `hooks`, `fields` and any other collection key. `fields` must keep the plugin's own. |

@@ -240,29 +240,6 @@ describe('recordTools', () => {
     }
   });
 
-  it('describes draft to the model, and tells it after a save how to read the draft back', () => {
-    const tools = recordTools({ collections: ['tasks'] });
-    const [, find_, get_, open_, , , create_, update_] = tools;
-
-    for (const tool of [find_, get_, open_]) {
-      expect(z.toJSONSchema(tool.inputSchema)).toMatchObject({
-        properties: {
-          draft: {
-            type: 'boolean',
-            description:
-              'true: read the latest saved version, draft or published. Leave it out for the published version. Ignored in collections without drafts.',
-          },
-        },
-      });
-    }
-
-    for (const tool of [create_, update_]) {
-      expect(tool.description).toContain(
-        'To read a saved draft later, call get_record or find_records with draft: true.',
-      );
-    }
-  });
-
   it('keeps a trusted run trusted', async () => {
     const { ctx, find } = makeCtx({ overrideAccess: true });
 
@@ -485,6 +462,8 @@ describe('recordTools', () => {
       docs: [
         { id: 1, title: 'Home' },
         { id: 3, title: '' },
+        { id: 4, title: 0 },
+        { id: 5, title: '  ' },
       ],
       errors: [],
     };
@@ -501,6 +480,8 @@ describe('recordTools', () => {
     ).toEqual([
       { collection: 'tasks', id: 1, title: 'Home' },
       { collection: 'tasks', id: 3 },
+      { collection: 'tasks', id: 4, title: '0' },
+      { collection: 'tasks', id: 5 },
     ]);
   });
 

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { writeToken } from '../../../../packages/plugins/plugin-dojo/src/cli/auth.js';
-import type { LogsFollow } from '../../../../packages/plugins/plugin-dojo/src/cli/logs.js';
-import { runLogs } from '../../../../packages/plugins/plugin-dojo/src/cli/logs.js';
+import { runDojo } from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
 import type { FakeDojo } from './fakeDojo.js';
 import { startFakeDojo } from './fakeDojo.js';
 import { tempDir, testIO } from './helpers.js';
@@ -22,29 +21,29 @@ async function setup() {
   dojo.tokens.set('fb_stored', 100);
   await writeToken(env, dojo.url, 'fb_stored');
 
-  const run = async (args: string[], follow?: LogsFollow) => {
+  const run = async (args: string[], wait?: (ms: number) => Promise<unknown>) => {
     const io = testIO({ cwd, env });
 
-    return { code: await runLogs(args, io.io, follow), ...io };
+    if (wait) io.io.wait = wait;
+
+    return { code: await runDojo(['apps', 'logs', ...args], io.io), ...io };
   };
 
   return { dojo, run };
 }
 
-function polls(between: (() => void)[]): LogsFollow & { waited: number[] } {
-  const controller = new AbortController();
+function polls(dojo: FakeDojo, between: (() => void)[]) {
   const waited: number[] = [];
 
   return {
     waited,
-    signal: controller.signal,
-    wait: (ms) => {
+    wait: (ms: number) => {
       waited.push(ms);
 
       const step = between[waited.length - 1];
 
       if (step) step();
-      else controller.abort();
+      else dojo.logsStatus = 502;
 
       return Promise.resolve();
     },
@@ -93,7 +92,7 @@ describe('frogbot logs', () => {
     expect(result.stdout()).toEqual(['[frogbot] No logs yet.']);
   });
 
-  it.each([[['deals', 'crm']], [['deals', '--tail']], [['deals', '--follow', '--follow']]])(
+  it.each([[['deals', 'crm']], [['deals', '--tail']]])(
     'prints usage and exits 2 for %j',
     async (args) => {
       const { dojo, run } = await setup();
@@ -101,10 +100,21 @@ describe('frogbot logs', () => {
       const result = await run(args);
 
       expect(result.code).toBe(2);
-      expect(result.stderr()).toEqual(['[frogbot] Usage: frogbot apps logs [app] [--follow]']);
+      expect(result.stderr()).toEqual([
+        expect.stringContaining('Usage: frogbot apps logs [app] [--follow] [--json] [--wait]'),
+      ]);
       expect(dojo.requests).toEqual([]);
     },
   );
+
+  it('takes --follow twice', async () => {
+    const { dojo, run } = await setup();
+    const { waited, wait } = polls(dojo, []);
+
+    await run(['deals', '--follow', '--follow'], wait);
+
+    expect(waited).toEqual([2000]);
+  });
 
   it.each([[[]], [['--follow']]])(
     'with no app named and no .frogbot/app.json, says how to get one for %j',
@@ -115,7 +125,7 @@ describe('frogbot logs', () => {
 
       expect(result.code).toBe(2);
       expect(result.stderr()).toEqual([
-        "[frogbot] No app here: there's no .frogbot/app.json. Run this in a folder you deployed with frogbot deploy, or name the app. Usage: frogbot apps logs [app] [--follow]",
+        "[frogbot] No app here: there's no .frogbot/app.json. Run this in a folder you deployed with frogbot deploy, or name the app. Usage: frogbot apps logs [app] [--follow] [--json] [--wait]",
       ]);
       expect(dojo.requests).toEqual([]);
     },
@@ -126,21 +136,21 @@ describe('frogbot logs', () => {
 
     dojo.logs.push(line(1, 'listening on :3000'));
 
-    const follow = polls([
+    const follow = polls(dojo, [
       () => dojo.logs.push(line(2, 'GET / 200'), line(3, 'GET /admin 200')),
       () => {},
       () => dojo.logs.push(line(4, 'GET /api 500')),
     ]);
 
-    const result = await run(['deals', '--follow'], follow);
+    const result = await run(['deals', '--follow'], follow.wait);
 
-    expect(result.code).toBe(0);
     expect(follow.waited).toEqual([2000, 2000, 2000, 2000]);
     expect(logRequests(dojo)).toEqual([
       '/api/apps/deals/logs',
       '/api/apps/deals/logs?after=1',
       '/api/apps/deals/logs?after=3',
       '/api/apps/deals/logs?after=3',
+      '/api/apps/deals/logs?after=4',
     ]);
     expect(result.stdout()).toEqual([
       '2026-10-20T10:00:01Z listening on :3000',
@@ -153,15 +163,15 @@ describe('frogbot logs', () => {
   it('--follow sends no `after` while `next` is null', async () => {
     const { dojo, run } = await setup();
 
-    const follow = polls([() => {}, () => dojo.logs.push(line(1, 'started'))]);
+    const follow = polls(dojo, [() => {}, () => dojo.logs.push(line(1, 'started'))]);
 
-    const result = await run(['--follow', 'deals'], follow);
+    const result = await run(['--follow', 'deals'], follow.wait);
 
-    expect(result.code).toBe(0);
     expect(logRequests(dojo)).toEqual([
       '/api/apps/deals/logs',
       '/api/apps/deals/logs',
       '/api/apps/deals/logs',
+      '/api/apps/deals/logs?after=1',
     ]);
     expect(result.stdout()).toEqual(['[frogbot] No logs yet.', '2026-10-20T10:00:01Z started']);
   });
@@ -191,14 +201,13 @@ describe('frogbot logs', () => {
 
       dojo.logs.push(line(1, 'listening on :3000'));
 
-      const follow = polls([
+      const follow = polls(dojo, [
         () => {
           dojo.logsStatus = status;
         },
-        () => {},
       ]);
 
-      const result = await run(['deals', '--follow'], follow);
+      const result = await run(['deals', '--follow'], follow.wait);
 
       expect(result.code).toBe(1);
       expect(follow.waited).toEqual([2000]);

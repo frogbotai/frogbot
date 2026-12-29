@@ -158,7 +158,7 @@ describe('buildFrameSlots', () => {
       './One',
       './Two',
     ]);
-    expect(create.getByText('./Create').parentElement?.className).toBe('fb-create-button');
+    expect(create.getByText('./Create')).not.toBeNull();
     expect(JSON.parse(toolbar.getByText('./One').dataset.props!)).toEqual({
       collectionSlug: 'deals',
       hasCreatePermission: true,

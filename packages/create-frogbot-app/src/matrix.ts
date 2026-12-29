@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { scaffold } from './index.js';
-import type { TemplateRegistryEntry } from './templates.js';
+import { templateProviders, type TemplateRegistryEntry } from './templates.js';
 import type { AIProvider } from './types.js';
 
 const PROVIDERS: AIProvider[] = ['openai', 'none'];
@@ -18,10 +18,8 @@ export function scaffoldMatrix(templates: TemplateRegistryEntry[], templatesDir:
   try {
     for (const template of templates) {
       for (const database of template.supportedDatabases) {
-        for (const ai of PROVIDERS.filter(
-          (ai) => !template.ai || (ai !== 'none' && ai in template.ai.defaultModels),
-        )) {
-          const name = `${template.dir}-${database}-${ai}`;
+        for (const ai of PROVIDERS.filter((ai) => templateProviders(template).includes(ai))) {
+          const name = `${template.name}-${database}-${ai}`;
 
           try {
             scaffold({
@@ -31,12 +29,12 @@ export function scaffoldMatrix(templates: TemplateRegistryEntry[], templatesDir:
               packageManager: 'npm',
               projectName: name,
               template,
-              templateDir: path.join(templatesDir, template.dir),
+              templateDir: path.join(templatesDir, template.name),
             });
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
 
-            throw new Error(`templates/${template.dir} × ${database} × ${ai}: ${message}`, {
+            throw new Error(`templates/${template.name} × ${database} × ${ai}: ${message}`, {
               cause: error,
             });
           }

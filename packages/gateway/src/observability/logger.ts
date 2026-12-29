@@ -145,7 +145,7 @@ export function createLoggingHooks(logger: GatewayLogger = createLogger()): Hook
  * operation-scoped hook lifecycle. Pre-resolution failures (malformed JSON,
  * schema 400s, unknown-model 404s, `beforeOperation` auth rejections) never
  * reach `beforeUpstream`, so the logging hooks never fire — this is the only
- * signal an operator gets for those (G101 / OB12). 4xx logs at `warn`, 5xx at
+ * signal an operator gets for those. 4xx logs at `warn`, 5xx at
  * `error`.
  */
 export function logGatewayError(
@@ -256,18 +256,9 @@ function serializeValue(value: unknown, seen: WeakSet<object>): unknown {
 }
 
 function truncateResponseBody(value: string): string {
-  if (textEncoder.encode(value).byteLength <= responseBodyLimit) return value;
-  let length = 0;
-  let truncated = '';
+  const { read } = textEncoder.encodeInto(value, new Uint8Array(responseBodyLimit));
 
-  for (const character of value) {
-    const characterLength = textEncoder.encode(character).byteLength;
-    if (length + characterLength > responseBodyLimit) break;
-    truncated += character;
-    length += characterLength;
-  }
-
-  return truncated;
+  return value.slice(0, read);
 }
 
 /**
@@ -275,9 +266,6 @@ function truncateResponseBody(value: string): string {
  * through the gateway's structured logger. Assign to
  * `globalThis.AI_SDK_LOG_WARNINGS` at bootstrap to suppress the SDK's default
  * `process.emitWarning` / `console.warn` fallback.
- *
- * Ground truth: ai@7.0.4/packages/ai/src/logger/log-warnings.ts:110 —
- * `globalThis.AI_SDK_LOG_WARNINGS` is the only documented customisation point.
  */
 export function createAiSdkWarningLogger(logger: GatewayLogger): LogWarningsFunction {
   return ({ warnings, provider, model }) => {

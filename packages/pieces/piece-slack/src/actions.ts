@@ -1,4 +1,4 @@
-import { quoted } from 'frogbot/pieces';
+import { pieceFileInput, quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { createChannel, inviteUserToChannel, setChannelTopic } from './channels.js';
@@ -14,7 +14,7 @@ import {
   user,
 } from './fields.js';
 import { getFile, upload, uploadFile } from './fileActions.js';
-import { loadSlackFile, slackFile } from './files.js';
+import { loadSlackFile } from './files.js';
 import { channelOptions, userOptions } from './options.js';
 import {
   findUserByEmail,
@@ -72,7 +72,7 @@ const sendChannelInput = z
     username: z.string().optional(),
     profilePicture: z.url().optional(),
     iconEmoji: z.string().optional(),
-    file: slackFile.optional(),
+    file: pieceFileInput.optional(),
     replyBroadcast: z.boolean().default(false),
     unfurlLinks: z.boolean().default(true),
     blocks,
@@ -98,7 +98,7 @@ export const sendChannelMessage = defineAction({
   output: slackResponse,
   idempotent: false,
   options: { channel: channelOptions },
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     const token = input.sendAsBot ? 'bot' : 'user';
 
     if (input.file) {
@@ -113,7 +113,7 @@ export const sendChannelMessage = defineAction({
           ? normalizeTimestamp(input.threadTimestamp)
           : undefined,
         token,
-        signal: req.signal,
+        signal,
       });
     }
 
@@ -317,7 +317,6 @@ export const getChannelHistory = defineAction({
         latest: input.latest,
         inclusive: input.inclusive,
         include_all_metadata: input.includeAllMetadata,
-        limit: 200,
       },
     });
   },
@@ -329,10 +328,7 @@ const markdownToSlackOutput = z.object({ text: z.string() });
 export const markdownToSlack = defineAction({
   slug: 'markdownToSlack',
   label: { en: 'Convert Markdown to mrkdwn' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'converted Markdown for Slack'
-      : `converted Markdown for Slack ${calls.length} times`,
+  summary: times('converted Markdown for Slack'),
   description: 'Convert Markdown text to Slack mrkdwn.',
   input: markdownToSlackInput,
   output: markdownToSlackOutput,

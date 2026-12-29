@@ -1,12 +1,11 @@
 import { spawn } from 'node:child_process';
 import { cp, rm } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
-const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
+const tsc = path.join(packageRoot, '..', '..', 'node_modules', 'typescript-7', 'bin', 'tsc');
 
 const typegenSpecs = {
   auth: 'test/unit/frogbot/auth/userTypegen.spec.ts',

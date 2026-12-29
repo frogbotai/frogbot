@@ -28,7 +28,6 @@ import type {
   ChannelPieceInstance,
   PieceAction,
   PieceInstance,
-  PieceResult,
   PieceTriggerReference,
 } from '../pieces/types.js';
 import type { SkillConfig } from '../skills/types.js';
@@ -51,8 +50,7 @@ export type AgentModelOptions = {
 };
 
 export type AgentSchedule =
-  | { every: `${number}${'s' | 'm' | 'h' | 'd'}`; cron?: never; timezone?: never }
-  | { cron: string; every?: never; timezone?: string };
+  { every: `${number}${'s' | 'm' | 'h' | 'd'}`; cron?: never } | { cron: string; every?: never };
 
 export type AgentScheduleContext = {
   agent: AgentInstance;
@@ -83,7 +81,7 @@ export type AgentPieceTrigger<TTrigger extends PieceTriggerReference = PieceTrig
         handler(args: {
           event: TTrigger extends { output: infer TOutput extends z.ZodType }
             ? z.output<TOutput>
-            : PieceResult;
+            : unknown;
           agent: AgentInstance;
           req: FrogBotRequest;
         }): Promise<void> | void;

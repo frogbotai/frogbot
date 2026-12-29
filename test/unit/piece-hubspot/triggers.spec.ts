@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createHubSpot } from '../../../packages/pieces/piece-hubspot/src/index.js';
 import { body, type Call, calls, json, path, query, req, stubHubSpot } from './fixtures.js';
@@ -335,6 +333,26 @@ describe('newEngagement', () => {
 
     expect(calls.map(path)).toEqual(['/crm/v3/objects/calls/search']);
     expect(result.events).toEqual([{ type: 'CALL', record: store.calls[0] }]);
+  });
+
+  it('resumes at the last record of the one type search cuts off', async () => {
+    stubHubSpot((call) => {
+      if (path(call) !== '/crm/v3/objects/emails/search') return crm(store)(call);
+
+      const offset = Number(body(call).after ?? 0);
+
+      return json({
+        results: [{ id: String(offset), properties: { hs_createdate: iso(minute + offset) } }],
+        paging: { next: { after: String(offset + 200) } },
+      });
+    });
+
+    at(30 * minute);
+
+    const result = await run('newEngagement', {}, { since: t0, start: t0, seen: [] });
+
+    expect(result.events).toHaveLength(52);
+    expect(result.cursor?.since).toBe(t0 + minute + 9800);
   });
 });
 

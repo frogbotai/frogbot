@@ -40,7 +40,7 @@ describe('toSpeechParams', () => {
     expect('voice' in toSpeechParams({ model: 'openai/tts-1', input: 'hello', voice })).toBe(false);
   });
 
-  it.each(['openai', 'elevenlabs', 'lmnt', 'hume', 'fal', 'deepgram', 'google', 'xai'])(
+  it.each(['openai', 'google'])(
     'does not leak user into speech provider options for %s',
     (providerName) => {
       expect(

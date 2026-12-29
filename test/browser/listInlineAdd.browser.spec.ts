@@ -171,7 +171,7 @@ test('a required field shows as a picker in the add row and saves without the fo
   await page.keyboard.type(title);
   await page.keyboard.press('Enter');
 
-  const picker = page.locator('.fb-list-add__picker[data-picker="start"]');
+  const picker = page.locator('.fb-inline-add__picker[data-picker="start"]');
 
   await expect(picker).toHaveAttribute('data-invalid', '');
   expect(await find(page, 'activities', title)).toEqual([]);

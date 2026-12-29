@@ -85,4 +85,4 @@ rolesPlugin({
 
 `resolveRoles` may be async, for example to read a `memberships` collection with `overrideAccess: true`. Its result is cached per user object, so it runs once per request and once per agent turn. Slugs that aren't listed are dropped. With an async resolver, use `allow()` or `await getRoles(req)`; `hasRole` and `rolesOf` always throw. `rolesPlugin()` and `rolesPlugin({ roles: [] })` are no-ops.
 
-Use `defaultRole` to assign new users that omit `roles`. The injected `roles` field uses default field access; set `rolesFieldAccess`, for example `{ update: allow('admin') }`, to restrict who assigns roles. Bootstrap the first privileged user explicitly through FrogBot's Local API or a seed script.
+Use `defaultRole` to assign new users that omit `roles`. The injected `roles` field uses default field access; set `rolesFieldAccess`, for example `{ update: allow('admin') }`, to restrict who assigns roles. To make the first user an admin, so the person who sets up the app can manage it, list `firstUserIsAdmin` in the users collection's `hooks.beforeChange`. Assign any other privileged role explicitly through FrogBot's Local API or a seed script.

@@ -50,6 +50,7 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_54ba8335448b80
 import { UnderlineFeatureClient as UnderlineFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
 import { BoldFeatureClient as BoldFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
 import { ItalicFeatureClient as ItalicFeatureClient_54ba8335448b80c9678012348095a8b7 } from '@frogbotai/richtext-lexical/client';
+import { AvatarField as AvatarField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { ShareField as ShareField_8975bd6c7720eab89c1c53894b0a6ddc } from '@frogbotai/plugin-drive/client';
 import { NullField as NullField_53ccb9913b2925da8adcdf5fd85e01f4 } from '@frogbotai/ui/admin';
 import { HierarchyButton as HierarchyButton_a9b31afd548db1251f21130da6e46588 } from '@frogbotai/ui/admin/rsc';
@@ -214,6 +215,8 @@ export const importMap = {
     BoldFeatureClient_54ba8335448b80c9678012348095a8b7,
   '@frogbotai/richtext-lexical/client#ItalicFeatureClient':
     ItalicFeatureClient_54ba8335448b80c9678012348095a8b7,
+  '@frogbotai/ui/admin#AvatarField':
+    AvatarField_53ccb9913b2925da8adcdf5fd85e01f4,
   '@frogbotai/plugin-drive/client#ShareField':
     ShareField_8975bd6c7720eab89c1c53894b0a6ddc,
   '@frogbotai/ui/admin#NullField': NullField_53ccb9913b2925da8adcdf5fd85e01f4,

@@ -1,70 +1,54 @@
 'use client';
 
-import { useForm, useFormFields } from '@payloadcms/ui';
+import { useField, useForm, useFormFields } from '@payloadcms/ui';
 import type { NumberFieldClientProps, NumberFieldValidation, Validate } from 'payload';
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 
-export type ParsedInputValue = number | null | undefined;
-
-export type UseParsedInputArgs = {
-  format: (value: unknown) => string;
-  parse: (text: string) => ParsedInputValue;
-  path: string;
-  setValue: (value: unknown, disableModifyingForm?: boolean) => void;
-  validate: Validate;
-  value: unknown;
-};
-
-export type ParsedInput = {
-  held: boolean;
-  heldShown: boolean;
-  onBlur: () => void;
-  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  text: string;
-};
-
-export type ParsedInputValidateArgs = {
-  max?: number;
-  message: string;
-  min?: number;
-  required?: boolean;
-  validate?: NumberFieldClientProps['validate'];
-};
-
-export function parsedInputValidate({
-  max,
-  message,
-  min,
-  required,
-  validate,
-}: ParsedInputValidateArgs): Validate {
-  return (value, options) => {
-    if (typeof value === 'string') return message;
-
-    if (typeof validate !== 'function') return true;
-
-    return validate(
-      value as number,
-      {
-        ...options,
-        max,
-        min,
-        required,
-      } as Parameters<NumberFieldValidation>[1],
-    );
-  };
-}
-
+/**
+ * A number field typed as text, such as `1:30`: text that can't be read is held as typed, and
+ * shows `message`.
+ */
 export function useParsedInput({
   format,
+  message,
   parse,
-  path,
-  setValue,
-  validate,
-  value,
-}: UseParsedInputArgs): ParsedInput {
+  props,
+}: {
+  format: (value: unknown) => string;
+  message: string;
+  parse: (text: string) => number | null | undefined;
+  props: NumberFieldClientProps;
+}) {
+  const { validate } = props;
+  const { max, min, required } = props.field;
   const dispatchField = useFormFields(([, dispatch]) => dispatch);
   const { setModified } = useForm();
+
+  const memoizedValidate: Validate = useCallback(
+    (value, options) => {
+      if (typeof value === 'string') return message;
+
+      if (typeof validate !== 'function') return true;
+
+      return validate(
+        value as number,
+        {
+          ...options,
+          max,
+          min,
+          required,
+        } as Parameters<NumberFieldValidation>[1],
+      );
+    },
+    [max, message, min, required, validate],
+  );
+
+  const { customComponents, disabled, formSubmitted, path, setValue, showError, value } = useField<
+    number | null | string
+  >({
+    potentiallyStalePath: props.path,
+    validate: memoizedValidate,
+  });
 
   const [text, setText] = useState(() => format(value));
   const [heldShown, setHeldShown] = useState(false);
@@ -92,7 +76,14 @@ export function useParsedInput({
       if (parsed === undefined) {
         written.current = next;
 
-        dispatchField({ type: 'UPDATE', disableFormData: true, path, validate, value: next });
+        dispatchField({
+          type: 'UPDATE',
+          disableFormData: true,
+          path,
+          validate: memoizedValidate,
+          value: next,
+        });
+
         setModified(true);
 
         return;
@@ -102,7 +93,7 @@ export function useParsedInput({
       setHeldShown(false);
       setValue(parsed);
     },
-    [dispatchField, parse, path, setModified, setValue, validate],
+    [dispatchField, memoizedValidate, parse, path, setModified, setValue],
   );
 
   const onBlur = useCallback(() => {
@@ -117,7 +108,17 @@ export function useParsedInput({
     setText(format(parsed));
   }, [format, parse, text]);
 
-  const held = parse(text) === undefined;
+  const heldError = parse(text) === undefined && (heldShown || formSubmitted);
 
-  return { held, heldShown: held && heldShown, onBlur, onChange, text };
+  return {
+    customComponents,
+    disabled,
+    errorMessage: heldError ? message : undefined,
+    onBlur,
+    onChange,
+    path,
+    showError: showError || heldError,
+    text,
+    value,
+  };
 }

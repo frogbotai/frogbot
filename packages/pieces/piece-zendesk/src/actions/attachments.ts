@@ -1,21 +1,12 @@
-import { createPieceFile, filesCollectionSlug } from 'frogbot/pieces';
+import { createPieceFile, filesCollectionSlug, savedPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { zendeskId } from '../config.js';
 import { defineAction } from '../define.js';
 import { attachment } from '../records.js';
 
 const downloadTimeout = 30_000;
 const maxHops = 5;
-
-const savedFile = z.object({
-  fileId: z.union([z.string(), z.number()]),
-  name: z.string(),
-  mimeType: z.string(),
-  size: z.number(),
-  url: z.string().nullable(),
-});
 
 export const downloadAttachment = defineAction({
   slug: 'downloadAttachment',
@@ -27,19 +18,19 @@ export const downloadAttachment = defineAction({
   description:
     'Save a ticket attachment into FrogBot files, as the caller. The Zendesk credential is sent only to the account’s own address, never to a redirect elsewhere.',
   input: z.object({ attachmentId: zendeskId('Attachment ID') }),
-  output: z.object({ attachment, file: savedFile }),
+  output: z.object({ attachment, file: savedPieceFile }),
   idempotent: false,
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     filesCollectionSlug(req, 'Zendesk');
 
     const meta = await client.data(z.object({ attachment }), {
       path: `/api/v2/attachments/${input.attachmentId}`,
-      signal: signal(req),
+      signal,
     });
 
     const abort = AbortSignal.any([
       AbortSignal.timeout(downloadTimeout),
-      ...(req.signal ? [req.signal] : []),
+      ...(signal ? [signal] : []),
     ]);
 
     let url = new URL(meta.attachment.content_url);
@@ -72,28 +63,16 @@ export const downloadAttachment = defineAction({
     }
 
     const data = Buffer.from(await response.arrayBuffer());
-    const name = meta.attachment.file_name;
     const mimeType =
       meta.attachment.content_type ||
       response.headers.get('content-type')?.split(';')[0]?.trim() ||
       'application/octet-stream';
 
-    req.signal?.throwIfAborted();
-
-    const doc = await createPieceFile(req, 'Zendesk', {
-      file: { data, mimetype: mimeType, name, size: data.length },
+    const file = await createPieceFile(req, 'Zendesk', {
+      file: { data, mimeType, name: meta.attachment.file_name },
       overrideAccess,
     });
 
-    return {
-      attachment: meta.attachment,
-      file: {
-        fileId: doc.id,
-        name,
-        mimeType,
-        size: data.length,
-        url: typeof doc.url === 'string' ? doc.url : null,
-      },
-    };
+    return { attachment: meta.attachment, file };
   },
 });

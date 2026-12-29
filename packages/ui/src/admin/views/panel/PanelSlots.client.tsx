@@ -6,19 +6,21 @@ import {
   useDocumentTitle,
   useFormModified,
   useLivePreviewContext,
+  useStepNav,
 } from '@payloadcms/ui';
 import {
   cloneElement,
   createContext,
   isValidElement,
   type ReactNode,
+  type RefObject,
   use,
   useEffect,
   useLayoutEffect,
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { useRecordPanel } from './RecordPanelProvider.client.js';
+import { useRecordPanel } from './recordPanelContext.client.js';
 import { useFlushDraft } from './saveDraft.js';
 import { panelSaveMode } from './status.js';
 
@@ -32,23 +34,30 @@ export function PanelClientSlot({ children }: { children: ReactNode }) {
   return cloneElement(children, { close, collectionSlug, expand, id: id ?? openId ?? '' });
 }
 
+export type StepNav = ReturnType<typeof useStepNav>['stepNav'];
+
+/** The breadcrumb the collection view around the panel keeps while a record is open. */
+export const ViewStepNav = createContext<RefObject<StepNav | null> | undefined>(undefined);
+
 /**
  * Tells the panel whether its form has unsaved edits, so switching and closing can ask first, the
  * record's title, for the back link of a record opened from it, and whether the form shows Live
- * Preview and the saved record's `updatedAt`, so a re-render keeps the preview and skips the
- * panel's own saves. On an autosave collection it hands over `flush` instead of asking, so leaving
- * saves the pending edit, and it saves a pending edit again when the browser comes back online. It
- * loads the record's preferences up front: Payload reads them after every save, and a read that
- * fails offline never settles, which would stall every later save of the form.
+ * Preview, so a re-render keeps it. On an autosave collection it hands over `flush` instead of
+ * asking, so leaving saves the pending edit, and it saves a pending edit again when the browser
+ * comes back online. It loads the record's preferences up front: Payload reads them after every
+ * save, and a read that fails offline never settles, which would stall every later save of the form.
+ * Payload's form names the record in the page's breadcrumb each time its title changes. Putting the
+ * view's own back in the same update means a typed key never redraws the breadcrumb.
  */
 export function PanelBridge() {
   const { setForm } = useRecordPanel();
   const { getEntityConfig } = useConfig();
-  const { collectionSlug, data, getDocPreferences, id } = useDocumentInfo();
+  const { collectionSlug, getDocPreferences, id } = useDocumentInfo();
   const { isLivePreviewing } = useLivePreviewContext();
-  const updatedAt = typeof data?.updatedAt === 'string' ? data.updatedAt : undefined;
   const modified = useFormModified();
   const { title } = useDocumentTitle();
+  const { setStepNav } = useStepNav();
+  const viewStepNav = use(ViewStepNav);
   const flush = useFlushDraft();
   const editing = id !== undefined && id !== null && id !== '';
   const { autosave } = panelSaveMode(getEntityConfig({ collectionSlug: collectionSlug ?? '' }));
@@ -59,11 +68,14 @@ export function PanelBridge() {
       modified,
       previewing: isLivePreviewing,
       title,
-      updatedAt,
     });
-  }, [autosave, editing, flush, isLivePreviewing, modified, setForm, title, updatedAt]);
+  }, [autosave, editing, flush, isLivePreviewing, modified, setForm, title]);
 
   useLayoutEffect(() => () => setForm(undefined), [setForm]);
+
+  useEffect(() => {
+    if (viewStepNav?.current) setStepNav(viewStepNav.current);
+  }, [setStepNav, title, viewStepNav]);
 
   useEffect(() => {
     if (editing) void getDocPreferences();

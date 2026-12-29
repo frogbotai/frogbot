@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { dataRoot, objectName, recordId } from '../config.js';
 import { definePollingTrigger } from '../define.js';
 import { queryPage, sobject, soqlString } from '../records.js';
@@ -20,13 +19,13 @@ export const newRecord = definePollingTrigger({
   schedule,
   input: z.object({ object: objectName, conditions }),
   output: sobject,
-  run({ client, input, cursor, req }) {
+  run({ client, input, cursor, signal }) {
     return pollObject(client, {
       cursor,
       object: input.object,
       timeField: 'CreatedDate',
       where: input.conditions,
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -38,13 +37,13 @@ export const newOrUpdatedRecord = definePollingTrigger({
   schedule,
   input: z.object({ object: objectName, conditions }),
   output: sobject,
-  run({ client, input, cursor, req }) {
+  run({ client, input, cursor, signal }) {
     return pollObject(client, {
       cursor,
       object: input.object,
       timeField: 'SystemModstamp',
       where: input.conditions,
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -56,12 +55,12 @@ export const newContact = definePollingTrigger({
   schedule,
   input: z.object({}),
   output: sobject,
-  run({ client, cursor, req }) {
+  run({ client, cursor, signal }) {
     return pollObject(client, {
       cursor,
       object: 'Contact',
       timeField: 'CreatedDate',
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -73,12 +72,12 @@ export const newLead = definePollingTrigger({
   schedule,
   input: z.object({}),
   output: sobject,
-  run({ client, cursor, req }) {
+  run({ client, cursor, signal }) {
     return pollObject(client, {
       cursor,
       object: 'Lead',
       timeField: 'CreatedDate',
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -90,14 +89,14 @@ export const newFieldHistoryEvent = definePollingTrigger({
   schedule,
   input: z.object({ object: objectName }),
   output: sobject,
-  run({ client, input, cursor, req }) {
+  run({ client, input, cursor, signal }) {
     return pollObject(client, {
       cursor,
       object: input.object.endsWith('__c')
         ? `${input.object.slice(0, -'__c'.length)}__History`
         : `${input.object}History`,
       timeField: 'CreatedDate',
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -109,12 +108,12 @@ export const newOrUpdatedFile = definePollingTrigger({
   schedule,
   input: z.object({}),
   output: sobject,
-  run({ client, cursor, req }) {
+  run({ client, cursor, signal }) {
     return pollObject(client, {
       cursor,
       object: 'ContentDocument',
       timeField: 'SystemModstamp',
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -137,7 +136,7 @@ export const newCaseAttachment = definePollingTrigger({
   schedule,
   input: z.object({}),
   output: sobject,
-  async run({ client, cursor, req }) {
+  async run({ client, cursor, signal }) {
     const previous = pairCursor.safeParse(cursor);
 
     if (!previous.success) {
@@ -150,14 +149,14 @@ export const newCaseAttachment = definePollingTrigger({
         object: 'Attachment',
         timeField: 'SystemModstamp',
         where: "Parent.Type = 'Case'",
-        signal: signal(req),
+        signal,
       }),
       rowsAfter(client, {
         cursor: previous.data.second,
         object: 'ContentDocumentLink',
         timeField: 'SystemModstamp',
         where: 'LinkedEntityId IN (SELECT Id FROM Case)',
-        signal: signal(req),
+        signal,
       }),
     ]);
 
@@ -178,7 +177,7 @@ export const newCaseInQueue = definePollingTrigger({
   schedule,
   input: z.object({ queueId: recordId('Case queue') }),
   output: sobject,
-  async run({ client, input, cursor, req }) {
+  async run({ client, input, cursor, signal }) {
     const previous = pairCursor.safeParse(cursor);
 
     if (!previous.success) {
@@ -193,7 +192,7 @@ export const newCaseInQueue = definePollingTrigger({
         timeField: 'CreatedDate',
         select: 'Id, CaseId, CreatedDate, NewValue',
         where: "Field = 'Owner'",
-        signal: signal(req),
+        signal,
       }),
       rowsAfter(client, {
         cursor: previous.data.second,
@@ -201,7 +200,7 @@ export const newCaseInQueue = definePollingTrigger({
         timeField: 'CreatedDate',
         select: 'Id, CreatedDate',
         where: `OwnerId = ${queue}`,
-        signal: signal(req),
+        signal,
       }),
     ]);
 
@@ -229,7 +228,7 @@ export const newCaseInQueue = definePollingTrigger({
       const page = await client.request(queryPage, {
         path: `${dataRoot}/query`,
         query: { q: `SELECT FIELDS(ALL) FROM Case WHERE Id IN (${chunk}) LIMIT ${pollLimit}` },
-        signal: signal(req),
+        signal,
       });
 
       cases.push(...page.records);

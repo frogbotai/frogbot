@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 export const zoomAuth = z.object({
   accessToken: z.string().min(1).meta({ secret: true }),
-  refreshToken: z.string().min(1).optional().meta({ secret: true }),
 });
 
 export const zoomScopes = {

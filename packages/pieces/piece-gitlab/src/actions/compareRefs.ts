@@ -37,8 +37,9 @@ export const compareRefs = defineAction({
   }),
   output,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(`${projectPath(input.project)}/repository/compare`, output, {
       query: { from: input.from, to: input.to, straight: input.straight },
+      signal,
     }),
 });

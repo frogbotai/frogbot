@@ -9,9 +9,7 @@ import {
   autonumberKeyField,
   resolveAutonumberKeys,
 } from '../../../../../packages/frogbot/src/fields/baseFields/autonumber/key.js';
-import { runHook, runSchema } from './systemKind.js';
-
-const description = 'Unique key set by FrogBot as <key>-<number>, like APP-123; read-only';
+import { runHook } from './systemKind.js';
 
 const project = {
   name: 'project',
@@ -103,15 +101,6 @@ describe('autonumberKeyField', () => {
     expect(field.access?.read).toBe(read);
     expect((field.access?.create as () => boolean)()).toBe(false);
     expect((field.access?.update as () => boolean)()).toBe(false);
-  });
-
-  it('tells agents how the key is built', () => {
-    const field = autonumberKeyField({ name: 'key', number: 'number', prefix: 'key' });
-
-    expect(runSchema(field, { type: ['string', 'null'] })).toEqual({
-      type: ['string', 'null'],
-      description,
-    });
   });
 
   it('clears the key on duplicate', () => {

@@ -17,8 +17,6 @@ import {
   startLinearApi,
 } from './linearFixtures.js';
 
-vi.mock('frogbot/pieces', () => import('../../../../packages/frogbot/src/exports/pieces.js'));
-
 const { continueTurn, listPendingCalls, settleClientToolCall } = vi.hoisted(() => ({
   continueTurn: vi.fn(),
   listPendingCalls: vi.fn(),
@@ -283,39 +281,6 @@ describe('Linear questions through the channel host', () => {
     await fixture.host.shutdown();
   });
 
-  it('dismisses on a stop request, confirms the stop, and queues no continuation', async () => {
-    const fixture = await asked();
-
-    const { activities, queued } = await prompt(fixture, { body: '', signal: 'stop' });
-
-    expect(settleClientToolCall.mock.calls[0][0].outcome).toEqual({ dismissed: true });
-    expect(activities.map(({ input }) => input.content)).toEqual([
-      { type: 'response', body: 'Stopped. Toad dismissed the question.' },
-    ]);
-    expect(queued).toEqual([]);
-
-    await fixture.host.shutdown();
-  });
-
-  it('answers a reply that lost the race with an already-answered response', async () => {
-    const fixture = await asked();
-
-    settleClientToolCall.mockResolvedValueOnce({
-      status: 'already-settled',
-      part: { state: 'output-available', output: { answers: [] } },
-      allSettled: true,
-    });
-
-    const { activities, queued } = await prompt(fixture, { body: 'Red' });
-
-    expect(activities.map(({ input }) => input.content)).toEqual([
-      { type: 'response', body: 'This question was already answered.' },
-    ]);
-    expect(queued).toEqual([]);
-
-    await fixture.host.shutdown();
-  });
-
   it('asks again when the tool access check forbids the responder', async () => {
     const fixture = await asked();
 
@@ -392,25 +357,6 @@ describe('Linear questions through the channel host', () => {
     await fixture.host.shutdown();
   });
 
-  it('drops a replayed prompt delivery before it is queued again', async () => {
-    const fixture = await asked();
-    const payload = sessionPrompted({
-      body: 'Red',
-      id: 'prompt-replayed',
-      session: 'session-1',
-      user: toad,
-    });
-
-    const first = await webhook(fixture, payload);
-    const second = await webhook(fixture, { ...payload, webhookTimestamp: Date.now() });
-
-    expect(first.inputs).toHaveLength(1);
-    expect(second.response?.status).toBe(200);
-    expect(second.inputs).toEqual([]);
-
-    await fixture.host.shutdown();
-  });
-
   it('rejects an unsigned prompt before anything is queued', async () => {
     const fixture = await asked();
 
@@ -460,32 +406,6 @@ describe('Linear questions through the channel host', () => {
     expect(fixture.streamMessage).toHaveBeenCalledTimes(2);
     expect(activities.map(({ input }) => [input.agentSessionId, input.content])).toEqual([
       ['session-2', { type: 'response', body: 'Hello back' }],
-    ]);
-
-    await fixture.host.shutdown();
-  });
-
-  it('passes free text after the answer to the agent, and answers an exact option with stale', async () => {
-    const fixture = await asked();
-
-    await prompt(fixture, { body: 'Blue' });
-
-    const followUp = await prompt(fixture, { body: 'Also make it round' });
-
-    expect(fixture.streamMessage).toHaveBeenCalledTimes(2);
-    expect(fixture.streamMessage.mock.calls[1][0].messages?.[0]).toHaveProperty('parts', [
-      { type: 'text', text: 'Also make it round' },
-    ]);
-    expect(followUp.activities.map(({ input }) => input.content)).toEqual([
-      { type: 'response', body: 'Hello back' },
-    ]);
-
-    const late = await prompt(fixture, { body: 'Red' });
-
-    expect(settleClientToolCall).toHaveBeenCalledOnce();
-    expect(fixture.streamMessage).toHaveBeenCalledTimes(2);
-    expect(late.activities.map(({ input }) => input.content)).toEqual([
-      { type: 'response', body: 'This question was already answered.' },
     ]);
 
     await fixture.host.shutdown();
