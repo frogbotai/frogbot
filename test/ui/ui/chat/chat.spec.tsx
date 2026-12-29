@@ -488,19 +488,27 @@ describe('Chat', () => {
   it('sends the strict request body for a new chat', async () => {
     render(<Chat agent="support" />);
 
-    expect(await sendTransportMessage()).toEqual({ messages: [message] });
+    expect(await sendTransportMessage()).toEqual({
+      clientNonce: expect.any(String),
+      messages: [message],
+    });
   });
 
   it('sends the strict request body for an existing chat', async () => {
     render(<Chat agent="support" defaultChatId="chat-1" />);
 
-    expect(await sendTransportMessage()).toEqual({ messages: [message], chatId: 'chat-1' });
+    expect(await sendTransportMessage()).toEqual({
+      clientNonce: expect.any(String),
+      messages: [message],
+      chatId: 'chat-1',
+    });
   });
 
   it('sends the selected model and reasoning level with the message', async () => {
     render(<Chat agent="support" model="openai/gpt-5" reasoning="high" />);
 
     expect(await sendTransportMessage()).toEqual({
+      clientNonce: expect.any(String),
       messages: [message],
       model: 'openai/gpt-5',
       reasoning: 'high',
@@ -529,6 +537,7 @@ describe('Chat', () => {
     await send();
 
     expect(JSON.parse(state.fetch.mock.calls[0][1].body as string)).toEqual({
+      clientNonce: expect.any(String),
       messages: [message],
     });
 
@@ -547,6 +556,7 @@ describe('Chat', () => {
     await send();
 
     expect(JSON.parse(state.fetch.mock.calls[1][1].body as string)).toEqual({
+      clientNonce: expect.any(String),
       messages: [message],
       chatId: 'chat-9',
     });
@@ -1152,17 +1162,87 @@ describe('Chat', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it('only stops reading when the turn has not named itself yet', () => {
-    state.status = 'submitted';
-    render(<Chat {...props} chatId="chat-1" />);
+  describe('Stop before the reply starts', () => {
+    const stops = () =>
+      state.fetch.mock.calls.filter(([url]) => String(url).endsWith('/stop')) as [
+        string,
+        RequestInit,
+      ][];
 
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    function send(headers: Promise<Record<string, string>>) {
+      state.status = 'submitted';
 
-    expect(state.stop).toHaveBeenCalledOnce();
-    expect(state.fetch).not.toHaveBeenCalledWith(
-      expect.stringMatching(/\/stop$/),
-      expect.anything(),
-    );
+      state.fetch.mockImplementation(async (url: string) =>
+        url.endsWith('/stop')
+          ? Response.json({ status: 'stopping' }, { status: 202 })
+          : new Response(new ReadableStream(), { headers: await headers }),
+      );
+
+      const view = render(<Chat {...props} chatId={undefined} />);
+
+      void state.options?.transport?.sendMessages({
+        chatId: 'runtime-1',
+        messageId: undefined,
+        messages: [message],
+        trigger: 'submit-message',
+        abortSignal: undefined,
+      });
+
+      return view;
+    }
+
+    it('waits for the turn to name itself, then stops it on the server', async () => {
+      const headers = Promise.withResolvers<Record<string, string>>();
+
+      send(headers.promise);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+      expect(state.stop).not.toHaveBeenCalled();
+      expect(screen.getByText('Aborted')).toBeTruthy();
+
+      headers.resolve({ 'X-FrogBot-Chat-Id': 'chat-9', 'X-FrogBot-Turn-Id': 'turn-9' });
+
+      await waitFor(() => expect(stops()).toHaveLength(1));
+
+      expect(stops()[0][0]).toMatch(/\/agents\/support\/chats\/chat-9\/stop$/);
+      expect(JSON.parse(stops()[0][1].body as string)).toEqual({ turnId: 'turn-9' });
+      expect(state.stop).toHaveBeenCalledOnce();
+    });
+
+    it('uses the turn the headers name, before its first part arrives', async () => {
+      send(Promise.resolve({ 'X-FrogBot-Chat-Id': 'chat-9', 'X-FrogBot-Turn-Id': 'turn-9' }));
+
+      await waitFor(() => expect(state.fetch).toHaveBeenCalled());
+      await act(async () => {});
+
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+      await waitFor(() => expect(stops()).toHaveLength(1));
+
+      expect(state.stop).toHaveBeenCalledOnce();
+    });
+
+    it('stops reading once the reply starts without naming a turn', () => {
+      const { rerender } = send(new Promise(() => {}));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+      state.status = 'streaming';
+      rerender(<Chat {...props} chatId={undefined} />);
+
+      expect(state.stop).toHaveBeenCalledOnce();
+      expect(stops()).toHaveLength(0);
+    });
+
+    it('stops reading at once on a second press', () => {
+      send(new Promise(() => {}));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+      expect(state.stop).toHaveBeenCalledOnce();
+    });
   });
 
   it('reports a failed turn through onError with a displayable message', () => {
@@ -1971,7 +2051,10 @@ describe('Chat tool approval', () => {
 
     render(<Chat agent="support" />);
 
-    expect(await sendTransportMessage()).toEqual({ messages: [message] });
+    expect(await sendTransportMessage()).toEqual({
+      clientNonce: expect.any(String),
+      messages: [message],
+    });
   });
 
   it('titles a tool card with the label from the manifest, else its slug', () => {

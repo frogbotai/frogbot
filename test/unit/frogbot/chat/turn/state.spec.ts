@@ -33,7 +33,6 @@ const {
   holdTurn,
   releaseTurn,
   requestStop,
-  stopChatTurn,
 } = await import('../../../../../packages/frogbot/src/chat/turn/state.js');
 
 const claim = { chatId: 7, attempt: 'attempt-1' };
@@ -309,7 +308,15 @@ describe('stopping a turn', () => {
   });
 
   it('stops a turn held on this instance at once', async () => {
-    const { req } = makeReq();
+    const { req } = makeReq({
+      turn: {
+        id: '7',
+        state: 'running',
+        attempt: 'attempt-1',
+        leaseUntil: new Date(Date.now() + 60_000).toISOString(),
+      },
+    });
+
     const lease = holdTurn({ req, claim });
 
     await expect(requestStop({ req, chatId: 7, turnId: 'attempt-1' })).resolves.toEqual({
@@ -320,14 +327,9 @@ describe('stopping a turn', () => {
       expect.objectContaining({
         where: {
           and: [
-            {
-              and: [
-                { id: { equals: '7' } },
-                { state: { equals: 'running' } },
-                { attempt: { equals: 'attempt-1' } },
-              ],
-            },
-            { leaseUntil: { greater_than: new Date().toISOString() } },
+            { id: { equals: '7' } },
+            { state: { equals: 'running' } },
+            { attempt: { equals: 'attempt-1' } },
           ],
         },
         data: { stopRequestedAt: new Date().toISOString() },
@@ -430,43 +432,5 @@ describe("saving a chat's status when its turn changes", () => {
       state: 'idle',
       outcome: 'stopped',
     });
-  });
-});
-
-describe('stopChatTurn', () => {
-  beforeEach(() => {
-    compareAndSet.mockReset().mockResolvedValue(true);
-  });
-
-  it('asks a running turn to stop even after its lease ran out', async () => {
-    const { req } = makeReq({
-      turn: {
-        id: '7',
-        state: 'running',
-        attempt: 'lost',
-        leaseUntil: new Date(Date.now() - 1).toISOString(),
-      },
-    });
-
-    await expect(stopChatTurn({ req, chatId: 7 })).resolves.toBe(true);
-    expect(compareAndSet).toHaveBeenCalledExactlyOnceWith({
-      req,
-      collection: CHAT_TURNS_SLUG,
-      where: {
-        and: [
-          { id: { equals: '7' } },
-          { state: { equals: 'running' } },
-          { attempt: { equals: 'lost' } },
-        ],
-      },
-      data: { stopRequestedAt: expect.any(String) },
-    });
-  });
-
-  it('does nothing when no turn runs', async () => {
-    const { req } = makeReq({ turn: { id: '7', state: 'awaiting', attempt: 'held' } });
-
-    await expect(stopChatTurn({ req, chatId: 7 })).resolves.toBe(false);
-    expect(compareAndSet).not.toHaveBeenCalled();
   });
 });

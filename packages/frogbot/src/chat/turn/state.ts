@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import type { StartedCall } from '../../agents/tools.js';
 import type { DocID } from '../../collections/config/types.js';
 import { compareAndSet } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
@@ -9,7 +10,7 @@ import { CHAT_TURNS_SLUG } from '../collections/turns.js';
 import { isDraining } from './drain.js';
 import { deleteTurnEvents, expireTurnEvents } from './events.js';
 import { findTurnMessage, hasPendingCalls } from './messages.js';
-import { resumeTurn } from './resume.js';
+import { endStoppedTurn, resumeTurn } from './resume.js';
 import type { TurnOutcome } from './threadStatus.js';
 import { writeThreadStatus } from './threadStatus.js';
 import type { TurnClaim, TurnState } from './types.js';
@@ -32,6 +33,10 @@ export type TurnDocument = {
   job?: string | null;
   /** How many times the turn resumed after its server went away. */
   resumes?: number | null;
+  /** The tool calls a job turn started since it last saved a step. */
+  startedCalls?: StartedCall[] | null;
+  /** The turn ids it resumed from, oldest first, so a Stop that names one still stops it. */
+  resumedFrom?: string[] | null;
 };
 
 export async function findTurnState({
@@ -52,8 +57,8 @@ export async function findTurnState({
 
     const resumed = await resumeTurn({ req, turn });
 
-    if (resumed === 'claimed') return 'running';
-    if (resumed === 'lost') return findTurnState({ req, chatId });
+    if (resumed === 'claimed' || resumed === 'postponed') return 'running';
+    if (resumed === 'lost' || resumed === 'ended') return findTurnState({ req, chatId });
   }
 
   const message = await findTurnMessage({ req, chatId });
@@ -238,9 +243,10 @@ export function holdTurn({ req, claim }: { req: FrogBotRequest; claim: TurnClaim
 }
 
 /**
- * Stops the running turn `turnId` (its claim's `attempt`) wherever it runs. The instance running
- * it stops at once when that is this one, and within `TURN_STOP_POLL_INTERVAL` otherwise.
- * Returns the turn running instead, or `null`, when `turnId` is no longer running.
+ * Stops the running turn `turnId` (its claim's `attempt`, or that of a turn it resumed from)
+ * wherever it runs. The instance running it stops at once when that is this one, and within
+ * `TURN_STOP_POLL_INTERVAL` otherwise. A job turn nobody runs, such as one a stopping server handed
+ * over, ends here. Returns the turn running instead, or `null`, when `turnId` is no longer running.
  */
 export async function requestStop({
   req,
@@ -251,58 +257,44 @@ export async function requestStop({
   chatId: DocID;
   turnId: string;
 }): Promise<{ stopped: true } | { stopped: false; currentTurnId: string | null }> {
-  const requested = await compareAndSet({
-    req,
-    collection: CHAT_TURNS_SLUG,
-    where: {
-      and: [
-        runningWhere({ chatId, attempt: turnId }),
-        { leaseUntil: { greater_than: new Date().toISOString() } },
-      ],
-    },
-    data: { stopRequestedAt: new Date().toISOString() },
-  });
+  for (;;) {
+    const turn = await findTurn({ req, chatId });
+    const attempt = turn?.attempt;
+    const unheld = isExpired(turn?.leaseUntil);
 
-  if (requested) {
-    localTurns.get(turnId)?.();
+    if (turn?.state !== 'running' || !attempt || (unheld && !turn.job)) {
+      return { stopped: false, currentTurnId: null };
+    }
+
+    if (attempt !== turnId && !turn.resumedFrom?.includes(turnId)) {
+      return { stopped: false, currentTurnId: attempt };
+    }
+
+    const stopRequestedAt = turn.stopRequestedAt ?? new Date().toISOString();
+
+    const requested = await compareAndSet({
+      req,
+      collection: CHAT_TURNS_SLUG,
+      where: runningWhere({ chatId, attempt }),
+      data: { stopRequestedAt },
+    });
+
+    if (!requested) continue;
+
+    const stopLocal = localTurns.get(attempt);
+
+    if (stopLocal) stopLocal();
+    else if (unheld) {
+      await endStoppedTurn({ req, turn: { ...turn, stopRequestedAt } }).catch((error: unknown) => {
+        req.frogbot.logger.error(
+          { err: error, chatId },
+          '[frogbot] Failed to end a stopped turn. It is tried again within a minute.',
+        );
+      });
+    }
 
     return { stopped: true };
   }
-
-  const turn = await findTurn({ req, chatId });
-
-  return {
-    stopped: false,
-    currentTurnId:
-      turn?.state === 'running' && !isExpired(turn.leaseUntil) ? (turn.attempt ?? null) : null,
-  };
-}
-
-/**
- * Stops the chat's running turn for good, whether its server still holds it or went away, so the
- * resume sweep never picks it up again. Returns whether there was a running turn to stop.
- */
-export async function stopChatTurn({
-  req,
-  chatId,
-}: {
-  req: FrogBotRequest;
-  chatId: DocID;
-}): Promise<boolean> {
-  const turn = await findTurn({ req, chatId });
-
-  if (turn?.state !== 'running' || !turn.attempt) return false;
-
-  const stopped = await compareAndSet({
-    req,
-    collection: CHAT_TURNS_SLUG,
-    where: runningWhere({ chatId, attempt: turn.attempt }),
-    data: { stopRequestedAt: new Date().toISOString() },
-  });
-
-  if (stopped) localTurns.get(turn.attempt)?.();
-
-  return stopped;
 }
 
 /**
@@ -376,7 +368,7 @@ export async function handOverTurn({
 /**
  * Takes `claim`'s turn back for `job`, the job that holds its input, once its lease ran out, as a
  * draining server leaves a turn it queued and never started. Renews the lease unless someone else
- * resumed the turn first.
+ * resumed the turn first or stopped it.
  */
 export async function takeOverTurn({
   req,
@@ -395,10 +387,49 @@ export async function takeOverTurn({
         runningWhere(claim),
         { job: { equals: String(job) } },
         { leaseUntil: { less_than: new Date().toISOString() } },
+        { stopRequestedAt: { exists: false } },
       ],
     },
     data: { leaseUntil: leaseUntil() },
   });
+}
+
+/** Saves the calls `claim`'s turn started. `false` when `claim` no longer holds the chat. */
+export async function saveStartedCalls({
+  req,
+  claim,
+  calls,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  calls: StartedCall[];
+}): Promise<boolean> {
+  return compareAndSet({
+    req,
+    collection: CHAT_TURNS_SLUG,
+    where: runningWhere(claim),
+    data: { startedCalls: calls },
+  });
+}
+
+/**
+ * Whether `job` still holds the input of a turn that has to resume: its lease ran out, or a
+ * resume claimed it and hasn't started.
+ */
+export async function isJobNeeded({
+  req,
+  claim,
+  job,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  job: DocID;
+}): Promise<boolean> {
+  const turn = await findTurn({ req, chatId: claim.chatId });
+
+  if (turn?.state !== 'running' || turn.job !== String(job)) return false;
+
+  return turn.attempt !== claim.attempt || isExpired(turn.leaseUntil);
 }
 
 /** Whether `claim` is still the chat's running turn, so its runner may write. */
@@ -522,8 +553,15 @@ function runningWhere({ chatId, attempt }: TurnClaim): Where {
   };
 }
 
-function newTurnColumns(req: FrogBotRequest): { job?: null; resumes?: 0 } {
-  return usesJobTurns(req.frogbot.config) ? { job: null, resumes: 0 } : {};
+function newTurnColumns(req: FrogBotRequest): {
+  job?: null;
+  resumes?: 0;
+  startedCalls?: null;
+  resumedFrom?: null;
+} {
+  return usesJobTurns(req.frogbot.config)
+    ? { job: null, resumes: 0, startedCalls: null, resumedFrom: null }
+    : {};
 }
 
 export function leaseUntil(): string {

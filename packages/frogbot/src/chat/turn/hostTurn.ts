@@ -167,12 +167,7 @@ export function takeTurnWaiter(turnId: string): Waiter | undefined {
   return waiter;
 }
 
-/**
- * Queues the job turn `input` for `claim` and starts it at once in this process. A job that can't
- * be queued or started releases the turn. A draining process starts nothing: it hands the turn
- * over, so another server resumes it from the job's input.
- */
-export async function startTurnJob({
+async function startTurnJob({
   req,
   input,
   claim,
@@ -180,7 +175,7 @@ export async function startTurnJob({
   req: FrogBotRequest;
   input: TurnJobInput;
   claim: TurnClaim;
-}): Promise<DocID> {
+}): Promise<void> {
   const notStarted = async (error: unknown) => {
     const waiter = takeTurnWaiter(claim.attempt);
 
@@ -194,52 +189,89 @@ export async function startTurnJob({
     );
 
     if (waiter) waiter.reject(error);
-    else {
-      req.frogbot.logger.error(
-        { err: error, chatId: claim.chatId },
-        '[frogbot] A turn job did not start.',
-      );
-    }
+    else logNotStarted({ req, claim, error });
   };
 
-  let jobId: DocID;
-
   try {
-    jobId = (
-      await withoutWake(() =>
-        req.frogbot.jobs.queue({
-          task: TURN_TASK_SLUG,
-          queue: FROGBOT_QUEUE,
-          input,
-          overrideAccess: true,
-          req,
+    const jobId = await queueTurnJob({ req, input });
+
+    if (isDraining()) {
+      await handOverTurn({ req, claim, job: jobId });
+
+      takeTurnWaiter(claim.attempt)?.reject(
+        frogbotError('turn.running-elsewhere', {
+          data: { chatId: claim.chatId, turnId: claim.attempt, jobId },
         }),
-      )
-    ).id;
+      );
+    } else {
+      runTurnJob({ req, claim, jobId, notStarted });
+    }
   } catch (error) {
     await notStarted(error);
 
     throw error;
   }
+}
 
-  if (isDraining()) {
-    await handOverTurn({ req, claim, job: jobId });
+/** Queues the job turn `input` without waking a runner for it: {@link runTurnJob} starts it. */
+export async function queueTurnJob({
+  req,
+  input,
+}: {
+  req: FrogBotRequest;
+  input: TurnJobInput;
+}): Promise<DocID> {
+  const job = await withoutWake(() =>
+    req.frogbot.jobs.queue({
+      task: TURN_TASK_SLUG,
+      queue: FROGBOT_QUEUE,
+      input,
+      overrideAccess: true,
+      req,
+    }),
+  );
 
-    takeTurnWaiter(claim.attempt)?.reject(
-      frogbotError('turn.running-elsewhere', {
-        data: { chatId: claim.chatId, turnId: claim.attempt, jobId },
-      }),
-    );
+  return job.id;
+}
 
-    return jobId;
-  }
+/**
+ * Starts the queued job `jobId` of `claim`'s turn in this process, without waiting for it. By
+ * default a job that doesn't start is only logged, and the turn resumes once its lease runs out.
+ */
+export function runTurnJob({
+  req,
+  claim,
+  jobId,
+  notStarted = (error) => {
+    logNotStarted({ req, claim, error });
 
+    return Promise.resolve();
+  },
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  jobId: DocID;
+  notStarted?: (error: unknown) => Promise<void>;
+}): void {
   void req.frogbot.jobs
     .runByID({ id: jobId, overrideAccess: true })
     .then(() => settleUnstarted({ req, claim, jobId, notStarted }))
     .catch(notStarted);
+}
 
-  return jobId;
+function logNotStarted({
+  req,
+  claim,
+  error,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  error: unknown;
+}): void {
+  req.frogbot.logger.error(
+    { err: error, chatId: claim.chatId },
+    '[frogbot] A turn job did not start.',
+  );
 }
 
 async function settleUnstarted({

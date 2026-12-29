@@ -22,6 +22,6 @@ describe('defaultChatTurnsCollection', () => {
       );
 
     expect(names()).toEqual(['id', 'state', 'attempt', 'leaseUntil', 'stopRequestedAt']);
-    expect(names(true)).toEqual([...names(), 'job', 'resumes']);
+    expect(names(true)).toEqual([...names(), 'job', 'resumes', 'startedCalls', 'resumedFrom']);
   });
 });

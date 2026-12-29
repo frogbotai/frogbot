@@ -20,6 +20,8 @@ export const TURN_EVENT_TIMING = {
 
 const FLUSH_BYTES = 16 * 1024;
 const SETTLE_ATTEMPTS = 5;
+const WRITE_ATTEMPTS = 4;
+const WRITE_RETRY_MS = 100;
 
 const BOUNDARIES = new Set<UIMessageChunk['type']>([
   'tool-input-available',
@@ -98,24 +100,42 @@ export async function openTurnEventLog({
   let written = Promise.resolve();
 
   const write = async (chunks: UIMessageChunk[]) => {
-    if (!open) return;
+    for (let attempt = 1; open; attempt++) {
+      try {
+        if (!(await ownsTurn({ req: logReq, claim }))) {
+          open = false;
 
-    try {
-      if (!(await ownsTurn({ req: logReq, claim }))) {
-        open = false;
+          return;
+        }
+
+        if (attempt > 1) {
+          const last = await lastBatch({ req: logReq, chat, messageId });
+
+          if (last && last.seq >= seq) {
+            seq = last.seq + 1;
+
+            if (JSON.stringify(last.chunks) === JSON.stringify(chunks)) return;
+          }
+        }
+
+        await createBatch({
+          req: logReq,
+          batch: { chat, messageId, turnId: claim.attempt, seq, chunks },
+        });
+
+        seq++;
 
         return;
+      } catch (error) {
+        if (attempt < WRITE_ATTEMPTS) {
+          await delay(WRITE_RETRY_MS * attempt);
+
+          continue;
+        }
+
+        open = false;
+        req.frogbot.logger.error({ err: error, chatId: chat }, '[frogbot] Failed to log a reply.');
       }
-
-      await createBatch({
-        req: logReq,
-        batch: { chat, messageId, turnId: claim.attempt, seq, chunks },
-      });
-
-      seq++;
-    } catch (error) {
-      open = false;
-      req.frogbot.logger.error({ err: error, chatId: chat }, '[frogbot] Failed to log a reply.');
     }
   };
 
@@ -357,6 +377,32 @@ export async function readTurnLog({
     messageId: first.messageId,
     batches: (all.docs as TurnEventBatch[]).map(({ seq, chunks }) => ({ seq, chunks })),
   };
+}
+
+/** The first of `turnIds` that logged anything in `chatId`. */
+export async function findLoggedTurn({
+  req,
+  chatId,
+  turnIds,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  turnIds: Array<string | undefined>;
+}): Promise<string | undefined> {
+  for (const turnId of turnIds) {
+    if (!turnId) continue;
+
+    const { totalDocs } = await req.frogbot.count({
+      collection: CHAT_TURN_EVENTS_SLUG,
+      where: { and: [{ chat: { equals: String(chatId) } }, { turnId: { equals: turnId } }] },
+      req,
+      overrideAccess: true,
+    });
+
+    if (totalDocs > 0) return turnId;
+  }
+
+  return undefined;
 }
 
 /** Deletes the batches of the reply `messageId`'s log after `after`, or all of them without it. */

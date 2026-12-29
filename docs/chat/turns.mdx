@@ -170,7 +170,7 @@ The response names its turn in the `X-FrogBot-Turn-Id` header, and its first par
 { "turnId": "TURN_ID" }
 ```
 
-It needs the same access as sending a message to the chat. It answers `202` with `{ "status": "stopping", "chatId": "CHAT_ID", "turnId": "TURN_ID" }`, and the turn stops within about a second. Its reply keeps every saved step, and the call it cut off is marked stopped. When that turn has already ended, or another turn replaced it, the endpoint answers `409` with `code: "turn.not-running"` and `data.currentTurnId`, the turn running now or `null`, so a late Stop never ends the next turn.
+It needs the same access as sending a message to the chat. It answers `202` with `{ "status": "stopping", "chatId": "CHAT_ID", "turnId": "TURN_ID" }`, and the turn stops within about a second. Its reply keeps every saved step, and the call it cut off is marked stopped. When that turn has already ended, or another turn replaced it, the endpoint answers `409` with `code: "turn.not-running"` and `data.currentTurnId`, the turn running now or `null`, so a late Stop never ends the next turn. A job turn that [resumed](#resume) on another server still stops when the body names the turn it started as. One waiting to resume, such as after a deploy, ends at once: what it did so far is saved and nothing else runs.
 
 A stopped turn doesn't start the messages queued before the Stop. They wait until the person sends a new message or removes them. A message sent after the Stop, while the stopped turn is still finishing, runs as soon as it ends, and the held messages follow it. The chat UI's Stop button calls this endpoint, then stops reading.
 
@@ -201,7 +201,7 @@ A client that resends a message after a dropped connection can't tell whether th
 { "prompt": "Run the build.", "chatId": "CHAT_ID", "clientNonce": "4f6c2a5e-send-1" }
 ```
 
-When this caller already sent a message with that nonce to that agent, FrogBot answers with that send's turn and changes nothing. A retried first send, without `chatId`, gets the chat the first send created.
+When this caller already sent a message with that nonce to that agent, FrogBot answers with that send's turn and changes nothing. A retried first send, without `chatId`, gets the chat the first send created. Tries that arrive at the same moment run once too: the later one waits until the first is saved. The chat UI sends a nonce with every message, and keeps it when a message is sent again before the server answered.
 
 | The first send's turn | Event-stream response | JSON response |
 | --- | --- | --- |
@@ -267,10 +267,11 @@ When the server running a job turn goes away mid-turn, its lease runs out after 
 - Steps that finished are kept, and their tool calls don't run again.
 - A step cut off before it called a tool is dropped and its model call runs again, so that call is billed twice. A turn handed over on [shutdown](#shut-down) is cut off the same way.
 - A call cut off mid-run reads as interrupted, with "Interrupted before the tool call completed.", and the model decides what to do. A tool with `resumable: true` runs again instead, with the same input and `ctx.agent.toolCallId`, so it can reconnect to the work it started, such as a VM command keyed by the call's id. Set it only when a second run with the same `toolCallId` does no more than the first. A tool with an `approval` rule never runs again on a resume, because the call may not have been approved: it reads as interrupted.
+- A job turn records each call on the chat's turn row before the tool runs, so a resume knows the call may have run even when the reply's log lost it. A call whose record can't be saved doesn't run, and the model reads that as the call's error.
 - The resumed model call ends with a note that the server restarted, which isn't saved.
 - A tab following the reply ends when the turn resumes. Opening the stream again replays the reply once, then follows the resumed turn.
 
-A turn resumes at most 10 times. The next time ends it with a `turn.resume-limit` error part. A turn someone stopped doesn't resume.
+When a resume can't be queued, such as while the database is unreachable, the turn stays running and the next sweep tries again. A turn resumes at most 10 times. The next time ends it with a `turn.resume-limit` error part. A resume that couldn't be queued doesn't count. A turn someone stopped doesn't resume.
 
 ```ts
 export const runCommand: Tool<typeof commandInput, string> = {
@@ -295,7 +296,6 @@ A running turn holds a lease that is renewed while the agent works. If the proce
 - Queued messages are promoted when a turn ends. A stopped turn promotes only a message sent after the Stop. A message queued behind a turn that was interrupted by a crash runs after the next turn in that chat ends.
 - The chat UI shows a promoted turn when it has been saved. It does not stream a promoted turn live into an open chat, and a tab only notices a turn started elsewhere when it reloads. A tab that reopens a chat whose turn is still running [replays it](#pick-up-a-reply-in-another-tab) and follows it live.
 - A reply that continues a paused message after its process stopped can't be replayed, because the earlier part of its log is gone. Reconnecting gets `204`, and the reply appears when it is saved.
-- A `clientNonce` protects a retry sent after the first send reached the server. Two sends with the same nonce that arrive at the same moment can both run.
 - A turn runs in the server process that started it. If that process stops, the turn stops with it, as in [Crash recovery](#crash-recovery), unless it is a job turn, which [resumes](#resume).
 - Chats without an owner are shared by every anonymous caller who knows the chat ID. Any of them can answer or dismiss its questions, steer its turns, and edit its queued messages.
 - Turn coordination requires the SQLite, PostgreSQL, or MongoDB adapter.

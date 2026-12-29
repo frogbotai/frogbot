@@ -1,6 +1,7 @@
 import type { UIMessage, UIMessageChunk } from 'ai';
 import { generateId, getToolName, readUIMessageStream } from 'ai';
 
+import type { StartedCall } from '../../agents/tools.js';
 import { INTERRUPTED_TOOL_ERROR, isToolPart, type ToolPart } from './messages.js';
 
 export type ResumeMessageProps = {
@@ -9,6 +10,8 @@ export type ResumeMessageProps = {
   messageId: string;
   /** The reply's log, every chunk in order. */
   chunks: readonly UIMessageChunk[];
+  /** The calls the turn recorded before running them. The log can lack one. */
+  started?: readonly StartedCall[];
   /** How the turn treats a tool: `client` waits for a person, `resumable` runs again. */
   toolKind: (toolName: string) => 'client' | 'resumable' | 'server';
   /** Every cut-off call reads as interrupted, even a resumable one. */
@@ -22,6 +25,8 @@ export type ResumedMessage = {
   keepsCut: boolean;
   /** The chunks to add to the log so a replay shows the reply as saved. */
   repairs: UIMessageChunk[];
+  /** Whether the log stopped before the stored reply did, so a replay of it would be wrong. */
+  logBehind: boolean;
 };
 
 /**
@@ -30,21 +35,32 @@ export type ResumedMessage = {
  * off before it called a tool is dropped, so the model call runs again. One that called a tool is
  * rebuilt from the log and kept, because the call may have run: a resumable call is approved to run
  * again with the same `toolCallId`, any other unfinished call reads as interrupted, and the step is
- * closed.
+ * closed. A call that `started` but that neither the log nor the stored reply has joins that step.
  */
 export async function resumeMessage({
   message,
   messageId,
   chunks,
+  started = [],
   toolKind,
   interruptAll = false,
 }: ResumeMessageProps): Promise<ResumedMessage> {
   const base: UIMessage = message ?? { id: messageId, role: 'assistant', parts: [] };
   const lastFinish = lastIndexOf(chunks, 'finish-step');
-  const unsaved = unsavedSteps({ chunks, lastFinish, saved: savedSteps(base) });
-  const cut = chunks.slice(lastFinish + 1);
-  const keepsCut = cut.some(({ type }) => type === 'tool-input-available');
-  const closing = keepsCut ? closeOpenParts(cut) : [];
+  const saved = savedSteps(base);
+  const logBehind = saved > chunks.filter(({ type }) => type === 'finish-step').length;
+  const unsaved = unsavedSteps({ chunks, lastFinish, saved });
+  const cut = logBehind ? [] : chunks.slice(lastFinish + 1);
+  const lost = lostCalls({ base, chunks, started });
+  const keepsCut = lost.length > 0 || cut.some(({ type }) => type === 'tool-input-available');
+  const closing = keepsCut
+    ? [
+        ...closeOpenParts(cut),
+        ...(cut.some(({ type }) => type === 'start-step') ? [] : [{ type: 'start-step' as const }]),
+        ...lost,
+      ]
+    : [];
+
   const kept = [...unsaved, ...(keepsCut ? [...cut, ...closing] : [])];
   const rebuilt = await applyChunks(base, kept);
 
@@ -64,7 +80,27 @@ export async function resumeMessage({
       message || kept.length > 0 ? await applyChunks(base, [...kept, ...repairs]) : undefined,
     keepsCut,
     repairs: [...closing, ...repairs],
+    logBehind,
   };
+}
+
+function lostCalls({
+  base,
+  chunks,
+  started,
+}: {
+  base: UIMessage;
+  chunks: readonly UIMessageChunk[];
+  started: readonly StartedCall[];
+}): UIMessageChunk[] {
+  const known = new Set([
+    ...base.parts.filter(isToolPart).map(({ toolCallId }) => toolCallId),
+    ...chunks.flatMap((chunk) => (chunk.type === 'tool-input-available' ? [chunk.toolCallId] : [])),
+  ]);
+
+  return started
+    .filter(({ toolCallId }) => !known.has(toolCallId))
+    .map((call) => ({ type: 'tool-input-available', ...call }));
 }
 
 function savedSteps(message: UIMessage): number {

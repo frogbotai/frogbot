@@ -96,7 +96,7 @@ describe('draining job turns', () => {
     await model.close();
   });
 
-  async function start(prompt: string): Promise<{ chatId: string }> {
+  async function start(prompt: string): Promise<{ chatId: string; turnId: string }> {
     const response = await fetch(`${booted.baseUrl}/api/agents/${agentSlug}?wait=false`, {
       method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json', ...headers },
@@ -105,7 +105,7 @@ describe('draining job turns', () => {
 
     expect(response.status).toBe(202);
 
-    return (await response.json()) as { chatId: string };
+    return (await response.json()) as { chatId: string; turnId: string };
   }
 
   async function send(body: Record<string, unknown>): Promise<Response> {
@@ -113,6 +113,14 @@ describe('draining job turns', () => {
       method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
+    });
+  }
+
+  async function stop(chatId: string, turnId: string): Promise<Response> {
+    return fetch(`${booted.baseUrl}/api/agents/${agentSlug}/chats/${chatId}/stop`, {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json', ...headers },
+      body: JSON.stringify({ turnId }),
     });
   }
 
@@ -380,5 +388,93 @@ describe('draining job turns', () => {
     await idle(chatId);
 
     expect((await replies(chatId)).map(texts)).toEqual([['First.'], ['Second.']]);
+  });
+
+  it('stops a send handed over before it started, so it never runs', async () => {
+    model.respond({ text: 'Never sent.' });
+    await drainTurns();
+
+    const { chatId, turnId } = await start('Hi');
+
+    expect((await stop(chatId, turnId)).status).toBe(202);
+    expect(await turnRow(chatId)).toMatchObject({ state: 'idle' });
+
+    resetTurnDrain();
+    await sweep();
+    await idle(chatId);
+    await booted.frogbot.jobs.run({ queue: 'frogbot', overrideAccess: true });
+
+    expect(model.requests).toHaveLength(0);
+    expect(await replies(chatId)).toEqual([]);
+  });
+
+  it('stops a turn handed over mid-call and keeps the cut call interrupted', async () => {
+    model.respond(
+      { toolCalls: [{ id: 'call-slow', name: 'slow_task', input: { task: 'backup' } }] },
+      { text: 'Never sent.' },
+    );
+
+    const { chatId, turnId } = await start('Back up');
+
+    await vi.waitFor(() => expect(work.slowCalls).toEqual(['backup']), { timeout: 5_000 });
+    await drainTurns({ window: 50 });
+
+    expect((await stop(chatId, turnId)).status).toBe(202);
+
+    resetTurnDrain();
+    await sweep();
+    await idle(chatId);
+
+    expect(model.requests).toHaveLength(1);
+    expect(work.slowCalls).toEqual(['backup']);
+    expect((await replies(chatId))[0]?.parts).toContainEqual(
+      expect.objectContaining({ toolCallId: 'call-slow', state: 'output-error' }),
+    );
+  });
+
+  it('stops the resumed turn for a Stop that names the turn it continues', async () => {
+    const first = deferred();
+    const second = deferred();
+
+    release.push(first.resolve, second.resolve);
+
+    model.respond(
+      { text: 'Never sent.', hold: first.promise },
+      { text: 'Never sent.', hold: second.promise },
+    );
+
+    const { chatId, turnId } = await start('Hi');
+
+    await running(chatId);
+    await drainTurns({ window: 50 });
+    resetTurnDrain();
+    await sweep();
+    await vi.waitFor(() => expect(model.requests).toHaveLength(2), { timeout: 5_000 });
+
+    expect((await stop(chatId, turnId)).status).toBe(202);
+
+    await idle(chatId);
+
+    expect((await replies(chatId)).flatMap(texts)).toEqual([]);
+  });
+
+  it.each([1, 2, 3])('never replies when Stop races the resume (%i)', async () => {
+    const hold = deferred();
+
+    release.push(hold.resolve);
+    model.respond({ text: 'Never sent.', hold: hold.promise });
+    await drainTurns();
+
+    const { chatId, turnId } = await start('Hi');
+
+    resetTurnDrain();
+
+    const [stopped] = await Promise.all([stop(chatId, turnId), sweep(), sweep()]);
+
+    expect(stopped.status).toBe(202);
+
+    await idle(chatId);
+
+    expect((await replies(chatId)).flatMap(texts)).toEqual([]);
   });
 });
