@@ -86,7 +86,7 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
         : 'fresh';
 
       if (stopped) {
-        await releaseIdleTurn({ req: base, claim, outcome: 'failed' });
+        await releaseIdleTurn({ req: base, claim, outcome: 'stopped' });
 
         return { output: { outcome: 'stopped' } };
       }
