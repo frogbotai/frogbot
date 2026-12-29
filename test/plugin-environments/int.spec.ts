@@ -33,9 +33,7 @@ describe('environmentsPlugin', () => {
     });
 
     if (token) {
-      await (
-        await frogbot.connections.store
-      ).upsert({
+      await frogbot.connections.store.upsert({
         owner: { id: user.id, collection: usersSlug },
         piece: 'forge',
         method: 'secret',
@@ -270,9 +268,12 @@ describe('environmentsPlugin', () => {
   it("uses the app's account for `{ piece, as }`", async () => {
     const user = await createUser('botless@example.com');
 
-    await (
-      await frogbot.connections.store
-    ).upsert({ app: 'bot', piece: 'forge', method: 'secret', credential: { accessToken: BOT } });
+    await frogbot.connections.store.upsert({
+      app: 'bot',
+      piece: 'forge',
+      method: 'secret',
+      credential: { accessToken: BOT },
+    });
 
     const created = await frogbot.vm.create({ environment: 'bot', user });
 
