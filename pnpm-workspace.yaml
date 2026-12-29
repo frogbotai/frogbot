@@ -17,6 +17,8 @@ packages:
 catalog:
   '@floating-ui/dom': '1.7.6'
   '@next/env': '16.4.6'
+  # The version @payloadcms/plugin-mcp installs: bump it with Payload.
+  '@modelcontextprotocol/server': '2.4.0'
   # Payload: bump this one line, then run `pnpm vendored`.
   payload: &payload '4.0.0-beta.14'
   '@payloadcms/db-d1-sqlite': *payload

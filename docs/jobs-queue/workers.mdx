@@ -98,11 +98,11 @@ Check these in order:
 
 | Check | Fix |
 | --- | --- |
-| Is a runner running at all? | Start a worker, add `autoRun`, or call the run URL from a cron. Queuing never runs a job by itself. |
+| Is a runner running at all? | Start a worker, add `autoRun`, or call the run URL from a cron. Queuing alone runs a job only on [FrogBot's queues](/jobs-queue/schedules#frogbots-runner). |
 | Does a runner cover the job's queue? | A runner claims only `default` unless given `--queue` or `--all-queues`. Match the queue name exactly, or use `--all-queues`. FrogBot's and plugins' jobs run on `frogbot` and `frogbot-*`, which a `default`-only worker misses. |
 | Is `waitUntil` in the future? | The job waits for a delay, a retry backoff, or its schedule time. `runByID` runs it early. |
 | Is another job holding its `concurrency` key? | It runs after that job completes, fails, or pauses. |
-| Does `shouldAutoRun` return `false`? | Web autorun skips every tick while it does. |
+| Does `shouldAutoRun` return `false`? | Web autorun starts no jobs while it does. |
 
 To see what's waiting, read the unfinished jobs from trusted server code:
 

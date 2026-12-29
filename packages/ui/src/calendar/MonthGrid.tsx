@@ -2,7 +2,7 @@
 
 import { format } from 'date-fns';
 import type { ReactNode } from 'react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
 import { useNow } from '../hooks/use-now.js';
@@ -22,14 +22,9 @@ import { DAY_BAR_HEIGHT, DAY_ROW_PITCH, layoutWeekRow, packRows } from './core/l
 import { MONTH_DATE_PX, monthSlots } from './core/layout/month.js';
 import type { CalendarEventLayout } from './EventChip.js';
 import { SKELETON_MONTH_BARS } from './skeleton.js';
+import { useAllDay } from './useAllDay.js';
 import { useBarResize } from './useBarResize.js';
-import {
-  hasEnded,
-  isAllDayEvent,
-  placementDays,
-  useCalendar,
-  type UseCalendarProps,
-} from './useCalendar.js';
+import { hasEnded, placementDays, useCalendar, type UseCalendarProps } from './useCalendar.js';
 import { useDayDrop } from './useDayDrop.js';
 import { useCellCreate } from './useGesture.js';
 import { useGridEdges } from './useGridEdges.js';
@@ -179,17 +174,27 @@ export function MonthGrid<T extends CalendarEvent>(props: MonthGridProps<T>) {
   });
 
   const slots = monthSlots(grid.rowPx);
-  const events = new Map(calendar.events.map((event) => [event.id, event]));
-  const items = toDayItems([...events.values()], calendar.range);
-  const rows = packRows(items);
+  const events = useMemo(
+    () => new Map(calendar.events.map((event) => [event.id, event])),
+    [calendar.events],
+  );
+
+  const items = useMemo(
+    () => toDayItems([...events.values()], calendar.range),
+    [calendar.range, events],
+  );
+
+  const rows = useMemo(() => packRows(items), [items]);
   const placing =
     calendar.placement?.kind === 'day'
       ? placementDays(calendar.placement, calendar.range)
       : new Set<string>();
 
   const canEdit = props.canEdit ?? (() => true);
-  const isBar = (event: T) =>
-    isAllDayEvent(event, { dateOnly: props.dateOnly, timeZone: calendar.range.timeZone });
+  const isBar = useAllDay<T>({
+    dateOnly: props.dateOnly,
+    timeZone: calendar.range.timeZone,
+  });
 
   const chipLayout = (event: T): CalendarEventLayout => ({
     variant: isBar(event) ? 'bar' : 'line',

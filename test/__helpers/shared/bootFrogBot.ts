@@ -31,6 +31,9 @@ export type BootedFrogBot = {
  * when vitest runs files in parallel. Pass `suiteNameOverride` when
  * multiple spec files share a config directory.
  *
+ * Jobs run only when a suite runs them, unless its config sets
+ * `jobs.shouldAutoRun`.
+ *
  * Returns the `FrogBot` instance, the same surface
  * users see on `req.frogbot`. Payload is not exposed; tests speak
  * frogbot, not Payload.
@@ -62,6 +65,9 @@ export async function bootFrogBot(
 
   const frogbot: FrogBot = await new FrogBot().init({ config });
   const payload = getFrogBotPayload(frogbot);
+
+  payload.config.jobs.shouldAutoRun ??= () => false;
+
   if (payload.db.name === 'mongoose') {
     const db = payload.db as MongooseAdapter;
     await Promise.all(Object.values(db.connection.models).map((model) => model.init()));

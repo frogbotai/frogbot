@@ -165,6 +165,60 @@ describe('NavShell resizing', () => {
     expect(parent.style.getPropertyValue('--frogbot-nav-open-width')).toBe('');
   });
 
+  it('leaves the width on a page being replaced until it is gone, so the old page is not restyled', () => {
+    const width = (element: Element | null) =>
+      (element as HTMLElement).style.getPropertyValue('--frogbot-nav-open-width');
+
+    const page = (id: string, shell = true) => (
+      <NavAdapterProvider
+        preferences={{ get: () => Promise.resolve(undefined), set: () => undefined }}
+      >
+        <div data-testid={id} key={id}>
+          {shell ? <NavShell homePath="/" initialWidth={300} key="shell" /> : null}
+        </div>
+      </NavAdapterProvider>
+    );
+
+    const view = render(page('first'));
+    const removed: string[] = [];
+
+    const original = Node.prototype.removeChild;
+
+    const removeChild = vi.spyOn(Node.prototype, 'removeChild').mockImplementation(function (
+      this: Node,
+      child: Node,
+    ) {
+      if (child instanceof HTMLElement && child.dataset.testid) removed.push(width(child));
+
+      return original.call(this, child);
+    });
+
+    view.rerender(page('second'));
+    removeChild.mockRestore();
+
+    expect(removed).toEqual(['300px']);
+    expect(width(screen.getByTestId('second'))).toBe('300px');
+
+    view.rerender(page('second', false));
+
+    expect(width(screen.getByTestId('second'))).toBe('');
+  });
+
+  it('keeps the width on its parent when another shell takes its place', () => {
+    const page = (id: string) => (
+      <NavAdapterProvider
+        preferences={{ get: () => Promise.resolve(undefined), set: () => undefined }}
+      >
+        <NavShell homePath="/" initialWidth={300} key={id} />
+      </NavAdapterProvider>
+    );
+
+    const view = render(page('first'));
+    view.rerender(page('second'));
+
+    expect(view.container.style.getPropertyValue('--frogbot-nav-open-width')).toBe('300px');
+  });
+
   it('resizes the Settings sidebar too, saving the saved open state rather than the forced one', () => {
     const { set } = renderShell({
       children: <nav aria-label="Settings">Settings items</nav>,
@@ -185,5 +239,108 @@ describe('NavShell resizing', () => {
     expect(shell().dataset.navState).toBe('mobile-nav-open');
     expect(screen.queryByRole('separator')).toBeNull();
     expect(openWidth()).toBe('');
+  });
+
+  describe('while the edge is dragged', () => {
+    const press = () => {
+      shell().getBoundingClientRect = () => ({ left: 0, right: 272 }) as DOMRect;
+      fireEvent.pointerDown(handle(), { button: 0, pointerId: 1 });
+      fireEvent.gotPointerCapture(handle(), { pointerId: 1 });
+    };
+
+    const move = (clientX: number) =>
+      fireEvent.pointerMove(handle(), { buttons: 1, clientX, pointerId: 1 });
+
+    const release = (type: 'pointerCancel' | 'pointerUp' = 'pointerUp') => {
+      const edge = handle();
+
+      fireEvent[type](edge, { pointerId: 1 });
+      fireEvent.lostPointerCapture(edge, { pointerId: 1 });
+    };
+
+    const pageWidth = (parent: HTMLElement) =>
+      parent.style.getPropertyValue('--frogbot-nav-open-width');
+
+    it.each(['pointerUp', 'pointerCancel'] as const)(
+      'writes the width on the sidebar for each move and on the page once, at %s',
+      (type) => {
+        const { set, view } = renderShell();
+        const parent = view.container;
+
+        press();
+
+        const write = vi.spyOn(parent.style, 'setProperty');
+
+        for (const clientX of [280, 300, 340]) {
+          move(clientX);
+
+          expect(openWidth()).toBe(`${clientX}px`);
+          expect(handle().getAttribute('aria-valuenow')).toBe(`${clientX}`);
+          expect(pageWidth(parent)).toBe('272px');
+        }
+
+        expect(write).not.toHaveBeenCalled();
+
+        release(type);
+
+        expect(write).toHaveBeenCalledTimes(1);
+        expect(parent.getAttribute('style')).toBe('--frogbot-nav-open-width: 340px;');
+        expect(set.mock.calls).toEqual([['nav', { open: true, width: 340 }]]);
+      },
+    );
+
+    it('gives the page the width when the pointer is lost with no release', () => {
+      const { view } = renderShell();
+
+      press();
+      move(340);
+      fireEvent.lostPointerCapture(handle(), { pointerId: 1 });
+
+      expect(pageWidth(view.container)).toBe('340px');
+
+      move(360);
+
+      expect(pageWidth(view.container)).toBe('360px');
+    });
+
+    it('keeps no width from a drag cut short by a collapse, for the next time it opens', () => {
+      const { view } = renderShell();
+
+      press();
+      move(340);
+      fireEvent.click(screen.getByRole('button', { name: 'Close sidebar' }));
+
+      expect(pageWidth(view.container)).toBe('');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' }));
+
+      expect(openWidth()).toBe('340px');
+      expect(pageWidth(view.container)).toBe('340px');
+    });
+
+    it('gives the page the bounded width after the window shrinks during a drag', () => {
+      const { view } = renderShell();
+
+      press();
+      move(390);
+      setViewport(1250);
+
+      expect(openWidth()).toBe('330px');
+
+      release();
+
+      expect(pageWidth(view.container)).toBe('330px');
+    });
+
+    it('clears the width from the page when it unmounts during a drag', () => {
+      const { view } = renderShell();
+      const parent = view.container;
+
+      press();
+      move(340);
+      view.unmount();
+
+      expect(pageWidth(parent)).toBe('');
+    });
   });
 });
