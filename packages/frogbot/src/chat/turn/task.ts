@@ -2,7 +2,9 @@ import type { UIMessageChunk } from 'ai';
 import { generateId } from 'ai';
 import type { JobsConfig, TaskConfig } from 'payload';
 
+import type { DocID } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
+import type { FrogBotError } from '../../errors/FrogBotError.js';
 import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { getFrogBotInstance } from '../../instanceRegistry.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -33,20 +35,22 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
     if (!frogbot) throw new Error('[frogbot] The turn task requires an initialized FrogBot.');
 
     const claim = { chatId: input.chatId, attempt: input.turnId };
-    const base = await frogbot.createRequest({});
+    let base: FrogBotRequest | undefined;
+    let superseded: FrogBotError | undefined;
 
-    if (!(await isCurrentClaim({ req: base, claim }))) {
-      waiter?.reject(frogbotError('turn.in-progress', 'Another turn now holds this chat.'));
+    try {
+      base = await frogbot.createRequest({});
+      superseded = await findSuperseded({ req: base, claim, job: job.id });
+    } catch (error) {
+      if (waiter && base) await releaseTurn({ req: base, claim, state: 'idle' }).catch(() => {});
 
-      return { output: { outcome: 'superseded' } };
+      waiter?.reject(error);
+
+      throw error;
     }
 
-    if (!(await markTurnJob({ req: base, claim, job: job.id }))) {
-      waiter?.reject(
-        frogbotError('turn.running-elsewhere', {
-          data: { chatId: claim.chatId, turnId: claim.attempt, jobId: job.id },
-        }),
-      );
+    if (superseded) {
+      waiter?.reject(superseded);
 
       return { output: { outcome: 'superseded' } };
     }
@@ -96,12 +100,17 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
     } catch (error) {
       if (!streaming) await logTurnError({ req: base, claim, error });
 
-      await releaseTurn({ req: base, claim, state: 'idle' });
-
-      if (waiter) {
-        waiter.reject(error);
-      } else {
-        frogbot.logger.error({ err: error, chatId: claim.chatId }, '[frogbot] A job turn failed.');
+      try {
+        await releaseTurn({ req: base, claim, state: 'idle' });
+      } finally {
+        if (waiter) {
+          waiter.reject(error);
+        } else {
+          frogbot.logger.error(
+            { err: error, chatId: claim.chatId },
+            '[frogbot] A job turn failed.',
+          );
+        }
       }
 
       return { output: { outcome: 'error' } };
@@ -116,6 +125,26 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
   };
 
   return { ...jobs, tasks: [...(jobs.tasks ?? []), task] };
+}
+
+async function findSuperseded({
+  req,
+  claim,
+  job,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  job: DocID;
+}): Promise<FrogBotError | undefined> {
+  if (!(await isCurrentClaim({ req, claim }))) {
+    return frogbotError('turn.in-progress', 'Another turn now holds this chat.');
+  }
+
+  if (await markTurnJob({ req, claim, job })) return undefined;
+
+  return frogbotError('turn.running-elsewhere', {
+    data: { chatId: claim.chatId, turnId: claim.attempt, jobId: job },
+  });
 }
 
 async function logTurnError({
