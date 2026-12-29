@@ -120,6 +120,7 @@
     "@hono/node-server": "^1.13.7",
     "@lexical/headless": "0.53.0",
     "@lexical/link": "0.53.0",
+    "@modelcontextprotocol/server": "catalog:",
     "@payloadcms/db-mongodb": "catalog:",
     "@payloadcms/drizzle": "catalog:",
     "@payloadcms/graphql": "catalog:",

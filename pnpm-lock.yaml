@@ -9,6 +9,9 @@ catalogs:
     '@floating-ui/dom':
       specifier: 1.7.6
       version: 1.7.6
+    '@modelcontextprotocol/server':
+      specifier: 2.4.0
+      version: 2.4.0
     '@next/env':
       specifier: 16.4.6
       version: 16.4.6
@@ -2174,6 +2177,9 @@ importers:
 
   packages/plugins/plugin-mcp:
     dependencies:
+      '@modelcontextprotocol/server':
+        specifier: 'catalog:'
+        version: 2.4.0
       '@payloadcms/plugin-mcp':
         specifier: 'catalog:'
         version: 4.0.0-beta.14(@payloadcms/ui@4.0.0-beta.14(monaco-editor@0.55.1)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))
@@ -3591,6 +3597,9 @@ importers:
       '@lexical/link':
         specifier: 0.53.0
         version: 0.53.0(typescript@6.0.3)
+      '@modelcontextprotocol/server':
+        specifier: 'catalog:'
+        version: 2.4.0
       '@payloadcms/db-mongodb':
         specifier: 'catalog:'
         version: 4.0.0-beta.14(@aws-sdk/credential-providers@3.1097.0)(payload@4.0.0-beta.14(bufferutil@4.1.0)(graphql@16.14.2)(typescript@6.0.3))

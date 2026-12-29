@@ -128,6 +128,7 @@ type AgentRun = {
   baseline?: ChatBaseline;
   turnContext?: ModelMessage;
   cacheTtl: CacheTtl;
+  abortSignal?: AbortSignal;
 };
 
 export function createAgentInstance(
@@ -451,7 +452,7 @@ export function createAgentInstance(
                 });
 
           if (memory && stepNumber === 0 && !run.baseline) {
-            run.recalled = recallMemories(memory, messages);
+            run.recalled = recallMemories(memory, messages, run.abortSignal);
           }
 
           const compacted = run.compaction
@@ -647,6 +648,7 @@ export function createAgentInstance(
       autoApprove,
       denied,
       cacheTtl,
+      abortSignal: call.abortSignal,
       ...(options.chatId !== undefined && options.compaction
         ? {
             compaction: createCompactionRun({

@@ -16,6 +16,7 @@ Everything an app or plugin needs on the server comes from `frogbot`. Code that 
 | The JSON schema of the data a collection accepts | `getCollectionInputSchema` |
 | An id kept as text, as a collection stores it, or `null` when the collection can't hold it | `toStoredID` |
 | An upload's stored bytes | `readStoredBytes` |
+| A `where` for the records that store a file name, their variants included | `filenameWhere` |
 | A transaction around several writes | `initTransaction`, `commitTransaction`, `killTransaction` |
 | To run a collection's access function | `executeAccess` |
 | A field error with a 400 response that names the field | `ValidationError` |
@@ -122,6 +123,25 @@ export async function mediaText(req: FrogBotRequest, id: string): Promise<string
 | `maxBytes` | `number` | Fails with `chat.file-too-large` above this size. |
 | `signal` | `AbortSignal` | Stops the read. |
 | `timeoutMs` | `number` | Default `30000`. |
+
+`filenameWhere({ filename, upload })` finds the record behind a file name, such as the `params.filename` a read access function gets on a download. It matches the main file, its original and, with the collection's `upload` config, each variant.
+
+```ts
+import { filenameWhere, type FrogBotRequest } from 'frogbot'
+
+export async function mediaByFilename(req: FrogBotRequest, filename: string) {
+  const { upload } = req.frogbot.collections.media.config
+
+  const { docs } = await req.frogbot.find({
+    collection: 'media',
+    where: filenameWhere({ filename, upload: upload || undefined }),
+    limit: 1,
+    req,
+  })
+
+  return docs[0]
+}
+```
 
 ## Transactions and access
 

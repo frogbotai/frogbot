@@ -168,6 +168,12 @@ describe('Drive adopts the items saved before it', () => {
     expect(queuedOnBoot.sort()).toEqual(['files', 'folders']);
   });
 
+  it('fills one page per minute check, so a large library does not keep a server busy after it starts', () => {
+    const task = booted.payload.config.jobs.tasks?.find(({ slug }) => slug === 'drive-adopt');
+
+    expect(task?.concurrency).toMatchObject({ supersedes: true });
+  });
+
   it('stamps every item saved after Drive, including a script save with no user', async () => {
     const mine = await file(booted, ana, { name: 'mine.txt' });
     const box = await folder(booted, ana, 'Box');
