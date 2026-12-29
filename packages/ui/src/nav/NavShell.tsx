@@ -122,14 +122,19 @@ export function NavShell({
   useLayoutEffect(() => {
     const parent = drawerRef.current?.parentElement;
 
-    if (!parent || !resizable) return;
+    if (resizable) parent?.style.setProperty(NAV_OPEN_WIDTH_PROPERTY, `${width}px`);
+    else parent?.style.removeProperty(NAV_OPEN_WIDTH_PROPERTY);
+  }, [resizable, width]);
 
-    parent.style.setProperty(NAV_OPEN_WIDTH_PROPERTY, `${width}px`);
+  useEffect(() => {
+    const parent = drawerRef.current?.parentElement;
 
     return () => {
-      parent.style.removeProperty(NAV_OPEN_WIDTH_PROPERTY);
+      if (!parent?.querySelector(':scope > .fb-nav-shell')) {
+        parent?.style.removeProperty(NAV_OPEN_WIDTH_PROPERTY);
+      }
     };
-  }, [resizable, width]);
+  }, []);
 
   const toggleRef = useRef<HTMLButtonElement>(null);
 
