@@ -24,8 +24,27 @@ export type {
   BashOutputResult,
   BashResult,
   CodingToolOptions,
+  EditResult,
+  GlobResult,
+  GrepMatch,
+  GrepResult,
+  ReadDirectory,
+  ReadMedia,
+  ReadResult,
+  ReadText,
+  WriteResult,
 } from '../tools/coding/index.js';
-export { bash, bashKill, bashOutput, codingTools } from '../tools/coding/index.js';
+export {
+  bash,
+  bashKill,
+  bashOutput,
+  codingTools,
+  edit,
+  glob,
+  grep,
+  read,
+  write,
+} from '../tools/coding/index.js';
 export { question, QuestionInput, QuestionOutput } from '../tools/question.js';
 export type {
   DescribedCollection,

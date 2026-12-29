@@ -100,11 +100,9 @@ describe('bash tools', () => {
     const access = () => true;
     const tools = codingTools({ approval: 'ask', access });
 
-    expect(tools.map((tool) => [tool.approval, tool.access])).toEqual([
-      ['ask', access],
-      ['ask', access],
-      ['ask', access],
-    ]);
+    expect(tools.map((tool) => [tool.approval, tool.access])).toEqual(
+      Array.from({ length: 8 }, () => ['ask', access]),
+    );
     expect(() => bash({ timeout: 5 } as never)).toThrow(
       '[frogbot] bash: unknown option `timeout`.',
     );
