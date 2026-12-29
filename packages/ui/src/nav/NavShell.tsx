@@ -54,7 +54,8 @@ export type NavShellProps = Omit<
 /**
  * `AppSidebar`, or the `children` that replace it, in a shell: a rail that collapses on desktop,
  * resizes from its inline-end edge while open there (never so wide the page drops under 920px,
- * when the window allows), and below 768px a modal drawer that traps focus, locks page scroll,
+ * when the window allows; the width variable on the parent is written on release, because writing
+ * it restyles the whole page), and below 768px a modal drawer that traps focus, locks page scroll,
  * and closes on Escape or a backdrop tap. The shell renders its own drawer toggle unless the host
  * supplies `drawer`.
  */
@@ -98,7 +99,12 @@ export function NavShell({
   const [chosenWidth, setChosenWidth] = useState(() => readNavWidth(initialWidth));
   const viewport = useViewportWidth();
   const maxWidth = maxNavWidth(viewport);
-  const width = shownNavWidth(chosenWidth, viewport);
+  const shellWidth = shownNavWidth(chosenWidth, viewport);
+
+  const [heldWidth, setHeldWidth] = useState<number>();
+  const width = heldWidth ?? shellWidth;
+
+  if (!resizable && heldWidth !== undefined) setHeldWidth(undefined);
 
   const savePreference = (next: { open?: boolean; width?: number | null }) => {
     const open = next.open ?? (replaced ? (initialOpen ?? true) : desktopOpen);
@@ -116,7 +122,7 @@ export function NavShell({
     onCommit: (next) => savePreference({ width: next }),
     onResize: setChosenWidth,
     panelRef: drawerRef,
-    width,
+    width: shellWidth,
   });
 
   useLayoutEffect(() => {
@@ -166,7 +172,9 @@ export function NavShell({
         ref={drawerRef}
         role={modal ? 'dialog' : undefined}
         style={
-          resizable ? ({ [NAV_OPEN_WIDTH_PROPERTY]: `${width}px` } as CSSProperties) : undefined
+          resizable
+            ? ({ [NAV_OPEN_WIDTH_PROPERTY]: `${shellWidth}px` } as CSSProperties)
+            : undefined
         }
       >
         <div
@@ -203,12 +211,14 @@ export function NavShell({
             aria-orientation="vertical"
             aria-valuemax={maxWidth}
             aria-valuemin={NAV_WIDTH.min}
-            aria-valuenow={width}
+            aria-valuenow={shellWidth}
             className="fb-nav-shell__resize"
             onDoubleClick={() => {
               setChosenWidth(undefined);
               savePreference({ width: null });
             }}
+            onGotPointerCapture={() => setHeldWidth(shellWidth)}
+            onLostPointerCapture={() => setHeldWidth(undefined)}
             role="separator"
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a focusable separator is the WAI-ARIA window splitter widget
             tabIndex={0}
