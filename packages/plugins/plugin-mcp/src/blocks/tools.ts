@@ -1,11 +1,10 @@
 import { randomBytes } from 'node:crypto';
 
 import type { Tool, ToolCtx } from 'frogbot';
-import { frogbotError } from 'frogbot';
+import { frogbotError, ValidationError } from 'frogbot';
 import type { AnyTool } from 'frogbot/internal';
-import { getPayloadConfig, isInternalCollection } from 'frogbot/internal';
+import { isInternalCollection } from 'frogbot/internal';
 import type { Field } from 'payload';
-import { ValidationError } from 'payload';
 import { z } from 'zod';
 
 import type { Loaded, Target } from './edit.js';
@@ -324,9 +323,9 @@ async function load({
   writes: boolean;
   allowed?: readonly string[];
 }): Promise<Loaded> {
-  const config = await getPayloadConfig(ctx.req.frogbot.config);
-  const collection = config.collections.find(({ slug }) => slug === input.collection);
   const { frogbot } = ctx.req;
+  const { config } = frogbot;
+  const collection = frogbot.collections[input.collection]?.config;
 
   const editable =
     collection &&

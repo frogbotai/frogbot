@@ -1,5 +1,5 @@
 import { sqliteD1Adapter } from '@frogbotai/db-d1-sqlite';
-import type { FrogBotConfig, FrogBotInstance } from 'frogbot';
+import type { FrogBot, FrogBotConfig } from 'frogbot';
 import { buildConfig } from 'frogbot';
 import { BasePayload, type Payload } from 'payload';
 
@@ -15,7 +15,7 @@ export type BootOptions = {
 };
 
 export type BootedSearch = {
-  frogbot: FrogBotInstance;
+  frogbot: FrogBot;
   payload: Payload;
 };
 

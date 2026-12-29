@@ -9,18 +9,13 @@ import type {
   FrogBotRequest,
 } from 'frogbot';
 import { createFolderField } from 'frogbot';
-import { ARTIFACT_DETACH_CHAT_CONTEXT_KEY, withChatArtifactsHook } from 'frogbot/internal';
+import { ARTIFACT_DETACH_CHAT_CONTEXT_KEY, extendChatArtifacts } from 'frogbot/internal';
 import type { Where } from 'payload';
 
-import { allowFolderUpdate, canEditFolder, driveFilter, ownedBy } from './access.js';
+import { allowFolderUpdate, canFileInto, driveFilter, ownedBy } from './access.js';
 import { driveFields, numericParent } from './collections.js';
-import {
-  type DriveItemDoc,
-  type DriveRuntime,
-  driveUser,
-  relationId,
-  trimPeople,
-} from './runtime.js';
+import { relationId } from './entry.js';
+import { type DriveItemDoc, type DriveRuntime, driveUser, trimPeople } from './runtime.js';
 
 type AccessResult = boolean | Where;
 
@@ -72,14 +67,8 @@ function driveArtifactAccess(
       ),
     create: async (args) => {
       const data = args.data as Record<string, unknown> | undefined;
-      const rawParent = data?.[runtime.folderField];
-      const parent = relationId(rawParent);
 
-      if (rawParent != null && parent === undefined) return false;
-
-      if (parent !== undefined && !(await canEditFolder(runtime, args.req, parent))) {
-        return false;
-      }
+      if (!(await canFileInto(runtime, args.req, data))) return false;
 
       if (data?.chat !== undefined && data.chat !== null) {
         return baseRule('create', args);
@@ -114,14 +103,11 @@ function artifactCollection(
   runtime.artifactKinds = kinds;
 
   const hooks = collection.hooks ?? {};
-  const access = driveArtifactAccess(runtime, collection.access);
-
-  runtime.access.artifact = access;
 
   return {
     ...collection,
     trash: true,
-    access: { ...collection.access, ...access },
+    access: { ...collection.access, ...driveArtifactAccess(runtime, collection.access) },
     fields: [
       ...collection.fields,
       createFolderField({ relationTo: runtime.foldersSlug }),
@@ -219,8 +205,8 @@ function detachDriveArtifacts(runtime: DriveRuntime): CollectionBeforeDeleteHook
 
 /** Adds Drive ownership, folders and sharing only when the app has registered artifact kinds. */
 export function withDriveArtifacts(config: FrogBotConfig, runtime: DriveRuntime): FrogBotConfig {
-  return withChatArtifactsHook(config, {
-    transform: (collection, { kinds, chatsSlug }) =>
+  return extendChatArtifacts(config, {
+    collection: (collection, { kinds, chatsSlug }) =>
       artifactCollection(runtime, collection, kinds, chatsSlug),
     beforeChatDelete: detachDriveArtifacts(runtime),
   });

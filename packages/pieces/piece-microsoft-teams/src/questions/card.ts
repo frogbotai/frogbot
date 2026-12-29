@@ -1,4 +1,9 @@
-import type { ChannelQuestionCall, QuestionInput, QuestionOutcome } from 'frogbot/pieces';
+import {
+  type ChannelQuestionCall,
+  type QuestionInput,
+  type QuestionOutcome,
+  truncate,
+} from 'frogbot/pieces';
 
 export const QUESTION_ACTION_PREFIX = 'frogbot.question.';
 export const SUBMIT_ACTION_ID = `${QUESTION_ACTION_PREFIX}submit`;
@@ -130,10 +135,19 @@ export function settledCard({
       const prompt =
         layout.questions === false
           ? []
-          : [text(truncate(item.question, layout.questions), { isSubtle: true, spacing: 'Small' })];
+          : [
+              text(truncate(item.question, layout.questions ?? Infinity), {
+                isSubtle: true,
+                spacing: 'Small',
+              }),
+            ];
 
       const result = answer
-        ? [text(truncate(`✅ ${values.join(', ')}`, layout.answers), { spacing: 'Small' })]
+        ? [
+            text(truncate(`✅ ${values.join(', ')}`, layout.answers ?? Infinity), {
+              spacing: 'Small',
+            }),
+          ]
         : [];
 
       return [header({ item, q }), ...prompt, ...result];
@@ -257,11 +271,11 @@ function choiceSet({
   const choices = item.options.map(({ description, label }, index) => {
     const detail =
       description && layout.descriptions !== false
-        ? truncate(description, layout.descriptions)
+        ? truncate(description, layout.descriptions ?? Infinity)
         : undefined;
 
     return {
-      title: truncate(detail ? `${label} — ${detail}` : label, layout.titles),
+      title: truncate(detail ? `${label} — ${detail}` : label, layout.titles ?? Infinity),
       value: String(index),
     };
   });
@@ -269,7 +283,7 @@ function choiceSet({
   return {
     type: 'Input.ChoiceSet',
     id: inputIds.choice(q),
-    label: truncate(item.question, layout.questions),
+    label: truncate(item.question, layout.questions ?? Infinity),
     style: compact ? 'compact' : 'expanded',
     isMultiSelect: item.multiple === true,
     wrap: true,
@@ -326,10 +340,4 @@ function fit(candidates: Array<() => AdaptiveCard>): { card?: AdaptiveCard; byte
   }
 
   return { bytes };
-}
-
-function truncate(text: string, limit: number | undefined): string {
-  if (limit === undefined || text.length <= limit) return text;
-
-  return `${text.slice(0, limit - 1)}…`;
 }

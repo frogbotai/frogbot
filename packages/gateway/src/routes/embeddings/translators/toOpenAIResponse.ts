@@ -1,3 +1,4 @@
+import { convertUint8ArrayToBase64 } from '@ai-sdk/provider-utils';
 import type { Embedding } from 'ai';
 
 export type EmbeddingsOpenAIResponse = {
@@ -42,15 +43,5 @@ export function encodeEmbedding(embedding: Embedding): string {
   const view = new DataView(buffer);
   embedding.forEach((value, index) => view.setFloat32(index * 4, value, true));
 
-  return bytesToBase64(new Uint8Array(buffer));
-}
-
-function bytesToBase64(bytes: Uint8Array) {
-  let binary = '';
-
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  }
-
-  return btoa(binary);
+  return convertUint8ArrayToBase64(new Uint8Array(buffer));
 }

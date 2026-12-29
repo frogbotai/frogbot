@@ -2,6 +2,7 @@ import type { ReasoningVariant } from '@frogbotai/gateway';
 import type { AgentModelNotice } from '@frogbotai/protocol';
 import { getTranslation } from '@payloadcms/translations';
 
+import { type IconName, iconNames } from '../admin/icons.js';
 import { canUseAIModel } from '../ai/access.js';
 import { resolveModelInputs } from '../ai/modelInputs.js';
 import { resolveModelName } from '../ai/modelName.js';
@@ -12,8 +13,10 @@ import type { SanitizedAIConfig } from '../ai/types.js';
 import { keepsOwnRow } from '../chat/turn/summaries.js';
 import type { ManifestResponse } from '../chat/types.js';
 import { frogbotError } from '../errors/catalog.js';
-import { isFrogBotError } from '../errors/FrogBotError.js';
-import { pieceToolInstance } from '../pieces/definePiece.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
+import { mcpConnectionsOf } from '../mcp/connections.js';
+import { resolveMCPTools } from '../mcp/tools.js';
+import { pieceInstanceDefinition, pieceToolInstance } from '../pieces/definePiece.js';
 import { isClientTool } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type {
@@ -77,16 +80,6 @@ export function assertChattable({ agent }: { agent: AgentInstance }): void {
   throw frogbotError(
     'agent.subagent-only',
     `Agent '${agent.slug}' is mode 'subagent': only other agents can call it.`,
-  );
-}
-
-/** Refuses another agent's call to a `primary` agent, which only people chat with. */
-export function assertCallable({ agent }: { agent: AgentInstance }): void {
-  if (agent.config.mode !== 'primary') return;
-
-  throw frogbotError(
-    'agent.primary-only',
-    `Agent '${agent.slug}' is mode 'primary': only people chat with it.`,
   );
 }
 
@@ -209,16 +202,29 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
 
     if (defaultModel === undefined) continue;
 
-    const names = agentNames({ config: req.frogbot.config.ai!, models });
-    const reasoning = agentReasoning({ config: req.frogbot.config.ai!, models });
-    const inputs = agentInputs({ config: req.frogbot.config.ai!, models });
+    const ai = config!;
+    const names = perModel(
+      models,
+      (model) => resolveModelName({ config: ai, model })?.trim() || undefined,
+    );
+
+    const reasoning = perModel(models, (model) => {
+      const variants = resolveModelReasoning({ config: ai, model });
+
+      return variants.length > 0 ? variants.map(({ key, label }) => ({ key, label })) : undefined;
+    });
+
+    const inputs = perModel(models, (model) => resolveModelInputs({ config: ai, model }).inputs);
     const shown = agentNotices({ notices, models });
     const toolLabels = agentToolLabels({ agent, req });
+    const toolIcons = agentToolIcons(agent);
     const detail = agent.config.chat?.detail;
     const ownRowTools = (agent.config.tools ?? []).filter(keepsOwnRow).map(({ slug }) => slug);
     const artifactTools = (agent.config.tools ?? []).flatMap((tool) =>
       !isClientTool(tool) && tool.artifact ? [tool.slug] : [],
     );
+
+    const composerTools = await agentComposerTools(agent, req);
 
     agents.push({
       slug: agent.slug,
@@ -234,9 +240,11 @@ export async function getAgentManifest({ req }: { req: FrogBotRequest }): Promis
       ...(shown ? { notices: shown } : {}),
       ...(asksApproval(agent) ? { approval: true as const } : {}),
       ...(toolLabels ? { toolLabels } : {}),
+      ...(toolIcons ? { toolIcons } : {}),
       ...(detail ? { detail } : {}),
       ...(ownRowTools.length > 0 ? { ownRowTools } : {}),
       ...(artifactTools.length > 0 ? { artifactTools } : {}),
+      ...(composerTools.length > 0 ? { composerTools } : {}),
     });
   }
 
@@ -263,6 +271,60 @@ function agentToolLabels({
   );
 
   return labels.length > 0 ? Object.fromEntries(labels) : undefined;
+}
+
+const MANIFEST_CATALOG_TIMEOUT = 5_000;
+
+async function agentComposerTools(agent: AgentInstance, req: FrogBotRequest): Promise<string[]> {
+  const own = (agent.config.tools ?? []).flatMap(({ slug, position }) =>
+    position === 'composer' ? [slug] : [],
+  );
+
+  const servers = agent.config.mcp ?? [];
+  const docks = servers.some(({ tools }) =>
+    Object.values(tools ?? {}).some(({ position }) => position === 'composer'),
+  );
+
+  const connections = mcpConnectionsOf(agent);
+
+  if (!docks || !connections) return own;
+
+  const { composer } = await resolveMCPTools({
+    agent: agent.slug,
+    servers,
+    connections,
+    reserved: new Set((agent.config.tools ?? []).map(({ slug }) => slug)),
+    abortSignal: AbortSignal.timeout(MANIFEST_CATALOG_TIMEOUT),
+    logger: req.frogbot.logger,
+  });
+
+  return [...own, ...composer];
+}
+
+function agentToolIcons(agent: AgentInstance): AgentManifestEntry['toolIcons'] {
+  const icons = (agent.config.tools ?? []).flatMap((tool) => {
+    const piece = pieceToolInstance(tool);
+    const icon = piece ? pieceInstanceDefinition(piece).icon : undefined;
+
+    return typeof icon === 'string' && iconNames.includes(icon as IconName)
+      ? [[tool.slug, icon] as const]
+      : [];
+  });
+
+  return icons.length > 0 ? Object.fromEntries(icons) : undefined;
+}
+
+function perModel<T>(
+  models: AgentModelId[],
+  read: (model: AgentModelId) => T | undefined,
+): Partial<Record<AgentModelId, T>> | undefined {
+  const entries = models.flatMap((model) => {
+    const value = read(model);
+
+    return value === undefined ? [] : [[model, value] as const];
+  });
+
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function asksApproval(agent: AgentInstance): boolean {
@@ -434,58 +496,4 @@ export async function userDefaultModel({
   req: FrogBotRequest;
 }): Promise<AgentModelId | undefined> {
   return defaultAgentModel({ agent, models: await userAgentModels({ agent, req }) });
-}
-
-function agentNames({
-  config,
-  models,
-}: {
-  config: SanitizedAIConfig;
-  models: AgentModelId[];
-}): AgentManifestEntry['names'] {
-  const names: NonNullable<AgentManifestEntry['names']> = {};
-
-  for (const model of models) {
-    const name = resolveModelName({ config, model });
-
-    if (name?.trim()) names[model] = name;
-  }
-
-  return Object.keys(names).length === 0 ? undefined : names;
-}
-
-function agentReasoning({
-  config,
-  models,
-}: {
-  config: SanitizedAIConfig;
-  models: AgentModelId[];
-}): AgentManifestEntry['reasoning'] {
-  const reasoning: NonNullable<AgentManifestEntry['reasoning']> = {};
-
-  for (const model of models) {
-    const variants = resolveModelReasoning({ config, model });
-
-    if (variants.length > 0) reasoning[model] = variants.map(({ key, label }) => ({ key, label }));
-  }
-
-  return Object.keys(reasoning).length === 0 ? undefined : reasoning;
-}
-
-function agentInputs({
-  config,
-  models,
-}: {
-  config: SanitizedAIConfig;
-  models: AgentModelId[];
-}): AgentManifestEntry['inputs'] {
-  const inputs: NonNullable<AgentManifestEntry['inputs']> = {};
-
-  for (const model of models) {
-    const resolved = resolveModelInputs({ config, model }).inputs;
-
-    if (resolved) inputs[model] = resolved;
-  }
-
-  return Object.keys(inputs).length === 0 ? undefined : inputs;
 }

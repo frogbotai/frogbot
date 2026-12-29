@@ -1,5 +1,6 @@
 'use client';
 
+import '../inputGroup.css';
 import './index.css';
 
 import { getTranslation } from '@payloadcms/translations';
@@ -16,7 +17,7 @@ import type {
 import { useCallback } from 'react';
 
 import { Input } from '../../../components/input.js';
-import { getFieldKind, isEmptyKindValue, isKindReadOnly } from '../kind.js';
+import { getFieldKind, isEmptyValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 
@@ -41,7 +42,7 @@ function ColorSwatch({ color }: { color: string | undefined }) {
 }
 
 function ColorValue({ value }: { value: unknown }) {
-  if (isEmptyKindValue(value)) return null;
+  if (isEmptyValue(value)) return null;
 
   const color = getHexColor({ value });
 
@@ -56,7 +57,7 @@ function ColorValue({ value }: { value: unknown }) {
 export function ColorCell(props: DefaultCellComponentProps) {
   const { cellData } = props;
 
-  if (isEmptyKindValue(cellData)) return null;
+  if (isEmptyValue(cellData)) return null;
 
   if (!getHexColor({ value: cellData })) return <DefaultCell {...props} />;
 
@@ -102,7 +103,7 @@ function ColorFieldComponent(props: TextFieldClientProps) {
         </ReadOnlyValue>
       ) : (
         <>
-          <div className="color-field__control">
+          <div className="fb-input-group">
             <Input
               autoComplete={autoComplete || undefined}
               dir="ltr"
@@ -115,7 +116,7 @@ function ColorFieldComponent(props: TextFieldClientProps) {
               type="text"
               value={value ?? ''}
             />
-            <label className="color-field__picker">
+            <label className="fb-input-group__addon color-field__picker">
               <input
                 aria-label={fieldLabel ? `Pick a color for ${fieldLabel}` : 'Pick a color'}
                 className="color-field__native"

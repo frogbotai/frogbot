@@ -91,6 +91,19 @@ describe('tool views in the chat panel', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it('hides Expand when the panel covers the page as a sheet', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ addEventListener: vi.fn(), matches: true, removeEventListener: vi.fn() })),
+    );
+
+    renderChat(<ToolPart part={call('c1', 'input-available')} />, true);
+    fireEvent.click(screen.getByRole('button', { name: 'Open browser' }));
+
+    expect(within(chatPanel()).queryByRole('button', { name: 'Expand' })).toBeNull();
+    expect(within(chatPanel()).getByRole('button', { name: 'Close' })).toBeTruthy();
+  });
+
   it('draws a panel tool as a card with Open, then live in the panel', async () => {
     const { rerender } = renderChat(<ToolPart part={call('c1', 'input-available')} />, true);
 

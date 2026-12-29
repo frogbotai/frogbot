@@ -16,11 +16,6 @@ const binURL = pathToFileURL(
 const tsxLoader = createRequire(import.meta.url).resolve('tsx/esm');
 
 describe('frogbot generate:importmap', { timeout: 20_000 }, () => {
-  it.todo('loads config from cwd via loadConfig');
-  it.todo('generates the import map from the sanitized payload config');
-  it.todo('logs `[frogbot] import map written to <path>` when the file changed');
-  it.todo('logs `[frogbot] import map unchanged at <path>` when identical');
-
   it('exits non-zero with a single `[frogbot]` prefix when config loading fails', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'frogbot-importmap-error-'));
 

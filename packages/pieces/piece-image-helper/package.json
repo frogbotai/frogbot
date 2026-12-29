@@ -26,8 +26,6 @@
   "dependencies": {
     "exifreader": "4.39.0",
     "heic-convert": "2.1.0",
-    "jimp": "0.22.12",
-    "mime-types": "2.1.35",
     "sharp": "0.35.5",
     "zod": "^4.3.6"
   },
@@ -36,7 +34,6 @@
   },
   "devDependencies": {
     "@types/heic-convert": "2.1.1",
-    "@types/mime-types": "2.1.1",
     "frogbot": "workspace:*",
     "typescript": "catalog:"
   },

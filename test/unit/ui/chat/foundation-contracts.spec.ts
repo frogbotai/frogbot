@@ -31,7 +31,7 @@ describe('Firmware UI foundation contracts', () => {
   });
 
   it('preserves stable FrogBot attachment references', async () => {
-    const prepare = prepareChatRequest();
+    const prepare = prepareChatRequest(() => ({}));
     const request = await prepare({
       api: '/api/agents/support',
       body: undefined,
@@ -58,7 +58,7 @@ describe('Firmware UI foundation contracts', () => {
   });
 
   it('rejects inline attachment data from the chat request pipeline', () => {
-    const prepare = prepareChatRequest();
+    const prepare = prepareChatRequest(() => ({}));
 
     expect(() =>
       prepare({

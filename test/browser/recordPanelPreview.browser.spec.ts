@@ -475,18 +475,4 @@ test.describe('a PublishButton in the record panel with Live Preview', () => {
       })
       .toBe('published');
   });
-
-  test('shows in the chat side panel too', async ({ page }) => {
-    await page.goto(`/collections/chats/create?panel=record:reviews/${reviewId}`);
-
-    const scope = page.locator('.fb-record-panel--embedded');
-
-    await expect(titleInput(scope)).toHaveValue('Launch plan');
-    await expect(primary(scope)).toHaveText('In review');
-    await button(scope).click();
-    await expect(iframe(scope)).toBeVisible();
-    await expect(primary(scope)).toHaveText('In review');
-    await expectUnclipped(scope);
-    await page.screenshot({ path: test.info().outputPath('primary-chat.png') });
-  });
 });

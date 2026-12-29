@@ -1,6 +1,7 @@
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
 import type { PieceJSON, PieceOAuthAccount } from '../pieces/types.js';
+import { isId } from '../utilities/isId.js';
 import { CredentialCryptoError } from './encryption.js';
 import type {
   ConnectionHolder,
@@ -92,7 +93,7 @@ function metadata(row: ConnectionRow): ConnectionMetadata {
     piece: row.piece,
     method: row.method,
     account: row.account,
-    accountId: accountKey(row),
+    accountId: row.accountId,
     isDefault: row.isDefault === true,
     scopes: row.scopes ?? [],
     expiresAt: row.expiresAt,
@@ -103,9 +104,6 @@ function metadata(row: ConnectionRow): ConnectionMetadata {
 }
 
 const sameID = (a: ConnectionID, b: ConnectionID) => String(a) === String(b);
-
-const accountKey = (row: Pick<ConnectionRow, 'accountId' | 'account'>) =>
-  row.accountId || row.account?.id || '';
 
 function byAge(a: ConnectionRow, b: ConnectionRow): number {
   const time = Date.parse(a.createdAt) - Date.parse(b.createdAt);
@@ -155,14 +153,7 @@ function storeState(store: ConnectionStore): ConnectionStoreState {
 }
 
 function assertOwner({ userSlug }: ConnectionStoreState, owner: ConnectionOwner) {
-  if (
-    !owner ||
-    owner.collection !== userSlug ||
-    !(
-      (typeof owner.id === 'string' && owner.id.trim().length > 0) ||
-      (typeof owner.id === 'number' && Number.isSafeInteger(owner.id))
-    )
-  ) {
+  if (!owner || owner.collection !== userSlug || !isId(owner.id)) {
     throw new Error('Connections require an owner from the admin user collection.');
   }
 }
@@ -329,10 +320,15 @@ export class ConnectionStore {
     return this.withLock({ ...holderKey(key), fn: (locked) => locked.setDefault(id) });
   }
 
+  /** Runs `fn` while holding the owner's lock for the piece, waiting up to `wait` milliseconds for it. */
   async withLock<T>({
     fn,
+    wait,
     ...input
-  }: ConnectionStoreKey & { fn: (locked: ConnectionStoreLock) => Promise<T> }): Promise<T> {
+  }: ConnectionStoreKey & {
+    fn: (locked: ConnectionStoreLock) => Promise<T>;
+    wait?: number;
+  }): Promise<T> {
     const state = storeState(this);
     const { frogbot } = state;
 
@@ -340,7 +336,7 @@ export class ConnectionStore {
     const { slug, entry } = assertKey(state, key);
     const lockKey = `connections:${JSON.stringify([slug, ...connectionHolderKey(key), key.piece])}`;
 
-    return frogbot.kv.lock(lockKey, 30_000, async ({ signal }) => {
+    const run = async ({ signal }: { signal: AbortSignal }) => {
       let open = true;
       const check = () => {
         signal.throwIfAborted();
@@ -415,12 +411,10 @@ export class ConnectionStore {
               reconnect !== undefined
                 ? current.find((row) => sameID(row.id, reconnect))
                 : key.app === undefined
-                  ? current.find(
-                      (row) => row.method === data.method && accountKey(row) === accountId,
-                    )
+                  ? current.find((row) => row.method === data.method && row.accountId === accountId)
                   : current[0];
 
-            if (reconnect !== undefined && (!row || accountKey(row) !== accountId)) {
+            if (reconnect !== undefined && (!row || row.accountId !== accountId)) {
               throw frogbotError('oauth.account', {
                 detail: "Sign in with the same account you're renewing.",
               });
@@ -450,20 +444,6 @@ export class ConnectionStore {
               depth: 0,
               overrideAccess: true,
             };
-
-            if (!row) {
-              for (const legacy of current.filter((row) => !row.accountId && row.account?.id)) {
-                await frogbot.update({
-                  collection: slug,
-                  id: legacy.id,
-                  data: { accountId: accountKey(legacy) },
-                  depth: 0,
-                  overrideAccess: true,
-                });
-
-                check();
-              }
-            }
 
             const saved = (
               row ? await frogbot.update({ ...options, id: row.id }) : await frogbot.create(options)
@@ -504,6 +484,8 @@ export class ConnectionStore {
       } finally {
         open = false;
       }
-    });
+    };
+
+    return frogbot.kv.lock(lockKey, 30_000, run, { wait });
   }
 }

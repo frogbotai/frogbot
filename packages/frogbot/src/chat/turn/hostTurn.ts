@@ -2,11 +2,11 @@ import type { AgentInstance, AgentSelection } from '../../agents/types.js';
 import type { DocID } from '../../collections/config/types.js';
 import type { FrogBotSanitizedConfig } from '../../config/sanitized.js';
 import { frogbotError } from '../../errors/catalog.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { FrogBot } from '../../frogbot.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { isRecord } from '../../utilities/isRecord.js';
-import { actorFromRequest } from './actor.js';
+import { actorFromRequest, canRunLater } from './actor.js';
 import { findGoverningSelection } from './selection.js';
 import { claimTurn, releaseTurn, requestStop } from './state.js';
 import type { StreamTurnProps, TurnEnd, TurnStream } from './streamTurn.js';
@@ -61,11 +61,15 @@ export function isJobTurn({
 
 /**
  * Runs a claimed turn on its agent's host: inline in this process, or as a `frogbot-run-turn` job
- * started at once in this process. Either way the caller gets the same `TurnStream`. A job turn's
+ * started at once in this process. Either way the caller gets the same `TurnStream`. A user a job
+ * can't rebuild from their record, such as one signed in by a custom auth strategy, runs inline. A job turn's
  * `abortSignal` stops it with `requestStop`, as a Stop from any instance does.
  */
 export async function hostTurn(props: StreamTurnProps): Promise<TurnStream> {
-  if (!isJobTurn({ agent: props.agent, config: props.req.frogbot.config })) {
+  if (
+    !isJobTurn({ agent: props.agent, config: props.req.frogbot.config }) ||
+    !canRunLater(props.req)
+  ) {
     return streamTurn(props);
   }
 

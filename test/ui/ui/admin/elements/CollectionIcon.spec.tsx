@@ -12,13 +12,6 @@ describe('CollectionIcon', () => {
     expect(svg?.getAttribute('height')).toBe('16');
   });
 
-  it('ignores the placement props', () => {
-    const props = { icon: 'folder', placement: 'sidebar-tree', size: 24, sizeVariant: 'default' };
-    const { container } = render(<CollectionIcon {...props} />);
-
-    expect(container.querySelector('svg')?.getAttribute('width')).toBe('24');
-  });
-
   it('draws nothing for an unknown name', () => {
     const { container } = render(<CollectionIcon icon="not-an-icon" size={24} />);
 

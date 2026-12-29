@@ -1,6 +1,7 @@
 import type {
   EmbeddingModelV4,
   LanguageModelV4,
+  LanguageModelV4CallOptions,
   LanguageModelV4StreamPart,
 } from '@ai-sdk/provider';
 import { describe, expect, it } from 'vitest';
@@ -114,6 +115,41 @@ describe('G86 — isClientAbort misclassifies upstream AbortError as 499 (HE9)',
     expect(res.status).not.toBe(499);
     expect(res.status).toBe(504);
   });
+});
+
+describe('settings a beforeUpstream hook adds to params', () => {
+  it.each(['chat/completions', 'messages', 'responses'])(
+    'reach the model on /v1/%s',
+    async (route) => {
+      const calls: LanguageModelV4CallOptions[] = [];
+      const model = makeLanguageModel();
+      const { doGenerate } = model;
+
+      model.doGenerate = (options) => {
+        calls.push(options);
+
+        return doGenerate(options);
+      };
+
+      const app = makeAppWithModel(model, {
+        beforeUpstream: [
+          ({ params }) => {
+            Object.assign(params ?? {}, { seed: 7, presencePenalty: 0.5 });
+          },
+        ],
+      });
+
+      const messages = [{ role: 'user', content: 'hi' }];
+      const res = await postJson(app, `/v1/${route}`, {
+        model: 'groq/test',
+        max_tokens: 16,
+        ...(route === 'responses' ? { input: 'hi' } : { messages }),
+      });
+
+      expect(res.status).toBe(200);
+      expect(calls[0]).toMatchObject({ seed: 7, presencePenalty: 0.5 });
+    },
+  );
 });
 
 function makeEmbeddingModel(

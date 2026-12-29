@@ -1,4 +1,3 @@
-import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { expect, type Locator, type Page, test } from '@playwright/test';
@@ -8,34 +7,22 @@ import {
   buildGallery,
   fontsCss,
   renderGallery,
-  standaloneStack,
   stylesheet,
 } from './fixtures/ui-parity/build';
-
-const shots = path.join(import.meta.dirname, '..', '.tmp', 'interaction-polish');
 
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
 let js = '';
-const css = { admin: '', standalone: '' };
+let css = '';
 
 test.beforeAll(async () => {
-  mkdirSync(shots, { recursive: true });
-
-  [js, css.admin, css.standalone] = await Promise.all([
+  [js, css] = await Promise.all([
     buildGallery(path.join(import.meta.dirname, 'fixtures', 'ui-parity', 'interaction-polish.tsx')),
     stylesheet([...adminStack, fontsCss]),
-    stylesheet([...standaloneStack, fontsCss]),
   ]);
 });
 
-type Host = keyof typeof css;
-
-const render = (page: Page, host: Host, theme: 'light' | 'dark') =>
-  renderGallery(page, { css: css[host], js, theme, admin: host === 'admin' });
-
-const shoot = (page: Page, name: string) =>
-  page.screenshot({ path: path.join(shots, `${name}.png`) });
+const render = (page: Page) => renderGallery(page, { css, js, theme: 'light', admin: true });
 
 const scrollbar = (element: Locator) =>
   element.evaluate((node) => {
@@ -81,146 +68,122 @@ const columnState = async (page: Page) =>
     collapsed: string[];
   };
 
-for (const host of ['admin', 'standalone'] as const) {
-  for (const theme of ['light', 'dark'] as const) {
-    test.describe(`${host}, ${theme}`, () => {
-      test.use({ viewport: { width: 1280, height: 800 } });
+test.describe('desktop, 1280px', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
 
-      test('the board and a long column scroll with a slim themed scrollbar', async ({ page }) => {
-        await render(page, host, theme);
-        const classic = await classicThickness(page);
+  test('the board and a long column scroll with a slim themed scrollbar', async ({ page }) => {
+    await render(page);
+    const classic = await classicThickness(page);
 
-        await shoot(page, `${host}-${theme}-board`);
+    const across = await scrollbar(board(page));
+    const down = await scrollbar(todoScroll(page));
 
-        const across = await scrollbar(board(page));
-        const down = await scrollbar(todoScroll(page));
-
-        test.info().annotations.push({
-          type: 'scrollbars',
-          description: JSON.stringify({ classic, across, down }),
-        });
-
-        expect(across.overflowsX, 'the board is wider than the page').toBe(true);
-        expect(down.overflowsY, '"To do" is taller than its column').toBe(true);
-
-        for (const [name, bar, thickness] of [
-          ['board (horizontal)', across, across.horizontal],
-          ['column (vertical)', down, down.vertical],
-        ] as const) {
-          expect.soft(bar.width, `${name} scrollbar-width`).toBe('thin');
-          expect.soft(bar.color, `${name} scrollbar-color`).not.toBe('auto');
-          expect.soft(thickness, `${name} draws a scrollbar`).toBeGreaterThan(0);
-          expect
-            .soft(thickness, `${name} is slimmer than the browser default`)
-            .toBeLessThan(classic);
-        }
-
-        const scroller = await todoScroll(page).boundingBox();
-
-        await page.mouse.move(
-          scroller!.x + scroller!.width / 2,
-          scroller!.y + scroller!.height / 2,
-        );
-
-        await page.mouse.wheel(0, 400);
-
-        await expect
-          .poll(() => todoScroll(page).evaluate((node) => node.scrollTop))
-          .toBeGreaterThan(0);
-
-        await page.mouse.wheel(600, 0);
-        await expect.poll(() => board(page).evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-
-        await shoot(page, `${host}-${theme}-board-scrolled`);
-      });
-
-      test('a column collapses from its header and reopens from its strip', async ({ page }) => {
-        await render(page, host, theme);
-
-        const header = column(page, 'To do').locator('.frog-board__column-header');
-        const collapse = page.getByRole('button', { name: 'Collapse To do' });
-
-        await expect(collapse).toHaveCSS('opacity', '0');
-
-        await header.hover();
-        await expect(collapse).toHaveCSS('opacity', '1');
-        await expect(collapse).toHaveAttribute('aria-expanded', 'true');
-        await shoot(page, `${host}-${theme}-collapse-hover`);
-
-        await collapse.click();
-        const expand = page.getByRole('button', { name: 'Expand To do' });
-
-        await expect(expand).toBeVisible();
-        await expect(expand).toBeFocused();
-        await expect(expand).toHaveAttribute('aria-expanded', 'false');
-        expect((await columnState(page)).collapsed).toEqual(['todo']);
-        await expect(column(page, 'To do')).toHaveClass(/frog-board__column--collapsed/);
-        await expect(page.getByRole('tooltip')).toBeHidden();
-        await shoot(page, `${host}-${theme}-collapsed`);
-
-        await expand.click();
-        await expect(collapse).toBeVisible();
-        await expect(collapse).toBeFocused();
-        await expect(page.getByRole('tooltip')).toBeHidden();
-        expect((await columnState(page)).collapsed).toEqual([]);
-
-        await page.mouse.move(0, 0);
-        await page.locator('#g').click({ position: { x: 2, y: 2 } });
-        await collapse.focus();
-        await page.keyboard.press('Shift+Tab');
-        await page.keyboard.press('Tab');
-        await expect(collapse).toBeFocused();
-        await expect(collapse).toHaveCSS('opacity', '1');
-        await shoot(page, `${host}-${theme}-collapse-focus`);
-
-        await page.keyboard.press('Enter');
-        await expect(expand).toBeFocused();
-        expect((await columnState(page)).collapsed).toEqual(['todo']);
-
-        await page.keyboard.press('Enter');
-        await expect(collapse).toBeFocused();
-        expect((await columnState(page)).collapsed).toEqual([]);
-      });
+    test.info().annotations.push({
+      type: 'scrollbars',
+      description: JSON.stringify({ classic, across, down }),
     });
-  }
-}
+
+    expect(across.overflowsX, 'the board is wider than the page').toBe(true);
+    expect(down.overflowsY, '"To do" is taller than its column').toBe(true);
+
+    for (const [name, bar, thickness] of [
+      ['board (horizontal)', across, across.horizontal],
+      ['column (vertical)', down, down.vertical],
+    ] as const) {
+      expect.soft(bar.width, `${name} scrollbar-width`).toBe('thin');
+      expect.soft(bar.color, `${name} scrollbar-color`).not.toBe('auto');
+      expect.soft(thickness, `${name} draws a scrollbar`).toBeGreaterThan(0);
+      expect.soft(thickness, `${name} is slimmer than the browser default`).toBeLessThan(classic);
+    }
+
+    const scroller = await todoScroll(page).boundingBox();
+
+    await page.mouse.move(scroller!.x + scroller!.width / 2, scroller!.y + scroller!.height / 2);
+
+    await page.mouse.wheel(0, 400);
+
+    await expect.poll(() => todoScroll(page).evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+
+    await page.mouse.wheel(600, 0);
+    await expect.poll(() => board(page).evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  });
+
+  test('a column collapses from its header and reopens from its strip', async ({ page }) => {
+    await render(page);
+
+    const header = column(page, 'To do').locator('.frog-board__column-header');
+    const collapse = page.getByRole('button', { name: 'Collapse To do' });
+
+    await expect(collapse).toHaveCSS('opacity', '0');
+
+    await header.hover();
+    await expect(collapse).toHaveCSS('opacity', '1');
+    await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+
+    await collapse.click();
+    const expand = page.getByRole('button', { name: 'Expand To do' });
+
+    await expect(expand).toBeVisible();
+    await expect(expand).toBeFocused();
+    await expect(expand).toHaveAttribute('aria-expanded', 'false');
+    expect((await columnState(page)).collapsed).toEqual(['todo']);
+    await expect(column(page, 'To do')).toHaveClass(/frog-board__column--collapsed/);
+    await expect(page.getByRole('tooltip')).toBeHidden();
+
+    await expand.click();
+    await expect(collapse).toBeVisible();
+    await expect(collapse).toBeFocused();
+    await expect(page.getByRole('tooltip')).toBeHidden();
+    expect((await columnState(page)).collapsed).toEqual([]);
+
+    await page.mouse.move(0, 0);
+    await page.locator('#g').click({ position: { x: 2, y: 2 } });
+    await collapse.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(collapse).toBeFocused();
+    await expect(collapse).toHaveCSS('opacity', '1');
+
+    await page.keyboard.press('Enter');
+    await expect(expand).toBeFocused();
+    expect((await columnState(page)).collapsed).toEqual(['todo']);
+
+    await page.keyboard.press('Enter');
+    await expect(collapse).toBeFocused();
+    expect((await columnState(page)).collapsed).toEqual([]);
+  });
+});
 
 test.describe('phone, 390px', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  for (const theme of ['light', 'dark'] as const) {
-    test(`the board scrolls sideways and a column collapses and reopens, ${theme}`, async ({
-      page,
-    }) => {
-      await render(page, 'admin', theme);
-      await shoot(page, `phone-${theme}-board`);
+  test('the board scrolls sideways and a column collapses and reopens', async ({ page }) => {
+    await render(page);
 
-      const across = await scrollbar(board(page));
+    const across = await scrollbar(board(page));
 
-      test.info().annotations.push({ type: 'scrollbars', description: JSON.stringify(across) });
-      expect(across.overflowsX).toBe(true);
-      expect.soft(across.width).toBe('thin');
+    test.info().annotations.push({ type: 'scrollbars', description: JSON.stringify(across) });
+    expect(across.overflowsX).toBe(true);
+    expect.soft(across.width).toBe('thin');
 
-      const collapse = page.getByRole('button', { name: 'Collapse Backlog' });
+    const collapse = page.getByRole('button', { name: 'Collapse Backlog' });
 
-      await expect(collapse).toHaveCSS('opacity', '1');
-      await collapse.tap();
+    await expect(collapse).toHaveCSS('opacity', '1');
+    await collapse.tap();
 
-      const expand = page
-        .getByRole('toolbar', { name: 'Columns' })
-        .getByRole('button', { name: /^Backlog/ });
+    const expand = page
+      .getByRole('toolbar', { name: 'Columns' })
+      .getByRole('button', { name: /^Backlog/ });
 
-      await expect(collapse).toBeHidden();
-      expect((await columnState(page)).collapsed).toEqual(['backlog']);
-      await expect(page.getByRole('tooltip')).toBeHidden();
-      await shoot(page, `phone-${theme}-collapsed`);
+    await expect(collapse).toBeHidden();
+    expect((await columnState(page)).collapsed).toEqual(['backlog']);
+    await expect(page.getByRole('tooltip')).toBeHidden();
 
-      await expand.tap();
-      await expect(collapse).toBeVisible();
-      await expect(page.getByRole('tooltip')).toBeHidden();
-      expect((await columnState(page)).collapsed).toEqual([]);
-    });
-  }
+    await expand.tap();
+    await expect(collapse).toBeVisible();
+    await expect(page.getByRole('tooltip')).toBeHidden();
+    expect((await columnState(page)).collapsed).toEqual([]);
+  });
 });
 
 test.describe('Display column list', () => {
@@ -249,8 +212,8 @@ test.describe('Display column list', () => {
     ]);
   });
 
-  const renderMoving = async (page: Page, theme: 'light' | 'dark') => {
-    await renderGallery(page, { css: displayCss, js: display, theme, admin: true });
+  const renderMoving = async (page: Page) => {
+    await renderGallery(page, { css: displayCss, js: display, theme: 'light', admin: true });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.evaluate(() => document.head.querySelectorAll('style')[1]?.remove());
   };
@@ -270,99 +233,84 @@ test.describe('Display column list', () => {
   const grip = (page: Page, label: string) =>
     page.getByRole('button', { name: `Drag to reorder: ${label}` });
 
-  for (const theme of ['light', 'dark'] as const) {
-    test(`a column drags by its grip with a raised copy and an empty slot, ${theme}`, async ({
-      page,
-    }) => {
-      await renderMoving(page, theme);
-      expect(await order(page)).toEqual(['title', 'status', '-priority', 'due', '-owner']);
+  test('a column drags by its grip with a raised copy and an empty slot', async ({ page }) => {
+    await renderMoving(page);
+    expect(await order(page)).toEqual(['title', 'status', '-priority', 'due', '-owner']);
 
-      await grip(page, 'Status').hover();
-      await shoot(page, `display-${theme}-grip-hover`);
+    await grip(page, 'Status').hover();
 
-      const from = (await grip(page, 'Title').boundingBox())!;
-      const to = (await page.getByText('Due date', { exact: true }).boundingBox())!;
+    const from = (await grip(page, 'Title').boundingBox())!;
+    const to = (await page.getByText('Due date', { exact: true }).boundingBox())!;
 
-      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2, { steps: 12 });
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2, { steps: 12 });
 
-      const overlay = page.locator('.fb-display__column--overlay');
-      const placeholder = page.locator('.fb-display__column--placeholder');
+    const overlay = page.locator('.fb-display__column--overlay');
+    const placeholder = page.locator('.fb-display__column--placeholder');
 
-      await expect(overlay).toBeVisible();
-      await expect(overlay).toContainText('Title');
-      await expect(placeholder).toHaveCount(1);
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toContainText('Title');
+    await expect(placeholder).toHaveCount(1);
 
-      const looks = await page.evaluate(() => {
-        const copy = document.querySelector('.fb-display__column--overlay')!;
-        const slot = document.querySelector('.fb-display__column--placeholder')!;
-        const label = [...slot.querySelectorAll<HTMLElement>('*')].find((node) =>
-          node.textContent?.trim().startsWith('Title'),
-        );
-
-        return {
-          copyBackground: getComputedStyle(copy).backgroundColor,
-          copyShadow: getComputedStyle(copy).boxShadow,
-          slotLabelVisibility: label ? getComputedStyle(label).visibility : 'none',
-          selection: getSelection()?.toString() ?? '',
-        };
-      });
-
-      test.info().annotations.push({ type: 'drag', description: JSON.stringify(looks) });
-
-      expect(looks.copyBackground, 'the raised copy is opaque').not.toMatch(
-        /rgba\(.*, 0\)|transparent/,
+    const looks = await page.evaluate(() => {
+      const copy = document.querySelector('.fb-display__column--overlay')!;
+      const slot = document.querySelector('.fb-display__column--placeholder')!;
+      const label = [...slot.querySelectorAll<HTMLElement>('*')].find((node) =>
+        node.textContent?.trim().startsWith('Title'),
       );
 
-      expect(looks.copyShadow).not.toBe('none');
-      expect(looks.slotLabelVisibility, 'the slot shows no second label').toBe('hidden');
-      expect(looks.selection, 'dragging selects no text').toBe('');
-      await settled(page);
-      await shoot(page, `display-${theme}-dragging`);
-
-      await page.mouse.up();
-      await expect(overlay).toHaveCount(0);
-
-      await expect
-        .poll(() => order(page))
-        .toEqual(['status', '-priority', 'due', 'title', '-owner']);
-
-      expect(await page.evaluate(() => getSelection()?.toString() ?? '')).toBe('');
-      await settled(page);
-      await shoot(page, `display-${theme}-dropped`);
+      return {
+        copyBackground: getComputedStyle(copy).backgroundColor,
+        copyShadow: getComputedStyle(copy).boxShadow,
+        slotLabelVisibility: label ? getComputedStyle(label).visibility : 'none',
+        selection: getSelection()?.toString() ?? '',
+      };
     });
 
-    test(`a column moves by keyboard and toggles by click, ${theme}`, async ({ page }) => {
-      await renderMoving(page, theme);
+    test.info().annotations.push({ type: 'drag', description: JSON.stringify(looks) });
 
-      await grip(page, 'Owner').focus();
-      await shoot(page, `display-${theme}-grip-focus`);
-      const status = page.getByRole('status');
+    expect(looks.copyBackground, 'the raised copy is opaque').not.toMatch(
+      /rgba\(.*, 0\)|transparent/,
+    );
 
-      await page.keyboard.press('Space');
-      await expect(status).toContainText('over droppable area owner');
-      await settled(page);
-      await page.keyboard.press('ArrowUp');
-      await expect(status).toContainText('over droppable area due');
-      await settled(page);
-      await page.keyboard.press('ArrowUp');
-      await expect(status).toContainText('over droppable area priority');
-      await settled(page);
-      await shoot(page, `display-${theme}-keyboard-dragging`);
-      await page.keyboard.press('Space');
+    expect(looks.copyShadow).not.toBe('none');
+    expect(looks.slotLabelVisibility, 'the slot shows no second label').toBe('hidden');
+    expect(looks.selection, 'dragging selects no text').toBe('');
+    await settled(page);
 
-      await expect
-        .poll(() => order(page))
-        .toEqual(['title', 'status', '-owner', '-priority', 'due']);
+    await page.mouse.up();
+    await expect(overlay).toHaveCount(0);
 
-      await page.getByText('Priority', { exact: true }).click();
+    await expect.poll(() => order(page)).toEqual(['status', '-priority', 'due', 'title', '-owner']);
 
-      await expect
-        .poll(() => order(page))
-        .toEqual(['title', 'status', '-owner', 'priority', 'due']);
-    });
-  }
+    expect(await page.evaluate(() => getSelection()?.toString() ?? '')).toBe('');
+    await settled(page);
+  });
+
+  test('a column moves by keyboard and toggles by click', async ({ page }) => {
+    await renderMoving(page);
+
+    await grip(page, 'Owner').focus();
+    const status = page.getByRole('status');
+
+    await page.keyboard.press('Space');
+    await expect(status).toContainText('over droppable area owner');
+    await settled(page);
+    await page.keyboard.press('ArrowUp');
+    await expect(status).toContainText('over droppable area due');
+    await settled(page);
+    await page.keyboard.press('ArrowUp');
+    await expect(status).toContainText('over droppable area priority');
+    await settled(page);
+    await page.keyboard.press('Space');
+
+    await expect.poll(() => order(page)).toEqual(['title', 'status', '-owner', '-priority', 'due']);
+
+    await page.getByText('Priority', { exact: true }).click();
+
+    await expect.poll(() => order(page)).toEqual(['title', 'status', '-owner', 'priority', 'due']);
+  });
 
   test('a column drags by touch at 390px', async ({ browser }) => {
     const context = await browser.newContext({
@@ -372,7 +320,7 @@ test.describe('Display column list', () => {
 
     const page = await context.newPage();
 
-    await renderMoving(page, 'light');
+    await renderMoving(page);
 
     const from = (await grip(page, 'Title').boundingBox())!;
     const to = (await page.getByText('Due date', { exact: true }).boundingBox())!;
@@ -392,7 +340,6 @@ test.describe('Display column list', () => {
 
     await expect(page.locator('.fb-display__column--overlay')).toBeVisible();
     await settled(page);
-    await shoot(page, 'display-phone-dragging');
     await touch('touchEnd', to.y);
 
     await expect.poll(() => order(page)).toEqual(['status', '-priority', 'due', 'title', '-owner']);

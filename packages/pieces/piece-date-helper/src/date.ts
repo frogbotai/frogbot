@@ -15,11 +15,20 @@ dayjs.extend(duration);
 export const defaultFormat = 'DDD MMM DD YYYY HH:mm:ss';
 export const formatSchema = z.string().default(defaultFormat).meta({ label: 'Time Format' });
 export const timeZoneSchema = z.string().default('UTC').meta({ label: 'Time Zone' });
-export const timeSchema = z
+const timeSchema = z
   .string()
   .regex(/^\d\d:\d\d$/)
   .default('00:00')
   .meta({ label: '24h Time' });
+
+/** The time inputs shared by the actions that work out a date from now. */
+export const clockInput = {
+  time: timeSchema,
+  currentTime: z.boolean().default(false).meta({ label: 'Use Current Time' }),
+  timeFormat: formatSchema.meta({ label: 'To Time Format' }),
+  timeZone: timeZoneSchema,
+};
+
 export const units = ['year', 'month', 'day', 'hour', 'minute', 'second'] as const;
 export const extractUnits = [...units, 'dayOfWeek', 'monthName'] as const;
 

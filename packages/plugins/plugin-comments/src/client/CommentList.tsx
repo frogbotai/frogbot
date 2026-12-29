@@ -16,7 +16,7 @@ import {
 import { MoreHorizontalIcon } from '@frogbotai/ui/icons';
 import { type ComponentProps, type ReactNode, useState } from 'react';
 
-import { type CommentItem, formatWhen } from '../shared.js';
+import { type CommentAgent, type CommentItem, formatWhen } from '../shared.js';
 import { CommentEditor } from './CommentEditor.js';
 
 type Data = ComponentProps<typeof RichText>['data'];
@@ -47,6 +47,38 @@ const full = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle
 
 type RowProps = Omit<CommentListProps, 'comments'> & { comment: CommentItem };
 
+function AgentStatus({ agent }: { agent: CommentAgent }) {
+  if (agent.status === 'done') return null;
+
+  const chat = agent.link ? (
+    <a className="fb-comments__chat" href={agent.link}>
+      Open chat
+    </a>
+  ) : null;
+
+  if (agent.status === 'working') {
+    return (
+      <p className="fb-comments__status" role="status">
+        {agent.name} is working… {chat}
+      </p>
+    );
+  }
+
+  if (agent.status === 'needs-you') {
+    return (
+      <p className="fb-comments__status fb-comments__status--needs-you" role="status">
+        {agent.name} needs you. {chat}
+      </p>
+    );
+  }
+
+  return (
+    <p className="fb-comments__status fb-comments__status--failed" role="status">
+      {agent.name} couldn't answer. {chat}
+    </p>
+  );
+}
+
 function CommentRow({
   avatars,
   comment,
@@ -57,20 +89,25 @@ function CommentRow({
   userId,
 }: RowProps) {
   const [editing, setEditing] = useState(false);
+  const { agent } = comment;
   const own = userId !== undefined && String(comment.authorId) === String(userId);
-  const avatar = avatars?.[String(comment.authorId)] ?? (
-    <UserAvatar
-      {...resolveUserAvatar({
-        avatar: gravatar ? 'gravatar' : 'default',
-        user: {
-          avatarURL: comment.authorAvatarURL,
-          email: comment.authorEmail,
-          id: comment.authorId,
-        },
-      })}
-      name={comment.authorName}
-      size={24}
-    />
+  const avatar = agent ? (
+    <UserAvatar name={agent.name} size={24} />
+  ) : (
+    (avatars?.[String(comment.authorId)] ?? (
+      <UserAvatar
+        {...resolveUserAvatar({
+          avatar: gravatar ? 'gravatar' : 'default',
+          user: {
+            avatarURL: comment.authorAvatarURL,
+            email: comment.authorEmail,
+            id: comment.authorId,
+          },
+        })}
+        name={comment.authorName}
+        size={24}
+      />
+    ))
   );
 
   return (
@@ -78,7 +115,8 @@ function CommentRow({
       <span className="fb-comments__avatar">{avatar}</span>
       <div className="fb-comments__main">
         <div className="fb-comments__meta">
-          <strong>{comment.authorName}</strong>
+          <strong>{agent ? agent.name : comment.authorName}</strong>
+          {agent ? <span className="fb-comments__asked">asked by {comment.authorName}</span> : null}
           <span aria-hidden>·</span>
           <time
             dateTime={comment.createdAt}
@@ -97,7 +135,7 @@ function CommentRow({
                 <MoreHorizontalIcon aria-hidden size={16} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {onEdit && schemaPath ? (
+                {onEdit && schemaPath && !agent ? (
                   <DropdownMenuItem onSelect={() => setEditing(true)}>
                     Edit comment
                   </DropdownMenuItem>
@@ -128,12 +166,17 @@ function CommentRow({
             schemaPath={schemaPath}
             submitLabel="Save"
           />
+        ) : agent && agent.status !== 'done' && agent.status !== 'failed' ? (
+          <AgentStatus agent={agent} />
         ) : (
-          <RichText
-            className="fb-comments__body"
-            converters={converters}
-            data={comment.body as Data}
-          />
+          <>
+            {agent ? <AgentStatus agent={agent} /> : null}
+            <RichText
+              className="fb-comments__body"
+              converters={converters}
+              data={comment.body as Data}
+            />
+          </>
         )}
       </div>
     </li>

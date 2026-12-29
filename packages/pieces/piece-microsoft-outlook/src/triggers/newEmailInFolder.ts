@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { definePollingTrigger } from '../define.js';
 import { message } from '../mail.js';
@@ -17,11 +16,11 @@ export const newEmailInFolder = definePollingTrigger({
     }),
   }),
   output: message,
-  async run({ client, input, cursor, req }) {
+  async run({ client, input, cursor, signal }) {
     const result = await pollFolder(client, {
       folderId: input.folderId,
       cursor,
-      signal: signal(req),
+      signal,
     });
 
     return { events: result.messages, cursor: result.cursor };

@@ -1,37 +1,3 @@
-export { defaultNavItems, defaultNavSections } from './admin/config/sanitize.js';
-export type * from './admin/fields/types.js';
-export type { IconName } from './admin/icons.js';
-export type {
-  ChatFileViewerConfig,
-  NavItem,
-  NavItemsArgs,
-  NavItemsFunction,
-  NavLink,
-  RootAdminComponents,
-  RootAdminConfig,
-  RootAdminGraphics,
-  RootAdminMetaConfig,
-} from './admin/types.js';
-export type { AdminIcon, AdminViews, FrogBotComponent, ProviderComponent } from './admin/types.js';
-export type { SettingsEntry } from './admin/types.js';
-export type { SummaryOperation } from './admin/views/summary.js';
-export type {
-  BoardView,
-  CalendarMode,
-  CalendarView,
-  CardViewConfig,
-  CollectionView,
-  CustomView,
-  GalleryView,
-  ListView,
-  LoadingComponents,
-  TimelineMode,
-  TimelineView,
-  ViewAccess,
-  ViewComponents,
-  ViewFilter,
-  ViewPagination,
-} from './admin/views/types.js';
 export type {
   AdminViewClientProps,
   AdminViewServerProps,
@@ -51,7 +17,6 @@ export type {
   BeforeListTableClientProps,
   BeforeListTableServerProps,
   BeforeListTableServerPropsOnly,
-  DashboardConfig,
   DefaultCellComponentProps,
   DefaultServerCellComponentProps,
   DocumentSubViewTypes,
@@ -94,11 +59,48 @@ export type {
   ViewDescriptionServerProps,
   ViewDescriptionServerPropsOnly,
   ViewTypes,
+} from './admin/componentProps.js';
+export type * from './admin/fields/types.js';
+export type { IconName } from './admin/icons.js';
+export { defaultNavItems, defaultNavSections } from './admin/navItems.js';
+export type {
+  ChatFileViewerConfig,
+  NavItem,
+  NavItemsArgs,
+  NavItemsFunction,
+  NavLink,
+  RootAdminComponents,
+  RootAdminConfig,
+  RootAdminGraphics,
+  RootAdminMetaConfig,
+} from './admin/types.js';
+export type { AdminIcon, AdminViews, FrogBotComponent, ProviderComponent } from './admin/types.js';
+export type { SettingsEntry } from './admin/types.js';
+export type { SummaryOperation } from './admin/views/summary.js';
+export type {
+  BoardView,
+  CalendarMode,
+  CalendarView,
+  CardViewConfig,
+  CollectionView,
+  CustomView,
+  GalleryView,
+  ListView,
+  LoadingComponents,
+  TimelineMode,
+  TimelineView,
+  ViewAccess,
+  ViewComponents,
+  ViewFilter,
+  ViewPagination,
+} from './admin/views/types.js';
+export type {
+  DashboardConfig,
   Widget,
   WidgetInstance,
   WidgetServerProps,
   WidgetWidth,
-} from './admin/views/types.js';
+} from './admin/widgets.js';
 export type { AskAgentInput, AskAgentResult } from './agents/askAgent/tool.js';
 export type { PromptSections } from './agents/context/sections.js';
 export type { ChatBaseline, TurnContext } from './agents/context/store.js';
@@ -189,11 +191,12 @@ export type {
   StartVideoOpts,
   StartVideoResult,
   StreamTextOpts,
+  StreamTranscribeOpts,
   TranscribeAudio,
   TranscribeOpts,
 } from './ai/types.js';
 export type { ArtifactToolResult } from './artifacts/tools.js';
-export { ARTIFACT_TOOL_CARD, readChatArtifact, updateChatArtifact } from './artifacts/tools.js';
+export { replaceText, updateChatArtifact } from './artifacts/tools.js';
 export type {
   AnyArtifactKind,
   ArtifactAuthor,
@@ -202,8 +205,12 @@ export type {
   ArtifactKind,
   ArtifactKindInstructions,
 } from './artifacts/types.js';
-export type { FirstUser, FirstUserArgs } from './auth/firstUser.js';
-export { firstUser } from './auth/firstUser.js';
+export type { ExecuteAccessProps } from './auth/executeAccess.js';
+export { executeAccess } from './auth/executeAccess.js';
+export type { NewUser, NewUserArgs } from './auth/newUser.js';
+export { newUser } from './auth/newUser.js';
+export { resolveUserSlug } from './auth/resolveUserSlug.js';
+export { safeReturnTo } from './auth/safeReturnTo.js';
 export type { CompleteSignInArgs } from './auth/signIn/complete.js';
 export { completeSignIn } from './auth/signIn/complete.js';
 export type { FinishSignInArgs } from './auth/signIn/finish.js';
@@ -259,9 +266,13 @@ export type {
   Collection,
   CollectionAdminConfig,
   CollectionConfig,
+  CollectionOverrides,
   PanelComponentProps,
   RecordPanelComponents,
   RecordPanelConfig,
+  SanitizedAuthConfig,
+  SanitizedCollectionAdminConfig,
+  SanitizedCollectionConfig,
 } from './collections/config/types.js';
 export type {
   BulkResult,
@@ -312,9 +323,16 @@ export type {
   CollectionMeHook,
   CollectionRefreshHook,
 } from './collections/config/types.js';
+export type {
+  EntityInputSchema,
+  GetCollectionInputSchemaProps,
+} from './collections/getCollectionInputSchema.js';
+export { getCollectionInputSchema } from './collections/getCollectionInputSchema.js';
+export type { ToStoredIDArgs } from './collections/storedID.js';
+export { toStoredID } from './collections/storedID.js';
 export { buildConfig } from './config/build.js';
 export { GROUP_BY_FIELD_TYPES, LIST_DEFAULT_LIMIT } from './config/collectionViews.js';
-export type { FrogBotSanitizedConfig } from './config/sanitized.js';
+export type { FrogBotSanitizedConfig, SanitizedRoutes } from './config/sanitized.js';
 export type {
   AfterErrorHook,
   CLICommand,
@@ -330,8 +348,6 @@ export type {
 } from './config/types.js';
 export type { AuthorizationRequirement, ConnectionResolveArgs } from './connections/api.js';
 export { Connections, isConnectionError } from './connections/api.js';
-export type { CredentialEncryption } from './connections/encryption.js';
-export { createCredentialEncryption, CredentialCryptoError } from './connections/encryption.js';
 export type { ConnectionMetadata } from './connections/store.js';
 export type {
   ConnectionEntry,
@@ -363,19 +379,20 @@ export type {
   SearchReadinessArgs,
   SyncSchema,
 } from './database/types.js';
+export type { Database } from './database/types.js';
 export { definePlugin } from './definePlugin.js';
 export type { Endpoint, Handler } from './endpoints/types.js';
 export { problemResponse, withUnknownRouteProblem } from './errors/afterError.js';
 export { frogbotError, type FrogBotErrorCode } from './errors/catalog.js';
+export { ERRORS_DOCS_URL } from './errors/docsUrl.js';
 export {
   defineErrors,
   type ErrorDefinition,
   type ErrorDetails,
   type ErrorFactory,
-  ERRORS_DOCS_URL,
   FrogBotError,
-  isFrogBotError,
 } from './errors/FrogBotError.js';
+export { isFrogBotError } from './errors/isFrogBotError.js';
 export { toFrogBotError, toProblem, type ToProblemOptions } from './errors/toProblem.js';
 export type { AIFieldArgs, AISelectFieldArgs } from './fields/baseFields/ai/index.js';
 export { aiField } from './fields/baseFields/ai/index.js';
@@ -423,6 +440,13 @@ export type {
   Field,
   FieldHook,
   FieldHookArgs,
+  FlattenedArrayField,
+  FlattenedBlock,
+  FlattenedBlocksField,
+  FlattenedField,
+  FlattenedGroupField,
+  FlattenedJoinField,
+  FlattenedTabAsField,
   GroupField,
   JoinField,
   JSONField,
@@ -477,8 +501,9 @@ export {
   tabHasName,
   valueIsValueWithRelation,
 } from './fields/config/types.js';
+export type { TraverseFieldsCallback, TraverseFieldsProps } from './fields/traverseFields.js';
+export { traverseFields } from './fields/traverseFields.js';
 export type { InitOptions, Logger } from './frogbot.js';
-export type { FrogBot as FrogBotInstance } from './frogbot.js';
 export { FrogBot } from './frogbot.js';
 export { getCachedFrogBot, getFrogBot } from './getFrogBot.js';
 export { FROGBOT_QUEUE } from './jobs/autoRun.js';
@@ -498,18 +523,17 @@ export type {
   KVAtomicAdapter,
   KVLock,
   KVLockCallback,
+  KVLockOptions,
   KVMessageHandler,
   KVPubSubAdapter,
   KVSetOptions,
 } from './kv/types.js';
 export { createPieceHelpers, definePiece } from './pieces/definePiece.js';
-export type { EmailPiece } from './pieces/email.js';
 export type {
   ChannelPieceInstance,
   EmailPieceInstance,
   OAuthApp,
   OAuthTokens,
-  Piece,
   PieceAction,
   PieceActionDefinition,
   PieceActionTypes,
@@ -517,7 +541,6 @@ export type {
   PieceAppTrigger,
   PieceCapabilities,
   PieceChannel,
-  PieceConfig,
   PieceDefinition,
   PieceEmail,
   PieceFactory,
@@ -528,7 +551,6 @@ export type {
   PieceOAuthRecipe,
   PieceOption,
   PiecePollingTrigger,
-  PieceResult,
   PieceRunArgs,
   PieceTriggerDefinition,
   PieceTriggerReference,
@@ -536,11 +558,11 @@ export type {
   PieceWebhook,
   PieceWebhookTrigger,
   SanitizedPiecesConfig,
-  SecondFactor,
   SignInClaims,
   SignInMethod,
 } from './pieces/types.js';
 export type { Plugin, PluginsMap, RegisteredPlugins } from './plugin.js';
+export { flattenTopLevelFields } from './seams/config.js';
 export type {
   SearchCollection,
   SearchComponentRanking,
@@ -616,18 +638,24 @@ export type { FilePointer, FilePointerRole } from './uploads/pointer.js';
 export { formatPointer, looksLikePointer, parsePointer } from './uploads/pointer.js';
 export type { PointerFile, ReadPointerProps } from './uploads/readPointer.js';
 export { readPointer } from './uploads/readPointer.js';
+export type { ReadStoredBytesProps } from './uploads/storedFile.js';
+export { readStoredBytes } from './uploads/storedFile.js';
 export type {
   StorageAdapter,
   StorageAdapterCollections,
   UploadConfig,
   UploadHandler,
 } from './uploads/types.js';
-export { chunkGenerator } from './utilities/chunkGenerator.js';
+export type { SanitizedUploadConfig } from './uploads/types.js';
+export { didYouMean } from './utilities/didYouMean.js';
 export {
   addDataAndFileToRequest,
   addLocalesToRequestFromData,
   headersWithCors,
+  readJSONObject,
 } from './utilities/request.js';
+export { commitTransaction, initTransaction, killTransaction } from './utilities/transactions.js';
+export { truncate } from './utilities/truncate.js';
 export type {
   CountVersionsArgs,
   FindVersionByIDArgs,
@@ -652,7 +680,6 @@ export type {
   KVAdapter,
   KVAdapterResult,
   KVStoreValue,
-  SanitizedCollectionConfig,
   SendEmailOptions,
 } from 'payload';
 export type {
@@ -663,4 +690,11 @@ export type {
   TransformDataWithSelect,
   Where,
 } from 'payload';
-export { APIError } from 'payload';
+export {
+  APIError,
+  Forbidden,
+  isolateObjectProperty,
+  JobCancelledError,
+  ValidationError,
+} from 'payload';
+export { formatAdminURL, parseCookies } from 'payload/shared';

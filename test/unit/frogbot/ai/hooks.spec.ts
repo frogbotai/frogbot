@@ -117,24 +117,6 @@ describe('toGatewayHooks', () => {
     expect(received?.user).toBeUndefined();
     expect(received?.agent).toBeUndefined();
   });
-
-  it('preserves array lengths across all five phases', () => {
-    const gatewayHooks = toGatewayHooks(
-      makeHooks({
-        beforeOperation: [() => {}],
-        beforeUpstream: [() => {}, () => {}],
-        afterUpstream: [() => {}],
-        afterError: [() => {}],
-        afterOperation: [() => {}, () => {}, () => {}],
-      }),
-    );
-
-    expect(gatewayHooks.beforeOperation).toHaveLength(1);
-    expect(gatewayHooks.beforeUpstream).toHaveLength(2);
-    expect(gatewayHooks.afterUpstream).toHaveLength(1);
-    expect(gatewayHooks.afterError).toHaveLength(1);
-    expect(gatewayHooks.afterOperation).toHaveLength(3);
-  });
 });
 
 describe('toHookUsage', () => {

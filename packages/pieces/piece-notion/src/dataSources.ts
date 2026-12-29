@@ -3,17 +3,15 @@ import { z } from 'zod';
 import { NotionApiError, type NotionClient } from './client.js';
 
 /** A Notion data source: the table that holds a database's properties and pages. */
-export const notionDataSource = z
-  .object({
-    object: z.literal('data_source'),
-    id: z.string(),
-    properties: z.record(z.string(), z.object({ id: z.string(), type: z.string() }).passthrough()),
-  })
-  .passthrough();
+export const notionDataSource = z.looseObject({
+  object: z.literal('data_source'),
+  id: z.string(),
+  properties: z.record(z.string(), z.looseObject({ id: z.string(), type: z.string() })),
+});
 
-const database = z
-  .object({ data_sources: z.array(z.object({ id: z.string(), name: z.string().optional() })) })
-  .passthrough();
+const database = z.looseObject({
+  data_sources: z.array(z.object({ id: z.string(), name: z.string().optional() })),
+});
 
 export type NotionDataSource = z.output<typeof notionDataSource>;
 

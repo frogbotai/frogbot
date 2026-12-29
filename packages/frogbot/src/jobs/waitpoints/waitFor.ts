@@ -3,30 +3,33 @@ import { randomBytes } from 'node:crypto';
 import type { Job, PayloadRequest } from 'payload';
 
 import { type ReArm, runnableNow } from '../run.js';
-import { updateWaitpoint } from './atomic.js';
 import { isReservedWaitpointKey } from './json.js';
 import {
+  closeWaitpoint,
   createWaitpoint,
   dispatchWaitpoint,
+  expireWaitpoint,
   findWaitpoint,
   markWaitpointReady,
 } from './operations.js';
 import { runningStep } from './steps.js';
-import type { WaitFor, Waitpoint, WaitpointOptions, WaitpointReplay } from './types.js';
+import type {
+  WaitFor,
+  WaitForAnswerOptions,
+  Waitpoint,
+  WaitpointOptions,
+  WaitpointReplay,
+  WaitUntilOptions,
+} from './types.js';
 
-type WaitOptions =
-  | { until: Date | string; onWait?: never; expiresIn?: never }
-  | {
-      until?: never;
-      expiresIn?: number;
-      onWait: (args: { resumeUrl: string }) => void | Promise<void>;
-    };
+/** The last date a wait may end on. SQLite compares dates as text, so a later one sorts as already past. */
+export const LAST_WAIT_DATE = '9999-12-31T23:59:59.999Z';
 
 function waitDeadline({
   options,
   config,
 }: {
-  options: WaitOptions;
+  options: WaitUntilOptions | WaitForAnswerOptions;
   config: WaitpointOptions;
 }): Pick<Waitpoint, 'kind' | 'until' | 'expiresAt'> {
   if (options.until !== undefined) {
@@ -40,8 +43,8 @@ function waitDeadline({
       throw new Error('FrogBot waitFor until must be a valid date.');
     }
 
-    if (until.getTime() > Date.parse('9999-12-31T23:59:59.999Z')) {
-      throw new Error('FrogBot waitFor until must be on or before 9999-12-31T23:59:59.999Z.');
+    if (until.getTime() > Date.parse(LAST_WAIT_DATE)) {
+      throw new Error(`FrogBot waitFor until must be on or before ${LAST_WAIT_DATE}.`);
     }
 
     return { kind: 'delay', until: until.toISOString() };
@@ -54,19 +57,14 @@ function waitDeadline({
   const expiresIn = options.expiresIn ?? config.defaultExpiresIn;
   const expiresAt = new Date(Date.now() + expiresIn);
 
-  if (
-    !Number.isSafeInteger(expiresIn) ||
-    expiresIn <= 0 ||
-    expiresIn > config.maxExpiresIn ||
-    !Number.isFinite(expiresAt.getTime())
-  ) {
+  if (!Number.isSafeInteger(expiresIn) || expiresIn <= 0 || expiresIn > config.maxExpiresIn) {
     throw new Error(
       `FrogBot waitFor expiresIn must be a positive integer up to ${config.maxExpiresIn} milliseconds.`,
     );
   }
 
-  if (expiresAt.getTime() > Date.parse('9999-12-31T23:59:59.999Z')) {
-    throw new Error('FrogBot waitFor expiresAt must be on or before 9999-12-31T23:59:59.999Z.');
+  if (expiresAt.getTime() > Date.parse(LAST_WAIT_DATE)) {
+    throw new Error(`FrogBot waitFor expiresAt must be on or before ${LAST_WAIT_DATE}.`);
   }
 
   return { kind: 'resumable', expiresAt: expiresAt.toISOString() };
@@ -100,7 +98,7 @@ export function createWaitFor({
   let waitUntil: string;
   let waiting: string;
 
-  const waitFor = async (name: string, options: WaitOptions) => {
+  const waitFor = async (name: string, options: WaitUntilOptions | WaitForAnswerOptions) => {
     const step = runningStep(String(job.id));
 
     if (step) throw new Error(`FrogBot waitFor can't run inside ${step}.`);
@@ -174,18 +172,7 @@ export function createWaitFor({
       waitpoint.status === 'pending' &&
       Date.parse(waitpoint.expiresAt!) <= Date.now()
     ) {
-      await updateWaitpoint({
-        req,
-        where: {
-          and: [
-            { id: { equals: waitpoint.id } },
-            { kind: { equals: 'resumable' } },
-            { status: { equals: 'pending' } },
-            { expiresAt: { less_than_equal: new Date().toISOString() } },
-          ],
-        },
-        data: { status: 'expired' },
-      });
+      await expireWaitpoint({ req, waitpoint });
 
       waitpoint = await findWaitpoint({ req, token: waitpoint.token });
 
@@ -207,13 +194,7 @@ export function createWaitFor({
 
       results[name] = structuredClone(result);
 
-      if (!waitpoint.dispatched) {
-        await updateWaitpoint({
-          req,
-          where: { and: [{ id: { equals: waitpoint.id } }, { dispatched: { equals: false } }] },
-          data: { dispatched: true },
-        });
-      }
+      if (!waitpoint.dispatched) await closeWaitpoint({ req, waitpoint });
 
       return result === null ? undefined : structuredClone(result);
     }

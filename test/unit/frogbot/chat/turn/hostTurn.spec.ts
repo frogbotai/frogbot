@@ -126,6 +126,17 @@ describe('hostTurn', () => {
     expect(takeTurnWaiter('turn-1')).toBeDefined();
   });
 
+  it('keeps a turn inline when a custom auth strategy signed its user in', async () => {
+    const { props: turn, queue } = props({ appJob: true });
+    const stream = { ended: Promise.resolve('finished') };
+
+    Object.assign(turn.req, { user: { id: 7, collection: 'users', _strategy: 'api-key' } });
+    mocks.streamTurn.mockResolvedValue(stream);
+
+    await expect(hostTurn(turn)).resolves.toBe(stream);
+    expect(queue).not.toHaveBeenCalled();
+  });
+
   it('refuses a context JSON cannot carry before queueing, naming the key', async () => {
     const { props: turn, queue } = props({ job: true, context: { ok: 'yes', send: () => {} } });
 

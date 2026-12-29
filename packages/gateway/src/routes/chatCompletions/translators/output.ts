@@ -1,6 +1,7 @@
 import { jsonSchema, Output } from 'ai';
 
 import { RequestValidationError } from '../../../errors/gatewayError.js';
+import { withTextPartials } from '../../../shared/withTextPartials.js';
 
 type JsonSchemaConfig = {
   name?: string;
@@ -24,7 +25,7 @@ export function toChatOutput(responseFormat: unknown): Output.Output | undefined
     typeof responseFormat === 'object' ? (responseFormat as { type?: unknown }).type : undefined;
 
   if (type === 'text') return undefined;
-  if (type === 'json_object') return Output.json();
+  if (type === 'json_object') return withTextPartials(Output.json());
   if (type === 'json_schema') {
     const config = (responseFormat as { json_schema?: JsonSchemaConfig }).json_schema;
     const schema = config?.schema;
@@ -35,11 +36,13 @@ export function toChatOutput(responseFormat: unknown): Output.Output | undefined
       });
     }
 
-    return Output.object({
-      schema: jsonSchema(schema),
-      name: config?.name ?? undefined,
-      description: config?.description ?? undefined,
-    });
+    return withTextPartials(
+      Output.object({
+        schema: jsonSchema(schema),
+        name: config?.name ?? undefined,
+        description: config?.description ?? undefined,
+      }),
+    );
   }
 
   throw new RequestValidationError({

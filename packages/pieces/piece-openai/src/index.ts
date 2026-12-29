@@ -23,6 +23,7 @@ type OpenAITypes = {
 export const createOpenAI = definePiece({
   slug: 'openai',
   label: 'OpenAI',
+  icon: 'brand-chat-gpt',
   admin: {
     description: 'Run AI on your own OpenAI API key or ChatGPT plan',
     group: 'AI',
@@ -45,15 +46,3 @@ export const createOpenAI = definePiece({
   },
   actions: [],
 } satisfies PieceDefinition<OpenAITypes, OpenAIAuth>);
-
-export { createChatGPTMiddleware } from './chatgpt/middleware.js';
-export { listPlanModels, PLAN_FALLBACK_MODELS } from './chatgpt/models.js';
-export {
-  type ChatGPTAuth,
-  chatgptAuth,
-  isChatGPT,
-  type OpenAIAuth,
-  openaiAuth,
-  type OpenAIKeyAuth,
-} from './config.js';
-export { listOpenAIModels, OpenAIRequestError } from './models.js';

@@ -62,20 +62,6 @@ describe('skill distribution local installation', () => {
     );
   });
 
-  it('exposes a broken docs-subfolder target in a disposable repository', () => {
-    const directory = path.join(fixture.repository, 'docs/.mintlify');
-    const link = path.join(directory, 'skills');
-
-    fs.mkdirSync(directory, { recursive: true });
-    fs.symlinkSync('../skills', link, 'dir');
-
-    expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
-    expect(fs.readlinkSync(link)).toBe('../skills');
-    expect(() => fs.readFileSync(path.join(link, 'frogbot/SKILL.md'))).toThrow(/ENOENT/);
-
-    expectFullSkill(path.join(fixture.repository, 'skills/frogbot'));
-  });
-
   describe.skipIf(!skillsClient)(
     'prepared skills client (SKILL_DISTRIBUTION_SKILLS_BIN required)',
     () => {
@@ -300,11 +286,11 @@ describe('skill distribution local installation', () => {
       );
       expect(fs.statSync(path.join(packed, 'bin.js')).isFile()).toBe(true);
       expect(fs.readdirSync(path.join(packed, 'dist/templates')).sort()).toEqual(
-        TEMPLATES.map(({ dir }) => dir).sort(),
+        TEMPLATES.map(({ name }) => name).sort(),
       );
 
-      for (const { dir } of TEMPLATES) {
-        const template = path.join(packed, 'dist/templates', dir);
+      for (const { name } of TEMPLATES) {
+        const template = path.join(packed, 'dist/templates', name);
 
         expect(fs.statSync(path.join(template, 'src/frogbot.config.ts')).isFile()).toBe(true);
         expect(fs.statSync(path.join(template, 'package.json')).isFile()).toBe(true);

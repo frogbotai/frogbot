@@ -3,7 +3,7 @@ import { generateId } from 'ai';
 import type { JobsConfig, TaskConfig } from 'payload';
 
 import { frogbotError } from '../../errors/catalog.js';
-import { isFrogBotError } from '../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { getFrogBotInstance } from '../../instanceRegistry.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { findActorUser } from './actor.js';
@@ -21,8 +21,8 @@ type TurnTask = {
 };
 
 /** Adds `frogbot-run-turn`, which runs one job turn. It never retries: the turn lease decides. */
-export function resolveTurnTask(jobs?: JobsConfig): JobsConfig {
-  if (jobs?.tasks?.some((task) => task.slug === TURN_TASK_SLUG)) {
+export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
+  if (jobs.tasks?.some((task) => task.slug === TURN_TASK_SLUG)) {
     throw new Error(`[frogbot] Job task slug '${TURN_TASK_SLUG}' is reserved for job turns.`);
   }
 
@@ -105,7 +105,7 @@ export function resolveTurnTask(jobs?: JobsConfig): JobsConfig {
     handler,
   };
 
-  return { ...jobs, tasks: [...(jobs?.tasks ?? []), task] };
+  return { ...jobs, tasks: [...(jobs.tasks ?? []), task] };
 }
 
 async function logTurnError({

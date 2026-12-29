@@ -8,7 +8,7 @@ import type { FrogBotRequest } from '../../types/request.js';
 import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
 import { messagesToUIMessages } from '../messagesToUIMessages.js';
-import { requestForActor } from './actor.js';
+import { canRunLater, requestForActor } from './actor.js';
 import { hostTurn, isRunningElsewhere } from './hostTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { loadChatHistory, messagesConfig, updateMessageIfVersion } from './messages.js';
@@ -182,6 +182,8 @@ export async function promoteSteerMessages({
   before?: string;
   actor: TurnActor;
 }): Promise<SteerMessage[]> {
+  if (!canRunLater(req)) return [];
+
   const messages = (await findQueuedMessages({ req, chatId, delivery: 'steer' })).filter(
     (message) => isSameActor(message.author, actor),
   );

@@ -126,16 +126,6 @@ describe('LinkList', () => {
     );
   });
 
-  it('shows the initial when faviconUrl has nothing for a page', () => {
-    const { container } = render(
-      <ChatProvider adapter={adapter} faviconUrl={() => undefined}>
-        <LinkList items={items} />
-      </ChatProvider>,
-    );
-
-    expect(container.querySelector('img')).toBeNull();
-  });
-
   it('shows the whole URL and its initial for a link with no host', () => {
     const { container } = render(<LinkList items={[{ url: 'mailto:frog@example.com' }]} />);
 

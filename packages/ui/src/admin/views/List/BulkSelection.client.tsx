@@ -2,7 +2,7 @@
 
 import './BulkSelection.css';
 
-import { Button, Popup, PopupList, useModal, useSelection, useTranslation } from '@payloadcms/ui';
+import { Button, Popup, PopupList, useModal, useSelection } from '@payloadcms/ui';
 import {
   type ComponentProps,
   type CSSProperties,
@@ -21,7 +21,7 @@ import { unavailableIcon } from '../../../icons/icons/UnavailableIcon.js';
 import XIcon from '../../../icons/icons/XIcon.js';
 import type { IconNode } from '../../../icons/types.js';
 import { iconMask } from '../controls/toolbarState.js';
-import type { Translate } from '../notify.js';
+import { type Translate, useTranslate } from '../notify.js';
 import { ListSelection } from './selection/ListSelection.client.js';
 
 const baseClass = 'fb-bulk-selection';
@@ -159,8 +159,7 @@ export type BulkSelectionProps = ComponentProps<typeof ListSelection>;
  */
 export function BulkSelection(props: BulkSelectionProps) {
   const { count, toggleAll } = useSelection();
-  const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const rootRef = useRef<HTMLDivElement>(null);
   const { oneModalIsOpen } = useModal();
   const modalOpen = useRef(oneModalIsOpen);
@@ -328,8 +327,7 @@ export function BulkSelection(props: BulkSelectionProps) {
  */
 export function SelectionAnnouncer() {
   const { count } = useSelection();
-  const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const previous = useRef(count);
   const [message, setMessage] = useState('');
 

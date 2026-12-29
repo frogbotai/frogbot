@@ -102,11 +102,14 @@ export function runNext(command: 'dev' | 'start', args: string[] = []): void {
   }
 
   const launch = nextLaunch(command, args);
-  const child = spawn(process.execPath, [nextBin, command, ...launch.args], {
-    cwd,
-    stdio: 'inherit',
-    env: { ...process.env, [LOCAL_SIGN_IN_ENV]: launch.localSignIn ? '1' : '0' },
-  });
+  const nextArgs = [nextBin, command, ...launch.args];
+  const env = { ...process.env, [LOCAL_SIGN_IN_ENV]: launch.localSignIn ? '1' : '0' };
+
+  if (process.platform !== 'win32') {
+    process.execve?.(process.execPath, [process.execPath, ...nextArgs], env);
+  }
+
+  const child = spawn(process.execPath, nextArgs, { cwd, stdio: 'inherit', env });
 
   process.on('SIGINT', () => child.kill('SIGINT'));
   process.on('SIGTERM', () => child.kill('SIGTERM'));

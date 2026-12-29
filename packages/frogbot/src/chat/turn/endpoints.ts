@@ -12,7 +12,7 @@ import type { FrogBotRequest } from '../../types/request.js';
 import { relationID } from '../../utilities/relationID.js';
 import { findChat, findWritableChat } from '../findChat.js';
 import { validateChatMessages } from '../validateMessages.js';
-import { actorFromRequest } from './actor.js';
+import { actorFromRequest, canRunLater } from './actor.js';
 import { continueTurn } from './continueTurn.js';
 import { findTurnReplay, replayTurnEvents } from './events.js';
 import { isRunningElsewhere } from './hostTurn.js';
@@ -270,6 +270,13 @@ async function findQueuedMessage({
 
   if (!message || String(chat) !== String(chatId)) {
     throw frogbotError('turn.not-found', 'Message not found.');
+  }
+
+  if (!canRunLater(req)) {
+    throw frogbotError('turn.forbidden', {
+      detail: "An API key or a custom sign-in can't change a queued message.",
+      hint: 'Its author can edit or remove it from their own session.',
+    });
   }
 
   if (!isSameActor(message.author, actorFromRequest(req))) {

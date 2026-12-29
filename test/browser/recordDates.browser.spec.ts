@@ -1,7 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { installClock } from './__helpers/clock';
-
 test.use({ timezoneId: 'America/New_York' });
 
 const title = 'Evening handoff in New York';
@@ -72,21 +70,6 @@ for (const width of [1280, 390]) {
     await expect(page.locator('td.cell-dueDate time').first()).toHaveAttribute('datetime', dueDate);
   });
 }
-
-test('a fixed test clock keeps dates in the zone the server rendered while they hydrate', async ({
-  page,
-}) => {
-  await installClock(page, Date.now());
-  await page.context().clearCookies({ name: 'frogbot-tz' });
-
-  const errors = watchHydration(page);
-
-  await page.goto(listPath);
-
-  await expect(page.locator('td.cell-dueDate').first()).toHaveText(storedDay);
-  await expect.poll(() => zoneCookie(page)).toBe('America/New_York');
-  expect(errors).toEqual([]);
-});
 
 test('a past date on a done task stays plain in the list, which leaves out the done field', async ({
   page,

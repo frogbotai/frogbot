@@ -1,5 +1,24 @@
 import { validateAdminIcon } from './icons.js';
-import type { NavItem, NavLink, RootAdminComponents } from './types.js';
+import type { FrogBotComponent, NavItem, NavLink, RootAdminComponents } from './types.js';
+
+/**
+ * The sidebar's top items when `admin.components.navItems` is unset: Search, then New chat, which
+ * shows only when the person can chat with an agent. A plugin that adds an item appends to
+ * `navItems ?? defaultNavItems`, so the defaults stay.
+ */
+export const defaultNavItems: readonly NavItem[] = Object.freeze([
+  '@frogbotai/ui/admin#SearchNavItem',
+  '@frogbotai/ui/admin/rsc#NewChatNavItem',
+]);
+
+/**
+ * The sidebar's sections when `admin.components.navSections` is unset: Agents, which shows only
+ * when the person has an agent page, then Collections.
+ */
+export const defaultNavSections: readonly FrogBotComponent[] = Object.freeze([
+  '@frogbotai/ui/admin/rsc#AgentsSection',
+  '@frogbotai/ui/admin/rsc#CollectionsSection',
+]);
 
 const COMPONENT_KEYS = new Set(['clientProps', 'exportName', 'path', 'serverProps']);
 

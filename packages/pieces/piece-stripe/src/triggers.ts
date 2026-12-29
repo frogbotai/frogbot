@@ -1,5 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
-
+import { hmacMatches } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { StripeResponse } from './client.js';
@@ -61,12 +60,9 @@ function verifySignature(body: string, header: string | null, secret: string): v
     throw new Error('Stripe webhook signature timestamp is invalid or expired.');
   }
 
-  const expected = createHmac('sha256', secret).update(`${timestamp}.${body}`).digest();
-  const valid = signatures.some((signature) => {
-    if (!/^[\da-f]{64}$/i.test(signature)) return false;
-
-    return timingSafeEqual(expected, Buffer.from(signature, 'hex'));
-  });
+  const valid = signatures.some((signature) =>
+    hmacMatches({ secret, body: `${timestamp}.${body}`, signature, encoding: 'hex' }),
+  );
 
   if (!valid) throw new Error('Stripe webhook signature is invalid.');
 }

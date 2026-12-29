@@ -67,12 +67,12 @@
   }
 
   .fb-comments__meta {
-    align-items: baseline;
+    align-items: center;
     color: var(--color-text-tertiary);
     display: flex;
     flex-wrap: wrap;
     font-size: var(--text-body-small-font-size);
-    gap: var(--spacer-2);
+    gap: var(--spacer-1);
   }
 
   .fb-comments__meta strong {
@@ -81,9 +81,21 @@
     font-weight: 600;
   }
 
-  .fb-comments__meta {
-    align-items: center;
-    gap: var(--spacer-1);
+  .fb-comments__status {
+    color: var(--color-text-secondary);
+    margin: 0;
+  }
+
+  .fb-comments__status--needs-you {
+    color: var(--color-text-warning);
+  }
+
+  .fb-comments__status--failed {
+    color: var(--color-text-danger);
+  }
+
+  .fb-comments__chat {
+    color: var(--color-text-brand);
   }
 
   .fb-comments__body {

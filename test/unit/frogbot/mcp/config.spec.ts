@@ -138,7 +138,17 @@ describe('mcpServer config', () => {
     [
       'an unknown tool option',
       { tools: { click: { access: true } } },
-      "[frogbot] MCP server 'browser' in agent 'support' `tools['click']` takes only approval.",
+      "[frogbot] MCP server 'browser' in agent 'support' `tools['click']` takes only approval and position.",
+    ],
+    [
+      'a position other than composer',
+      { tools: { click: { approval: 'ask', position: 'thread' } } },
+      "[frogbot] MCP server 'browser' in agent 'support' `tools['click']` `position` must be 'composer' or left out.",
+    ],
+    [
+      'a position on a tool that never waits',
+      { tools: { click: { position: 'composer' } } },
+      "[frogbot] MCP server 'browser' in agent 'support' `tools['click']` `position` places a card that waits for a person, so it needs `approval`.",
     ],
     [
       'a bad approval',

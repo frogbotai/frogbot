@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ModelId } from '../../../../packages/frogbot/src/ai/types.js';
 import type { FieldHookArgs } from '../../../../packages/frogbot/src/fields/config/types.js';
+import { wrapFieldRequestFunctions } from '../../../../packages/frogbot/src/fields/config/wrapRequestFunctions.js';
 import {
   embedFrom,
   type EmbedFromOptions,
@@ -301,5 +302,18 @@ describe('embedFrom embed call', () => {
       message: expect.stringContaining('Save one locale at a time'),
     });
     expect(embed).not.toHaveBeenCalled();
+  });
+});
+
+describe('getEmbedFromOptions on a built config', () => {
+  it('finds the options of a hook core wrapped to attach req.frogbot', () => {
+    const options: EmbedFromOptions = { model, fields: ['title'] };
+    const [field] = wrapFieldRequestFunctions([
+      { name: 'embedding', type: 'json', hooks: { beforeChange: [embedFrom(options)] } },
+    ]);
+
+    const [hook] = (field as { hooks: { beforeChange: unknown[] } }).hooks.beforeChange;
+
+    expect(getEmbedFromOptions(hook)).toEqual(options);
   });
 });

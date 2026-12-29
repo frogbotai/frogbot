@@ -5,10 +5,19 @@ import './Comments.css';
 import { PanelSection, toast, useConfig } from '@frogbotai/ui/admin';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
-import { type CommentItem, commentsQuery, type CommentsTarget, toCommentItem } from '../shared.js';
-import { CommentBox, errorOf } from './CommentBox.js';
+import {
+  type CommentItem,
+  commentsQuery,
+  type CommentsTarget,
+  hasPendingAnswer,
+  toCommentItem,
+} from '../shared.js';
+import { CommentBox } from './CommentBox.js';
 import { CommentList } from './CommentList.js';
-import { hasPinnedPosts, onPosted, pinnedKey, usePinnedBox } from './pinned.js';
+import { pinnedKey, usePinnedBox, usePostCount } from './pinned.js';
+import { saveComment } from './saveComment.js';
+
+const ANSWER_POLL_MS = 5000;
 
 /** Props for `Comments`. */
 export type CommentsProps = {
@@ -24,7 +33,8 @@ export type CommentsProps = {
 };
 
 /**
- * A record's comment list and box. Reloads the list after a comment is added, edited or deleted.
+ * A record's comment list and box. Reloads the list after a comment is added, edited or deleted,
+ * and every few seconds while an agent's answer is still on its way.
  * While a `PinnedCommentBox` for the record shows in the panel footer, it leaves out its own box
  * and reloads when the pinned box posts.
  */
@@ -53,17 +63,29 @@ export function Comments({
 
   const key = pinnedKey(target);
   const pinned = usePinnedBox(key);
+  const posts = usePostCount(key);
 
   useEffect(() => {
-    if (hasPinnedPosts(key)) void reload();
+    if (posts) void reload();
+  }, [posts, reload]);
 
-    return onPosted(key, () => void reload());
-  }, [key, reload]);
+  const pending = hasPendingAnswer(comments);
+
+  useEffect(() => {
+    if (!pending) return;
+
+    const timer = setInterval(() => void reload(), ANSWER_POLL_MS);
+
+    return () => clearInterval(timer);
+  }, [pending, reload]);
 
   const remove = async (id: CommentItem['id']) => {
-    const response = await fetch(`${api}/${id}`, { credentials: 'include', method: 'DELETE' });
+    const response = await fetch(`${api}/${id}`, {
+      credentials: 'include',
+      method: 'DELETE',
+    }).catch(() => null);
 
-    if (!response.ok) {
+    if (!response?.ok) {
       toast.error('The comment could not be deleted.');
 
       return;
@@ -73,22 +95,11 @@ export function Comments({
   };
 
   const edit = async (id: CommentItem['id'], body: unknown) => {
-    const response = await fetch(`${api}/${id}`, {
-      body: JSON.stringify({ body }),
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      method: 'PATCH',
-    }).catch(() => null);
+    const saved = await saveComment({ data: { body }, method: 'PATCH', url: `${api}/${id}` });
 
-    if (!response?.ok) {
-      toast.error(await errorOf(response, 'The comment could not be saved.'));
+    if (saved) await reload();
 
-      return false;
-    }
-
-    await reload();
-
-    return true;
+    return saved;
   };
 
   const content = (

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { serverMessage } from '../../utilities/serverMessage.js';
+
 /** Where a view's records stand: first load, a refetch with old records on screen, done, or failed. */
 export type ViewRecordsStatus = 'error' | 'loading' | 'ready' | 'refreshing';
 
@@ -18,17 +20,11 @@ export class ViewLoadError extends Error {
 
 /** The error a failed listing response stands for: the server's first message and its status. */
 export async function readViewLoadError(response: Response): Promise<ViewLoadError> {
-  const body = (await Promise.resolve()
+  const body: unknown = await Promise.resolve()
     .then(() => response.json())
-    .catch(() => ({}))) as {
-    errors?: { message?: string }[];
-    message?: string;
-  };
+    .catch(() => ({}));
 
-  return new ViewLoadError(
-    body.errors?.[0]?.message ?? body.message ?? response.statusText,
-    response.status,
-  );
+  return new ViewLoadError(serverMessage(body) ?? response.statusText, response.status);
 }
 
 /** One load a view can run or prefetch: a stable key for its query and the request itself. */
@@ -268,41 +264,4 @@ export function useViewRecords<T>({
     setData,
     status: state.status,
   };
-}
-
-/**
- * True once `active` has lasted `delay` ms, then held for at least `hold` ms, so a fast load never
- * flashes a skeleton and a shown one never blinks away.
- */
-export function useDelayedFlag(active: boolean, delay: number, hold = 0): boolean {
-  const [shown, setShown] = useState(false);
-  const since = useRef(0);
-  const live = useRef(active);
-
-  live.current = active;
-
-  useEffect(() => {
-    if (active && !shown) {
-      const timer = window.setTimeout(() => {
-        if (!live.current) return;
-        since.current = Date.now();
-        setShown(true);
-      }, delay);
-
-      return () => window.clearTimeout(timer);
-    }
-
-    if (!active && shown) {
-      const timer = window.setTimeout(
-        () => setShown(false),
-        Math.max(0, hold - (Date.now() - since.current)),
-      );
-
-      return () => window.clearTimeout(timer);
-    }
-
-    return undefined;
-  }, [active, delay, hold, shown]);
-
-  return shown;
 }

@@ -26,7 +26,8 @@ export {
 } from '../elements/SignInButtons/index.client.js';
 export { StepNavReset, type StepNavResetProps } from '../elements/StepNavReset/index.client.js';
 export { type ViewTab, ViewTabs, type ViewTabsProps } from '../elements/ViewTabs/index.client.js';
-export { AICell, AIField } from '../fields/AI/index.client.js';
+export { AICell } from '../fields/AI/Cell.client.js';
+export { AIField } from '../fields/AI/index.client.js';
 export { AvatarField } from '../fields/Avatar/index.client.js';
 export { BarcodeCell } from '../fields/Barcode/index.client.js';
 export { ChannelCell, type ChannelCellProps } from '../fields/Channel/index.client.js';
@@ -62,19 +63,23 @@ export {
 } from '../views/CreateFirstUser/index.client.js';
 export { DefaultListView } from '../views/List/DefaultListView.client.js';
 export { useHotkey } from '../views/panel/HeaderCopy.client.js';
-export {
-  type RecordPanelContextValue,
-  type RecordPanelEvent,
-  useRecordPanel,
-  useRecordPanelEvents,
-} from '../views/panel/RecordPanelProvider.client.js';
+export { useRecordPanel, useRecordPanelEvents } from '../views/panel/recordPanelContext.client.js';
+export type { RecordPanelContextValue, RecordPanelEvent } from '../views/panel/types.js';
 export { useOnline } from '../views/panel/useOnline.js';
+export type { SavePatch } from '../views/records/saveQueue.js';
+export { type SavedDoc, type SaveRecordProps, useSaveRecord } from '../views/records/saveRecord.js';
+export { type MoveRecordProps, useMoveRecord } from '../views/records/useMoveRecord.js';
 export {
-  type RecordChange,
   type RecordChangesEvent,
   useRecordChanges,
   type UseRecordChangesProps,
 } from '../views/records/useRecordChanges.js';
+export type { UndoOffer } from '../views/undo/undoToasts.js';
+export {
+  type UndoRecordProps,
+  type UndoRemoveProps,
+  useUndoableChange,
+} from '../views/undo/useUndoableChange.js';
 export { PHONE_VIEW_WIDTH, useViewWidth, type ViewWidth } from '../views/viewWidth.js';
 export type { FieldType } from '@payloadcms/ui';
 export type { Options } from '@payloadcms/ui';

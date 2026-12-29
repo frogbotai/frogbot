@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { stopJobs } from '../../packages/frogbot/dist/jobs/stop.js';
-import { bootJobsFixture, deferred, type FrogBotJob } from './fixture.js';
+import { bootJobsFixture, type FrogBotJob } from './fixture.js';
 
 let fixture: Awaited<ReturnType<typeof bootJobsFixture>>;
 
@@ -27,7 +27,7 @@ async function readJob(id: number | string) {
 
 it('a stopped server gives back the job it was running, and the next runner takes it at once', async () => {
   const queue = randomUUID();
-  const gate = { entered: deferred(), release: deferred() };
+  const gate = { entered: Promise.withResolvers<void>(), release: Promise.withResolvers<void>() };
 
   fixture.gates.set(queue, gate);
 

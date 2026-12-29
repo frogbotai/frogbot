@@ -1,29 +1,29 @@
-import type { CollectionConfig, Plugin } from 'frogbot';
+import type { CollectionConfig, CollectionOverrides, Field, Plugin } from 'frogbot';
 
 export type NotesPluginOptions = {
-  collection?: Partial<Omit<CollectionConfig, 'slug'>>;
-  collectionSlug?: string;
+  overrides?: CollectionOverrides;
 };
 
-export function createNotesCollection(options: NotesPluginOptions = {}): CollectionConfig {
-  const collectionSlug = options.collectionSlug ?? 'notes';
-
-  if (!collectionSlug) {
-    throw new Error('[plugin-notes] collectionSlug is required.');
-  }
+export function createNotesCollection({
+  fields,
+  ...overrides
+}: CollectionOverrides = {}): CollectionConfig {
+  const defaultFields: Field[] = [
+    { name: 'title', type: 'text', required: true },
+    { name: 'body', type: 'textarea' },
+  ];
 
   return {
-    fields: [
-      { name: 'title', type: 'text', required: true },
-      { name: 'body', type: 'textarea' },
-    ],
-    ...options.collection,
-    slug: collectionSlug,
+    ...overrides,
+    slug: overrides.slug ?? 'notes',
+    access: { read: ({ req }) => Boolean(req.user), ...overrides.access },
+    admin: { useAsTitle: 'title', ...overrides.admin },
+    fields: fields ? fields({ defaultFields }) : defaultFields,
   };
 }
 
 export function notesPlugin(options: NotesPluginOptions = {}): Plugin {
-  const notes = createNotesCollection(options);
+  const notes = createNotesCollection(options.overrides);
 
   return (config) => {
     if (config.collections.some(({ slug }) => slug === notes.slug)) {

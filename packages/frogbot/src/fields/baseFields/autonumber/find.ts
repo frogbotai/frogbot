@@ -1,6 +1,6 @@
 import type { FindByIDArgs } from '../../../collections/config/types.js';
 import type { FrogBot } from '../../../frogbot.js';
-import { toPayloadRequest } from '../../../seams/request.js';
+import { toPayloadDatabase, toPayloadRequest } from '../../../seams/request.js';
 import type { CollectionSlug, TypedCollection } from '../../../types/generated.js';
 import { AUTONUMBER_KEYS_SLUG } from './collection.js';
 
@@ -51,7 +51,7 @@ export async function findByAutonumberKey<T extends CollectionSlug>(
 
     if (record === undefined) return null;
 
-    const config = frogbot.db.payload.collections[collection];
+    const config = toPayloadDatabase(frogbot.db).payload.collections[collection];
     const idType = config?.customIDType ?? frogbot.db.defaultIDType;
 
     id = idType === 'number' ? Number(record) : record;

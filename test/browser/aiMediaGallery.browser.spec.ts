@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 
 import { startStubChatModel, type StubChatModel } from '../__helpers/shared/StubChatModel';
+import {
+  startStubImageProvider,
+  type StubImageProvider,
+} from '../__helpers/shared/StubImageProvider';
 import { composerInput, fillComposer } from './__helpers/composer';
 import {
   assetsSlug,
@@ -21,15 +25,11 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const clip = readFileSync(path.join(dirname, 'fixtures', 'ai-media', 'clip.mp4'));
 const clipURL = `data:video/mp4;base64,${clip.toString('base64')}`;
 
-const PNG =
-  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGNgaGAAIgADhwEBNuNewQAAAABJRU5ErkJggg==';
-
 type Item = { collection: string; id: number | string; alt: string; pointer: string };
 
 let chat: StubChatModel;
-let images: Server;
+let images: StubImageProvider;
 let videos: Server;
-let imageCalls = 0;
 let videoStarts: string[] = [];
 
 test.setTimeout(120_000);
@@ -37,22 +37,7 @@ test.setTimeout(120_000);
 test.beforeAll(async () => {
   chat = await startStubChatModel(modelPort);
 
-  images = createServer((req, res) => {
-    const chunks: Buffer[] = [];
-
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
-
-    req.on('end', () => {
-      imageCalls++;
-      const { n = 1 } = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { n?: number };
-
-      res.writeHead(200, { 'content-type': 'application/json' });
-
-      res.end(
-        JSON.stringify({ created: 1, data: Array.from({ length: n }, () => ({ b64_json: PNG })) }),
-      );
-    });
-  });
+  images = await startStubImageProvider(imagePort);
 
   videos = createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -74,21 +59,20 @@ test.beforeAll(async () => {
     });
   });
 
-  images.listen(imagePort, '127.0.0.1');
   videos.listen(videoPort, '127.0.0.1');
-  await Promise.all([once(images, 'listening'), once(videos, 'listening')]);
+  await once(videos, 'listening');
 });
 
 test.beforeEach(async ({ page }) => {
   chat.reset();
-  imageCalls = 0;
+  images.reset();
   videoStarts = [];
   expect((await page.request.post('/api/browser/reset')).ok()).toBe(true);
 });
 
 test.afterAll(async () => {
   await chat.close();
-  await new Promise<void>((resolve) => images.close(() => resolve()));
+  await images.close();
   await new Promise<void>((resolve) => videos.close(() => resolve()));
 });
 
@@ -118,7 +102,7 @@ async function twoCandidates(page: Page): Promise<Item[]> {
   );
 
   await send(page, 'Make two wide photos with space on the left for my headline', 'Here are two.');
-  expect(imageCalls).toBe(1);
+  expect(images.calls).toHaveLength(1);
 
   const response = await page.request.get(`/api/${assetsSlug}?sort=id&depth=0&limit=0`);
   const { docs } = (await response.json()) as { docs: { id: number | string }[] };
@@ -182,23 +166,6 @@ async function openGallery(page: Page) {
   }).toPass({ timeout: 15_000 });
 }
 
-async function shoot(page: Page, name: string) {
-  for (const theme of ['light', 'dark'] as const) {
-    await page.evaluate(
-      (value) => document.documentElement.setAttribute('data-theme', value),
-      theme,
-    );
-
-    for (const width of [1280, 375]) {
-      await page.setViewportSize({ width, height: 800 });
-      await page.screenshot({ path: test.info().outputPath(`${name}-${width}-${theme}.png`) });
-    }
-  }
-
-  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
-  await page.setViewportSize({ width: 1280, height: 720 });
-}
-
 function choiceSent(): unknown {
   for (const request of chat.requests) {
     for (const message of request.messages) {
@@ -234,7 +201,6 @@ test('compares two candidates beside the chat, survives a reload, takes the seco
   await gallery.getByRole('button', { name: 'Compare' }).click();
   await expect(gallery.locator('.fb-media-gallery__tile')).toHaveCount(2);
   await expect(gallery.locator('img').first()).toHaveJSProperty('complete', true);
-  await shoot(page, 'gallery-compare');
 
   await page.reload();
 
@@ -250,11 +216,9 @@ test('compares two candidates beside the chat, survives a reload, takes the seco
   const chosen = page.locator('.fb-choose-media[data-state="chosen"]');
 
   await expect(chosen.getByRole('heading')).toHaveText('Chose option 2');
-  await chosen.scrollIntoViewIfNeeded();
-  await shoot(page, 'chosen');
   await expect(page.getByRole('button', { name: /^Use (this|option)/ })).toHaveCount(0);
 
-  expect(imageCalls).toBe(1);
+  expect(images.calls).toHaveLength(1);
   expect(videoStarts).toHaveLength(1);
   expect(videoStarts[0]).toContain('image');
 });
@@ -285,12 +249,11 @@ test('with an unsaved editor open, the gallery leaves the panel alone, and Use t
   await expect(choice).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.fb-media-gallery')).toHaveCount(0);
   await expect(title).toHaveValue('Launch post, unsaved');
-  await shoot(page, 'choose-card');
 
   await choice.getByRole('button', { name: 'Use option 2' }).click();
   await expect(page.getByText('Using the second one.')).toBeVisible({ timeout: 30_000 });
 
   expect(choiceSent()).toEqual({ collection: assetsSlug, id: items[1].id });
   await expect(title).toHaveValue('Launch post, unsaved');
-  expect(imageCalls).toBe(1);
+  expect(images.calls).toHaveLength(1);
 });

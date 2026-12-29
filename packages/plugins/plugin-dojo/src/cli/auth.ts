@@ -5,7 +5,7 @@ import { setTimeout } from 'node:timers/promises';
 
 import type { DeployEnv } from 'frogbot';
 
-import { dojoStop, needsSignIn, reachDojo, ShareError } from './error.js';
+import { DojoStop, dojoStop, needsSignIn, reachDojo } from './error.js';
 import type { DojoIO } from './io.js';
 import { canWait, dojoProgram, say } from './io.js';
 
@@ -66,7 +66,7 @@ async function updateAuth(env: DeployEnv, change: (auth: AuthFile) => void): Pro
 
   while (!(await takeLock(lock))) {
     if (Date.now() > giveUpAt) {
-      throw new ShareError(
+      throw new DojoStop(
         `${lock} stayed locked. Remove it if no other frogbot dojo command is running, then run the command again.`,
       );
     }
@@ -188,7 +188,7 @@ export async function deviceLogin(io: DojoIO, dojoUrl: string): Promise<string> 
     if (answer.status === 'refused') {
       await forgetPending(io.env, dojoUrl);
 
-      throw new ShareError(answer.message);
+      throw new DojoStop(answer.message);
     }
 
     if (answer.status === 'approved') {
@@ -214,14 +214,14 @@ export async function deviceLogin(io: DojoIO, dojoUrl: string): Promise<string> 
       continue;
     }
 
-    throw new ShareError('The sign-in code expired. Run the command again.');
+    throw new DojoStop('The sign-in code expired. Run the command again.');
   }
 }
 
-function signInNeeded(io: DojoIO, code: PendingCode): ShareError {
+function signInNeeded(io: DojoIO, code: PendingCode): DojoStop {
   const step = code.carriesCode ? 'confirm' : 'enter';
 
-  return new ShareError(
+  return new DojoStop(
     `Sign in to Dojo: open ${code.link} and ${step} the code ${code.userCode}, then run the command again. Add --wait to wait for the sign-in here, or set FROGBOT_DOJO_TOKEN to a key from "${dojoProgram(io.program)} keys create".`,
     needsSignIn,
     { needs: 'sign-in', link: code.link, userCode: code.userCode },
@@ -283,7 +283,7 @@ async function askToken(env: DeployEnv, dojoUrl: string, code: PendingCode): Pro
     };
   }
 
-  throw new ShareError(
+  throw new DojoStop(
     `Couldn't reach Dojo to finish the sign-in (${reply.status}). Run the command again.`,
   );
 }

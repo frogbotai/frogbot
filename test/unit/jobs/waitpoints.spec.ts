@@ -1,4 +1,4 @@
-import type { Payload, Where, WorkflowHandler as PayloadWorkflowHandler } from 'payload';
+import type { Payload, WorkflowHandler as PayloadWorkflowHandler } from 'payload';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resolveJobsConfig } from '../../../packages/frogbot/src/jobs/config.js';
@@ -15,7 +15,6 @@ import type {
   WaitpointReplay,
 } from '../../../packages/frogbot/src/jobs/waitpoints/types.js';
 import { wrapWorkflow } from '../../../packages/frogbot/src/jobs/waitpoints/workflow.js';
-import { matches } from '../frogbot/jobs/helpers.js';
 import { jobRow, nativeRunner } from '../frogbot/jobs/nativeRunner.js';
 
 const storage = vi.hoisted(() => ({
@@ -60,21 +59,23 @@ vi.mock('../../../packages/frogbot/src/jobs/waitpoints/operations.js', () => ({
       { ready: true },
     );
   },
+  expireWaitpoint: ({ waitpoint }: { waitpoint: Waitpoint }) => {
+    const row = storage.rows.find(({ id }) => id === waitpoint.id)!;
+
+    if (row.status === 'pending' && Date.parse(row.expiresAt!) <= Date.now()) {
+      row.status = 'expired';
+    }
+
+    return Promise.resolve();
+  },
+  closeWaitpoint: ({ waitpoint }: { waitpoint: Waitpoint }) => {
+    storage.rows.find(({ id }) => id === waitpoint.id)!.dispatched = true;
+
+    return Promise.resolve();
+  },
   dispatchWaitpoint: ({ waitpoint }: { waitpoint: Waitpoint }) =>
     Promise.resolve(storage.wakeHolder(waitpoint)),
   sweepWaitpoints: vi.fn(),
-}));
-
-vi.mock('../../../packages/frogbot/src/jobs/waitpoints/atomic.js', () => ({
-  updateWaitpoint: vi.fn(({ where, data }: { where: Where; data: Partial<Waitpoint> }) => {
-    const row = storage.rows.find((candidate) => matches(candidate, where));
-
-    if (!row) return Promise.resolve(false);
-
-    Object.assign(row, structuredClone(data));
-
-    return Promise.resolve(true);
-  }),
 }));
 
 const config = { defaultExpiresIn: 7 * 86_400_000, maxExpiresIn: 30 * 86_400_000 };

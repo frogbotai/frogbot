@@ -58,7 +58,6 @@ export function iconMask(node: IconNode, viewBox = '0 0 20 20'): string {
   const children = node
     .map(([tag, attrs]) => {
       const attributes = Object.entries(attrs)
-        .filter(([name]) => name !== 'key')
         .map(
           ([name, value]) => `${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${value}"`,
         )

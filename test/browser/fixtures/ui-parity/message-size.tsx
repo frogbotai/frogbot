@@ -14,13 +14,13 @@ createRoot(document.getElementById('root')!).render(
       role="user"
       actions={<MessageActions onCopy={noop} onEdit={noop} timestamp={timestamp} />}
     >
-      <Markdown role="user">Hello there</Markdown>
+      <Markdown>Hello there</Markdown>
     </Message>
     <Message
       role="assistant"
       actions={<MessageActions onCopy={noop} onBranch={noop} timestamp={timestamp} />}
     >
-      <Markdown role="assistant">Hi, how can I help?</Markdown>
+      <Markdown>Hi, how can I help?</Markdown>
     </Message>
   </div>,
 );

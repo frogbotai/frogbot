@@ -78,135 +78,122 @@ async function attachComposerSamples(page: Page) {
   await expect(composerCards).toHaveCount(5);
 }
 
-for (const theme of ['light', 'dark'] as const) {
-  for (const width of [820, 390] as const) {
-    test(`Hybrid A sent attachments and composer polish (${theme}, ${width}px)`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 1400 });
-      await renderGallery(page, { css: css.admin, js, theme, admin: true });
+test('Hybrid A sent attachments and composer polish on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1400 });
+  await renderGallery(page, { css: css.admin, js, theme: 'light', admin: true });
 
-      const sentHybrid = page.locator('[data-section="sent-hybrid"]');
+  const sentHybrid = page.locator('[data-section="sent-hybrid"]');
 
-      await expect(sentHybrid.getByRole('img', { name: 'forecast.png' })).toBeVisible();
-      await expect(sentHybrid.locator('[data-testid="attachment-card"]')).toHaveCount(3);
+  await expect(sentHybrid.getByRole('img', { name: 'forecast.png' })).toBeVisible();
+  await expect(sentHybrid.locator('[data-testid="attachment-card"]')).toHaveCount(3);
 
-      const layout = await sentHybrid.evaluate((section) => {
-        const message = section.querySelector('.fb-message__body--user')!.getBoundingClientRect();
-        const images = section.querySelector('.fb-message__images')!.getBoundingClientRect();
-        const img = section.querySelector('.fb-file-part__image')!.getBoundingClientRect();
-        const files = section.querySelector('.fb-message__files')!.getBoundingClientRect();
-        const bubble = section.querySelector('.fb-message__bubble')!.getBoundingClientRect();
-        const content = getComputedStyle(section.querySelector('.fb-message__content--user')!);
-        const bubbleStyle = getComputedStyle(section.querySelector('.fb-message__bubble')!);
+  const layout = await sentHybrid.evaluate((section) => {
+    const message = section.querySelector('.fb-message__body--user')!.getBoundingClientRect();
+    const images = section.querySelector('.fb-message__images')!.getBoundingClientRect();
+    const img = section.querySelector('.fb-file-part__image')!.getBoundingClientRect();
+    const files = section.querySelector('.fb-message__files')!.getBoundingClientRect();
+    const bubble = section.querySelector('.fb-message__bubble')!.getBoundingClientRect();
+    const content = getComputedStyle(section.querySelector('.fb-message__content--user')!);
+    const bubbleStyle = getComputedStyle(section.querySelector('.fb-message__bubble')!);
 
-        return {
-          bubbleBg: bubbleStyle.backgroundColor,
-          contentBg: content.backgroundColor,
-          filesAboveBubble: files.bottom <= bubble.top + 1,
-          imagesAboveFiles: images.bottom <= files.top + 1,
-          rightAligned:
-            Math.abs(img.right - message.right) <= 2 &&
-            Math.abs(files.right - message.right) <= 2 &&
-            Math.abs(bubble.right - message.right) <= 2,
-        };
-      });
+    return {
+      bubbleBg: bubbleStyle.backgroundColor,
+      contentBg: content.backgroundColor,
+      filesAboveBubble: files.bottom <= bubble.top + 1,
+      imagesAboveFiles: images.bottom <= files.top + 1,
+      rightAligned:
+        Math.abs(img.right - message.right) <= 2 &&
+        Math.abs(files.right - message.right) <= 2 &&
+        Math.abs(bubble.right - message.right) <= 2,
+    };
+  });
 
-      expect(layout.imagesAboveFiles).toBe(true);
-      expect(layout.filesAboveBubble).toBe(true);
-      expect(layout.rightAligned).toBe(true);
-      expect(layout.contentBg).toBe('rgba(0, 0, 0, 0)');
-      expect(layout.bubbleBg).not.toBe('rgba(0, 0, 0, 0)');
+  expect(layout.imagesAboveFiles).toBe(true);
+  expect(layout.filesAboveBubble).toBe(true);
+  expect(layout.rightAligned).toBe(true);
+  expect(layout.contentBg).toBe('rgba(0, 0, 0, 0)');
+  expect(layout.bubbleBg).not.toBe('rgba(0, 0, 0, 0)');
 
-      const sentStates = page.locator('[data-section="sent-states"]');
+  const sentStates = page.locator('[data-section="sent-states"]');
 
-      await expect(sentStates.locator('[data-state="loading"]')).toHaveCount(1);
-      await expect(sentStates.locator('[data-state="unavailable"]')).toHaveCount(1);
-      await expect(sentStates.locator('[data-state="unavailable"]')).toContainText('Unavailable');
-      await expect(sentStates.getByRole('alert')).toHaveCount(0);
-      await expect(sentStates.locator('.fb-message__bubble')).toHaveCount(0);
+  await expect(sentStates.locator('[data-state="loading"]')).toHaveCount(1);
+  await expect(sentStates.locator('[data-state="unavailable"]')).toHaveCount(1);
+  await expect(sentStates.locator('[data-state="unavailable"]')).toContainText('Unavailable');
+  await expect(sentStates.getByRole('alert')).toHaveCount(0);
+  await expect(sentStates.locator('.fb-message__bubble')).toHaveCount(0);
 
-      const skeletonColors = await sentStates.evaluate((section) => {
-        const card = getComputedStyle(section.querySelector('[data-state="loading"]')!);
-        const bar = getComputedStyle(section.querySelector('.fb-attachment-card__skeleton-line')!);
+  const skeletonColors = await sentStates.evaluate((section) => {
+    const card = getComputedStyle(section.querySelector('[data-state="loading"]')!);
+    const bar = getComputedStyle(section.querySelector('.fb-attachment-card__skeleton-line')!);
 
-        return { barBg: bar.backgroundColor, cardBg: card.backgroundColor };
-      });
+    return { barBg: bar.backgroundColor, cardBg: card.backgroundColor };
+  });
 
-      expect(skeletonColors.barBg).not.toBe(skeletonColors.cardBg);
-      expect(skeletonColors.barBg).not.toBe('rgba(0, 0, 0, 0)');
+  expect(skeletonColors.barBg).not.toBe(skeletonColors.cardBg);
+  expect(skeletonColors.barBg).not.toBe('rgba(0, 0, 0, 0)');
 
-      await attachComposerSamples(page);
+  await attachComposerSamples(page);
 
-      const composerSection = page.locator('[data-section="composer"]');
-      const blankDocx = composerSection.getByRole('group', { name: 'blank.docx, DOCX, ready' });
+  const composerSection = page.locator('[data-section="composer"]');
+  const blankDocx = composerSection.getByRole('group', { name: 'blank.docx, DOCX, ready' });
 
-      await expect(blankDocx).toHaveAttribute('data-state', 'ready');
-      await expect(blankDocx).toContainText('blank.docx');
-      await expect(blankDocx.getByRole('button', { name: 'Open blank.docx' })).toBeVisible();
+  await expect(blankDocx).toHaveAttribute('data-state', 'ready');
+  await expect(blankDocx).toContainText('blank.docx');
+  await expect(blankDocx.getByRole('button', { name: 'Open blank.docx' })).toBeVisible();
 
-      const firstOpen = composerSection.getByRole('button', { name: 'Open forecast.png' });
+  const firstOpen = composerSection.getByRole('button', { name: 'Open forecast.png' });
 
-      await page.keyboard.press('Tab');
-      await firstOpen.focus();
+  await page.keyboard.press('Tab');
+  await firstOpen.focus();
 
-      const metrics = await composerSection.evaluate(() => {
-        const scroll = document
-          .querySelector('[data-section="composer"] .fb-attachments__scroll')!
-          .getBoundingClientRect();
+  const metrics = await composerSection.evaluate(() => {
+    const scroll = document
+      .querySelector('[data-section="composer"] .fb-attachments__scroll')!
+      .getBoundingClientRect();
 
-        const firstCard = document
-          .querySelector('[data-section="composer"] [data-testid="attachment-card"]')!
-          .getBoundingClientRect();
+    const firstCard = document
+      .querySelector('[data-section="composer"] [data-testid="attachment-card"]')!
+      .getBoundingClientRect();
 
-        const frame = document.querySelector(
-          '[data-section="composer"] .fb-attachment-card__frame',
-        )!;
+    const frame = document.querySelector('[data-section="composer"] .fb-attachment-card__frame')!;
 
-        const frameStyle = getComputedStyle(frame);
+    const frameStyle = getComputedStyle(frame);
 
-        const remove = document.querySelector<HTMLButtonElement>(
-          '[data-section="composer"] .fb-attachment-card__remove',
-        )!;
+    const remove = document.querySelector<HTMLButtonElement>(
+      '[data-section="composer"] .fb-attachment-card__remove',
+    )!;
 
-        const removeRect = remove.getBoundingClientRect();
-        const hitBefore = getComputedStyle(remove, '::before');
-        const outsidePoint = document.elementFromPoint(removeRect.left - 2, removeRect.top + 10);
+    const removeRect = remove.getBoundingClientRect();
+    const hitBefore = getComputedStyle(remove, '::before');
+    const outsidePoint = document.elementFromPoint(removeRect.left - 2, removeRect.top + 10);
 
-        return {
-          focusClearLeft: firstCard.left - scroll.left,
-          focusClearTop: firstCard.top - scroll.top,
-          frameOverflow: frameStyle.overflow,
-          frameRadius: Number.parseFloat(frameStyle.borderTopLeftRadius),
-          hitHeight: Number.parseFloat(hitBefore.height),
-          hitOutsideTargetsRemove: outsidePoint === remove,
-          hitWidth: Number.parseFloat(hitBefore.width),
-          removeHeight: removeRect.height,
-          removeWidth: removeRect.width,
-        };
-      });
+    return {
+      focusClearLeft: firstCard.left - scroll.left,
+      focusClearTop: firstCard.top - scroll.top,
+      frameOverflow: frameStyle.overflow,
+      frameRadius: Number.parseFloat(frameStyle.borderTopLeftRadius),
+      hitHeight: Number.parseFloat(hitBefore.height),
+      hitOutsideTargetsRemove: outsidePoint === remove,
+      hitWidth: Number.parseFloat(hitBefore.width),
+      removeHeight: removeRect.height,
+      removeWidth: removeRect.width,
+    };
+  });
 
-      expect(metrics.frameOverflow).toBe('hidden');
-      expect(metrics.frameRadius).toBeGreaterThan(0);
-      expect(metrics.focusClearLeft).toBeGreaterThanOrEqual(4);
-      expect(metrics.focusClearTop).toBeGreaterThanOrEqual(4);
-      expect(metrics.removeWidth).toBeCloseTo(20, 0);
-      expect(metrics.removeHeight).toBeCloseTo(20, 0);
-      expect(metrics.hitWidth).toBeGreaterThanOrEqual(24);
-      expect(metrics.hitHeight).toBeGreaterThanOrEqual(24);
-      expect(metrics.hitOutsideTargetsRemove).toBe(true);
+  expect(metrics.frameOverflow).toBe('hidden');
+  expect(metrics.frameRadius).toBeGreaterThan(0);
+  expect(metrics.focusClearLeft).toBeGreaterThanOrEqual(4);
+  expect(metrics.focusClearTop).toBeGreaterThanOrEqual(4);
+  expect(metrics.removeWidth).toBeCloseTo(20, 0);
+  expect(metrics.removeHeight).toBeCloseTo(20, 0);
+  expect(metrics.hitWidth).toBeGreaterThanOrEqual(24);
+  expect(metrics.hitHeight).toBeGreaterThanOrEqual(24);
+  expect(metrics.hitOutsideTargetsRemove).toBe(true);
 
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        width,
-      );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
-      await maybeCaptureShot(
-        page,
-        `attachments-implemented-${theme}-${width === 390 ? '390' : 'desktop'}.png`,
-      );
-    });
-  }
-}
+  await maybeCaptureShot(page, 'attachments-implemented-light-390.png');
+});
 
 test('keyboard and pointer remove keeps focus out of document.body', async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1200 });

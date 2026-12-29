@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { FrogBotRequest, TypedUser } from 'frogbot';
+import type { CollectionSlug, FrogBotRequest, TypedUser } from 'frogbot';
 
 import { ACTIVITIES } from './activities';
 import { COMPANIES } from './companies';
@@ -19,20 +19,14 @@ export const SAMPLE_COLLECTIONS = [
   'tasks',
 ] as const;
 
-export type SeedArgs = {
+type SeedArgs = {
   req: FrogBotRequest;
   today: Date;
 };
 
 type ID = TypedUser['id'];
 
-export type SeedResult = {
-  companies: Map<string, ID>;
-  contacts: Map<string, ID>;
-  deals: Map<string, ID>;
-  logos: Map<string, ID>;
-  owner?: ID;
-};
+type Added = { collection: CollectionSlug; id: number | string };
 
 const LOGOS_DIR = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -57,14 +51,14 @@ export async function hasRecords({
 /**
  * Adds a small sales team's week: companies with logos, contacts, deals, activities
  * and tasks. Every date is an offset from `today`. It creates no login: records are
- * owned by the signed-in user, or the first user. If it fails partway, it deletes the
- * records it added, so the CRM is empty again and the seed can be retried.
+ * owned by the signed-in user. If it fails partway, it deletes the records it added,
+ * so the CRM is empty again and the seed can be retried.
  */
-export async function seed(args: SeedArgs): Promise<SeedResult> {
+export async function seed(args: SeedArgs): Promise<void> {
   const added: Added[] = [];
 
   try {
-    return await addSample(args, added);
+    await addSample(args, added);
   } catch (err) {
     for (const { collection, id } of added.reverse()) {
       await args.req.frogbot
@@ -81,78 +75,69 @@ export async function seed(args: SeedArgs): Promise<SeedResult> {
   }
 }
 
-type Added = {
-  collection: (typeof SAMPLE_COLLECTIONS)[number] | 'media';
-  id: ID;
-};
-
 async function addSample(
   { req, today }: SeedArgs,
   added: Added[],
-): Promise<SeedResult> {
-  const options = { overrideAccess: true, req };
-  const owner = req.user?.id ?? (await firstUser(req));
+): Promise<void> {
+  const create = async <T extends CollectionSlug>(
+    collection: T,
+    data: Parameters<typeof req.frogbot.create<T>>[0]['data'],
+    more: { filePath?: string } = {},
+  ): Promise<ID> => {
+    const { id } = await req.frogbot.create({
+      collection,
+      data,
+      overrideAccess: true,
+      req,
+      ...more,
+    });
 
-  const result: SeedResult = {
-    companies: new Map(),
-    contacts: new Map(),
-    deals: new Map(),
-    logos: new Map(),
-    owner,
+    added.push({ collection, id });
+
+    return id as ID;
   };
 
+  const owner = req.user?.id;
+  const companies = new Map<string, ID>();
+  const contacts = new Map<string, ID>();
+  const deals = new Map<string, ID>();
+
   for (const { logo, ...company } of COMPANIES) {
-    const media = await req.frogbot.create({
-      collection: 'media',
-      data: { alt: `${company.name} logo` },
-      filePath: path.join(LOGOS_DIR, logo),
-      ...options,
-    });
+    const media = await create(
+      'media',
+      { alt: `${company.name} logo` },
+      { filePath: path.join(LOGOS_DIR, logo) },
+    );
 
-    added.push({ collection: 'media', id: media.id });
-    result.logos.set(logo, media.id);
-
-    const created = await req.frogbot.create({
-      collection: 'companies',
-      data: { ...company, logo: media.id, owner },
-      ...options,
-    });
-
-    added.push({ collection: 'companies', id: created.id });
-    result.companies.set(company.name, created.id);
+    companies.set(
+      company.name,
+      await create('companies', { ...company, logo: media, owner }),
+    );
   }
 
   for (const { company, lastContactedDaysAgo, ...contact } of CONTACTS) {
-    const created = await req.frogbot.create({
-      collection: 'contacts',
-      data: {
+    contacts.set(
+      contact.name,
+      await create('contacts', {
         ...contact,
-        company: result.companies.get(company),
+        company: companies.get(company),
         lastContacted: at(today, -lastContactedDaysAgo),
         owner,
-      },
-      ...options,
-    });
-
-    added.push({ collection: 'contacts', id: created.id });
-    result.contacts.set(contact.name, created.id);
+      }),
+    );
   }
 
   for (const { company, contact, closeInDays, ...deal } of DEALS) {
-    const created = await req.frogbot.create({
-      collection: 'deals',
-      data: {
+    deals.set(
+      deal.name,
+      await create('deals', {
         ...deal,
-        company: result.companies.get(company),
-        contact: result.contacts.get(contact),
+        company: companies.get(company),
+        contact: contacts.get(contact),
         closeDate: at(today, closeInDays),
         owner,
-      },
-      ...options,
-    });
-
-    added.push({ collection: 'deals', id: created.id });
-    result.deals.set(deal.name, created.id);
+      }),
+    );
   }
 
   for (const {
@@ -161,56 +146,29 @@ async function addSample(
     minute = 0,
     minutes,
     deal,
-    contacts,
+    contacts: names,
     ...activity
   } of ACTIVITIES) {
     const start = at(today, day, hour, minute);
 
-    const created = await req.frogbot.create({
-      collection: 'activities',
-      data: {
-        ...activity,
-        start,
-        end: new Date(Date.parse(start) + minutes * 60 * 1000).toISOString(),
-        deal: deal ? result.deals.get(deal) : undefined,
-        contacts: contacts.map((name) => result.contacts.get(name)!),
-        owner,
-      },
-      ...options,
+    await create('activities', {
+      ...activity,
+      start,
+      end: new Date(Date.parse(start) + minutes * 60 * 1000).toISOString(),
+      deal: deal ? deals.get(deal) : undefined,
+      contacts: names.map((name) => contacts.get(name)!),
+      owner,
     });
-
-    added.push({ collection: 'activities', id: created.id });
   }
 
   for (const { dueInDays, deal, contact, ...task } of TASKS) {
-    const created = await req.frogbot.create({
-      collection: 'tasks',
-      data: {
-        ...task,
-        completed: task.status === 'done',
-        dueDate: at(today, dueInDays),
-        deal: deal ? result.deals.get(deal) : undefined,
-        contact: contact ? result.contacts.get(contact) : undefined,
-        assignee: owner,
-      },
-      ...options,
+    await create('tasks', {
+      ...task,
+      completed: task.status === 'done',
+      dueDate: at(today, dueInDays),
+      deal: deal ? deals.get(deal) : undefined,
+      contact: contact ? contacts.get(contact) : undefined,
+      assignee: owner,
     });
-
-    added.push({ collection: 'tasks', id: created.id });
   }
-
-  return result;
-}
-
-async function firstUser(req: FrogBotRequest) {
-  const { docs } = await req.frogbot.find({
-    collection: 'users',
-    depth: 0,
-    limit: 1,
-    sort: 'createdAt',
-    overrideAccess: true,
-    req,
-  });
-
-  return docs[0]?.id;
 }

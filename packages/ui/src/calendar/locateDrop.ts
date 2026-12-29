@@ -8,7 +8,7 @@ const MINUTES_PER_DAY = 1_440;
 export type CalendarDrop = CalendarCreate & { cell?: HTMLElement };
 
 /**
- * What a drop at `point` schedules (116 rule 4): on a week or day time slot, the snapped wall time
+ * What a drop at `point` schedules: on a week or day time slot, the snapped wall time
  * under the pointer, kept in that day, for `defaultDuration` minutes; on an all-day or month cell, that whole day
  * (noon UTC for date-only fields). A date-only field dropped on a time slot takes that slot's day,
  * outlined in the all-day row. Nothing off the grid. Reads the grid's day columns and cells by

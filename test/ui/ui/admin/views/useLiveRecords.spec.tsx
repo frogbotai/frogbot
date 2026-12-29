@@ -6,28 +6,14 @@ import {
   type LiveRecordsBatch,
   useLiveRecords,
 } from '../../../../../packages/ui/src/admin/views/records/useLiveRecords';
-import { useChangeHold } from '../../../../../packages/ui/src/hooks/use-change-hold';
+import { FakeEventSource, stubEventSource } from '../../../../__helpers/shared/fakeEventSource.js';
 
-vi.mock('@payloadcms/ui', () => ({ useConfig: () => ({ config: { routes: { api: '/api' } } }) }));
-
-class FakeEventSource {
-  static all: FakeEventSource[] = [];
-  listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
-
-  constructor(public url: string) {
-    FakeEventSource.all.push(this);
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  close() {}
-
-  emit(type: string, data = '') {
-    this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
-  }
-}
+vi.mock('@payloadcms/ui', () => ({
+  useConfig: () => ({
+    config: { routes: { api: '/api' } },
+    getEntityConfig: () => ({ admin: { custom: { frogbot: { live: true } } } }),
+  }),
+}));
 
 type Row = { id: string; title: string; updatedAt: string };
 
@@ -70,8 +56,7 @@ describe('useLiveRecords', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    FakeEventSource.all = [];
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
     server = [];
     fetches = [];
     batches = [];
@@ -124,29 +109,6 @@ describe('useLiveRecords', () => {
     expect(fetches).toEqual([]);
     expect(batches).toEqual([]);
 
-    unmount();
-  });
-
-  it('waits while a drag holds changes, then applies them', async () => {
-    server = [{ id: '1', title: 'Moved', updatedAt: at(2) }];
-
-    const { unmount } = render([{ id: '1', title: 'One', updatedAt: at(1) }]);
-    const drag = renderHook(({ active }) => useChangeHold(active), {
-      initialProps: { active: true },
-    });
-
-    push([{ id: 1, updatedAt: at(2) }]);
-    await flush();
-
-    expect(fetches).toEqual([]);
-
-    drag.rerender({ active: false });
-    await flush();
-
-    expect(fetches).toEqual([['1']]);
-    expect(batches).toEqual([{ docs: server, missing: [], removed: [] }]);
-
-    drag.unmount();
     unmount();
   });
 

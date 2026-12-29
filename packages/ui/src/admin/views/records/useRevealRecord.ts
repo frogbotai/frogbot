@@ -5,7 +5,7 @@ import { formatAdminURL } from 'payload/shared';
 import { useEffect, useRef } from 'react';
 
 import { getPath } from '../cells.js';
-import { useRecordPanel } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanel } from '../panel/recordPanelContext.client.js';
 
 /**
  * Moves a dated view to the record a shared link opened (`?record=<id>`) when the range on screen

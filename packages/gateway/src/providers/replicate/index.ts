@@ -11,7 +11,6 @@ export type ReplicateConfig = Omit<ReplicateProviderSettings, 'apiToken' | 'fetc
 };
 
 export const replicateProvider = {
-  name: 'replicate',
   credentials: [{ apiToken: 'REPLICATE_API_TOKEN' }],
   envVars: ['REPLICATE_API_TOKEN', 'REPLICATE_BASE_URL'],
   fromEnv: (env) => {
@@ -23,4 +22,4 @@ export const replicateProvider = {
     };
   },
   build: (cfg) => createReplicate(cfg),
-} satisfies ProviderDefinition<'replicate', ReplicateConfig, ReplicateProvider>;
+} satisfies ProviderDefinition<ReplicateConfig, ReplicateProvider>;

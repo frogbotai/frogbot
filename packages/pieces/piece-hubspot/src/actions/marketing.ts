@@ -1,7 +1,6 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { defineAction } from '../define.js';
 import { workflowOptions } from './options.js';
 
@@ -27,11 +26,11 @@ export const addContactToWorkflow = defineAction({
   output: z.object({ workflowId: z.number(), email: z.string(), enrolled: z.literal(true) }),
   idempotent: false,
   options: { workflowId: workflowOptions },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     await client.json({
       method: 'POST',
       path: `/automation/v2/workflows/${input.workflowId}/enrollments/contacts/${encodeURIComponent(input.email)}`,
-      signal: signal(req),
+      signal,
     });
 
     return { workflowId: input.workflowId, email: input.email, enrolled: true as const };
@@ -62,12 +61,12 @@ export const removeEmailSubscription = defineAction({
   input: z.object({ email: z.email().meta({ label: 'Email' }) }),
   output: z.object({ results: z.array(status) }),
   idempotent: false,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return client.request(z.object({ results: z.array(status) }), {
       method: 'POST',
       path: `/communication-preferences/v4/statuses/${encodeURIComponent(input.email)}/unsubscribe-all`,
       query: { channel: 'EMAIL' },
-      signal: signal(req),
+      signal,
     });
   },
 });

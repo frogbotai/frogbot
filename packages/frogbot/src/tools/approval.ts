@@ -38,6 +38,29 @@ export function assertToolApproval(value: unknown, label: string): void {
   );
 }
 
+/** Throws unless `position` is left out or `'composer'` on a tool whose calls can wait. */
+export function assertToolPosition({
+  position,
+  label,
+  waits,
+}: {
+  position: unknown;
+  label: string;
+  waits: boolean;
+}): void {
+  if (position === undefined) return;
+
+  if (position !== 'composer') {
+    throw new Error(`[frogbot] ${label} \`position\` must be 'composer' or left out.`);
+  }
+
+  if (!waits) {
+    throw new Error(
+      `[frogbot] ${label} \`position\` places a card that waits for a person, so it needs \`approval\`.`,
+    );
+  }
+}
+
 /** Runs a tool's `approval` option for one call. A rule that throws or returns junk asks. */
 export async function resolveToolApproval({
   approval,

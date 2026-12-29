@@ -1,9 +1,11 @@
 'use client';
 
+import type { RecordChange } from 'frogbot';
 import { useEffect, useRef } from 'react';
 
 import { whenChangesFree } from '../../../hooks/use-change-hold.js';
-import { type RecordChange, useRecordChanges } from './useRecordChanges.js';
+import { isNewer } from './state.js';
+import { useRecordChanges } from './useRecordChanges.js';
 
 /** How long pushed changes gather before one fetch, so a job saving 20 records costs one request. */
 export const LIVE_BATCH_DELAY = 250;
@@ -29,12 +31,6 @@ export type UseLiveRecordsProps<T extends { id: number | string }> = {
   /** The rows on screen, so a change no newer than the row, such as this tab's own save, is skipped. */
   rows: T[];
 };
-
-function isNewer(change: RecordChange, row: { updatedAt?: unknown } | undefined): boolean {
-  if (typeof row?.updatedAt !== 'string') return true;
-
-  return Date.parse(change.updatedAt) > Date.parse(row.updatedAt);
-}
 
 /**
  * The one piece every view uses to follow changes made elsewhere: it hears them through
@@ -95,11 +91,11 @@ export function useLiveRecords<T extends { id: number | string }>({
       .map(({ id }) => String(id));
 
     const ids = changes
-      .filter(
-        (change) =>
-          change.operation !== 'delete' &&
-          isNewer(change, shown.get(String(change.id)) as { updatedAt?: unknown }),
-      )
+      .filter((change) => {
+        const row = shown.get(String(change.id)) as undefined | { updatedAt?: unknown };
+
+        return change.operation !== 'delete' && isNewer(change.updatedAt, row?.updatedAt);
+      })
       .map(({ id }) => String(id));
 
     const docs = ids.length ? await latest.current.fetch(ids, signal).catch(() => undefined) : [];

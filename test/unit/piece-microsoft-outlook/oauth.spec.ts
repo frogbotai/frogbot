@@ -1,13 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
-vi.mock(
-  '@frogbotai/piece-microsoft',
-  () => import('../../../packages/pieces/piece-microsoft/src/index.js'),
-);
-
 import { oauthScopes } from '../../../packages/frogbot/src/connections/oauth/scopes.js';
 import { pieceFactoryDefinition } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import {
@@ -72,7 +65,6 @@ describe('Outlook OAuth', () => {
     });
     expect(stored).toEqual({
       accessToken: 'access',
-      refreshToken: 'refresh',
       cloud: 'login.microsoftonline.us',
       tenantId: 'contoso.onmicrosoft.com',
     });

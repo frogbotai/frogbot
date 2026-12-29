@@ -2,7 +2,7 @@
 
 import type { OptionColor } from '@frogbotai/protocol';
 import { getTranslation } from '@payloadcms/translations';
-import { useConfig, useField, useTranslation } from '@payloadcms/ui';
+import { useConfig, useTranslation } from '@payloadcms/ui';
 import { avatarSelect } from 'frogbot/fields';
 import type { ClientField } from 'payload';
 import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -138,25 +138,28 @@ export function OptionMenu({
   cell,
   field,
   initialQuery,
+  onChange,
   onDismiss,
   onPick,
   path,
   settling,
+  value,
 }: {
   cell: HTMLElement | null;
   field: ClientField;
   /** Text typed on the cell to start the edit, which seeds the menu's filter. */
   initialQuery?: string;
+  /** Called with the value picked and its label, when it isn't the current one. */
+  onChange: (value: null | number | string, label: string) => void;
   /** Closes the menu on a click outside or Esc, where no cell editor does it. */
   onDismiss?: () => void;
-  /** Called with how the menu ended and the option picked, as its label shows it. */
-  onPick: (done: CellMenuDone, choice: { label: string; value: null | number | string }) => void;
+  onPick: (done: CellMenuDone) => void;
   path: string;
   settling: boolean;
+  value: unknown;
 }) {
   const optionField = field as OptionField;
   const { i18n } = useTranslation();
-  const { setValue, value } = useField<unknown>({ path });
   const [query, setQuery] = useState(initialQuery ?? '');
   const [moved, setMoved] = useState<number>();
   const [picked, setPicked] = useState<Choice>();
@@ -194,8 +197,8 @@ export function OptionMenu({
     if (!choice) return;
 
     setPicked(choice);
-    if (choice.value !== current) setValue(choice.value);
-    onPick(done, { label: choice.label, value: choice.value });
+    if (choice.value !== current) onChange(choice.value, choice.label);
+    onPick(done);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

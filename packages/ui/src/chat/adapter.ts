@@ -61,11 +61,17 @@ export type UploadedAttachment = {
   text?: string;
 };
 
-export type StoredAttachment = {
+type StoredAttachmentDetails = {
   filename: string;
   mediaType: string;
   filesize?: number;
-} & ({ text: string } | { blob: Blob });
+};
+
+/** A file's text, its bytes, or only its details when its tile draws neither, as for a PDF. */
+export type StoredAttachment =
+  | StoredAttachmentDetails
+  | (StoredAttachmentDetails & { text: string })
+  | (StoredAttachmentDetails & { blob: Blob });
 
 /**
  * The chat UI's only route to a backend. Optional members are capabilities: the UI hides the
@@ -111,6 +117,8 @@ export type ChatPlatformAdapter = {
       /**
        * `'blob'` asks for the stored bytes even when the asset also has extracted `text`, as Word,
        * Excel and PowerPoint files do: the side panel's viewers and Download need the real file.
+       * Without it, the adapter may return only a file's details, and the UI asks again with
+       * `'blob'` when it needs the bytes.
        */
       as?: 'blob';
     },
@@ -129,8 +137,8 @@ export type ChatPlatformAdapter = {
   /**
    * Live dictation: the mic passes its audio as it records, and the adapter reports text as it
    * arrives. Each update is the whole current segment, `final` once it won't change. Stopping the mic
-   * ends the stream's tracks and aborts `signal`; report what is left, then resolve. When the adapter
-   * also has `transcribe`, only `dictate` runs.
+   * ends the stream's tracks and aborts `signal`; report what is left, then resolve. The mic calls it
+   * only when the manifest has `dictate: true`, and then never calls `transcribe`.
    */
   dictate?: (options: {
     stream: MediaStream;

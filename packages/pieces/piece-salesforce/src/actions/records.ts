@@ -1,16 +1,17 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { dataRoot, fieldName, objectName, recordId } from '../config.js';
 import { defineAction } from '../define.js';
 import {
   changed,
+  create,
   created,
   queryPage,
-  queryPageOutput,
+  remove,
   sobject,
   soqlString,
+  update,
   upserted,
 } from '../records.js';
 import { fieldOptions, objectOptions } from './options.js';
@@ -31,13 +32,8 @@ export const createRecord = defineAction({
   output: created,
   idempotent: false,
   options: { object: objectOptions },
-  run({ client, input, req }) {
-    return client.request(created, {
-      method: 'POST',
-      path: `${dataRoot}/sobjects/${input.object}`,
-      body: input.fields,
-      signal: signal(req),
-    });
+  run({ client, input, signal }) {
+    return create(client, input.object, input.fields, signal);
   },
 });
 
@@ -53,15 +49,8 @@ export const updateRecord = defineAction({
   output: changed,
   idempotent: true,
   options: { object: objectOptions },
-  async run({ client, input, req }) {
-    await client.send({
-      method: 'PATCH',
-      path: `${dataRoot}/sobjects/${input.object}/${input.recordId}`,
-      body: input.fields,
-      signal: signal(req),
-    });
-
-    return { id: input.recordId };
+  run({ client, input, signal }) {
+    return update(client, input.object, input.recordId, input.fields, signal);
   },
 });
 
@@ -77,14 +66,8 @@ export const deleteRecord = defineAction({
   output: changed,
   idempotent: false,
   options: { object: objectOptions },
-  async run({ client, input, req }) {
-    await client.send({
-      method: 'DELETE',
-      path: `${dataRoot}/sobjects/${input.object}/${input.recordId}`,
-      signal: signal(req),
-    });
-
-    return { id: input.recordId };
+  run({ client, input, signal }) {
+    return remove(client, input.object, input.recordId, signal);
   },
 });
 
@@ -110,16 +93,16 @@ export const getRecordByField = defineAction({
     field: fieldName('Field'),
     value: z.string().meta({ label: 'Value' }),
   }),
-  output: queryPageOutput,
+  output: queryPage,
   idempotent: true,
   options: { object: objectOptions, field: fieldOptions },
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return client.request(queryPage, {
       path: `${dataRoot}/query`,
       query: {
         q: `SELECT FIELDS(ALL) FROM ${input.object} WHERE ${input.field} = ${soqlString(input.value)} LIMIT 200`,
       },
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -141,21 +124,22 @@ export const searchRecords = defineAction({
         "Without the WHERE keyword, such as Industry = 'Technology' AND IsDeleted = false.",
     }),
   }),
-  output: queryPageOutput,
+  output: queryPage,
   idempotent: true,
   options: { object: objectOptions },
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return client.request(queryPage, {
       path: `${dataRoot}/query`,
       query: { q: `SELECT FIELDS(ALL) FROM ${input.object} WHERE ${input.where} LIMIT 200` },
-      signal: signal(req),
+      signal,
     });
   },
 });
 
-const childPage = z
-  .object({ records: z.array(sobject), nextPageToken: z.string().nullish() })
-  .transform(({ records, nextPageToken }) => ({ records, nextPageToken: nextPageToken ?? null }));
+const childPage = z.object({
+  records: z.array(sobject),
+  nextPageToken: z.string().nullable().default(null),
+});
 
 export const listChildRecords = defineAction({
   slug: 'listChildRecords',
@@ -178,13 +162,13 @@ export const listChildRecords = defineAction({
       .optional()
       .meta({ description: "The previous page's nextPageToken." }),
   }),
-  output: z.object({ records: z.array(sobject), nextPageToken: z.string().nullable() }),
+  output: childPage,
   idempotent: true,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return client.request(childPage, {
       path: `${dataRoot}/ui-api/records/${input.parentId}/child-relationships/${input.relationship}`,
       query: { pageToken: input.pageToken },
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -206,7 +190,7 @@ export const upsertRecords = defineAction({
   output: z.object({ results: z.array(upserted) }),
   idempotent: true,
   options: { object: objectOptions, externalIdField: fieldOptions },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const results = await client.request(z.array(upserted), {
       method: 'PATCH',
       path: `${dataRoot}/composite/sobjects/${input.object}/${input.externalIdField}`,
@@ -214,7 +198,7 @@ export const upsertRecords = defineAction({
         allOrNone: false,
         records: input.records.map((record) => ({ attributes: { type: input.object }, ...record })),
       },
-      signal: signal(req),
+      signal,
     });
 
     return { results };

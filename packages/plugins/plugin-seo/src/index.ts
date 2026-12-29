@@ -14,7 +14,7 @@ import {
   attachRegisteredFrogBot,
   fromPayloadConfig,
   fromPayloadFields,
-  mapComponentPaths,
+  renamePluginComponents,
   toPayloadConfig,
   toPayloadFields,
 } from 'frogbot/internal';
@@ -131,15 +131,7 @@ export function seoPlugin<const S extends CollectionSlug>(options: SEOPluginOpti
         ),
       };
 
-      return fromPayloadConfig(mapComponentPaths(toPayloadConfig(restored), toFrogBotPath));
+      return fromPayloadConfig(renamePluginComponents(toPayloadConfig(restored), 'plugin-seo'));
     },
   })(options);
-}
-
-const payloadSpecifier = '@payloadcms/plugin-seo/client';
-
-function toFrogBotPath(path: string): string {
-  return path === payloadSpecifier || path.startsWith(`${payloadSpecifier}#`)
-    ? `@frogbotai/plugin-seo/client${path.slice(payloadSpecifier.length)}`
-    : path;
 }

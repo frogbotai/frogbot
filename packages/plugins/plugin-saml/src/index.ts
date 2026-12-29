@@ -1,8 +1,8 @@
-import { type CollectionConfig, definePlugin, enableSignIn, type Plugin } from 'frogbot';
+import { type CollectionConfig, definePlugin, enableSignIn, flattenTopLevelFields } from 'frogbot';
 
 import { samlEndpoints } from './endpoints.js';
 import { isSecureURL, type SamlPluginOptions, validateOptions } from './options.js';
-import { findSubjectsField, isSubjectsField, SUBJECTS_FIELD, subjectsField } from './subject.js';
+import { isSubjectsField, SUBJECTS_FIELD, subjectsField } from './subject.js';
 
 export { samlError, type SamlErrorCode } from './errors.js';
 export type { SamlIdentityProvider, SamlPluginOptions, SamlSource } from './options.js';
@@ -18,18 +18,28 @@ const buttonsOf = (collection: CollectionConfig): SamlButton[] => {
   return Array.isArray(value) ? (value as SamlButton[]) : [];
 };
 
-const samlPlugin = definePlugin<SamlPluginOptions>({
+/**
+ * SAML 2.0 single sign-on for an auth collection. List it once per identity provider. The login
+ * page shows "Continue with <label>", people are matched by email, and `access.create`,
+ * `beforeSignIn` hooks such as two-factor and the sign-in session apply as for OAuth sign-in.
+ *
+ * @example
+ * plugins: [
+ *   samlPlugin({
+ *     collection: 'users',
+ *     slug: 'okta',
+ *     label: 'Okta',
+ *     idp: { entityId, ssoUrl, certificates: [cert] },
+ *     email: { from: 'nameID' },
+ *   }),
+ * ]
+ */
+export const samlPlugin = definePlugin<SamlPluginOptions>({
   slug: 'plugin-saml',
   plugin: ({ config, options }) => {
     validateOptions(options);
 
-    let server: URL | undefined;
-
-    try {
-      server = new URL(config.serverURL ?? '');
-    } catch {
-      server = undefined;
-    }
+    const server = URL.parse(config.serverURL ?? '');
 
     if (!server || !isSecureURL(server) || server.pathname !== '/' || server.search) {
       throw new Error(
@@ -58,7 +68,9 @@ const samlPlugin = definePlugin<SamlPluginOptions>({
       );
     }
 
-    const existing = findSubjectsField(target.fields);
+    const existing = flattenTopLevelFields(target.fields).find(
+      (field) => 'name' in field && field.name === SUBJECTS_FIELD,
+    );
 
     if (existing && !isSubjectsField(existing)) {
       throw new Error(
@@ -101,23 +113,3 @@ const samlPlugin = definePlugin<SamlPluginOptions>({
     };
   },
 });
-
-/**
- * SAML 2.0 single sign-on for an auth collection. List it once per identity provider. The login
- * page shows "Continue with <label>", people are matched by email, and `access.create`,
- * `beforeSignIn` hooks such as two-factor and the sign-in session apply as for OAuth sign-in.
- *
- * @example
- * plugins: [
- *   saml({
- *     collection: 'users',
- *     slug: 'okta',
- *     label: 'Okta',
- *     idp: { entityId, ssoUrl, certificates: [cert] },
- *     email: { from: 'nameID' },
- *   }),
- * ]
- */
-export function saml(options: SamlPluginOptions): Plugin {
-  return samlPlugin(options);
-}

@@ -2,28 +2,27 @@ import type { TranscriptionResult } from 'ai';
 
 import type { TranscriptionResponseFormat } from '../schema.js';
 
-export type OpenAITranscriptionResponse =
-  | { text: string }
-  | {
-      task: 'transcribe';
-      text: string;
-      language: string;
-      duration: number;
-      words: Array<{ word: string; start: number; end: number }>;
-      segments: Array<{
-        id: number;
-        seek: number;
-        start: number;
-        end: number;
-        text: string;
-        tokens: number[];
-        temperature: number;
-        avg_logprob: number;
-        compression_ratio: number;
-        no_speech_prob: number;
-      }>;
-    }
-  | string;
+type VerboseJson = {
+  task: 'transcribe';
+  text: string;
+  language: string;
+  duration: number;
+  words: Array<{ word: string; start: number; end: number }>;
+  segments: Array<{
+    id: number;
+    seek: number;
+    start: number;
+    end: number;
+    text: string;
+    tokens: number[];
+    temperature: number;
+    avg_logprob: number;
+    compression_ratio: number;
+    no_speech_prob: number;
+  }>;
+};
+
+export type OpenAITranscriptionResponse = { text: string } | VerboseJson | string;
 
 export function toOpenAITranscriptionResponse(args: {
   result: TranscriptionResult;
@@ -34,7 +33,9 @@ export function toOpenAITranscriptionResponse(args: {
   if (format === 'srt') return toSrt(args.result.segments);
   if (format === 'vtt') return `WEBVTT\n\n${toVtt(args.result.segments)}`;
   if (format === 'verbose_json') {
-    const raw = getRawVerboseJson(args.result);
+    const response = args.result.responses[0] as { body?: Partial<VerboseJson> | null } | undefined;
+
+    const raw = response?.body;
 
     return {
       task: 'transcribe',
@@ -60,38 +61,6 @@ export function toOpenAITranscriptionResponse(args: {
   }
 
   return { text: args.result.text };
-}
-
-type RawVerboseJson = {
-  language?: string;
-  duration?: number;
-  words?: Array<{ word: string; start: number; end: number }>;
-  segments?: Array<{
-    id: number;
-    seek: number;
-    start: number;
-    end: number;
-    text: string;
-    tokens: number[];
-    temperature: number;
-    avg_logprob: number;
-    compression_ratio: number;
-    no_speech_prob: number;
-  }>;
-};
-
-function getRawVerboseJson(result: TranscriptionResult): RawVerboseJson | undefined {
-  const body = getResponseBody(result.responses[0]);
-
-  return isRawVerboseJson(body) ? body : undefined;
-}
-
-function getResponseBody(response: object | undefined): unknown {
-  return response && 'body' in response ? response.body : undefined;
-}
-
-function isRawVerboseJson(value: unknown): value is RawVerboseJson {
-  return typeof value === 'object' && value !== null;
 }
 
 function toSrt(segments: TranscriptionResult['segments']) {

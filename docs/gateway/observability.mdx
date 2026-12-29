@@ -123,7 +123,7 @@ hooks: {
 
 ## Signal levels
 
-`signalLevel` (or `tracing.signalLevel`, which takes precedence) sets how much telemetry the gateway records. Pass one level for every namespace, or an object with a level per namespace. A namespace you leave out of the object stays at `recommended`.
+`signalLevel` sets how much telemetry the gateway records. Pass one level for every namespace, or an object with a level per namespace. A namespace you leave out of the object stays at `recommended`.
 
 ```ts
 createGateway({

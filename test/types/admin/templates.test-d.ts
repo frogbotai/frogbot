@@ -9,6 +9,8 @@ expectTypeOf<DefaultTemplateProps['req']>().toEqualTypeOf<FrogBotRequest>();
 
 expectTypeOf<'payload'>().not.toExtend<keyof DefaultTemplateProps>();
 
+expectTypeOf<Omit<DefaultTemplateProps, 'user'>>().not.toExtend<DefaultTemplateProps>();
+
 export function ReportsView({ initPageResult, params, searchParams, user }: AdminViewServerProps) {
   return DefaultTemplate({
     children: 'Reports',

@@ -518,6 +518,7 @@ const testProjects = [
     testMatch: [
       'adminErrors.browser.spec.ts',
       'attachments.browser.spec.ts',
+      'avatarInitials.browser.spec.ts',
       'boxSizing.browser.spec.ts',
       'composerInsert.browser.spec.ts',
       'composerSize.browser.spec.ts',
@@ -538,7 +539,6 @@ const testProjects = [
       'slideMotion.browser.spec.ts',
       'toolLineTitle.browser.spec.ts',
       'uiParity.browser.spec.ts',
-      'uploadDropzone.browser.spec.ts',
     ],
   }),
   project({
@@ -615,6 +615,7 @@ const testProjects = [
       'cellMenus.browser.spec.ts',
       'comments.browser.spec.ts',
       'crm.browser.spec.ts',
+      'mentions.browser.spec.ts',
       'gallery.browser.spec.ts',
       'listGrid.browser.spec.ts',
       'listGridFit.browser.spec.ts',
@@ -705,7 +706,9 @@ const webServer = (name: string) => {
   const { fixture: fixtureName, port, database, readyPath = '', env, seed } = servers[name];
   const fixture: Fixture = fixtures[fixtureName];
   const reset = dev ? [database] : [database, schemaDatabase(fixture)];
-  const serve = dev ? [nextBin(fixture), 'dev', '--webpack'] : [nextBin(fixture), 'start'];
+  const serve = dev
+    ? [nextBin(fixture), 'dev', '--webpack']
+    : [nextBin(fixture), 'start', '--keepAliveTimeout', '600000'];
 
   return {
     name,
@@ -781,7 +784,7 @@ export default defineConfig<{ signInOptions: SignInOptions; authFile: string }, 
   workers: dev ? 1 : 4,
   maxFailures: process.env.CI ? undefined : 3,
   retries: process.env.CI ? 2 : 0,
-  reporter: [['list', { printSteps: true }]],
+  reporter: [['list', { printSteps: true }], ['./shardByDuration.ts']],
   timeout: 30_000,
   expect: { timeout: 5_000 },
   use: {

@@ -33,8 +33,6 @@ createRoot(document.getElementById('root')!).render(
         aria-label="Message"
         adapter={adapter}
         onSubmit={noop}
-        submitContent="Send"
-        stopContent="Stop"
         afterAddMenu={<Snippet />}
         menuItems={<MenuSnippet />}
       />

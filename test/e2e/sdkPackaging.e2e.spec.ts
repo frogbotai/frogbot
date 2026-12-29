@@ -153,12 +153,9 @@ describe.skipIf(!RUN_E2E)('@frogbotai/sdk packaging', () => {
 
   describe('browser bundle', () => {
     let booted: BootedFrogBot;
-    let bundle: string;
 
     beforeAll(async () => {
       runSetup(path.join(frontend, 'node_modules', '.bin', 'vite'), ['build'], { cwd: frontend });
-
-      bundle = fs.readFileSync(path.join(frontend, 'dist', 'main.js'), 'utf8');
 
       vi.stubEnv('FROGBOT_DATABASE', 'sqlite');
       vi.stubEnv('SQLITE_URL', `file:${path.join(root, 'sdk.db')}`);
@@ -179,10 +176,6 @@ describe.skipIf(!RUN_E2E)('@frogbotai/sdk packaging', () => {
         .map((entry) => fs.readFileSync(path.join(entry.parentPath, entry.name), 'utf8'));
 
       expect(assets.filter((asset) => serverImport.test(asset))).toEqual([]);
-    });
-
-    it('keeps the query-string encoder when only createFrogBotSDK and find are used', () => {
-      expect(bundle).toContain('addQueryPrefix');
     });
 
     it('performs a typed find against a live app', async () => {

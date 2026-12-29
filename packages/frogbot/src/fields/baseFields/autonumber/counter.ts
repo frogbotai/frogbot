@@ -5,12 +5,14 @@ import {
   ValidationError,
   type Where,
 } from 'payload';
+import { getObjectDotNotation } from 'payload/shared';
 
 import type { DocID } from '../../../collections/config/types.js';
 import type { AutonumberEntry, AutonumberKeyEntry } from '../../../config/sanitized.js';
-import { isFrogBotError } from '../../../errors/FrogBotError.js';
+import { isFrogBotError } from '../../../errors/isFrogBotError.js';
 import type { FrogBot } from '../../../frogbot.js';
 import type { KV } from '../../../kv/types.js';
+import { toPayloadDatabase } from '../../../seams/request.js';
 import { AUTONUMBER_KEYS_SLUG, AUTONUMBERS_SLUG } from './collection.js';
 
 type AutonumberCounterArgs = {
@@ -116,15 +118,7 @@ export async function hasAutonumber(args: AutonumberCounterArgs): Promise<boolea
 }
 
 export function valueAt(doc: unknown, path: string): unknown {
-  return path
-    .split('.')
-    .reduce<unknown>(
-      (value, segment) =>
-        value !== null && typeof value === 'object'
-          ? (value as Record<string, unknown>)[segment]
-          : undefined,
-      doc,
-    );
+  return getObjectDotNotation(doc as Record<string, unknown>, path);
 }
 
 function withValueAt(
@@ -518,7 +512,7 @@ export async function ensureAutonumbers(frogbot: FrogBot): Promise<void> {
     try {
       if (await hasAutonumber({ db: frogbot.db, key })) continue;
 
-      await ensureAutonumber({ ...target, db: frogbot.db, kv: frogbot.kv });
+      await ensureAutonumber({ ...target, db: toPayloadDatabase(frogbot.db), kv: frogbot.kv });
     } catch (error) {
       if (isFrogBotError(error, 'kv.lock-held')) continue;
 
@@ -530,7 +524,7 @@ export async function ensureAutonumbers(frogbot: FrogBot): Promise<void> {
 
   for (const entry of frogbot.config._internal.autonumberKeys) {
     try {
-      await keyExistingRecords({ db: frogbot.db, entry });
+      await keyExistingRecords({ db: toPayloadDatabase(frogbot.db), entry });
     } catch (error) {
       frogbot.logger.warn(
         `[frogbot] Autonumber keys failed for '${entry.collection}.${entry.path}': ${error instanceof Error ? error.message : String(error)}`,

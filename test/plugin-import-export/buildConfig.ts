@@ -8,6 +8,7 @@ import {
   companiesSlug,
   contactsSlug,
   hiddenCompanyName,
+  importReadFrogBots,
   importsDir,
   notesHookCalls,
   notesSlug,
@@ -101,7 +102,11 @@ export function buildImportConfig({ ai }: Pick<FrogBotConfig, 'ai'> = {}) {
           ...collection,
           access: {
             ...collection.access,
-            read: ({ req }) => Boolean(req.user) && { 'createdBy.value': { equals: req.user?.id } },
+            read: ({ req }) => {
+              importReadFrogBots.push(req.frogbot);
+
+              return Boolean(req.user) && { 'createdBy.value': { equals: req.user?.id } };
+            },
           },
           upload: {
             ...(typeof collection.upload === 'object' && collection.upload),

@@ -120,7 +120,8 @@
     white-space: nowrap;
   }
 
-  .fb-attachment-card__file .fb-attachment-card__name {
+  .fb-attachment-card__file .fb-attachment-card__name,
+  .fb-attachment-card__unavailable .fb-attachment-card__name {
     display: -webkit-box;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -170,11 +171,6 @@
   }
 
   .fb-attachment-card__unavailable .fb-attachment-card__name {
-    display: -webkit-box;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-align: center;
-    -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
 

@@ -1,11 +1,10 @@
 'use client';
 
-import { useTranslation } from '@payloadcms/ui';
 import type { PopulateType } from 'payload';
 import { useRef, useState } from 'react';
 
 import { setPath } from '../cells.js';
-import { sentence, type Translate } from '../notify.js';
+import { sentence, useTranslate } from '../notify.js';
 import { useUndoableChange } from '../undo/useUndoableChange.js';
 import { useRecordLabels } from './recordLabels.js';
 import { type SavedDoc, useSaveRecord } from './saveRecord.js';
@@ -37,8 +36,7 @@ export function useToggleDone<T extends Record<string, unknown> & { id: number |
   const saveRecord = useSaveRecord();
   const labels = useRecordLabels();
   const undo = useUndoableChange();
-  const { i18n } = useTranslation();
-  const t = i18n.t as Translate;
+  const t = useTranslate();
   const [shown, setShown] = useState<Record<string, boolean>>({});
   const tokens = useRef(new Map<string, number>());
 
@@ -52,7 +50,7 @@ export function useToggleDone<T extends Record<string, unknown> & { id: number |
           collectionSlug,
           id: row.id,
           onReverted: (saved) => onSaved(saved as SavedDoc & T),
-          save: { depth: 1, populate },
+          save: { depth: 1, extraQuery: { populate } },
         }),
       ],
       kind: 'completed',
@@ -83,9 +81,9 @@ export function useToggleDone<T extends Record<string, unknown> & { id: number |
       const doc = (await saveRecord({
         collectionSlug,
         depth: 1,
+        extraQuery: { populate },
         id: row.id,
         patch: setPath(useAsDone, done),
-        populate,
         retry: () => void toggle(row, done),
       })) as SavedDoc & T;
 

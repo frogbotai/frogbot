@@ -174,7 +174,7 @@ describe('timeline fit on open', () => {
   });
 });
 
-describe('timeline fit on a phone (314)', () => {
+describe('timeline fit on a phone', () => {
   it.each(['week', 'month'] as const)(
     'a record starting today is on the 7-day day track when the server fitted at %s',
     (fitted) => {

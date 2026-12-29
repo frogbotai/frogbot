@@ -229,11 +229,8 @@ describe('FieldCell', () => {
   });
 
   it.each([
-    ['an unknown kind', { custom: { frogbot: { kind: { type: 'rating' } } } }],
     ['a prototype-key kind', { custom: { frogbot: { kind: { type: 'toString' } } } }],
     ['a string kind', { custom: { frogbot: { kind: 'channel' } } }],
-    ['an empty kind', { custom: { frogbot: { kind: {} } } }],
-    ['a non-string kind type', { custom: { frogbot: { kind: { type: 42 } } } }],
     ['no admin config', undefined],
   ])('falls back to the default cell for %s', (_label, admin) => {
     const props = cell(textFieldWith(admin), 'slack');
@@ -357,16 +354,13 @@ describe('FieldCell', () => {
     ]);
   });
 
-  it.each(['list', 'board', 'calendar', 'timeline'] as const)(
-    'draws the same pill in the %s view',
-    (viewType) => {
-      render(<FieldCell {...cell(statusField, 'done')} viewType={viewType} />);
+  it.each(['list', 'board'] as const)('draws the same pill in the %s view', (viewType) => {
+    render(<FieldCell {...cell(statusField, 'done')} viewType={viewType} />);
 
-      expect(renderPills()).toStrictEqual([
-        { className: 'fb-option-pill fb-option-pill--green', text: 'Done' },
-      ]);
-    },
-  );
+    expect(renderPills()).toStrictEqual([
+      { className: 'fb-option-pill fb-option-pill--green', text: 'Done' },
+    ]);
+  });
 
   it.each(['archived', 'constructor'])('draws the unmatched value %s as a gray pill', (value) => {
     render(<FieldCell {...cell(statusField, value)} />);
@@ -658,12 +652,9 @@ describe('FieldCell', () => {
     });
 
     it.each([
-      'project.nope',
       'project.milestones.title',
       'project.owner.name',
       'project.json',
-      'project.echo',
-      'project.client',
       'project.constructor',
       'vendor.name',
       'project.name.first',

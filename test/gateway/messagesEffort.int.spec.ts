@@ -25,7 +25,7 @@ function createRecordingModel(
       onCall(options);
 
       return Promise.resolve({
-        content: [{ type: 'text' as const, text: 'ok' }],
+        content: [{ type: 'text' as const, text: '{}' }],
         finishReason: finish('stop'),
         usage,
         warnings: [],
@@ -60,7 +60,11 @@ async function postMessages(provider: string, body: Record<string, unknown>) {
   const providerOptions = callOptions?.providerOptions as
     Record<string, Record<string, unknown>> | undefined;
 
-  return { status, options: providerOptions?.[provider] };
+  return {
+    status,
+    options: providerOptions?.[provider],
+    responseFormat: callOptions?.responseFormat,
+  };
 }
 
 describe('/v1/messages output_config.effort reaches the model', () => {
@@ -135,6 +139,19 @@ describe('/v1/messages output_config.effort reaches the model', () => {
 
     expect(status).toBe(200);
     expect(options).toMatchObject({ reasoningEffort: 'high' });
+  });
+
+  it('keeps output_format when the request also sets an effort', async () => {
+    const schema = { type: 'object', properties: { city: { type: 'string' } } };
+
+    const { status, responseFormat } = await postMessages('anthropic', {
+      model: 'anthropic/claude-sonnet-5-5',
+      output_config: { effort: 'high' },
+      output_format: { type: 'json_schema', schema },
+    });
+
+    expect(status).toBe(200);
+    expect(responseFormat).toMatchObject({ type: 'json', schema });
   });
 
   it('rejects an effort outside the documented values', async () => {

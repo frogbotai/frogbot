@@ -1,22 +1,16 @@
 import type { NumberField } from '../../config/types.js';
 import { applyFieldKind } from '../applyFieldKind.js';
 import { describeOptionValue, rejectFieldOptions } from '../rejectFieldOptions.js';
+import { SINGLE_VALUE_KEYS, type SingleValueArgs } from '../singleValue.js';
 
-export type RatingFieldArgs = Omit<
-  Extract<NumberField, { hasMany?: false | undefined }>,
-  'type' | 'hasMany' | 'minRows' | 'maxRows' | 'min' | 'max'
-> & {
+export type RatingFieldArgs = Omit<SingleValueArgs<NumberField>, 'max' | 'min'> & {
   max?: number;
 };
 
 export function ratingField(args: RatingFieldArgs): NumberField {
   const { max = 5, ...rest } = args;
 
-  rejectFieldOptions({
-    factory: 'ratingField',
-    field: args,
-    keys: ['hasMany', 'minRows', 'maxRows', 'min'],
-  });
+  rejectFieldOptions({ factory: 'ratingField', field: args, keys: [...SINGLE_VALUE_KEYS, 'min'] });
 
   if (!Number.isInteger(max) || max < 1 || max > 10) {
     throw new Error(

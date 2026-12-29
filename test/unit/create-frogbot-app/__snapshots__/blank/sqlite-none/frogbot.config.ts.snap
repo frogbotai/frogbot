@@ -18,7 +18,23 @@ const config: FrogBotConfig = {
   collections: [Users, Files],
   admin: { autoLogin: {}, meta: { applicationName: 'my-app' } },
   plugins: [dojo(), drivePlugin()],
-  upload: { transformers: [sharpTransformer()] },
+  upload: {
+    transformers: [
+      sharpTransformer({
+        collections: {
+          files: {
+            variants: [
+              {
+                name: 'thumbnail',
+                width: 480,
+                formatOptions: { format: 'webp' },
+              },
+            ],
+          },
+        },
+      }),
+    ],
+  },
 };
 
 export default buildConfig(config);

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { definePollingTrigger } from '../define.js';
 import { issue } from '../records.js';
 import { jqlInput, pollIssues } from './poll.js';
@@ -12,7 +11,7 @@ export const issueUpdated = definePollingTrigger({
   schedule: '*/5 * * * *',
   input: z.object(jqlInput),
   output: issue,
-  async run({ client, input, cursor, req }) {
+  async run({ client, input, cursor, signal }) {
     return pollIssues(client, {
       cursor,
       input,
@@ -20,7 +19,7 @@ export const issueUpdated = definePollingTrigger({
       items: ({ changelog: _changelog, ...item }) => [
         { id: item.id, epoch: Date.parse(String(item.fields?.updated)), event: item },
       ],
-      signal: signal(req),
+      signal,
     });
   },
 });

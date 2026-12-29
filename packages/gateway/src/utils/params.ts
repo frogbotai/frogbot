@@ -2,16 +2,10 @@ import type { JSONValue } from 'ai';
 import { z } from 'zod';
 
 import { RequestValidationError } from '../errors/gatewayError.js';
-import type { ReasoningEffort } from '../shared/types.js';
 
 /** Convert a snake_case string to camelCase. */
 export function snakeToCamel(s: string): string {
   return s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
-}
-
-/** Convert a camelCase string to snake_case. */
-export function camelToSnake(s: string): string {
-  return s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 }
 
 /**
@@ -52,17 +46,14 @@ const DEFAULT_MAX_OUTPUT_TOKENS = 16384;
  * Calculate Anthropic `thinking.budget_tokens` from an OpenAI-style
  * `reasoning_effort` string.
  *
- * @param effort - One of the `ReasoningEffort` values (case-insensitive).
+ * @param effort - `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max` (case-insensitive).
  * @param maxOutputTokens - The `maxOutputTokens` for the request. Budget is
  *   calculated as a fraction of this. Falls back to 16384 if not provided.
- * @param minBudget - Floor for non-zero budgets (default 1024). Anthropic
- *   rejects budgets below a provider-specific minimum.
  * @returns The budget in tokens, or 0 for `none`.
  */
 export function calculateReasoningBudgetFromEffort(
   effort: string,
   maxOutputTokens?: number,
-  minBudget: number = MIN_BUDGET_TOKENS,
 ): number {
   const normalized = effort.toLowerCase();
   const fraction = EFFORT_BUDGET_FRACTIONS[normalized];
@@ -72,11 +63,12 @@ export function calculateReasoningBudgetFromEffort(
   const max = maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
   const raw = Math.round(max * fraction);
 
-  return Math.max(raw, minBudget);
+  return Math.max(raw, MIN_BUDGET_TOKENS);
 }
 
 const PROVIDER_OPTIONS_NAMESPACE: Record<string, string> = {
   'anthropic-aws': 'anthropic',
+  'black-forest-labs': 'blackForestLabs',
 };
 
 /** Resolve the SDK providerOptions namespace for a registry provider key. */
@@ -92,7 +84,7 @@ export function providerOptionsNamespace(providerName: string): string {
  * (like `cache_control`) to the correct AI SDK provider namespace without
  * per-provider code paths. On Bedrock the target is `amazonBedrock` when the
  * caller used it, because the SDK reads only the first of `amazonBedrock` and
- * `bedrock`.
+ * `bedrock`. Bedrock rejects the caching fields, so they are dropped there.
  *
  * @param providerOptions - The mutable providerOptions record.
  * @param providerName - The resolved provider name (e.g. `anthropic`).
@@ -104,7 +96,7 @@ export function forwardLanguageParams(
   const unknown = providerOptions['unknown'];
   if (!unknown) return;
 
-  if (CACHE_FIELD_REJECTING_PROVIDERS.has(providerName)) {
+  if (providerName === 'bedrock') {
     delete unknown['cache_control'];
     delete unknown['prompt_cache_key'];
     delete unknown['prompt_cache_retention'];
@@ -201,21 +193,18 @@ export function forwardProviderOptions(value: unknown, providerName: string) {
  * Used by the OpenAI middleware when an Anthropic-style budget is provided
  * for an o-series model.
  */
-export function effortFromBudget(
-  budgetTokens: number,
-  maxOutputTokens?: number,
-): ReasoningEffort | undefined {
+export function effortFromBudget(budgetTokens: number, maxOutputTokens?: number) {
   if (budgetTokens <= 0) return undefined;
 
   const max = maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
   const fraction = budgetTokens / max;
 
-  if (fraction >= 0.85) return 'xhigh' as ReasoningEffort;
-  if (fraction >= 0.65) return 'high' as ReasoningEffort;
-  if (fraction >= 0.3) return 'medium' as ReasoningEffort;
-  if (fraction >= 0.1) return 'low' as ReasoningEffort;
+  if (fraction >= 0.85) return 'xhigh';
+  if (fraction >= 0.65) return 'high';
+  if (fraction >= 0.3) return 'medium';
+  if (fraction >= 0.1) return 'low';
 
-  return 'minimal' as ReasoningEffort;
+  return 'minimal';
 }
 
 export type PromptCachingOptions = {
@@ -285,9 +274,3 @@ export function parsePromptCachingOptions(opts: {
 
   return hasValue ? result : undefined;
 }
-
-/**
- * Providers that explicitly reject cache_control fields. `forwardLanguageParams`
- * should NOT forward caching options to these providers.
- */
-export const CACHE_FIELD_REJECTING_PROVIDERS = new Set(['bedrock']);

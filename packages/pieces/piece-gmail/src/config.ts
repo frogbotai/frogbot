@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 export const gmailAuth = z.object({
   accessToken: z.string().min(1).meta({ label: 'Access token', secret: true }),
-  refreshToken: z.string().optional().meta({ label: 'Refresh token', secret: true }),
 });
 export const gmailScopes = {
   'mail.google.com': 'https://mail.google.com/',

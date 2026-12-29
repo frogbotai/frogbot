@@ -17,7 +17,7 @@ import { formatAdminURL, mergeListSearchAndWhere } from 'payload/shared';
 import * as qs from 'qs-esm';
 import { Fragment, useCallback, useState } from 'react';
 
-import { useNotify } from '../../notify.js';
+import { useNotify, useTranslate } from '../../notify.js';
 import { useRecordLabels } from '../../records/recordLabels.js';
 import { readBulkResult } from './bulkResult.js';
 import { ListSelectionButton } from './ListSelectionBar.js';
@@ -74,8 +74,7 @@ export function DeleteMany({
   const { openModal } = useModal();
   const notify = useNotify();
   const labels = useRecordLabels();
-  const tf = (key: string, vars?: Record<string, unknown>) =>
-    i18n.t(key as Parameters<typeof i18n.t>[0], vars);
+  const tf = useTranslate();
 
   const [deletePermanently, setDeletePermanently] = useState(false);
   const confirmManyDeleteDrawerSlug = `${modalPrefix ? `${modalPrefix}-` : ''}confirm-delete-many-docs`;

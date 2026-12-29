@@ -1,12 +1,14 @@
 import type { Noun, VerbFlag, VerbInput } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, dojoList, segment } from '../dojo.js';
-import { ShareError } from '../error.js';
-import { dojoProgram, done } from '../io.js';
-import { findWorkspace } from '../workspaces.js';
-import { intoFlag, recipient, sendHandover, toFlag, withPayLink } from './handovers.js';
-import { count, relationId, whereEquals } from './resolve.js';
-import { namingPurge, purgeApps, purgeNotice, purgeTrashFlag, trashedApps } from './trash.js';
+import { DojoStop } from '../error.js';
+import { count } from '../format.js';
+import { done } from '../io.js';
+import { withPayLink } from '../payment.js';
+import { findWorkspace, inWorkspace, workspaceFlag } from '../workspaces.js';
+import { intoFlag, recipient, sendHandover, toFlag } from './handovers.js';
+import { byIdOrName, relationId, whereEquals } from './resolve.js';
+import { deleteWithPurge, purgedLine, purgeTrashFlag } from './trash.js';
 
 type Project = {
   id: string | number;
@@ -30,12 +32,6 @@ type Danger = {
 
 const adminNeeded = 'Admin access to the project or its workspace';
 
-const workspaceFlag: VerbFlag = {
-  type: 'string',
-  value: 'slug',
-  help: 'The workspace. Needed when you are in more than one.',
-};
-
 const inFlag: VerbFlag = {
   type: 'string',
   value: 'slug',
@@ -54,9 +50,6 @@ const shown = ({ id, name, workspace, isDefault }: Project): Shown => {
 };
 
 const line = ({ id, name, isDefault }: Shown) => `${id}  ${name}${isDefault ? '  (default)' : ''}`;
-
-const slugOf = (values: VerbInput['values']) =>
-  typeof values.workspace === 'string' ? values.workspace : undefined;
 
 async function listProjects(dojo: DojoClient, workspace?: string | number): Promise<Project[]> {
   const filter = workspace === undefined ? '' : `&${whereEquals('workspace', workspace)}`;
@@ -80,45 +73,28 @@ export async function resolveProject({
   workspace?: { id: string | number; label: string };
 }): Promise<Project> {
   const projects = await listProjects(dojo, workspace?.id);
-  const byId = projects.find(({ id }) => String(id) === ref);
+  const where = workspace ? ` in ${workspace.label}` : '';
 
-  if (byId) return byId;
-
-  const named = projects.filter(
-    ({ name }) => name.trim().toLowerCase() === ref.trim().toLowerCase(),
-  );
-
-  const [only] = named;
-
-  if (named.length > 1) {
-    throw new ShareError(
-      `"${ref}" names ${named.length} projects (${named.map(({ id }) => id).join(', ')}). Name one by its id.`,
-    );
-  }
-
-  if (!only) {
-    const where = workspace ? ` in ${workspace.label}` : '';
-
-    throw new ShareError(`No project "${ref}"${where}. projects list shows yours.`);
-  }
-
-  return only;
+  return byIdOrName(projects, ref, {
+    many: 'projects',
+    none: `No project "${ref}"${where}. projects list shows yours.`,
+  });
 }
 
 function movable(project: Project): Project {
   if (project.isDefault) {
-    throw new ShareError("The workspace's default project can't move. Move its apps one by one.");
+    throw new DojoStop("The workspace's default project can't move. Move its apps one by one.");
   }
 
   return project;
 }
 
-async function findProject({ io, dojo, positionals: [ref = ''], values }: VerbInput) {
-  const slug = slugOf(values);
-  const workspace = slug ? await findWorkspace({ dojo: dojo(), io, slug }) : undefined;
+async function findProject(input: VerbInput) {
+  const [ref = ''] = input.positionals;
+  const workspace = input.text('workspace') ? await inWorkspace(input) : undefined;
 
   return resolveProject({
-    dojo: dojo(),
+    dojo: input.dojo(),
     ref,
     ...(workspace && { workspace: { id: workspace.id, label: workspace.slug } }),
   });
@@ -131,28 +107,30 @@ export const projects: Noun = {
     list: {
       summary: 'List the projects you can see.',
       flags: { workspace: { ...workspaceFlag, help: 'Only projects in this workspace.' } },
-      run: async ({ io, dojo, values }) => {
-        const slug = slugOf(values);
-        const workspace = slug ? await findWorkspace({ dojo: dojo(), io, slug }) : undefined;
-        const listed = (await listProjects(dojo(), workspace?.id)).map(shown);
+      run: async (input) => {
+        const workspace = input.text('workspace') ? await inWorkspace(input) : undefined;
+        const listed = (await listProjects(input.dojo(), workspace?.id)).map(shown);
 
-        done(io, listed, listed.map(line));
+        done(input.io, listed, listed.map(line));
       },
     },
     create: {
       summary: 'Create a project. Dojo allows it on workspaces with Business features.',
       args: '<name>',
       flags: { workspace: workspaceFlag },
-      run: async ({ io, dojo, values, positionals: [name = ''] }) => {
-        const workspace = await findWorkspace({ dojo: dojo(), io, slug: slugOf(values) });
+      run: async (input) => {
+        const [name = ''] = input.positionals;
+        const workspace = await inWorkspace(input);
 
-        const { doc } = await dojoJSON<{ doc: Project }>(dojo(), '/api/projects?depth=0', {
+        const { doc } = await dojoJSON<{ doc: Project }>(input.dojo(), '/api/projects?depth=0', {
           method: 'POST',
           body: { workspace: workspace.id, name },
           what: `Dojo couldn't create the project in ${workspace.slug}`,
         });
 
-        done(io, shown(doc), [`[frogbot] Created ${doc.name} (${doc.id}) in ${workspace.slug}.`]);
+        done(input.io, shown(doc), [
+          `[frogbot] Created ${doc.name} (${doc.id}) in ${workspace.slug}.`,
+        ]);
       },
     },
     rename: {
@@ -185,40 +163,29 @@ export const projects: Noun = {
       confirm: true,
       run: async (input) => {
         const project = await findProject(input);
-        const purging = input.values['purge-trash'] === true;
-        const program = dojoProgram(input.io.program);
 
-        if (purging && project.isDefault) {
-          throw new ShareError(
+        if (input.values['purge-trash'] === true && project.isDefault) {
+          throw new DojoStop(
             `${project.name} is the workspace's default project, which Dojo never deletes, so nothing was deleted.`,
             2,
           );
         }
 
-        const trashed = purging
-          ? await trashedApps(input.dojo(), 'project', project.id, project.name, program)
-          : [];
-
-        await input.confirm(
-          `Delete the project ${project.name} (${project.id}) for good?${purgeNotice(trashed)}`,
-        );
-
-        await purgeApps(input.dojo(), trashed);
-
-        await namingPurge(purging ? trashed.map(({ slug: app }) => app) : undefined, program, () =>
-          dojoJSON(input.dojo(), `/api/projects/${segment(project.id)}`, {
-            method: 'DELETE',
-            what: `Dojo couldn't delete ${project.name}`,
-            needs: adminNeeded,
-          }),
-        );
-
-        const purged = trashed.map(({ slug }) => slug);
+        const purged = await deleteWithPurge(input, {
+          field: 'project',
+          id: project.id,
+          name: project.name,
+          question: `Delete the project ${project.name} (${project.id}) for good?`,
+          send: () =>
+            dojoJSON(input.dojo(), `/api/projects/${segment(project.id)}`, {
+              method: 'DELETE',
+              what: `Dojo couldn't delete ${project.name}`,
+              needs: adminNeeded,
+            }),
+        });
 
         done(input.io, { deleted: shown(project), purged }, [
-          ...(purged.length
-            ? [`[frogbot] Deleted for good from Trash: ${purged.join(', ')}.`]
-            : []),
+          ...purgedLine(purged),
           `[frogbot] Deleted the project ${project.name}.`,
         ]);
       },
@@ -258,11 +225,11 @@ export const projects: Noun = {
       args: '<project>',
       flags: { workspace: { ...intoFlag, help: `${intoFlag.help} Required.` } },
       confirm: true,
-      run: async ({ io, dojo, confirm, values, positionals: [ref = ''] }) => {
-        const slug = slugOf(values)?.trim();
+      run: async ({ io, dojo, confirm, text, positionals: [ref = ''] }) => {
+        const slug = text('workspace')?.trim();
 
         if (!slug) {
-          throw new ShareError('Name the workspace it moves into with --workspace <slug>.', 2);
+          throw new DojoStop('Name the workspace it moves into with --workspace <slug>.', 2);
         }
 
         const project = movable(await resolveProject({ dojo: dojo(), ref }));
@@ -297,7 +264,7 @@ export const projects: Noun = {
       flags: { to: toFlag, workspace: inFlag },
       confirm: true,
       run: async (input) => {
-        const email = recipient(input.values.to);
+        const email = recipient(input.text('to'));
         const project = movable(await findProject(input));
 
         await input.confirm(

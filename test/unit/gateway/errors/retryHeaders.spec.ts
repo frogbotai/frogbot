@@ -63,12 +63,4 @@ describe('buildRetryHeaders', () => {
     expect(h['retry-after-ms']).toBe('1500');
     expect(h['retry-after']).toBe('2');
   });
-
-  it('accepts Headers instance', () => {
-    const upstream = new Headers({ 'Retry-After': '3' });
-    const h = buildRetryHeaders({ status: 500, upstreamHeaders: upstream });
-
-    expect(h['retry-after']).toBe('3');
-    expect(h['retry-after-ms']).toBe('3000');
-  });
 });

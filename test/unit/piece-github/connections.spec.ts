@@ -10,8 +10,6 @@ import {
 import type { FrogBotRequest } from '../../../packages/frogbot/src/types/request.js';
 import { createGithub } from '../../../packages/pieces/piece-github/src/index.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const appAuth = { appId: '12345', privateKey: 'private-key', installationId: 67890 };
 
 afterEach(() => vi.unstubAllGlobals());

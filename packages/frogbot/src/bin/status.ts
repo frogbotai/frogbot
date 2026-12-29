@@ -1,3 +1,4 @@
+import { commandUsage } from './help.js';
 import { usageError } from './json.js';
 import { isAlive, listRegistrations, type Registration } from './service/registration.js';
 import { leftServer } from './service/stop.js';
@@ -20,33 +21,29 @@ function stoppedState(registration: Registration): string {
   return left ? `stopped (server left running, pid ${left})` : 'stopped';
 }
 
-/** One row per registered app; one whose supervisor is gone is `stopped`. */
-export function statusRows(registrations: Registration[], now = Date.now()): string[][] {
-  return registrations.map((registration) => {
-    const alive = isAlive(registration.pid);
+export type AppStatus = Pick<Registration, 'url' | 'mode' | 'advisory' | 'lastError'> & {
+  folder: string;
+  state: string;
+  uptime?: string;
+};
 
-    return [
-      registration.dir,
-      registration.url,
-      registration.mode ?? 'production',
-      alive ? registration.state : stoppedState(registration),
-      alive ? uptime(registration.startedAt, now) : '-',
-      (registration.lastError ?? '')
-        .split('\n')
-        .filter((line) => line.trim())
-        .at(-1) ?? '',
-    ];
-  });
+/** What `frogbot status` says about one registered app; one whose supervisor is gone is `stopped`. */
+export function appStatus(registration: Registration, now = Date.now()): AppStatus {
+  const alive = isAlive(registration.pid);
+  const errorLines = registration.lastError?.split('\n').filter((line) => line.trim());
+
+  return {
+    folder: registration.dir,
+    url: registration.url,
+    mode: registration.mode,
+    state: alive ? registration.state : stoppedState(registration),
+    uptime: alive ? uptime(registration.startedAt, now) : undefined,
+    lastError: errorLines?.at(-1),
+    advisory: alive ? registration.advisory : undefined,
+  };
 }
 
-/** One line per app that is up on a `next` with npm security advisories, naming the fix. */
-export function advisoryLines(registrations: Registration[]): string[] {
-  return registrations
-    .filter((registration) => registration.advisory && isAlive(registration.pid))
-    .map((registration) => `[frogbot] ${registration.dir}: ${registration.advisory}`);
-}
-
-export function formatTable(rows: string[][]): string {
+function formatTable(rows: string[][]): string {
   const widths = rows[0].map((_, column) => Math.max(...rows.map((row) => row[column].length)));
 
   return rows
@@ -60,35 +57,31 @@ export function formatTable(rows: string[][]): string {
 }
 
 /** `frogbot status`: prints a table of every app `up` started, and resolves to them for `--json`. */
-export function status(args: string[] = []): { apps: Record<string, unknown>[] } {
-  if (args.length) throw usageError('[frogbot] usage: frogbot status [--json]');
+export function status(args: string[] = []): { apps: AppStatus[] } {
+  if (args.length) throw usageError(commandUsage('status'));
 
-  const registrations = listRegistrations();
-  const rows = statusRows(registrations);
-  const apps = registrations.map((registration, i) => {
-    const [folder, url, mode, state, uptime, lastError] = rows[i];
+  const apps = listRegistrations().map((registration) => appStatus(registration));
 
-    return {
-      folder,
-      url,
-      mode,
-      state,
-      ...(uptime !== '-' && { uptime }),
-      ...(lastError && { lastError }),
-      ...(registration.advisory &&
-        isAlive(registration.pid) && { advisory: registration.advisory }),
-    };
-  });
-
-  if (!rows.length) {
+  if (!apps.length) {
     console.log('[frogbot] no apps are up; start one with `frogbot up` in its folder');
 
     return { apps };
   }
 
+  const rows = apps.map((app) => [
+    app.folder,
+    app.url,
+    app.mode,
+    app.state,
+    app.uptime ?? '-',
+    app.lastError ?? '',
+  ]);
+
   console.log(formatTable([['FOLDER', 'URL', 'MODE', 'STATE', 'UPTIME', 'LAST ERROR'], ...rows]));
 
-  for (const line of advisoryLines(registrations)) console.log(line);
+  for (const { folder, advisory } of apps) {
+    if (advisory) console.log(`[frogbot] ${folder}: ${advisory}`);
+  }
 
   return { apps };
 }

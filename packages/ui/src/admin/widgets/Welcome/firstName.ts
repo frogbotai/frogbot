@@ -1,6 +1,4 @@
-function text(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
+import { text } from '../../../lib/text.js';
 
 function call(name: string): string | undefined {
   return (/^\S*@\S*$/.test(name) ? name.split('@')[0] : name.split(/\s+/)[0]) || undefined;

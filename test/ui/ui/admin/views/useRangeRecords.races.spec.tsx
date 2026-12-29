@@ -5,36 +5,22 @@ import {
   type RecordRange,
   useRangeRecords,
 } from '../../../../../packages/ui/src/admin/views/records/useRangeRecords';
+import {
+  FakeEventSource,
+  openSources,
+  stubEventSource,
+} from '../../../../__helpers/shared/fakeEventSource.js';
 
 vi.mock('@payloadcms/ui', () => ({
   useConfig: () => ({
     config: { routes: { api: '/api' } },
-    getEntityConfig: () => ({ admin: { useAsTitle: 'title' }, slug: 'tasks' }),
+    getEntityConfig: () => ({
+      admin: { custom: { frogbot: { live: true } }, useAsTitle: 'title' },
+      slug: 'tasks',
+    }),
   }),
   useListQuery: () => ({ hasActiveFilters: false, query: {} }),
 }));
-
-class FakeEventSource {
-  static all: FakeEventSource[] = [];
-  closed = false;
-  listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
-
-  constructor(public url: string) {
-    FakeEventSource.all.push(this);
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  close() {
-    this.closed = true;
-  }
-
-  emit(type: string, data = '') {
-    this.listeners.get(type)?.forEach((listener) => listener({ data } as MessageEvent<string>));
-  }
-}
 
 type Doc = { dueAt: string; id: number; title: string; updatedAt: string };
 
@@ -50,10 +36,9 @@ describe('calendar range and live changes', () => {
   const held: (() => void)[] = [];
 
   beforeEach(() => {
-    FakeEventSource.all = [];
     holdIds = false;
     held.length = 0;
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
 
     vi.stubGlobal(
       'fetch',
@@ -62,12 +47,12 @@ describe('calendar range and live changes', () => {
         const value = (suffix: string) => params.find(([key]) => key.endsWith(suffix))?.[1];
         const ids = value('[id][in]')?.split(',');
         const from = value('[dueAt][greater_than_equal]');
-        const to = value('[dueAt][less_than]');
+        const to = value('[dueAt][less_than_equal]');
         const docs = server.filter(
           (doc) =>
             (!ids || ids.includes(String(doc.id))) &&
             (!from || doc.dueAt >= from) &&
-            (!to || doc.dueAt < to),
+            (!to || doc.dueAt <= to),
         );
 
         const reply = () =>
@@ -110,9 +95,6 @@ describe('calendar range and live changes', () => {
           limit: 100,
           normalize: (doc) => ({ ...doc, id: String(doc.id), start: doc.dueAt as string }),
           range,
-          rangeWhere: (target) => ({
-            dueAt: { greater_than_equal: target.start, less_than: target.end },
-          }),
           start: 'dueAt',
         }),
       { initialProps: { range: weekA } },
@@ -177,9 +159,6 @@ describe('reviewer findings on range views', () => {
           limit: 100,
           normalize: (raw) => ({ ...raw, id: String(raw.id), start: raw.dueAt as string }),
           range,
-          rangeWhere: (target) => ({
-            dueAt: { greater_than_equal: target.start, less_than: target.end },
-          }),
           start: 'dueAt',
         }),
       { initialProps: { range: weekA } },
@@ -196,10 +175,9 @@ describe('reviewer findings on range views', () => {
     );
 
   beforeEach(() => {
-    FakeEventSource.all = [];
     requests = [];
     hold = () => false;
-    vi.stubGlobal('EventSource', FakeEventSource);
+    stubEventSource();
 
     vi.stubGlobal(
       'fetch',
@@ -208,13 +186,13 @@ describe('reviewer findings on range views', () => {
         const value = (suffix: string) => params.find(([key]) => key.endsWith(suffix))?.[1];
         const ids = value('[id][in]')?.split(',');
         const from = value('[dueAt][greater_than_equal]');
-        const to = value('[dueAt][less_than]');
+        const to = value('[dueAt][less_than_equal]');
         const docs = server
           .filter(
             (row) =>
               (!ids || ids.includes(String(row.id))) &&
               (!from || row.dueAt >= from) &&
-              (!to || row.dueAt < to),
+              (!to || row.dueAt <= to),
           )
           .map((row) => ({ ...row }));
 
@@ -254,7 +232,7 @@ describe('reviewer findings on range views', () => {
     await waitFor(() => expect(requests.filter(({ ids }) => !ids).length).toBeGreaterThan(1));
 
     expect(result.current.data).toBeUndefined();
-    expect(FakeEventSource.all.filter(({ closed }) => !closed)).toHaveLength(1);
+    expect(openSources()).toHaveLength(1);
 
     server[1] = doc(2, '2026-08-31T12:00:00.000Z', 'B, renamed in the gap', 2);
     pushChange(2, server[1].updatedAt);

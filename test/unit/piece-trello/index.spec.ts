@@ -2,25 +2,19 @@ import { createHmac } from 'node:crypto';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import {
   pieceActionDefinition,
   pieceFactoryDefinition,
   pieceInstanceRuntime,
-  pieceInstanceTools,
 } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { createCard } from '../../../packages/pieces/piece-trello/src/actions.js';
-import {
-  createTrello,
-  trelloActions,
-  trelloTriggers,
-} from '../../../packages/pieces/piece-trello/src/index.js';
+import { createTrello } from '../../../packages/pieces/piece-trello/src/index.js';
 import {
   cardCreated,
   cardDeadline,
   cardMovedToList,
 } from '../../../packages/pieces/piece-trello/src/triggers.js';
+import { json } from '../pieces/fetchRecorder.js';
 
 const auth = {
   username: 'trello-key',
@@ -35,13 +29,6 @@ const req = () =>
     },
     user: null,
   }) as never;
-
-function json(value: unknown, status = 200) {
-  return new Response(JSON.stringify(value), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 function webhookRequest(delivery: unknown, webhookUrl: string, valid = true) {
   const body = JSON.stringify(delivery);
@@ -60,15 +47,6 @@ function webhookRequest(delivery: unknown, webhookUrl: string, valid = true) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('trello', () => {
-  it('exposes the full semantic action and trigger inventory', () => {
-    const trello = createTrello({ auth });
-
-    expect(pieceInstanceTools(trello)?.map(({ slug }) => slug)).toEqual(
-      trelloActions.map((slug) => `trello_${slug}`),
-    );
-    expect(Object.keys(trello.triggers)).toEqual(trelloTriggers);
-  });
-
   it('requires the basic-auth API key and token fields', () => {
     const definition = pieceFactoryDefinition(createTrello);
 
