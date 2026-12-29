@@ -78,7 +78,7 @@
               {
                 "group": "VMs",
                 "expanded": false,
-                "pages": ["vm/overview"]
+                "pages": ["vm/overview", "vm/environments"]
               },
               {
                 "group": "Access Control",

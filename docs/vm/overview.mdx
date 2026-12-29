@@ -105,7 +105,7 @@ await frogbot.vm.delete({ id: vm.id })
 
 | Method | Does |
 | --- | --- |
-| `create({ machine?, contextRefs? })` | Makes a VM and its [machine](#machines). The caller becomes its owner. `contextRefs` names the documents it belongs to, such as a chat. |
+| `create({ machine?, environment?, contextRefs? })` | Makes a VM from a [machine](#machines) or a named [environment](/vm/environments). The caller becomes its owner. `contextRefs` names the documents it belongs to, such as a chat. |
 | `get({ id })` | Returns one VM. |
 | `find({ contextRef?, limit?, page? })` | Returns `{ docs, hasNextPage }`, the VMs the caller may read, newest first. `limit` is 1 to 100 and defaults to 10. |
 | `inspect({ id })` | Asks the adapter for the machine's state, saves it and returns the VM. |
@@ -128,7 +128,7 @@ Every method also takes these, to say who the call runs as:
 
 Don't create or start a VM inside a database transaction. A rollback removes the record but not its machine, and on SQLite a `start` fails inside any open transaction.
 
-A VM is `{ id, owner, contextRefs, environment, machine, binding, branchOf, state, stateReason, createdAt, updatedAt }`. `environment` is unused for now. It holds no adapter name, because an app has one adapter. `state` is one of:
+A VM is `{ id, owner, contextRefs, environment, machine, binding, branchOf, state, stateReason, createdAt, updatedAt }`. `environment` holds the name of the environment used to create it, if any. It holds no adapter name, because an app has one adapter. `state` is one of:
 
 | State | Means |
 | --- | --- |
@@ -143,14 +143,14 @@ VMs live in a hidden `vms` collection with no REST or GraphQL access. Use `frogb
 
 ## Machines
 
-The adapter says how to reach the VM service. `machine` says what one VM is made of, so each can differ. The adapter turns these fields into its backend's own request.
+The adapter says how to reach the VM service. `machine` says what one VM is made of, so each can differ. The adapter turns these fields into its backend's own request. Use [environments](/vm/environments) to reuse a machine definition, run setup scripts and refresh credentials on each start.
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `image` | `string` | The adapter's | An OCI image, such as `node:22`. |
 | `size` | `{ cpus?, memoryMb?, diskGb? }` | The adapter's | Whole numbers. |
 | `env` | `Record<string, string>` | — | Plain env vars. They are stored with the VM, so put a secret in `credentials`. |
-| `network` | `'open' \| 'none' \| string[]` | `'none'` | What the machine may reach, besides its credentials' hosts. `start({ network })` replaces it. |
+| `network` | `'open' \| 'none' \| VMHostRule[]` | `'none'` | The hosts the VM can reach in addition to its credentials' hosts. A rule can include [limits](/vm/environments#network). `start({ network })` replaces it. |
 | `workdir` | `string` | The adapter's | Where commands start, and what relative file paths begin from. |
 | `credentials` | `Record<string, { hosts, inVm? }>` | — | Secret env vars by name. See [Credentials](#credentials). |
 
