@@ -29,8 +29,9 @@ type JobDocument = { taskSlug?: string; input?: TurnJobInput };
 /**
  * Resumes a job turn whose lease ran out, as when its server went away mid-turn: claims it with a
  * new `attempt` and queues a job that continues it. A turn that never started, such as one a
- * draining server queued, starts fresh: no restart note and no resume counted. `lost` when another runner claimed it first,
- * `unavailable` when it can't resume, because someone stopped it or its job is gone.
+ * draining server queued, starts without the restart note; every claim counts toward the cap.
+ * `lost` when another runner claimed it first, `unavailable` when it can't resume, because someone
+ * stopped it or its job is gone.
  */
 export async function resumeTurn({
   req,
@@ -71,7 +72,7 @@ export async function resumeTurn({
     data: {
       attempt: claim.attempt,
       leaseUntil: leaseUntil(),
-      ...(ran ? { resumes: (turn.resumes ?? 0) + 1 } : {}),
+      resumes: (turn.resumes ?? 0) + 1,
     },
   });
 

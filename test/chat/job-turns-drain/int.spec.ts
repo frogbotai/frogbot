@@ -278,6 +278,6 @@ describe('draining job turns', () => {
     expect(texts((await replies(chatId))[0])).toEqual(['Done.']);
     expect(model.requests).toHaveLength(1);
     expect(JSON.stringify(model.requests[0])).not.toContain(RESTART_NOTE);
-    expect((await turnRow(chatId)).resumes).toBe(0);
+    expect((await turnRow(chatId)).resumes).toBe(1);
   });
 });
