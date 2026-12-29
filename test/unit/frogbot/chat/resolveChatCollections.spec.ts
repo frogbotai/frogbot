@@ -233,7 +233,7 @@ describe('resolveChatCollections', () => {
 
   it('trashes and restores only the consults and threads a chat started', async () => {
     const chats = resolveChatCollections(make([])).collections.find((c) => c.slug === 'chats');
-    const update = vi.fn();
+    const update = vi.fn().mockResolvedValue({ docs: [], errors: [] });
     const req = { frogbot: { update } };
     const trashHook = chats?.hooks?.afterChange?.at(-2);
 

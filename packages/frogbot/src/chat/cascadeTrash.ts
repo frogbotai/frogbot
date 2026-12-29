@@ -30,7 +30,7 @@ export function cascadeTrash(
 
           if (Boolean(deletedAt) === Boolean(previous)) return doc;
 
-          await req.frogbot.update({
+          const result = await req.frogbot.update({
             collection: config.slug,
             where: {
               and: [
@@ -45,6 +45,14 @@ export function cascadeTrash(
             req,
             overrideAccess: true,
           });
+
+          const [error] = result.errors;
+
+          if (error) {
+            throw new Error(
+              `[frogbot] Could not ${deletedAt ? 'trash' : 'restore'} ${config.slug} ${String(error.id)} with ${String(doc.id)}: ${error.message}`,
+            );
+          }
 
           return doc;
         },
