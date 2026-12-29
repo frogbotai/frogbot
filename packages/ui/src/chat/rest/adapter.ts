@@ -172,6 +172,15 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
     return result.settlement;
   };
 
+  const stopTurn = async (agent: string, chatId: ChatId, turnId: string) => {
+    await chatRequest(sdk, `/agents/${encodeURIComponent(agent)}/chats/${segment(chatId)}/stop`, {
+      method: 'POST',
+      json: { turnId },
+    }).catch((error: unknown) => {
+      if (!(error instanceof FrogBotSDKError) || error.status !== 409) throw error;
+    });
+  };
+
   return {
     loadManifest: async ({ signal }): Promise<ChatManifest | null> => {
       const [server, agents] = await Promise.all([
@@ -196,11 +205,13 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         ...(server.files ? { files: true } : {}),
       };
     },
-    createTransport: ({ agent, request, onChatId }) =>
+    createTransport: ({ agent, request, onChatId, onTurnId }) =>
       new FrogBotChatTransport({
         agentSlug: agent,
         sdk,
         onChatId,
+        onTurnId,
+        stopTurn: (chatId, turnId) => stopTurn(agent, chatId, turnId),
         prepareSendMessagesRequest: prepareChatRequest(request),
       }),
     listChats: async ({ agent, page, limit }) => {
@@ -279,6 +290,7 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
 
       return state;
     },
+    stopTurn,
     dismissToolCall: (agent, chatId, toolCallId) =>
       settle(agent, chatId, { toolCallId, dismissed: true }),
     answerApproval: (agent, chatId, toolCallId, { approved, reason }) =>
