@@ -1,4 +1,10 @@
-import type { Access, CollectionConfig, Field, Where } from 'frogbot';
+import {
+  type Access,
+  type CollectionConfig,
+  type Field,
+  formatAdminURL,
+  type Where,
+} from 'frogbot';
 
 const STATUSES = ['working', 'needs-you', 'done', 'failed'] as const;
 
@@ -27,9 +33,10 @@ const agentField: Field = {
 
             if (typeof chat !== 'string' || !chat || !config.enabled) return null;
 
-            const admin = req.frogbot.config.routes.admin;
-
-            return `${admin === '/' ? '' : admin}/collections/${config.chatsSlug}/${chat}`;
+            return formatAdminURL({
+              adminRoute: req.frogbot.config.routes.admin,
+              path: `/collections/${config.chatsSlug}/${chat}`,
+            });
           },
         ],
       },

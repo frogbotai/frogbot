@@ -288,8 +288,7 @@ async function requestForActor({
   chat: ChatDocument;
   actor?: TurnActor | null;
 }): Promise<FrogBotRequest> {
-  const collection =
-    actor?.user?.collection || (await frogbot.config._internal.payloadConfig).admin.user;
+  const collection = actor?.user?.collection || frogbot.config.admin.user;
 
   const user = actor?.user
     ? await frogbot.findByID({

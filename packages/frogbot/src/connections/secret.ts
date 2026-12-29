@@ -89,9 +89,7 @@ export function buildSecretEndpoints({
       }
 
       try {
-        const metadata = await (
-          await req.frogbot.connections.store
-        ).upsert({
+        const metadata = await req.frogbot.connections.store.upsert({
           ...(app === undefined ? { owner: { id: user.id, collection: userSlug } } : { app }),
           piece: entry.piece.piece,
           method: 'secret',

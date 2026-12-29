@@ -16,7 +16,7 @@ import {
   type MentionCollection,
   type MentionData,
   type MentionFeatureClientProps,
-  personName,
+  recordLabel,
 } from '../shared.js';
 
 const LIMIT = 5;
@@ -54,7 +54,7 @@ class MentionOption extends MenuOption {
 function recordOption(row: Row, collection: MentionCollection): MentionOption {
   const title = row[collection.titleField];
   const email = collection.auth && typeof row.email === 'string' ? row.email : undefined;
-  const label = personName(row, collection.titleField);
+  const label = recordLabel(row, collection.titleField);
   const named = typeof title === 'string' && title && collection.titleField !== 'email';
 
   return new MentionOption({

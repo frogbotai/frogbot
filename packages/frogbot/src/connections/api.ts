@@ -1,6 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
-import { getPayloadConfig } from '../config/getPayloadConfig.js';
 import { frogbotError, type FrogBotErrorCode } from '../errors/catalog.js';
 import type { FrogBotError } from '../errors/FrogBotError.js';
 import { isFrogBotError } from '../errors/isFrogBotError.js';
@@ -72,7 +71,7 @@ type ConnectionsState = {
   credentialKeys: Map<string, { fingerprint: string; key: object }>;
   frogbot: FrogBot;
   identitySecret: Buffer;
-  storePromise?: Promise<ConnectionStore>;
+  store?: ConnectionStore;
 };
 
 const states = new WeakMap<Connections, ConnectionsState>();
@@ -152,22 +151,18 @@ function credentialKey(
   return identity.key;
 }
 
-async function requestOwner(
-  frogbot: FrogBot,
-  req: FrogBotRequest,
-): Promise<ConnectionOwner | undefined> {
-  const { admin } = await getPayloadConfig(frogbot.config);
+function requestOwner(frogbot: FrogBot, req: FrogBotRequest): ConnectionOwner | undefined {
   const user = req.user;
 
-  if (user?.collection === admin.user && isId(user.id)) {
+  if (user?.collection === frogbot.config.admin.user && isId(user.id)) {
     return { id: user.id, collection: user.collection };
   }
 
   return undefined;
 }
 
-async function requireOwner(frogbot: FrogBot, req: FrogBotRequest): Promise<ConnectionOwner> {
-  const owner = await requestOwner(frogbot, req);
+function requireOwner(frogbot: FrogBot, req: FrogBotRequest): ConnectionOwner {
+  const owner = requestOwner(frogbot, req);
   if (!owner) throw new Error('Connections require an owner from the admin user collection.');
 
   return owner;
@@ -183,13 +178,14 @@ export class Connections {
     });
   }
 
-  get store(): Promise<ConnectionStore> {
+  get store(): ConnectionStore {
     const state = connectionsState(this);
 
-    return (state.storePromise ??= getPayloadConfig(state.frogbot.config).then(
-      ({ admin }) =>
-        new ConnectionStore({ frogbot: state.frogbot, config: state.config, userSlug: admin.user }),
-    ));
+    return (state.store ??= new ConnectionStore({
+      frogbot: state.frogbot,
+      config: state.config,
+      userSlug: state.frogbot.config.admin.user,
+    }));
   }
 
   async resolve(args: ConnectionResolveArgs): Promise<unknown> {
@@ -221,7 +217,7 @@ export class Connections {
     let holder: ConnectionHolder | undefined;
     if (as !== undefined) holder = { app: as };
     else {
-      const owner = await requestOwner(frogbot, req);
+      const owner = requestOwner(frogbot, req);
       holder = owner && { owner };
     }
 
@@ -264,7 +260,7 @@ export class Connections {
     const notLinked = as === undefined ? 'is not linked' : `app '${as}' is not linked`;
     let row;
     try {
-      const store = await this.store;
+      const store = this.store;
       const rows = holder && entry ? await store.rows({ ...holder, piece: slug }) : [];
       const picked =
         connection === undefined
@@ -307,7 +303,7 @@ export class Connections {
     ) {
       try {
         row = await refreshOAuthConnection({
-          store: await this.store,
+          store: this.store,
           holder: holder!,
           piece: entry.piece,
           id: row.id,
@@ -354,8 +350,8 @@ export class Connections {
 
   async list({ req }: { req: FrogBotRequest }) {
     const { credentialKeys, frogbot } = connectionsState(this);
-    const owner = await requireOwner(frogbot, req);
-    const rows = await (await this.store).list({ owner });
+    const owner = requireOwner(frogbot, req);
+    const rows = await this.store.list({ owner });
     const prefix = `${JSON.stringify(connectionHolderKey({ owner })).slice(0, -1)},`;
     const current = new Set(rows.map((row) => rowKey({ owner }, row.id)));
 
@@ -371,9 +367,9 @@ export class Connections {
    */
   async slots({ req }: { req: FrogBotRequest }): Promise<ConnectionMetadata[]> {
     const { frogbot } = connectionsState(this);
-    await requireOwner(frogbot, req);
+    requireOwner(frogbot, req);
 
-    return (await this.store).slots();
+    return this.store.slots();
   }
 
   /**
@@ -390,11 +386,11 @@ export class Connections {
     piece: string;
   }): Promise<boolean> {
     const { config, credentialKeys, frogbot } = connectionsState(this);
-    await requireOwner(frogbot, req);
+    requireOwner(frogbot, req);
 
     const entry = connectionEntry(config, { app, piece });
     if (!entry) return false;
-    const store = await this.store;
+    const store = this.store;
     const holder = { app };
     const row = defaultRow(await store.rows({ ...holder, piece }));
     if (!row) return false;
@@ -410,8 +406,8 @@ export class Connections {
 
   async delete({ req, id }: { req: FrogBotRequest; id: ConnectionID }): Promise<boolean> {
     const { config, credentialKeys, frogbot } = connectionsState(this);
-    const owner = await requireOwner(frogbot, req);
-    const store = await this.store;
+    const owner = requireOwner(frogbot, req);
+    const store = this.store;
     const row = (await this.list({ req })).find((row) => String(row.id) === String(id));
     if (!row) return false;
 
@@ -438,8 +434,8 @@ export class Connections {
   /** Makes the caller's row `id` the default account of its piece; `undefined` if it isn't theirs. */
   async setDefault({ req, id }: { req: FrogBotRequest; id: ConnectionID }) {
     const { config, frogbot } = connectionsState(this);
-    const owner = await requireOwner(frogbot, req);
-    const store = await this.store;
+    const owner = requireOwner(frogbot, req);
+    const store = this.store;
     const row = (await store.list({ owner })).find((row) => String(row.id) === String(id));
     if (!row || !connectionEntry(config, { piece: row.piece })) return;
 
@@ -455,7 +451,7 @@ export class Connections {
   }): Promise<AuthorizationRequirement[]> {
     const { config, frogbot } = connectionsState(this);
     const requirements = new Map<string, AuthorizationRequirement>();
-    const { routes } = await getPayloadConfig(frogbot.config);
+    const { routes } = frogbot.config;
 
     for (const piece of new Set(pieces)) {
       const entry = connectionEntry(config, { piece: piece.piece });
