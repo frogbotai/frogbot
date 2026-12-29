@@ -1,5 +1,5 @@
+import { auth as google } from '@googleapis/drive';
 import { pieceConformance } from 'frogbot/pieces/test';
-import { google } from 'googleapis';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -90,10 +90,10 @@ describe('native Google Drive contract', () => {
     });
 
     vi.stubGlobal('fetch', network);
-    const setCredentials = google.auth.OAuth2.prototype.setCredentials;
+    const setCredentials = google.OAuth2.prototype.setCredentials;
 
-    vi.spyOn(google.auth.OAuth2.prototype, 'setCredentials').mockImplementation(function (
-      this: InstanceType<typeof google.auth.OAuth2>,
+    vi.spyOn(google.OAuth2.prototype, 'setCredentials').mockImplementation(function (
+      this: InstanceType<typeof google.OAuth2>,
       credentials: Parameters<typeof setCredentials>[0],
     ) {
       setCredentials.call(this, credentials);

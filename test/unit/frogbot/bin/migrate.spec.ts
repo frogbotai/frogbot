@@ -126,9 +126,8 @@ describe('migrate', () => {
       const thrown = await migrate(['migrate:status']).catch((error: unknown) => error);
 
       expect(exitCodeOf(thrown)).toBe(2);
-      expect(failureJson('migrate:status', thrown).error).toMatchObject({
-        code: 'request.invalid',
-        detail: '`port` must be a number.',
+      await expect(failureJson('migrate:status', thrown)).resolves.toMatchObject({
+        error: { code: 'request.invalid', detail: '`port` must be a number.' },
       });
     });
 

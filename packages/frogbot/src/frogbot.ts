@@ -99,7 +99,6 @@ import { TriggerSubscriptions } from './triggers/subscriptions.js';
 import { writeGeneratedTypes } from './typegen/index.js';
 import type { CollectionSlug, TypedCollection } from './types/generated.js';
 import type { FrogBotRequest } from './types/request.js';
-import { warnMovedStaticDirs } from './uploads/missingFile.js';
 import { isRecord } from './utilities/isRecord.js';
 import type {
   CountVersionsArgs,
@@ -480,10 +479,6 @@ async function initialize(
       '[frogbot] No email adapter provided. Emails will be logged but not sent. ' +
         'Pass an `email` adapter to enable delivery.',
     );
-  }
-
-  if (process.env.NEXT_PHASE !== 'phase-production-build') {
-    await warnMovedStaticDirs({ collections: payload.config.collections, logger: frogbot.logger });
   }
 
   refresh(frogbot, config);

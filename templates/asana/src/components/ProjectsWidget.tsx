@@ -11,59 +11,52 @@ import {
   OptionPill,
 } from '@frogbotai/ui';
 import { PlusSignIcon } from '@frogbotai/ui/icons';
-import type { WidgetServerProps } from 'frogbot';
-
-import { relationId } from '../hooks/tasks';
+import type { Where, WidgetServerProps } from 'frogbot';
 
 const colors = ['blue', 'green', 'purple', 'pink', 'yellow', 'red'] as const;
 
 const SHOWN = 6;
 
-type Counts = { open: number; overdue: number };
-
-function startOfToday(): number {
+function startOfToday(): Date {
   const now = new Date();
 
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 /**
  * Asana Home's projects: the projects with the most open work first, each with its open and
- * overdue counts and a bar of how much is done. Open and overdue come from one query of open
- * tasks; done comes from a count per shown project.
+ * overdue counts and a bar of how much is done. The database counts the tasks, one number per
+ * project, so the widget never loads them.
  */
 export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
-  const { docs: tasks } = await req.frogbot.find({
-    collection: 'tasks',
-    depth: 0,
-    overrideAccess: false,
-    pagination: false,
-    req,
-    select: { dueDate: true, project: true },
-    where: {
-      and: [{ project: { exists: true } }, { completed: { not_equals: true } }],
-    },
-  });
+  const countTasks = async (where: Where) => {
+    const { groups } = await req.frogbot.aggregate({
+      collection: 'tasks',
+      groupBy: 'project',
+      overrideAccess: false,
+      req,
+      values: { tasks: { count: true } },
+      where: { and: [{ project: { exists: true } }, where] },
+    });
 
-  const today = startOfToday();
-  const counts = new Map<number | string, Counts>();
+    return new Map(
+      groups.map(({ group, values }) => [
+        group.project as number | string,
+        values.tasks,
+      ]),
+    );
+  };
 
-  for (const task of tasks) {
-    const project = relationId(task.project);
+  const [open, overdue, done] = await Promise.all([
+    countTasks({ completed: { not_equals: true } }),
+    countTasks({
+      completed: { not_equals: true },
+      dueDate: { less_than: startOfToday().toISOString() },
+    }),
+    countTasks({ completed: { equals: true } }),
+  ]);
 
-    if (project === undefined) continue;
-
-    const count = counts.get(project) ?? { open: 0, overdue: 0 };
-
-    count.open += 1;
-    if (task.dueDate && new Date(String(task.dueDate)).getTime() < today) {
-      count.overdue += 1;
-    }
-
-    counts.set(project, count);
-  }
-
-  const busiest = [...counts.keys()];
+  const busiest = [...open.keys()];
   const { docs: busy } = busiest.length
     ? await req.frogbot.find({
         collection: 'projects',
@@ -76,7 +69,7 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
       })
     : { docs: [] };
 
-  const openOf = (id: number | string) => counts.get(id)?.open ?? 0;
+  const openOf = (id: number | string) => open.get(id) ?? 0;
   const top = busy
     .sort((a, b) => openOf(b.id) - openOf(a.id) || a.name.localeCompare(b.name))
     .slice(0, SHOWN);
@@ -97,33 +90,16 @@ export async function ProjectsWidget({ permissions, req }: WidgetServerProps) {
         })
       : { docs: [] };
 
-  const projects = [...top, ...idle];
-  const done = await Promise.all(
-    projects.map(
-      async ({ id }) =>
-        (
-          await req.frogbot.count({
-            collection: 'tasks',
-            overrideAccess: false,
-            req,
-            where: {
-              and: [
-                { project: { equals: id } },
-                { completed: { equals: true } },
-              ],
-            },
-          })
-        ).totalDocs,
-    ),
-  );
-
-  const shown = projects.map((project, index) => {
-    const { open, overdue } = counts.get(project.id) ?? { open: 0, overdue: 0 };
-    const finished = done[index] ?? 0;
+  const shown = [...top, ...idle].map((project, index) => {
+    const count = {
+      done: done.get(project.id) ?? 0,
+      open: open.get(project.id) ?? 0,
+      overdue: overdue.get(project.id) ?? 0,
+    };
 
     return {
       color: colors[index % colors.length],
-      count: { done: finished, open, overdue, total: open + finished },
+      count: { ...count, total: count.open + count.done },
       project,
     };
   });

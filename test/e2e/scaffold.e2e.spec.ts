@@ -323,7 +323,7 @@ describe.skipIf(!RUN_E2E).each(templates)(
               return response;
             },
           }),
-          prepareSendMessagesRequest: prepareChatRequest(),
+          prepareSendMessagesRequest: prepareChatRequest(() => ({})),
         });
 
         const stream = await transport.sendMessages({

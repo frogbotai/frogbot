@@ -9,7 +9,7 @@ import {
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 import { stopJobs } from '../../packages/frogbot/dist/jobs/stop.js';
-import { adapterName, bootJobsFixture, deferred } from './fixture.js';
+import { adapterName, bootJobsFixture } from './fixture.js';
 
 const replaced: string[] = [];
 
@@ -162,7 +162,10 @@ it('leaves the rest of the queue to the next server when it stops half way', asy
   const stopping = await startServer();
 
   for (let i = 0; i < 15; i++) {
-    fixture.gates.set(`stop-${i}`, { entered: deferred(), release: deferred() });
+    fixture.gates.set(`stop-${i}`, {
+      entered: Promise.withResolvers<void>(),
+      release: Promise.withResolvers<void>(),
+    });
 
     await queue(stopping, `stop-${i}`);
   }

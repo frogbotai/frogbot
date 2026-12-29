@@ -1,4 +1,4 @@
-import { type gmail_v1, google } from 'googleapis';
+import { auth as google, gmail, type gmail_v1 } from '@googleapis/gmail';
 
 import { gmailAuth } from './config.js';
 
@@ -6,10 +6,10 @@ export type Gmail = gmail_v1.Gmail;
 
 export function createGmailClient({ auth }: { auth: unknown }) {
   const credential = gmailAuth.parse(auth);
-  const oauth = new google.auth.OAuth2();
+  const oauth = new google.OAuth2();
   oauth.setCredentials({ access_token: credential.accessToken });
 
-  return google.gmail({ version: 'v1', auth: oauth });
+  return gmail({ version: 'v1', auth: oauth });
 }
 
 export async function authorize(client: Gmail, url: URL, headers: Headers) {

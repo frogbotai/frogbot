@@ -1,4 +1,4 @@
-import { type drive_v3, google } from 'googleapis';
+import { auth as google, drive, type drive_v3 } from '@googleapis/drive';
 import { z } from 'zod';
 
 export const googleDriveAuth = z.object({
@@ -11,10 +11,10 @@ export type GoogleDriveClient = drive_v3.Drive;
 
 export function createGoogleDriveClient({ auth }: { auth: unknown }): GoogleDriveClient {
   const credential = googleDriveAuth.parse(auth);
-  const oauth = new google.auth.OAuth2();
+  const oauth = new google.OAuth2();
   oauth.setCredentials({ access_token: credential.accessToken });
 
-  return google.drive({ version: 'v3', auth: oauth });
+  return drive({ version: 'v3', auth: oauth });
 }
 
 export async function authorize(client: GoogleDriveClient, url: URL, headers: Headers) {

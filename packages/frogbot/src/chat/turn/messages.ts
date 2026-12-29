@@ -1,5 +1,6 @@
 import type { DynamicToolUIPart, ToolSet, ToolUIPart, UIMessage } from 'ai';
 import { getToolName, isToolUIPart } from 'ai';
+import type { Where } from 'payload';
 
 import { TURN_CONTEXT_FIELD } from '../../agents/context/store.js';
 import type { DocID } from '../../collections/config/types.js';
@@ -8,6 +9,7 @@ import { frogbotError } from '../../errors/catalog.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { MessageUsage } from '../collections/messages.js';
 import { mergeUsage, MESSAGE_USAGE_CONTEXT_KEY, SENT_MESSAGES } from '../collections/messages.js';
+import { latestCompaction } from '../compaction/history.js';
 import { messagesToUIMessages, type PersistedMessage } from '../messagesToUIMessages.js';
 import { messageText } from '../messageText.js';
 import { validateChatMessages } from '../validateMessages.js';
@@ -33,6 +35,8 @@ export type TurnMessageDocument = {
 };
 
 const MAX_WRITE_ATTEMPTS = 5;
+
+const HISTORY_PAGE = 50;
 
 /** The error the model reads for a call cut off by a stop or a crash. */
 export const INTERRUPTED_TOOL_ERROR = 'Interrupted before the tool call completed.';
@@ -167,6 +171,10 @@ export async function findSentMessages({
   return docs as TurnMessageDocument[];
 }
 
+/**
+ * A chat's messages, oldest first, back to at least the first one its latest compaction keeps, or
+ * all of them when it has none. Reads the newest first, in growing pages.
+ */
 export async function loadChatHistory({
   req,
   chatId,
@@ -176,9 +184,69 @@ export async function loadChatHistory({
   chatId: DocID;
   tools: ToolSet;
 }): Promise<UIMessage[]> {
-  const history = await findSentMessages({ req, chatId, overrideAccess: true });
+  const newest: TurnMessageDocument[] = [];
 
-  return validateChatMessages(messagesToUIMessages(history.map(withUsage)), tools);
+  for (;;) {
+    const limit = newest.length * 3 || HISTORY_PAGE;
+
+    const { docs } = await req.frogbot.find({
+      collection: messagesConfig(req).messagesSlug,
+      where: {
+        and: [{ chat: { equals: chatId } }, SENT_MESSAGES, ...olderThan(newest)],
+      },
+      sort: ['-createdAt', '-id'],
+      limit,
+      pagination: false,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    });
+
+    newest.push(...(docs as TurnMessageDocument[]));
+
+    const history = messagesToUIMessages(newest.map(withUsage).reverse());
+
+    if (docs.length < limit || (await holdsCompacted({ req, chatId, history }))) {
+      return validateChatMessages(history, tools);
+    }
+  }
+}
+
+function olderThan(newest: readonly TurnMessageDocument[]): Where[] {
+  const last = newest.at(-1);
+
+  if (!last) return [];
+
+  const sameTime = newest.filter(({ createdAt }) => createdAt === last.createdAt);
+
+  return [
+    { createdAt: { less_than_equal: last.createdAt } },
+    { id: { not_in: sameTime.map(({ id }) => id) } },
+  ];
+}
+
+async function holdsCompacted({
+  req,
+  chatId,
+  history,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  history: UIMessage[];
+}): Promise<boolean> {
+  const keepFrom = latestCompaction(history)?.part.data.keepFrom;
+
+  if (keepFrom === undefined) return false;
+  if (history.some(({ id }) => id === keepFrom)) return true;
+
+  const { totalDocs } = await req.frogbot.count({
+    collection: messagesConfig(req).messagesSlug,
+    where: { and: [{ id: { equals: keepFrom } }, { chat: { equals: chatId } }] },
+    req,
+    overrideAccess: true,
+  });
+
+  return totalDocs === 0;
 }
 
 function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage {

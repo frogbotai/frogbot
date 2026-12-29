@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { changedFiles } from './lib/git.mjs';
+import { mapLimit } from './lib/mapLimit.mjs';
 import { generateEnv, PLAIN_ENV, readJSON, ROOT } from './lib/workspace.mjs';
 
 export const MAX_LINES = 40;
@@ -317,23 +318,6 @@ function run(log, command, args, { cwd = ROOT, env = PLAIN_ENV } = {}) {
     child.on('error', (error) => finish(null, error.message));
     child.on('close', (code) => finish(code));
   });
-}
-
-async function mapLimit(items, limit, work) {
-  const results = [];
-  let next = 0;
-
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next++;
-
-      results[index] = await work(items[index]);
-    }
-  };
-
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-
-  return results;
 }
 
 function bin(tool) {

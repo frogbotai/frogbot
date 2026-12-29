@@ -457,7 +457,7 @@ frogbot dev --port 4000
 | --- | --- | --- | --- |
 | Any Next.js argument | Next.js `dev` or `start` arguments | — | Forwarded to Next.js unchanged (for example `--port 4000` or `--webpack`). |
 
-Both commands require `next.config.{ts,mjs,js,cjs}` and `next` in the current directory. With `next.config.ts`, `typescript` is also required at startup. Both forward `SIGINT` and `SIGTERM`, and exit with Next.js's exit code.
+Both commands require `next.config.{ts,mjs,js,cjs}` and `next` in the current directory. With `next.config.ts`, `typescript` is also required at startup. Both forward `SIGINT` and `SIGTERM`, and exit with Next.js's exit code. On macOS and Linux, `frogbot` hands its process over to Next.js, so only Next.js stays in memory.
 
 With SQLite, `frogbot dev` and `frogbot run` keep the database's schema in step with your config the same way `frogbot up` does. Outside production:
 

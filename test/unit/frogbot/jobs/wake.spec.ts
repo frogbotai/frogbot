@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FROGBOT_QUEUE, frogbotAutoRun } from '../../../../packages/frogbot/src/jobs/autoRun.js';
 import { stopJobs } from '../../../../packages/frogbot/src/jobs/stop.js';
 import type { JobsConfig } from '../../../../packages/frogbot/src/jobs/types.js';
-import { deferred, jobRow, nativeRunner } from './nativeRunner.js';
+import { jobRow, nativeRunner } from './nativeRunner.js';
 
 type Row = ReturnType<typeof jobRow>;
 
@@ -29,7 +29,7 @@ afterEach(async () => {
 async function server({ jobs = {}, crons = true }: { jobs?: JobsConfig; crons?: boolean } = {}) {
   const rows: Row[] = [];
   const ran: string[] = [];
-  const gates = new Map<string, ReturnType<typeof deferred>>();
+  const gates = new Map<string, PromiseWithResolvers<void>>();
   let busy = 0;
   let id = 0;
   let mostAtOnce = 0;
@@ -122,7 +122,7 @@ describe("queueing on FrogBot's queue", () => {
   it('runs a job another job queues', async () => {
     const { gates, queue, ran } = await server();
 
-    gates.set('first', deferred());
+    gates.set('first', Promise.withResolvers<void>());
 
     await queue('first');
     await vi.waitFor(() => expect(ran).toEqual(['first']));
@@ -204,7 +204,7 @@ describe("FrogBot's runner", () => {
     });
 
     for (let i = 0; i < 45; i++) {
-      gates.set(`job-${i}`, deferred());
+      gates.set(`job-${i}`, Promise.withResolvers<void>());
 
       await queue(`job-${i}`);
     }
@@ -269,7 +269,7 @@ describe("FrogBot's runner", () => {
 
     expect(ran).not.toContain('record');
 
-    gates.set('slow', deferred());
+    gates.set('slow', Promise.withResolvers<void>());
 
     await queue('slow');
     await tick();
@@ -295,7 +295,7 @@ describe('limits on the runner', () => {
     });
 
     for (let i = 0; i < 6; i++) {
-      gates.set(`limited-${i}`, deferred());
+      gates.set(`limited-${i}`, Promise.withResolvers<void>());
       await queue(`limited-${i}`);
     }
 
@@ -313,7 +313,7 @@ describe('limits on the runner', () => {
     await queue('fail-fast', { task: 'retried' });
 
     for (let i = 0; i < 10; i++) {
-      gates.set(`slow-${i}`, deferred());
+      gates.set(`slow-${i}`, Promise.withResolvers<void>());
       await queue(`slow-${i}`);
     }
 

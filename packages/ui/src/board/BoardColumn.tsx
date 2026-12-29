@@ -19,6 +19,7 @@ import PlusSignIcon from '../icons/icons/PlusSignIcon.js';
 import { CollapsedColumn } from './CollapsedColumn.js';
 import { type BoardColumnInfo, DefaultColumnHeader } from './ColumnHeader.js';
 import { type BoardDropData, boardHeaderId, type BoardPlacement } from './useBoard.js';
+import { useReachEnd } from './useReachEnd.js';
 
 export type { BoardColumnInfo } from './ColumnHeader.js';
 
@@ -216,9 +217,13 @@ function OpenColumn<T>({
   const waiting = status === 'pending' || status === 'refreshing';
   const failed = status === 'error' && isEmpty;
 
-  useEffect(() => {
-    if (hasMore && (items.at(-1)?.index ?? -1) >= rows.length - 1) onReachEnd?.();
-  }, [hasMore, items, onReachEnd, rows.length]);
+  useReachEnd({
+    atEnd: Boolean(hasMore) && (items.at(-1)?.index ?? -1) >= rows.length - 1,
+    lastId: isEmpty ? '' : getId(rows[rows.length - 1]),
+    onReachEnd,
+    ready: status === undefined,
+    scrolling: virtualizer.isScrolling,
+  });
 
   const startRef = useRef<ReactNode>(null);
 

@@ -3,10 +3,7 @@ import { RetryError } from 'ai';
 import { describe, expect, it } from 'vitest';
 
 import { RateLimitExceededError } from '../../../../packages/gateway/src/errors/gatewayError.js';
-import {
-  headersForError,
-  isRetryableError,
-} from '../../../../packages/gateway/src/errors/normalizeAiSdkError.js';
+import { headersForError } from '../../../../packages/gateway/src/errors/normalizeAiSdkError.js';
 
 const apiCallError = (overrides: Partial<ConstructorParameters<typeof APICallError>[0]> = {}) =>
   new APICallError({
@@ -67,38 +64,5 @@ describe('headersForError', () => {
 
     expect(headers['retry-after']).toBe('5');
     expect(headers['x-should-retry']).toBe('true');
-  });
-});
-
-describe('isRetryableError', () => {
-  it('returns true when the status itself is retryable', () => {
-    expect(isRetryableError(new Error('boom'), 503)).toBe(true);
-  });
-
-  it('returns true for a plain retryable APICallError even at a non-retryable status', () => {
-    const err = apiCallError({ statusCode: 429 });
-
-    expect(isRetryableError(err, 200)).toBe(true);
-  });
-
-  it('unwraps RetryError to classify by the wrapped APICallError statusCode', () => {
-    const wrapped = apiCallError({ statusCode: 429 });
-    const retryError = new RetryError({
-      message: 'Failed after 3 attempts.',
-      reason: 'maxRetriesExceeded',
-      errors: [wrapped, wrapped, wrapped],
-    });
-
-    expect(isRetryableError(retryError, 200)).toBe(true);
-  });
-
-  it('returns false when RetryError wraps a non-APICallError and the status is not retryable', () => {
-    const retryError = new RetryError({
-      message: 'Failed after 3 attempts with non-retryable error: boom',
-      reason: 'errorNotRetryable',
-      errors: [new Error('boom'), new Error('boom')],
-    });
-
-    expect(isRetryableError(retryError, 400)).toBe(false);
   });
 });

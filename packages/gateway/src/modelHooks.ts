@@ -1,5 +1,4 @@
 import type {
-  EmbeddingModelV4,
   Experimental_EvaluationModelV4,
   Experimental_TranscriptionModelV4StreamOptions,
   Experimental_VideoModelV4,
@@ -9,7 +8,7 @@ import type {
   LanguageModelV4StreamPart,
 } from '@ai-sdk/provider';
 import { type Context as OtelContext, context as otelContext } from '@opentelemetry/api';
-import { wrapEmbeddingModel, wrapImageModel, wrapLanguageModel } from 'ai';
+import { wrapLanguageModel } from 'ai';
 
 import {
   type HookOperation,
@@ -353,64 +352,7 @@ export function withLanguageModelHooks(
   });
 }
 
-export function withEmbeddingModelHooks(
-  model: GatewayEmbeddingModel,
-  options: ModelHookOptions,
-): EmbeddingModelV4 {
-  return wrapEmbeddingModel({
-    model,
-    middleware: {
-      specificationVersion: 'v4',
-      wrapEmbed: async ({ doEmbed, params }) => {
-        const hooks = createModelHooks(options);
-        await hooks.beforeUpstream(params);
-        try {
-          const result = await hooks.run(doEmbed);
-
-          await hooks.afterUpstream({
-            response: result.response,
-            usage: directUsage(result.usage),
-            warnings: result.warnings,
-          });
-
-          return result;
-        } catch (error) {
-          await hooks.afterError(error);
-          throw error;
-        }
-      },
-    },
-  });
-}
-
-export function withImageModelHooks(model: ImageModelV4, options: ModelHookOptions): ImageModelV4 {
-  return wrapImageModel({
-    model,
-    middleware: {
-      specificationVersion: 'v4',
-      wrapGenerate: async ({ doGenerate, params }) => {
-        const hooks = createModelHooks(options);
-        await hooks.beforeUpstream(params);
-        try {
-          const result = await hooks.run(doGenerate);
-
-          await hooks.afterUpstream({
-            response: result.response,
-            usage: directUsage(result.usage),
-            warnings: result.warnings,
-          });
-
-          return result;
-        } catch (error) {
-          await hooks.afterError(error);
-          throw error;
-        }
-      },
-    },
-  });
-}
-
-type HookedMethod = 'doGenerate' | 'doStart' | 'doRerank' | 'doDecide' | 'doEvaluate';
+type HookedMethod = 'doDecide' | 'doEmbed' | 'doEvaluate' | 'doGenerate' | 'doRerank' | 'doStart';
 
 function withMethodHooks<T extends object>(args: {
   method: HookedMethod | readonly HookedMethod[];
@@ -450,6 +392,14 @@ function withMethodHooks<T extends object>(args: {
     },
   });
 }
+
+export const withEmbeddingModelHooks = (
+  model: GatewayEmbeddingModel,
+  options: ModelHookOptions,
+): GatewayEmbeddingModel => withMethodHooks({ method: 'doEmbed', model, options });
+
+export const withImageModelHooks = (model: ImageModelV4, options: ModelHookOptions): ImageModelV4 =>
+  withMethodHooks({ method: 'doGenerate', model, options });
 
 export const withVideoModelHooks = (
   model: Experimental_VideoModelV4,
