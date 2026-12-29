@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -93,6 +93,44 @@ describe('Drive agent tools', () => {
     expect(String(rest.text)).toHaveLength(10_000);
     expect(rest.nextOffset).toBeUndefined();
     await expect(call('drive_read', { pointer: `file:${doc.id}` }, sam)).rejects.toThrow();
+  });
+
+  it('reads a PDF whose text is not stored yet', async () => {
+    const pdf = await file(booted, ana, {
+      name: 'agreement.pdf',
+      mimetype: 'application/pdf',
+      bytes: await readFile(path.join(dirname, '../live/fixtures/agreement.pdf')),
+    });
+
+    const read = await call('drive_read', { pointer: `file:${pdf.id}` }, ana);
+
+    expect(read.text).toContain('Lily Pad Hosting Agreement');
+  });
+
+  it('says why a damaged PDF cannot be read', async () => {
+    const doc = await file(booted, ana, {
+      name: 'damaged.pdf',
+      mimetype: 'application/pdf',
+      text: '%PDF-1.4 cut off here',
+    });
+
+    await expect(call('drive_read', { pointer: `file:${doc.id}` }, ana)).rejects.toThrow(
+      "The PDF can't be opened. It may be damaged or password-protected.",
+    );
+  });
+
+  it('reads past the end of the stored text of a long file', async () => {
+    const doc = await file(booted, ana, {
+      name: 'long.txt',
+      mimetype: 'text/plain',
+      text: `${'word '.repeat(50_000)}the end`,
+    });
+
+    await runJobs(booted);
+
+    const read = await call('drive_read', { pointer: `file:${doc.id}`, offset: 240_000 }, ana);
+
+    expect(read.text).toMatch(/the end$/);
   });
 
   it('saves text as a file the person owns, only into folders they can edit', async () => {

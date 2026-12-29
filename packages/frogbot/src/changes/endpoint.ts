@@ -2,11 +2,21 @@ import type { Endpoint } from '../endpoints/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
+import { onStopSignal } from '../utilities/stopSignal.js';
 import { publishesChanges } from './hooks.js';
 import { getChangesRuntime } from './runtime.js';
 import type { RecordChange } from './types.js';
 
 const KEEP_ALIVE_MS = 30_000;
+
+const streams = new Set<() => void>();
+let stopping = false;
+
+function endStreams(): undefined {
+  stopping = true;
+
+  for (const close of [...streams]) close();
+}
 
 function parseCollections(req: FrogBotRequest): ReadonlySet<string> | null {
   const param = req.searchParams.get('collections');
@@ -75,6 +85,7 @@ async function streamChanges(req: FrogBotRequest): Promise<Response> {
     closed = true;
     clearInterval(keepAlive);
     unsubscribe();
+    streams.delete(close);
     req.signal?.removeEventListener('abort', close);
   }
 
@@ -89,6 +100,9 @@ async function streamChanges(req: FrogBotRequest): Promise<Response> {
   }
 
   req.signal?.addEventListener('abort', close, { once: true });
+  streams.add(close);
+
+  if (!stopping) onStopSignal(endStreams);
 
   write(': connected\n\n');
 
@@ -106,11 +120,12 @@ async function streamChanges(req: FrogBotRequest): Promise<Response> {
     throw error;
   }
 
-  if (closed || req.signal?.aborted) close();
+  if (closed || stopping || req.signal?.aborted) close();
 
   return new Response(body, {
     headers: {
       'Cache-Control': 'no-cache, no-transform',
+      Connection: 'close',
       'Content-Type': 'text/event-stream; charset=utf-8',
       'X-Accel-Buffering': 'no',
     },

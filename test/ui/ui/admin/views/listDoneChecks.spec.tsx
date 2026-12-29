@@ -1,17 +1,21 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { useRef } from 'react';
+import { type ReactElement, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 let permissions: unknown;
 
 const refresh = vi.fn();
 
+const toast = vi.hoisted(() =>
+  Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() }),
+);
+
 const allowed = {
   collections: { tasks: { fields: { completed: { update: true } }, update: true } },
 };
 
 vi.mock('@payloadcms/ui', () => ({
-  toast: Object.assign(vi.fn(), { dismiss: vi.fn(), error: vi.fn(), success: vi.fn() }),
+  toast,
   useAuth: () => ({ permissions }),
   useTranslation: () => ({ i18n: { language: 'en', t: (key: string) => key } }),
   useConfig: () => ({
@@ -63,7 +67,7 @@ function Harness({ doneEditable, doneIds }: { doneEditable?: string[]; doneIds: 
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  refresh.mockClear();
+  refresh.mockReset();
 });
 
 describe('ListDoneChecks', () => {
@@ -176,7 +180,10 @@ describe('list done check, three quick clicks', () => {
       vi.fn(() => new Promise<Response>((resolve) => answers.push(resolve))),
     );
 
-    const { container, findAllByRole } = render(<Harness doneIds={[]} />);
+    const { container, findAllByRole, rerender } = render(<Harness doneIds={[]} />);
+
+    refresh.mockImplementation(() => rerender(<Harness doneIds={['1']} />));
+
     const [button] = await findAllByRole('button', { name: 'Mark complete' });
     const check = () => container.querySelector('tr[data-id="1"] .fb-done-check')!;
 
@@ -204,5 +211,34 @@ describe('list done check, three quick clicks', () => {
     await act(() => Promise.resolve());
 
     expect(check().getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('list done check, Undo', () => {
+  it('shows the task as open when the rows never showed it as done', async () => {
+    permissions = allowed;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_: string, { body }: RequestInit) =>
+        Promise.resolve(Response.json({ doc: { id: '1', ...JSON.parse(String(body)) } })),
+      ),
+    );
+
+    const { findAllByRole } = render(<Harness doneIds={[]} />);
+    const [button] = await findAllByRole('button', { name: 'Mark complete' });
+
+    fireEvent.click(button);
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+
+    const [, { action }] = toast.mock.calls.at(-1) as [
+      string,
+      { action: ReactElement<{ onUndo: () => void }> },
+    ];
+
+    act(() => action.props.onUndo());
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('false'));
   });
 });

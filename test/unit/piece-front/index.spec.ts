@@ -281,7 +281,7 @@ describe('front', () => {
             { id: 'old', type, emitted_at: 1, conversation: { id: 'cnv' } },
             { id: 'wrong', type: 'other', emitted_at: 3, conversation: { id: 'cnv' } },
           ],
-          _pagination: { next: 'https://api2.frontapp.com/events?page_token=next' },
+          _pagination: { next: 'https://acme.api.frontapp.com/events?page_token=next' },
         })
         .mockResolvedValueOnce({
           _results: [{ id: 'later', type, emitted_at: 4, conversation: { id: 'cnv' } }],
@@ -301,11 +301,7 @@ describe('front', () => {
       'GET',
       expect.stringContaining(`q%5Btypes%5D=${type}&limit=${limit}`),
     );
-    expect(client.request).toHaveBeenNthCalledWith(
-      2,
-      'GET',
-      'https://api2.frontapp.com/events?page_token=next',
-    );
+    expect(client.request).toHaveBeenNthCalledWith(2, 'GET', '/events?page_token=next');
   });
 
   it('polls conversation status without repeating an old state', async () => {
