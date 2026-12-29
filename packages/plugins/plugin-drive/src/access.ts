@@ -2,7 +2,14 @@ import type { Access, AccessArgs, DocID, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
 import { relationId } from './entry.js';
-import { chunks, collectionOf, type DriveRuntime, driveUser } from './runtime.js';
+import {
+  chunks,
+  collectionOf,
+  type DriveItemDoc,
+  type DriveRuntime,
+  driveUser,
+  idIn,
+} from './runtime.js';
 import type { DriveItem, DriveItemKind, DriveLevel } from './types.js';
 import { type DriveTarget, hasAccessToAll, visibleAbove, visibleFolders } from './visible.js';
 
@@ -33,7 +40,7 @@ export function ownerFilter(me: DocID, kind?: DriveItem['kind']): Where {
 /**
  * Drive's filter for the items the request's user can `level`: their own, those shared with them
  * or with everyone signed in at that level, and everything inside a folder they can `level`. With
- * a `target`, the filter answers for that one item only, without listing every folder.
+ * a `target`, the filter answers for those items only, without listing every folder.
  */
 export async function driveFilter(
   runtime: DriveRuntime,
@@ -172,6 +179,33 @@ export async function canAccess(
   });
 
   return totalDocs === 1;
+}
+
+/** Those of `ids` Drive's rule lets the request's user `level`, trash included, with only their folder and `deletedAt`. */
+export async function accessibleItems(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  kind: DriveItemKind,
+  ids: DocID[],
+  level: DriveLevel,
+): Promise<DriveItemDoc[]> {
+  const filter = await driveFilter(runtime, req, level, kind, { ids });
+
+  if (filter === false) return [];
+
+  const listed = idIn(ids);
+  const { docs } = await req.frogbot.find({
+    collection: collectionOf(runtime, kind),
+    where: filter === true ? listed : { and: [filter, listed] },
+    select: { [runtime.folderField]: true, deletedAt: true },
+    depth: 0,
+    trash: true,
+    pagination: false,
+    overrideAccess: true,
+    req,
+  });
+
+  return docs;
 }
 
 /** Whether the request's user may put things into a folder that isn't in the trash. */

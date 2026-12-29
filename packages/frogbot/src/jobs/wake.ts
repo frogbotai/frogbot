@@ -1,8 +1,7 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
-
 import { _internal_jobSystemGlobals, isWorkerdRuntime, type Payload, type Where } from 'payload';
 
 import { isFrogBotQueue, isFrogBotRunner } from './autoRun.js';
+import { createDetached } from './detached.js';
 import { onTransactionEnd } from './transactions.js';
 import type { JobsRuntime } from './types.js';
 
@@ -69,7 +68,7 @@ export function installJobsWake({
   const jobs = payload.jobs as JobsRuntime;
   const { queue, run: runAll } = jobs;
 
-  const detached = AsyncLocalStorage.snapshot();
+  const detached = createDetached();
   const runners = new Map<string, QueueRunner>();
   let covered: Promise<Map<string | undefined, number>> | undefined;
 
@@ -136,7 +135,9 @@ export function installJobsWake({
       ) {
         runner.waiting = false;
 
-        const claimed = await new Promise<boolean>((resolve) => void runNext(name, resolve));
+        const claimed = await new Promise<boolean>(
+          (resolve) => void detached(() => runNext(name, resolve)),
+        );
 
         runner.waiting ||= claimed;
         if (!runner.waiting) runner.tickedAt = undefined;
