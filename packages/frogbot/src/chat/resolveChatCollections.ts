@@ -26,7 +26,7 @@ import {
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
 import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
-import { findTurn, isExpired, requestStop } from './turn/state.js';
+import { stopChatTurn } from './turn/state.js';
 import { usesJobTurns } from './turn/usesJobTurns.js';
 import type { SanitizedChatConfig } from './types.js';
 
@@ -130,11 +130,7 @@ const stopTrashedThread: CollectionAfterChangeHook = async ({
     return doc;
   }
 
-  const turn = await findTurn({ req, chatId: doc.id });
-
-  if (turn?.state === 'running' && turn.attempt && !isExpired(turn.leaseUntil)) {
-    await requestStop({ req, chatId: doc.id, turnId: turn.attempt });
-  }
+  await stopChatTurn({ req, chatId: doc.id });
 
   return doc;
 };

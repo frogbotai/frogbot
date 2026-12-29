@@ -279,6 +279,33 @@ export async function requestStop({
 }
 
 /**
+ * Stops the chat's running turn for good, whether its server still holds it or went away, so the
+ * resume sweep never picks it up again. Returns whether there was a running turn to stop.
+ */
+export async function stopChatTurn({
+  req,
+  chatId,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+}): Promise<boolean> {
+  const turn = await findTurn({ req, chatId });
+
+  if (turn?.state !== 'running' || !turn.attempt) return false;
+
+  const stopped = await compareAndSet({
+    req,
+    collection: CHAT_TURNS_SLUG,
+    where: runningWhere({ chatId, attempt: turn.attempt }),
+    data: { stopRequestedAt: new Date().toISOString() },
+  });
+
+  if (stopped) localTurns.get(turn.attempt)?.();
+
+  return stopped;
+}
+
+/**
  * Whether `claim` still holds the chat's turn, even past its lease, because nobody else has
  * claimed it: a runner that no longer holds it, such as one another server resumed, writes nothing.
  */
