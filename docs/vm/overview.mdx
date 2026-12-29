@@ -74,6 +74,7 @@ The adapter stores `{ url, machine }` for each VM, so it always knows which serv
 | `pause` | `'memory'`: running processes survive a pause. |
 | `branch`, `pty` | Yes. |
 | `credentials` | `'host'`: secret values stay outside the VM. |
+| `network` | Host lists only. Credential destinations use port 443. |
 | `ports` | Only with a server on the same host, because smolvm publishes ports on its own loopback. |
 | `watch` | No. |
 
@@ -309,6 +310,7 @@ An adapter is an object of type `VMAdapter` from `frogbot/vm`. Core saves the VM
 | Method | Does |
 | --- | --- |
 | `create({ vmId, labels, machine })` | Makes a machine from [`machine`](#machines) and returns `{ binding }`, any JSON your adapter needs to find it again. `machine.network` is always set and includes the credentials' hosts. Put `labels` on the machine. |
+| `machineFor({ environment, req })` | Optional. Resolves a named environment to a machine before creation. An unknown name or a missing resolver throws `vm.invalid`. |
 | `lookup({ vmId, labels })` | Optional. Finds the machine an earlier `create` made, by its labels, or returns `null`. |
 | `inspect(ref)` | Returns `{ state, reason? }`, which core saves. Answer `lost` only when the host says the machine doesn't exist. |
 | `start({ ...ref, branchable?, credentials, machine?, network? })` | Boots the machine, or resumes a paused one, with these credential values. `network` replaces what it may reach. Throw `vm.running` if the machine must be stopped for that, or `vm.unsupported` if it can't change. Throw `vm.not-found` when the machine is gone, and `vm.busy` while the host is still stopping or starting it. |
@@ -331,6 +333,7 @@ Declare what the backend can do. A call that needs a missing capability throws `
 | `pty` | `boolean` | — | Exec sessions can run in a terminal, with `resize`. |
 | `ports` | `boolean` | — | The driver has `endpoint`. |
 | `watch` | `boolean` | — | `files.watch` works. |
+| `network` | `{ methods, paths, gitPushRefs, credentialPorts? }` | — | Set each flag to `true` for the limits the adapter enforces. `credentialPorts` lists the ports allowed for credential delivery. Omit it to allow all ports. |
 | `credentials` | `'env' \| 'host'` | — | `host` keeps credential values outside the VM; `env` puts them in it as plain env vars. |
 
 **Tell a lost machine from an unreachable server.** Core saves the state `inspect` returns, so a wrong `lost` tells the app that the files are gone. When the server doesn't answer, throw `vm.unreachable` instead: the saved state stays as it was, and the caller can try again. A bare `404` or `502` can come from a proxy in front of the server, so check for the server's own error code before you answer `lost`.
@@ -379,6 +382,7 @@ export const placementAdapter: VMAdapter = {
     ports: false,
     watch: false,
     credentials: 'host',
+    network: { methods: false, paths: false, gitPushRefs: false, credentialPorts: [443] },
   },
   async create({ vmId, labels, machine }) {
     // The service picks a server and turns `machine` into smolvm's create body.
