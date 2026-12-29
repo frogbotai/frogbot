@@ -113,7 +113,47 @@ describe('resumeMessage', () => {
       toolKind,
     });
 
-    expect(resumed).toEqual({ message: undefined, keepsCut: false, repairs: [] });
+    expect(resumed).toEqual({
+      message: undefined,
+      keepsCut: false,
+      repairs: [],
+      logBehind: false,
+    });
+  });
+
+  it('adds a call that started but that the log lost, interrupted', async () => {
+    const started = [{ toolCallId: 'call-2', toolName: 'close_ticket', input: { ticket: 'T-1' } }];
+
+    for (const lost of [[], [{ type: 'start-step' as const }], cutStep('close_ticket', 'call-9')]) {
+      const resumed = await resumeMessage({
+        message: saved,
+        messageId,
+        chunks: [...firstStep, ...lost],
+        started,
+        toolKind,
+      });
+
+      expect(resumed.keepsCut).toBe(true);
+      expect(resumed.message?.parts.filter(({ type }) => type === 'step-start')).toHaveLength(2);
+      expect(part(resumed.message, 'call-2')).toMatchObject({
+        type: 'tool-close_ticket',
+        state: 'output-error',
+        input: { ticket: 'T-1' },
+        errorText: INTERRUPTED_TOOL_ERROR,
+      });
+    }
+  });
+
+  it('ignores a cut step the stored reply already has, because the log stopped early', async () => {
+    const resumed = await resumeMessage({
+      message: saved,
+      messageId,
+      chunks: firstStep.slice(0, 7),
+      started: [{ toolCallId: 'call-1', toolName: 'read_notes', input: {} }],
+      toolKind,
+    });
+
+    expect(resumed).toEqual({ message: saved, keepsCut: false, repairs: [], logBehind: true });
   });
 
   it('keeps a step cut off mid tool call, with the call interrupted and the step closed', async () => {

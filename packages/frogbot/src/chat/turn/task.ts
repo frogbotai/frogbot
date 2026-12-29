@@ -15,7 +15,7 @@ import { takeTurnWaiter, TURN_TASK_SLUG } from './hostTurn.js';
 import { loadChatHistory } from './messages.js';
 import { releaseIdleTurn } from './releaseIdleTurn.js';
 import { prepareResume, withResumeTask } from './resume.js';
-import { isCurrentClaim, markTurnJob, releaseTurn } from './state.js';
+import { isCurrentClaim, isJobNeeded, markTurnJob, releaseTurn } from './state.js';
 import { streamTurn, TURN_ERROR_MESSAGE } from './streamTurn.js';
 import type { TurnClaim } from './types.js';
 
@@ -53,11 +53,13 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
 
     if (superseded) {
       waiter?.reject(superseded);
+      await keepNeededJob({ req: base, claim, job: job.id });
 
       return { output: { outcome: 'superseded' } };
     }
 
     let streaming = false;
+    let outcome: TurnJobOutcome;
 
     try {
       const agent = frogbot.agents[input.agent];
@@ -107,11 +109,12 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
         strictAttachments: waiter?.strictAttachments,
         onError: waiter?.onError,
         ...(input.resume ? { resumed: true as const } : {}),
+        job: true,
       });
 
       waiter?.resolve(turn);
 
-      return { output: { outcome: await turn.ended } };
+      outcome = await turn.ended;
     } catch (error) {
       if (!streaming) await logTurnError({ req: base, claim, error });
 
@@ -130,6 +133,10 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
 
       return { output: { outcome: 'error' } };
     }
+
+    if (outcome === 'interrupted') await keepNeededJob({ req: base, claim, job: job.id });
+
+    return { output: { outcome } };
   };
 
   const task: TaskConfig<TurnTask> = {
@@ -160,6 +167,16 @@ async function findSuperseded({
   return frogbotError('turn.running-elsewhere', {
     data: { chatId: claim.chatId, turnId: claim.attempt, jobId: job },
   });
+}
+
+async function keepNeededJob(props: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  job: DocID;
+}): Promise<void> {
+  if (!(await isJobNeeded(props))) return;
+
+  throw new Error(`[frogbot] The turn of job ${props.job} was cut off. Another run resumes it.`);
 }
 
 async function logTurnError({

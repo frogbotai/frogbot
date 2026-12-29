@@ -255,10 +255,11 @@ When the server running a job turn goes away mid-turn, its lease runs out after 
 - Steps that finished are kept, and their tool calls don't run again.
 - A step cut off before it called a tool is dropped and its model call runs again, so that call is billed twice.
 - A call cut off mid-run reads as interrupted, with "Interrupted before the tool call completed.", and the model decides what to do. A tool with `resumable: true` runs again instead, with the same input and `ctx.agent.toolCallId`, so it can reconnect to the work it started, such as a VM command keyed by the call's id. Set it only when a second run with the same `toolCallId` does no more than the first. A tool with an `approval` rule never runs again on a resume, because the call may not have been approved: it reads as interrupted.
+- A job turn records each call on the chat's turn row before the tool runs, so a resume knows the call may have run even when the reply's log lost it. A call whose record can't be saved doesn't run, and the model reads that as the call's error.
 - The resumed model call ends with a note that the server restarted, which isn't saved.
 - A tab following the reply ends when the turn resumes. Opening the stream again replays the reply once, then follows the resumed turn.
 
-A turn resumes at most 10 times. The next time ends it with a `turn.resume-limit` error part. A turn someone stopped doesn't resume.
+When a resume can't be queued, such as while the database is unreachable, the turn stays running and the next sweep tries again. A turn resumes at most 10 times. The next time ends it with a `turn.resume-limit` error part. A resume that couldn't be queued doesn't count. A turn someone stopped doesn't resume.
 
 ```ts
 export const runCommand: Tool<typeof commandInput, string> = {

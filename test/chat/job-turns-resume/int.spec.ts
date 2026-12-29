@@ -29,6 +29,7 @@ type TurnJob = {
   input: { turnId: string; resume?: { from: string } };
   log?: Array<{ output?: { outcome?: string } | null }> | null;
   completedAt?: string | null;
+  hasError?: boolean | null;
 };
 
 type TurnRow = {
@@ -87,7 +88,7 @@ describe('resuming job turns', () => {
 
     await vi.waitFor(
       async () => {
-        if (!(await turnJobs()).every((job) => job.completedAt)) {
+        if (!(await turnJobs()).every((job) => job.completedAt || job.hasError)) {
           throw new Error('A job still runs.');
         }
       },
@@ -409,5 +410,128 @@ describe('resuming job turns', () => {
       'idle',
     );
     expect(await turnJobs()).toHaveLength(1);
+  });
+
+  it('knows a call started even when the reply log lost it, and runs it once', async () => {
+    const create = booted.frogbot.create.bind(booted.frogbot);
+    const events = vi.spyOn(booted.frogbot, 'create').mockImplementation(async (args) => {
+      if (args.collection === turnEventsSlug && work.slowCalls.length + model.requests.length > 0) {
+        throw new Error('The log is down.');
+      }
+
+      return create(args);
+    });
+
+    model.respond(
+      { toolCalls: [{ id: 'call-slow', name: 'slow_task', input: { task: 'backup' } }] },
+      { text: 'The backup was interrupted.' },
+    );
+
+    const { chatId } = await start('Back up');
+
+    await vi.waitFor(() => expect(work.slowCalls).toEqual(['backup']), { timeout: 5_000 });
+    await kill(chatId);
+    events.mockRestore();
+    await sweep();
+    await settled(chatId, 2);
+
+    expect(work.slowCalls).toEqual(['backup']);
+    expect(JSON.stringify(model.requests[1]?.messages)).toContain(interrupted);
+
+    const [reply, ...others] = await replies(chatId);
+
+    expect(others).toEqual([]);
+    expect(reply.parts.filter((part) => part.type === 'tool-slow_task')).toEqual([
+      expect.objectContaining({
+        toolCallId: 'call-slow',
+        state: 'output-error',
+        input: { task: 'backup' },
+        errorText: interrupted,
+      }),
+    ]);
+    expect(texts(reply)).toEqual(['The backup was interrupted.']);
+  });
+
+  it('writes a batch of the reply log again after one failed write', async () => {
+    const create = booted.frogbot.create.bind(booted.frogbot);
+    let failed = false;
+    const events = vi.spyOn(booted.frogbot, 'create').mockImplementation(async (args) => {
+      if (!failed && args.collection === turnEventsSlug && model.requests.length > 0) {
+        failed = true;
+        throw new Error('The log is down.');
+      }
+
+      return create(args);
+    });
+
+    model.respond(
+      { toolCalls: [{ id: 'call-quick', name: 'quick_lookup', input: { task: 'notes' } }] },
+      { text: 'Done.' },
+    );
+
+    const { chatId } = await start('Look it up');
+
+    await settled(chatId, 1);
+    events.mockRestore();
+
+    expect(failed).toBe(true);
+    expect((await logged(chatId)).map(({ type }) => type)).toEqual(
+      expect.arrayContaining(['tool-input-available', 'tool-output-available', 'finish']),
+    );
+  });
+
+  it('resumes on the next sweep when the first could not queue the job', async () => {
+    const hold = deferred();
+
+    release.push(hold.resolve);
+    model.respond({ text: 'Never sent.', hold: hold.promise }, { text: 'Done.' });
+
+    const { chatId, turnId } = await start('Hi');
+
+    await kill(chatId);
+
+    const queue = vi
+      .spyOn(booted.frogbot.jobs, 'queue')
+      .mockRejectedValueOnce(new Error('The queue is down.'));
+
+    await sweep();
+
+    expect(queue).toHaveBeenCalledTimes(1);
+    expect(await turnRow(chatId)).toMatchObject({ state: 'running', attempt: turnId, resumes: 0 });
+
+    queue.mockRestore();
+    await sweep();
+    await settled(chatId, 2);
+
+    expect((await turnRow(chatId)).resumes).toBe(1);
+    expect((await replies(chatId)).map(texts)).toEqual([['Done.']]);
+  });
+
+  it('keeps the job of a turn that still has to resume', async () => {
+    const hold = deferred();
+
+    release.push(hold.resolve);
+    model.respond({ text: 'Never sent.', hold: hold.promise }, { text: 'Done.' });
+
+    const { chatId } = await start('Hi');
+    const { job } = await kill(chatId);
+
+    await booted.payload.db.updateOne({
+      collection: 'payload-jobs',
+      id: job!,
+      data: { processingUntil: new Date(Date.now() - 1_000).toISOString() },
+    });
+
+    await booted.frogbot.jobs.runByID({ id: job!, overrideAccess: true });
+
+    expect((await turnJobs())[0]?.completedAt).toBeFalsy();
+
+    await sweep();
+
+    await vi.waitFor(async () => expect((await replies(chatId)).map(texts)).toEqual([['Done.']]), {
+      timeout: 10_000,
+    });
+
+    hold.resolve();
   });
 });

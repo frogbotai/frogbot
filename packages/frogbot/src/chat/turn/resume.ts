@@ -1,17 +1,19 @@
 import { randomUUID } from 'node:crypto';
 
+import { generateId } from 'ai';
 import type { JobsConfig, TaskConfig } from 'payload';
 
 import type { AgentInstance } from '../../agents/types.js';
+import type { DocID } from '../../collections/config/types.js';
 import { compareAndSet } from '../../database/compareAndSet.js';
 import { getFrogBotInstance } from '../../instanceRegistry.js';
 import { FROGBOT_QUEUE } from '../../jobs/autoRun.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
-import { appendTurnEvents, readTurnLog, truncateTurnLog } from './events.js';
+import { appendTurnEvents, findLoggedTurn, readTurnLog, truncateTurnLog } from './events.js';
 import type { TurnJobInput } from './hostTurn.js';
-import { startTurnJob, TURN_TASK_SLUG } from './hostTurn.js';
+import { queueTurnJob, runTurnJob, TURN_TASK_SLUG } from './hostTurn.js';
 import { findTurnMessage, hasPendingParts, persistTurnMessage } from './messages.js';
 import { resumeMessage } from './resumeMessage.js';
 import type { TurnDocument } from './state.js';
@@ -26,8 +28,9 @@ export const RESUME_TASK_SLUG = 'frogbot-resume-turns';
 type JobDocument = { taskSlug?: string; input?: TurnJobInput };
 
 /**
- * Resumes a job turn whose lease ran out, as when its server went away mid-turn: claims it with a
- * new `attempt` and queues a job that continues it. `lost` when another runner claimed it first,
+ * Resumes a job turn whose lease ran out, as when its server went away mid-turn: queues a job that
+ * continues it and claims it with a new `attempt`. `lost` when another runner claimed it first,
+ * `postponed` when the job couldn't be queued, which leaves the turn for the next sweep, and
  * `unavailable` when it can't resume, because someone stopped it or its job is gone.
  */
 export async function resumeTurn({
@@ -36,7 +39,7 @@ export async function resumeTurn({
 }: {
   req: FrogBotRequest;
   turn: TurnDocument;
-}): Promise<'claimed' | 'lost' | 'unavailable'> {
+}): Promise<'claimed' | 'lost' | 'postponed' | 'unavailable'> {
   if (!turn.job || !turn.attempt || turn.stopRequestedAt) return 'unavailable';
 
   const jobReq = await req.frogbot.createRequest({});
@@ -52,6 +55,31 @@ export async function resumeTurn({
   if (job?.taskSlug !== TURN_TASK_SLUG || !job.input) return 'unavailable';
 
   const claim: TurnClaim = { chatId: turn.id, attempt: randomUUID() };
+  let jobId: DocID;
+
+  try {
+    const from = await findLoggedTurn({
+      req: jobReq,
+      chatId: turn.id,
+      turnIds: [turn.attempt, job.input.turnId, job.input.resume?.from],
+    });
+
+    jobId = await queueTurnJob({
+      req: jobReq,
+      input: {
+        ...job.input,
+        turnId: claim.attempt,
+        resume: { from: from ?? turn.attempt },
+      },
+    });
+  } catch (error) {
+    req.frogbot.logger.error(
+      { err: error, chatId: turn.id },
+      '[frogbot] Failed to queue a resumed turn. It is tried again within a minute.',
+    );
+
+    return 'postponed';
+  }
 
   const claimed = await compareAndSet({
     req: jobReq,
@@ -67,13 +95,18 @@ export async function resumeTurn({
     data: { attempt: claim.attempt, leaseUntil: leaseUntil(), resumes: (turn.resumes ?? 0) + 1 },
   });
 
-  if (!claimed) return 'lost';
+  if (!claimed) {
+    await jobReq.frogbot.delete({
+      collection: 'payload-jobs',
+      id: jobId,
+      req: jobReq,
+      overrideAccess: true,
+    });
 
-  await startTurnJob({
-    req: jobReq,
-    claim,
-    input: { ...job.input, turnId: claim.attempt, resume: { from: turn.attempt } },
-  }).catch(() => {});
+    return 'lost';
+  }
+
+  runTurnJob({ req: jobReq, claim, jobId });
 
   return 'claimed';
 }
@@ -98,7 +131,8 @@ export async function prepareResume({
   const limit = (turn?.resumes ?? 0) > MAX_TURN_RESUMES;
   const stored = await findTurnMessage({ req, chatId: claim.chatId });
   const log = await readTurnLog({ req, chatId: claim.chatId, turnId: from });
-  const messageId = log?.messageId ?? stored?.id;
+  const started = turn?.startedCalls ?? [];
+  const messageId = log?.messageId ?? stored?.id ?? (started.length > 0 ? generateId() : undefined);
 
   if (!messageId) return limit ? 'limit' : 'continue';
 
@@ -110,6 +144,7 @@ export async function prepareResume({
     message: message && { id: message.id, role: message.role, parts: message.parts },
     messageId,
     chunks,
+    started,
     interruptAll: limit,
     toolKind: (name) => {
       const tool = tools.get(name);
@@ -121,7 +156,9 @@ export async function prepareResume({
     },
   });
 
-  if (log && !resumed.keepsCut) {
+  if (log && resumed.logBehind) {
+    await truncateTurnLog({ req, chatId: claim.chatId, messageId });
+  } else if (log && !resumed.keepsCut) {
     const lastFinish = log.batches.findLast(({ chunks }) =>
       chunks.some(({ type }) => type === 'finish-step'),
     );
