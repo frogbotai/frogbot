@@ -3,6 +3,7 @@ export type { FakeDisk } from '../vm/fake/files.js';
 export {
   fakeVMAdapter,
   type FakeVMAdapterOptions,
+  fakeVMPlaceholder,
   type FakeVMSimulate,
   type TestVMSimulate,
 } from '../vm/fake/index.js';

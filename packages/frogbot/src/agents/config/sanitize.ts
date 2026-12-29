@@ -244,6 +244,14 @@ function sanitizeAgentList({
       );
     }
 
+    if (
+      agent.environment !== undefined &&
+      typeof agent.environment !== 'function' &&
+      (typeof agent.environment !== 'string' || !agent.environment)
+    ) {
+      throw new Error(`[frogbot] Agent '${agent.slug}' environment must be a name or a function.`);
+    }
+
     if (agent.access !== undefined && typeof agent.access !== 'function') {
       throw new Error(`[frogbot] Agent '${agent.slug}' access must be a function.`);
     }

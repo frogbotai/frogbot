@@ -25,6 +25,20 @@ describe('testVMAdapter', () => {
     await expect(testVMAdapter(adapter, { simulate: adapter.simulate })).resolves.toBeUndefined();
   });
 
+  it('passes for fakeVMAdapter that sends credentials only to port 443, and fails one that forgets to refuse', async () => {
+    const network = { methods: true, paths: true, gitPushRefs: true, credentialPorts: [443] };
+    const adapter = fakeVMAdapter({ capabilities: { network } });
+
+    await expect(testVMAdapter(adapter, { simulate: adapter.simulate })).resolves.toBeUndefined();
+
+    const loose = fakeVMAdapter();
+    const broken = { ...loose, capabilities: { ...loose.capabilities, network } };
+
+    await expect(testVMAdapter(broken, { simulate: loose.simulate })).rejects.toThrow(
+      'refuse a credential port',
+    );
+  });
+
   it('fails an adapter whose start forgets the credentials', async () => {
     const adapter = fakeVMAdapter();
     const broken = {

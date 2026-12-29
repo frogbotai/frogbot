@@ -67,11 +67,14 @@ function finish(session: Session, exit: VMExecExit): void {
 export function fakeExec({
   cwd,
   disk,
+  env: machineEnv,
   handler,
   requireRunning,
 }: {
   cwd: string;
   disk: FakeDisk;
+  /** The machine's own env, under each command's. */
+  env: () => Record<string, string>;
   handler?: FakeVMHandler;
   requireRunning: () => void;
 }): VMExec & { sessions: Map<string, Session> } {
@@ -109,6 +112,8 @@ export function fakeExec({
       );
     };
 
+    const env = { ...machineEnv(), ...args.env };
+
     while (args.stdin && !session.eof && !session.exit && name === 'cat' && !rest.length) {
       await waitForStdin(session);
     }
@@ -117,7 +122,7 @@ export function fakeExec({
       command: args.command,
       argv,
       cwd: dir,
-      env: args.env ?? {},
+      env,
       stdin: session.stdin,
       disk,
     });
@@ -139,7 +144,7 @@ export function fakeExec({
 
         return finish(session, { code: 0 });
       case 'printenv':
-        write(`${args.env?.[rest[0] ?? ''] ?? ''}\n`);
+        write(`${env[rest[0] ?? ''] ?? ''}\n`);
 
         return finish(session, { code: 0 });
       case 'true':
