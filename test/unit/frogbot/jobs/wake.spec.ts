@@ -1,3 +1,7 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { setImmediate } from 'node:timers/promises';
 
 import { _internal_jobSystemGlobals } from 'payload';
@@ -26,7 +30,11 @@ afterEach(async () => {
   runtime = undefined;
 });
 
-async function server({ jobs = {}, crons = true }: { jobs?: JobsConfig; crons?: boolean } = {}) {
+async function server({
+  jobs = {},
+  crons = true,
+  onRun,
+}: { jobs?: JobsConfig; crons?: boolean; onRun?: () => void } = {}) {
   const rows: Row[] = [];
   const ran: string[] = [];
   const gates = new Map<string, PromiseWithResolvers<void>>();
@@ -39,6 +47,7 @@ async function server({ jobs = {}, crons = true }: { jobs?: JobsConfig; crons?: 
 
     mostAtOnce = Math.max(mostAtOnce, ++busy);
     ran.push(name);
+    onRun?.();
 
     await gates.get(name)?.promise;
 
@@ -117,6 +126,29 @@ describe("queueing on FrogBot's queue", () => {
     await vi.waitFor(() => expect(rows[0].completedAt).toBeTruthy());
 
     expect(ran).toEqual(['hello']);
+  });
+
+  it('runs jobs outside the page render that started the server', async () => {
+    const http = createServer((_, res) => res.end()).listen(0);
+
+    await once(http, 'listening');
+
+    const render = new AsyncLocalStorage<string>();
+    const seen: (string | undefined)[] = [];
+    const { queue, rows, tick } = await render.run('first page', () =>
+      server({ onRun: () => seen.push(render.getStore()) }),
+    );
+
+    await fetch(`http://localhost:${(http.address() as AddressInfo).port}`);
+    await queue('queued');
+    await vi.waitFor(() => expect(rows[0].completedAt).toBeTruthy());
+    await queue('later', { waitUntil: new Date(Date.now() + 1000) });
+    await tick();
+    await vi.waitFor(() => expect(rows[1].completedAt).toBeTruthy());
+
+    expect(seen).toEqual([undefined, undefined]);
+
+    http.close();
   });
 
   it('runs a job another job queues', async () => {
