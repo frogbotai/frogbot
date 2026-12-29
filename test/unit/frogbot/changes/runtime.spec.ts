@@ -213,6 +213,30 @@ describe('record changes runtime', () => {
     expect(again.events.map(ids)).toEqual([[2]]);
   });
 
+  it('logs a stream that fails to send and still reaches a crowd', async () => {
+    const { error, join, record } = createRuntime();
+    const broken = await join('broken');
+    const people = await Promise.all(Array.from({ length: 200 }, (_, index) => join(`p${index}`)));
+    const unhandled = vi.fn();
+
+    broken.subscriber.send = () => {
+      throw new Error('The stream is gone.');
+    };
+
+    process.on('unhandledRejection', unhandled);
+
+    record(change(1));
+    await settle();
+    await settle();
+
+    process.off('unhandledRejection', unhandled);
+
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledOnce();
+
+    for (const { events } of people) expect(events.map(ids)).toEqual([[1]]);
+  });
+
   it('holds a transaction until it commits and drops one that rolls back', async () => {
     const { db, join, record } = createRuntime();
     const ann = await join('ann');

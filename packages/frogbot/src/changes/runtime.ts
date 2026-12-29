@@ -183,7 +183,7 @@ async function dispatch({
   for (const group of byCredential.values()) {
     if (sending.length && sending.length % GROUPS_PER_TURN === 0) await nextTurn();
 
-    sending.push(sendTo(group));
+    sending.push(sendTo(group).catch(fail));
   }
 
   await Promise.all(sending);
