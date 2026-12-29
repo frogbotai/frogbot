@@ -20,35 +20,6 @@ import { teamsQuestions } from './questions/index.js';
 import { microsoftTeamsTriggerDefinitions } from './triggers.js';
 import { microsoftTeamsWebhook } from './webhook.js';
 
-export const microsoftTeamsActions = [
-  'createChannel',
-  'sendChannelMessage',
-  'sendChatMessage',
-  'replyToChannelMessage',
-  'createChatAndSendMessage',
-  'createPrivateChannel',
-  'getChatMessage',
-  'deleteChatMessage',
-  'getChannelMessage',
-  'findChannel',
-  'findTeamMember',
-  'getMeetingTranscript',
-  'getMeetingRecording',
-  'customApiCall',
-];
-export const microsoftTeamsTriggers = [
-  'channelMessageCreated',
-  'channelCreated',
-  'chatCreated',
-  'chatMessageCreated',
-  'messageReceived',
-  'messageReactionReceived',
-  'cardActionReceived',
-  'conversationUpdated',
-  'installationUpdated',
-  'dialogOpened',
-  'dialogSubmitted',
-];
 export { microsoftTeamsScopes };
 
 export function defineMicrosoftTeams(environment?: MicrosoftEnvironment) {

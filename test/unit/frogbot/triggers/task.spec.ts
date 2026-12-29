@@ -1,4 +1,4 @@
-import type { Job, PayloadRequest, RequestContext } from 'payload';
+import type { Job, JobsConfig, PayloadRequest, RequestContext } from 'payload';
 import { assert, describe, expect, it, vi } from 'vitest';
 
 import { registerFrogBotInstance } from '../../../../packages/frogbot/src/instanceRegistry.js';
@@ -39,7 +39,10 @@ describe('agent trigger task', () => {
 
     createRequest.mockImplementation(({ context }) => Promise.resolve({ context, frogbot }));
     registerFrogBotInstance(payload, frogbot as never);
-    const task = resolveTriggerTasks().tasks!.find(({ slug }) => slug === AGENT_TRIGGER_TASK_SLUG)!;
+    const task = resolveTriggerTasks<JobsConfig>({}).tasks!.find(
+      ({ slug }) => slug === AGENT_TRIGGER_TASK_SLUG,
+    )!;
+
     assert(typeof task.handler === 'function');
     const context: RequestContext = { requestId: 'one' };
     const job: Job<string> = {

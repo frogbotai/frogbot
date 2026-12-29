@@ -1,12 +1,11 @@
 import type { ModelMessage, ToolModelMessage, ToolResultPart } from '@ai-sdk/provider-utils';
 
 import { createLogger, type GatewayLogger } from '../../../../observability/logger.js';
+import { KNOWN_ROLES } from '../../schema.js';
 import type { OpenAIMessage, OpenAIToolMessage, OpenAIUnknownMessage } from '../types.js';
 import { parseAssistantMessage } from './assistant.js';
 import { parseSystemMessages, parseUnknownMessage } from './system.js';
 import { parseUserMessage } from './user.js';
-
-const KNOWN_ROLES = new Set(['system', 'developer', 'user', 'assistant', 'tool']);
 
 function isKnownMessage(msg: OpenAIMessage | OpenAIUnknownMessage): msg is OpenAIMessage {
   return KNOWN_ROLES.has(msg.role);

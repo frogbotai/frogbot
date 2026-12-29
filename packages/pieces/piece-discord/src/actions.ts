@@ -1,11 +1,11 @@
 import type { PieceActionDefinition } from 'frogbot/pieces';
-import { quoted } from 'frogbot/pieces';
+import { pieceFileInput, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { type DiscordClient, discordObject } from './client.js';
 import { channelId, type DiscordOptions, guildId, roleId } from './config.js';
 import { defineAction, defineCustomApiCall } from './define.js';
-import { discordAttachment, loadDiscordAttachment } from './files.js';
+import { loadDiscordAttachment } from './files.js';
 import { channelOptions, guildOptions, roleOptions } from './options.js';
 
 type ActionDefinition<TSchema extends z.ZodType> = PieceActionDefinition<
@@ -24,7 +24,14 @@ const optionsOutput = z.array(z.object({ label: z.string(), value: z.string() })
 const memberInput = z.object({ guildId, userId: z.string().min(1) });
 const memberRoleInput = memberInput.extend({ roleId });
 
-function statusAction<const TSlug extends string, TSchema extends z.ZodType>({
+function auditHeaders(reason?: string) {
+  return reason ? { 'X-Audit-Log-Reason': encodeURIComponent(reason) } : undefined;
+}
+
+function statusAction<
+  const TSlug extends string,
+  TSchema extends z.ZodType<{ guildId: string; reason?: string }>,
+>({
   slug,
   label,
   summary,
@@ -33,7 +40,6 @@ function statusAction<const TSlug extends string, TSchema extends z.ZodType>({
   method,
   path,
   options,
-  idempotent = true,
 }: {
   slug: TSlug;
   label: string;
@@ -43,7 +49,6 @@ function statusAction<const TSlug extends string, TSchema extends z.ZodType>({
   method: string;
   path: (input: z.output<TSchema>) => string;
   options: ActionOptions<TSchema>;
-  idempotent?: boolean;
 }) {
   return defineAction({
     slug,
@@ -52,10 +57,10 @@ function statusAction<const TSlug extends string, TSchema extends z.ZodType>({
     description,
     input,
     output: success,
-    idempotent,
+    idempotent: true,
     options,
     async run({ client, input: value }) {
-      await client.request({ method, path: path(value) });
+      await client.request({ method, path: path(value), headers: auditHeaders(value.reason) });
 
       return { success: true };
     },
@@ -66,7 +71,7 @@ const sendMessageInput = z
   .object({
     channelId,
     message: z.string().min(1).optional(),
-    attachments: z.array(discordAttachment).default([]),
+    attachments: z.array(pieceFileInput).default([]),
   })
   .refine(({ message, attachments }) => message !== undefined || attachments.length > 0, {
     message: 'A message or attachment is required.',
@@ -430,37 +435,31 @@ export const findChannel = defineAction({
 
 const moderationInput = memberInput.extend({ reason: z.string().optional() });
 
-function moderationAction<const TSlug extends string>(
-  method: string,
-  slug: TSlug,
-  resource: 'bans',
-) {
-  const verb = method === 'PUT' ? 'banned' : 'unbanned';
+export const unbanMember = statusAction({
+  slug: 'unbanMember',
+  label: 'Unban member',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'unbanned a Discord member' : `unbanned ${calls.length} Discord members`,
+  description: 'Unban a guild member.',
+  input: moderationInput,
+  method: 'DELETE',
+  path: ({ guildId, userId }) =>
+    `/guilds/${encodeURIComponent(guildId)}/bans/${encodeURIComponent(userId)}`,
+  options: { guildId: guildOptions },
+});
 
-  return defineAction({
-    slug,
-    label: { en: method === 'PUT' ? 'Ban member' : 'Unban member' },
-    summary: ({ calls }) =>
-      calls.length === 1 ? `${verb} a Discord member` : `${verb} ${calls.length} Discord members`,
-    description: `${method === 'PUT' ? 'Ban' : 'Unban'} a guild member.`,
-    input: moderationInput,
-    output: success,
-    idempotent: true,
-    options: { guildId: guildOptions },
-    async run({ client, input }) {
-      await client.request({
-        method,
-        path: `/guilds/${encodeURIComponent(input.guildId)}/${resource}/${encodeURIComponent(input.userId)}`,
-        headers: input.reason ? { 'X-Audit-Log-Reason': input.reason } : undefined,
-      });
-
-      return { success: true };
-    },
-  });
-}
-
-export const unbanMember = moderationAction('DELETE', 'unbanMember', 'bans');
-export const banMember = moderationAction('PUT', 'banMember', 'bans');
+export const banMember = statusAction({
+  slug: 'banMember',
+  label: 'Ban member',
+  summary: ({ calls }) =>
+    calls.length === 1 ? 'banned a Discord member' : `banned ${calls.length} Discord members`,
+  description: 'Ban a guild member.',
+  input: moderationInput,
+  method: 'PUT',
+  path: ({ guildId, userId }) =>
+    `/guilds/${encodeURIComponent(guildId)}/bans/${encodeURIComponent(userId)}`,
+  options: { guildId: guildOptions },
+});
 
 const createRoleInput = z.object({
   guildId,
@@ -491,7 +490,7 @@ export const createRole = defineAction({
     const response = await client.request({
       method: 'POST',
       path: `/guilds/${encodeURIComponent(input.guildId)}/roles`,
-      headers: input.reason ? { 'X-Audit-Log-Reason': input.reason } : undefined,
+      headers: auditHeaders(input.reason),
       body: {
         name: input.name,
         color: input.color,
@@ -508,25 +507,17 @@ export const createRole = defineAction({
 
 const deleteRoleInput = z.object({ guildId, roleId, reason: z.string().optional() });
 
-export const deleteRole = defineAction({
+export const deleteRole = statusAction({
   slug: 'deleteRole',
-  label: { en: 'Delete role' },
+  label: 'Delete role',
   summary: ({ calls }) =>
     calls.length === 1 ? 'deleted a Discord role' : `deleted ${calls.length} Discord roles`,
   description: 'Delete a role from a guild.',
   input: deleteRoleInput,
-  output: success,
-  idempotent: true,
+  method: 'DELETE',
+  path: ({ guildId, roleId }) =>
+    `/guilds/${encodeURIComponent(guildId)}/roles/${encodeURIComponent(roleId)}`,
   options: { guildId: guildOptions, roleId: roleOptions },
-  async run({ client, input }) {
-    await client.request({
-      method: 'DELETE',
-      path: `/guilds/${encodeURIComponent(input.guildId)}/roles/${encodeURIComponent(input.roleId)}`,
-      headers: input.reason ? { 'X-Audit-Log-Reason': input.reason } : undefined,
-    });
-
-    return { success: true };
-  },
 });
 
 export const customApiCall = defineCustomApiCall({

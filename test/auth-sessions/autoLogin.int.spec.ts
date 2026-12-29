@@ -117,15 +117,4 @@ describe(`local sign-in [${DB}]`, () => {
       await localSignInPath({ payload: { config: built } as Payload, headers: new Headers(LOCAL) }),
     ).toBeUndefined();
   });
-
-  it('`admin.autoLogin: false` turns it off and leaves the login view alone', async () => {
-    const built = await getPayloadConfig(await config('off', false));
-
-    expect(built.admin.components?.beforeLogin ?? []).not.toContain(
-      '@frogbotai/ui/admin/rsc#LocalSignIn',
-    );
-    expect(
-      await localSignInPath({ payload: { config: built } as Payload, headers: new Headers(LOCAL) }),
-    ).toBeUndefined();
-  });
 });

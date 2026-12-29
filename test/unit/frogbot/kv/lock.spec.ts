@@ -2,19 +2,9 @@ import assert from 'node:assert/strict';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import { runKVLock } from '../../../../packages/frogbot/src/kv/lock.js';
 import type { KVLock } from '../../../../packages/frogbot/src/kv/types.js';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-
-  return { promise, resolve, reject };
-}
 
 function expectDelayed<T>(promise: Promise<T>) {
   const delayed = expect;
@@ -56,6 +46,74 @@ describe('runKVLock', () => {
     expect(fn).not.toHaveBeenCalled();
     expect(kv.extendLock).not.toHaveBeenCalled();
     expect(kv.releaseLock).not.toHaveBeenCalled();
+  });
+
+  it('waits for a held lock, then runs the callback once', async () => {
+    const kv = createKV();
+    const fn = vi.fn().mockReturnValue('done');
+
+    kv.acquireLock.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+
+    const result = runKVLock({ kv, key: 'job', ttl: 300, fn, wait: 1_000 });
+
+    await vi.advanceTimersByTimeAsync(150);
+
+    await expect(result).resolves.toBe('done');
+    expect(kv.acquireLock).toHaveBeenCalledTimes(3);
+    expect(fn).toHaveBeenCalledOnce();
+    expect(kv.releaseLock).toHaveBeenCalledExactlyOnceWith(lock);
+  });
+
+  it('waits longer than the ttl without losing a lease it never had', async () => {
+    const kv = createKV();
+    let held = true;
+
+    kv.acquireLock.mockImplementation(() => Promise.resolve(held ? null : lock));
+
+    const result = runKVLock({ kv, key: 'job', ttl: 100, fn: () => 'done', wait: Infinity });
+
+    await vi.advanceTimersByTimeAsync(500);
+    held = false;
+    await vi.advanceTimersByTimeAsync(75);
+
+    await expect(result).resolves.toBe('done');
+  });
+
+  it.each([NaN, -1, '1000', null])('rejects a wait of %s before trying the lock', async (wait) => {
+    const kv = createKV();
+    const fn = vi.fn();
+
+    await expect(
+      runKVLock({ kv, key: 'job', ttl: 300, fn, wait: wait as number }),
+    ).rejects.toBeInstanceOf(RangeError);
+
+    expect(kv.acquireLock).not.toHaveBeenCalled();
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('gives up when the wait runs out', async () => {
+    const kv = createKV();
+    const fn = vi.fn();
+
+    kv.acquireLock.mockResolvedValue(null);
+
+    const result = runKVLock({ kv, key: 'job', ttl: 300, fn, wait: 200 });
+    const assertion = expectDelayed(result).rejects.toMatchObject({ code: 'kv.lock-held' });
+
+    await vi.advanceTimersByTimeAsync(275);
+    await assertion;
+
+    expect(kv.acquireLock.mock.calls.length).toBeGreaterThan(1);
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('passes on a held lock inside the callback without running the callback again', async () => {
+    const kv = createKV();
+    const error = frogbotError('kv.lock-held');
+    const fn = vi.fn().mockRejectedValue(error);
+
+    await expect(runKVLock({ kv, key: 'job', ttl: 300, fn, wait: 1_000 })).rejects.toBe(error);
+    expect(fn).toHaveBeenCalledOnce();
   });
 
   it.each([0, -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
@@ -100,7 +158,7 @@ describe('runKVLock', () => {
 
   it('renews at ttl / 3 until the callback resolves', async () => {
     const kv = createKV();
-    const callback = deferred<string>();
+    const callback = Promise.withResolvers<string>();
     const result = runKVLock({ kv, key: 'job', ttl: 300, fn: () => callback.promise });
 
     await vi.advanceTimersByTimeAsync(99);
@@ -120,8 +178,8 @@ describe('runKVLock', () => {
 
   it('serializes delayed renewals and schedules from their completion', async () => {
     const kv = createKV();
-    const callback = deferred<void>();
-    const renewal = deferred<boolean>();
+    const callback = Promise.withResolvers<void>();
+    const renewal = Promise.withResolvers<boolean>();
     kv.extendLock.mockReturnValueOnce(renewal.promise);
     const result = runKVLock({ kv, key: 'job', ttl: 300, fn: () => callback.promise });
 
@@ -145,8 +203,8 @@ describe('runKVLock', () => {
 
   it('waits for an in-flight renewal before release without rearming a timer', async () => {
     const kv = createKV();
-    const callback = deferred<void>();
-    const renewal = deferred<boolean>();
+    const callback = Promise.withResolvers<void>();
+    const renewal = Promise.withResolvers<boolean>();
     kv.extendLock.mockReturnValueOnce(renewal.promise);
     const result = runKVLock({ kv, key: 'job', ttl: 300, fn: () => callback.promise });
 
@@ -169,7 +227,7 @@ describe('runKVLock', () => {
 
   it('loses the scope at ttl even when renewal hangs and a successor later acquires', async () => {
     const kv = createKV();
-    const renewal = deferred<boolean>();
+    const renewal = Promise.withResolvers<boolean>();
     let current: KVLock | undefined;
     let expiresAt = 0;
 
@@ -234,7 +292,7 @@ describe('runKVLock', () => {
 
   it('uses renewal request start, not response time, for the next deadline', async () => {
     const kv = createKV();
-    const renewal = deferred<boolean>();
+    const renewal = Promise.withResolvers<boolean>();
     kv.extendLock.mockReturnValueOnce(renewal.promise).mockReturnValue(new Promise(() => {}));
     const result = runKVLock({
       kv,
@@ -263,7 +321,7 @@ describe('runKVLock', () => {
     'bounds cleanup when renewal hangs after callback %s',
     async (completion) => {
       const kv = createKV();
-      const callback = deferred<void>();
+      const callback = Promise.withResolvers<void>();
       const callbackError = new Error('callback failed');
       kv.extendLock.mockReturnValue(new Promise(() => {}));
       kv.releaseLock.mockReturnValue(new Promise(() => {}));
@@ -295,7 +353,7 @@ describe('runKVLock', () => {
 
   it('keeps the watchdog active during a hanging release', async () => {
     const kv = createKV();
-    const release = deferred<boolean>();
+    const release = Promise.withResolvers<boolean>();
     kv.releaseLock.mockReturnValue(release.promise);
     let signal!: AbortSignal;
     const result = runKVLock({
@@ -361,7 +419,7 @@ describe('runKVLock', () => {
 
   it('rejects a hanging acquisition and releases an overdue response without invoking the callback', async () => {
     const kv = createKV();
-    const acquisition = deferred<KVLock | null>();
+    const acquisition = Promise.withResolvers<KVLock | null>();
     kv.acquireLock.mockReturnValue(acquisition.promise);
     const fn = vi.fn();
     const result = runKVLock({ kv, key: 'job', ttl: 90, fn });
@@ -383,7 +441,7 @@ describe('runKVLock', () => {
 
   it('uses acquisition request start for the first deadline', async () => {
     const kv = createKV();
-    const acquisition = deferred<KVLock | null>();
+    const acquisition = Promise.withResolvers<KVLock | null>();
     kv.acquireLock.mockReturnValue(acquisition.promise);
     const fn = vi.fn(() => new Promise<never>(() => {}));
     const result = runKVLock({ kv, key: 'job', ttl: 90, fn });
@@ -405,7 +463,7 @@ describe('runKVLock', () => {
 
   it('rejects an overdue acquisition continuation before timers can run', async () => {
     const kv = createKV();
-    const acquisition = deferred<KVLock | null>();
+    const acquisition = Promise.withResolvers<KVLock | null>();
     kv.acquireLock.mockReturnValue(acquisition.promise);
     const fn = vi.fn();
     const result = runKVLock({ kv, key: 'job', ttl: 90, fn });
@@ -419,7 +477,7 @@ describe('runKVLock', () => {
 
   it('rechecks the deadline between processing acquisition and invoking the callback', async () => {
     const kv = createKV();
-    const acquisition = deferred<KVLock | null>();
+    const acquisition = Promise.withResolvers<KVLock | null>();
     kv.acquireLock.mockReturnValue(acquisition.promise);
     const fn = vi.fn();
     const result = runKVLock({ kv, key: 'job', ttl: 90, fn });
@@ -457,7 +515,7 @@ describe('runKVLock', () => {
 
   it('rejects an overdue renewal continuation even when it reports success before timers run', async () => {
     const kv = createKV();
-    const renewal = deferred<boolean>();
+    const renewal = Promise.withResolvers<boolean>();
     kv.extendLock.mockReturnValue(renewal.promise);
     let signal!: AbortSignal;
     const result = runKVLock({
@@ -562,8 +620,8 @@ describe('runKVLock', () => {
 
   it('handles detached renewal and release rejections after deadline loss', async () => {
     const kv = createKV();
-    const renewal = deferred<boolean>();
-    const release = deferred<boolean>();
+    const renewal = Promise.withResolvers<boolean>();
+    const release = Promise.withResolvers<boolean>();
     kv.extendLock.mockReturnValue(renewal.promise);
     kv.releaseLock.mockReturnValue(release.promise);
     const result = runKVLock({
@@ -587,7 +645,7 @@ describe('runKVLock', () => {
 
   it('retains a known overdue renewal failure while detaching hung release', async () => {
     const kv = createKV();
-    const renewal = deferred<boolean>();
+    const renewal = Promise.withResolvers<boolean>();
     const error = new Error('renewal failed');
     kv.extendLock.mockReturnValue(renewal.promise);
     kv.releaseLock.mockReturnValue(new Promise(() => {}));
@@ -640,7 +698,7 @@ describe('runKVLock', () => {
     'handles a detached acquisition %s after deadline loss',
     async (completion) => {
       const kv = createKV();
-      const acquisition = deferred<KVLock | null>();
+      const acquisition = Promise.withResolvers<KVLock | null>();
       kv.acquireLock.mockReturnValue(acquisition.promise);
       kv.releaseLock.mockRejectedValue(new Error('late release failure'));
       const fn = vi.fn();
@@ -717,8 +775,8 @@ describe('runKVLock', () => {
     'retains a late renewal error when the callback completes with %s',
     async (completion) => {
       const kv = createKV();
-      const callback = deferred<void>();
-      const renewal = deferred<boolean>();
+      const callback = Promise.withResolvers<void>();
+      const renewal = Promise.withResolvers<boolean>();
       const callbackError = new Error('callback failed');
       const renewalError = new Error('late renewal failed');
       kv.extendLock.mockReturnValueOnce(renewal.promise);
@@ -745,8 +803,8 @@ describe('runKVLock', () => {
 
   it('rejects when an in-flight renewal reports loss after callback success', async () => {
     const kv = createKV();
-    const callback = deferred<void>();
-    const renewal = deferred<boolean>();
+    const callback = Promise.withResolvers<void>();
+    const renewal = Promise.withResolvers<boolean>();
     kv.extendLock.mockReturnValueOnce(renewal.promise);
     const result = runKVLock({ kv, key: 'job', ttl: 300, fn: () => callback.promise });
     const assertion = expectDelayed(result).rejects.toMatchObject({ code: 'kv.lease-lost' });
@@ -781,7 +839,7 @@ describe('runKVLock', () => {
 
   it('preserves non-Error callback rejections', async () => {
     const kv = createKV();
-    const callback = deferred<never>();
+    const callback = Promise.withResolvers<never>();
     callback.reject(undefined);
 
     await expect(
@@ -834,7 +892,7 @@ describe('runKVLock', () => {
 
   it('observes late callback rejection after loss without leaving timers behind', async () => {
     const kv = createKV();
-    const callback = deferred<void>();
+    const callback = Promise.withResolvers<void>();
     kv.extendLock.mockResolvedValue(false);
     const result = runKVLock({ kv, key: 'job', ttl: 300, fn: () => callback.promise });
     const assertion = expectDelayed(result).rejects.toMatchObject({ code: 'kv.lease-lost' });
@@ -850,7 +908,7 @@ describe('runKVLock', () => {
 
   it('does not turn a large ttl into a one-millisecond renewal loop', async () => {
     const kv = createKV();
-    const callback = deferred<void>();
+    const callback = Promise.withResolvers<void>();
     const result = runKVLock({
       kv,
       key: 'job',

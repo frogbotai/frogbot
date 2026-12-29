@@ -74,7 +74,30 @@ describe('gateway integration — upstream timeout (G32)', () => {
     expect(status).toBe(504);
   });
 
-  it('maps a hung streaming upstream first-chunk read to 504 gateway_timeout', async () => {
+  it.each([
+    ['/v1/chat/completions', { messages: [{ role: 'user', content: 'hi' }] }],
+    ['/v1/messages', { messages: [{ role: 'user', content: 'hi' }], max_tokens: 128 }],
+    ['/v1/responses', { input: 'hi' }],
+  ])('maps a hung streaming upstream on %s to 504 gateway_timeout', async (path, body) => {
+    const app = makeAppWithHangingProvider('groq');
+    const controller = new AbortController();
+    const res = Promise.resolve(
+      app.request(`http://localhost${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model: 'groq/test-model', stream: true, ...body }),
+        signal: controller.signal,
+      }),
+    );
+
+    const status = await statusOrHang(res, 300);
+    controller.abort();
+    await res.catch(() => undefined);
+
+    expect(status).toBe(504);
+  });
+
+  it('ends the response when the client cancels a chat stream before the first token', async () => {
     const app = makeAppWithHangingProvider('groq');
     const controller = new AbortController();
     const res = Promise.resolve(
@@ -90,10 +113,13 @@ describe('gateway integration — upstream timeout (G32)', () => {
       }),
     );
 
-    const status = await statusOrHang(res, 300);
-    controller.abort();
-    await res.catch(() => undefined);
+    setTimeout(() => controller.abort(), 20);
 
-    expect(status).toBe(504);
+    const ended = await Promise.race([
+      res.then((response) => response.text()).then(() => true),
+      new Promise<false>((resolve) => setTimeout(() => resolve(false), 300)),
+    ]);
+
+    expect(ended).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import { isRecord } from '../../../../lib/isRecord.js';
 import { getFieldKind } from '../../../fields/kind.js';
 
 /** A list's row height step, saved per user per view. */
@@ -118,10 +119,6 @@ export function fitTitleWidth({
   if (locked || spare <= 0) return title;
 
   return Math.max(title, Math.min(TITLE_WIDTH.max, title + spare));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 export function clampWidth(width: number): number {

@@ -1,12 +1,10 @@
+import { isRecord } from '../../../lib/isRecord.js';
+
 export type ChatPicks = {
   agent: string;
   model: string;
   reasoning?: Record<string, string>;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 export function readChatPicks(value: unknown) {
   const picks = isRecord(value) ? value : {};

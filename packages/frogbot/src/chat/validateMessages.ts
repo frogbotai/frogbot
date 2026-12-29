@@ -2,6 +2,9 @@ import type { UIMessage } from 'ai';
 import { validateUIMessages } from 'ai';
 import { z } from 'zod';
 
+import { formatIssuePath } from '../utilities/formatIssuePath.js';
+import { isRecord } from '../utilities/isRecord.js';
+
 const fileReferenceSchema = z
   .object({
     type: z.literal('file-reference'),
@@ -12,56 +15,39 @@ const fileReferenceSchema = z
   })
   .strict();
 
+function partsOf(message: unknown): unknown[] | undefined {
+  return isRecord(message) && Array.isArray(message.parts) ? message.parts : undefined;
+}
+
+function fileReference(
+  part: unknown,
+  path: PropertyKey[],
+): z.infer<typeof fileReferenceSchema> | undefined {
+  if (!isRecord(part) || part.type !== 'file-reference') return undefined;
+
+  const { data, error } = fileReferenceSchema.safeParse(part);
+
+  if (!error) return data;
+
+  throw new z.ZodError(error.issues.map((issue) => ({ ...issue, path: [...path, ...issue.path] })));
+}
+
 export async function validateChatMessages(
   messages: unknown[],
   tools?: Parameters<typeof validateUIMessages<UIMessage>>[0]['tools'],
 ): Promise<UIMessage[]> {
-  const references = messages.map((message, index) => {
-    if (
-      !message ||
-      typeof message !== 'object' ||
-      !('parts' in message) ||
-      !Array.isArray(message.parts)
-    ) {
-      return [];
-    }
-
-    return message.parts.map((part, partIndex) => {
-      if (
-        !part ||
-        typeof part !== 'object' ||
-        !('type' in part) ||
-        part.type !== 'file-reference'
-      ) {
-        return undefined;
-      }
-
-      const parsed = fileReferenceSchema.safeParse(part);
-
-      if (parsed.success) return parsed.data;
-
-      throw new z.ZodError(
-        parsed.error.issues.map((issue) => ({
-          ...issue,
-          path: [index, 'parts', partIndex, ...issue.path],
-        })),
-      );
-    });
-  });
+  const references = messages.map((message, index) =>
+    partsOf(message)?.map((part, partIndex) => fileReference(part, [index, 'parts', partIndex])),
+  );
 
   const filtered = messages.map((message, index) => {
-    if (
-      !message ||
-      typeof message !== 'object' ||
-      !('parts' in message) ||
-      !Array.isArray(message.parts)
-    ) {
-      return message;
-    }
+    const parts = partsOf(message);
+
+    if (!parts) return message;
 
     return {
-      ...message,
-      parts: message.parts.map((part, partIndex) =>
+      ...(message as object),
+      parts: parts.map((part, partIndex) =>
         references[index]?.[partIndex] ? { type: 'text', text: '' } : part,
       ),
     };
@@ -113,17 +99,6 @@ export function describeMessagesError(error: unknown, messages: unknown[]): stri
   const issue = issuesOf(error)?.[0] ?? issuesOf(cause)?.[0];
 
   return issue ? describeIssue(issue, messages, 'messages') : undefined;
-}
-
-/** Formats a Zod issue path as `messages[0].parts[0].type`, after `base` when given. */
-export function formatIssuePath(path: readonly PropertyKey[], base = ''): string {
-  return path.reduce<string>(
-    (formatted, key) =>
-      typeof key === 'number'
-        ? `${formatted}[${key}]`
-        : `${formatted}${formatted ? '.' : ''}${String(key)}`,
-    base,
-  );
 }
 
 function issuesOf(value: unknown): Issue[] | undefined {

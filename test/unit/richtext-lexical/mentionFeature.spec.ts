@@ -1,7 +1,7 @@
 import {
-  mentionedIds,
   MentionFeature,
   mentionInitials,
+  mentionsOf,
   type SerializedMentionNode,
 } from '@frogbotai/richtext-lexical';
 import { $createMentionNode, MentionNode } from '@frogbotai/richtext-lexical/client';
@@ -26,23 +26,37 @@ import { editorConfigFactory } from '@payloadcms/richtext-lexical';
 import type { SanitizedConfig } from 'payload';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const config = {
   admin: { user: 'people' },
   collections: [
     { slug: 'people', auth: {}, admin: { useAsTitle: 'name' } },
     { slug: 'posts', admin: {} },
+    { slug: 'deals', admin: { useAsTitle: 'name' }, labels: { plural: 'Deals', singular: 'Deal' } },
   ],
 } as unknown as SanitizedConfig;
 
-const mention = (value: number | string, label: string): SerializedMentionNode => ({
+const mention = (
+  value: number | string,
+  label: string,
+  extra: Partial<SerializedMentionNode> = {},
+): SerializedMentionNode => ({
   label,
   relationTo: 'people',
   type: 'mention',
   value,
   version: 1,
+  ...extra,
 });
+
+const people = {
+  auth: true,
+  avatarFields: [],
+  label: 'people',
+  slug: 'people',
+  titleField: 'name',
+};
 
 const state = {
   root: {
@@ -84,11 +98,10 @@ describe('MentionFeature', () => {
     const feature = editorConfig.resolvedFeatureMap.get('mention');
 
     expect(feature?.clientFeatureProps).toEqual({
+      agents: [],
       api: '/api',
       avatar: 'default',
-      avatarFields: [],
-      relationTo: 'people',
-      titleField: 'name',
+      collections: [people],
     });
     expect(feature?.ClientFeature).toBe('@frogbotai/richtext-lexical/client#MentionFeatureClient');
     expect(editorConfig.features.nodes.map(({ node }) => node)).toContain(MentionNode);
@@ -112,8 +125,54 @@ describe('MentionFeature', () => {
 
     expect(feature?.clientFeatureProps).toMatchObject({
       avatar: 'gravatar',
-      avatarFields: ['avatar', 'avatarURL'],
+      collections: [{ avatarFields: ['avatar', 'avatarURL'] }],
     });
+  });
+
+  it('searches each listed collection by its own title field, and lists agents', () => {
+    const feature = editorConfigFactory
+      .fromFeatures({
+        config,
+        features: [
+          MentionFeature({ agents: ['assistant'], relationTo: ['people', 'deals', 'posts'] }),
+        ],
+      })
+      .resolvedFeatureMap.get('mention');
+
+    expect(feature?.clientFeatureProps).toEqual({
+      agents: ['assistant'],
+      api: '/api',
+      avatar: 'default',
+      collections: [
+        people,
+        { auth: false, avatarFields: [], label: 'Deals', slug: 'deals', titleField: 'name' },
+        { auth: false, avatarFields: [], label: 'posts', slug: 'posts', titleField: 'id' },
+      ],
+    });
+  });
+
+  it("looks names up in the app's default locale when every locale is read", async () => {
+    const { features } = editorConfigFactory.fromFeatures({
+      config: { ...config, localization: { defaultLocale: 'es' } } as unknown as SanitizedConfig,
+      features: [MentionFeature()],
+    });
+
+    const load = vi.fn((_key: string) => Promise.resolve({ id: 7, name: 'Samuel' }));
+    const node = mention(7, 'Sam');
+    const populationPromises: Promise<void>[] = [];
+
+    for (const hook of features.nodeHooks?.afterRead?.get('mention') ?? []) {
+      await hook({
+        node,
+        populationPromises,
+        req: { locale: 'all', payloadDataLoader: { load } },
+      } as unknown as Parameters<typeof hook>[0]);
+    }
+
+    await Promise.all(populationPromises);
+
+    expect(load.mock.calls[0]?.[0]).toContain('"es"');
+    expect(node.label).toBe('Samuel');
   });
 
   it('rejects a collection that does not exist', () => {
@@ -121,6 +180,13 @@ describe('MentionFeature', () => {
       editorConfigFactory.fromFeatures({
         config,
         features: [MentionFeature({ relationTo: 'ghosts' })],
+      }),
+    ).toThrow("Collection 'ghosts' does not exist");
+
+    expect(() =>
+      editorConfigFactory.fromFeatures({
+        config,
+        features: [MentionFeature({ relationTo: ['people', 'ghosts'] })],
       }),
     ).toThrow("Collection 'ghosts' does not exist");
   });
@@ -132,8 +198,9 @@ describe('MentionFeature', () => {
       () => {
         $getRoot().append(
           $createParagraphNode().append(
-            $createMentionNode({ label: 'Sam', relationTo: 'people', value: 7 }),
-            $createTextNode(' hi'),
+            $createMentionNode({ chipId: 'c1', label: 'Sam', relationTo: 'people', value: 7 }),
+            $createTextNode(' hi '),
+            $createMentionNode({ kind: 'agent', label: 'Assistant', value: 'assistant' }),
           ),
         );
       },
@@ -141,16 +208,126 @@ describe('MentionFeature', () => {
     );
 
     const json = editor.getEditorState().toJSON();
-    const paragraph = json.root.children[0] as unknown as { children: unknown[] };
+    const paragraph = json.root.children[0] as unknown as { children: SerializedMentionNode[] };
 
-    expect(paragraph.children[0]).toEqual(mention(7, 'Sam'));
-    expect(editor.getEditorState().read(() => $getRoot().getTextContent())).toBe('@Sam hi');
+    expect(paragraph.children[0]).toEqual(mention(7, 'Sam', { chipId: 'c1' }));
+    expect(paragraph.children[2]).toEqual({
+      chipId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      kind: 'agent',
+      label: 'Assistant',
+      type: 'mention',
+      value: 'assistant',
+      version: 1,
+    });
+    expect(editor.getEditorState().read(() => $getRoot().getTextContent())).toBe(
+      '@Sam hi @Assistant',
+    );
+
+    const copy = createHeadlessEditor({ nodes: [MentionNode] });
+
+    copy.setEditorState(copy.parseEditorState(json));
+
+    const again = copy.getEditorState().toJSON().root.children[0] as unknown as {
+      children: SerializedMentionNode[];
+    };
+
+    expect(again.children.map((node) => node.chipId)).toEqual([
+      'c1',
+      undefined,
+      paragraph.children[2].chipId,
+    ]);
   });
 
-  it('collects each mentioned id once, in order', () => {
-    expect(mentionedIds(state)).toEqual([7, 9]);
-    expect(mentionedIds(null)).toEqual([]);
-    expect(mentionedIds({ root: { children: [{ type: 'mention', value: '' }] } })).toEqual(['']);
+  it('gives each new chip its own id, so two chips for one person differ', () => {
+    const editor = createHeadlessEditor({ nodes: [MentionNode] });
+
+    editor.update(
+      () => {
+        $getRoot().append(
+          $createParagraphNode().append(
+            $createMentionNode({ label: 'Sam', relationTo: 'people', value: 7 }),
+            $createMentionNode({ label: 'Sam', relationTo: 'people', value: 7 }),
+          ),
+        );
+      },
+      { discrete: true },
+    );
+
+    const paragraph = editor.getEditorState().toJSON().root.children[0] as unknown as {
+      children: SerializedMentionNode[];
+    };
+
+    const [first, second] = paragraph.children.map((node) => node.chipId);
+
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(first).not.toBe(second);
+  });
+
+  it('lists nothing for an empty value', () => {
+    expect(mentionsOf(state).map(({ value }) => value)).toEqual([7, 9, 7]);
+    expect(mentionsOf(null)).toEqual([]);
+    expect(mentionsOf({ root: { children: [{ type: 'mention', value: '' }] } })).toHaveLength(1);
+  });
+
+  it('lists every chip with its id, collection or agent, and place, including block content', () => {
+    const paragraph = (...children: unknown[]) => ({ children, type: 'paragraph', version: 1 });
+    const nested = {
+      root: {
+        children: [paragraph(mention(3, 'Lumen', { chipId: 'n1', relationTo: 'deals' }))],
+        type: 'root',
+      },
+    };
+
+    const value = {
+      root: {
+        children: [
+          paragraph(
+            mention(7, 'Sam', { chipId: 'a' }),
+            mention(7, 'Sam', { chipId: 'b' }),
+            mention('assistant', 'Assistant', {
+              chipId: 'c',
+              kind: 'agent',
+              relationTo: undefined,
+            }),
+          ),
+          {
+            fields: { blockType: 'callout', content: nested, rows: [{ body: nested }] },
+            type: 'block',
+            version: 1,
+          },
+          paragraph({ fields: { blockType: 'badge', note: nested }, type: 'inlineBlock' }),
+        ],
+        type: 'root',
+      },
+    };
+
+    const found = mentionsOf(value);
+
+    expect(
+      found.map(({ chipId, kind, relationTo, value: id }) => ({ chipId, id, kind, relationTo })),
+    ).toEqual([
+      { chipId: 'a', id: 7, kind: 'record', relationTo: 'people' },
+      { chipId: 'b', id: 7, kind: 'record', relationTo: 'people' },
+      { chipId: 'c', id: 'assistant', kind: 'agent', relationTo: undefined },
+      { chipId: 'n1', id: 3, kind: 'record', relationTo: 'deals' },
+      { chipId: 'n1', id: 3, kind: 'record', relationTo: 'deals' },
+      { chipId: 'n1', id: 3, kind: 'record', relationTo: 'deals' },
+    ]);
+    expect(found[1].path).toEqual(['root', 'children', 0, 'children', 1]);
+    expect(found[3].path).toEqual([
+      'root',
+      'children',
+      1,
+      'fields',
+      'content',
+      'root',
+      'children',
+      0,
+      'children',
+      0,
+    ]);
+    expect(found[4].path.slice(0, 7)).toEqual(['root', 'children', 1, 'fields', 'rows', 0, 'body']);
   });
 
   it('renders @Name with the plain-text, HTML and JSX converters', () => {
@@ -195,6 +372,32 @@ describe('MentionFeature', () => {
     });
 
     expect(html).toContain('data-id="1&quot;">@&lt;b&gt;</span>');
+  });
+});
+
+describe('a chip the reader cannot read', () => {
+  it('renders "No access" with no initials in every converter', () => {
+    const denied = {
+      root: {
+        ...state.root,
+        children: [{ ...state.root.children[0], children: [mention(7, '')] }],
+      },
+    } as unknown as Parameters<typeof convertLexicalToPlaintext>[0]['data'];
+
+    expect(convertLexicalToPlaintext({ converters: MentionPlaintextConverter, data: denied })).toBe(
+      '@No access',
+    );
+
+    const jsx = renderToStaticMarkup(
+      createElement(RichText<DefaultNodeTypes>, {
+        converters: ({ defaultConverters }) => ({ ...defaultConverters, ...MentionJSXConverter }),
+        data: denied,
+      }),
+    );
+
+    expect(jsx).toContain(
+      '<span class="mention mention--denied" data-id="7"><span class="fb-mention__name">No access</span></span>',
+    );
   });
 });
 

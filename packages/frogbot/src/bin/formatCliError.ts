@@ -1,7 +1,7 @@
 import { inspect, types } from 'node:util';
 
-import { isFrogBotError } from '../errors/FrogBotError.js';
-import { toProblem } from '../errors/toProblem.js';
+import { ERRORS_DOCS_URL } from '../errors/docsUrl.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import { toFrogBotMessage } from '../errors/upstreamMessages.js';
 
 const prefix = '[frogbot]';
@@ -61,23 +61,18 @@ function formatCause(cause: unknown): string {
   return [`  Caused by: ${toFrogBotMessage(first)}`, ...continuation].join('\n');
 }
 
-/**
- * The text `frogbot` prints for a failure: `[frogbot] <message>` and its causes. A `FrogBotError`
- * prints as `[frogbot] <code>: <detail>`, then `  Fix: <hint>`, `  Docs: <code's entry>` and
- * `  See: <feature page>`.
- */
-export function formatCliError(error: unknown, context?: string): string {
+/** What went wrong and its causes, without the `[frogbot]` prefix, for a `--json` result. */
+export function cliErrorMessage(error: unknown): string {
   const message = toFrogBotMessage(error instanceof Error ? error.message : String(error));
   const stripped = message.startsWith(prefix) ? message.slice(prefix.length).trimStart() : message;
-  const problem = isFrogBotError(error) ? toProblem(error, { debug: true }) : undefined;
-  const detail = problem ? `${problem.code}: ${stripped}` : stripped;
-  const head = context ? `${prefix} ${context}: ${detail}` : `${prefix} ${detail}`;
+  const known = isFrogBotError(error) ? error : undefined;
+  const detail = known ? `${known.code}: ${stripped}` : stripped;
 
-  const blocks = [head];
+  const blocks = [detail];
 
-  if (problem?.hint) blocks.push(`  Fix: ${problem.hint}`);
-  if (problem) blocks.push(`  Docs: ${problem.type}`);
-  if (problem?.docs) blocks.push(`  See: ${problem.docs}`);
+  if (known?.hint) blocks.push(`  Fix: ${known.hint}`);
+  if (known) blocks.push(`  Docs: ${ERRORS_DOCS_URL}#${known.code}`);
+  if (known?.docs) blocks.push(`  See: ${known.docs}`);
 
   const seen = new Set<unknown>([error]);
   let cause = nextCause(error);
@@ -94,4 +89,13 @@ export function formatCliError(error: unknown, context?: string): string {
   }
 
   return blocks.join('\n');
+}
+
+/**
+ * The text `frogbot` prints for a failure: `[frogbot] <message>` and its causes. A `FrogBotError`
+ * prints as `[frogbot] <code>: <detail>`, then `  Fix: <hint>`, `  Docs: <code's entry>` and
+ * `  See: <feature page>`.
+ */
+export function formatCliError(error: unknown, context?: string): string {
+  return `${prefix} ${context ? `${context}: ` : ''}${cliErrorMessage(error)}`;
 }

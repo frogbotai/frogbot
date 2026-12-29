@@ -19,7 +19,7 @@ import { CardProvider } from '../cards/blocks/CardContext.client.js';
 import type { CardRow } from '../cards/RecordCard.js';
 import type { CardThumbnail } from '../cards/thumbnail.js';
 import { useOverlaidRows } from '../panel/panelOverlay.client.js';
-import { useRecordPanelEvents } from '../panel/RecordPanelProvider.client.js';
+import { useRecordPanelEvents } from '../panel/recordPanelContext.client.js';
 import { getViewCardColumns } from '../preferences.js';
 import { findRecords } from '../records/findRecords.js';
 import { useSavedDoc } from '../records/savedDoc.js';

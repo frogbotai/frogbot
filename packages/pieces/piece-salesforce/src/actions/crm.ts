@@ -1,11 +1,9 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import type { SalesforceClient } from '../client.js';
-import { signal } from '../client.js';
-import { dataRoot, extraFields, recordId } from '../config.js';
+import { extraFields, recordId } from '../config.js';
 import { defineAction } from '../define.js';
-import { changed, created, fieldValues } from '../records.js';
+import { changed, create, created, fieldValues, remove, update } from '../records.js';
 import { campaignStatusOptions, picklistOptions, recordOptions } from './options.js';
 
 function fullName({ firstName, lastName }: { firstName?: string; lastName?: string }) {
@@ -16,39 +14,6 @@ function fullName({ firstName, lastName }: { firstName?: string; lastName?: stri
 }
 
 const text = (label: string) => z.string().meta({ label });
-
-function create(
-  client: SalesforceClient,
-  object: string,
-  body: Record<string, unknown>,
-  abort?: AbortSignal,
-) {
-  return client.request(created, {
-    method: 'POST',
-    path: `${dataRoot}/sobjects/${object}`,
-    body,
-    signal: abort,
-  });
-}
-
-async function update(
-  client: SalesforceClient,
-  object: string,
-  id: string,
-  body: Record<string, unknown>,
-  abort?: AbortSignal,
-) {
-  if (Object.keys(body).length) {
-    await client.send({
-      method: 'PATCH',
-      path: `${dataRoot}/sobjects/${object}/${id}`,
-      body,
-      signal: abort,
-    });
-  }
-
-  return { id };
-}
 
 const accounts = recordOptions('Account');
 const contacts = recordOptions('Contact');
@@ -86,7 +51,7 @@ export const createCase = defineAction({
     accountId: accounts,
     contactId: contacts,
   },
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     const body = fieldValues(
       input,
       {
@@ -101,7 +66,7 @@ export const createCase = defineAction({
       input.fields,
     );
 
-    return create(client, 'Case', body, signal(req));
+    return create(client, 'Case', body, signal);
   },
 });
 
@@ -138,8 +103,8 @@ export const createContact = defineAction({
   output: created,
   idempotent: false,
   options: { accountId: accounts },
-  run({ client, input, req }) {
-    return create(client, 'Contact', fieldValues(input, contactNames, input.fields), signal(req));
+  run({ client, input, signal }) {
+    return create(client, 'Contact', fieldValues(input, contactNames, input.fields), signal);
   },
 });
 
@@ -164,10 +129,10 @@ export const updateContact = defineAction({
   output: changed,
   idempotent: true,
   options: { contactId: contacts, accountId: accounts },
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     const body = fieldValues(input, contactNames, input.fields);
 
-    return update(client, 'Contact', input.contactId, body, signal(req));
+    return update(client, 'Contact', input.contactId, body, signal);
   },
 });
 
@@ -206,8 +171,8 @@ export const createLead = defineAction({
   output: created,
   idempotent: false,
   options: { leadSource: leadSources },
-  run({ client, input, req }) {
-    return create(client, 'Lead', fieldValues(input, leadNames, input.fields), signal(req));
+  run({ client, input, signal }) {
+    return create(client, 'Lead', fieldValues(input, leadNames, input.fields), signal);
   },
 });
 
@@ -230,13 +195,13 @@ export const updateLead = defineAction({
   output: changed,
   idempotent: true,
   options: { leadId: leads, leadSource: leadSources },
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return update(
       client,
       'Lead',
       input.leadId,
       fieldValues(input, leadNames, input.fields),
-      signal(req),
+      signal,
     );
   },
 });
@@ -260,10 +225,10 @@ export const createNote = defineAction({
   }),
   output: created,
   idempotent: false,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     const body = { ParentId: input.parentId, Title: input.title, Body: input.body };
 
-    return create(client, 'Note', body, signal(req));
+    return create(client, 'Note', body, signal);
   },
 });
 
@@ -290,7 +255,7 @@ export const createOpportunity = defineAction({
   output: created,
   idempotent: false,
   options: { stageName: picklistOptions('Opportunity', 'StageName'), accountId: accounts },
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     const body = fieldValues(
       input,
       {
@@ -303,7 +268,7 @@ export const createOpportunity = defineAction({
       input.fields,
     );
 
-    return create(client, 'Opportunity', body, signal(req));
+    return create(client, 'Opportunity', body, signal);
   },
 });
 
@@ -319,14 +284,8 @@ export const deleteOpportunity = defineAction({
   output: changed,
   idempotent: false,
   options: { opportunityId: recordOptions('Opportunity') },
-  async run({ client, input, req }) {
-    await client.send({
-      method: 'DELETE',
-      path: `${dataRoot}/sobjects/Opportunity/${input.opportunityId}`,
-      signal: signal(req),
-    });
-
-    return { id: input.opportunityId };
+  run({ client, input, signal }) {
+    return remove(client, 'Opportunity', input.opportunityId, signal);
   },
 });
 
@@ -359,7 +318,7 @@ export const createTask = defineAction({
     status: picklistOptions('Task', 'Status'),
     priority: picklistOptions('Task', 'Priority'),
   },
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     const body = fieldValues(input, {
       subject: 'Subject',
       ownerId: 'OwnerId',
@@ -370,7 +329,7 @@ export const createTask = defineAction({
       whatId: 'WhatId',
     });
 
-    return create(client, 'Task', body, signal(req));
+    return create(client, 'Task', body, signal);
   },
 });
 
@@ -393,10 +352,10 @@ export const addContactToCampaign = defineAction({
   output: created,
   idempotent: false,
   options: { campaignId: campaigns, contactId: contacts, status: campaignStatusOptions },
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     const body = { CampaignId: input.campaignId, ContactId: input.contactId, Status: input.status };
 
-    return create(client, 'CampaignMember', body, signal(req));
+    return create(client, 'CampaignMember', body, signal);
   },
 });
 
@@ -417,10 +376,10 @@ export const addLeadToCampaign = defineAction({
   output: created,
   idempotent: false,
   options: { campaignId: campaigns, leadId: leads, status: campaignStatusOptions },
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     const body = { CampaignId: input.campaignId, LeadId: input.leadId, Status: input.status };
 
-    return create(client, 'CampaignMember', body, signal(req));
+    return create(client, 'CampaignMember', body, signal);
   },
 });
 
@@ -445,7 +404,7 @@ export const sendEmail = defineAction({
   }),
   output: created,
   idempotent: false,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     const body = {
       ToIds: [input.recipientId],
       Subject: input.subject,
@@ -454,6 +413,6 @@ export const sendEmail = defineAction({
       ...(input.relatedToId ? { RelatedToId: input.relatedToId } : {}),
     };
 
-    return create(client, 'EmailMessage', body, signal(req));
+    return create(client, 'EmailMessage', body, signal);
   },
 });

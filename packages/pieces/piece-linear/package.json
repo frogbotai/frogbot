@@ -31,6 +31,7 @@
   "dependencies": {
     "@chat-adapter/linear": "4.45.0",
     "@linear/sdk": "^92.0.0",
+    "chat": "^4.45.0",
     "zod": "^4.3.6"
   },
   "peerDependencies": {

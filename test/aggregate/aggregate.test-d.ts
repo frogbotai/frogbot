@@ -1,10 +1,10 @@
-import type { AggregateFieldPath, AggregateValue, FrogBotInstance } from 'frogbot';
+import type { AggregateFieldPath, AggregateValue, FrogBot } from 'frogbot';
 import { expectTypeOf } from 'vitest';
 
 import type { Deal } from './frogbot-types.js';
 import { dealsSlug } from './shared.js';
 
-declare const frogbot: FrogBotInstance;
+declare const frogbot: FrogBot;
 
 const result = await frogbot.aggregate({
   collection: dealsSlug,

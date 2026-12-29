@@ -11,6 +11,6 @@ export const brandAsanaIcon: IconNode = [
   ],
 ];
 
-const BrandAsanaIcon = createLucideIcon('BrandAsanaIcon', brandAsanaIcon, 0, '0 0 24 24');
+const BrandAsanaIcon = createLucideIcon('BrandAsanaIcon', brandAsanaIcon, 0);
 
 export default BrandAsanaIcon;

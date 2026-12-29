@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  defineConfig,
-  parseGatewayConfig,
-} from '../../../../packages/gateway/src/config/schema.js';
+import { parseGatewayConfig } from '../../../../packages/gateway/src/config/schema.js';
 import { ConfigError } from '../../../../packages/gateway/src/errors/gatewayError.js';
 import { providerMap } from './fixtures.js';
 
@@ -17,16 +14,6 @@ describe('parseGatewayConfig — provider credentials', () => {
 
     expect(parseGatewayConfig(JSON.parse('{"providers":{"openai":{}}}'))).toEqual({
       providers: { openai: {} },
-    });
-  });
-
-  it('accepts an undefined API key when the provider credential env var is set', () => {
-    vi.stubEnv('OPENAI_API_KEY', 'sk-env');
-
-    expect(
-      parseGatewayConfig({ providers: providerMap({ openai: { apiKey: undefined } }) }),
-    ).toEqual({
-      providers: { openai: { apiKey: undefined } },
     });
   });
 
@@ -240,30 +227,5 @@ describe('parseGatewayConfig — catalog', () => {
         ),
       ),
     ).toThrow('catalog must be a Map of model IDs to catalog entries');
-  });
-});
-
-describe('defineConfig — per-key provider typing', () => {
-  it('accepts an optional environment API key', () => {
-    const config = defineConfig({
-      providers: { openai: { apiKey: process.env.OPENAI_API_KEY } },
-    });
-
-    expect(config.providers.openai).toEqual({ apiKey: process.env.OPENAI_API_KEY });
-  });
-
-  it('accepts an omitted provider API key', () => {
-    expect(defineConfig({ providers: { openai: {} } }).providers.openai).toEqual({});
-  });
-
-  it('accepts a known provider config and an unknown openai-compatible key', () => {
-    const config = defineConfig({
-      providers: {
-        openai: { apiKey: 'sk-test' },
-        ollama: { baseURL: 'http://localhost:11434/v1' },
-      },
-    });
-
-    expect(config.providers.ollama).toEqual({ baseURL: 'http://localhost:11434/v1' });
   });
 });

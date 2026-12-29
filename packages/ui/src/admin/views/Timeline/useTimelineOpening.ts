@@ -8,7 +8,7 @@ import { refitTimelineDate } from '../../../timeline/fit.js';
 
 /**
  * The mode and first visible day the timeline shows. A phone opens at day unless the URL names a
- * mode, and a date the server fitted for another mode is re-centred on the same work (314).
+ * mode, and a date the server fitted for another mode is re-centred on the same work.
  */
 export function useTimelineOpening({
   chosenMode,

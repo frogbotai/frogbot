@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "@frogbotai/piece-google": "workspace:*",
-    "googleapis": "^180.0.0",
+    "@googleapis/gmail": "^22.2.0",
     "zod": "^4.3.6"
   },
   "peerDependencies": {

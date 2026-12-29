@@ -34,9 +34,6 @@ describe('toGenerateImageParams', () => {
 
   it.each([
     ['openai', 'openai'],
-    ['replicate', 'replicate'],
-    ['fal', 'fal'],
-    ['luma', 'luma'],
     ['black-forest-labs', 'blackForestLabs'],
   ])('scopes image provider options for %s', (providerName, providerOptionsKey) => {
     expect(

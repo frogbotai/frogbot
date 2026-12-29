@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  BEDROCK_CANONICAL_IDS,
-  resolveBedrockModelId,
-} from '../../../../../packages/gateway/src/providers/bedrock/canonical.js';
+import { resolveBedrockModelId } from '../../../../../packages/gateway/src/providers/bedrock/canonical.js';
 
 describe('resolveBedrockModelId', () => {
   it('maps shorthand Claude IDs to full ARN-style IDs', () => {
@@ -35,9 +32,5 @@ describe('resolveBedrockModelId', () => {
 
   it('passes through unknown shorthand IDs unchanged', () => {
     expect(resolveBedrockModelId('some-custom-model')).toBe('some-custom-model');
-  });
-
-  it('canonical table has expected count', () => {
-    expect(Object.keys(BEDROCK_CANONICAL_IDS).length).toBeGreaterThanOrEqual(16);
   });
 });

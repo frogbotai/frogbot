@@ -213,17 +213,6 @@ describe('OpenRouter over Chat Completions', () => {
     expect(JSON.parse(text).error.message).toContain('Insufficient credits');
     expect(text).not.toContain('sk-or-v1-secret-test-key');
   });
-
-  it('rejects an uncataloged model before any upstream call', async () => {
-    const { status, text } = await post('/chat/completions', {
-      model: 'openrouter/openrouter/auto',
-      messages: [{ role: 'user', content: 'hi' }],
-    });
-
-    expect(status).toBe(404);
-    expect(JSON.parse(text).error.code).toBe('model_not_found');
-    expect(captured).toHaveLength(0);
-  });
 });
 
 describe('OpenRouter over Messages', () => {

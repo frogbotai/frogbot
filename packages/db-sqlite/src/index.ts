@@ -8,8 +8,7 @@ import {
 } from '@payloadcms/db-sqlite';
 import type { MigrationArgs } from 'frogbot';
 import { sqliteAggregateAdapter } from 'frogbot/aggregate';
-import { installMigrateRefresh, installRowIDConversion } from 'frogbot/internal';
-import { installSQLJobOperations } from 'frogbot/jobs';
+import { installRowIDConversion, installSQLAdapter } from 'frogbot/internal';
 import { sqliteSearchAdapter } from 'frogbot/search';
 
 import { installDevSync, syncInDev } from './schema/dev.js';
@@ -17,6 +16,7 @@ import { syncSchema } from './schema/sync.js';
 import { sqliteSnapshot } from './snapshot.js';
 import { connectionPragmas, installWriteLock, takeCommitError } from './writeLock.js';
 
+export type { GeneratedDatabaseSchema } from '@payloadcms/db-sqlite';
 export { sql } from '@payloadcms/db-sqlite';
 export type { SQLiteAdapter };
 
@@ -26,7 +26,13 @@ export type MigrateUpArgs = MigrationArgs<PayloadMigrateUpArgs>;
 /** What a migration's `down` gets: `db`, the Drizzle instance inside the migration's transaction, and `req`. */
 export type MigrateDownArgs = MigrationArgs<PayloadMigrateDownArgs>;
 
-export type SQLiteAdapterArgs = PayloadSQLiteAdapterArgs & {
+export type SQLiteAdapterArgs = Omit<PayloadSQLiteAdapterArgs, 'prodMigrations'> & {
+  /** Migrations to run on connect when `NODE_ENV` is `production`. */
+  prodMigrations?: {
+    name: string;
+    up: (args: MigrateUpArgs) => Promise<void>;
+    down: (args: MigrateDownArgs) => Promise<void>;
+  }[];
   /**
    * Milliseconds a write waits for the write or transaction ahead of it before it fails. Defaults to `5000`.
    */
@@ -65,8 +71,7 @@ export function sqliteAdapter({ writeLockTimeout = 5000, ...args }: SQLiteAdapte
           ? createSQLiteAdapter({ ...adapterArgs, transactionOptions: {} }).init(initArgs)
           : adapter.init(initArgs);
 
-      database.packageName = '@frogbotai/db-sqlite';
-
+      installSQLAdapter({ adapter: database, packageName: '@frogbotai/db-sqlite' });
       installRowIDConversion(database);
 
       const { commitTransaction, connect } = database;
@@ -101,10 +106,6 @@ export function sqliteAdapter({ writeLockTimeout = 5000, ...args }: SQLiteAdapte
       }
 
       if (devSync) installDevSync(database);
-
-      installSQLJobOperations({ adapter: database, dialect: 'sqlite' });
-
-      installMigrateRefresh(database);
 
       return database;
     },

@@ -60,15 +60,17 @@ const { BellLink } =
 
 const options = { notify: vi.fn(), slug: 'notifications', userSlug: 'users' };
 
-function payload(totalDocs: number, admin = '/admin') {
+function request(totalDocs: number, admin = '/admin') {
   const count = vi.fn(() => Promise.resolve({ totalDocs }));
 
   return {
     count,
-    payload: {
-      config: { custom: { 'plugin-notifications': options }, routes: { admin } },
-      count,
-    } satisfies NonNullable<NotificationsBellProps['payload']>,
+    req: {
+      frogbot: {
+        config: { custom: { 'plugin-notifications': options }, routes: { admin } },
+        count,
+      },
+    } satisfies NonNullable<NotificationsBellProps['req']>,
   };
 }
 
@@ -80,8 +82,8 @@ async function bell(props: NotificationsBellProps) {
 
 describe('NotificationsBell', () => {
   it("counts the user's unread notifications with their access and links to the inbox", async () => {
-    const { count, payload: p } = payload(3);
-    const html = await bell({ payload: p, req: {}, user: { collection: 'users', id: 7 } });
+    const { count, req } = request(3);
+    const html = await bell({ req, user: { collection: 'users', id: 7 } });
 
     expect(html).toContain('href="/admin/notifications"');
     expect(html).toContain('aria-label="Notifications, 3 unread"');
@@ -90,6 +92,7 @@ describe('NotificationsBell', () => {
       expect.objectContaining({
         collection: 'notifications',
         overrideAccess: false,
+        req,
         where: { and: [{ user: { equals: 7 } }, { readAt: { exists: false } }] },
       }),
     );
@@ -97,28 +100,27 @@ describe('NotificationsBell', () => {
 
   it('shows no badge at zero, caps it at 99+, and handles a root admin route', async () => {
     const none = await bell({
-      payload: payload(0, '/').payload,
+      req: request(0, '/').req,
       user: { collection: 'users', id: 1 },
     });
 
     expect(none).toContain('href="/notifications"');
     expect(none).not.toContain('fb-bell__badge');
-    expect(
-      await bell({ payload: payload(250).payload, user: { collection: 'users', id: 1 } }),
-    ).toContain('>99+</span>');
+    expect(await bell({ req: request(250).req, user: { collection: 'users', id: 1 } })).toContain(
+      '>99+</span>',
+    );
   });
 
   it('renders nothing signed out, for another auth collection, or without the plugin', async () => {
-    expect(await bell({ payload: payload(1).payload, user: null })).toBe('');
-    expect(
-      await bell({ payload: payload(1).payload, user: { collection: 'customers', id: 1 } }),
-    ).toBe('');
+    expect(await bell({ req: request(1).req, user: null })).toBe('');
+    expect(await bell({ req: request(1).req, user: { collection: 'customers', id: 1 } })).toBe('');
     expect(
       await bell({
-        payload: { ...payload(1).payload, config: { routes: { admin: '/admin' } } },
+        req: { frogbot: { ...request(1).req.frogbot, config: { routes: { admin: '/admin' } } } },
         user: { collection: 'users', id: 1 },
       }),
     ).toBe('');
+    expect(await bell({ req: {}, user: { collection: 'users', id: 1 } })).toBe('');
   });
 });
 
@@ -144,7 +146,7 @@ describe('BellLink', () => {
     fetchMock.mockResolvedValueOnce(count(5)).mockResolvedValueOnce(count(0));
 
     render(
-      <BellLink adminRoute="/admin" slug="notifications" unread={2}>
+      <BellLink href="/admin/notifications" slug="notifications" unread={2}>
         bell
       </BellLink>,
     );
@@ -170,7 +172,7 @@ describe('BellLink', () => {
 
   it('skips checks while the tab is hidden and keeps the count when a check fails', async () => {
     render(
-      <BellLink adminRoute="/admin" slug="notifications" unread={2}>
+      <BellLink href="/admin/notifications" slug="notifications" unread={2}>
         bell
       </BellLink>,
     );
@@ -193,7 +195,7 @@ describe('BellLink', () => {
   it('shows the server count again after a page change', async () => {
     fetchMock.mockResolvedValueOnce(count(5));
     const view = render(
-      <BellLink adminRoute="/admin" slug="notifications" unread={2}>
+      <BellLink href="/admin/notifications" slug="notifications" unread={2}>
         bell
       </BellLink>,
     );
@@ -203,7 +205,7 @@ describe('BellLink', () => {
     expect(badgeText()).toBe('5');
 
     view.rerender(
-      <BellLink adminRoute="/admin" slug="notifications" unread={1}>
+      <BellLink href="/admin/notifications" slug="notifications" unread={1}>
         bell
       </BellLink>,
     );

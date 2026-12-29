@@ -76,7 +76,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('timeline create (310)', () => {
+describe('timeline create', () => {
   it('hovering empty track at Week shows a 5-day ghost from the day under the pointer', () => {
     const { container } = renderTimeline({ onCreate: vi.fn() });
 
@@ -198,6 +198,26 @@ describe('timeline create (310)', () => {
     expect(ghost(container)).toBeNull();
   });
 
+  it('switching windows cancels a drawn range and creates nothing', () => {
+    const onCreate = vi.fn();
+    const { container } = renderTimeline({ onCreate });
+
+    pointer(track(container, 'mobile'), 'pointerdown', 10);
+    pointer(window, 'pointermove', 3 * DAY_WIDTH);
+
+    expect(ghost(container)?.dataset.kind).toBe('draw');
+
+    fireEvent.blur(window);
+
+    expect(ghost(container)).toBeNull();
+
+    pointer(window, 'pointermove', 4 * DAY_WIDTH);
+    pointer(window, 'pointerup', 4 * DAY_WIDTH);
+
+    expect(ghost(container)).toBeNull();
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
   it('a touch never draws: a swipe creates nothing', () => {
     const onCreate = vi.fn();
     const { container } = renderTimeline({ onCreate });
@@ -238,7 +258,7 @@ describe('timeline create (310)', () => {
   });
 });
 
-describe('timeline drag feedback (309)', () => {
+describe('timeline drag feedback', () => {
   it('shows the new range in a chip, an outline where the bar started, and tints the day row', () => {
     const { container } = renderTimeline({ onMove: vi.fn() });
     const bar = screen.getByText('Write copy').closest('.frog-timeline__bar') as HTMLElement;
@@ -353,7 +373,7 @@ const widthQuery = (width: number) => (query: string) => {
   };
 };
 
-describe('timeline create edges (309, 310, 314)', () => {
+describe('timeline create edges', () => {
   it('a click near the range end still creates the mode’s default length', () => {
     const onCreate = vi.fn();
     const { container } = renderTimeline({ onCreate });

@@ -1,7 +1,6 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { defineAction } from '../define.js';
 import { user } from '../records.js';
 
@@ -21,11 +20,11 @@ export const findUser = defineAction({
   input: z.object({ keyword: z.string().trim().min(1) }),
   output: z.object({ found: z.boolean(), data: z.array(user) }),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const data = await client.request(z.array(user), {
       path: '/user/search',
       query: { query: input.keyword },
-      signal: signal(req),
+      signal,
     });
 
     return { found: data.length > 0, data };

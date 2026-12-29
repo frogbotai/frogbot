@@ -105,7 +105,29 @@ pnpm frogbot generate:importmap
   and regenerate it instead.
 </Warning>
 
-Plugin authors register public component paths in supported slots. Import helper components directly from the component module that renders them. The public `admin.importMap` option controls `autoGenerate`; see [Import map options](/admin/overview#import-map-options). `baseDir` and `admin.dependencies` are not supported authoring options.
+Plugin authors register public component paths in supported slots. Import helper components directly from the component module that renders them. The public `admin.importMap` option controls `autoGenerate`; see [Import map options](/admin/overview#import-map-options). `baseDir` is not a supported authoring option.
+
+A component that no slot names, such as one a plugin renders by path, is missing from the import map. List it in `admin.dependencies` to add it:
+
+```ts
+import { definePlugin } from 'frogbot'
+
+const CARD = 'my-plugin/client#UsageCard'
+
+export const usagePlugin = definePlugin({
+  slug: 'usage',
+  plugin: ({ config }) => ({
+    ...config,
+    admin: {
+      ...config.admin,
+      dependencies: {
+        ...config.admin?.dependencies,
+        [CARD]: { path: CARD, type: 'component' },
+      },
+    },
+  }),
+})
+```
 
 ## Building Custom Components
 

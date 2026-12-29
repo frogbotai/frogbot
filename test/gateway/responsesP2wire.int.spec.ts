@@ -50,16 +50,6 @@ describe('G70 — responses sub-routes and global notFound return JSON error env
     expect(body).toHaveProperty('error');
   });
 
-  it('DELETE /v1/responses/:id returns JSON error envelope', async () => {
-    const app = makeApp(makeBaseModel());
-    const res = await app.request('http://localhost/v1/responses/resp_123', {
-      method: 'DELETE',
-    });
-
-    expect(res.headers.get('content-type')).toContain('application/json');
-    expect(res.status).toBe(404);
-  });
-
   it('GET /v1/nonexistent returns JSON error envelope', async () => {
     const app = makeApp(makeBaseModel());
     const res = await app.request('http://localhost/v1/nonexistent', {

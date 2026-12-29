@@ -116,7 +116,7 @@ Enabling `ai` supplies or merges an AI usage collection. Its reserved base field
 | --- | --- |
 | Relationships | `user`; `chat` only when a chat collection is available |
 | Request identity | `requestId`, `runId`, `model`, `operation` |
-| Tokens and cost | `inputTokens`, `outputTokens`, `cachedInputTokens`, `cacheWriteTokens`, `reasoningTokens`, `totalTokens`, `costUSD` |
+| Tokens and cost | `inputTokens`, `outputTokens`, `cachedInputTokens`, `cacheWriteTokens`, `reasoningTokens`, `totalTokens`, `audioSeconds` (streamed transcription), `costUSD` |
 | Result metadata | `finishReason`, `requestedAt` |
 
 `costUSD` is a USD [Money field](/fields/money).

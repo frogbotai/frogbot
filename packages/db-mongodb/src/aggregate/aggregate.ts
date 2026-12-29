@@ -1,8 +1,7 @@
-import type { MongooseAdapter } from '@payloadcms/db-mongodb';
 import type { AdapterAggregate, AggregateSortDescriptor } from 'frogbot/aggregate';
-import { buildVersionCollectionFields } from 'payload';
 
-import { getJobSession } from '../jobModel.js';
+import { asMongooseAdapter, getFields, getModel } from '../collection.js';
+import { getSession } from '../session.js';
 import { resolvePath } from './resolvePath.js';
 
 type Stage = Record<string, unknown>;
@@ -15,10 +14,6 @@ const valueKey = (index: number) => `v${index}`;
 
 function sortField({ index, target }: AggregateSortDescriptor): string {
   return target === 'group' ? `_id.${groupKey(index)}` : valueKey(index);
-}
-
-function isMongooseAdapter(db: unknown): db is MongooseAdapter {
-  return typeof db === 'object' && db !== null && 'name' in db && db.name === 'mongoose';
 }
 
 function toKey(value: unknown): unknown {
@@ -49,20 +44,13 @@ export const aggregate: AdapterAggregate = async ({
   req,
   sort,
   values,
-  versions,
+  versions = false,
   where,
 }) => {
-  const adapter: unknown = db;
-
-  if (!isMongooseAdapter(adapter)) {
-    throw new Error('[frogbot] Aggregate requires a MongoDB database connection.');
-  }
-
-  const Model = versions ? adapter.versions[collection] : adapter.collections[collection];
-  const config = adapter.payload.collections[collection].config;
-  const fields = versions
-    ? buildVersionCollectionFields(adapter.payload.config, config, true)
-    : config.flattenedFields;
+  const adapter = asMongooseAdapter(db);
+  const target = { adapter, collection, versions };
+  const Model = getModel(target);
+  const fields = getFields(target);
 
   const { localization } = adapter.payload.config;
   const locale = localization ? (requestedLocale ?? localization.defaultLocale) : undefined;
@@ -142,7 +130,7 @@ export const aggregate: AdapterAggregate = async ({
     });
   }
 
-  const session = await getJobSession({ adapter, req });
+  const session = await getSession({ adapter, req });
   const result = await Model.collection.aggregate(pipeline, { session }).toArray();
 
   const [facet] = (limit ? result : [{ rows: result, total: [{ count: result.length }] }]) as {

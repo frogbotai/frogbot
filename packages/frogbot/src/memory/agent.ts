@@ -2,9 +2,9 @@ import type { ModelMessage } from 'ai';
 
 import type { DocID } from '../collections/config/types.js';
 import type { AnyTool } from '../tools/types.js';
-import { type MemoryResolvedScope, memoryRun, type MemoryRunSource } from './run-context.js';
+import { memoryRun, type MemoryRunSource } from './run-context.js';
 import { MEMORY_TOOL_SLUGS, memoryTools } from './tools.js';
-import type { MemoryAdapter, MemoryCompactionTurn } from './types.js';
+import type { MemoryAdapter, MemoryCompactionTurn, MemoryResolvedScope } from './types.js';
 
 /** Checks an agent's `memory` option and returns its tools with the memory tools appended. */
 export function withMemoryTools({

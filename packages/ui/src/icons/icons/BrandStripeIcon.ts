@@ -11,6 +11,6 @@ export const brandStripeIcon: IconNode = [
   ],
 ];
 
-const BrandStripeIcon = createLucideIcon('BrandStripeIcon', brandStripeIcon, 0, '0 0 24 24');
+const BrandStripeIcon = createLucideIcon('BrandStripeIcon', brandStripeIcon, 0);
 
 export default BrandStripeIcon;

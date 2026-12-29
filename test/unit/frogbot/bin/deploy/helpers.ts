@@ -130,6 +130,7 @@ export function testIO({
       },
       select: (message) => Promise.reject(new Error(`Unexpected prompt: ${message}`)),
       multiselect: (message) => Promise.reject(new Error(`Unexpected prompt: ${message}`)),
+      text: (message) => Promise.reject(new Error(`Unexpected prompt: ${message}`)),
     },
     openBrowser: () => undefined,
     wait: () => Promise.resolve(),

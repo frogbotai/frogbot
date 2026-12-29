@@ -155,7 +155,7 @@ The component receives:
 | `dismiss` | `() => Promise<void>` | Set only while a client tool call waits for an answer. Declines the call. |
 | `isReadonly` | `boolean` | `true` in a [read-only conversation](#read-only-conversations). |
 | `channelLabel` | `string` | The channel's name in a read-only conversation, such as `Slack`. |
-| `placement` | `'card' \| 'panel'` | Set for a renderer with `panel`: `'card'` in the message, `'panel'` in the side panel. |
+| `placement` | `'card' \| 'panel' \| 'composer'` | Set for a renderer with `panel`: `'card'` in the message, `'panel'` in the side panel. `'composer'` while a waiting call of a tool with `position: 'composer'` is drawn in the composer's place. |
 | `openPanel` | `() => void` | Set on the card of a renderer with `panel` while the panel shows something else. Opens the call there. |
 
 ## Data renderer options

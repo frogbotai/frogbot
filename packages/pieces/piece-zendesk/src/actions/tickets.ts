@@ -1,11 +1,11 @@
-import { quoted } from 'frogbot/pieces';
+import { pieceFileInput, quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { zendeskBody } from '../body.js';
-import { signal } from '../client.js';
+import type { ZendeskClient } from '../client.js';
 import { zendeskId } from '../config.js';
 import { defineAction } from '../define.js';
-import { fileInput, loadFile } from '../files.js';
+import { loadFile } from '../files.js';
 import { attachment, ticket } from '../records.js';
 
 const ticketId = zendeskId('Ticket ID');
@@ -48,44 +48,55 @@ type TicketInput = Partial<
   z.output<z.ZodObject<typeof ticketFields>> & z.output<z.ZodObject<typeof commentFields>>
 >;
 
-function comment(input: TicketInput) {
-  const text = input.commentHtmlBody
-    ? { html_body: input.commentHtmlBody }
-    : input.commentBody
-      ? { body: input.commentBody }
-      : undefined;
+type TicketComment = {
+  body?: string;
+  htmlBody?: string;
+  public?: boolean;
+  authorId?: number;
+  uploads?: string[];
+};
 
-  return (
-    text && {
-      ...text,
-      ...(input.commentPublic === undefined ? {} : { public: input.commentPublic }),
-    }
-  );
+function ticketComment({ body, htmlBody, ...rest }: TicketComment) {
+  if (!body && !htmlBody) return undefined;
+
+  return zendeskBody({ ...(htmlBody ? { htmlBody } : { body }), ...rest });
 }
 
-function ticketBody(input: TicketInput & Record<string, unknown>) {
-  return {
-    ...zendeskBody(input, [
-      'ticketId',
-      'commentBody',
-      'commentHtmlBody',
-      'commentPublic',
-      'collaboratorEmails',
-      'followerEmails',
-      'requesterEmail',
-      'requesterName',
-      'safeUpdate',
-      'updatedStamp',
-    ]),
-    ...(input.collaboratorEmails?.length ? { collaborators: input.collaboratorEmails } : {}),
-    ...(input.followerEmails?.length
-      ? { followers: input.followerEmails.map((email) => ({ user_email: email, action: 'put' })) }
-      : {}),
-    ...(comment(input) ? { comment: comment(input) } : {}),
-  };
+function ticketBody({
+  collaboratorEmails,
+  followerEmails,
+  commentBody,
+  commentHtmlBody,
+  commentPublic,
+  ...fields
+}: TicketInput & Record<string, unknown>) {
+  return zendeskBody({
+    ...fields,
+    collaborators: collaboratorEmails,
+    followers: followerEmails?.map((email) => ({ user_email: email, action: 'put' })),
+    comment: ticketComment({
+      body: commentBody,
+      htmlBody: commentHtmlBody,
+      public: commentPublic,
+    }),
+  });
 }
 
 const ticketOutput = z.object({ ticket });
+
+function putTicket(
+  client: ZendeskClient,
+  ticketId: number,
+  ticket: Record<string, unknown>,
+  signal?: AbortSignal,
+) {
+  return client.data(ticketOutput, {
+    method: 'PUT',
+    path: `/api/v2/tickets/${ticketId}`,
+    body: { ticket },
+    signal,
+  });
+}
 
 const safeUpdate = {
   updatedStamp: z.iso.datetime({ offset: true }).optional().meta({
@@ -126,28 +137,20 @@ export const createTicket = defineAction({
     }),
   output: ticketOutput,
   idempotent: false,
-  async run({ client, input, req }) {
-    const { ticket: created } = await client.data(ticketOutput, {
+  run: ({ client, input: { requesterEmail, requesterName, ...fields }, signal }) =>
+    client.data(ticketOutput, {
       method: 'POST',
       path: '/api/v2/tickets',
       body: {
         ticket: {
-          ...ticketBody(input),
-          ...(input.requesterEmail
-            ? {
-                requester: {
-                  email: input.requesterEmail,
-                  name: input.requesterName ?? input.requesterEmail,
-                },
-              }
+          ...ticketBody(fields),
+          ...(requesterEmail
+            ? { requester: { email: requesterEmail, name: requesterName ?? requesterEmail } }
             : {}),
         },
       },
-      signal: signal(req),
-    });
-
-    return { ticket: created };
-  },
+      signal,
+    }),
 });
 
 export const updateTicket = defineAction({
@@ -169,16 +172,8 @@ export const updateTicket = defineAction({
   }),
   output: ticketOutput,
   idempotent: false,
-  async run({ client, input, req }) {
-    const { ticket: updated } = await client.data(ticketOutput, {
-      method: 'PUT',
-      path: `/api/v2/tickets/${input.ticketId}`,
-      body: { ticket: { ...ticketBody(input), ...safe(input) } },
-      signal: signal(req),
-    });
-
-    return { ticket: updated };
-  },
+  run: ({ client, input: { ticketId, updatedStamp, ...fields }, signal }) =>
+    putTicket(client, ticketId, { ...ticketBody(fields), ...safe({ updatedStamp }) }, signal),
 });
 
 const tagsInput = z.array(z.string().min(1)).min(1).meta({ label: 'Tags' });
@@ -196,12 +191,12 @@ export const addTagToTicket = defineAction({
   input: z.object({ ticketId, tags: tagsInput, ...safeUpdate }),
   output: tagsOutput,
   idempotent: true,
-  run: ({ client, input, req }) =>
+  run: ({ client, input, signal }) =>
     client.data(tagsOutput, {
       method: 'PUT',
       path: `/api/v2/tickets/${input.ticketId}/tags`,
       body: { tags: input.tags, ...safe(input) },
-      signal: signal(req),
+      signal,
     }),
 });
 
@@ -216,12 +211,12 @@ export const removeTagFromTicket = defineAction({
   input: z.object({ ticketId, tags: tagsInput }),
   output: tagsOutput,
   idempotent: true,
-  run: ({ client, input, req }) =>
+  run: ({ client, input, signal }) =>
     client.data(tagsOutput, {
       method: 'DELETE',
       path: `/api/v2/tickets/${input.ticketId}/tags`,
       body: { tags: input.tags },
-      signal: signal(req),
+      signal,
     }),
 });
 
@@ -253,24 +248,8 @@ export const addCommentToTicket = defineAction({
     }),
   output: ticketOutput,
   idempotent: false,
-  async run({ client, input, req }) {
-    const { ticket: updated } = await client.data(ticketOutput, {
-      method: 'PUT',
-      path: `/api/v2/tickets/${input.ticketId}`,
-      body: {
-        ticket: {
-          comment: {
-            ...(input.htmlBody ? { html_body: input.htmlBody } : { body: input.body }),
-            public: input.public,
-            ...zendeskBody({ authorId: input.authorId, uploads: input.uploads }),
-          },
-        },
-      },
-      signal: signal(req),
-    });
-
-    return { ticket: updated };
-  },
+  run: ({ client, input: { ticketId, ...comment }, signal }) =>
+    putTicket(client, ticketId, { comment: ticketComment(comment) }, signal),
 });
 
 const uploadOutput = z.object({ upload: z.object({ token: z.string(), attachment }) });
@@ -286,7 +265,7 @@ export const attachFileToTicket = defineAction({
     'Upload a FrogBot file to Zendesk and attach it to a ticket on a new comment, public unless public is false.',
   input: z.object({
     ticketId,
-    file: fileInput,
+    file: pieceFileInput,
     body: z
       .string()
       .optional()
@@ -295,7 +274,7 @@ export const attachFileToTicket = defineAction({
   }),
   output: z.object({ ticket, attachment, uploadToken: z.string() }),
   idempotent: false,
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     const file = await loadFile(req, input.file, overrideAccess);
     const { upload } = await client.data(uploadOutput, {
       method: 'POST',
@@ -303,24 +282,19 @@ export const attachFileToTicket = defineAction({
       query: { filename: file.name },
       body: new Uint8Array(file.data),
       contentType: file.mimeType,
-      signal: signal(req),
+      signal,
     });
 
-    const { ticket: updated } = await client.data(ticketOutput, {
-      method: 'PUT',
-      path: `/api/v2/tickets/${input.ticketId}`,
-      body: {
-        ticket: {
-          comment: {
-            body: input.body || `File attached: ${file.name}`,
-            uploads: [upload.token],
-            ...(input.public === undefined ? {} : { public: input.public }),
-          },
-        },
-      },
-      signal: signal(req),
+    const comment = ticketComment({
+      body: input.body || `File attached: ${file.name}`,
+      public: input.public,
+      uploads: [upload.token],
     });
 
-    return { ticket: updated, attachment: upload.attachment, uploadToken: upload.token };
+    return {
+      ...(await putTicket(client, input.ticketId, { comment }, signal)),
+      attachment: upload.attachment,
+      uploadToken: upload.token,
+    };
   },
 });

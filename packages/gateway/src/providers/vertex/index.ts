@@ -37,7 +37,6 @@ function buildAnthropic(cfg: VertexConfig): GoogleVertexAnthropicProvider {
 }
 
 export const vertexProvider = {
-  name: 'vertex',
   envVars: ['GOOGLE_VERTEX_API_KEY', 'GOOGLE_VERTEX_PROJECT', 'GOOGLE_VERTEX_LOCATION'],
   fromEnv: (env) => {
     if (env.GOOGLE_VERTEX_API_KEY) {
@@ -72,4 +71,4 @@ export const vertexProvider = {
 
     return Object.assign(provider, gemini, { languageModel });
   },
-} satisfies ProviderDefinition<'vertex', VertexConfig, GoogleVertexProvider>;
+} satisfies ProviderDefinition<VertexConfig, GoogleVertexProvider>;

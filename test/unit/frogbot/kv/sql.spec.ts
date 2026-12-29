@@ -255,6 +255,7 @@ describe('SQL KV with local SQLite', () => {
     for (const packageName of [
       '@frogbotai/db-d1-sqlite',
       '@payloadcms/db-d1-sqlite',
+      '@frogbotai/db-vercel-postgres',
       '@payloadcms/db-vercel-postgres',
     ]) {
       expect(() => createSQLKV({ adapter: { ...adapter, packageName }, collectionSlug })).toThrow(

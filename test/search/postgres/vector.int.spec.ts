@@ -101,11 +101,27 @@ describePostgres(`postgres vector search [${driver}]`, () => {
     },
   );
 
-  it('excludes records without a vector', async () => {
-    const result = await search('content', { limit: corpusSize + 1 });
+  it.each(['content', 'exact'])('skips records without a usable vector in %s', async (index) => {
+    const zero = await booted.frogbot.create({
+      collection: articlesSlug,
+      data: { title: 'Zero vector', embedding: [0, 0, 0], _status: 'published' },
+      overrideAccess: true,
+    });
+
+    onTestFinished(async () => {
+      await booted.frogbot.delete({
+        collection: articlesSlug,
+        id: zero.id,
+        overrideAccess: true,
+      });
+    });
+
+    const result = await search(index, { limit: corpusSize + 2 });
 
     expect(result.hits).toHaveLength(corpusSize);
-    expect(result.hits.some(({ doc }) => doc.title === 'No vector')).toBe(false);
+    expect(result.hits.every(({ doc, score }) => doc.title !== 'No vector' && score <= 1)).toBe(
+      true,
+    );
   });
 
   it(`keeps filtered HNSW recall at or above ${recallFloor} inside a 10% access predicate`, async () => {

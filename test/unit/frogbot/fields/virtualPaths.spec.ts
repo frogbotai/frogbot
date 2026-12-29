@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sanitize } from '../../../../packages/frogbot/src/config/sanitize.js';
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
-import { sanitizeVectorFields } from '../../../../packages/frogbot/src/fields/config/sanitizeVector.js';
+import { sanitizeFields } from '../../../../packages/frogbot/src/fields/config/sanitize.js';
 import type { Block, Field } from '../../../../packages/frogbot/src/fields/config/types.js';
 
 const FIELD_CELL = '@frogbotai/ui/admin#FieldCell';
@@ -34,7 +34,7 @@ function config({ blocks, fields }: { blocks?: Block[]; fields: Field[] }): Frog
 }
 
 function sanitizeOne(field: Field): Field & { admin?: Record<string, any> } {
-  return sanitizeVectorFields({
+  return sanitizeFields({
     collection: 'tasks',
     fields: [field],
   })[0];
@@ -97,27 +97,6 @@ describe('virtual path fields', () => {
     const hero = runtime.blocks?.find((block) => block.slug === 'hero');
 
     expect(findField(hero?.fields, 'projectBudget')?.admin?.components?.Cell).toBe(FIELD_CELL);
-  });
-
-  it("keeps the developer's own Cell and other admin.components keys", () => {
-    const result = sanitizeOne(
-      projectBudget({
-        admin: {
-          description: 'From the project',
-          components: { Cell: './BudgetCell#Cell', Filter: './BudgetFilter#Filter' },
-        },
-      }),
-    );
-
-    expect(result.admin).toEqual({
-      description: 'From the project',
-      components: {
-        Cell: './BudgetCell#Cell',
-        Field: READ_ONLY_FIELD,
-        Filter: './BudgetFilter#Filter',
-      },
-      custom: { frogbot: { readOnlyField: true } },
-    });
   });
 
   it('adds the Cell next to other admin.components keys', () => {

@@ -1,15 +1,10 @@
 import type { FrogBotRequest } from 'frogbot';
-import { pieceFileId, readPieceFile } from 'frogbot/pieces';
-import { z } from 'zod';
-
-export const discordAttachment = z.object({
-  fileId: pieceFileId,
-  name: z.string().optional(),
-});
+import { type pieceFileInput, readPieceFile } from 'frogbot/pieces';
+import type { z } from 'zod';
 
 export async function loadDiscordAttachment(
   req: FrogBotRequest,
-  attachment: z.output<typeof discordAttachment>,
+  attachment: z.output<typeof pieceFileInput>,
   overrideAccess: boolean,
 ) {
   const file = await readPieceFile(req, 'Discord', {

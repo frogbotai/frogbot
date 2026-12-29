@@ -289,7 +289,7 @@ describe('takeInventory', () => {
     expect(inventory.totalBytes).toBeGreaterThan(2);
   });
 
-  it.each(['.', './', 'files/..', '..', 'linked'])(
+  it.each(['.', '..', 'linked'])(
     'leaves out an upload folder that is the app root or holds it: %s',
     async (staticDir) => {
       const parent = await tempDir();

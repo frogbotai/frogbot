@@ -1,4 +1,4 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { NotionClient } from '../client.js';
@@ -7,10 +7,16 @@ import { propertyIds, resolveDataSource } from '../dataSources.js';
 import { defineAction } from '../define.js';
 import { buildFilters } from '../filtering.js';
 import { buildProperty, hasValue } from '../properties.js';
-import { notionList, notionObject, notionPage, pagination } from '../schemas.js';
+import { listResult, notionList, notionObject, notionPage, pagination } from '../schemas.js';
 
 const args = z.object({ databaseId: notionId, fields: databaseFields });
 const listOutput = z.object({ success: z.literal(true), data: z.array(notionObject), pagination });
+
+const paragraph = (content: string) => ({
+  object: 'block',
+  type: 'paragraph',
+  paragraph: { rich_text: [{ type: 'text', text: { content } }] },
+});
 
 async function properties(
   client: NotionClient,
@@ -44,23 +50,8 @@ export const createDatabaseItem = defineAction({
   input: args.extend({ content: z.string().optional() }),
   output: notionPage,
   idempotent: false,
-  async run({ client, input, req }) {
-    const { source, values } = await properties(
-      client,
-      input.databaseId,
-      input.fields,
-      req.signal ?? undefined,
-    );
-
-    const children = input.content
-      ? [
-          {
-            object: 'block',
-            type: 'paragraph',
-            paragraph: { rich_text: [{ type: 'text', text: { content: input.content } }] },
-          },
-        ]
-      : [];
+  async run({ client, input, signal }) {
+    const { source, values } = await properties(client, input.databaseId, input.fields, signal);
 
     const result = await client.request({
       method: 'POST',
@@ -68,9 +59,9 @@ export const createDatabaseItem = defineAction({
       body: {
         parent: { type: 'data_source_id', data_source_id: source.id },
         properties: values,
-        children,
+        children: input.content ? [paragraph(input.content)] : [],
       },
-      signal: req.signal ?? undefined,
+      signal,
     });
 
     return notionPage.parse(result);
@@ -88,19 +79,14 @@ export const updateDatabaseItem = defineAction({
   input: args.extend({ itemId: notionId }),
   output: notionPage,
   idempotent: true,
-  async run({ client, input, req }) {
-    const { values } = await properties(
-      client,
-      input.databaseId,
-      input.fields,
-      req.signal ?? undefined,
-    );
+  async run({ client, input, signal }) {
+    const { values } = await properties(client, input.databaseId, input.fields, signal);
 
     const result = await client.request({
       method: 'PATCH',
       path: `/pages/${input.itemId}`,
       body: { properties: values },
-      signal: req.signal ?? undefined,
+      signal,
     });
 
     return notionPage.parse(result);
@@ -126,24 +112,16 @@ export const createPage = defineAction({
   }),
   output: notionPage,
   idempotent: false,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const result = await client.request({
       method: 'POST',
       path: '/pages',
       body: {
         parent: { page_id: input.pageId },
         properties: { title: { title: [{ text: { content: input.title ?? '' } }] } },
-        children: input.content
-          ? [
-              {
-                object: 'block',
-                type: 'paragraph',
-                paragraph: { rich_text: [{ type: 'text', text: { content: input.content } }] },
-              },
-            ]
-          : [],
+        children: input.content ? [paragraph(input.content)] : [],
       },
-      signal: req.signal ?? undefined,
+      signal,
     });
 
     return notionPage.parse(result);
@@ -159,20 +137,12 @@ export const appendToPage = defineAction({
   input: z.object({ pageId: notionId, content: z.string() }),
   output: notionList,
   idempotent: false,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const result = await client.request({
       method: 'PATCH',
       path: `/blocks/${input.pageId}/children`,
-      body: {
-        children: [
-          {
-            object: 'block',
-            type: 'paragraph',
-            paragraph: { rich_text: [{ type: 'text', text: { content: input.content } }] },
-          },
-        ],
-      },
-      signal: req.signal ?? undefined,
+      body: { children: [paragraph(input.content)] },
+      signal,
     });
 
     return notionList.parse(result);
@@ -194,12 +164,12 @@ function archive<const TSlug extends string>(slug: TSlug, archived: boolean) {
     input: z.object({ databaseId: notionId, itemId: notionId }),
     output: notionPage,
     idempotent: true,
-    async run({ client, input, req }) {
+    async run({ client, input, signal }) {
       const result = await client.request({
         method: 'PATCH',
         path: `/pages/${input.itemId}`,
         body: { in_trash: archived },
-        signal: req.signal ?? undefined,
+        signal,
       });
 
       return notionPage.parse(result);
@@ -213,16 +183,13 @@ export const restoreDatabaseItem = archive('restoreDatabaseItem', false);
 export const listDatabases = defineAction({
   slug: 'listDatabases',
   label: { en: 'List databases' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'listed Notion databases'
-      : `listed Notion databases ${calls.length} times`,
+  summary: times('listed Notion databases'),
   description:
     'List the databases shared with the connection. Each result is a data source; pass its ID as databaseId to the other database actions.',
   input: z.object({ limit: z.number().min(1).max(100).default(10), cursor: z.string().optional() }),
   output: listOutput,
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const result = notionList.parse(
       await client.request({
         method: 'POST',
@@ -233,42 +200,26 @@ export const listDatabases = defineAction({
           start_cursor: input.cursor,
           sort: { direction: 'descending', timestamp: 'last_edited_time' },
         },
-        signal: req.signal ?? undefined,
+        signal,
       }),
     );
 
-    return listOutput.parse({
-      success: true,
-      data: result.results,
-      pagination: {
-        count: result.results.length,
-        hasMore: result.has_more,
-        nextCursor: result.next_cursor,
-        limit: input.limit,
-      },
-    });
+    return listResult(result.results, result, input.limit);
   },
 });
 
 export const listDatabasePages = defineAction({
   slug: 'listDatabasePages',
   label: { en: 'List database pages' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'listed Notion database pages'
-      : `listed Notion database pages ${calls.length} times`,
+  summary: times('listed Notion database pages'),
   description: 'List pages in a database.',
   input: args
     .partial({ fields: true })
     .extend({ limit: z.number().min(1).max(100).default(10), cursor: z.string().optional() }),
   output: listOutput,
   idempotent: true,
-  async run({ client, input, req }) {
-    const source = await resolveDataSource({
-      client,
-      id: input.databaseId,
-      signal: req.signal ?? undefined,
-    });
+  async run({ client, input, signal }) {
+    const source = await resolveDataSource({ client, id: input.databaseId, signal });
 
     const filters = buildFilters({ source, fields: input.fields ?? {}, match: 'contains' });
 
@@ -282,19 +233,10 @@ export const listDatabasePages = defineAction({
           start_cursor: input.cursor,
           ...(filters.length > 0 ? { filter: { and: filters } } : {}),
         },
-        signal: req.signal ?? undefined,
+        signal,
       }),
     );
 
-    return listOutput.parse({
-      success: true,
-      data: result.results,
-      pagination: {
-        count: result.results.length,
-        hasMore: result.has_more,
-        nextCursor: result.next_cursor,
-        limit: input.limit,
-      },
-    });
+    return listResult(result.results, result, input.limit);
   },
 });

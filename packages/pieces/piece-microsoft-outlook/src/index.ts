@@ -31,30 +31,8 @@ import { newAttachment } from './triggers/newAttachment.js';
 import { newEmail } from './triggers/newEmail.js';
 import { newEmailInFolder } from './triggers/newEmailInFolder.js';
 
-export const microsoftOutlookActions = [
-  'sendEmail',
-  'replyToEmail',
-  'forwardEmail',
-  'createDraftEmail',
-  'sendDraft',
-  'moveEmail',
-  'addCategory',
-  'removeCategory',
-  'searchEmails',
-  'downloadAttachment',
-  'createEvent',
-  'deleteEvent',
-  'listCalendars',
-  'findFreeBusyPeriods',
-  'listMailFolders',
-  'listEmails',
-  'listEvents',
-  'listContacts',
-  'customApiCall',
-] as const;
-export const microsoftOutlookTriggers = ['newEmail', 'newEmailInFolder', 'newAttachment'] as const;
 export { microsoftOutlookScopes };
-export { MicrosoftGraphError } from './client.js';
+export { MicrosoftGraphError } from '@frogbotai/piece-microsoft';
 
 export function defineMicrosoftOutlook(environment?: MicrosoftEnvironment) {
   const settings = microsoftEnvironment.parse(environment ?? {});
@@ -85,7 +63,6 @@ export function defineMicrosoftOutlook(environment?: MicrosoftEnvironment) {
       },
       toAuth: ({ tokens }) => ({
         accessToken: tokens.access_token ?? '',
-        refreshToken: tokens.refresh_token,
         cloud: cloud.loginHost,
         tenantId: settings.tenantId,
       }),

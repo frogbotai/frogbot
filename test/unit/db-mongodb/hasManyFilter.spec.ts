@@ -1,9 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { buildSearchIndexes } from '../../../packages/db-mongodb/src/search/buildSearchIndexes.js';
 import { parseSearchFilter } from '../../../packages/db-mongodb/src/search/queries/parseSearchFilter.js';
-
-vi.mock('frogbot/search', () => import('../../../packages/frogbot/src/exports/search.js'));
 
 describe('Mongo search filters on a hasMany field', () => {
   it('builds a filter on a hidden hasMany readers list, as Drive read access needs', () => {

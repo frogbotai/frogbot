@@ -50,7 +50,7 @@ const createFields = (ctx: TwoFactorContext): Field[] => [
   { name: FIELDS.lastStep, type: 'number', hidden: true, access: { create: never, update: never } },
 ];
 
-const twoFactorPlugin = definePlugin<TwoFactorResolvedOptions>({
+const definition = definePlugin<TwoFactorResolvedOptions>({
   slug: 'plugin-two-factor',
   plugin: ({ config, options }) => {
     const adminUser =
@@ -115,10 +115,10 @@ const twoFactorPlugin = definePlugin<TwoFactorResolvedOptions>({
  * authenticator or recovery code before they get a session.
  *
  * @example
- * plugins: [twoFactor({ issuer: 'Acme', require: ({ user }) => user.role === 'admin' })]
+ * plugins: [twoFactorPlugin({ issuer: 'Acme', require: ({ user }) => user.role === 'admin' })]
  */
-export function twoFactor(options: TwoFactorPluginOptions = {}): Plugin {
-  return twoFactorPlugin({
+export function twoFactorPlugin(options: TwoFactorPluginOptions = {}): Plugin {
+  return definition({
     ...options,
     require: options.require ?? never,
     canEnable: options.canEnable ?? (() => true),

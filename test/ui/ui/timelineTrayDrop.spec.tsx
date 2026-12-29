@@ -36,8 +36,7 @@ vi.mock('../../../packages/ui/src/admin/fields/FieldCell/index.client.js', () =>
   ),
 }));
 
-vi.mock('../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
-  toggleRecord: vi.fn(),
+vi.mock('../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ state: { mode: 'closed' } }),
   useRecordPanelEvents: () => undefined,
 }));
@@ -292,7 +291,7 @@ describe('timeline tray drop and undo', () => {
   });
 });
 
-describe("a tray row's first card field (116, 308)", () => {
+describe("a tray row's first card field", () => {
   const field = {
     accessor: 'assignee',
     field: { name: 'assignee', relationTo: 'users', type: 'relationship' } as ClientField,

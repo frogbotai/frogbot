@@ -8,19 +8,11 @@ type Document = Record<string, unknown> & { id: number | string };
 
 const trees = new WeakMap<readonly unknown[], HiddenTree>();
 
-function hiddenFor(options: AuditHookOptions, collection: unknown): HiddenTree {
-  const fields =
-    typeof collection === 'object' &&
-    collection !== null &&
-    'fields' in collection &&
-    Array.isArray(collection.fields)
-      ? collection.fields
-      : options.fields;
-
+function hiddenFor(fields: readonly unknown[], blocks: readonly unknown[]): HiddenTree {
   let tree = trees.get(fields);
 
   if (!tree) {
-    tree = hiddenTree(fields, options.blocks);
+    tree = hiddenTree(fields, blocks);
     trees.set(fields, tree);
   }
 
@@ -52,12 +44,12 @@ async function writeAudit(
   rawDoc: Document,
   rawPreviousDoc: Document | undefined,
   req: FrogBotRequest,
-  collection: unknown,
+  fields: readonly unknown[],
 ): Promise<void> {
   let entry: AuditEntry | false;
 
   try {
-    const hidden = hiddenFor(options, collection);
+    const hidden = hiddenFor(fields, options.blocks);
     const doc = stripHidden(rawDoc, hidden);
     const previousDoc = rawPreviousDoc && stripHidden(rawPreviousDoc, hidden);
     const snapshot =
@@ -121,7 +113,7 @@ export function createAfterChangeHook(
       doc,
       operation === 'create' ? undefined : previousDoc,
       req,
-      collection,
+      collection.fields,
     );
 
     return doc;
@@ -132,7 +124,7 @@ export function createAfterDeleteHook(
   options: AuditHookOptions,
 ): CollectionAfterDeleteHook<Document> {
   return async ({ collection, doc, req }) => {
-    await writeAudit(options, 'delete', doc, undefined, req, collection);
+    await writeAudit(options, 'delete', doc, undefined, req, collection.fields);
 
     return doc;
   };

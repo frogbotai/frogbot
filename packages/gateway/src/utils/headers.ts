@@ -1,3 +1,5 @@
+import { GATEWAY_PACKAGE_VERSION } from '../version.js';
+
 /**
  * Headers that are safe and useful to forward to upstream AI providers.
  *
@@ -44,55 +46,21 @@ export const FORWARD_HEADER_ALLOWLIST: readonly string[] = [
   'accept-encoding',
 ] as const;
 
-function matchesAllowlist(headerName: string): boolean {
-  const lower = headerName.toLowerCase();
-
-  for (const pattern of FORWARD_HEADER_ALLOWLIST) {
-    if (pattern.endsWith('*')) {
-      const prefix = pattern.slice(0, -1);
-      if (lower.startsWith(prefix)) return true;
-    } else {
-      if (lower === pattern) return true;
-    }
-  }
-
-  return false;
+function matchesAllowlist(name: string): boolean {
+  return FORWARD_HEADER_ALLOWLIST.some((pattern) =>
+    pattern.endsWith('*') ? name.startsWith(pattern.slice(0, -1)) : name === pattern,
+  );
 }
 
-export interface PrepareForwardHeadersOptions {
-  /** Override the user-agent string. Defaults to `@frogbotai/gateway/<version>`. */
-  userAgent?: string;
-}
-
-const DEFAULT_USER_AGENT = '@frogbotai/gateway/0.0.0';
-
-/**
- * Filter incoming request headers through the allowlist and append the
- * gateway user-agent.
- *
- * @param incoming - The inbound request headers (from the client).
- * @param options - Optional configuration.
- * @returns A new `Headers` instance containing only allowed headers + user-agent.
- */
-export function prepareForwardHeaders(
-  incoming: Headers,
-  options?: PrepareForwardHeadersOptions,
-): Headers {
+/** Keeps the headers a provider may see and names the gateway as the user agent. */
+export function prepareForwardHeaders(incoming: Headers): Headers {
   const forwarded = new Headers();
-  const ua = options?.userAgent ?? DEFAULT_USER_AGENT;
 
   incoming.forEach((value, name) => {
-    if (matchesAllowlist(name)) {
-      forwarded.set(name, value);
-    }
+    if (matchesAllowlist(name)) forwarded.set(name, value);
   });
 
-  const existingUA = forwarded.get('user-agent');
-  if (existingUA) {
-    forwarded.set('user-agent', `${existingUA} ${ua}`);
-  } else {
-    forwarded.set('user-agent', ua);
-  }
+  forwarded.set('user-agent', `@frogbotai/gateway/${GATEWAY_PACKAGE_VERSION}`);
 
   return forwarded;
 }

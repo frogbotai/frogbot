@@ -2,8 +2,12 @@ import type { FrogBotRequest } from 'frogbot';
 
 import { RUNS_SLUG, TASK_SLUG } from './runs.js';
 
-/** Throws when the person already has `max` runs queued or running. */
-export async function checkActiveRuns(req: FrogBotRequest, user: number | string, max: number) {
+/** Why the person can't start another run now, or undefined when they can. */
+export async function activeRunsRefusal(
+  req: FrogBotRequest,
+  user: number | string,
+  max: number,
+): Promise<string | undefined> {
   const active = await req.frogbot.count({
     collection: RUNS_SLUG,
     where: { and: [{ user: { equals: user } }, { status: { in: ['queued', 'running'] } }] },
@@ -11,11 +15,9 @@ export async function checkActiveRuns(req: FrogBotRequest, user: number | string
     req,
   });
 
-  if (active.totalDocs >= max) {
-    throw new Error(
-      `You already have ${active.totalDocs} deep research run${active.totalDocs === 1 ? '' : 's'} going, the most at once. Wait for one to finish, or stop it from its card, then try again.`,
-    );
-  }
+  if (active.totalDocs < max) return undefined;
+
+  return `You already have ${active.totalDocs} deep research run${active.totalDocs === 1 ? '' : 's'} going, the most at once. Wait for one to finish, or stop it from its card, then try again.`;
 }
 
 /** Queues a run's job and starts it in this process at once, marking the run failed if it can't start. */

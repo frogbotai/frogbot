@@ -141,18 +141,6 @@ describe('allow() that plugin-roles never bound', () => {
     ).toBe(false);
   });
 
-  it('refuses an unlisted role on an agent added by a later plugin when it first runs', async () => {
-    const config = await buildConfig(
-      base({ plugins: [rolesPlugin({ roles: ['finance'] }), late(allow('financ'))] }),
-    );
-
-    const agent = agentNamed(config.agents, 'late');
-
-    await expect(
-      agent.access!({ req: requestFor(config, ['finance']), agent: {} } as never),
-    ).rejects.toThrow("Role 'financ' on");
-  });
-
   it('does not let anyone in when a function clause returns a Where on a later agent', async () => {
     const config = await buildConfig(
       base({

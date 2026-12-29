@@ -1,5 +1,5 @@
 import type { CollectionConfig } from '../collections/config/types.js';
-import type { Field } from '../fields/config/types.js';
+import type { Field, Tab } from '../fields/config/types.js';
 import type { SearchFilterField } from './types.js';
 
 export type SearchFieldNode = {
@@ -7,7 +7,6 @@ export type SearchFieldNode = {
   path: string;
   localized: boolean;
   repeated: boolean;
-  stored: boolean;
   /** Has a column, hidden or not. */
   persisted: boolean;
   /** Hidden from API output: only access rules may filter on it, never a caller's `where`. */
@@ -24,51 +23,40 @@ function joinPath(parent: string, name: string): string {
   return name ? [parent, name].filter(Boolean).join('.') : parent;
 }
 
+function entryName(entry: Field | Tab): string {
+  return 'name' in entry && typeof entry.name === 'string' ? entry.name : '';
+}
+
+function inherit(parent: Ancestry, entry: Field | Tab): Ancestry {
+  return {
+    path: joinPath(parent.path, entryName(entry)),
+    localized: parent.localized || ('localized' in entry && entry.localized === true),
+    repeated:
+      parent.repeated || ('type' in entry && (entry.type === 'array' || entry.type === 'blocks')),
+    persisted: parent.persisted && !('virtual' in entry && Boolean(entry.virtual)),
+    hidden: parent.hidden || ('hidden' in entry && entry.hidden === true),
+    readGuarded: parent.readGuarded || ('access' in entry && Boolean(entry.access?.read)),
+  };
+}
+
 export function getFieldNodes(fields: readonly Field[]): Map<string, SearchFieldNode[]> {
   const nodes = new Map<string, SearchFieldNode[]>();
 
   function visit(items: readonly Field[], parent: Ancestry): void {
     for (const field of items) {
-      const name = 'name' in field && typeof field.name === 'string' ? field.name : '';
+      const node: SearchFieldNode = { field, ...inherit(parent, field) };
 
-      const node: SearchFieldNode = {
-        field,
-        path: joinPath(parent.path, name),
-        localized: parent.localized || ('localized' in field && field.localized === true),
-        repeated: parent.repeated || field.type === 'array' || field.type === 'blocks',
-        stored:
-          parent.stored &&
-          !('virtual' in field && Boolean(field.virtual)) &&
-          !('hidden' in field && field.hidden === true),
-        persisted: parent.persisted && !('virtual' in field && Boolean(field.virtual)),
-        hidden: parent.hidden || ('hidden' in field && field.hidden === true),
-        readGuarded: parent.readGuarded || ('access' in field && Boolean(field.access?.read)),
-      };
-
-      if (name) nodes.set(node.path, [...(nodes.get(node.path) ?? []), node]);
+      if (entryName(field)) nodes.set(node.path, [...(nodes.get(node.path) ?? []), node]);
 
       if (field.type === 'tabs') {
         for (const tab of field.tabs) {
-          const tabName = 'name' in tab && typeof tab.name === 'string' ? tab.name : '';
-
-          visit(tab.fields, {
-            path: joinPath(node.path, tabName),
-            localized: node.localized || ('localized' in tab && tab.localized === true),
-            repeated: node.repeated,
-            stored:
-              node.stored &&
-              !('virtual' in tab && Boolean(tab.virtual)) &&
-              !('hidden' in tab && tab.hidden === true),
-            persisted: node.persisted && !('virtual' in tab && Boolean(tab.virtual)),
-            hidden: node.hidden || ('hidden' in tab && tab.hidden === true),
-            readGuarded: node.readGuarded || ('access' in tab && Boolean(tab.access?.read)),
-          });
+          visit(tab.fields, inherit(node, tab));
         }
       } else if (field.type === 'blocks') {
         for (const block of field.blocks) {
           if (typeof block === 'string') continue;
 
-          visit(block.fields, { ...node, repeated: true });
+          visit(block.fields, node);
         }
       } else if ('fields' in field && Array.isArray(field.fields)) {
         visit(field.fields, node);
@@ -80,7 +68,6 @@ export function getFieldNodes(fields: readonly Field[]): Map<string, SearchField
     path: '',
     localized: false,
     repeated: false,
-    stored: true,
     persisted: true,
     hidden: false,
     readGuarded: false,

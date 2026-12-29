@@ -14,6 +14,7 @@ import {
 export const createPdf = definePiece({
   slug: 'pdf',
   label: 'PDF',
+  icon: 'pdf',
   admin: {
     description: 'Create, inspect, combine, extract, and stamp PDF documents',
     group: 'Core',

@@ -1,9 +1,9 @@
+import { pieceFileInput } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { aboutIssue, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
-import { fileInput, loadFile } from '../files.js';
+import { loadFile } from '../files.js';
 import { attachment, issuePath } from '../records.js';
 import { issueOptions } from './options.js';
 
@@ -12,18 +12,14 @@ export const addAttachment = defineAction({
   label: { en: 'Add attachment' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? aboutIssue(
-          calls[0].input.issueKey,
-          (key) => `attached a file to Jira issue ${key}`,
-          'attached a file to a Jira issue',
-        )
+      ? aboutIssue(calls[0].input.issueKey, 'attached a file to')
       : `attached ${calls.length} files in Jira`,
   description: 'Attach a FrogBot file to a Jira issue.',
-  input: z.object({ issueKey, file: fileInput }),
+  input: z.object({ issueKey, file: pieceFileInput }),
   output: z.array(attachment),
   idempotent: false,
   options: { issueKey: issueOptions },
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     const file = await loadFile(req, input.file, overrideAccess);
     const form = new FormData();
 
@@ -34,7 +30,7 @@ export const addAttachment = defineAction({
       path: issuePath(input.issueKey, '/attachments'),
       headers: { 'X-Atlassian-Token': 'no-check' },
       body: form,
-      signal: signal(req),
+      signal,
     });
   },
 });

@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createZendesk } from '../../../packages/pieces/piece-zendesk/src/index.js';
 import {
   api,
@@ -250,8 +248,8 @@ describe('Zendesk downloadAttachment', () => {
     expect(result).toEqual({
       attachment: meta,
       file: {
-        fileId: 'file-log.txt',
-        name: 'log.txt',
+        id: 'file-log.txt',
+        filename: 'log.txt',
         mimeType: 'text/plain',
         size: 8,
         url: '/api/files/file/log.txt',

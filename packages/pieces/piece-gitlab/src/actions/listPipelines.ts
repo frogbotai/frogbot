@@ -41,8 +41,9 @@ export const listPipelines = defineAction({
   }),
   output,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.page(`${projectPath(input.project)}/pipelines`, pipeline, {
       query: { ref: input.ref, sha: input.sha, status: input.status, ...pageQuery(input) },
+      signal,
     }),
 });

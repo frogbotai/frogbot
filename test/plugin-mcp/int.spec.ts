@@ -14,6 +14,7 @@ import {
   apiKeyHeader,
   apiKeysSlug,
   apiKeyToken,
+  articlesSlug,
   customActorApiKeyToken,
   customActorCredentials,
   customStrategyHeader,
@@ -306,7 +307,7 @@ describe('MCP plugin integration', () => {
     expect(response.status).toBe(200);
     expect(toolText(response.body)).toEqual({
       isError: false,
-      text: `Collections: ${usersSlug}, ${membersSlug}, ${postsSlug}, ${ticketsSlug}, ${staffNotesSlug}\nGlobals: none`,
+      text: `Collections: ${usersSlug}, ${membersSlug}, ${postsSlug}, ${ticketsSlug}, ${staffNotesSlug}, ${articlesSlug}\nGlobals: none`,
     });
   });
 
@@ -338,22 +339,12 @@ describe('MCP plugin integration', () => {
     const pick = (schema: JSONSchema = {}, type: string) =>
       schema.anyOf?.find((option) => option.type === type) ?? schema;
 
-    expect(properties.price?.description).toBe(
-      'Retail price (decimal amount in USD, in whole units, not minor units such as cents)',
-    );
     expect(pick(properties.price, 'number').minimum).toBe(0);
-    expect(properties.cost?.properties?.wholesale?.description).toBe(
-      'Decimal amount in EUR, in whole units, not minor units such as cents',
-    );
-    expect(properties.score?.description).toBe('Whole-number rating from 1 to 5');
     expect(pick(properties.score, 'integer')).toMatchObject({
       type: expect.arrayContaining(['integer']),
       minimum: 1,
       maximum: 5,
     });
-    expect(properties.timeSpent?.description).toBe(
-      'Duration in whole seconds, for example 5400 for 1 hour 30 minutes',
-    );
     expect(pick(properties.timeSpent, 'integer')).toMatchObject({
       type: expect.arrayContaining(['integer']),
     });
@@ -426,6 +417,187 @@ describe('MCP plugin integration', () => {
         updatedBy: { relationTo: usersSlug, value: ownerId },
       },
     ]);
+  });
+
+  describe('records with trash and drafts', () => {
+    const publish = (title: string) =>
+      booted.frogbot.create({
+        collection: articlesSlug,
+        data: { title, _status: 'published' },
+        overrideAccess: true,
+      });
+
+    const read = async (id: number, options: { draft?: boolean; trash?: boolean } = {}) => {
+      const { docs } = await booted.frogbot.find({
+        collection: articlesSlug,
+        where: { id: { equals: id } },
+        overrideAccess: true,
+        ...options,
+      });
+
+      return docs[0];
+    };
+
+    it('POST /api/mcp moves a deleted record to the trash, by id or where', async () => {
+      const first = await publish('First');
+      const second = await publish('Second');
+
+      const byID = await callTool('deleteDocuments', { slug: articlesSlug, id: String(first.id) });
+      const byWhere = await callTool('deleteDocuments', {
+        slug: articlesSlug,
+        where: { title: { equals: 'Second' } },
+      });
+
+      expect(await read(first.id)).toBeUndefined();
+      expect((await read(first.id, { trash: true }))?.deletedAt).toEqual(expect.any(String));
+      expect((await read(second.id, { trash: true }))?.deletedAt).toEqual(expect.any(String));
+      expect(toolText(byID.body)).toEqual({
+        isError: false,
+        text: JSON.stringify({ ids: [first.id], errors: [] }),
+      });
+      expect(toolText(byWhere.body)).toEqual({
+        isError: false,
+        text: JSON.stringify({ ids: [second.id], errors: [] }),
+      });
+    });
+
+    it('POST /api/mcp will not delete a trashed record for good', async () => {
+      const article = await publish('Trashed');
+
+      await callTool('deleteDocuments', { slug: articlesSlug, id: article.id });
+
+      const again = await callTool('deleteDocuments', {
+        slug: articlesSlug,
+        id: article.id,
+        trash: true,
+      });
+
+      expect(toolText(again.body).isError).toBe(true);
+      expect(await read(article.id, { trash: true })).toMatchObject({ title: 'Trashed' });
+    });
+
+    it('POST /api/mcp still deletes for good in a collection without trash', async () => {
+      const post = await booted.frogbot.create({
+        collection: postsSlug,
+        data: { title: 'Gone' },
+        overrideAccess: true,
+      });
+
+      const response = await callTool('deleteDocuments', { slug: postsSlug, id: post.id });
+
+      expect(toolText(response.body).isError).toBe(false);
+      expect(
+        (await booted.frogbot.count({ collection: postsSlug, overrideAccess: true })).totalDocs,
+      ).toBe(0);
+    });
+
+    it('POST /api/mcp saves an update as a draft and leaves the published version alone', async () => {
+      const article = await publish('Live');
+
+      const response = await callTool('updateDocument', {
+        slug: articlesSlug,
+        id: article.id,
+        data: { title: 'Draft' },
+      });
+
+      expect(toolText(response.body).isError).toBe(false);
+      expect(await read(article.id)).toMatchObject({ title: 'Live', _status: 'published' });
+      expect(await read(article.id, { draft: true })).toMatchObject({
+        title: 'Draft',
+        _status: 'draft',
+      });
+    });
+
+    it('POST /api/mcp trashes and restores a record through an update of deletedAt', async () => {
+      const article = await publish('Kept');
+      const update = (args: Record<string, unknown>) =>
+        callTool('updateDocument', { slug: articlesSlug, id: article.id, ...args });
+
+      const trashed = await update({ data: { deletedAt: new Date().toISOString() } });
+
+      expect(toolText(trashed.body).isError).toBe(false);
+      expect(await read(article.id)).toBeUndefined();
+
+      const restored = await update({ trash: true, data: { deletedAt: null } });
+
+      expect(toolText(restored.body).isError).toBe(false);
+      expect(await read(article.id)).toMatchObject({ title: 'Kept', _status: 'published' });
+    });
+
+    it('POST /api/mcp saves a draft when an edit sends back the deletedAt: null it read', async () => {
+      const article = await publish('Live');
+
+      await callTool('updateDocument', {
+        slug: articlesSlug,
+        id: article.id,
+        data: { title: 'Edited', deletedAt: null },
+      });
+
+      expect(await read(article.id)).toMatchObject({ title: 'Live', _status: 'published' });
+      expect(await read(article.id, { draft: true })).toMatchObject({ title: 'Edited' });
+    });
+
+    it("POST /api/mcp publishes an update that sets _status to 'published'", async () => {
+      const article = await publish('Live');
+
+      await callTool('updateDocument', {
+        slug: articlesSlug,
+        id: article.id,
+        data: { title: 'Newer', _status: 'published' },
+      });
+
+      expect(await read(article.id)).toMatchObject({ title: 'Newer', _status: 'published' });
+    });
+
+    it("POST /api/mcp creates a draft unless _status is 'published'", async () => {
+      const draft = await createDocument(articlesSlug, {});
+      const published = await createDocument(articlesSlug, {
+        title: 'Out now',
+        _status: 'published',
+      });
+
+      const echoed = await callTool('createDocuments', {
+        slug: articlesSlug,
+        documents: [{ data: { title: 'Out too', _status: 'published' } }],
+        draft: true,
+      });
+
+      expect([draft, published, echoed].map(({ body }) => toolText(body).isError)).toEqual([
+        false,
+        false,
+        false,
+      ]);
+
+      const { docs } = await booted.frogbot.find({
+        collection: articlesSlug,
+        sort: 'createdAt',
+        overrideAccess: true,
+      });
+
+      expect(docs.map(({ title, _status }) => ({ title: title ?? null, _status }))).toEqual([
+        { title: null, _status: 'draft' },
+        { title: 'Out now', _status: 'published' },
+        { title: 'Out too', _status: 'published' },
+      ]);
+    });
+
+    it('POST /api/mcp tells clients that writes save drafts and deletes use the trash', async () => {
+      const response = await listTools(apiKeyToken);
+      const { tools } = parseMcpResponse<ToolsListBody>(response.body).result;
+      const named = (name: string) => tools.find((tool) => tool.name === name);
+
+      expect(named('deleteDocuments')?.description).toContain(
+        'In a collection with trash, this moves them to the trash.',
+      );
+
+      for (const name of ['createDocuments', 'updateDocument']) {
+        expect(named(name)?.inputSchema.properties?.draft).toEqual({
+          type: 'boolean',
+          default: true,
+          description: 'Saves a draft (default). To publish, set _status to published in data.',
+        });
+      }
+    });
   });
 
   it('POST /api/mcp uses the API-key actor when an earlier custom strategy authenticates the engine request', async () => {

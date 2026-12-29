@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import { getPath, setPath } from '../cells.js';
 import { findRecords } from './findRecords.js';
+import { getRangeWhere } from './rangeWhere.js';
+import type { SavedDoc } from './saveRecord.js';
 import { useLiveRecords } from './useLiveRecords.js';
 import { useViewRecords, type ViewRecords } from './useViewRecords.js';
 import { buildViewSearchWhere } from './viewSearch.js';
@@ -38,6 +40,8 @@ type Dated = Dates & { id: string };
 
 export type UseRangeRecordsProps<T extends Dated> = {
   collectionSlug: string;
+  /** The end date's path, when records have one. */
+  end?: string;
   /** The view's own fixed filter, ANDed into every load. */
   filter?: Record<string, unknown>;
   limit: number;
@@ -46,16 +50,17 @@ export type UseRangeRecordsProps<T extends Dated> = {
   normalize: (doc: Record<string, unknown>) => T;
   /** The range on screen; nothing loads until it is known, such as before the time zone resolves. */
   range?: RecordRange;
-  rangeWhere: (range: RecordRange) => Record<string, unknown>;
   /** The collection's lexical search index, ORed into search as ranked matches. */
   searchIndex?: string;
   /** The order rows load in, as fields joined by commas with `-` for descending; ties go by `start`. */
   sort?: string;
-  /** The start date's path, used to find the next record after an empty range. */
+  /** The start date's path. */
   start: string;
 };
 
 export type RangeRecordsResult<T extends Dated> = ViewRecords<RangeRecords<T>> & {
+  /** Puts a document a save answered with into its loaded row. */
+  applySaved: (doc: SavedDoc) => void;
   /** Whether no loaded row touches the visible range. */
   isEmpty: boolean;
   setRows: (update: (rows: T[]) => T[]) => void;
@@ -76,12 +81,12 @@ export function overlaps({ end, start }: Dates, range: { end: string; start: str
 /** The records of a calendar or timeline range, through `useViewRecords`, with search applied. */
 export function useRangeRecords<T extends Dated>({
   collectionSlug,
+  end,
   filter,
   limit,
   neighbours = [],
   normalize,
   range,
-  rangeWhere,
   searchIndex,
   sort,
   start,
@@ -145,7 +150,14 @@ export function useRangeRecords<T extends Dated>({
 
     return {
       searchWhere,
-      where: { and: [filter, query.where, rangeWhere(target), searchWhere].filter(Boolean) },
+      where: {
+        and: [
+          filter,
+          query.where,
+          getRangeWhere({ end, range: target, start }),
+          searchWhere,
+        ].filter(Boolean),
+      },
     };
   };
 
@@ -207,6 +219,12 @@ export function useRangeRecords<T extends Dated>({
       setData((current) => ({ ...current, rows: update(current.rows) })),
     [setData],
   );
+
+  const applySaved = (doc: SavedDoc) => {
+    const saved = normalize(doc);
+
+    setRows((current) => current.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)));
+  };
 
   const shownKey = useRef({ key: viewKey, ready: status === 'ready' });
   const fetchedFor = useRef<string | undefined>(undefined);
@@ -286,5 +304,5 @@ export function useRangeRecords<T extends Dated>({
   const shown = range ? (range.visible ?? range) : undefined;
   const isEmpty = !shown || !(records.data?.rows ?? []).some((row) => overlaps(row, shown));
 
-  return { ...records, isEmpty, setRows };
+  return { ...records, applySaved, isEmpty, setRows };
 }

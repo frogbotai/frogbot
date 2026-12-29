@@ -107,11 +107,6 @@ describe.skipIf(!RUN_E2E)('agent tool calling e2e', () => {
     if (dataDir) rmSync(dataDir, { recursive: true, force: true });
   });
 
-  it('boots and registers a user', () => {
-    expect(token).toBeDefined();
-    expect(userId).toBeDefined();
-  });
-
   describeLive('with a zen key', { keys: ['OPENCODE_API_KEY'] }, () => {
     it('round-trips a tool result into the final answer', async () => {
       const response = await client.post<AgentBody>(

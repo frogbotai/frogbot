@@ -15,7 +15,7 @@ export const xero = createXero({
 });
 ```
 
-Xero rotates refresh tokens. FrogBot stores the replacement `refresh_token` returned by each OAuth refresh and maps it back to `refreshToken`. Account identity comes from Xero OpenID Connect user info. Every accounting request requires an explicit organization (`tenantId`) and sends it as `Xero-Tenant-Id`.
+Xero rotates refresh tokens. FrogBot stores the replacement `refresh_token` returned by each OAuth refresh. Account identity comes from Xero OpenID Connect user info. Every accounting request requires an explicit organization (`tenantId`) and sends it as `Xero-Tenant-Id`.
 
 ## OAuth scopes
 
@@ -27,33 +27,33 @@ Change the requested scopes with the factory's `scopes` option: `createXero({ oa
 
 ## Actions
 
-| Upstream action slug                   | Previous wrapper export           | Native action            | Notes                                                                                                                             |
-| -------------------------------------- | --------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `xero_create_contact`                  | `xeroCreateContact`               | `createOrUpdateContact`  |                                                                                                                                   |
-| `xero_create_invoice`                  | `xeroCreateInvoice`               | `createOrUpdateInvoice`  |                                                                                                                                   |
-| `xero_allocate_credit_note_to_invoice` | `xeroAllocateCreditNoteToInvoice` | `allocateCreditNote`     |                                                                                                                                   |
-| `xero_create_bank_transfer`            | `xeroCreateBankTransfer`          | `createBankTransfer`     |                                                                                                                                   |
-| `xero_create_quote_draft`              | `xeroCreateQuoteDraft`            | `createQuote`            | Draft only.                                                                                                                       |
-| `xero_send_invoice_email`              | `xeroSendInvoiceEmail`            | `sendInvoiceEmail`       |                                                                                                                                   |
-| `xero_create_bill`                     | `xeroCreateBill`                  | `createBill`             |                                                                                                                                   |
-| `xero_create_payment`                  | `xeroCreatePayment`               | `createPayment`          |                                                                                                                                   |
-| `xero_create_purchase_order`           | `xeroCreatePurchaseOrder`         | `createPurchaseOrder`    |                                                                                                                                   |
-| `xero_update_purchase_order`           | `xeroUpdatePurchaseOrder`         | `updatePurchaseOrder`    |                                                                                                                                   |
-| `xero_upload_attachment`               | `xeroUploadAttachment`            | `uploadAttachment`       | Reads an access-controlled FrogBot file; rejects redirects, cross-origin URLs, credentials, non-HTTPS URLs, and files over 10 MB. |
-| `xero_add_items_to_sales_invoice`      | `xeroAddItemsToSalesInvoice`      | `addInvoiceItems`        |                                                                                                                                   |
-| `xero_create_credit_note`              | `xeroCreateCreditNote`            | `createCreditNote`       |                                                                                                                                   |
-| `xero_create_inventory_item`           | `xeroCreateInventoryItem`         | `createItem`             |                                                                                                                                   |
-| `xero_create_project`                  | `xeroCreateProject`               | `createProject`          |                                                                                                                                   |
-| `xero_update_sales_invoice`            | `xeroUpdateSalesInvoice`          | `updateInvoice`          |                                                                                                                                   |
-| `xero_create_repeating_sales_invoice`  | `xeroCreateRepeatingSalesInvoice` | `createRepeatingInvoice` |                                                                                                                                   |
-| `xero_find_contact`                    | `xeroFindContact`                 | `findContact`            |                                                                                                                                   |
-| `xero_find_invoice`                    | `xeroFindInvoice`                 | `findInvoice`            |                                                                                                                                   |
-| `xero_find_item`                       | `xeroFindItem`                    | `findItem`               |                                                                                                                                   |
-| `xero_find_purchase_order`             | `xeroFindPurchaseOrder`           | `findPurchaseOrder`      |                                                                                                                                   |
-| `xero_get_invoice_history`             | `xeroGetInvoiceHistory`           | `getInvoiceHistory`      |                                                                                                                                   |
-| `xero_create_bank_transaction`         | `xeroCreateBankTransaction`       | `createBankTransaction`  |                                                                                                                                   |
-| `xero_find_or_create_contact`          | `xeroFindOrCreateContact`         | `findOrCreateContact`    |                                                                                                                                   |
-| `custom_api_call`                      | `customApiCall`                   | `customApiCall`          | Paths are relative to the accounting API; send the organization in the `Xero-Tenant-Id` header.                                   |
+| Upstream action slug                   | Previous wrapper export           | Native action            | Notes                                                                                           |
+| -------------------------------------- | --------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
+| `xero_create_contact`                  | `xeroCreateContact`               | `createOrUpdateContact`  |                                                                                                 |
+| `xero_create_invoice`                  | `xeroCreateInvoice`               | `createOrUpdateInvoice`  |                                                                                                 |
+| `xero_allocate_credit_note_to_invoice` | `xeroAllocateCreditNoteToInvoice` | `allocateCreditNote`     |                                                                                                 |
+| `xero_create_bank_transfer`            | `xeroCreateBankTransfer`          | `createBankTransfer`     |                                                                                                 |
+| `xero_create_quote_draft`              | `xeroCreateQuoteDraft`            | `createQuote`            | Draft only.                                                                                     |
+| `xero_send_invoice_email`              | `xeroSendInvoiceEmail`            | `sendInvoiceEmail`       |                                                                                                 |
+| `xero_create_bill`                     | `xeroCreateBill`                  | `createBill`             |                                                                                                 |
+| `xero_create_payment`                  | `xeroCreatePayment`               | `createPayment`          |                                                                                                 |
+| `xero_create_purchase_order`           | `xeroCreatePurchaseOrder`         | `createPurchaseOrder`    |                                                                                                 |
+| `xero_update_purchase_order`           | `xeroUpdatePurchaseOrder`         | `updatePurchaseOrder`    |                                                                                                 |
+| `xero_upload_attachment`               | `xeroUploadAttachment`            | `uploadAttachment`       | Reads a stored FrogBot file, up to 10 MB.                                                       |
+| `xero_add_items_to_sales_invoice`      | `xeroAddItemsToSalesInvoice`      | `addInvoiceItems`        |                                                                                                 |
+| `xero_create_credit_note`              | `xeroCreateCreditNote`            | `createCreditNote`       |                                                                                                 |
+| `xero_create_inventory_item`           | `xeroCreateInventoryItem`         | `createItem`             |                                                                                                 |
+| `xero_create_project`                  | `xeroCreateProject`               | `createProject`          |                                                                                                 |
+| `xero_update_sales_invoice`            | `xeroUpdateSalesInvoice`          | `updateInvoice`          |                                                                                                 |
+| `xero_create_repeating_sales_invoice`  | `xeroCreateRepeatingSalesInvoice` | `createRepeatingInvoice` |                                                                                                 |
+| `xero_find_contact`                    | `xeroFindContact`                 | `findContact`            |                                                                                                 |
+| `xero_find_invoice`                    | `xeroFindInvoice`                 | `findInvoice`            |                                                                                                 |
+| `xero_find_item`                       | `xeroFindItem`                    | `findItem`               |                                                                                                 |
+| `xero_find_purchase_order`             | `xeroFindPurchaseOrder`           | `findPurchaseOrder`      |                                                                                                 |
+| `xero_get_invoice_history`             | `xeroGetInvoiceHistory`           | `getInvoiceHistory`      |                                                                                                 |
+| `xero_create_bank_transaction`         | `xeroCreateBankTransaction`       | `createBankTransaction`  |                                                                                                 |
+| `xero_find_or_create_contact`          | `xeroFindOrCreateContact`         | `findOrCreateContact`    |                                                                                                 |
+| `custom_api_call`                      | `customApiCall`                   | `customApiCall`          | Paths are relative to the accounting API; send the organization in the `Xero-Tenant-Id` header. |
 
 ## Triggers
 

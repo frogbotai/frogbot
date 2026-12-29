@@ -64,6 +64,8 @@ test/e2e/fixtures/plugin-wrappers/imports/
 test/browser/fixtures/**/*.db*
 test/browser/fixtures/**/importMap.js
 test/e2e/fixtures/**/importMap.js
+test/browser/fixtures/*/.frogbot/
+test/e2e/fixtures/*/.frogbot/
 test/e2e/fixtures/plugin-wrappers/tsconfig.tsbuildinfo
 # next dev writes these when it detects a coding agent
 templates/blank/AGENTS.md

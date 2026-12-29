@@ -1,7 +1,8 @@
-import type { FlattenedField, PayloadRequest } from 'payload';
+import { getTranslation } from '@payloadcms/translations';
+import type { FlattenedField, FrogBotRequest } from 'frogbot';
 import { toWords } from 'payload/shared';
 
-import type { ImportColumn } from './columnMap.js';
+import { type ImportColumn, toColumn } from './columnMap.js';
 
 /** A field on the related collection that a relationship cell can be matched against. */
 export type ImportMatchByOption = { field: string; label: string };
@@ -42,14 +43,14 @@ const matchByTypes = new Set<FlattenedField['type']>(['email', 'text']);
  * Lists the fields of `collectionSlug` that a column can map to: top-level and group fields of a
  * plain value type, and single-collection relationships with their match-by options.
  */
-export function listImportTargets(req: PayloadRequest, collectionSlug: string): ImportTarget[] {
-  const fields = req.payload.collections[collectionSlug]?.config.flattenedFields ?? [];
+export function listImportTargets(req: FrogBotRequest, collectionSlug: string): ImportTarget[] {
+  const fields = req.frogbot.collections[collectionSlug]?.config.flattenedFields ?? [];
 
   return collectTargets(req, fields, undefined);
 }
 
 function collectTargets(
-  req: PayloadRequest,
+  req: FrogBotRequest,
   fields: FlattenedField[],
   parent: { field: string; label: string } | undefined,
 ): ImportTarget[] {
@@ -78,10 +79,10 @@ function collectTargets(
 }
 
 function relationshipTarget(
-  req: PayloadRequest,
+  req: FrogBotRequest,
   collection: string,
 ): ImportTarget['relationship'] | undefined {
-  const config = req.payload.collections[collection]?.config;
+  const config = req.frogbot.collections[collection]?.config;
 
   if (!config) return undefined;
 
@@ -233,33 +234,13 @@ function labelKeys({ label }: ImportTarget): string[] {
   return [normalize(parts.join(' ')), normalize(parts.at(-1)!)];
 }
 
-export function toColumn(header: string, target: ImportTarget): ImportColumn {
-  return target.relationship
-    ? {
-        header,
-        field: target.field,
-        matchBy: target.relationship.defaultMatchBy,
-        createMissing: false,
-      }
-    : { header, field: target.field };
-}
-
 /** Lower case, without spaces, `_`, `-` or `.`, so "Full Name", "full_name" and "fullName" agree. */
 export function normalize(value: string): string {
   return value.toLowerCase().replaceAll(/[\s_.-]/g, '');
 }
 
-function labelOf(req: PayloadRequest, field: FlattenedField): string {
-  const name = 'name' in field ? field.name : '';
+function labelOf(req: FrogBotRequest, field: FlattenedField): string {
   const label = 'label' in field ? field.label : undefined;
 
-  if (typeof label === 'string') return label;
-
-  if (typeof label === 'function') return label({ i18n: req.i18n, t: req.t });
-
-  if (label && typeof label === 'object') {
-    return label[req.i18n?.language] ?? Object.values(label)[0] ?? toWords(name);
-  }
-
-  return toWords(name);
+  return label ? getTranslation(label, req.i18n) : toWords('name' in field ? field.name : '');
 }

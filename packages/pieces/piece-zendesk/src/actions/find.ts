@@ -1,10 +1,10 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal, type ZendeskClient } from '../client.js';
+import type { ZendeskClient } from '../client.js';
 import { zendeskId } from '../config.js';
 import { defineAction } from '../define.js';
-import { listPage } from '../pagination.js';
+import { listPages } from '../pagination.js';
 import { comment, group, organization, ticket, user } from '../records.js';
 
 const query = z.string().optional().meta({
@@ -22,14 +22,21 @@ function term(keyword: string, value: string | undefined) {
   return value ? `${keyword}:"${value.replaceAll('"', '')}"` : undefined;
 }
 
-async function search<T>(
+function searchOutput<T extends z.ZodType>(item: T) {
+  return z.object({
+    results: z.array(item),
+    count: z.number().meta({ description: 'Every match, not only this page.' }),
+  });
+}
+
+function search<T>(
   client: ZendeskClient,
   item: z.ZodType<T>,
   terms: Array<string | undefined>,
   input: { sortBy?: string; sortOrder?: string; limit: number },
-  abort: AbortSignal | undefined,
+  signal: AbortSignal | undefined,
 ) {
-  const page = await client.data(z.object({ results: z.array(item), count: z.number() }), {
+  return client.data(searchOutput(item), {
     path: '/api/v2/search',
     query: {
       query: terms.filter(Boolean).join(' '),
@@ -37,16 +44,7 @@ async function search<T>(
       sort_order: input.sortOrder,
       per_page: input.limit,
     },
-    signal: abort,
-  });
-
-  return { results: page.results, count: page.count };
-}
-
-function searchOutput<T extends z.ZodType>(item: T) {
-  return z.object({
-    results: z.array(item),
-    count: z.number().meta({ description: 'Every match, not only this page.' }),
+    signal,
   });
 }
 
@@ -80,7 +78,7 @@ export const findTickets = defineAction({
   }),
   output: searchOutput(ticket),
   idempotent: true,
-  run: ({ client, input, req }) =>
+  run: ({ client, input, signal }) =>
     search(
       client,
       ticket,
@@ -97,7 +95,7 @@ export const findTickets = defineAction({
         input.query,
       ],
       input,
-      signal(req),
+      signal,
     ),
 });
 
@@ -130,7 +128,7 @@ export const findUser = defineAction({
   }),
   output: searchOutput(user),
   idempotent: true,
-  run: ({ client, input, req }) =>
+  run: ({ client, input, signal }) =>
     search(
       client,
       user,
@@ -145,7 +143,7 @@ export const findUser = defineAction({
         input.query,
       ],
       input,
-      signal(req),
+      signal,
     ),
 });
 
@@ -177,7 +175,7 @@ export const findOrganization = defineAction({
   }),
   output: searchOutput(organization),
   idempotent: true,
-  run: ({ client, input, req }) =>
+  run: ({ client, input, signal }) =>
     search(
       client,
       organization,
@@ -191,7 +189,7 @@ export const findOrganization = defineAction({
         input.query,
       ],
       input,
-      signal(req),
+      signal,
     ),
 });
 
@@ -219,13 +217,13 @@ export const findAgent = defineAction({
     }),
   output: z.object({ agent: user.nullable() }),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const { results } = await search(
       client,
       user,
       ['type:user', '-role:end-user', term('email', input.email), term('name', input.name)],
       { limit: 100 },
-      signal(req),
+      signal,
     );
 
     const email = input.email?.toLowerCase();
@@ -252,27 +250,20 @@ export const findGroup = defineAction({
   input: z.object({ name: z.string().min(1) }),
   output: z.object({ group: group.nullable() }),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const name = input.name.trim().toLowerCase();
-    let cursor: string | undefined;
+    const pages = listPages(client, {
+      path: '/api/v2/groups',
+      key: 'groups',
+      item: group,
+      signal,
+    });
 
-    do {
-      const page = await listPage(client, {
-        path: '/api/v2/groups',
-        key: 'groups',
-        item: group,
-        limit: 100,
-        cursor,
-        paginated: true,
-        signal: signal(req),
-      });
-
-      const match = page.data.find((candidate) => candidate.name?.trim().toLowerCase() === name);
+    for await (const page of pages) {
+      const match = page.find((candidate) => candidate.name?.trim().toLowerCase() === name);
 
       if (match) return { group: match };
-
-      cursor = page.pagination.nextCursor ?? undefined;
-    } while (cursor);
+    }
 
     return { group: null };
   },
@@ -293,27 +284,20 @@ export const findLatestComment = defineAction({
   }),
   output: z.object({ comment: comment.nullable() }),
   idempotent: true,
-  async run({ client, input, req }) {
-    let cursor: string | undefined;
+  async run({ client, input, signal }) {
+    const pages = listPages(client, {
+      path: `/api/v2/tickets/${input.ticketId}/comments`,
+      key: 'comments',
+      item: comment,
+      query: { sort_order: 'desc' },
+      signal,
+    });
 
-    do {
-      const page = await listPage(client, {
-        path: `/api/v2/tickets/${input.ticketId}/comments`,
-        key: 'comments',
-        item: comment,
-        limit: 100,
-        cursor,
-        paginated: true,
-        query: { sort_order: 'desc' },
-        signal: signal(req),
-      });
-
-      const match = page.data.find((candidate) => input.includePrivate || candidate.public);
+    for await (const page of pages) {
+      const match = page.find((candidate) => input.includePrivate || candidate.public);
 
       if (match) return { comment: match };
-
-      cursor = page.pagination.nextCursor ?? undefined;
-    } while (cursor);
+    }
 
     return { comment: null };
   },

@@ -1,11 +1,10 @@
-import { type Endpoint, frogbotError, type FrogBotRequest } from 'frogbot';
-import { combineQueries, executeAccess } from 'payload';
+import { type Endpoint, executeAccess, frogbotError, type FrogBotRequest } from 'frogbot';
 
 import {
   codeRefusal,
+  enableTwoFactor,
   readCode,
   refusalResponse,
-  verifyNewSecret,
   withStoredCode,
   WRONG,
 } from './codes.js';
@@ -15,7 +14,6 @@ import {
   hasTwoFactor,
   jsonError,
   noStore,
-  payloadRequest,
   problemError,
   readBody,
   readUser,
@@ -53,26 +51,25 @@ async function findResettable(
   slug: string,
   id: string | number,
 ): Promise<TwoFactorUser | 'forbidden' | null> {
-  const payloadReq = payloadRequest(req);
-  const visible = await payloadReq.payload.count({
+  const visible = await req.frogbot.count({
     collection: slug,
     overrideAccess: false,
-    req: payloadReq,
+    req,
     where: { id: { equals: id } },
   });
 
   if (!visible.totalDocs) return null;
 
   const access = await executeAccess(
-    { slug, req: payloadReq },
-    payloadReq.payload.collections[slug].config.access.update,
+    { slug, req },
+    req.frogbot.collections[slug]?.config.access.update,
   );
 
   if (typeof access === 'object') {
-    const updatable = await payloadReq.payload.db.count({
+    const updatable = await req.frogbot.db.count({
       collection: slug,
-      req: payloadReq,
-      where: combineQueries({ id: { equals: id } }, access),
+      req,
+      where: { and: [{ id: { equals: id } }, access] },
     });
 
     if (!updatable.totalDocs) return 'forbidden';
@@ -138,24 +135,17 @@ export const createAccountEndpoints = (ctx: TwoFactorContext): Endpoint[] => {
               return 'expired' as const;
             }
 
-            const step = await verifyNewSecret({ req, secret, code });
-            if (step === null) return 'wrong' as const;
-
-            const { codes, hashes } = createRecoveryCodes();
-
-            await writeUser({
+            const codes = await enableTwoFactor({
               req,
               slug,
               id: user.id,
-              data: {
-                [FIELDS.enabled]: true,
-                [FIELDS.secret]: secret,
-                [FIELDS.recovery]: hashes,
-                [FIELDS.lastStep]: step,
-              },
+              secret,
+              code,
               sessions: 'others',
               keep: typeof req.user?._sid === 'string' ? req.user._sid : undefined,
             });
+
+            if (!codes) return 'wrong' as const;
 
             await req.frogbot.kv.delete(key);
 

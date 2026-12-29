@@ -4,12 +4,15 @@ import type {
 } from '@ai-sdk/amazon-bedrock';
 
 import type { BeforeUpstreamHook, BeforeUpstreamHookArgs } from '../../hooks.js';
+import { estimatePromptTokens } from '../../shared/estimatePromptTokens.js';
 import { calculateReasoningBudgetFromEffort } from '../../utils/params.js';
 import { DEFAULT_MODEL_CATALOG } from '../catalog.data.js';
 import type { ModelContext } from '../catalog.js';
+import { embedDimensions } from '../embedDimensions.js';
 import { claudeAdaptiveEffort, claudeInfo, reasoningForEffort } from '../reasoning.js';
 import type { OptionKeys } from '../types.js';
-import { bedrockOutputLimit, estimatePromptTokens } from './outputLimit.js';
+import { bedrockOutputLimit } from './outputLimit.js';
+import { catalogIds } from './regions.js';
 
 type BedrockReasoningConfig = NonNullable<BedrockProviderOptions['reasoningConfig']>;
 
@@ -91,27 +94,23 @@ export const bedrockCachePoint: BeforeUpstreamHook = (args) => {
  * (per @ai-sdk/amazon-bedrock amazon-bedrock-embedding-model.ts). Written under
  * the `bedrock` namespace, which the shipped SDK reads (with `amazonBedrock`).
  */
-export const bedrockEmbedDimensions: BeforeUpstreamHook = (args) => {
-  if (args.operation !== 'embeddings') return;
-
-  const unknown = args.providerOptions.unknown;
-  const dimensions = unknown?.dimensions;
-  if (typeof dimensions !== 'number') return;
-
-  const modelId = args.model.split('/').pop() ?? '';
+export const bedrockEmbedDimensions = embedDimensions('bedrock', (dimensions, model) => {
+  const modelId = model.split('/').pop() ?? '';
   const isNova = modelId.startsWith('amazon.nova-') && modelId.includes('embed');
   const isCohere = modelId.includes('cohere.embed-');
 
-  const options = isNova
-    ? ({ embeddingDimension: dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>)
-    : isCohere
-      ? ({ outputDimension: dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>)
-      : ({ dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>);
+  if (isNova) {
+    return {
+      embeddingDimension: dimensions,
+    } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>;
+  }
 
-  args.providerOptions.bedrock = { ...(args.providerOptions.bedrock ?? {}), ...options };
+  if (isCohere) {
+    return { outputDimension: dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>;
+  }
 
-  delete unknown.dimensions;
-};
+  return { dimensions } satisfies OptionKeys<AmazonBedrockEmbeddingModelOptions>;
+});
 
 function converseNamespace(providerOptions: Record<string, unknown>): 'amazonBedrock' | 'bedrock' {
   return providerOptions['amazonBedrock'] ? 'amazonBedrock' : 'bedrock';
@@ -196,17 +195,11 @@ export const bedrockThinkingEffort: BeforeUpstreamHook = (args) => {
   };
 };
 
-const REGION_PREFIX = /^(?:us|eu|jp|apac|au|ca|global|in|us-gov)\./;
-const REGIONS = ['us', 'eu', 'global', 'jp', 'apac'];
-
 function catalogId(model: string): string {
-  const id = model.startsWith('bedrock/') ? model : `bedrock/${model}`;
-  const base = id.slice('bedrock/'.length).replace(REGION_PREFIX, '');
+  const ids = catalogIds(model);
 
   return (
-    [id, `bedrock/${base}`, ...REGIONS.map((region) => `bedrock/${region}.${base}`)].find(
-      (candidate) => DEFAULT_MODEL_CATALOG.get(candidate)?.capabilities.reasoningOptions?.length,
-    ) ?? id
+    ids.find((id) => DEFAULT_MODEL_CATALOG.get(id)?.capabilities.reasoningOptions?.length) ?? ids[0]
   );
 }
 
@@ -317,15 +310,9 @@ export const bedrockReasoningEffort: BeforeUpstreamHook = (args) => {
 };
 
 function catalogContext(model: string): ModelContext | undefined {
-  const id = model.startsWith('bedrock/') ? model : `bedrock/${model}`;
-  const base = id.slice('bedrock/'.length).replace(REGION_PREFIX, '');
-
-  for (const candidate of [id, `bedrock/${base}`, ...REGIONS.map((r) => `bedrock/${r}.${base}`)]) {
-    const context = DEFAULT_MODEL_CATALOG.get(candidate)?.context;
-    if (context && context.output > 0) return context;
-  }
-
-  return undefined;
+  return catalogIds(model)
+    .map((id) => DEFAULT_MODEL_CATALOG.get(id)?.context)
+    .find((context) => context && context.output > 0);
 }
 
 function thinkingBudget(providerOptions: Record<string, Options>): number {

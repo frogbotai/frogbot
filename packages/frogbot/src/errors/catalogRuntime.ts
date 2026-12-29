@@ -72,12 +72,6 @@ export const connectionErrors = {
     hint: 'Check the server log for the cause.',
     docs: '/connections/overview',
   },
-  'connection.no-credentials': {
-    status: 400,
-    title: 'This piece takes no key.',
-    hint: 'Link it with OAuth, or remove the request.',
-    docs: '/connections/overview',
-  },
   'connection.invalid-credentials': {
     status: 400,
     title: 'The credentials are invalid.',

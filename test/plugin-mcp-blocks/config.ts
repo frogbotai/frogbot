@@ -118,7 +118,7 @@ export default await buildTestConfig({
   localization: { locales: ['en', 'es'], defaultLocale: 'en' },
   plugins: [
     rolesPlugin(),
-    apiKeysPlugin({ authCollection: usersSlug, collectionSlug: apiKeysSlug }),
+    apiKeysPlugin({ authCollection: usersSlug, overrides: { slug: apiKeysSlug } }),
     mcpPlugin({
       tools: blockTools({
         collections: [pagesSlug, notesSlug, lockedSlug, plainSlug, apiKeysSlug, groupedSlug],

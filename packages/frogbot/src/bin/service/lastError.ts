@@ -1,3 +1,4 @@
+import { truncate } from '../../utilities/truncate.js';
 import { StepError } from './runtime.js';
 
 const ESC = String.fromCharCode(27);
@@ -39,9 +40,6 @@ const noise = [
   /^\s*[{}[\]]\s*$/,
 ];
 
-const cap = (line: string) =>
-  line.length > MAX_LENGTH ? `${line.slice(0, MAX_LENGTH - 1)}…` : line;
-
 /**
  * The line of a failed step's output that says what went wrong: a TypeScript diagnostic, else the
  * deepest `Error: …` line, else the last line that isn't a stack frame or a wrapper's summary.
@@ -54,14 +52,14 @@ export function pickError(output: string): string | undefined {
 
   const diagnostic = lines.find((line) => typeScriptDiagnostic.test(line));
 
-  if (diagnostic) return cap(typeScriptDiagnostic.exec(diagnostic)![0]);
+  if (diagnostic) return truncate(typeScriptDiagnostic.exec(diagnostic)![0], MAX_LENGTH);
 
   const typeError = lines.findIndex((line) => nextTypeError.test(line));
 
   if (typeError !== -1) {
     const where = lines[typeError - 1]?.trim();
 
-    return cap(`${where ? `${where}: ` : ''}${lines[typeError]}`);
+    return truncate(`${where ? `${where}: ` : ''}${lines[typeError]}`, MAX_LENGTH);
   }
 
   const causes = lines
@@ -72,11 +70,11 @@ export function pickError(output: string): string | undefined {
     errorLine.test(line),
   );
 
-  if (errors.length) return cap(errors[0].replace(/^⨯\s*/, ''));
+  if (errors.length) return truncate(errors[0].replace(/^⨯\s*/, ''), MAX_LENGTH);
 
   const last = lines.filter((line) => !noise.some((pattern) => pattern.test(line))).at(-1);
 
-  return last ? cap(last.trim()) : undefined;
+  return last ? truncate(last.trim(), MAX_LENGTH) : undefined;
 }
 
 /** An update's error for the registration: its message, the output's key line, at most 200 characters. */
@@ -86,5 +84,5 @@ export function summarize(error: unknown): string {
 
   const text = why && !message.includes(why) ? `${message}: ${why}` : message;
 
-  return text.length > MAX_LENGTH ? `${text.slice(0, MAX_LENGTH - 1)}…` : text;
+  return truncate(text, MAX_LENGTH);
 }

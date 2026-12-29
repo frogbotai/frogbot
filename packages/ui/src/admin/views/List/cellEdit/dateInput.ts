@@ -1,3 +1,5 @@
+import { dateOnlyValue } from '../../../../calendar/core/index.js';
+
 const MONTHS = [
   'january',
   'february',
@@ -63,8 +65,28 @@ export function parseDateInput(text: string, now = new Date()): Date | undefined
   return valid(year ?? now.getFullYear(), month, day);
 }
 
+type DateField = {
+  admin?: { date?: { pickerAppearance?: string } };
+  timezone?: unknown;
+  type: string;
+};
+
+/**
+ * Whether a date field edits through `DateMenu`: a day, or a day and time, saved in the viewer's
+ * zone. `timeOnly`, `monthOnly` and timezone fields keep Payload's own picker.
+ */
+export function isDateMenuField(field: { type: string }): boolean {
+  const { admin, timezone, type } = field as DateField;
+
+  return (
+    type === 'date' &&
+    !timezone &&
+    [undefined, 'default', 'dayAndTime', 'dayOnly'].includes(admin?.date?.pickerAppearance)
+  );
+}
+
 /** A local day as `YYYY-MM-DD`. */
-export function dayKey(date: Date): string {
+export function localDayKey(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
 
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -72,7 +94,7 @@ export function dayKey(date: Date): string {
 
 /** The value a date field stores for a day: noon UTC for a day-only field, else the local time. */
 export function dateValue(day: Date, { time }: { time?: string } = {}): string {
-  if (time === undefined) return `${dayKey(day)}T12:00:00.000Z`;
+  if (time === undefined) return dateOnlyValue(localDayKey(day));
 
   const [hours = 0, minutes = 0] = time.split(':').map(Number);
 

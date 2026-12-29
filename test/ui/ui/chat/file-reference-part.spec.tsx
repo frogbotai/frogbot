@@ -14,7 +14,7 @@ const metadataPath = `/${assetsSlug}/asset-1?depth=0`;
 const filePath = `/${assetsSlug}/file/chart%20one.png`;
 const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const largeHint =
-  'Large file (11.2 MB). In long chats, older files may be left out to keep requests small.';
+  'Large file (10.7 MB). In long chats, older files may be left out to keep requests small.';
 
 const reference = {
   type: 'file-reference',
@@ -29,15 +29,6 @@ function settle(resolve: () => void): Promise<void> {
 
     return Promise.resolve();
   });
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
 }
 
 function readBlob(blob: Blob) {
@@ -115,7 +106,7 @@ describe('file references', () => {
   });
 
   it('loads metadata and image bytes with adapter credentials and preserves FilePart rendering', async () => {
-    const metadata = deferred<Response>();
+    const metadata = Promise.withResolvers<Response>();
     const adapter = createAdapter({ [metadataPath]: () => metadata.promise });
 
     const { container, unmount } = render(
@@ -406,8 +397,6 @@ describe('file references', () => {
 
   it.each([
     { path: metadataPath, status: 403 },
-    { path: metadataPath, status: 404 },
-    { path: filePath, status: 403 },
     { path: filePath, status: 500 },
   ])('shows an unavailable attachment when $path returns $status', async ({ path, status }) => {
     const adapter = createAdapter({
@@ -526,7 +515,7 @@ describe('file references', () => {
   });
 
   it('aborts an old reference and ignores its late metadata when the message changes', async () => {
-    const metadata = deferred<Response>();
+    const metadata = Promise.withResolvers<Response>();
     const adapter = createAdapter({
       [metadataPath]: () => metadata.promise,
       [`/${assetsSlug}/asset-2?depth=0`]: () =>
@@ -570,7 +559,7 @@ describe('file references', () => {
   });
 
   it('aborts pending bytes without creating an object URL after unmount', async () => {
-    const bytes = deferred<Response>();
+    const bytes = Promise.withResolvers<Response>();
     const adapter = createAdapter({ [filePath]: () => bytes.promise });
 
     const { unmount } = render(

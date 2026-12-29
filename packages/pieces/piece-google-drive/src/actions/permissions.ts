@@ -1,4 +1,4 @@
-import { quoted } from 'frogbot/pieces';
+import { quoted, savedPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { requestOptions } from '../client.js';
@@ -11,7 +11,6 @@ import {
   folderMimeType,
   permissionOutput,
   role,
-  savedFileOutput,
 } from '../schemas.js';
 
 const createPermissionInput = fileInput.extend({
@@ -19,8 +18,6 @@ const createPermissionInput = fileInput.extend({
   role,
   sendNotificationEmail: z.boolean().default(false),
 });
-
-export type CreatePermissionInput = z.input<typeof createPermissionInput>;
 
 export const createPermission = defineAction({
   slug: 'createPermission',
@@ -37,7 +34,7 @@ export const createPermission = defineAction({
   input: createPermissionInput,
   output: permissionOutput,
   idempotent: false,
-  async run({ client, input, req }): Promise<DrivePermission> {
+  async run({ client, input, signal }): Promise<DrivePermission> {
     return permissionOutput.parse(
       (
         await client.permissions.create(
@@ -48,7 +45,7 @@ export const createPermission = defineAction({
             supportsAllDrives: input.includeSharedDrives,
             fields: '*',
           },
-          requestOptions(req),
+          requestOptions(signal),
         )
       ).data,
     );
@@ -57,10 +54,6 @@ export const createPermission = defineAction({
 
 const deletePermissionInput = fileInput.extend({ email: z.email(), role });
 const deletePermissionOutput = z.object({ removed: z.boolean(), message: z.string() });
-
-export type DeletePermissionInput = z.input<typeof deletePermissionInput>;
-
-export type DeletePermissionOutput = z.output<typeof deletePermissionOutput>;
 
 export const deletePermission = defineAction({
   slug: 'deletePermission',
@@ -77,7 +70,7 @@ export const deletePermission = defineAction({
   input: deletePermissionInput,
   output: deletePermissionOutput,
   idempotent: true,
-  async run({ client, input, req }): Promise<DeletePermissionOutput> {
+  async run({ client, input, signal }) {
     let pageToken: string | undefined;
     const tokens = new Set<string>();
 
@@ -90,7 +83,7 @@ export const deletePermission = defineAction({
           pageToken,
           supportsAllDrives: input.includeSharedDrives,
         },
-        requestOptions(req),
+        requestOptions(signal),
       );
 
       const permission = response.data.permissions?.find(
@@ -106,7 +99,7 @@ export const deletePermission = defineAction({
             permissionId: permission.id,
             supportsAllDrives: input.includeSharedDrives,
           },
-          requestOptions(req),
+          requestOptions(signal),
         );
 
         return { removed: true, message: 'Permission removed' };
@@ -130,12 +123,8 @@ const setPublicAccessInput = fileInput.extend({
 const setPublicAccessOutput = z.object({
   permission: permissionOutput,
   webViewLink: z.string().nullable().optional(),
-  download: savedFileOutput.nullable(),
+  download: savedPieceFile.nullable(),
 });
-
-export type SetPublicAccessInput = z.input<typeof setPublicAccessInput>;
-
-export type SetPublicAccessOutput = z.output<typeof setPublicAccessOutput>;
 
 export const setPublicAccess = defineAction({
   slug: 'setPublicAccess',
@@ -149,7 +138,7 @@ export const setPublicAccess = defineAction({
   input: setPublicAccessInput,
   output: setPublicAccessOutput,
   idempotent: false,
-  async run({ client, input, req, overrideAccess }): Promise<SetPublicAccessOutput> {
+  async run({ client, input, req, signal, overrideAccess }) {
     const permission = permissionOutput.parse(
       (
         await client.permissions.create(
@@ -159,7 +148,7 @@ export const setPublicAccess = defineAction({
             supportsAllDrives: input.includeSharedDrives,
             fields: '*',
           },
-          requestOptions(req),
+          requestOptions(signal),
         )
       ).data,
     );
@@ -172,7 +161,7 @@ export const setPublicAccess = defineAction({
             fields: 'id,name,mimeType,webViewLink,webContentLink',
             supportsAllDrives: input.includeSharedDrives,
           },
-          requestOptions(req),
+          requestOptions(signal),
         )
       ).data,
     );
@@ -183,6 +172,7 @@ export const setPublicAccess = defineAction({
         : await downloadDriveFile({
             client,
             req,
+            signal,
             overrideAccess,
             fileId: input.fileId,
             metadata: file,

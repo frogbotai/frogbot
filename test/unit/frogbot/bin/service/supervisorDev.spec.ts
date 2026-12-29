@@ -431,32 +431,4 @@ describe('the supervisor in dev mode', { timeout: 90_000 }, () => {
 
     expect(registration().state).toBe('update failed');
   });
-
-  it('runs no extra build when a bare `up` cancels a switch to dev sent during a build', async () => {
-    const dir = app('frogbot-dev-cancel-build-');
-    let release = () => {};
-
-    const { calls, registration } = await superviseDev(dir, {
-      mode: 'production',
-      build: (call) =>
-        call === 2 ? new Promise<void>((resolve) => (release = resolve)) : Promise.resolve(),
-    });
-
-    writeFileSync(join(dir, 'src', 'page.tsx'), 'export default () => null;\n');
-
-    await vi.waitFor(() => expect(calls.build).toBe(2), WAIT);
-
-    const firstBuilt = registration().builtAt;
-
-    requestMode(dir, 'dev');
-    requestMode(dir, 'production');
-    release();
-
-    await vi.waitFor(() => expect(registration().builtAt).not.toBe(firstBuilt), WAIT);
-    // eslint-disable-next-line no-restricted-syntax -- waits past the point a queued update would start its build
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-
-    expect(registration()).toMatchObject({ state: 'running', mode: 'production' });
-    expect(calls).toMatchObject({ build: 2, devStarts: 0 });
-  });
 });

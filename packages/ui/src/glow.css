@@ -1,13 +1,15 @@
 @layer frogbot {
   .fb-glow {
+    --fb-glow-blur: 6px;
+
     position: relative;
-    filter: drop-shadow(0 0 6px rgba(134, 239, 172, 0.6))
-      drop-shadow(0 0 12px rgba(147, 197, 253, 0.4)) drop-shadow(0 0 18px rgba(216, 180, 254, 0.3));
+    filter: drop-shadow(0 0 var(--fb-glow-blur) rgba(134, 239, 172, 0.6))
+      drop-shadow(0 0 calc(var(--fb-glow-blur) * 2) rgba(147, 197, 253, 0.4))
+      drop-shadow(0 0 calc(var(--fb-glow-blur) * 3) rgba(216, 180, 254, 0.3));
   }
 
   .fb-glow--active {
-    filter: drop-shadow(0 0 12px rgba(134, 239, 172, 0.6))
-      drop-shadow(0 0 24px rgba(147, 197, 253, 0.4)) drop-shadow(0 0 36px rgba(216, 180, 254, 0.3));
+    --fb-glow-blur: 12px;
   }
 
   .fb-glow__ring {

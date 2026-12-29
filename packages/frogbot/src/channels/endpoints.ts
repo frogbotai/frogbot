@@ -34,9 +34,9 @@ export function buildChannelGatewayEndpoints(): Endpoint[] {
 
         const host = getChannelHost(req.frogbot);
 
-        if (!host?.hasGatewayAdapters()) return Response.json({ ran: false });
+        if (!host?.gateway.hasAdapters()) return Response.json({ ran: false });
 
-        const ran = await host.runGatewayListener({ durationMs, signal: req.signal });
+        const ran = await host.gateway.listen({ durationMs, signal: req.signal });
 
         return Response.json({ ran }, { status: ran ? 200 : 409 });
       },

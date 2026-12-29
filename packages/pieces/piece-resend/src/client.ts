@@ -4,26 +4,11 @@ export type ResendRequestOptions = {
   method?: string;
   path: string;
   query?: Record<string, unknown>;
-  redirect?: RequestRedirect;
   response?: boolean;
 };
 
-function checkUrl(url: URL | undefined): asserts url is URL {
-  if (url?.origin !== 'https://api.resend.com') {
-    throw new Error('[frogbot] Resend request URL must stay on https://api.resend.com.');
-  }
-}
-
-function checkHeaders(names: string[]) {
-  if (names.some((name) => name.toLowerCase() === 'authorization')) {
-    throw new Error('[frogbot] Resend request headers must not set `Authorization`.');
-  }
-}
-
 export const createResendClient = ({ apiKey }: { apiKey: string }) => ({
-  authorize(url: URL, headers: Headers) {
-    checkUrl(url);
-    checkHeaders([...headers.keys()]);
+  authorize(headers: Headers) {
     headers.set('authorization', `Bearer ${apiKey}`);
   },
   async request({
@@ -32,13 +17,9 @@ export const createResendClient = ({ apiKey }: { apiKey: string }) => ({
     method = 'GET',
     path,
     query,
-    redirect,
     response: includeResponse,
   }: ResendRequestOptions) {
-    const url = path.startsWith('/') ? new URL(`https://api.resend.com${path}`) : undefined;
-
-    checkUrl(url);
-    checkHeaders(Object.keys(headers ?? {}));
+    const url = new URL(`https://api.resend.com${path}`);
 
     for (const [key, value] of Object.entries(query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, String(value));
@@ -46,7 +27,6 @@ export const createResendClient = ({ apiKey }: { apiKey: string }) => ({
 
     const response = await fetch(url, {
       method,
-      redirect,
       headers: {
         Authorization: `Bearer ${apiKey}`,
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
@@ -54,12 +34,6 @@ export const createResendClient = ({ apiKey }: { apiKey: string }) => ({
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-
-    if (redirect === 'manual' && response.status >= 300 && response.status < 400) {
-      throw new Error(
-        `Resend API redirected (${response.status}) to ${response.headers.get('location')}.`,
-      );
-    }
 
     const result: unknown = await response.json().catch(() => null);
 

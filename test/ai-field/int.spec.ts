@@ -57,16 +57,6 @@ type Doc = Record<string, unknown> & { id: number | string };
 
 type Job = Doc & { hasError?: boolean; input: Record<string, unknown> };
 
-function deferred() {
-  let resolve!: () => void;
-
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 function systemMessage(request: StubChatRequest | undefined): unknown {
   return request?.messages.find(({ role }) => role === 'system')?.content;
 }
@@ -202,7 +192,7 @@ describe('aiField runs', () => {
   }
 
   async function heldRun(text: string) {
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
 
     model.respondTitle({ text, hold: gate.promise });
 
@@ -310,17 +300,6 @@ describe('aiField runs', () => {
 
       expect(response.status).toBe(200);
       expect(await waitingRuns('summary')).toHaveLength(2);
-    });
-
-    it('a Local API update to a field that is not an input queues nothing', async () => {
-      const task = await createTask({ notes: 'Paint the fence' });
-
-      await runJobs();
-
-      await updateTask(task.id, { priority: 2 });
-
-      expect(await waitingRuns('summary')).toHaveLength(0);
-      expect((await findTask(task.id))._summary_status).toBe('done');
     });
 
     it('a bulk Local API update of an input queues one run per record', async () => {

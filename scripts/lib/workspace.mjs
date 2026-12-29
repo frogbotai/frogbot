@@ -12,6 +12,9 @@ const PINNED_ENV = {
 
 const PASSED_ENV = ['PATH', 'HOME', 'TMPDIR', 'SystemRoot'];
 
+/** The environment for a command whose output is read as text: no colors. */
+export const PLAIN_ENV = { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' };
+
 export function generateEnv(extra = {}) {
   const passed = PASSED_ENV.filter((name) => process.env[name] !== undefined).map((name) => [
     name,

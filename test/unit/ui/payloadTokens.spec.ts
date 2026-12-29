@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -18,11 +17,5 @@ describe('payload-tokens.css', () => {
     const names = readPayloadTokens().dark.map(([name]) => name);
 
     expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
-  });
-
-  it('is imported by the FrogBot UI stylesheet', () => {
-    const styles = readFileSync(resolve(OUTPUT, '../styles.css'), 'utf8');
-
-    expect(styles).toContain('@import "./payload-tokens.css";');
   });
 });

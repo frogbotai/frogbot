@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth, useConfig } from '@payloadcms/ui';
-import { type RefObject, useEffect, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { canUpdateField } from '../fieldPermissions.js';
@@ -10,6 +10,8 @@ import { DoneCheck } from '../records/DoneCheck.client.js';
 import { getUseAsDone } from '../records/state.js';
 import { useLiveRefresh } from '../records/useLiveRefresh.js';
 import { useToggleDone } from '../records/useRecordState.js';
+import { LIST_TABLE } from './tableSlot.js';
+import { useRowsChange } from './useRowsChange.js';
 
 type Host = { element: HTMLElement; id: string };
 
@@ -18,23 +20,21 @@ const HOST = 'fb-list-done';
 function findHosts(container: HTMLElement, titleCell: string): Host[] {
   const hosts: Host[] = [];
 
-  container
-    .querySelectorAll<HTMLElement>('.table:not(.table--drag-preview) tbody > tr')
-    .forEach((row) => {
-      const id = rowRecordId(row);
-      const cell = row.querySelector<HTMLElement>(`:scope > td.${titleCell}`);
-      if (!id || !cell) return;
+  container.querySelectorAll<HTMLElement>(`${LIST_TABLE} tbody > tr`).forEach((row) => {
+    const id = rowRecordId(row);
+    const cell = row.querySelector<HTMLElement>(`:scope > td.${titleCell}`);
+    if (!id || !cell) return;
 
-      let element = cell.querySelector<HTMLElement>(`:scope > .${HOST}`);
+    let element = cell.querySelector<HTMLElement>(`:scope > .${HOST}`);
 
-      if (!element) {
-        element = document.createElement('span');
-        element.className = HOST;
-        cell.prepend(element);
-      }
+    if (!element) {
+      element = document.createElement('span');
+      element.className = HOST;
+      cell.prepend(element);
+    }
 
-      hosts.push({ element, id });
-    });
+    hosts.push({ element, id });
+  });
 
   return hosts;
 }
@@ -80,23 +80,21 @@ export function ListDoneChecks({
     useAsDone,
   });
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container || !useAsDone) return;
+  useRowsChange(
+    containerRef,
+    useCallback(
+      (container) => {
+        if (!useAsDone) return;
 
-    const update = () =>
-      setHosts((current) => {
-        const next = findHosts(container, titleCell);
+        setHosts((current) => {
+          const next = findHosts(container, titleCell);
 
-        return sameHosts(current, next) ? current : next;
-      });
-
-    update();
-    const observer = new MutationObserver(update);
-    observer.observe(container, { childList: true, subtree: true });
-
-    return () => observer.disconnect();
-  }, [containerRef, titleCell, useAsDone]);
+          return sameHosts(current, next) ? current : next;
+        });
+      },
+      [titleCell, useAsDone],
+    ),
+  );
 
   const key = doneIds.join('\n');
 

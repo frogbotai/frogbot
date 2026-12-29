@@ -23,6 +23,11 @@
       "import": "./src/drizzle.ts",
       "types": "./src/drizzle.ts",
       "default": "./src/drizzle.ts"
+    },
+    "./drizzle/pg-core": {
+      "import": "./src/drizzle/pg-core.ts",
+      "types": "./src/drizzle/pg-core.ts",
+      "default": "./src/drizzle/pg-core.ts"
     }
   },
   "files": [
@@ -59,6 +64,11 @@
         "import": "./dist/drizzle.js",
         "types": "./dist/drizzle.d.ts",
         "default": "./dist/drizzle.js"
+      },
+      "./drizzle/pg-core": {
+        "import": "./dist/drizzle/pg-core.js",
+        "types": "./dist/drizzle/pg-core.d.ts",
+        "default": "./dist/drizzle/pg-core.js"
       }
     }
   }
