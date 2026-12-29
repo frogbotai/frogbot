@@ -394,8 +394,23 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
       const target = { binding, ...(signal ? { signal } : {}) };
       const savedNetwork = saved?.network;
 
+      const restoreNetwork = async () => {
+        if (network === undefined || savedNetwork === undefined) return;
+
+        await setNetwork({ binding }, savedNetwork)
+          .catch(async () => {
+            await bringTo('stopped', { binding }, () => lifecycle({ binding }, 'stop'));
+            await setNetwork({ binding }, savedNetwork);
+          })
+          .catch(() => undefined);
+      };
+
       if (network !== undefined) {
-        await setNetwork(target, network);
+        await setNetwork(target, network).catch(async (error: unknown) => {
+          if (isFrogBotError(error, 'vm.unreachable') || signal?.aborted) await restoreNetwork();
+
+          throw error;
+        });
       } else if (savedNetwork !== undefined) {
         const { machine, url } = bindingOf(binding);
         const current = await info(server(url), machine, signal);
@@ -417,12 +432,7 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
           lifecycle(target, 'start', { branchable: branchable ?? false }),
         );
       } catch (error) {
-        if (network !== undefined && savedNetwork !== undefined) {
-          await setNetwork({ binding }, savedNetwork).catch(async () => {
-            await bringTo('stopped', { binding }, () => lifecycle({ binding }, 'stop'));
-            await setNetwork({ binding }, savedNetwork);
-          });
-        }
+        await restoreNetwork();
 
         throw error;
       }

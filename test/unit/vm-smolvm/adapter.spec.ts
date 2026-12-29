@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -248,6 +250,117 @@ describe('smolvmAdapter', () => {
       await adapter.destroy(ref);
     },
   );
+
+  async function withProxy(
+    failing: (line: string) => 'before' | 'after' | undefined,
+    run: (url: string) => Promise<void>,
+  ) {
+    const proxy = createServer((req, res) => {
+      const when = failing(`${req.method} ${req.url}`);
+
+      if (when === 'before') return void res.destroy();
+
+      const forwarded = request(
+        smolvm.url + req.url,
+        { method: req.method, headers: req.headers },
+        (answer) => {
+          if (when === 'after') {
+            answer.on('end', () => res.destroy()).resume();
+
+            return;
+          }
+
+          res.writeHead(answer.statusCode!, answer.headers);
+          answer.pipe(res);
+        },
+      );
+
+      req.pipe(forwarded);
+    });
+
+    await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+
+    try {
+      await run(`http://127.0.0.1:${(proxy.address() as AddressInfo).port}`);
+    } finally {
+      proxy.closeAllConnections();
+      proxy.close();
+    }
+  }
+
+  const hosts: VMMachineSpec = { network: ['git.example.com'] };
+
+  async function runningVM(url: string, vmId: string) {
+    const adapter = smolvmAdapter({ url });
+    const labels = { 'frogbot-vm': vmId };
+    const { binding } = await adapter.create({ vmId, labels, machine: hosts });
+    const ref = { vmId, binding, machine: hosts, credentials: {} };
+
+    await adapter.start(ref);
+
+    return { adapter, ref };
+  }
+
+  it('restores the saved network when the answer to the change is lost', async () => {
+    let changes = 0;
+
+    await withProxy(
+      (line) => (line.endsWith('/network') && changes++ === 0 ? 'after' : undefined),
+      async (url) => {
+        const { adapter, ref } = await runningVM(url, 'policy-lost-answer');
+
+        await expect(
+          adapter.start({ ...ref, network: ['git.example.com', 'wide.example.com'] }),
+        ).rejects.toMatchObject({ code: 'vm.unreachable' });
+
+        expect(smolvm.networks.get('frogbot-policy-lost-answer')).toEqual({
+          mode: 'allowCidrs',
+          hosts: ['git.example.com'],
+        });
+
+        await adapter.destroy(ref);
+      },
+    );
+  });
+
+  it('leaves a running machine running when it refuses the change', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const { ref } = await runningVM(smolvm.url, 'policy-refused');
+
+    await expect(adapter.start({ ...ref, network: 'open' })).rejects.toMatchObject({
+      code: 'vm.running',
+    });
+
+    expect(await adapter.inspect(ref)).toMatchObject({ state: 'running' });
+
+    await adapter.destroy(ref);
+  });
+
+  it('reports why a start failed when restoring the network fails too', async () => {
+    let down = false;
+
+    await withProxy(
+      (line) => {
+        if (down && /\/(network|stop)$/.test(line)) return 'before';
+        if (line.endsWith('/network')) down = true;
+
+        return undefined;
+      },
+      async (url) => {
+        const { adapter, ref } = await runningVM(url, 'policy-both-fail');
+
+        await expect(
+          adapter.start({
+            ...ref,
+            network: ['wide.example.com'],
+            credentials: { UNDECLARED: 'value' },
+          }),
+        ).rejects.toThrow(/no binding/);
+
+        await adapter.destroy(ref);
+      },
+    );
+  });
 
   it('reconciles an interrupted change on a fresh adapter without rewriting a live policy', async () => {
     const vmId = 'policy-retry';
