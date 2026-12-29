@@ -340,6 +340,19 @@ describe('frogbot.vm', () => {
     expect(await storedRows()).toBe('[]');
   });
 
+  it('refuses a resolver that returns no machine for a named environment', async () => {
+    const machines = vm.simulate.machines();
+
+    vi.spyOn(vm, 'machineFor').mockReturnValueOnce(undefined as never);
+
+    await expect(frogbot.vm.create({ environment: 'node-web' })).rejects.toMatchObject({
+      code: 'vm.invalid',
+      message: expect.stringContaining('node-web'),
+    });
+    expect(vm.simulate.machines()).toBe(machines);
+    expect(await storedRows()).toBe('[]');
+  });
+
   it('refuses an unknown environment, or one with a machine too, before any machine exists', async () => {
     const machines = vm.simulate.machines();
 
