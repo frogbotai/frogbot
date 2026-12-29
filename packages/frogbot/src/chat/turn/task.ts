@@ -120,7 +120,7 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
     } catch (error) {
       if (!streaming) await logTurnError({ req: base, claim, error });
 
-      await releaseIdleTurn({ req: base, claim });
+      await releaseIdleTurn({ req: base, claim, outcome: 'failed' });
 
       if (waiter) {
         waiter.reject(error);

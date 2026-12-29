@@ -37,6 +37,7 @@ import { releaseIdleTurn } from '../chat/turn/releaseIdleTurn.js';
 import { assertStoredSelection } from '../chat/turn/selection.js';
 import { holdTurn } from '../chat/turn/state.js';
 import type { TurnStream } from '../chat/turn/streamTurn.js';
+import type { TurnOutcome } from '../chat/turn/threadStatus.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
@@ -937,6 +938,7 @@ export function createAgentInstance(
 
     const lease = holdTurn({ req, claim });
     const compaction = createCompactionParts();
+    let outcome: TurnOutcome = 'failed';
 
     try {
       const result = await runGenerate(
@@ -996,11 +998,13 @@ export function createAgentInstance(
         mainModel,
       });
 
+      outcome = 'completed';
+
       return result;
     } finally {
       lease.stop();
 
-      await releaseIdleTurn({ req, claim, lease });
+      await releaseIdleTurn({ req, claim, lease, outcome: lease.stopped() ? 'stopped' : outcome });
     }
   };
 

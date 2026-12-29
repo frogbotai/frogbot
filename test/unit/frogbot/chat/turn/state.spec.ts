@@ -17,12 +17,21 @@ vi.mock('../../../../../packages/frogbot/src/chat/turn/messages.js', () => ({
   hasPendingCalls,
 }));
 
+const { writeThreadStatus } = vi.hoisted(() => ({ writeThreadStatus: vi.fn() }));
+
+vi.mock('../../../../../packages/frogbot/src/chat/turn/threadStatus.js', () => ({
+  writeThreadStatus,
+}));
+
 const {
   TURN_HEARTBEAT_INTERVAL,
   TURN_LEASE_DURATION,
   TURN_STOP_POLL_INTERVAL,
+  claimTurn,
+  closeAwaitingTurn,
   findTurnState,
   holdTurn,
+  releaseTurn,
   requestStop,
 } = await import('../../../../../packages/frogbot/src/chat/turn/state.js');
 
@@ -38,6 +47,7 @@ function makeReq({
 
   const req = {
     frogbot: {
+      config: {},
       createRequest: vi.fn().mockResolvedValue(detached),
       delete: vi.fn(),
       findByID,
@@ -137,6 +147,7 @@ describe('findTurnState', () => {
     compareAndSet.mockReset();
     findTurnMessage.mockReset();
     hasPendingCalls.mockReset();
+    writeThreadStatus.mockReset();
   });
 
   it('reads the turn document keyed by the stringified chat id', async () => {
@@ -169,6 +180,12 @@ describe('findTurnState', () => {
 
     await expect(findTurnState({ req, chatId: 7 })).resolves.toBe('idle');
     expect(compareAndSet).not.toHaveBeenCalled();
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
+      req,
+      chatId: 7,
+      state: 'idle',
+      outcome: 'failed',
+    });
   });
 
   it('recovers a running turn whose lease expired after its question was checkpointed', async () => {
@@ -202,6 +219,11 @@ describe('findTurnState', () => {
         leaseUntil: null,
         stopRequestedAt: null,
       },
+    });
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
+      req,
+      chatId: 7,
+      state: 'awaiting',
     });
   });
 
@@ -329,6 +351,83 @@ describe('stopping a turn', () => {
     await expect(requestStop({ req, chatId: 7, turnId: 'attempt-1' })).resolves.toEqual({
       stopped: false,
       currentTurnId: 'attempt-2',
+    });
+  });
+});
+
+describe("saving a chat's status when its turn changes", () => {
+  beforeEach(() => {
+    compareAndSet.mockReset().mockResolvedValue(true);
+    findTurnMessage.mockReset();
+    writeThreadStatus.mockReset();
+  });
+
+  it('saves a claimed turn as running', async () => {
+    const { req } = makeReq({ turn: { id: '7', state: 'idle' } });
+
+    await expect(claimTurn({ req, chatId: 7, from: 'idle' })).resolves.toMatchObject({
+      chatId: 7,
+    });
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({ req, chatId: 7, state: 'running' });
+  });
+
+  it('saves nothing when the claim is lost', async () => {
+    compareAndSet.mockResolvedValue(false);
+
+    const { req } = makeReq({ turn: { id: '7', state: 'awaiting' } });
+
+    findTurnMessage.mockResolvedValue({ id: 'a1', parts: [] });
+
+    await expect(claimTurn({ req, chatId: 7, from: 'awaiting' })).resolves.toBeUndefined();
+    expect(writeThreadStatus).not.toHaveBeenCalled();
+  });
+
+  it('saves how a released turn ended', async () => {
+    const { req } = makeReq();
+
+    await releaseTurn({ req, claim, state: 'idle', outcome: 'stopped' });
+
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
+      req,
+      chatId: 7,
+      state: 'idle',
+      outcome: 'stopped',
+    });
+  });
+
+  it('saves a turn that waits on a person without an outcome', async () => {
+    const { req } = makeReq();
+
+    await releaseTurn({ req, claim, state: 'awaiting', outcome: 'completed' });
+
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
+      req,
+      chatId: 7,
+      state: 'awaiting',
+    });
+  });
+
+  it('saves nothing when another runner holds the turn', async () => {
+    compareAndSet.mockResolvedValue(false);
+
+    const { req } = makeReq();
+
+    await expect(releaseTurn({ req, claim, state: 'idle', outcome: 'failed' })).resolves.toBe(
+      false,
+    );
+    expect(writeThreadStatus).not.toHaveBeenCalled();
+  });
+
+  it('saves a turn a denied call closed as stopped', async () => {
+    const { req } = makeReq();
+
+    await closeAwaitingTurn({ req, chatId: 7 });
+
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
+      req,
+      chatId: 7,
+      state: 'idle',
+      outcome: 'stopped',
     });
   });
 });

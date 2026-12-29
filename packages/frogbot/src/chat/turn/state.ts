@@ -10,6 +10,8 @@ import { isDraining } from './drain.js';
 import { deleteTurnEvents, expireTurnEvents } from './events.js';
 import { findTurnMessage, hasPendingCalls } from './messages.js';
 import { resumeTurn } from './resume.js';
+import type { TurnOutcome } from './threadStatus.js';
+import { writeThreadStatus } from './threadStatus.js';
 import type { TurnClaim, TurnState } from './types.js';
 import { usesJobTurns } from './usesJobTurns.js';
 
@@ -60,6 +62,7 @@ export async function findTurnState({
 
   if (turn.state === 'running' && !(message && hasPendingCalls(message))) {
     await deleteTurnEvents({ req, chatId });
+    await writeThreadStatus({ req, chatId, state: 'idle', outcome: 'failed' });
 
     return 'idle';
   }
@@ -76,6 +79,7 @@ export async function findTurnState({
   if (!recovered) return findTurnState({ req, chatId });
 
   await deleteTurnEvents({ req, chatId });
+  await writeThreadStatus({ req, chatId, state });
 
   return state;
 }
@@ -121,6 +125,8 @@ export async function claimTurn({
         };
 
   if (await compareAndSet({ req, collection: CHAT_TURNS_SLUG, where, data })) {
+    await writeThreadStatus({ req, chatId, state: 'running' });
+
     return { chatId, attempt };
   }
 
@@ -138,6 +144,8 @@ export async function claimTurn({
 
     throw error;
   }
+
+  await writeThreadStatus({ req, chatId, state: 'running' });
 
   return { chatId, attempt };
 }
@@ -392,14 +400,20 @@ export async function findStopRequestedAt({
   return (turn?.attempt === claim.attempt && turn.stopRequestedAt) || undefined;
 }
 
+/**
+ * Ends `claim`'s hold on its chat, leaving the turn `idle` or `awaiting` a person. `outcome` says
+ * how a turn that ran ended; leave it out when nothing ran, so the chat keeps its last outcome.
+ */
 export async function releaseTurn({
   req,
   claim,
   state,
+  outcome,
 }: {
   req: FrogBotRequest;
   claim: TurnClaim;
   state: 'idle' | 'awaiting';
+  outcome?: TurnOutcome;
 }): Promise<boolean> {
   const released = await compareAndSet({
     req,
@@ -408,9 +422,18 @@ export async function releaseTurn({
     data: { state, attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
   });
 
-  if (released && state === 'idle') expireTurnEvents({ req, chatId: claim.chatId });
+  if (!released) return false;
 
-  return released;
+  if (state === 'idle') expireTurnEvents({ req, chatId: claim.chatId });
+
+  await writeThreadStatus({
+    req,
+    chatId: claim.chatId,
+    state,
+    ...(state === 'idle' && outcome ? { outcome } : {}),
+  });
+
+  return true;
 }
 
 export async function closeAwaitingTurn({
@@ -427,9 +450,12 @@ export async function closeAwaitingTurn({
     data: { state: 'idle', attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
   });
 
-  if (closed) expireTurnEvents({ req, chatId });
+  if (!closed) return false;
 
-  return closed;
+  expireTurnEvents({ req, chatId });
+  await writeThreadStatus({ req, chatId, state: 'idle', outcome: 'stopped' });
+
+  return true;
 }
 
 export async function findTurn({

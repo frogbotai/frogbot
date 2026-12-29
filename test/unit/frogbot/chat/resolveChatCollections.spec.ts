@@ -113,6 +113,8 @@ describe('resolveChatCollections', () => {
       'agent',
       'parentChat',
       'kind',
+      'status',
+      'lastOutcome',
       'channel',
       'externalId',
       'channelKey',
@@ -229,6 +231,36 @@ describe('resolveChatCollections', () => {
     expect(views).toContainEqual({ type: 'list', filter: PERSON_CHATS });
   });
 
+  it('trashes and restores only the consults a chat started, never its threads', async () => {
+    const chats = resolveChatCollections(make([])).collections.find((c) => c.slug === 'chats');
+    const update = vi.fn();
+    const req = { frogbot: { update } };
+    const trashHook = chats?.hooks?.afterChange?.at(-1);
+
+    await trashHook?.({
+      collection: chats,
+      context: {},
+      data: {},
+      doc: { id: 1, deletedAt: '2026-12-29T00:00:00.000Z' },
+      previousDoc: { id: 1, deletedAt: null },
+      operation: 'update',
+      req,
+    } as never);
+
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: 'chats',
+        where: {
+          and: [
+            { parentChat: { equals: 1 } },
+            { kind: { equals: 'consult' } },
+            { deletedAt: { exists: false } },
+          ],
+        },
+      }),
+    );
+  });
+
   it('wires the chats user relation to the derived user collection', () => {
     const result = resolveChatCollections(make([{ slug: 'members', auth: true, fields: [] }]));
     const chats = result.collections.find((c) => c.slug === 'chats');
@@ -269,6 +301,8 @@ describe('resolveChatCollections', () => {
     'user',
     'parentChat',
     'kind',
+    'status',
+    'lastOutcome',
     'channel',
     'externalId',
     'channelKey',

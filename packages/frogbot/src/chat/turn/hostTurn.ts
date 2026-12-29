@@ -116,7 +116,7 @@ export async function hostTurn(props: StreamTurnProps): Promise<TurnStream> {
       ...(props.remember === false ? { remember: false as const } : {}),
     };
   } catch (error) {
-    await releaseTurn({ req, claim, state: 'idle' });
+    await releaseTurn({ req, claim, state: 'idle', outcome: 'failed' });
 
     throw error;
   }
@@ -183,12 +183,14 @@ export async function startTurnJob({
   const notStarted = async (error: unknown) => {
     const waiter = takeTurnWaiter(claim.attempt);
 
-    await releaseTurn({ req, claim, state: 'idle' }).catch((releaseError: unknown) => {
-      req.frogbot.logger.error(
-        { err: releaseError, chatId: claim.chatId },
-        '[frogbot] Failed to release a turn whose job did not start.',
-      );
-    });
+    await releaseTurn({ req, claim, state: 'idle', outcome: 'failed' }).catch(
+      (releaseError: unknown) => {
+        req.frogbot.logger.error(
+          { err: releaseError, chatId: claim.chatId },
+          '[frogbot] Failed to release a turn whose job did not start.',
+        );
+      },
+    );
 
     if (waiter) waiter.reject(error);
     else {

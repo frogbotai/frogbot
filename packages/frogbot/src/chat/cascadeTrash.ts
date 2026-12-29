@@ -1,7 +1,10 @@
 import type { CollectionConfig } from '../collections/config/types.js';
+import type { Where } from '../types/payload.js';
 
 export type CascadeTrashProps = {
   field: string;
+  /** Limits the cascade to the documents that also match it. */
+  where?: Where;
 };
 
 /**
@@ -10,7 +13,7 @@ export type CascadeTrashProps = {
  */
 export function cascadeTrash(
   config: CollectionConfig,
-  { field }: CascadeTrashProps,
+  { field, where }: CascadeTrashProps,
 ): CollectionConfig {
   return {
     ...config,
@@ -32,6 +35,7 @@ export function cascadeTrash(
             where: {
               and: [
                 { [field]: { equals: doc.id } },
+                ...(where ? [where] : []),
                 deletedAt ? { deletedAt: { exists: false } } : { deletedAt: { equals: previous } },
               ],
             },

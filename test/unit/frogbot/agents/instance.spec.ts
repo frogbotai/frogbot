@@ -571,7 +571,7 @@ describe('agent generate turns', () => {
     expect(agentState.generateCall).toBeUndefined();
     expect(turn.persistAssistantMessage).not.toHaveBeenCalled();
     expect(turn.stop).toHaveBeenCalledOnce();
-    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle', outcome: 'failed' });
   });
 
   it('rejects a stored model removed from the agent options before generating', async () => {
@@ -603,7 +603,7 @@ describe('agent generate turns', () => {
     expect(agentState.generateCall).toBeUndefined();
     expect(turn.persistAssistantMessage).not.toHaveBeenCalled();
     expect(turn.stop).toHaveBeenCalledOnce();
-    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle', outcome: 'failed' });
   });
 
   it('runs a stream on the model it is given', async () => {
@@ -798,7 +798,12 @@ describe('agent generate turns', () => {
     await agent.generate({ prompt: 'Hello', req });
 
     expect(turn.holdTurn).toHaveBeenCalledWith({ req, claim });
-    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.releaseTurn).toHaveBeenCalledWith({
+      req,
+      claim,
+      state: 'idle',
+      outcome: 'completed',
+    });
     expect(turn.persistAssistantMessage.mock.invocationCallOrder[0]).toBeLessThan(
       turn.releaseTurn.mock.invocationCallOrder[0],
     );
@@ -843,7 +848,12 @@ describe('agent generate turns', () => {
 
     await agent.generate({ prompt: 'Hello', req });
 
-    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.releaseTurn).toHaveBeenCalledWith({
+      req,
+      claim,
+      state: 'idle',
+      outcome: 'stopped',
+    });
     expect(turn.promoteQueuedMessage).not.toHaveBeenCalled();
   });
 
@@ -863,7 +873,7 @@ describe('agent generate turns', () => {
     await expect(agent.generate({ prompt: 'Hello', req })).rejects.toThrow('Model unavailable');
     expect(turn.persistAssistantMessage).not.toHaveBeenCalled();
     expect(turn.stop).toHaveBeenCalledOnce();
-    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle', outcome: 'failed' });
   });
 
   it('aborts the model call when the turn lease is lost', async () => {

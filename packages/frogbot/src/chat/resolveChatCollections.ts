@@ -10,6 +10,7 @@ import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import { resolveMarkedCollection } from '../collections/config/resolveMarkedCollection.js';
 import type { CollectionBeforeDeleteHook, CollectionConfig } from '../collections/config/types.js';
 import type { FrogBotConfig } from '../config/types.js';
+import type { Where } from '../types/payload.js';
 import { cascadeTrash } from './cascadeTrash.js';
 import { CHAT_ASSETS_SLUG, defaultChatAssetsCollection } from './collections/assets.js';
 import { defaultChatsCollection, PERSON_CHATS } from './collections/chats.js';
@@ -79,7 +80,12 @@ function chatLifecycle({
     field: 'chat',
   });
 
-  const withConsults = cascadeDelete(withReplyLogs, { collection: chatsSlug, field: 'parentChat' });
+  const withConsults = cascadeDelete(withReplyLogs, {
+    collection: chatsSlug,
+    field: 'parentChat',
+    where: CONSULTS,
+  });
+
   const withArtifacts = hasArtifacts
     ? cascadeDelete(withConsults, { collection: CHAT_ARTIFACTS_SLUG, field: 'chat' })
     : withConsults;
@@ -96,10 +102,12 @@ function chatLifecycle({
     }),
   ]);
 
-  return withoutConsults(cascadeTrash(withCleanup, { field: 'parentChat' }));
+  return withoutServerChats(cascadeTrash(withCleanup, { field: 'parentChat', where: CONSULTS }));
 }
 
-function withoutConsults(collection: CollectionConfig): CollectionConfig {
+const CONSULTS: Where = { kind: { equals: 'consult' } };
+
+function withoutServerChats(collection: CollectionConfig): CollectionConfig {
   const views: CollectionView[] = (collection.admin?.views ?? []).map((view) => ({
     ...view,
     filter: view.filter ? { and: [view.filter, PERSON_CHATS] } : PERSON_CHATS,
@@ -157,6 +165,8 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
       'user',
       'parentChat',
       'kind',
+      'status',
+      'lastOutcome',
       'channel',
       'externalId',
       'channelKey',
