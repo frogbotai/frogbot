@@ -1,6 +1,7 @@
 import type { ChatDetail } from '@frogbotai/protocol';
 import { getToolName, isToolUIPart, type UIMessage } from 'ai';
 
+import { commandFailure } from './command-failure.js';
 import type { ToolPartValue } from './tool-registry.js';
 
 type Part = UIMessage['parts'][number];
@@ -26,6 +27,7 @@ const OWN_ROW_STATES = new Set(['output-error', 'output-denied']);
 export function hasOwnRow(part: ToolPartValue): boolean {
   return (
     OWN_ROW_STATES.has(part.state) ||
+    commandFailure(part) !== undefined ||
     (part.state === 'approval-requested' && part.approval.isAutomatic !== true)
   );
 }

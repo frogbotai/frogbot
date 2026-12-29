@@ -45,6 +45,7 @@ export function write(options: CodingToolOptions = {}): Tool<typeof writeInput, 
 
   return {
     slug: 'write',
+    component: '@frogbotai/ui/chat#EditToolRender',
     label: { en: 'Write file' },
     summary: ({ calls }) => summaryOf('wrote', calls),
     description: [

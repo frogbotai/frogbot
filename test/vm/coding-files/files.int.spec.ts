@@ -8,6 +8,7 @@ import type {
   ReadDirectory,
   ReadMedia,
   ReadText,
+  ToolApprovalOption,
   WriteResult,
 } from 'frogbot/tools';
 import { codingTools, edit, glob, grep, read, write } from 'frogbot/tools';
@@ -125,6 +126,64 @@ describe('coding tools: files', () => {
     expect(tools.every(({ approval }) => approval === false)).toBe(true);
     expect(read({ approval: 'ask' }).approval).toBe('ask');
     expect(() => edit({ secrets: true } as never)).toThrow('unknown option `secrets`');
+  });
+
+  it("asks before reading a .env file with the docs' approval rule, but not .env.example", async () => {
+    const guarded = read({
+      approval: ({ input }) => {
+        const { path } = input as { path: string };
+
+        return /(^|\/)\.env(\.(?!example$)[^/]+)?$/.test(path) ? 'ask' : false;
+      },
+    });
+
+    const rule = guarded.approval as Exclude<typeof guarded.approval, string | false | undefined>;
+    const ask = async (path: string) =>
+      rule({ input: { path }, req: {} as never, agent: {} as never, tool: { slug: 'read' } });
+
+    expect(await ask('.env')).toBe('ask');
+    expect(await ask('app/.env.local')).toBe('ask');
+    expect(await ask('.env.example')).toBe(false);
+    expect(await ask('app/.env.example')).toBe(false);
+    expect(await ask('src/env.ts')).toBe(false);
+    expect(await ask('.envrc')).toBe(false);
+  });
+
+  it("lets the options' JSDoc approval rule pass a bash command without asking", async () => {
+    const approval: ToolApprovalOption = ({ input }) =>
+      /(^|\/)\.env(\.(?!example$)[^/]+)?$/.test((input as { path?: string }).path ?? '')
+        ? 'ask'
+        : false;
+
+    const call = async (slug: string, input: unknown) => {
+      const tool = codingTools({ approval }).find((each) => each.slug === slug);
+      const rule = tool?.approval as Exclude<ToolApprovalOption, string | boolean>;
+
+      return rule({ input, req: {} as never, agent: {} as never, tool: { slug } });
+    };
+
+    expect(await call('bash', { command: 'ls' })).toBe(false);
+    expect(await call('edit', { path: 'app/.env', oldString: 'A', newString: 'B' })).toBe('ask');
+  });
+
+  it('draws bash with the terminal card and edit and write with the diff card, all folding', () => {
+    expect(
+      Object.fromEntries(
+        codingTools().map(({ slug, component, ownRow, panel }) => [
+          slug,
+          { component, ownRow, panel },
+        ]),
+      ),
+    ).toEqual({
+      bash: { component: '@frogbotai/ui/chat#BashToolRender' },
+      bash_output: {},
+      bash_kill: {},
+      read: {},
+      write: { component: '@frogbotai/ui/chat#EditToolRender' },
+      edit: { component: '@frogbotai/ui/chat#EditToolRender' },
+      glob: {},
+      grep: {},
+    });
   });
 
   it('writes a file and its directories with no read first, then reads it back numbered', async () => {

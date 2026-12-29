@@ -180,6 +180,19 @@ describe('MessageParts', () => {
     expect(runs()).toHaveLength(0);
   });
 
+  it('keeps a failed command visible even when focus hides successful steps', () => {
+    const parts = [
+      tool('bash', 'a', { output: { exit: 0 } }),
+      tool('bash', 'b', { output: { exit: 1 } }),
+      text('Done.'),
+    ];
+
+    renderParts({ parts, level: 'focus' });
+
+    expect(cards()).toHaveLength(1);
+    expect(runs()).toHaveLength(0);
+  });
+
   it('keeps errors, denied calls and custom cards out of the line, at normal and focus', () => {
     const parts = [
       tool('read_page', 'a'),

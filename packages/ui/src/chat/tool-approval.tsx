@@ -38,6 +38,7 @@ export function ToolApproval({ reason, reasonRequired = false, onAnswer }: ToolA
       {reason && <p className="fb-tool-approval__reason">{reason}</p>}
       {denying && (
         <Textarea
+          autoFocus
           className="fb-tool-approval__denial"
           aria-label="Reason for denying"
           placeholder={reasonRequired ? 'Tell the agent why' : 'Tell the agent why (optional)'}
