@@ -49,7 +49,7 @@ function setup(auth: z.ZodType = z.object({ token: z.string().min(1) })) {
       json: () => Promise.resolve(body),
       frogbot: {
         logger: { warn },
-        connections: { store: Promise.resolve({ upsert }), delete: remove },
+        connections: { store: { upsert }, delete: remove },
       },
     }) as never;
 
@@ -325,7 +325,7 @@ describe('static connection endpoint: provider key check', () => {
       user: { id: 'owner', collection: 'users' },
       routeParams: { piece: 'openai' },
       json: () => Promise.resolve({ apiKey: 'sk-good' }),
-      frogbot: { connections: { store: Promise.resolve({ upsert }), resolvePieceCredential } },
+      frogbot: { connections: { store: { upsert }, resolvePieceCredential } },
     };
 
     return { piece, link, req, upsert, listModels };

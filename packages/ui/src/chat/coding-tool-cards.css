@@ -14,6 +14,40 @@
     white-space: pre;
   }
 
+  .fb-tool-card[data-status="awaiting"] .fb-coding-card__terminal {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .fb-coding-card__terminal:focus-visible,
+  .fb-coding-card__diff:focus-visible {
+    outline: 2px solid var(--accessibility-focus-color);
+    outline-offset: 2px;
+  }
+
+  .fb-tool-card__text:has(.fb-coding-card__counts) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .fb-tool-card__subtitle:has(.fb-coding-card__counts) {
+    flex: 0 0 auto;
+  }
+
+  .fb-coding-card__review {
+    border-radius: var(--fb-radius-md);
+    background-color: var(--color-bg-secondary);
+  }
+
+  .fb-coding-card__toggle {
+    margin: 0.25rem 0.75rem 0;
+    padding-inline: 0;
+    border-radius: var(--fb-radius-sm);
+    background-color: transparent;
+    color: var(--color-text-secondary);
+    font-weight: 500;
+  }
+
   .fb-coding-card__diff {
     display: grid;
     grid-template-columns: minmax(100%, max-content);

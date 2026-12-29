@@ -1,11 +1,20 @@
 'use client';
 
-import { Children, type ComponentProps, createContext, type ReactNode, use } from 'react';
+import {
+  Children,
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  use,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/collapsible.js';
 import { GlowSpinner } from '../components/glow-spinner.js';
 import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import { type IconName, iconRegistry } from '../icons/registry.js';
+import { commandFailure } from './command-failure.js';
 import { isInterruptedCall } from './interrupted.js';
 import { LinkList, type LinkListItem } from './link-list.js';
 import { useToolActions } from './tool-actions.js';
@@ -25,6 +34,8 @@ export type ToolCardProps = Omit<ComponentProps<typeof Collapsible>, 'title' | '
   children?: ReactNode;
   /** Always shown below the header and body, such as the actions a person must take. */
   footer?: ReactNode;
+  /** What the call has sent so far with `ctx.output`, shown under the header while it runs. */
+  liveOutput?: string;
 };
 
 const PREFIX: Partial<Record<ToolCardStatus, string>> = {
@@ -48,6 +59,7 @@ export function ToolCard({
   className,
   footer,
   icon,
+  liveOutput,
   status,
   subtitle,
   title,
@@ -95,6 +107,9 @@ export function ToolCard({
       ) : (
         <div className="fb-tool-card__header">{header}</div>
       )}
+      {status === 'running' && liveOutput !== undefined && liveOutput !== '' && (
+        <LiveOutput text={liveOutput} />
+      )}
       {body && <CollapsibleContent className="fb-tool-card__body">{children}</CollapsibleContent>}
       {footer !== undefined && footer !== null && (
         <div className="fb-tool-card__footer">{footer}</div>
@@ -103,12 +118,42 @@ export function ToolCard({
   );
 }
 
+function LiveOutput({ text }: { text: string }) {
+  const ref = useRef<HTMLPreElement>(null);
+  const atEnd = useRef(true);
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+
+    if (element && atEnd.current) element.scrollTop = element.scrollHeight;
+  }, [text]);
+
+  return (
+    <pre
+      ref={ref}
+      className="fb-tool-card__live"
+      role="log"
+      aria-label="Live output"
+      onScroll={({ currentTarget: { clientHeight, scrollHeight, scrollTop } }) => {
+        atEnd.current = scrollHeight - scrollTop - clientHeight < 8;
+      }}
+    >
+      {text}
+    </pre>
+  );
+}
+
+/** What `ctx.output` has sent for a call, or `undefined` when it sent nothing. */
+export function useLiveOutput(toolCallId: string): string | undefined {
+  return useToolActions()?.liveOutput?.get(toolCallId);
+}
+
 /**
  * The card status for a tool part's state. A call a stop cut off is `stopped`, not `error`: live,
  * while `aborted`, and once settled as an interrupted `output-error`.
  */
 export function toolCardStatus(part: ToolPartValue, aborted = false): ToolCardStatus {
-  if (part.state === 'output-available') return 'done';
+  if (part.state === 'output-available') return commandFailure(part) ? 'error' : 'done';
   if (part.state === 'output-error') return isInterruptedCall(part) ? 'stopped' : 'error';
   if (part.state === 'output-denied') return 'denied';
   if (part.state === 'approval-requested' && part.approval.isAutomatic !== true) return 'awaiting';
@@ -141,6 +186,8 @@ export function useToolApprovalFooter(part: ToolPartValue): ReactNode {
 
 /** What a tool's card shows for one call. */
 export type ToolCardDescription = {
+  /** Open the details initially, including when a streaming call becomes an approval. */
+  defaultOpen?: boolean;
   icon: IconName;
   title: ReactNode;
   subtitle?: ReactNode;
@@ -155,18 +202,21 @@ export function toolCard(
   describe: (part: ToolPartValue) => ToolCardDescription,
 ): ToolRenderer {
   function ToolCardRenderer({ part }: ToolRendererProps) {
-    const { body, icon, links, subtitle, title } = describe(part);
+    const { body, defaultOpen, icon, links, subtitle, title } = describe(part);
     const footer = useToolApprovalFooter(part);
     const actions = useToolActions();
 
     return (
       <ToolCard
+        key={defaultOpen ? 'expanded' : 'compact'}
+        defaultOpen={defaultOpen}
         data-part="tool"
         icon={icon}
         status={toolCardStatus(part, actions?.aborted)}
         title={title}
         subtitle={subtitle}
         footer={footer}
+        liveOutput={actions?.liveOutput?.get(part.toolCallId)}
       >
         {links && links.length > 0 && <LinkList items={links} />}
         {body}

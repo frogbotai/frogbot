@@ -60,7 +60,9 @@ describe('BashToolRender', () => {
         />,
       );
 
-      expect(subtitle(container)).toBe(`pnpm build · ${label}`);
+      expect(container.querySelector('[data-status="error"]')).toBeTruthy();
+      expect(container.querySelector('.fb-tool-card__title')?.textContent).toBe(`Failed: ${label}`);
+      expect(subtitle(container)).toBe('pnpm build');
 
       open(container);
 
@@ -70,6 +72,23 @@ describe('BashToolRender', () => {
 
       unmount();
     }
+  });
+
+  it('shows the execution settings and full command before approval', () => {
+    render(
+      <BashToolRender
+        part={part('bash', {
+          state: 'approval-requested',
+          input: { command: 'pnpm dev', workdir: '/workspace/web', background: true },
+          approval: { id: 'a1' },
+        })}
+      />,
+    );
+
+    expect(screen.getByText('/workspace/web · Background · No timeout')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Command and output' }).textContent).toBe(
+      '$ pnpm dev',
+    );
   });
 
   it('names the file holding a cut output', () => {
@@ -256,7 +275,7 @@ describe('EditToolRender', () => {
     expect(subtitle(container)).toBe('+1 −1 · 4 replacements');
   });
 
-  it('shows a write as added lines, created or replaced', () => {
+  it('distinguishes a new file from the contents of a replacement', () => {
     const { container, unmount } = render(
       <EditToolRender
         part={part('write', {
@@ -291,18 +310,96 @@ describe('EditToolRender', () => {
     expect(screen.getByText('Wrote a.md')).toBeTruthy();
   });
 
-  it('shows at most 400 lines of a large write', () => {
-    const content = Array.from({ length: 450 }, (_, index) => `line ${index}`).join('\n');
-    const { container } = render(
+  it('shows a late change immediately on approval, including after streamed input', () => {
+    const context = Array.from({ length: 501 }, (_, i) => 'same ' + i).join('\n');
+    const input = {
+      path: 'src/run.ts',
+      oldString: context + '\nretry(0)\n' + context,
+      newString: context + '\nretry(3)\n' + context,
+      replaceAll: true,
+    };
+
+    const { container, rerender } = render(
+      <EditToolRender part={part('edit', { input, state: 'input-streaming' })} />,
+    );
+
+    rerender(
       <EditToolRender
-        part={part('write', { input: { path: 'big.txt', content }, output: { path: 'big.txt' } })}
+        part={part('edit', { input, state: 'approval-requested', approval: { id: 'a1' } })}
       />,
     );
 
+    expect(screen.getByTestId('edit-diff').textContent).toContain('- retry(0)\n+ retry(3)');
+    expect(lines(container).length).toBeLessThan(15);
+    expect(screen.getByText(/every match/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 1004 lines' }));
+
+    expect(lines(container)).toHaveLength(1004);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show preview' }));
+
+    expect(lines(container).length).toBeLessThan(15);
+  });
+
+  it('makes both halves of a long change available before approval', () => {
+    const oldString = 'old\n'.repeat(420);
+    const newString = 'new\n'.repeat(420) + 'last\n';
+
+    render(
+      <EditToolRender
+        part={part('edit', {
+          state: 'approval-requested',
+          approval: { id: 'a1' },
+          input: { path: 'a.txt', oldString, newString },
+        })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 841 lines' }));
+
+    expect(screen.getByTestId('edit-diff').textContent).toContain('- old\n+ new');
+    expect(screen.getByTestId('edit-diff').textContent).toContain('+ last');
+  });
+
+  it('shows the whole replacement on demand and warns about an overwrite', () => {
+    const content = Array.from({ length: 450 }, (_, index) => `line ${index}`).join('\n');
+
+    render(
+      <EditToolRender
+        part={part('write', {
+          state: 'approval-requested',
+          input: { path: 'big.txt', content },
+          approval: { id: 'a1' },
+        })}
+      />,
+    );
+
+    expect(screen.getByText(/replaces the entire file/i)).toBeTruthy();
+    expect(screen.getByTestId('edit-diff').textContent).not.toContain('line 224');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 450 lines' }));
+
+    expect(screen.getByTestId('edit-diff').textContent).toContain('line 224');
+    expect(screen.getByTestId('edit-diff').textContent).toContain('line 449');
+  });
+
+  it('warns before writing an empty file, even when collapsed', () => {
+    const { container } = render(
+      <EditToolRender
+        part={part('write', {
+          state: 'approval-requested',
+          input: { path: 'src/a.ts', content: '' },
+          approval: { id: 'a1' },
+        })}
+      />,
+    );
+
+    expect(screen.getByText(/existing contents/i)).toBeTruthy();
+
     open(container);
 
-    expect(container.querySelectorAll('.fb-coding-card__line--added')).toHaveLength(400);
-    expect(screen.getByText('… 50 more lines')).toBeTruthy();
+    expect(container.querySelector('.fb-tool-card__title')?.textContent).toMatch(/empty file/i);
   });
 
   it('compares CRLF and LF lines as the same line', () => {
@@ -318,7 +415,7 @@ describe('EditToolRender', () => {
     expect(subtitle(container)).toBe('+1 −1');
   });
 
-  it('reads "Edit .env", not "Editing", while the call waits for a person', () => {
+  it('shows the full file path while the call waits for a person', () => {
     const { container } = render(
       <EditToolRender
         part={part('edit', {
@@ -333,7 +430,7 @@ describe('EditToolRender', () => {
     expect(container.querySelector('[data-part="tool"]')?.getAttribute('data-status')).toBe(
       'awaiting',
     );
-    expect(container.querySelector('.fb-tool-card__title')?.textContent).toBe('Edit .env');
+    expect(container.querySelector('.fb-tool-card__title')?.textContent).toBe('Edit /w/.env');
   });
 
   it('shows a refused edit with its reason', () => {

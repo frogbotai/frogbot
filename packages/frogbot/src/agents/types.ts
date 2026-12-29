@@ -35,6 +35,7 @@ import type { AnyTool } from '../tools/types.js';
 import type { AgentSlug, FrogBotTypes } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { PromptCacheTtl } from './promptCache.js';
+import type { ToolActivitySink } from './tools.js';
 
 export type AgentAccess = (args: {
   req: FrogBotRequest;
@@ -180,6 +181,14 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   stopSequences?: string[];
   /** AI SDK provider options, keyed by provider and deep merged. A reasoning level picked in the chat and the prompt cache key win on a clash; these win over the model's default reasoning. */
   providerOptions?: Record<string, unknown>;
+  /**
+   * Stops a chat turn when the client streaming it disconnects, as JSON requests always do. By
+   * default a turn streamed to a chat keeps running after its tab closes, until it ends, a person
+   * stops it, or a `turn` timeout fires.
+   */
+  stopOnDisconnect?: boolean;
+  /** Timeouts for chat turns that keep running after their request. */
+  turn?: AgentTurnOptions;
   access?: AgentAccess;
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];
 };
@@ -272,6 +281,8 @@ export type AgentCallOptions = {
   humanPaced?: boolean;
   /** `false` skips the memory adapter's `afterTurn`, as a consult does: its input is another agent's words. */
   remember?: false;
+  /** Set by chat turns: receives each tool call's live output and heartbeats. */
+  onToolActivity?: ToolActivitySink;
 };
 
 export type AgentInstance = {

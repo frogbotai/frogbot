@@ -23,6 +23,8 @@ describe('ToolApproval', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
 
+    expect(document.activeElement).toBe(screen.getByLabelText('Reason for denying'));
+
     fireEvent.change(screen.getByLabelText('Reason for denying'), {
       target: { value: '  Too much  ' },
     });

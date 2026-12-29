@@ -4,6 +4,7 @@ import type { UIMessageChunk } from 'ai';
 import type { AnyTool } from '../../tools/types.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { isRecord } from '../../utilities/isRecord.js';
 
 /** The fields of a message part that decide its run. */
 export type RunPart = {
@@ -66,6 +67,13 @@ function isToolPart(part: RunPart): part is RunToolPart {
 export function hasOwnRow(part: RunPart): boolean {
   return (
     OWN_ROW_STATES.has(part.state ?? '') ||
+    (part.state === 'output-available' &&
+      partToolName(part) === 'bash' &&
+      isRecord(part.output) &&
+      !('shellId' in part.output) &&
+      (part.output.timeout === true ||
+        typeof part.output.signal === 'string' ||
+        (typeof part.output.exit === 'number' && part.output.exit !== 0))) ||
     (part.state === 'approval-requested' && part.approval?.isAutomatic !== true)
   );
 }

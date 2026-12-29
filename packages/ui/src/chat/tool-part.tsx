@@ -228,6 +228,7 @@ function GenericToolPart({ name, part }: { name: string; part: ToolPartValue }) 
       title={actions?.toolLabels?.[name] ?? name}
       subtitle={summary}
       footer={footer}
+      liveOutput={actions?.liveOutput?.get(part.toolCallId)}
     >
       <div className="fb-tool-part__body">
         {part.state === 'output-error' && <ToolError errorText={part.errorText} />}

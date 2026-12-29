@@ -6,7 +6,7 @@ import type { VMExecExit, VMTargetArgs } from '../../vm/types.js';
 import { quoted } from '../summary.js';
 import type { Tool, ToolCtx, ToolSummaryCall } from '../types.js';
 import { OUTPUT_LIMITS, takeWithin, unsplitEnd } from './cut.js';
-import { Collected, saveLog } from './log.js';
+import { Collected, lostLine, saveLog } from './log.js';
 import { type CodingToolOptions, toolOptions } from './options.js';
 import { onChatVM } from './vm.js';
 
@@ -61,7 +61,10 @@ function failed(output: BashEnd | undefined): boolean {
 
 const bashInput = z
   .object({
-    command: z.string().min(1).describe('The shell command, run with `bash -c`.'),
+    command: z
+      .string()
+      .min(1)
+      .describe('The shell command. Uses Bash when installed, otherwise sh.'),
     workdir: z
       .string()
       .min(1)
@@ -92,7 +95,13 @@ function startArgs(input: BashInput) {
   const timeout = input.timeout ?? (input.background ? 0 : DEFAULT_TIMEOUT_MS);
 
   return {
-    command: ['bash', '-c', input.command],
+    command: [
+      'sh',
+      '-c',
+      'if command -v bash >/dev/null 2>&1; then exec bash -c -- "$1"; else exec sh -c -- "$1"; fi',
+      'sh',
+      input.command,
+    ],
     env: COMMAND_ENV,
     ...(input.workdir ? { cwd: input.workdir } : {}),
     ...(timeout > 0 ? { timeoutMs: timeout } : {}),
@@ -106,6 +115,14 @@ async function runForeground(
   input: BashInput,
 ): Promise<BashResult> {
   const collected = new Collected();
+  const streams = { stdout: new TextDecoder(), stderr: new TextDecoder() };
+  const encoder = new TextEncoder();
+  const emit = (text: string) => {
+    if (!text) return;
+    collected.add(encoder.encode(text));
+    ctx.output?.(text);
+  };
+
   let end: BashEnd = {};
 
   for await (const event of ctx.req.frogbot.vm.exec.run({
@@ -114,8 +131,14 @@ async function runForeground(
     execId,
     ...(ctx.abortSignal ? { signal: ctx.abortSignal } : {}),
   })) {
-    if (event.type === 'output') collected.add(event.data);
-    else if (event.type === 'lost') collected.lost(event.from, event.to);
+    if (event.type === 'output') {
+      emit(streams[event.stream].decode(event.data, { stream: true }));
+      continue;
+    }
+
+    emit(streams.stdout.decode());
+    emit(streams.stderr.decode());
+    if (event.type === 'lost') emit(lostLine(event.from, event.to));
     else end = endOf(event);
   }
 
@@ -153,7 +176,8 @@ function summarizeRuns(calls: ToolSummaryCall<BashInput, BashResult | BashBackgr
 }
 
 /**
- * The `bash` tool: runs `bash -c <command>` in the chat's VM, with `CI=1`, no pager, no colour and no stdin.
+ * The `bash` tool runs a command in the chat's VM using Bash when available, otherwise sh.
+ * It sets `CI=1`, with no pager, colour or stdin.
  * Returns the output, ANSI and progress lines stripped, with the exit first; output past the tool's limits keeps
  * its first and last lines and saves the rest to `outputPath`. `background: true` returns a `shellId` instead.
  */
@@ -169,6 +193,7 @@ export function bash(
     summary: ({ calls }) => summarizeRuns(calls),
     description: [
       "Run a shell command in this chat's VM, a Linux machine of its own, and return its output.",
+      'Minimal images may only have sh. Check that Bash is installed before using Bash-specific syntax.',
       'Quote paths with spaces. Prefer `workdir` to `cd`.',
       'Long output keeps its first and last lines, and the full output is saved to `outputPath`, which a later command can search.',
       'A foreground command times out after 2 minutes unless `timeout` says otherwise.',
@@ -183,6 +208,7 @@ export function bash(
       return onChatVM(ctx, async (target) => {
         if (!input.background) return runForeground(ctx, target, execId, input);
 
+        ctx.abortSignal?.throwIfAborted();
         await ctx.req.frogbot.vm.exec.start({ ...target, ...startArgs(input), execId });
 
         return { shellId: execId };

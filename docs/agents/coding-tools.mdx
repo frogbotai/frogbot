@@ -48,7 +48,7 @@ Every coding tool works in one VM per chat. The first call finds the chat's VM, 
 - **A run without a chat is refused.** Leave the coding tools off agents that run outside a chat, such as a scheduled job with no chat.
 - **Every call uses the run's access.** A person who can't use the chat's VM gets an error, never someone else's machine. See [VM access](/vm/overview#access).
 - **No network by default.** A VM the tools create has no `machine`, so it reaches nothing on the network. To give the chat a machine of your own, with an image, network hosts or credentials, create its VM before the first message with the chat as a context ref; the tools find it instead of creating one.
-- **The image.** The VM uses your adapter's default image. Picking one per agent comes with the agent's `environment` field ([#903](https://github.com/frogbotai/frogbot/issues/903)).
+- **The image.** The VM uses your adapter's default image.
 
 ## What each tool does
 
@@ -65,10 +65,10 @@ Every coding tool works in one VM per chat. The first call finds the chat's VM, 
 
 ### bash
 
-`bash` runs `bash -c <command>` with `CI=1`, `GIT_TERMINAL_PROMPT=0`, `PAGER=cat`, `TERM=dumb` and no stdin, so nothing waits for a person, a pager or a password. It runs in `workdir`, or the VM's working directory.
+`bash` uses Bash when installed and `sh` on minimal images such as the default smolvm image. For commands that use Bash syntax, choose an image with Bash. The command runs with `CI=1`, `GIT_TERMINAL_PROMPT=0`, `PAGER=cat`, `TERM=dumb` and no stdin, so nothing waits for a person, a pager or a password. It runs in `workdir`, or the VM's working directory.
 
 - **Timeout.** 2 minutes in the foreground unless `timeout` (milliseconds) says otherwise; `0` turns it off, and there is no maximum. A command that times out is a result with `timeout: true`, not an error. Stopping the chat stops the command.
-- **Output.** Colour codes and overwritten progress lines are stripped. Output past the tool's limit, 2,000 lines or 50 KiB, keeps its first and last half with a marker between them, and the full output is saved in the VM at `outputPath`, which a later command can `grep` or `tail`. The model sees the exit first, so a failed build's last lines always reach it. The chat stores only the cut output.
+- **Output.** The chat shows a foreground command's output while it runs. Colour codes and overwritten progress lines are stripped from the result. Output past the tool's limit, 2,000 lines or 50 KiB, keeps its first and last half with a marker between them, and the full output is saved in the VM at `outputPath`, which a later command can `grep` or `tail`. The model sees the exit first, so a failed build's last lines always reach it. The chat stores only the cut output.
 - **Background.** `background: true` returns a `shellId` at once, for a dev server or a long build. `bash_output` returns what it printed since `after`, with `next` to pass as the next `after`, and its exit once it ended; `bash_kill` stops it. Background commands live in the VM, so they keep running and can be read from any server.
 
 ### read
@@ -87,7 +87,7 @@ Every coding tool works in one VM per chat. The first call finds the chat's VM, 
 
 ### glob and grep
 
-Both run [ripgrep](https://github.com/BurntSushi/ripgrep) in the VM and return at most `limit` results, 100 by default. `glob` matches file paths against a pattern such as `**/*.ts`; `grep` searches file contents for a regular expression, or exact text with `literal: true`, in files matching `include`. In a VM without `rg`, they say so, and the model can install it with `bash`.
+Both run [ripgrep](https://github.com/BurntSushi/ripgrep) in the VM and return at most `limit` results, 100 by default. `glob` matches file paths against a pattern such as `**/*.ts`, and leaves out hidden files unless the pattern names them, such as `.github/**`. `grep` searches file contents, hidden files too, for a regular expression, or exact text with `literal: true`, in files matching `include`. Neither returns the `.git` folder, and both leave out what `.gitignore` lists. In a VM without `rg`, they say so, and the model can install it with `bash`.
 
 ## Secret files
 
@@ -107,4 +107,4 @@ read({
 
 ## In the chat
 
-Each call folds into the chat's run of steps when it succeeds, with a summary such as **ran 3 commands, 1 failed** or **edited 2 files**. `bash` draws a terminal card, `BashToolRender`, with the command, its output and how it ended. `edit` and `write` draw a diff card, `EditToolRender`, with the lines removed and added. See [UI registries](/chat/ui-registries).
+Successful calls fold into a summary such as **ran 3 commands** or **edited 2 files**. `bash` draws a terminal card, `BashToolRender`, with the command, its output and how it ended. `edit` and `write` draw a diff card, `EditToolRender`, with the lines removed and added. A failed command shows its exit code, signal or timeout even with the card closed. When a call needs approval, the card opens for review. An edit centers its preview on the change. A write shows the proposed file contents and warns that they replace any existing content. Choose **Show all** to inspect every line of a long proposal. See [UI registries](/chat/ui-registries).

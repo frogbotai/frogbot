@@ -43,7 +43,7 @@ export function buildSignInEndpoints({
         const errorTo = params.getAll('errorTo').length === 1 ? params.get('errorTo')! : undefined;
         if (!method) return failure(req, unknownMethod(), headers, { errorTo });
         try {
-          const config = await req.frogbot.config._internal.payloadConfig;
+          const { config } = req.frogbot;
           const callbackUrl = oauthCallbackURL({ config, req, path: callbackPath(method) });
 
           if (params.getAll('returnTo').length > 1 || params.getAll('errorTo').length > 1) {
@@ -85,7 +85,7 @@ export function buildSignInEndpoints({
         let errorTo: string | undefined;
 
         try {
-          const config = await req.frogbot.config._internal.payloadConfig;
+          const { config } = req.frogbot;
           const callbackUrl = oauthCallbackURL({ config, req, path: callbackPath(method) });
           const params = new URL(req.url!).searchParams;
           if (params.getAll('state').length !== 1) throw frogbotError('oauth.state');
