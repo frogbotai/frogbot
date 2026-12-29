@@ -160,7 +160,7 @@ describe('chat turns as jobs', () => {
   async function newChat(): Promise<number | string> {
     const chat = await booted.frogbot.create({
       collection: chatsSlug,
-      data: { agent: agentSlug, user: users[memberName].id },
+      data: { agent: agentSlug, user: users[memberName].id as number },
       overrideAccess: true,
     });
 
@@ -265,7 +265,7 @@ describe('chat turns as jobs', () => {
 
   it('runs streamMessage and generate with a chatId as job turns', async () => {
     const agent = booted.frogbot.agents[agentSlug];
-    const req = { user: { ...(await userDoc(memberName)), collection: usersSlug } };
+    const req = await memberReq();
 
     model.respond({ text: 'From streamMessage.' });
 
@@ -384,10 +384,7 @@ describe('chat turns as jobs', () => {
       booted.frogbot.agents[agentSlug].streamMessage({
         chatId,
         prompt: 'Hi',
-        req: {
-          user: { ...(await userDoc(memberName)), collection: usersSlug },
-          context: { at: new Date() },
-        },
+        req: await memberReq({ at: new Date() }),
       }),
     ).rejects.toMatchObject({ code: 'turn.context-not-serializable', data: { key: 'at' } });
 
@@ -401,7 +398,7 @@ describe('chat turns as jobs', () => {
     const claim = await claimTurn({ req, chatId, from: 'idle' });
 
     const job = await booted.frogbot.jobs.queue({
-      task: TURN_TASK_SLUG,
+      task: TURN_TASK_SLUG as never,
       input: {
         chatId,
         agent: agentSlug,
@@ -471,7 +468,7 @@ describe('chat turns as jobs', () => {
 
     const result = await booted.frogbot.agents[agentSlug].generate({
       prompt: 'Hi',
-      req: { user: { ...(await userDoc(memberName)), collection: usersSlug } },
+      req: await memberReq(),
     });
 
     expect(result.text).toBe('No chat.');
@@ -517,7 +514,7 @@ describe('chat turns as jobs', () => {
         },
       });
 
-      return runByID(args);
+      return runByID(args) as never;
     });
 
     const response = await post(`/agents/${agentSlug}`, { prompt: 'Hi' });
@@ -546,6 +543,59 @@ describe('chat turns as jobs', () => {
     await expect(turnState(chats[0].id)).resolves.toBe('idle');
   });
 
+  it('keeps the chat id on an event-stream send another runner took before its log opened', async () => {
+    takeJobFirst();
+
+    const response = await post(
+      `/agents/${agentSlug}`,
+      { prompt: 'Hi' },
+      { accept: 'text/event-stream' },
+    );
+
+    const chatId = response.headers.get('x-frogbot-chat-id');
+
+    expect(response.status).toBe(200);
+    expect(chatId).toBeTruthy();
+    await expect(turnState(chatId!)).resolves.toBe('running');
+  });
+
+  it('answers running when another runner already finished and deleted the job', async () => {
+    const jobs = booted.frogbot.jobs;
+    const runByID = jobs.runByID.bind(jobs);
+
+    vi.spyOn(jobs, 'runByID').mockImplementation(async (args) => {
+      await booted.payload.db.deleteOne({
+        collection: 'payload-jobs',
+        where: { id: { equals: args.id } },
+      });
+
+      return runByID(args) as never;
+    });
+
+    const response = await post(`/agents/${agentSlug}`, { prompt: 'Hi' });
+
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({ status: 'running' });
+  });
+
+  function takeJobFirst() {
+    const jobs = booted.frogbot.jobs;
+    const runByID = jobs.runByID.bind(jobs);
+
+    vi.spyOn(jobs, 'runByID').mockImplementation(async (args) => {
+      await booted.payload.db.updateOne({
+        collection: 'payload-jobs',
+        id: args.id,
+        data: {
+          processingUntil: new Date(Date.now() + 600_000).toISOString(),
+          processingToken: 'another-runner',
+        },
+      });
+
+      return runByID(args) as never;
+    });
+  }
+
   async function deletedUserId() {
     const user = await booted.frogbot.create({
       collection: usersSlug,
@@ -556,6 +606,13 @@ describe('chat turns as jobs', () => {
     await booted.frogbot.delete({ collection: usersSlug, id: user.id, overrideAccess: true });
 
     return user.id;
+  }
+
+  async function memberReq(context: Record<string, unknown> = {}) {
+    return booted.frogbot.createRequest({
+      user: { ...(await userDoc(memberName)), collection: usersSlug },
+      context,
+    });
   }
 
   async function userDoc(name: string) {

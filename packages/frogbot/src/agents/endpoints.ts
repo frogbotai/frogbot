@@ -19,6 +19,7 @@ import {
   formatIssuePath,
   validateChatMessages,
 } from '../chat/validateMessages.js';
+import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { relationID } from '../utilities/relationID.js';
@@ -170,7 +171,7 @@ export function buildAgentEndpoints() {
 
             if (!wait) return startedResponse({ chatId: context.chatId, headers });
 
-            if (eventStream) return replayResponse({ req, chatId: context.chatId, headers });
+            if (eventStream) return followResponse({ req, chatId: context.chatId, headers });
 
             return Response.json(
               { status: 'running', chatId: context.chatId },
@@ -217,6 +218,25 @@ export function buildAgentEndpoints() {
       },
     },
   ];
+}
+
+async function followResponse({
+  req,
+  chatId,
+  headers,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  headers: Record<string, string>;
+}): Promise<Response> {
+  const replay = await replayResponse({ req, chatId, headers });
+
+  if (replay.status !== 204) return replay;
+
+  return createUIMessageStreamResponse({
+    stream: createUIMessageStream({ execute: () => {} }),
+    headers,
+  });
 }
 
 function startedResponse({

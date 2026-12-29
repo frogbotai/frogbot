@@ -61,7 +61,7 @@ function props({
       agent: agent(job),
       claim: { chatId: 'chat-1', attempt: 'turn-1' },
       uiMessages: [],
-      selection: { model: 'test/thinker' },
+      selection: {},
       clientTools: { kinds: [] },
     } satisfies StreamTurnProps,
   };
@@ -117,7 +117,7 @@ describe('hostTurn', () => {
           overrideAccess: false,
           locale: 'en',
           context: {},
-          selection: { model: 'test/thinker' },
+          selection: {},
           clientTools: { kinds: [] },
         },
       }),

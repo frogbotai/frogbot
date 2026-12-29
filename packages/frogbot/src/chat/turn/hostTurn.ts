@@ -249,7 +249,7 @@ async function cancelUnclaimedJob({
 }): Promise<boolean> {
   const now = new Date().toISOString();
 
-  await req.frogbot.delete({
+  const { docs } = await req.frogbot.delete({
     collection: 'payload-jobs',
     where: {
       and: [
@@ -262,16 +262,7 @@ async function cancelUnclaimedJob({
     overrideAccess: true,
   });
 
-  const job: unknown = await req.frogbot.findByID({
-    collection: 'payload-jobs',
-    id: jobId,
-    depth: 0,
-    disableErrors: true,
-    req,
-    overrideAccess: true,
-  });
-
-  return !job;
+  return docs.length > 0;
 }
 
 function stopOnAbort({
