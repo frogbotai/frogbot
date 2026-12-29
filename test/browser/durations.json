@@ -70,6 +70,7 @@
     "listFilters.browser.spec.ts": 35,
     "listGrid.browser.spec.ts": 59,
     "listGridFit.browser.spec.ts": 20,
+    "listGridWidths.browser.spec.ts": 15,
     "listGrouping.browser.spec.ts": 67,
     "listInlineAdd.browser.spec.ts": 22,
     "listPhoneRows.browser.spec.ts": 25,
