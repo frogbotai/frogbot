@@ -3,6 +3,8 @@ import type { KVAdapterResult } from 'payload';
 import { resolveScheduleTasks } from '../agents/resolveScheduleTasks.js';
 import type { AgentConfig } from '../agents/types.js';
 import { resolveChannelTask } from '../channels/task.js';
+import { resolveTurnTask } from '../chat/turn/task.js';
+import { usesJobTurns } from '../chat/turn/usesJobTurns.js';
 import { resolveAIFieldTask } from '../fields/baseFields/ai/task.js';
 import { resolveJobsConfig } from '../jobs/config.js';
 import { resolveKVCleanupTask } from '../kv/resolveCleanupTask.js';
@@ -26,6 +28,8 @@ export function resolveJobs({
   kv: KVAdapterResult;
 }) {
   let jobs = resolveJobsConfig(config.jobs);
+
+  if (usesJobTurns({ ai: config.ai, agents })) jobs = resolveTurnTask(jobs);
 
   if (agents?.some((agent) => agent.channels?.length)) jobs = resolveChannelTask(jobs);
 

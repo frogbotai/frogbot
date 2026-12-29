@@ -6,6 +6,7 @@ import {
   CHAT_SEARCH_BACKFILL_TASK_SLUG,
   resolveChatSearchBackfillTask,
 } from '../chat/search/backfill.js';
+import { TURN_TASK_SLUG } from '../chat/turn/hostTurn.js';
 import { AI_FIELD_TASK_SLUG } from '../fields/baseFields/ai/hooks.js';
 import { FROGBOT_QUEUE, resolveFrogBotAutoRun } from '../jobs/autoRun.js';
 import { WAITPOINT_SWEEP_TASK_SLUG } from '../jobs/config.js';
@@ -15,8 +16,8 @@ import type { IngressRegistry } from '../triggers/types.js';
 
 /**
  * Adds the chat search backfill task when an agent sets `chatSearch`, then FrogBot's runner for
- * the queues FrogBot queues jobs on at runtime (AI fields, chat search, triggers and channels) and
- * the FrogBot queues tasks are scheduled on, including plugins' tasks.
+ * the queues FrogBot queues jobs on at runtime (AI fields, chat search, job turns, triggers and
+ * channels) and the FrogBot queues tasks are scheduled on, including plugins' tasks.
  */
 export function resolveFrogBotRunner<T extends JobsConfig>({
   agents,
@@ -34,7 +35,10 @@ export function resolveFrogBotRunner<T extends JobsConfig>({
     jobs: withBackfill,
     queues: [
       ...(withBackfill.tasks?.some(
-        ({ slug }) => slug === AI_FIELD_TASK_SLUG || slug === CHAT_SEARCH_BACKFILL_TASK_SLUG,
+        ({ slug }) =>
+          slug === AI_FIELD_TASK_SLUG ||
+          slug === CHAT_SEARCH_BACKFILL_TASK_SLUG ||
+          slug === TURN_TASK_SLUG,
       )
         ? [FROGBOT_QUEUE]
         : []),

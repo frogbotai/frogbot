@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FROGBOT_QUEUE, frogbotAutoRun } from '../../../../packages/frogbot/src/jobs/autoRun.js';
 import { stopJobs } from '../../../../packages/frogbot/src/jobs/stop.js';
 import type { JobsConfig } from '../../../../packages/frogbot/src/jobs/types.js';
+import { withoutWake } from '../../../../packages/frogbot/src/jobs/wake.js';
 import { jobRow, nativeRunner } from './nativeRunner.js';
 
 type Row = ReturnType<typeof jobRow>;
@@ -193,6 +194,20 @@ describe("queueing on FrogBot's queue", () => {
     await vi.waitFor(() => expect(ran).toEqual(['first', 'second']));
 
     gates.get('first')!.resolve();
+  });
+
+  it('leaves a job its caller starts by id to that caller', async () => {
+    const { payload, queue, ran, settled } = await server();
+
+    const job = await withoutWake(() => queue('own'));
+
+    await settled();
+
+    expect(ran).toEqual([]);
+
+    await payload.jobs.runByID({ id: job.id, overrideAccess: true });
+
+    expect(ran).toEqual(['own']);
   });
 
   it('waits for the transaction to commit, and runs nothing after a rollback', async () => {

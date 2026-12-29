@@ -27,6 +27,8 @@ Value flags accept `--flag value` and `--flag=value`. Invalid, unknown, duplicat
 
 During normal execution, `SIGINT` and `SIGTERM` stop new ticks, drain the active batch and pending heartbeat, close the database, and exit `0`. Set your container's shutdown grace period to accommodate the longest active batch.
 
+A web server running [job turns](/chat/turns#run-turns-as-jobs) also drains on these signals: it waits up to 25 seconds for its turns, then hands the ones still running to another server. Give it a grace period of at least 30 seconds. See [Shut down](/chat/turns#shut-down).
+
 An exceptional completion or database-write failure can reject a batch before sibling work finishes; the worker can then exit `1` without draining those siblings. Forced termination and interrupted work rely on [lease recovery](/jobs-queue/queues#leases-and-crash-recovery), which is at least once and can occasionally duplicate work.
 
 ## Disable web autorun

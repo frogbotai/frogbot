@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai';
+import { createUIMessageStreamResponse } from 'ai';
 import { z } from 'zod';
 
 import { agentResult } from '../../agents/responses.js';
@@ -13,6 +14,8 @@ import { findChat, findWritableChat } from '../findChat.js';
 import { validateChatMessages } from '../validateMessages.js';
 import { actorFromRequest, canRunLater } from './actor.js';
 import { continueTurn } from './continueTurn.js';
+import { findTurnReplay, replayTurnEvents } from './events.js';
+import { runningElsewhere } from './hostTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { findMessage } from './messages.js';
 import { discardQueuedMessage, isSameActor, updateQueuedMessage } from './queue.js';
@@ -59,6 +62,15 @@ export function buildTurnEndpoints(): Endpoint[] {
           state: await findTurnState({ req, chatId }),
           pending: await listPendingCalls({ req, chatId }),
         });
+      },
+    },
+    {
+      path: '/agents/:slug/chats/:chatId/stream',
+      method: 'get',
+      handler: async (req: FrogBotRequest) => {
+        const { chatId } = await resolveChatRoute(req);
+
+        return replayResponse({ req, chatId });
       },
     },
     {
@@ -112,10 +124,21 @@ export function buildTurnEndpoints(): Endpoint[] {
           agentSlug: agent.slug,
           clientTools: allClientTools(agent),
           ...(agent.config.stopOnDisconnect ? { abortSignal: req.signal ?? undefined } : {}),
+        }).catch((error: unknown) => {
+          const running = runningElsewhere(error);
+
+          if (running) return running;
+
+          throw error;
         });
 
         if (!('persistence' in turn)) {
-          return Response.json({ status: turn.status, chatId, settlement });
+          return turn.status === 'running'
+            ? Response.json(
+                { status: turn.status, chatId, turnId: turn.turnId, settlement },
+                { status: 202 },
+              )
+            : Response.json({ status: turn.status, chatId, settlement });
         }
 
         await turn.persistence;
@@ -191,6 +214,33 @@ export function buildTurnEndpoints(): Endpoint[] {
       },
     },
   ];
+}
+
+/**
+ * The reply in progress in `chatId`, from its first chunk and then live, as an event stream; or
+ * 204 when no reply is in progress. The caller has already checked chat access.
+ */
+export async function replayResponse({
+  req,
+  chatId,
+  headers,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  headers?: Record<string, string>;
+}): Promise<Response> {
+  const reader = await req.frogbot.createRequest({});
+  const replay =
+    (await findTurnState({ req: reader, chatId })) === 'running'
+      ? await findTurnReplay({ req: reader, chatId })
+      : undefined;
+
+  if (!replay) return new Response(null, { status: 204 });
+
+  return createUIMessageStreamResponse({
+    stream: replayTurnEvents({ req: reader, chatId, replay }),
+    headers: { ...headers, 'X-FrogBot-Turn-Id': replay.turnId },
+  });
 }
 
 async function resolveChatRoute(

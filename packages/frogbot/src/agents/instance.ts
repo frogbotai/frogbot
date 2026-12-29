@@ -34,16 +34,18 @@ import { toAgentModelMessages } from '../chat/modelInput/toAgentModelMessages.js
 import type { AttachmentHashes } from '../chat/modelInput/toModelInput.js';
 import { toModelInput } from '../chat/modelInput/toModelInput.js';
 import { actorFromRequest } from '../chat/turn/actor.js';
+import { hostTurn, isRunningElsewhere, runsAsJob } from '../chat/turn/hostTurn.js';
 import { messagesConfig, repairInterruptedParts } from '../chat/turn/messages.js';
 import { promoteSteerMessages } from '../chat/turn/queue.js';
 import { releaseIdleTurn } from '../chat/turn/releaseIdleTurn.js';
 import { assertStoredSelection } from '../chat/turn/selection.js';
 import { holdTurn } from '../chat/turn/state.js';
-import { streamTurn } from '../chat/turn/streamTurn.js';
+import type { TurnStream } from '../chat/turn/streamTurn.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
+import { transactionEnded } from '../jobs/transactions.js';
 import { bindMCPConnections, type MCPConnections } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
 import type { CompactionInput } from '../memory/agent.js';
@@ -95,13 +97,20 @@ import type {
   AgentGenerateResult,
   AgentInstance,
   AgentSelection,
+  AgentStreamMessage,
   AgentStreamMessageOpts,
   AgentStreamMessageQueuedResult,
   AgentStreamMessageResult,
+  AgentStreamMessageRunningResult,
+  AgentStreamMessageStartedResult,
   AgentStreamOpts,
   AgentStreamResult,
   SanitizedAgentConfig,
 } from './types.js';
+
+/** The note a resumed job turn's first model call ends with. It is never stored. */
+export const RESTART_NOTE =
+  'The server restarted while you were working. Continue from where you left off without repeating completed work.';
 
 export type AgentInstanceDeps = {
   gateway: Gateway;
@@ -335,7 +344,7 @@ export function createAgentInstance(
                 ...(run.askTool ? { [ASK_AGENT_SLUG]: run.askTool } : {}),
               },
             }),
-        toolsContext: toAISDKToolsContext(agentConfig.tools, ctx, options.onToolActivity),
+        toolsContext: toAISDKToolsContext(agentConfig.tools, ctx, options),
         ...(clientTools.length === 0 && run.denied.size === 0
           ? {}
           : {
@@ -494,11 +503,16 @@ export function createAgentInstance(
             await refresh(chatId, compaction);
           }
 
-          const stepMessages = withRecalled(
+          const recalledMessages = withRecalled(
             compacted,
             run.turnContext ?? (await run.recalled),
             lastUserIndex(compacted.slice(0, compacted.length - steeredMessages.length)),
           );
+
+          const stepMessages: ModelMessage[] =
+            options?.resumed && stepNumber === 0
+              ? [...recalledMessages, { role: 'user', content: RESTART_NOTE }]
+              : recalledMessages;
 
           const middleware = [
             reasoningAuthor(model),
@@ -947,6 +961,31 @@ export function createAgentInstance(
 
     const { claim, uiMessages } = context;
     const selection = requested ?? context.selection;
+
+    if (
+      chatId !== undefined &&
+      output === undefined &&
+      (await runsAsJob({ agent: instance, req }))
+    ) {
+      const turn = await hostTurn({
+        req,
+        agent: instance,
+        claim,
+        uiMessages,
+        selection,
+        overrideAccess,
+        autoApprove: runOpts.autoApprove,
+        abortSignal: runOpts.abortSignal,
+        onError: (error) => {
+          throw error;
+        },
+      });
+
+      await turn.persistence;
+
+      return generateResultOf(turn);
+    }
+
     const lease = holdTurn({ req, claim });
     const compaction = createCompactionParts();
 
@@ -1027,10 +1066,15 @@ export function createAgentInstance(
     return runStream(await buildCall(selection ? { ...opts, selection } : opts), output);
   };
 
-  const streamMessage = async (
+  const streamMessage = (async (
     opts: AgentStreamMessageOpts,
-  ): Promise<AgentStreamMessageResult | AgentStreamMessageQueuedResult> => {
-    const { chatId, channelAccess, clientTools, delivery, ...runOpts } = opts;
+  ): Promise<
+    | AgentStreamMessageResult
+    | AgentStreamMessageQueuedResult
+    | AgentStreamMessageStartedResult
+    | AgentStreamMessageRunningResult
+  > => {
+    const { chatId, channelAccess, clientTools, delivery, wait, ...runOpts } = opts;
     const req = await frogbot.createRequest(runOpts.req);
     const overrideAccess = runOpts.overrideAccess === true;
 
@@ -1055,27 +1099,50 @@ export function createAgentInstance(
 
     if (context.status === 'queued') return context;
 
-    const turn = await streamTurn({
-      req,
-      agent: instance,
-      claim: context.claim,
-      uiMessages: context.uiMessages,
-      selection: context.selection,
-      clientTools,
-      overrideAccess,
-      autoApprove: runOpts.autoApprove,
-      abortSignal: runOpts.abortSignal,
-      onError: (error) => {
-        throw error;
-      },
+    const started = { chatId: context.chatId, turnId: context.claim.attempt };
+
+    const host = () =>
+      hostTurn({
+        req,
+        agent: instance,
+        claim: context.claim,
+        uiMessages: context.uiMessages,
+        selection: context.selection,
+        clientTools,
+        overrideAccess,
+        autoApprove: runOpts.autoApprove,
+        abortSignal: runOpts.abortSignal,
+        ...(wait === false
+          ? { detached: true }
+          : {
+              onError: (error: unknown) => {
+                throw error;
+              },
+            }),
+      });
+
+    if (wait === false && (await req.transactionID) != null) {
+      void startAfterCommit({ req, chatId: context.chatId, host });
+
+      return { status: 'started', ...started };
+    }
+
+    const turn = await host().catch((error: unknown) => {
+      if (isRunningElsewhere(error)) return undefined;
+
+      throw error;
     });
+
+    if (wait === false) return { status: 'started', ...started };
+
+    if (!turn) return { status: 'running', ...started };
 
     return Object.assign(turn.result, {
       chatId: context.chatId,
       uiMessageStream: turn.uiMessageStream,
       persistence: turn.persistence,
     });
-  };
+  }) as AgentStreamMessage;
 
   instance = {
     slug: agentConfig.slug,
@@ -1089,6 +1156,102 @@ export function createAgentInstance(
   bindMCPConnections(instance, deps.mcp);
 
   return instance;
+}
+
+async function startAfterCommit({
+  req,
+  chatId,
+  host,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  host: () => Promise<unknown>;
+}): Promise<void> {
+  try {
+    if (!(await transactionEnded(req))) return;
+
+    delete req.transactionID;
+
+    await host();
+  } catch (error) {
+    if (isRunningElsewhere(error)) return;
+
+    req.frogbot.logger.error(
+      { err: error, chatId },
+      '[frogbot] A turn started inside a transaction failed after it committed.',
+    );
+  }
+}
+
+async function generateResultOf({ result }: TurnStream): Promise<AgentGenerateResult> {
+  const [content, text, reasoning, reasoningText, files, sources, toolCalls] = await Promise.all([
+    result.content,
+    result.text,
+    result.reasoning,
+    result.reasoningText,
+    result.files,
+    result.sources,
+    result.toolCalls,
+  ]);
+
+  const [staticToolCalls, dynamicToolCalls, toolResults, staticToolResults, dynamicToolResults] =
+    await Promise.all([
+      result.staticToolCalls,
+      result.dynamicToolCalls,
+      result.toolResults,
+      result.staticToolResults,
+      result.dynamicToolResults,
+    ]);
+
+  const [finishReason, rawFinishReason, stoppedBy, usage, totalUsage, warnings] = await Promise.all(
+    [
+      result.finishReason,
+      result.rawFinishReason,
+      result.stoppedBy,
+      result.usage,
+      result.totalUsage,
+      result.warnings,
+    ],
+  );
+
+  const [request, response, responseMessages, providerMetadata, steps, finalStep, output] =
+    await Promise.all([
+      result.request,
+      result.response,
+      result.responseMessages,
+      result.providerMetadata,
+      result.steps,
+      result.finalStep,
+      result.output,
+    ]);
+
+  return {
+    content,
+    text,
+    reasoning,
+    reasoningText,
+    files,
+    sources,
+    toolCalls,
+    staticToolCalls,
+    dynamicToolCalls,
+    toolResults,
+    staticToolResults,
+    dynamicToolResults,
+    finishReason,
+    rawFinishReason,
+    ...(stoppedBy === undefined ? {} : { stoppedBy }),
+    usage,
+    totalUsage,
+    warnings,
+    request,
+    response,
+    responseMessages,
+    providerMetadata,
+    steps,
+    finalStep,
+    output,
+  };
 }
 
 function runSelection({ model, reasoning }: AgentSelection): AgentSelection | undefined {

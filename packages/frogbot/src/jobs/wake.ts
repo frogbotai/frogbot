@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import { _internal_jobSystemGlobals, isWorkerdRuntime, type Payload, type Where } from 'payload';
 
 import { isFrogBotQueue, isFrogBotRunner } from './autoRun.js';
@@ -18,6 +20,16 @@ type JobsRunResult = ReturnType<JobsRuntime['run']> extends Promise<infer Result
 type RunArgs = NonNullable<Parameters<JobsRuntime['run']>[0]>;
 
 const DEFAULT_LIMIT = 10;
+
+const skipsWake = new AsyncLocalStorage<true>();
+
+/**
+ * Queues with `queue` and starts nothing, for a caller that runs the job itself with `runByID`. The
+ * job then takes no place in its queue's pool. If the caller goes away first, the next tick runs it.
+ */
+export function withoutWake<T>(queue: () => Promise<T>): Promise<T> {
+  return skipsWake.run(true, queue);
+}
 
 function isServerless(): boolean {
   const { AWS_LAMBDA_FUNCTION_NAME, K_SERVICE, VERCEL } = process.env;
@@ -183,6 +195,7 @@ export function installJobsWake({
     const { tasks, workflows } = getReplaceable({ payload });
 
     if (
+      skipsWake.getStore() ||
       !payload.crons.length ||
       !job.queue ||
       !isFrogBotQueue(job.queue) ||

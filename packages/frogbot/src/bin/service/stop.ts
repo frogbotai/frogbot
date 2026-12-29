@@ -57,13 +57,16 @@ export function leftServer(pid: number | undefined, dir: string): number | undef
   return command.includes('next-server') || command.includes(dir) ? pid : undefined;
 }
 
-/** Stops a server a previous supervisor of `dir` left running, with its process group. */
+/**
+ * Stops a server a previous supervisor of `dir` left running, with its process group, giving it
+ * {@link SERVER_STOP_GRACE} to drain.
+ */
 export async function stopLeftServer(pid: number | undefined, dir: string): Promise<boolean> {
   const left = leftServer(pid, dir);
 
   if (!left) return false;
 
-  await stopProcess(left, { group: true });
+  await stopProcess(left, { group: true, timeout: SERVER_STOP_GRACE });
 
   return true;
 }
@@ -84,13 +87,22 @@ export function signalGroup(child: ChildProcess, signal: NodeJS.Signals) {
   }
 }
 
-/** `SIGTERM` to a server's group, `SIGKILL` after 5 s, resolving once it has exited. */
+/**
+ * How long a server gets to exit after `SIGTERM` before `SIGKILL`: room for its turn drain (25 s),
+ * the handover and the job exit grace. A server with no running turn exits at once.
+ */
+export const SERVER_STOP_GRACE = 30_000;
+
+/** How long a supervisor gets after `SIGTERM`: its server's {@link SERVER_STOP_GRACE}, plus room to exit. */
+export const SUPERVISOR_STOP_GRACE = SERVER_STOP_GRACE + 5_000;
+
+/** `SIGTERM` to a server's group, `SIGKILL` after {@link SERVER_STOP_GRACE}, resolving once it has exited. */
 export async function stopServer(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return;
 
   signalGroup(child, 'SIGTERM');
 
-  const timer = setTimeout(() => signalGroup(child, 'SIGKILL'), 5000);
+  const timer = setTimeout(() => signalGroup(child, 'SIGKILL'), SERVER_STOP_GRACE);
 
   await exited(child);
   clearTimeout(timer);

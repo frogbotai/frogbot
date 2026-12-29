@@ -8,6 +8,7 @@ import {
 } from '../../../../packages/frogbot/src/artifacts/collection.js';
 import { CHAT_ASSETS_SLUG } from '../../../../packages/frogbot/src/chat/collections/assets.js';
 import { PERSON_CHATS } from '../../../../packages/frogbot/src/chat/collections/chats.js';
+import { CHAT_TURN_EVENTS_SLUG } from '../../../../packages/frogbot/src/chat/collections/turnEvents.js';
 import { CHAT_TURNS_SLUG } from '../../../../packages/frogbot/src/chat/collections/turns.js';
 import { resolveChatCollections } from '../../../../packages/frogbot/src/chat/resolveChatCollections.js';
 import type { CollectionConfig } from '../../../../packages/frogbot/src/collections/config/types.js';
@@ -48,6 +49,7 @@ describe('resolveChatCollections', () => {
       'messages',
       CHAT_ASSETS_SLUG,
       CHAT_TURNS_SLUG,
+      CHAT_TURN_EVENTS_SLUG,
     ]);
     expect(result.chat).toEqual({
       enabled: true,
@@ -66,6 +68,7 @@ describe('resolveChatCollections', () => {
       'messages',
       CHAT_ASSETS_SLUG,
       CHAT_TURNS_SLUG,
+      CHAT_TURN_EVENTS_SLUG,
     ]);
   });
 
@@ -85,6 +88,7 @@ describe('resolveChatCollections', () => {
       'messages',
       CHAT_ASSETS_SLUG,
       CHAT_TURNS_SLUG,
+      CHAT_TURN_EVENTS_SLUG,
     ]);
   });
 
@@ -333,7 +337,7 @@ describe('resolveChatCollections', () => {
       expect(artifacts?.fields.at(-1)).toMatchObject({ name: 'folder', label: 'chats' });
       expect(beforeDelete?.[0]).toBe(extension.beforeChatDelete);
       expect(beforeDelete?.[2]).toBe(own);
-      expect(beforeDelete).toHaveLength(6);
+      expect(beforeDelete).toHaveLength(7);
     });
 
     it('ignores it when no agent has artifacts', () => {
