@@ -33,8 +33,9 @@ export function toStoredID({ collection, id, req }: ToStoredIDArgs): DocID | nul
     return Number.isInteger(number) && Math.abs(number) <= max ? number : null;
   }
 
-  if (!field && db.name === 'mongoose' && !OBJECT_ID.test(text)) return null;
-  if (!field && db.name === 'postgres' && !UUID.test(text)) return null;
+  const made = !field && { mongoose: OBJECT_ID, postgres: UUID }[db.name];
 
-  return text;
+  if (!made) return text;
+
+  return made.test(text) ? text.toLowerCase() : null;
 }

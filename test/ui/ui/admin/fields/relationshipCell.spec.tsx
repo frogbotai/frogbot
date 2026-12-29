@@ -101,6 +101,18 @@ describe('RelationshipCell', () => {
     expect(mocks.requests).toEqual([]);
   });
 
+  it('keeps the shimmer still until the cell is on screen', () => {
+    mocks.visible = false;
+    const still = cell().container;
+
+    expect(still.querySelector('.fb-relationship-cell__shimmer')).not.toBeNull();
+    expect(still.querySelector('.fb-shimmer__shine')).toBeNull();
+
+    mocks.visible = true;
+
+    expect(cell().container.querySelector('.fb-shimmer__shine')).not.toBeNull();
+  });
+
   it('shows a shimmer while loading, then the related title', () => {
     const { container } = cell();
 

@@ -164,6 +164,23 @@ describe('ListView', () => {
       expect(props.server.redirect).toHaveBeenCalledWith('/admin/collections/tasks?sort=title');
     });
 
+    it("counts and asks by the query preset and base list filter that Payload's list applied", async () => {
+      setup();
+
+      const shared = { owner: { equals: 'u1' } };
+      const base = { archived: { equals: false } };
+
+      const frame = render(
+        await ListView(pageProps({ baseFilter: base, queryPreset: { where: shared } }) as never),
+      );
+
+      expect(mocks.ListFrameClient.mock.lastCall?.[0]).toMatchObject({
+        summary: { where: { and: [shared, base] } },
+      });
+
+      frame.unmount();
+    });
+
     it.each([
       ['empty filters', { where: {} }],
       ['empty columns', { columns: [] }],

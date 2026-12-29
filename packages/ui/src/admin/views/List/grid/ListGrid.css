@@ -4,11 +4,6 @@
     --fb-list-grid-drag: var(--spacer-4);
   }
 
-  /* A cell scrolled into view by focus or a click lands beside the sticky title, not under it. */
-  .fb-list-grid .table {
-    scroll-padding-inline-start: var(--fb-list-grid-sticky, 0px);
-  }
-
   .fb-list-grid .table :is([data-column="_select"], [id="heading-_select"], .cell-_select) {
     width: var(--fb-list-grid-select);
     min-width: var(--fb-list-grid-select);

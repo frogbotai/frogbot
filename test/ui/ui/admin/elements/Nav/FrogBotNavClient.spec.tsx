@@ -11,6 +11,7 @@ let isMobile = false;
 let pathname = '/admin';
 const setPreference = vi.fn();
 let nav: { navOpen: boolean; setNavOpen: (open: boolean) => void };
+const navRef = { current: null };
 
 vi.mock('../../../../../../packages/ui/src/hooks/use-mobile.js', () => ({
   useIsMobile: () => isMobile,
@@ -43,7 +44,7 @@ vi.mock('@payloadcms/ui', () => ({
   useNav: () => ({
     hydrated,
     navOpen: nav.navOpen,
-    navRef: { current: null },
+    navRef,
     setNavOpen: nav.setNavOpen,
     shouldAnimate: false,
   }),
@@ -107,6 +108,34 @@ describe('FrogBotNavClient', () => {
     rerender(<Harness initialNavOpen />);
 
     expect(screen.getByRole('option', { name: 'Users' })).not.toBeNull();
+  });
+
+  it('keeps the header height on the page layout', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly notify: () => void) {}
+        observe() {
+          this.notify();
+        }
+
+        disconnect() {}
+      },
+    );
+
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(56);
+
+    render(
+      <div className="template-default" data-testid="layout">
+        <Harness initialNavOpen />
+        <header className="app-header" />
+      </div>,
+    );
+
+    expect(screen.getByTestId('layout').style.getPropertyValue('--app-header-height')).toBe('56px');
+
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('has no Search item unless a slot adds SearchNavItem', () => {

@@ -234,6 +234,15 @@ export async function convertRowIDs(adapter: object): Promise<string[]> {
 export function installRowIDConversion(database: object): void {
   if (!isDrizzleAdapter(database)) return;
 
+  if (process.env.NODE_ENV !== 'production') {
+    // Workaround: https://github.com/drizzle-team/drizzle-orm/issues/4484, remove when drizzle-kit adds no array methods
+    Object.defineProperty(Array.prototype, 'random', {
+      configurable: true,
+      enumerable: false,
+      writable: true,
+    });
+  }
+
   const { connect } = database;
 
   if (!connect) return;

@@ -3,6 +3,7 @@ import { type ReactNode, Suspense, use, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  modified: false,
   refresh: vi.fn(),
   search: new URLSearchParams(),
 }));
@@ -19,6 +20,14 @@ vi.mock('@payloadcms/ui', () => ({
       slug: 'tasks',
     }),
   }),
+  useDocumentInfo: () => ({
+    collectionSlug: 'tasks',
+    getDocPreferences: () => Promise.resolve({}),
+    id: '2',
+  }),
+  useDocumentTitle: () => ({ title: 'Spec' }),
+  useFormModified: () => mocks.modified,
+  useLivePreviewContext: () => ({ isLivePreviewing: false }),
   useModal: () => ({ closeModal: vi.fn(), modalState: {}, openModal: vi.fn() }),
   usePreferences: () => ({
     getPreference: () => Promise.resolve(undefined),
@@ -26,8 +35,16 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useRouter: () => ({ push: vi.fn(), refresh: mocks.refresh, replace: mocks.refresh }),
   useSearchParams: () => mocks.search,
+  useStepNav: () => ({ setStepNav: vi.fn(), stepNav: [] }),
   useTranslation: () => ({ i18n: { language: 'en', t: (k: string) => k }, t: (k: string) => k }),
 }));
+
+vi.mock('../../../../../packages/ui/src/admin/views/panel/saveDraft.js', () => ({
+  useFlushDraft: () => () => Promise.resolve(true),
+}));
+
+const { PanelBridge } =
+  await import('../../../../../packages/ui/src/admin/views/panel/PanelSlots.client.js');
 
 const { RecordPanelProvider } =
   await import('../../../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js');
@@ -169,6 +186,67 @@ describe('the record panel’s create form and live refreshes', () => {
     act(() => {
       refresh();
       vi.runAllTimers();
+    });
+
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+
+    unmount();
+  });
+});
+
+describe('unsaved edits in the open record and live refreshes', () => {
+  const list = (record = true) => (
+    <RecordPanelProvider collectionSlug="tasks">
+      <View />
+      {record ? <PanelBridge /> : null}
+    </RecordPanelProvider>
+  );
+
+  const changeElsewhere = () =>
+    act(() => {
+      refresh();
+      vi.runAllTimers();
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mocks.refresh.mockReset();
+    window.history.replaceState(null, '', '/admin/collections/tasks?record=2');
+  });
+
+  afterEach(() => {
+    mocks.modified = false;
+    vi.useRealTimers();
+  });
+
+  it('refreshes the list while the open record has no unsaved edits', () => {
+    const { unmount } = render(list());
+
+    changeElsewhere();
+
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+
+    unmount();
+  });
+
+  it.each([
+    ['saved', true],
+    ['closed', false],
+  ])('holds the refresh until the edits are %s, then runs it once', async (_, record) => {
+    mocks.modified = true;
+
+    const { rerender, unmount } = render(list());
+
+    changeElsewhere();
+    changeElsewhere();
+
+    expect(mocks.refresh).not.toHaveBeenCalled();
+
+    mocks.modified = false;
+
+    await act(async () => {
+      rerender(list(record));
+      await Promise.resolve();
     });
 
     expect(mocks.refresh).toHaveBeenCalledTimes(1);

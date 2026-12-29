@@ -3,10 +3,10 @@
 import './SlideRail.css';
 
 import { CopyIcon, DeleteIcon } from '@frogbotai/ui/icons';
-import { type DragEvent, useEffect, useRef } from 'react';
+import { type DragEvent, useEffect, useRef, useState } from 'react';
 
 import { extractSlideTitle, isSlideSkipped, type SlidesDeck } from '../schema.js';
-import { SlideCanvas } from './SlideCanvas.js';
+import { SlideThumbnail } from './SlideThumbnail.js';
 
 export type SlideRailProps = {
   deck: SlidesDeck;
@@ -31,6 +31,7 @@ export function SlideRail({
 }: SlideRailProps) {
   const slideCount = deck.slides.length;
   const activeRef = useRef<HTMLLIElement>(null);
+  const [root, setRoot] = useState<Element | null>(null);
 
   useEffect(() => {
     activeRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -38,7 +39,7 @@ export function SlideRail({
 
   return (
     <div className="fb-slides-rail-wrap">
-      <ol aria-label="Slides" className="fb-slides-rail">
+      <ol aria-label="Slides" className="fb-slides-rail" ref={setRoot}>
         {deck.slides.map((slide, idx) => (
           <li
             className={`fb-slides-rail__item ${idx === activeIndex ? 'is-active' : ''} ${isSlideSkipped(slide) ? 'is-skipped' : ''}`}
@@ -58,13 +59,7 @@ export function SlideRail({
             >
               <span className="fb-slides-rail__num">{idx + 1}</span>
               <span className="fb-slides-rail__thumb" inert>
-                <SlideCanvas
-                  css={deck.css}
-                  faces={deck.faces}
-                  mode="thumbnail"
-                  size={deck.size}
-                  slide={slide}
-                />
+                <SlideThumbnail deck={deck} root={root} slide={slide} />
                 {isSlideSkipped(slide) ? (
                   <span className="fb-slides-rail__skip">Skipped</span>
                 ) : null}
