@@ -75,9 +75,7 @@ describePostgres(`postgres search setup [${driver}]`, () => {
 
       expect(await getIndexes(database)).toContainEqual({
         indexname: 'notes_notes_search_idx',
-        indexdef: expect.stringContaining(
-          "USING gin (to_tsvector('simple'::regconfig, (COALESCE(title, ''::character varying))::text))",
-        ),
+        indexdef: expect.stringMatching(/USING gin \(frogbot_search_\w{12}\)$/),
       });
 
       await frogbot.create({
@@ -135,8 +133,8 @@ describePostgres(`postgres search setup [${driver}]`, () => {
         'ON public.articles USING hnsw (embedding vector_ip_ops)',
         'ON public._articles_v USING hnsw (version_embedding vector_cosine_ops)',
         'ON public.guides_locales USING hnsw (meta_embedding vector_cosine_ops)',
-        "ON public.articles USING gin (to_tsvector('english'::regconfig",
-        "ON public._articles_v USING gin (to_tsvector('english'::regconfig",
+        'ON public.articles USING gin (frogbot_search_',
+        'ON public._articles_v USING gin (frogbot_search_',
       ]) {
         expect(definitions.some((definition) => definition.includes(expected))).toBe(true);
       }
@@ -303,8 +301,9 @@ describePostgres(`postgres search setup [${driver}]`, () => {
       expect(migration).toContain('"embedding" vector(3)');
       expect(migration).toContain('USING hnsw ("embedding" vector_cosine_ops)');
       expect(migration).toContain(
-        `USING gin (to_tsvector('english'::regconfig, coalesce("title", '') || ' ' || coalesce("body", '')))`,
+        `tsvector GENERATED ALWAYS AS (to_tsvector('english'::regconfig, coalesce("title", '') || ' ' || coalesce("body", ''))) STORED`,
       );
+      expect(migration).toContain('"articles" USING gin ("frogbot_search_');
 
       const { down, up } = await import(pathToFileURL(join(migrationDir, file)).href);
       const migrations = [{ name: file.replace(/\.ts$/, ''), down, up }];

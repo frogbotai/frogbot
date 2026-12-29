@@ -81,7 +81,8 @@ export function findTypeChanges(statements: string[], live: LiveSchema): TypeCha
 
 /**
  * What a push would delete: a dropped column or table, deleted rows, or a truncate, which drizzle-kit adds
- * before a type change on a table with rows (that one is a type change, refused on its own).
+ * before a type change on a table with rows (that one is a type change, refused on its own). A dropped text
+ * search column loses nothing: Postgres computes it from the record's own fields.
  */
 export function findLosses(statements: string[], live: LiveSchema): Loss[] {
   const typeChanged = new Set(findTypeChanges(statements, live).map((change) => change.table));
@@ -91,7 +92,13 @@ export function findLosses(statements: string[], live: LiveSchema): Loss[] {
     const column = dropColumn.exec(statement);
 
     if (column) {
-      losses.push({ kind: 'column', table: tableOf(column), column: unquote(column[3]) });
+      const table = tableOf(column);
+      const name = unquote(column[3]);
+
+      if (!live.get(table)?.searchColumns.has(name)) {
+        losses.push({ kind: 'column', table, column: name });
+      }
+
       continue;
     }
 
