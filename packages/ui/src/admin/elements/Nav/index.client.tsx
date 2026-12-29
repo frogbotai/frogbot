@@ -22,6 +22,7 @@ import type { PaletteModel } from '../CommandPalette/buildPaletteModel.js';
 import { RecordPalette } from '../CommandPalette/index.client.js';
 import { SettingsNav, type SettingsNavProps } from '../SettingsNav/index.client.js';
 import { HeaderToggleIcon, headerToggleSelector } from './HeaderToggleIcon.js';
+import { useHeaderHeight } from './useHeaderHeight.js';
 
 export type FrogBotNavClientProps = Omit<
   NavShellProps,
@@ -89,6 +90,8 @@ function PayloadNavAdapter({
   const { getPreference, setPreference } = usePreferences();
   const { startRouteTransition } = useRouteTransition();
   const { hydrated, navOpen, navRef, setNavOpen } = useNav();
+
+  useHeaderHeight(navRef);
 
   return (
     <NavAdapterProvider

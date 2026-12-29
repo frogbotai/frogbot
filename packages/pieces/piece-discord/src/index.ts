@@ -1,4 +1,3 @@
-import { createDiscordAdapter } from '@chat-adapter/discord';
 import { definePiece, type PieceChannel, type PieceWebhook } from 'frogbot/pieces';
 import type { z } from 'zod';
 
@@ -20,6 +19,7 @@ import {
   sendWebhookMessage,
   unbanMember,
 } from './actions.js';
+import { DiscordChannelAdapter } from './adapter.js';
 import { createDiscordClient, discordApiUrl } from './client.js';
 import { discordAuth, discordOptions } from './config.js';
 import { discordQuestions } from './questions/index.js';
@@ -54,7 +54,7 @@ const discordChannel = {
       throw new Error('Discord channels require applicationId and publicKey options.');
     }
 
-    return createDiscordAdapter({
+    return new DiscordChannelAdapter({
       apiUrl: discordApiUrl(options.apiUrl),
       botToken: auth.botToken,
       applicationId: options.applicationId,
