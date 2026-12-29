@@ -245,7 +245,7 @@ export type VMAdapter = {
   init?: (args: { frogbot: FrogBot }) => Promise<void> | void;
   /**
    * The machine for `frogbot.vm.create({ environment })`, as a plugin that wraps the adapter defines it. Throws
-   * `vm.invalid` for a name it doesn't know. Without it, the VM stores the name and an empty machine.
+   * `vm.invalid` for a name it doesn't know. A named environment requires a resolver that returns a machine.
    */
   machineFor?: (args: {
     environment: string;
@@ -264,8 +264,8 @@ export type VMAdapter = {
     signal?: AbortSignal;
   }) => Promise<{ binding: VMBinding } | null>;
   /**
-   * The machine's state now. Answer `lost` only when the host says the machine doesn't exist, because FrogBot then
-   * replaces it. Throw `vm.unreachable` when the host doesn't answer.
+   * The machine's state now. Core saves it, so answer `lost` only when the host says the machine doesn't
+   * exist. Throw `vm.unreachable` when the host doesn't answer.
    */
   inspect: (args: VMRef) => Promise<{ state: VMState; reason?: string }>;
   /**
@@ -274,7 +274,13 @@ export type VMAdapter = {
    * Throw `vm.busy` when the host is still stopping or starting the machine, so the caller knows to try again.
    */
   start: (
-    args: VMRef & { branchable?: boolean; credentials: VMCredentials; network?: VMNetwork },
+    args: VMRef & {
+      branchable?: boolean;
+      credentials: VMCredentials;
+      network?: VMNetwork;
+      /** Saved machine, including credential hosts. On a plain retry, restore its network before booting. */
+      machine?: VMMachineSpec;
+    },
   ) => Promise<void>;
   /** Stops the machine, also when it is paused. */
   stop: (args: VMRef) => Promise<void>;

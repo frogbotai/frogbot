@@ -2,7 +2,7 @@ import { type FrogBot, frogbotError } from 'frogbot';
 import type { PieceInstance } from 'frogbot/pieces';
 import type { VM, VMCredentials } from 'frogbot/vm';
 
-import { GIT_CREDENTIAL, repoCredential } from './config.js';
+import { GIT_CREDENTIAL, machineFor, repoCredential } from './config.js';
 import type { Environment, EnvironmentCredentialSource } from './types.js';
 
 function ownerRequest(frogbot: FrogBot, vm: VM) {
@@ -78,16 +78,32 @@ export async function lookUpValues({
   const values: VMCredentials = {};
   const lookUp = (name: string) => valueOf({ frogbot, from: credentials[name].from, name, req });
 
+  for (const [name, current] of Object.entries(machineFor(environment).credentials ?? {})) {
+    if (!Object.hasOwn(declared, name)) continue;
+
+    const original = declared[name];
+    const hosts = new Set(original.hosts);
+
+    if (
+      Boolean(original.inVm) !== Boolean(current.inVm) ||
+      hosts.size !== new Set(current.hosts).size ||
+      current.hosts.some((host) => !hosts.has(host))
+    ) {
+      throw frogbotError(
+        'vm.invalid',
+        `The destinations for credential '${name}' changed. Create a new VM for this environment.`,
+      );
+    }
+  }
+
   for (const name of Object.keys(credentials)) {
     if (Object.hasOwn(declared, name)) values[name] = await lookUp(name);
   }
 
   const git = repoCredential(environment);
 
-  if (git && Object.hasOwn(declared, GIT_CREDENTIAL)) {
-    const token = values[git] ?? (await lookUp(git));
-
-    values[GIT_CREDENTIAL] = Buffer.from(`x-access-token:${token}`).toString('base64');
+  if (git && Object.hasOwn(declared, GIT_CREDENTIAL) && Object.hasOwn(values, git)) {
+    values[GIT_CREDENTIAL] = Buffer.from(`x-access-token:${values[git]}`).toString('base64');
   }
 
   return values;

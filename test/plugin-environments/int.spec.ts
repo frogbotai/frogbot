@@ -72,6 +72,7 @@ describe('environmentsPlugin', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
     fake.capabilities.credentials = 'host';
     fake.capabilities.network = { methods: true, paths: true, gitPushRefs: true };
@@ -160,6 +161,34 @@ describe('environmentsPlugin', () => {
       expect(stored).not.toContain(secret);
       expect(JSON.stringify(ran)).not.toContain(secret);
     }
+  });
+
+  it('passes the saved agent policy to both boots, including the more permissive setup boot', async () => {
+    const user = await createUser('policy@example.com', GITHUB);
+    const { id } = await frogbot.vm.create({ environment: 'node-web', user });
+    const start = vi.spyOn(vm, 'start');
+
+    await frogbot.vm.start({ id, user });
+
+    expect(start.mock.calls[0][0].network).toBe('open');
+    expect(start.mock.calls[0][0].machine?.network).toEqual(
+      expect.arrayContaining([...trustedHosts]),
+    );
+    expect(start.mock.calls[1][0].machine).toEqual(start.mock.calls[0][0].machine);
+    expect(start.mock.calls[1][0].network).toEqual(start.mock.calls[0][0].machine?.network);
+  });
+
+  it('refreshes credentials on a running VM without rerunning the scripts', async () => {
+    const user = await createUser('rotated@example.com', GITHUB);
+    const { id, binding } = await frogbot.vm.create({ environment: 'node-web', user });
+
+    await frogbot.vm.start({ id, user });
+    vi.stubEnv('TEST_NPM_TOKEN', 'rotated');
+    await frogbot.vm.start({ id, user });
+
+    expect(fake.simulate.credentials(binding!)?.NPM_TOKEN).toBe('rotated');
+    expect(commands('pnpm install')).toHaveLength(1);
+    expect(commands('pnpm dev')).toHaveLength(1);
   });
 
   it('runs setup once when two starts race', async () => {
@@ -283,6 +312,37 @@ describe('environmentsPlugin', () => {
 
     return restarted;
   }
+
+  it.each(['hosts', 'inVm', 'repo'])(
+    'refuses a changed credential binding before lookup on start or resume (%s)',
+    async (change) => {
+      const user = await createUser('drift@example.com', GITHUB);
+      const { id, binding } = await frogbot.vm.create({ environment: 'node-web', user });
+      const original = environments.find(({ name }) => name === 'node-web')!;
+      const updated = {
+        ...original,
+        ...(change === 'repo' ? { repo: { url: 'https://api.github.com/acme/app.git' } } : {}),
+        credentials: {
+          ...original.credentials,
+          GITHUB_TOKEN: {
+            ...original.credentials!.GITHUB_TOKEN,
+            ...(change === 'hosts' ? { hosts: ['github.com'] } : {}),
+            ...(change === 'inVm' ? { inVm: true } : {}),
+          },
+        },
+      };
+
+      const restarted = await restartedAdapter([updated]);
+      const resolve = vi.spyOn(frogbot.connections, 'resolve');
+      const ref = { vmId: id, binding: binding!, credentials: {} };
+
+      await expect(restarted.start(ref)).rejects.toMatchObject({ code: 'vm.invalid' });
+      await expect(restarted.resume!(ref)).rejects.toMatchObject({ code: 'vm.invalid' });
+      expect(resolve).not.toHaveBeenCalled();
+      expect(fake.simulate.credentials(binding!)).toBeNull();
+      expect(boots).toHaveLength(0);
+    },
+  );
 
   it('never boots a ready VM back onto the setup network after the server restarts', async () => {
     const user = await createUser('ready@example.com', GITHUB);

@@ -88,13 +88,14 @@ export function environmentsAdapter({
     const setup = await setups.get(args.vmId);
     const cold = (await masked(mask, () => inner.inspect(ref))).state !== 'running';
 
-    if (!cold && args.network !== undefined) {
-      await masked(mask, () => inner.start({ ...args, credentials: values }));
-    }
-
     const needsSetup = hasSetup(environment) && !setup.ready;
+    const prepared = !needsSetup && setup.failure === null;
 
-    if (!cold && !needsSetup && setup.failure === null) return;
+    if (!cold && (prepared || args.network !== undefined)) {
+      await masked(mask, () => inner.start({ ...args, credentials: values }));
+
+      if (prepared) return;
+    }
 
     const agent = args.network ?? specOf(vm.machine).network;
     const setupSpec = specOf({ ...vm.machine, network: setupNetwork(environment) }).network;
@@ -114,12 +115,7 @@ export function environmentsAdapter({
       await driver?.close();
       driver = undefined;
 
-      await inner.start({
-        ...ref,
-        ...(args.branchable === undefined ? {} : { branchable: args.branchable }),
-        credentials: values,
-        network,
-      });
+      await inner.start({ ...args, credentials: values, network });
     }
 
     try {

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 
 import type {
   VMHostRule,
@@ -71,6 +71,46 @@ describe('smolvmAdapter network rules', () => {
 
     await adapter.destroy({ vmId: 'rules-1', binding });
   });
+
+  it.each([
+    { operation: 'retry', machine: { network: [{ host: 'github.com', methods: 'get' }] } },
+    { operation: 'change', machine: { network: [{ host: 'github.com', methods: 'get' }] } },
+    {
+      operation: 'refresh',
+      machine: {
+        network: ['git.example.com:8443'],
+        credentials: { TOKEN: { hosts: ['git.example.com:8443'] } },
+      },
+    },
+  ] satisfies { operation: string; machine: VMMachineSpec }[])(
+    'refuses an unsupported saved policy before a $operation',
+    async ({ operation, machine }) => {
+      const adapter = smolvmAdapter({ url: smolvm.url });
+      const vmId = 'saved-policy-' + operation;
+      const { binding } = await adapter.create({
+        vmId,
+        labels: { 'frogbot-vm': vmId },
+        machine: { network: 'none' },
+      });
+
+      smolvm.requests.length = 0;
+
+      onTestFinished(() => adapter.destroy({ vmId, binding }));
+
+      await expect(
+        adapter.start({
+          vmId,
+          binding,
+          machine,
+          credentials: {},
+          ...(operation === 'change' ? { network: ['registry.npmjs.org'] } : {}),
+        }),
+      ).rejects.toMatchObject({ code: 'vm.unsupported' });
+
+      expect(smolvm.requests).toEqual([]);
+      expect(smolvm.networks.get('frogbot-' + vmId)).toEqual({ mode: 'blocked' });
+    },
+  );
 
   it('lets the machine reach a port-443 credential host by its bare name, on create and on start({ network })', async () => {
     const adapter = smolvmAdapter({ url: smolvm.url });
