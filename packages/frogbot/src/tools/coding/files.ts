@@ -79,9 +79,18 @@ export async function plainFileErrors<T>(path: string, call: () => Promise<T>): 
 const queues = new Map<string, Promise<unknown>>();
 
 /** Runs calls with the same key one at a time, in the order they came. */
-export function oneAtATime<T>(key: string, run: () => Promise<T>): Promise<T> {
+export function oneAtATime<T>(
+  key: string,
+  signal: AbortSignal | undefined,
+  run: () => Promise<T>,
+): Promise<T> {
   const before = queues.get(key) ?? Promise.resolve();
-  const current = before.then(run, run);
+  const current = before.then(() => {
+    signal?.throwIfAborted();
+
+    return run();
+  });
+
   const settled = current.catch(() => undefined);
 
   queues.set(key, settled);
