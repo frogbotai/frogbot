@@ -293,4 +293,29 @@ describe('FrogBotChatTransport', () => {
       await new FrogBotChatTransport({ agentSlug: 'agent', sdk: sdk() }).reconnectToStream(),
     ).toBeNull();
   });
+
+  it('cancels the response, and stops no turn, when aborted after the answer', async () => {
+    const reading = new AbortController();
+    const signals: Array<AbortSignal | null | undefined> = [];
+    const stopTurn = vi.fn(() => Promise.resolve());
+
+    const transport = new FrogBotChatTransport({
+      agentSlug: 'agent',
+      sdk: sdk((_input, init) => {
+        signals.push(init?.signal);
+
+        return Promise.resolve(new Response(new ReadableStream()));
+      }),
+      stopTurn,
+    });
+
+    await transport.sendMessages(sendOptions({ abortSignal: reading.signal }));
+
+    expect(signals[0]?.aborted).toBe(false);
+
+    reading.abort();
+
+    expect(signals[0]?.aborted).toBe(true);
+    expect(stopTurn).not.toHaveBeenCalled();
+  });
 });

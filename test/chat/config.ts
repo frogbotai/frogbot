@@ -10,7 +10,11 @@ import {
   agentSlug,
   approvedCalls,
   approverAgentSlug,
+  attachedBuilderAgentSlug,
   boardsSlug,
+  builderAgentSlug,
+  buildGate,
+  buildSignals,
   chatsSlug,
   compactorAgentSlug,
   coordinatorAgentSlug,
@@ -29,6 +33,7 @@ import {
   usersSlug,
   vaultAgentSlug,
   viewerAgentSlug,
+  waiterAgentSlug,
 } from './shared.js';
 
 const Users: CollectionConfig = {
@@ -90,6 +95,59 @@ const refundTicket: Tool<typeof ticketInput, string> = {
 
     return `Refunded ${ticket}.`;
   },
+};
+
+const buildInput = z.object({ fail: z.boolean().optional() });
+
+const runBuild: Tool<typeof buildInput, string> = {
+  slug: 'run_build',
+  description: 'Run the build.',
+  inputSchema: buildInput,
+  maxOutput: { lines: 1 },
+  execute: async ({ fail }, ctx) => {
+    buildGate.started?.();
+    ctx.output?.('line 1\n');
+    ctx.output?.('line 2\n');
+    await buildGate.hold;
+    buildSignals.push(ctx.req.signal?.aborted ?? false);
+
+    if (fail) throw new Error('Build failed.');
+
+    return 'Build passed.\nAll green.';
+  },
+};
+
+const waitInput = z.object({ ms: z.number(), heartbeat: z.boolean().optional() });
+
+const wait: Tool<typeof waitInput, string> = {
+  slug: 'wait',
+  description: 'Wait, optionally sending heartbeats.',
+  inputSchema: waitInput,
+  execute: async ({ ms, heartbeat }, ctx) => {
+    const timer = heartbeat ? setInterval(() => ctx.heartbeat?.(), 200) : undefined;
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const done = setTimeout(resolve, ms);
+
+        ctx.abortSignal?.addEventListener('abort', () => {
+          clearTimeout(done);
+          reject(new Error('Stopped.'));
+        });
+      });
+    } finally {
+      clearInterval(timer);
+    }
+
+    return `Waited ${ms} ms.`;
+  },
+};
+
+const approvedWait: Tool<typeof waitInput, string> = {
+  ...wait,
+  slug: 'approved_wait',
+  description: 'Wait once a person approves, optionally sending heartbeats.',
+  approval: 'ask',
 };
 
 const Chats: CollectionConfig = {
@@ -297,6 +355,29 @@ export default await buildTestConfig({
       instructions: 'Guard the vault.',
       mode: 'subagent',
       access: () => false,
+    },
+    {
+      slug: builderAgentSlug,
+      model: 'test/gpt-4.1-mini',
+      instructions: 'Run the build.',
+      access: () => true,
+      tools: [runBuild],
+    },
+    {
+      slug: attachedBuilderAgentSlug,
+      model: 'test/gpt-4.1-mini',
+      instructions: 'Run the build.',
+      access: () => true,
+      stopOnDisconnect: true,
+      tools: [runBuild],
+    },
+    {
+      slug: waiterAgentSlug,
+      model: 'test/gpt-4.1-mini',
+      instructions: 'Wait.',
+      access: () => true,
+      turn: { idleTimeoutMs: 1_000, toolIdleTimeoutMs: 1_000 },
+      tools: [wait, approvedWait],
     },
     {
       slug: viewerAgentSlug,

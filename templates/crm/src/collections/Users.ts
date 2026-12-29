@@ -6,7 +6,7 @@ import { aiLimitAccess, userAccess } from '../roles';
 export const Users: CollectionConfig = {
   slug: 'users',
   access: userAccess,
-  admin: { icon: 'people', group: false, useAsTitle: 'name' },
+  admin: { icon: 'people', settings: true, useAsTitle: 'name' },
   auth: true,
   hooks: { beforeChange: [firstUserIsAdmin] },
   fields: [

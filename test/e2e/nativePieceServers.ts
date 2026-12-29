@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 
@@ -97,7 +99,7 @@ export async function startPieceProviders() {
         call.tool_calls?.length !== 1 ||
         call.tool_calls[0]?.id !== result.tool_call_id ||
         call.tool_calls[0]?.function.name !== toolName ||
-        call.tool_calls[0]?.function.arguments !== JSON.stringify(input)
+        !isDeepStrictEqual(JSON.parse(call.tool_calls[0].function.arguments), input)
       ) {
         throw new Error('The tool result does not match the preceding assistant call');
       }

@@ -217,9 +217,10 @@ describe('OAuth refresh', () => {
     );
     expect(String(init?.body)).toBe('refresh_token=refresh');
 
-    const row = await (
-      await api.store
-    ).get({ owner: { id: 'owner', collection: 'users' }, piece: 'example' });
+    const row = await api.store.get({
+      owner: { id: 'owner', collection: 'users' },
+      piece: 'example',
+    });
 
     expect(row?.credential).toMatchObject({
       access_token: 'fresh',

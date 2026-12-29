@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { ChatProvider } from '../../../../packages/ui/src/chat/provider';
+import { ToolActionsContext } from '../../../../packages/ui/src/chat/tool-actions';
 import { ToolCard, toolCard, toolCardStatus } from '../../../../packages/ui/src/chat/tool-card';
 import type { ToolPartValue } from '../../../../packages/ui/src/chat/tool-registry';
 
@@ -178,5 +179,70 @@ describe('ToolCard', () => {
     );
 
     expect(screen.getByText('Pressing Enter')).toBeTruthy();
+  });
+});
+
+describe('live tool output', () => {
+  const live = new Map([['1', 'line 1\nline 2\n']]);
+
+  function renderLive(state: ToolPartValue['state']) {
+    const Render = search.render;
+
+    return render(
+      <ToolActionsContext
+        value={{ addToolOutput: async () => {}, pendingToolCallIds: new Set(), liveOutput: live }}
+      >
+        <Render part={part(state, state === 'output-available' ? { output: [] } : {})} />
+      </ToolActionsContext>,
+    );
+  }
+
+  it('shows what the call has sent while it runs', () => {
+    renderLive('input-available');
+
+    expect(screen.getByRole('log', { name: 'Live output' }).textContent).toBe('line 1\nline 2\n');
+  });
+
+  it('follows new output only while the reader is at the end', () => {
+    const card = (liveOutput: string) => (
+      <ToolCard icon="wrench" status="running" title="run_build" liveOutput={liveOutput} />
+    );
+
+    const { rerender } = render(card('1'));
+    const log = screen.getByRole('log', { name: 'Live output' });
+    let height = 500;
+
+    Object.defineProperties(log, {
+      clientHeight: { get: () => 100 },
+      scrollHeight: { get: () => height },
+    });
+
+    rerender(card('1\n2'));
+
+    expect(log.scrollTop).toBe(500);
+
+    fireEvent.scroll(log, { target: { scrollTop: 120 } });
+    height = 600;
+    rerender(card('1\n2\n3'));
+
+    expect(log.scrollTop).toBe(120);
+
+    fireEvent.scroll(log, { target: { scrollTop: 500 } });
+    height = 700;
+    rerender(card('1\n2\n3\n4'));
+
+    expect(log.scrollTop).toBe(700);
+  });
+
+  it('hides the live output once the call finishes', () => {
+    renderLive('output-available');
+
+    expect(screen.queryByRole('log', { name: 'Live output' })).toBeNull();
+  });
+
+  it('shows nothing for a running call that sent no output', () => {
+    render(<ToolCard icon="wrench" status="running" title="run_build" liveOutput="" />);
+
+    expect(screen.queryByRole('log', { name: 'Live output' })).toBeNull();
   });
 });

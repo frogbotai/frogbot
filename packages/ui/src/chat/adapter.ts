@@ -42,6 +42,8 @@ export type ChatTransportOptions = {
   agent: string;
   request: () => ChatRequestState;
   onChatId: (chatId: ChatId) => void;
+  /** Call it when the backend names the turn, before its first part, so Stop can reach it. */
+  onTurnId?: (turnId: string) => void;
 };
 
 export type ToolCallSettlement = {
@@ -87,6 +89,11 @@ export type ChatPlatformAdapter = {
   compactChat?: (chatId: ChatId) => Promise<void>;
   suggestChatTitle?: (chatId: ChatId) => Promise<string | undefined>;
   loadTurnState?: (agent: string, chatId: ChatId) => Promise<TurnState>;
+  /**
+   * Stops the running turn `turnId` on the server, wherever it runs. Without it, Stop only stops
+   * reading, and a turn that outlives its request keeps running.
+   */
+  stopTurn?: (agent: string, chatId: ChatId, turnId: string) => Promise<void>;
   dismissToolCall?: (
     agent: string,
     chatId: ChatId,

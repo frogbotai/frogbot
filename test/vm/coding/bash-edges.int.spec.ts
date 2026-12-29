@@ -40,6 +40,55 @@ describe('coding tools: bash edge cases', () => {
     });
   }
 
+  it('streams whole characters before exit and keeps the result across interleaved streams', async () => {
+    const seen: string[] = [];
+
+    vi.spyOn(frogbot.vm.exec, 'run').mockImplementation(async function* () {
+      const frog = new TextEncoder().encode('🐸');
+      yield { type: 'output', stream: 'stdout', data: frog.slice(0, 2) } as const;
+      yield { type: 'output', stream: 'stderr', data: new TextEncoder().encode('note ') } as const;
+      yield { type: 'output', stream: 'stdout', data: frog.slice(2) } as const;
+
+      await vi.waitFor(() => expect(seen.join('')).toBe('note 🐸'));
+
+      yield { type: 'lost', from: 9, to: 12 } as const;
+      yield { type: 'exit', code: 2 } as const;
+    });
+
+    const result = await run(
+      'build',
+      {},
+      { ...(await ctxOf()), output: (text) => seen.push(text) },
+    );
+
+    expect(seen.join('')).toBe('note 🐸\n[output from byte 9 to 12 was lost]\n');
+    expect(result).toEqual({ exit: 2, output: seen.join(''), truncated: false });
+  });
+
+  it('propagates Stop after the first output without restarting the command', async () => {
+    const stop = new AbortController();
+    const exec = vi.spyOn(frogbot.vm.exec, 'run').mockImplementation(async function* ({ signal }) {
+      yield {
+        type: 'output',
+        stream: 'stdout',
+        data: new TextEncoder().encode('started'),
+      } as const;
+
+      await vi.waitFor(() => expect(signal?.aborted).toBe(true));
+      signal?.throwIfAborted();
+      yield { type: 'exit', code: 0 } as const;
+    });
+
+    await expect(
+      run(
+        'build',
+        {},
+        { ...(await ctxOf()), abortSignal: stop.signal, output: () => stop.abort() },
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(exec).toHaveBeenCalledTimes(1);
+  });
+
   it("runs a later turn's command when the provider reuses the tool call id", async () => {
     const first = await run(
       'echo first',
