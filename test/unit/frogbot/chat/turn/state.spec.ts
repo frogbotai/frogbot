@@ -33,6 +33,7 @@ const {
   holdTurn,
   releaseTurn,
   requestStop,
+  saveStartedCalls,
 } = await import('../../../../../packages/frogbot/src/chat/turn/state.js');
 
 const claim = { chatId: 7, attempt: 'attempt-1' };
@@ -431,6 +432,33 @@ describe("saving a chat's status when its turn changes", () => {
       chatId: 7,
       state: 'idle',
       outcome: 'stopped',
+    });
+  });
+});
+
+describe('saveStartedCalls', () => {
+  beforeEach(() => {
+    compareAndSet.mockReset().mockResolvedValue(true);
+  });
+
+  it('saves a tool start only for a turn nobody stopped', async () => {
+    const { req } = makeReq();
+    const calls = [{ toolCallId: 'call-1', toolName: 'run_build' }];
+
+    await saveStartedCalls({ req, claim, calls: calls as never });
+
+    expect(compareAndSet).toHaveBeenCalledExactlyOnceWith({
+      req,
+      collection: CHAT_TURNS_SLUG,
+      where: {
+        and: [
+          { id: { equals: '7' } },
+          { state: { equals: 'running' } },
+          { attempt: { equals: 'attempt-1' } },
+          { stopRequestedAt: { exists: false } },
+        ],
+      },
+      data: { startedCalls: calls },
     });
   });
 });
