@@ -173,7 +173,7 @@ import { codingTools } from 'frogbot/tools'
 agents: [{ slug: 'coder', environment: 'node-web', tools: [...codingTools()] /* ... */ }]
 ```
 
-The first coding tool call in a chat makes the VM, clones the repo, runs setup and then runs the call. The person in the chat owns the VM, so it uses their linked accounts.
+With [repo context](/vm/repo-context) on, an agent with an environment and coding tools prepares the VM before the first model call, so it sees the cloned repository's instructions immediately. With `repoContext: false`, setup waits for the first coding tool call. The person who started the chat owns the VM, so it uses their linked accounts.
 
 `environment` can also be a function of the run's `req` that returns a name, to pick one per person or team. It may return a whole environment object instead, for a plugin that reads one; the chat's VM starts from its `name`:
 

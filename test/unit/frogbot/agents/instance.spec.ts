@@ -15,6 +15,7 @@ import type * as MCPTools from '../../../../packages/frogbot/src/mcp/tools.js';
 import { definePiece } from '../../../../packages/frogbot/src/pieces/definePiece.js';
 import { NO_TOOL_ACCESS } from '../../../../packages/frogbot/src/tools/access.js';
 import { NOT_APPROVABLE } from '../../../../packages/frogbot/src/tools/approval.js';
+import { codingTools } from '../../../../packages/frogbot/src/tools/coding/index.js';
 import { sanitizeToolList } from '../../../../packages/frogbot/src/tools/config/sanitize.js';
 import { question } from '../../../../packages/frogbot/src/tools/question.js';
 import type { AnyTool, Tool } from '../../../../packages/frogbot/src/tools/types.js';
@@ -380,6 +381,25 @@ beforeEach(() => {
 });
 
 describe('agent hook lifecycle', () => {
+  it('keeps a chat usable when the app has no VM adapter', async () => {
+    const req = makeReq();
+    const agent = createAgentInstance(
+      {
+        slug: 'coder',
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
+        instructions: 'Help',
+        tools: [...codingTools()],
+        environment: 'repos',
+      },
+      makeDeps(makeConfig(emptyHooks()), req),
+    );
+
+    await agent.generate({ prompt: 'Hello', req });
+
+    expect(agentState.prepared?.runtimeContext).toMatchObject({ agent: { slug: 'coder' } });
+    expect(agentState.prepared?.runtimeContext).not.toHaveProperty('agent.repo');
+  });
+
   it('uses one stable run ID for hooks and agent runtime context', async () => {
     const beforeOperation = vi.fn();
     const afterOperation = vi.fn();

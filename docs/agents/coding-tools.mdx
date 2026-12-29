@@ -43,7 +43,7 @@ This agent can look around and edit files on its own, and asks before each comma
 
 ## The chat's VM
 
-Every coding tool works in one VM per chat. The first call finds the chat's VM, or makes one from the agent's [`environment`](/vm/environments) and starts it. The person who started the chat owns it, and every later call in the chat, from any server, uses the same one. A stopped VM is started again on the next call.
+Every coding tool works in one VM per chat. With an [`environment`](/vm/environments) and [repo context](/vm/repo-context) enabled, FrogBot prepares the VM before the first model call. Otherwise the first coding tool call finds or creates it. The person who started the chat owns it, and every later call in the chat, from any server, uses the same one. A stopped VM is started again on the next call.
 
 - **A run without a chat is refused.** Leave the coding tools off agents that run outside a chat, such as a scheduled job with no chat.
 - **Only the person who started the chat can create its VM.** Someone else in a shared chat can't become its owner by going first. They can use the VM once it exists, if the adapter's [`access`](/vm/overview#access) allows them, and get an error otherwise.

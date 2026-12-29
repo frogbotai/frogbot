@@ -55,6 +55,7 @@ import { markMemoryAgentRun, memoryRun } from '../memory/run-context.js';
 import { canUseTool, NO_TOOL_ACCESS } from '../tools/access.js';
 import type { ToolApprovalOption } from '../tools/approval.js';
 import { resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
+import { chatVMId } from '../tools/coding/vm.js';
 import type { ToolCtx } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -298,6 +299,7 @@ export function createAgentInstance(
                     chatId,
                     overrideAccess: ctx.overrideAccess,
                     appSkills: agentConfig.skills ?? [],
+                    ...(agentConfig.environment ? { prepare: () => chatVMId(ctx) } : {}),
                     ...(run.abortSignal ? { signal: run.abortSignal } : {}),
                   }),
               }
