@@ -1155,6 +1155,16 @@ Tool calls are waiting for input.
 
 **Read more:** [Ask the user questions › Answer over HTTP](/chat/questions#answer-over-http)
 
+### <code id="turn.resume-limit">turn.resume-limit</code>
+
+`500` · Not retryable
+
+This turn was interrupted repeatedly and will not be resumed automatically.
+
+**What to do:** Its server went away more than 10 times mid-turn. Check why the server restarts, then send the message again.
+
+**Read more:** [Turns and queued messages › Resume](/chat/turns#resume)
+
 ### <code id="turn.running-elsewhere">turn.running-elsewhere</code>
 
 `409` · Not retryable

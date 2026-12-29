@@ -4,6 +4,7 @@ import { consumeStream, createUIMessageStream, generateId, toUIMessageStream } f
 import { withAgentAccessChecked } from '../../agents/service.js';
 import type { AgentInstance, AgentSelection, AgentStreamResult } from '../../agents/types.js';
 import { aiErrorText } from '../../ai/aiError.js';
+import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -23,7 +24,8 @@ import { releaseIdleTurn } from './releaseIdleTurn.js';
 import { createReplyStream } from './replyStream.js';
 import { assertStoredSelection } from './selection.js';
 import { toolSources } from './sources.js';
-import { holdTurn, releaseTurn } from './state.js';
+import { recordStartedCalls } from './startedCalls.js';
+import { holdsClaim, holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
 import { turnWatchdog } from './timeouts.js';
 import { liveToolOutput } from './toolOutput.js';
@@ -50,6 +52,10 @@ export type StreamTurnProps = {
    */
   detached?: boolean;
   onError?: (error: unknown) => string;
+  /** Set on a job turn that resumed: its first model call ends with the restart note. */
+  resumed?: true;
+  /** Set on a turn its `frogbot-run-turn` job runs: each tool call is recorded before it runs. */
+  job?: true;
 };
 
 /**
@@ -92,6 +98,8 @@ export async function streamTurn({
   abortSignal,
   detached = !abortSignal,
   onError,
+  resumed,
+  job,
 }: StreamTurnProps): Promise<TurnStream> {
   const chatId = claim.chatId;
   const turnReq = await requestReq.frogbot.createRequest({
@@ -131,6 +139,7 @@ export async function streamTurn({
   let log: TurnEventLog;
   const compaction = createCompactionParts();
   const toolOutput = liveToolOutput();
+  const startedCalls = job ? recordStartedCalls({ req: turnReq, claim }) : undefined;
 
   try {
     log = await openTurnEventLog({
@@ -175,8 +184,10 @@ export async function streamTurn({
           toolOutput.sink(activity);
           watchdog?.tool(activity);
         },
+        ...(startedCalls ? { onToolStart: startedCalls.start } : {}),
         ...(autoApprove === undefined ? {} : { autoApprove }),
         ...(remember === false ? { remember } : {}),
+        ...(resumed ? { resumed } : {}),
       }),
       abortSignal: turnSignal,
     });
@@ -227,6 +238,14 @@ export async function streamTurn({
 
   let awaiting = false;
   let failed = false;
+  let superseded = false;
+
+  const holdsTurn = async () => {
+    superseded ||= !(await holdsClaim({ req: turnReq, claim }));
+
+    return !superseded;
+  };
+
   let endTurn!: (end: TurnEnd) => void;
   const ended = new Promise<TurnEnd>((resolve) => {
     endTurn = resolve;
@@ -308,12 +327,23 @@ export async function streamTurn({
       ),
     onStepEnd: async ({ responseMessage }) => {
       try {
-        await persistTurnMessage({
+        const saved = await persistTurnMessage({
           req: turnReq,
           chatId,
           message: responseMessage,
           createdAt: replyCreatedAt,
+          fence: holdsTurn,
         });
+
+        if (!saved) {
+          checkpointFailure.abort(
+            frogbotError('turn.in-progress', 'Another runner took the turn.'),
+          );
+
+          return;
+        }
+
+        startedCalls?.stepSaved();
 
         if (!hasPendingParts(responseMessage)) return;
 
@@ -334,6 +364,7 @@ export async function streamTurn({
             req: turnReq,
             chatId,
             createdAt: replyCreatedAt,
+            ...(awaiting ? {} : { fence: holdsTurn }),
             message: awaiting
               ? responseMessage
               : { ...responseMessage, parts: repairInterruptedParts(responseMessage.parts) },
@@ -344,18 +375,20 @@ export async function streamTurn({
       } finally {
         await log.drain();
 
-        if (!awaiting) await releaseIdle();
+        if (!awaiting && !superseded) await releaseIdle();
 
         endTurn(
           awaiting
             ? 'awaiting'
-            : lease.stopped()
-              ? 'stopped'
-              : failed
-                ? 'error'
-                : turnSignal.aborted
-                  ? 'interrupted'
-                  : 'finished',
+            : superseded
+              ? 'interrupted'
+              : lease.stopped()
+                ? 'stopped'
+                : failed
+                  ? 'error'
+                  : turnSignal.aborted
+                    ? 'interrupted'
+                    : 'finished',
         );
       }
     },

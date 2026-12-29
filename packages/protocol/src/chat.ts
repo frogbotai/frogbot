@@ -22,6 +22,7 @@ export type TurnErrorCode =
   | 'turn.not-queued'
   | 'turn.not-running'
   | 'turn.not-started'
+  | 'turn.resume-limit'
   | 'turn.running-elsewhere'
   | 'turn.nothing-to-compact'
   | 'turn.pending-calls'

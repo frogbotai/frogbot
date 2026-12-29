@@ -39,6 +39,7 @@ vi.mock('../../../../packages/frogbot/src/chat/turn/state.js', () => ({
   claimTurn: turn.claimTurn,
   holdTurn: turn.holdTurn,
   findStopRequestedAt: () => Promise.resolve(undefined),
+  holdsClaim: () => Promise.resolve(true),
   releaseTurn: turn.releaseTurn,
 }));
 

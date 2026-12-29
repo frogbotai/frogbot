@@ -13,7 +13,9 @@ import { openTurnEventLog } from './events.js';
 import type { TurnJobInput, TurnJobOutcome } from './hostTurn.js';
 import { takeTurnWaiter, TURN_TASK_SLUG } from './hostTurn.js';
 import { loadChatHistory } from './messages.js';
-import { isCurrentClaim, markTurnJob, releaseTurn } from './state.js';
+import { releaseIdleTurn } from './releaseIdleTurn.js';
+import { prepareResume, withResumeTask } from './resume.js';
+import { isCurrentClaim, isJobNeeded, markTurnJob, releaseTurn } from './state.js';
 import { streamTurn, TURN_ERROR_MESSAGE } from './streamTurn.js';
 import type { TurnClaim } from './types.js';
 
@@ -51,11 +53,13 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
 
     if (superseded) {
       waiter?.reject(superseded);
+      await keepNeededJob({ req: base, claim, job: job.id });
 
       return { output: { outcome: 'superseded' } };
     }
 
     let streaming = false;
+    let outcome: TurnJobOutcome;
 
     try {
       const agent = frogbot.agents[input.agent];
@@ -73,6 +77,18 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
         context: input.context,
         ...(input.locale ? { locale: input.locale } : {}),
       });
+
+      if (input.resume) {
+        const resumed = await prepareResume({ req, agent, claim, from: input.resume.from });
+
+        if (resumed === 'limit') throw frogbotError('turn.resume-limit');
+
+        if (resumed === 'awaiting') {
+          await releaseTurn({ req: base, claim, state: 'awaiting' });
+
+          return { output: { outcome: 'awaiting' } };
+        }
+      }
 
       streaming = true;
 
@@ -92,16 +108,18 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
         remember: input.remember,
         strictAttachments: waiter?.strictAttachments,
         onError: waiter?.onError,
+        ...(input.resume ? { resumed: true as const } : {}),
+        job: true,
       });
 
       waiter?.resolve(turn);
 
-      return { output: { outcome: await turn.ended } };
+      outcome = await turn.ended;
     } catch (error) {
       if (!streaming) await logTurnError({ req: base, claim, error });
 
       try {
-        await releaseTurn({ req: base, claim, state: 'idle' });
+        await releaseIdleTurn({ req: base, claim });
       } finally {
         if (waiter) {
           waiter.reject(error);
@@ -115,6 +133,10 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
 
       return { output: { outcome: 'error' } };
     }
+
+    if (outcome === 'interrupted') await keepNeededJob({ req: base, claim, job: job.id });
+
+    return { output: { outcome } };
   };
 
   const task: TaskConfig<TurnTask> = {
@@ -124,7 +146,7 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
     handler,
   };
 
-  return { ...jobs, tasks: [...(jobs.tasks ?? []), task] };
+  return withResumeTask({ ...jobs, tasks: [...(jobs.tasks ?? []), task] });
 }
 
 async function findSuperseded({
@@ -145,6 +167,16 @@ async function findSuperseded({
   return frogbotError('turn.running-elsewhere', {
     data: { chatId: claim.chatId, turnId: claim.attempt, jobId: job },
   });
+}
+
+async function keepNeededJob(props: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  job: DocID;
+}): Promise<void> {
+  if (!(await isJobNeeded(props))) return;
+
+  throw new Error(`[frogbot] The turn of job ${props.job} was cut off. Another run resumes it.`);
 }
 
 async function logTurnError({

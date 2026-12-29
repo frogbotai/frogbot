@@ -60,7 +60,7 @@ export async function transactionEnded(req: FrogBotRequest): Promise<boolean> {
   const { payload, transactionID: id } = toPayloadRequest(req);
   const transactionID = await id;
 
-  if (transactionID === undefined || !waiting.has(payload)) return true;
+  if (transactionID == null || !waiting.has(payload)) return true;
 
   return new Promise((run) => onTransactionEnd({ payload, run, transactionID }));
 }

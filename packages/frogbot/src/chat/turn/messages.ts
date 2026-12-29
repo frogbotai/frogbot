@@ -260,21 +260,31 @@ function withUsage({ usage, ...message }: TurnMessageDocument): PersistedMessage
   return { ...message, metadata: { ...metadata, usage: { model: usage.model } } };
 }
 
+/**
+ * Saves a turn's reply. With `fence`, the reply is saved only while it answers true: it is checked
+ * before each write and after it, and a write that landed once it answers false is undone. Returns
+ * whether the reply was saved and kept.
+ */
 export async function persistTurnMessage({
   req,
   chatId,
   message,
   createdAt,
+  fence,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   message: UIMessage;
   createdAt?: string;
-}): Promise<void> {
+  fence?: () => Promise<boolean>;
+}): Promise<boolean> {
   const chat = messagesConfig(req);
   const { metadata, usage } = splitMetadata(message.metadata);
+  const holds = async () => !fence || (await fence());
 
   for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt++) {
+    if (!(await holds())) return false;
+
     const stored = await findMessage({ req, id: message.id });
 
     if (!stored) {
@@ -303,9 +313,12 @@ export async function persistTurnMessage({
           },
         );
 
-      if (created) return;
+      if (!created) continue;
+      if (await holds()) return true;
 
-      continue;
+      await undoCreate({ req, id: message.id });
+
+      return false;
     }
 
     const written = await updateMessageIfVersion({
@@ -318,7 +331,20 @@ export async function persistTurnMessage({
       },
     });
 
-    if (written) return;
+    if (!written) continue;
+    if (await holds()) return true;
+
+    await updateMessageIfVersion({
+      req,
+      message: { ...stored, version: (stored.version ?? 0) + 1 },
+      data: {
+        parts: stored.parts,
+        ...(stored.metadata === undefined ? {} : { metadata: stored.metadata }),
+        ...(stored.usage ? { usage: stored.usage } : {}),
+      },
+    });
+
+    return false;
   }
 
   throw frogbotError(
@@ -327,10 +353,17 @@ export async function persistTurnMessage({
   );
 }
 
-/**
- * Writes a stored message only while its version is unchanged. The write runs no collection hooks,
- * so the message's search `text` is set here whenever `parts` changes.
- */
+async function undoCreate({ req, id }: { req: FrogBotRequest; id: string }): Promise<void> {
+  if ((await findMessage({ req, id }))?.version !== 0) return;
+
+  await req.frogbot.delete({
+    collection: messagesConfig(req).messagesSlug,
+    id,
+    req,
+    overrideAccess: true,
+  });
+}
+
 export function updateMessageIfVersion({
   req,
   message,

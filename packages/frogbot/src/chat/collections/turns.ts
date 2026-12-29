@@ -4,7 +4,8 @@ export const CHAT_TURNS_SLUG = 'frogbot-chat-turns';
 
 /**
  * The chat turn rows. With `jobs`, set when some turn can run as a job, each row also names the
- * job running its turn.
+ * job running its turn, counts the times the turn resumed, and lists the tool calls that started
+ * since the reply was last saved.
  */
 export function defaultChatTurnsCollection({
   jobs = false,
@@ -35,7 +36,13 @@ export function defaultChatTurnsCollection({
       { name: 'attempt', type: 'text' },
       { name: 'leaseUntil', type: 'date' },
       { name: 'stopRequestedAt', type: 'date' },
-      ...(jobs ? [{ name: 'job', type: 'text' } as const] : []),
+      ...(jobs
+        ? ([
+            { name: 'job', type: 'text' },
+            { name: 'resumes', type: 'number', defaultValue: 0 },
+            { name: 'startedCalls', type: 'json' },
+          ] as const)
+        : []),
     ],
   };
 }

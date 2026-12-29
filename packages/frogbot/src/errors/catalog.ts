@@ -380,6 +380,12 @@ const turnErrors = {
     retryable: true,
     docs: '/chat/turns#run-turns-as-jobs',
   },
+  'turn.resume-limit': {
+    status: 500,
+    title: 'This turn was interrupted repeatedly and will not be resumed automatically.',
+    hint: 'Its server went away more than 10 times mid-turn. Check why the server restarts, then send the message again.',
+    docs: '/chat/turns#resume',
+  },
   'turn.nothing-to-compact': {
     status: 409,
     title: 'There is nothing to compact yet.',

@@ -38,6 +38,8 @@ export type TurnJobInput = {
   clientTools?: ClientToolsOption;
   autoApprove?: boolean;
   remember?: false;
+  /** Set on a turn resumed after its server went away, with the `turnId` it continues. */
+  resume?: { from: string };
 };
 
 /**
@@ -83,7 +85,7 @@ export async function runsAsJob({
   return (
     isJobTurn({ agent, config: req.frogbot.config }) &&
     canRunLater(req) &&
-    (await req.transactionID) === undefined
+    (await req.transactionID) == null
   );
 }
 
@@ -172,7 +174,7 @@ async function startTurnJob({
   req: FrogBotRequest;
   input: TurnJobInput;
   claim: TurnClaim;
-}): Promise<DocID> {
+}): Promise<void> {
   const notStarted = async (error: unknown) => {
     const waiter = takeTurnWaiter(claim.attempt);
 
@@ -184,40 +186,77 @@ async function startTurnJob({
     });
 
     if (waiter) waiter.reject(error);
-    else {
-      req.frogbot.logger.error(
-        { err: error, chatId: claim.chatId },
-        '[frogbot] A turn job did not start.',
-      );
-    }
+    else logNotStarted({ req, claim, error });
   };
 
-  let jobId: DocID;
-
   try {
-    jobId = (
-      await withoutWake(() =>
-        req.frogbot.jobs.queue({
-          task: TURN_TASK_SLUG,
-          queue: FROGBOT_QUEUE,
-          input,
-          overrideAccess: true,
-          req,
-        }),
-      )
-    ).id;
+    runTurnJob({ req, claim, jobId: await queueTurnJob({ req, input }), notStarted });
   } catch (error) {
     await notStarted(error);
 
     throw error;
   }
+}
 
+/** Queues the job turn `input` without waking a runner for it: {@link runTurnJob} starts it. */
+export async function queueTurnJob({
+  req,
+  input,
+}: {
+  req: FrogBotRequest;
+  input: TurnJobInput;
+}): Promise<DocID> {
+  const job = await withoutWake(() =>
+    req.frogbot.jobs.queue({
+      task: TURN_TASK_SLUG,
+      queue: FROGBOT_QUEUE,
+      input,
+      overrideAccess: true,
+      req,
+    }),
+  );
+
+  return job.id;
+}
+
+/**
+ * Starts the queued job `jobId` of `claim`'s turn in this process, without waiting for it. By
+ * default a job that doesn't start is only logged, and the turn resumes once its lease runs out.
+ */
+export function runTurnJob({
+  req,
+  claim,
+  jobId,
+  notStarted = (error) => {
+    logNotStarted({ req, claim, error });
+
+    return Promise.resolve();
+  },
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  jobId: DocID;
+  notStarted?: (error: unknown) => Promise<void>;
+}): void {
   void req.frogbot.jobs
     .runByID({ id: jobId, overrideAccess: true })
     .then(() => settleUnstarted({ req, claim, jobId, notStarted }))
     .catch(notStarted);
+}
 
-  return jobId;
+function logNotStarted({
+  req,
+  claim,
+  error,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  error: unknown;
+}): void {
+  req.frogbot.logger.error(
+    { err: error, chatId: claim.chatId },
+    '[frogbot] A turn job did not start.',
+  );
 }
 
 async function settleUnstarted({
