@@ -68,10 +68,14 @@ export function usePanelPlacement({
     view.classList.toggle('collection-view--panel-open', shown && layout === 'push');
     view.classList.toggle('collection-view--panel-overlay', shown && layout !== 'push');
     if (shown) view.style.setProperty('--fb-record-panel-width', `${shownWidth}px`);
+  }, [layout, shown, shownWidth, viewRef]);
+
+  useLayoutEffect(() => {
+    const view = viewRef.current;
 
     return () =>
-      view.classList.remove('collection-view--panel-open', 'collection-view--panel-overlay');
-  }, [layout, shown, shownWidth, viewRef]);
+      view?.classList.remove('collection-view--panel-open', 'collection-view--panel-overlay');
+  }, [viewRef]);
 
   return { clampToView, layout, shownWidth };
 }

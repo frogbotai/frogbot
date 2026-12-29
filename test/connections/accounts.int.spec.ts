@@ -348,7 +348,7 @@ describe(`several accounts per piece [${process.env.FROGBOT_DATABASE || 'sqlite'
   it('leaves exactly one default after concurrent set-default, link and disconnect', async () => {
     const first = await linked('a');
     const second = await linked('b');
-    const store = await frogbot.connections.store;
+    const store = frogbot.connections.store;
     const owner = { id: users[0].id, collection: 'users' };
     const account = (id: string) => ({
       owner,

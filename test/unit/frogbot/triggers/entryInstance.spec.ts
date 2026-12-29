@@ -105,12 +105,11 @@ function harness() {
 
   const config = {
     pieces: undefined,
+    serverURL: 'https://frog.test',
+    routes: { api: '/api' },
+    admin: { user: 'users' },
     _internal: {
-      payloadConfig: Promise.resolve({
-        serverURL: 'https://frog.test',
-        routes: { api: '/api' },
-        admin: { user: 'users' },
-      }),
+      payloadConfig: Promise.resolve({ admin: { user: 'users' } }),
       triggers: {
         hook: { instance: hook, subscribers: [webhookSubscriber, pollSubscriber] },
       } as IngressRegistry,

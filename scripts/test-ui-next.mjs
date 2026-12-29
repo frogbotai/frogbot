@@ -78,7 +78,7 @@ try {
 
   assert.doesNotMatch(css, /--(radius-(sm|md|lg|xl)|color-red-(500|600|700))(?![\w-])/);
 
-  assert.match(css, /\.template-default:has\(\.fb-nav-shell\)/);
+  assert.match(css, /\.template-default:has\(>\s*\.fb-nav-shell\)/);
   assert.match(css, /\.fb-mobile-nav-toggle/);
   assert.match(css, /\.fb-nav-backdrop/);
 

@@ -340,7 +340,7 @@ describe('native Microsoft Teams channel', () => {
     const find = vi.fn().mockResolvedValue({ docs: [{ id: 'user', email: 'ada@example.com' }] });
     const request = {
       frogbot: {
-        config: { _internal: { payloadConfig: Promise.resolve({ admin: { user: 'users' } }) } },
+        config: { admin: { user: 'users' } },
         find,
       },
     };

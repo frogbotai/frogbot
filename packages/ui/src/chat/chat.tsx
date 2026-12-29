@@ -47,6 +47,7 @@ import { ChannelConversationNotice } from './composer-notice.js';
 import type { ChatContextPart } from './context-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
 import { CUT_OFF_REPLY_ERROR, interruptCalls, watchStreamEnd } from './interrupted.js';
+import { useLiveToolOutput } from './live-tool-output.js';
 import { MessageList, type MessageListProps } from './message-list.js';
 import { ChatDetailContext, type ChatDetailState } from './message-parts.js';
 import { ChatPanel } from './panel/chat-panel.js';
@@ -319,6 +320,7 @@ function ChatInner({
   const queuedRequest = useRef(false);
   const toolOutputAdded = useRef(false);
   const turnSync = useRef<AbortController | undefined>(undefined);
+  const liveOutput = useLiveToolOutput();
   const detail = useChatDetail({
     saved: savedDetail,
     detail: detailProp,
@@ -392,6 +394,7 @@ function ChatInner({
     },
     onData: (part) => {
       detail.receive(part);
+      liveOutput.receive(part);
 
       if (part.type === 'data-queued') queueMessage((part.data as { messageId: string }).messageId);
 
@@ -463,6 +466,7 @@ function ChatInner({
 
   function endTurn(paused: boolean) {
     stopped.current = false;
+    liveOutput.clear();
     queue.drop((entry) => entry.steering);
 
     if (paused) queue.pause();
@@ -957,6 +961,7 @@ function ChatInner({
     () => ({
       ...dockActions,
       aborted,
+      liveOutput: liveOutput.outputs,
       ...(busy
         ? {}
         : { ask: (text: string) => void handlers.current.submit({ text, mentions: [] }, []) }),
@@ -968,7 +973,7 @@ function ChatInner({
               composerHandle.current?.attach(items) ?? false,
           }),
     }),
-    [aborted, busy, dockActions, isReadonly],
+    [aborted, busy, dockActions, isReadonly, liveOutput.outputs],
   );
 
   const escapeWaitingCard = (event: KeyboardEvent<HTMLDivElement>) => {

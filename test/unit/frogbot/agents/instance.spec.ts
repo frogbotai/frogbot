@@ -1016,7 +1016,11 @@ describe('agent client tool gate', () => {
     ).toEqual({ found: true });
     expect(lookup.execute).toHaveBeenCalledExactlyOnceWith(
       { query: 'b' },
-      { agent: { toolCallId: 'call-2' } },
+      {
+        agent: { toolCallId: 'call-2' },
+        output: expect.any(Function),
+        heartbeat: expect.any(Function),
+      },
     );
   });
 

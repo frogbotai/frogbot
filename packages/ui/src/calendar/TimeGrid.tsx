@@ -2,7 +2,7 @@
 
 import { format } from 'date-fns';
 import type { CSSProperties, ReactNode } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { Skeleton } from '../components/skeleton.js';
 import { useNow } from '../hooks/use-now.js';
@@ -121,15 +121,22 @@ export function TimeGrid<T extends CalendarEvent>(props: TimeGridProps<T>) {
     props.onAllDayExpandedChange?.(next);
   };
 
-  const allDayEvents = new Map(
-    calendar.events.filter((event) => isAllDay(event)).map((event) => [event.id, event]),
+  const allDayEvents = useMemo(
+    () =>
+      new Map(calendar.events.filter((event) => isAllDay(event)).map((event) => [event.id, event])),
+    [calendar.events, isAllDay],
   );
 
-  const allDayItems = toDayItems([...allDayEvents.values()], calendar.range);
+  const allDayItems = useMemo(
+    () => toDayItems([...allDayEvents.values()], calendar.range),
+    [allDayEvents, calendar.range],
+  );
+
+  const allDayRows = useMemo(() => packRows(allDayItems), [allDayItems]);
   const calendarPx = props.width ?? columns.size + TIMES_PX;
   const timesPx = calendarPx < NARROW_GUTTER_PX ? NARROW_TIMES_PX : TIMES_PX;
   const cap = calendarPx < NARROW_CALENDAR_PX ? 3 : 4;
-  const allDayLayout = layoutWeekRow(allDayItems, packRows(allDayItems), {
+  const allDayLayout = layoutWeekRow(allDayItems, allDayRows, {
     cap: expanded ? Infinity : cap,
     days: dayCount,
     selectedId: props.selectedId,

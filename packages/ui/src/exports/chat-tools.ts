@@ -15,6 +15,7 @@ export {
   toolCard,
   ToolCardLineContext,
   toolCardStatus,
+  useLiveOutput,
   useToolApprovalFooter,
 } from '../chat/tool-card.js';
 export { ToolPart } from '../chat/tool-part.js';
