@@ -91,7 +91,7 @@ describe('oauthFailure re-raises a plugin FrogBotError', () => {
           kv: base.kv,
           logger: { warn: vi.fn() },
           config: { ...config, _internal: { payloadConfig: Promise.resolve(config) } },
-          connections: { store: Promise.resolve({ upsert }) },
+          connections: { store: { upsert } },
           findByID: vi.fn().mockResolvedValue({ id: 'owner' }),
         },
       }) as unknown as FrogBotRequest;

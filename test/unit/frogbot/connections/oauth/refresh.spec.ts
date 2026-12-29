@@ -60,9 +60,10 @@ describe('lazy connection refresh', () => {
     expect(refresh).toHaveBeenCalledOnce();
     expect(frogbot.update).toHaveBeenCalledOnce();
 
-    const row = await (
-      await api.store
-    ).get({ owner: { id: 'owner', collection: 'users' }, piece: 'example' });
+    const row = await api.store.get({
+      owner: { id: 'owner', collection: 'users' },
+      piece: 'example',
+    });
 
     expect(row?.credential).toMatchObject({
       access_token: 'fresh',
@@ -192,7 +193,7 @@ describe('lazy connection refresh', () => {
       oauth: { ...definition.oauth, refresh },
     });
 
-    const store = await fixture.api.store;
+    const store = fixture.api.store;
     const withLock = store.withLock.bind(store);
 
     vi.spyOn(store, 'withLock').mockImplementationOnce(async (args) => {

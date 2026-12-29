@@ -378,7 +378,7 @@ describe('connections API', () => {
   it('releases the credential identity after deleting its connection', async () => {
     const { api, req, piece } = await setup({ row: {} });
     const first = await piece.client({ req });
-    vi.spyOn(await api.store, 'delete').mockResolvedValue(true);
+    vi.spyOn(api.store, 'delete').mockResolvedValue(true);
 
     expect(await api.delete({ req, id: 'connection' })).toBe(true);
     expect(connectionsState(api).credentialKeys.size).toBe(0);
@@ -519,7 +519,7 @@ describe('connections API piece-run sign-in', () => {
   async function signInSetup(row: Partial<ConnectionRow> & { value?: unknown }) {
     const fixture = await setup({ pieceDefinition: signInDefinition, row });
     const warn = vi.fn();
-    const deleted = vi.spyOn(await fixture.api.store, 'delete').mockResolvedValue(true);
+    const deleted = vi.spyOn(fixture.api.store, 'delete').mockResolvedValue(true);
 
     Object.assign(fixture.req.frogbot, { logger: { warn } });
     revoke.mockReset().mockResolvedValue(undefined);
