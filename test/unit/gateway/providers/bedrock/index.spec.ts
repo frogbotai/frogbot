@@ -233,6 +233,23 @@ describe('bedrockProvider.build', () => {
     expect(standardLanguageModel).not.toHaveBeenCalled();
   });
 
+  it('sends Mantle models to AWS_REGION when the settings name no region', () => {
+    vi.stubEnv('AWS_REGION', 'eu-west-1');
+
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+
+    const provider = bedrockProvider.build({ apiKey: 'token-123' });
+
+    provider.languageModel('openai.gpt-5.6-luna');
+
+    expect(createBedrockMantle).toHaveBeenCalledWith({
+      apiKey: 'token-123',
+      baseURL: 'https://bedrock-mantle.eu-west-1.api.aws/openai/v1',
+    });
+  });
+
   it('routes catalogued Chat models through Mantle', () => {
     const entry = DEFAULT_MODEL_CATALOG.get('bedrock/openai.gpt-5.6-luna');
     assert(entry, 'bedrock/openai.gpt-5.6-luna is in the default catalog');

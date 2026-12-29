@@ -54,7 +54,7 @@ function fixture(pieceDefinition: Parameters<typeof setup>[0] = definition) {
       frogbot: {
         kv: base.kv,
         logger: { warn },
-        config: { _internal: { payloadConfig: Promise.resolve(config) } },
+        config: { ...config, _internal: { payloadConfig: Promise.resolve(config) } },
         connections: { store: Promise.resolve({ upsert }) },
         findByID,
       },
@@ -585,7 +585,7 @@ describe('piece-run sign-in endpoints', () => {
         headers: new Headers(),
         frogbot: {
           logger: { warn },
-          config: { _internal: { payloadConfig: Promise.resolve(config) } },
+          config: { ...config, _internal: { payloadConfig: Promise.resolve(config) } },
           connections: { store: Promise.resolve({ upsert }) },
           findByID,
         },

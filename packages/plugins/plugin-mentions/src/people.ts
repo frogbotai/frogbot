@@ -1,4 +1,4 @@
-import type { FrogBotRequest } from 'frogbot';
+import { formatAdminURL, type FrogBotRequest } from 'frogbot';
 
 import type { FreshMention, Origin } from './indexing/sync.js';
 
@@ -37,6 +37,15 @@ function asUser(req: FrogBotRequest, user: unknown): FrogBotRequest {
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+/** A person's title field, or the part of their email before the @. Never a whole email address. */
+export function personName(person: Doc, titleField: string | undefined): string {
+  const name = text(titleField && person[titleField]) ?? text(person.email);
+
+  if (!name) return 'Someone';
+
+  return /^\S+@\S+$/.test(name.trim()) ? name.trim().split('@')[0] : name;
 }
 
 function labelOf(labels: unknown, fallback: string): string {
@@ -95,13 +104,15 @@ export async function notifyPeople(args: {
   const users = collections[userSlug]?.config;
   const source = collections[origin.source.relationTo]?.config;
   const userTitle = users?.admin?.useAsTitle;
-  const nameOf = (person: Doc | undefined) =>
-    text(userTitle && person?.[userTitle]) ?? text(person?.email) ?? 'Someone';
+  const nameOf = (person: Doc) => personName(person, userTitle);
 
   const sourceTitle = text(source?.admin?.useAsTitle && sourceDoc[source.admin.useAsTitle]);
   const singular = labelOf(source?.labels?.singular, origin.source.relationTo).toLowerCase();
-  const admin = config.routes.admin;
-  const link = `${admin === '/' ? '' : admin}/collections/${origin.source.relationTo}/${String(origin.source.value)}`;
+  const link = formatAdminURL({
+    adminRoute: config.routes.admin,
+    path: `/collections/${origin.source.relationTo}/${origin.source.value}`,
+  });
+
   const byId = new Map((docs as Doc[]).map((person) => [String(person.id), person]));
   const unreached: string[] = [];
 

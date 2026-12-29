@@ -90,7 +90,7 @@ export function buildConnectionOAuthEndpoints({
       const user = requireUser({ req, userSlug, headers });
 
       try {
-        const config = await req.frogbot.config._internal.payloadConfig;
+        const { config } = req.frogbot;
         const callbackUrl = oauthCallbackURL({
           config,
           req,

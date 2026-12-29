@@ -116,6 +116,7 @@ export const bedrockProvider: ProviderDefinition<BedrockConfig, AmazonBedrockPro
           },
         };
 
+    const region = settings.region ?? readEnv('AWS_REGION') ?? 'us-east-1';
     const standard = createAmazonBedrock(settings);
     const mantleProviders = new Map<string, BedrockMantleProvider>();
     const languageModel: AmazonBedrockProvider['languageModel'] = (modelId) => {
@@ -124,7 +125,7 @@ export const bedrockProvider: ProviderDefinition<BedrockConfig, AmazonBedrockPro
         return standard.languageModel(modelId);
       }
 
-      const baseURL = sdk.api?.replace('${AWS_REGION}', settings.region ?? 'us-east-1');
+      const baseURL = sdk.api?.replace('${AWS_REGION}', region);
       const key = baseURL ?? '';
       let mantle = mantleProviders.get(key);
       if (!mantle) {
@@ -138,12 +139,13 @@ export const bedrockProvider: ProviderDefinition<BedrockConfig, AmazonBedrockPro
     const provider = ((modelId: string) => languageModel(modelId)) as AmazonBedrockProvider;
 
     const countTokens = bedrockTokenCounter({
+      region,
       settings,
       languageModel: (modelId) => standard.languageModel(modelId),
     });
 
     const transcribe = new BedrockTranscribeModel({
-      region: settings.region ?? readEnv('AWS_REGION') ?? 'us-east-1',
+      region,
       credentials: () => transcribeCredentials(settings),
       vocabularyName,
     });

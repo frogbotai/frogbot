@@ -2,6 +2,8 @@ import type { Endpoint } from 'frogbot';
 
 import { hasSampleData, seed } from './index';
 
+let seeding = false;
+
 /** `POST /api/seed`: adds the sample data for the signed-in user to an app that has none yet. */
 export function seedEndpoint(): Endpoint {
   return {
@@ -15,16 +17,12 @@ export function seedEndpoint(): Endpoint {
         );
       }
 
+      if (seeding) return refused();
+
+      seeding = true;
+
       try {
-        if (await hasSampleData({ req })) {
-          return Response.json(
-            {
-              error:
-                'This app already has projects, so the sample data was not added.',
-            },
-            { status: 409 },
-          );
-        }
+        if (await hasSampleData({ req })) return refused();
 
         await seed({ req });
       } catch (err) {
@@ -34,9 +32,20 @@ export function seedEndpoint(): Endpoint {
           { error: 'Seeding the database failed.' },
           { status: 500 },
         );
+      } finally {
+        seeding = false;
       }
 
       return Response.json({ success: true });
     },
   };
+}
+
+function refused() {
+  return Response.json(
+    {
+      error: 'This app already has projects, so the sample data was not added.',
+    },
+    { status: 409 },
+  );
 }

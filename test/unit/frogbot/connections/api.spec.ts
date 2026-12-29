@@ -69,12 +69,9 @@ async function setup({
     find,
     logger: { warn },
     config: {
-      _internal: {
-        payloadConfig: Promise.resolve({
-          admin: { user: 'users' },
-          routes: { api: '/custom-api' },
-        }),
-      },
+      admin: { user: 'users' },
+      routes: { api: '/custom-api' },
+      _internal: { payloadConfig: Promise.resolve({ admin: { user: 'users' } }) },
     },
   };
 

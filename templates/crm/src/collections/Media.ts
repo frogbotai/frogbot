@@ -10,5 +10,6 @@ export const Media: CollectionConfig = {
     views: [{ type: 'list' }, { type: 'gallery', label: 'Grid' }],
   },
   file: true,
+  upload: { adminThumbnail: 'thumbnail' },
   fields: [{ name: 'alt', type: 'text' }],
 };
