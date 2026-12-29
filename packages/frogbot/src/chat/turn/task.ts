@@ -9,7 +9,7 @@ import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { getFrogBotInstance } from '../../instanceRegistry.js';
 import { dropLeases } from '../../jobs/stop.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import { findActorUser } from './actor.js';
+import { requestForTurnJob } from './actor.js';
 import { wasHandedOver } from './drain.js';
 import { openTurnEventLog, readTurnLog } from './events.js';
 import type { TurnJobInput, TurnJobOutcome } from './hostTurn.js';
@@ -17,7 +17,14 @@ import { takeTurnWaiter, TURN_TASK_SLUG } from './hostTurn.js';
 import { loadChatHistory } from './messages.js';
 import { releaseIdleTurn } from './releaseIdleTurn.js';
 import { prepareResume, withResumeTask } from './resume.js';
-import { isCurrentClaim, isJobNeeded, markTurnJob, releaseTurn, takeOverTurn } from './state.js';
+import {
+  findStopRequestedAt,
+  isCurrentClaim,
+  isJobNeeded,
+  markTurnJob,
+  releaseTurn,
+  takeOverTurn,
+} from './state.js';
 import { streamTurn, TURN_ERROR_MESSAGE } from './streamTurn.js';
 import type { TurnClaim } from './types.js';
 
@@ -69,21 +76,20 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
 
       if (!agent) throw new Error(`[frogbot] Agent '${input.agent}' is no longer configured.`);
 
-      const user = await findActorUser({ frogbot, user: input.user });
+      const req = await requestForTurnJob({ frogbot, input });
 
-      if (user === undefined) {
-        throw frogbotError('turn.actor-not-found', { data: { user: input.user } });
-      }
+      if (!req) throw frogbotError('turn.actor-not-found', { data: { user: input.user } });
 
-      const req = await frogbot.createRequest({
-        user,
-        context: input.context,
-        ...(input.locale ? { locale: input.locale } : {}),
-      });
-
+      const stopped = !waiter && Boolean(await findStopRequestedAt({ req: base, claim }));
       const resumed = input.resume
-        ? await prepareResume({ req, agent, claim, from: input.resume.from })
+        ? await prepareResume({ req, agent, claim, from: input.resume.from, stopped })
         : 'fresh';
+
+      if (stopped) {
+        await releaseIdleTurn({ req: base, claim });
+
+        return { output: { outcome: 'stopped' } };
+      }
 
       if (resumed === 'limit') throw frogbotError('turn.resume-limit');
 

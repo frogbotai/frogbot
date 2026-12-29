@@ -170,7 +170,7 @@ The response names its turn in the `X-FrogBot-Turn-Id` header, and its first par
 { "turnId": "TURN_ID" }
 ```
 
-It needs the same access as sending a message to the chat. It answers `202` with `{ "status": "stopping", "chatId": "CHAT_ID", "turnId": "TURN_ID" }`, and the turn stops within about a second. Its reply keeps every saved step, and the call it cut off is marked stopped. When that turn has already ended, or another turn replaced it, the endpoint answers `409` with `code: "turn.not-running"` and `data.currentTurnId`, the turn running now or `null`, so a late Stop never ends the next turn.
+It needs the same access as sending a message to the chat. It answers `202` with `{ "status": "stopping", "chatId": "CHAT_ID", "turnId": "TURN_ID" }`, and the turn stops within about a second. Its reply keeps every saved step, and the call it cut off is marked stopped. When that turn has already ended, or another turn replaced it, the endpoint answers `409` with `code: "turn.not-running"` and `data.currentTurnId`, the turn running now or `null`, so a late Stop never ends the next turn. A job turn that [resumed](#resume) on another server still stops when the body names the turn it started as. One waiting to resume, such as after a deploy, ends at once: what it did so far is saved and nothing else runs.
 
 A stopped turn doesn't start the messages queued before the Stop. They wait until the person sends a new message or removes them. A message sent after the Stop, while the stopped turn is still finishing, runs as soon as it ends, and the held messages follow it. The chat UI's Stop button calls this endpoint, then stops reading.
 

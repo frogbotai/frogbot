@@ -9,16 +9,19 @@ import { compareAndSet } from '../../database/compareAndSet.js';
 import { getFrogBotInstance } from '../../instanceRegistry.js';
 import { FROGBOT_QUEUE } from '../../jobs/autoRun.js';
 import { isClientTool } from '../../tools/types.js';
+import type { Where } from '../../types/payload.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
+import { requestForTurnJob } from './actor.js';
 import { isDraining } from './drain.js';
 import { appendTurnEvents, findLoggedTurn, readTurnLog, truncateTurnLog } from './events.js';
 import type { TurnJobInput } from './hostTurn.js';
 import { queueTurnJob, runTurnJob, TURN_TASK_SLUG } from './hostTurn.js';
 import { findTurnMessage, hasPendingParts, persistTurnMessage } from './messages.js';
+import { promoteQueuedMessage } from './queue.js';
 import { resumeMessage } from './resumeMessage.js';
 import type { TurnDocument } from './state.js';
-import { findTurn, findTurnState, leaseUntil } from './state.js';
+import { findTurn, findTurnState, leaseUntil, releaseTurn } from './state.js';
 import type { TurnClaim } from './types.js';
 
 /** How many times a job turn resumes before it ends with an error. */
@@ -30,9 +33,10 @@ type JobDocument = { taskSlug?: string; input?: TurnJobInput };
 
 /**
  * Resumes a job turn whose lease ran out, as when its server went away mid-turn: queues a job that
- * continues it and claims it with a new `attempt`. `lost` when another runner claimed it first,
- * `postponed` when the job couldn't be queued, which leaves the turn for the next sweep, and
- * `unavailable` when it can't resume, because someone stopped it or its job is gone.
+ * continues it and claims it with a new `attempt`. A turn someone stopped has `ended` instead.
+ * `lost` when another runner claimed it first or someone just stopped it, `postponed` when the job
+ * couldn't be queued, which leaves the turn for the next sweep, and `unavailable` when its job is
+ * gone.
  */
 export async function resumeTurn({
   req,
@@ -40,37 +44,24 @@ export async function resumeTurn({
 }: {
   req: FrogBotRequest;
   turn: TurnDocument;
-}): Promise<'claimed' | 'lost' | 'postponed' | 'unavailable'> {
-  if (!turn.job || !turn.attempt || turn.stopRequestedAt) return 'unavailable';
+}): Promise<'claimed' | 'lost' | 'postponed' | 'ended' | 'unavailable'> {
+  if (turn.stopRequestedAt) return endStoppedTurn({ req, turn });
 
   const jobReq = await req.frogbot.createRequest({});
-  const job = (await jobReq.frogbot.findByID({
-    collection: 'payload-jobs',
-    id: turn.job,
-    depth: 0,
-    disableErrors: true,
-    req: jobReq,
-    overrideAccess: true,
-  })) as JobDocument | null;
+  const input = await findTurnInput({ req: jobReq, turn });
 
-  if (job?.taskSlug !== TURN_TASK_SLUG || !job.input) return 'unavailable';
+  if (!input || !turn.attempt) return 'unavailable';
 
-  const claim: TurnClaim = { chatId: turn.id, attempt: randomUUID() };
+  const attempt = randomUUID();
   let jobId: DocID;
 
   try {
-    const from = await findLoggedTurn({
-      req: jobReq,
-      chatId: turn.id,
-      turnIds: [turn.attempt, job.input.turnId, job.input.resume?.from],
-    });
-
     jobId = await queueTurnJob({
       req: jobReq,
       input: {
-        ...job.input,
-        turnId: claim.attempt,
-        resume: { from: from ?? turn.attempt },
+        ...input,
+        turnId: attempt,
+        resume: { from: await findCutTurn({ req: jobReq, turn, input }) },
       },
     });
   } catch (error) {
@@ -82,25 +73,19 @@ export async function resumeTurn({
     return 'postponed';
   }
 
-  const claimed = await compareAndSet({
+  const claim = await claimCutTurn({
     req: jobReq,
-    collection: CHAT_TURNS_SLUG,
-    where: {
-      and: [
-        { id: { equals: turn.id } },
-        { state: { equals: 'running' } },
-        { attempt: { equals: turn.attempt } },
-        { leaseUntil: { less_than: new Date().toISOString() } },
-      ],
-    },
+    turn,
+    input,
+    attempt,
+    where: { stopRequestedAt: { exists: false } },
     data: {
-      attempt: claim.attempt,
-      leaseUntil: leaseUntil(),
       resumes: (turn.resumes ?? 0) + 1,
+      resumedFrom: [...(turn.resumedFrom ?? []), turn.attempt],
     },
   });
 
-  if (!claimed) {
+  if (!claim) {
     await jobReq.frogbot.delete({
       collection: 'payload-jobs',
       id: jobId,
@@ -117,6 +102,119 @@ export async function resumeTurn({
 }
 
 /**
+ * Ends a stopped job turn nobody runs: saves what it did, with every cut-off call interrupted, and
+ * makes no model call.
+ */
+export async function endStoppedTurn({
+  req,
+  turn,
+}: {
+  req: FrogBotRequest;
+  turn: TurnDocument;
+}): Promise<'ended' | 'lost' | 'unavailable'> {
+  const jobReq = await req.frogbot.createRequest({});
+  const input = await findTurnInput({ req: jobReq, turn });
+  const agent = input && req.frogbot.agents[input.agent];
+
+  if (!agent) return 'unavailable';
+
+  const from = await findCutTurn({ req: jobReq, turn, input });
+  const claim = await claimCutTurn({ req: jobReq, turn, input, attempt: randomUUID() });
+
+  if (!claim) return 'lost';
+
+  await prepareResume({
+    req: (await requestForTurnJob({ frogbot: req.frogbot, input })) ?? jobReq,
+    agent,
+    claim,
+    from,
+    stopped: true,
+  });
+
+  if (await releaseTurn({ req: jobReq, claim, state: 'idle' })) {
+    await promoteQueuedMessage({
+      req: jobReq,
+      chatId: claim.chatId,
+      after: turn.stopRequestedAt ?? new Date().toISOString(),
+    });
+  }
+
+  return 'ended';
+}
+
+async function findTurnInput({
+  req,
+  turn,
+}: {
+  req: FrogBotRequest;
+  turn: TurnDocument;
+}): Promise<TurnJobInput | undefined> {
+  if (!turn.job) return undefined;
+
+  const job = (await req.frogbot.findByID({
+    collection: 'payload-jobs',
+    id: turn.job,
+    depth: 0,
+    disableErrors: true,
+    req,
+    overrideAccess: true,
+  })) as JobDocument | null;
+
+  return job?.taskSlug === TURN_TASK_SLUG ? job.input : undefined;
+}
+
+async function findCutTurn({
+  req,
+  turn,
+  input,
+}: {
+  req: FrogBotRequest;
+  turn: TurnDocument;
+  input: TurnJobInput;
+}): Promise<string> {
+  const logged = await findLoggedTurn({
+    req,
+    chatId: turn.id,
+    turnIds: [turn.attempt ?? undefined, input.turnId, input.resume?.from],
+  });
+
+  return logged ?? turn.attempt ?? input.turnId;
+}
+
+async function claimCutTurn({
+  req,
+  turn,
+  input,
+  attempt,
+  where,
+  data,
+}: {
+  req: FrogBotRequest;
+  turn: TurnDocument;
+  input: TurnJobInput;
+  attempt: string;
+  where?: Where;
+  data?: Record<string, unknown>;
+}): Promise<TurnClaim | undefined> {
+  const claimed = await compareAndSet({
+    req,
+    collection: CHAT_TURNS_SLUG,
+    where: {
+      and: [
+        { id: { equals: turn.id } },
+        { state: { equals: 'running' } },
+        { attempt: { equals: turn.attempt } },
+        { leaseUntil: { less_than: new Date().toISOString() } },
+        ...(where ? [where] : []),
+      ],
+    },
+    data: { ...data, attempt, leaseUntil: leaseUntil() },
+  });
+
+  return claimed ? { chatId: input.chatId, attempt } : undefined;
+}
+
+/**
  * Readies the reply a resumed job turn continues: saves what the cut-off turn did, and repairs its
  * log so a replay shows the reply once. `continue` when the turn goes on, `fresh` when it goes on
  * but nothing ran before, as for a turn a draining server queued, so it gets no restart note,
@@ -127,11 +225,14 @@ export async function prepareResume({
   agent,
   claim,
   from,
+  stopped = false,
 }: {
   req: FrogBotRequest;
   agent: AgentInstance;
   claim: TurnClaim;
   from: string;
+  /** Someone stopped the turn: every cut-off call reads as interrupted. */
+  stopped?: boolean;
 }): Promise<'continue' | 'fresh' | 'awaiting' | 'limit'> {
   const turn = await findTurn({ req, chatId: claim.chatId });
   const limit = (turn?.resumes ?? 0) > MAX_TURN_RESUMES;
@@ -153,7 +254,7 @@ export async function prepareResume({
     messageId,
     chunks,
     started,
-    interruptAll: limit,
+    interruptAll: limit || stopped,
     toolKind: (name) => {
       const tool = tools.get(name);
 

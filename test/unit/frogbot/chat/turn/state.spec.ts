@@ -286,7 +286,15 @@ describe('stopping a turn', () => {
   });
 
   it('stops a turn held on this instance at once', async () => {
-    const { req } = makeReq();
+    const { req } = makeReq({
+      turn: {
+        id: '7',
+        state: 'running',
+        attempt: 'attempt-1',
+        leaseUntil: new Date(Date.now() + 60_000).toISOString(),
+      },
+    });
+
     const lease = holdTurn({ req, claim });
 
     await expect(requestStop({ req, chatId: 7, turnId: 'attempt-1' })).resolves.toEqual({
@@ -297,14 +305,9 @@ describe('stopping a turn', () => {
       expect.objectContaining({
         where: {
           and: [
-            {
-              and: [
-                { id: { equals: '7' } },
-                { state: { equals: 'running' } },
-                { attempt: { equals: 'attempt-1' } },
-              ],
-            },
-            { leaseUntil: { greater_than: new Date().toISOString() } },
+            { id: { equals: '7' } },
+            { state: { equals: 'running' } },
+            { attempt: { equals: 'attempt-1' } },
           ],
         },
         data: { stopRequestedAt: new Date().toISOString() },
