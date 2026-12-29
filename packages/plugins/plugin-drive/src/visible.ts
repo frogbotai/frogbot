@@ -10,6 +10,7 @@ import {
   type DriveItemDoc,
   type DriveRuntime,
   driveUser,
+  idIn,
   parentOf,
 } from './runtime.js';
 import type { DriveItemKind } from './types.js';
@@ -22,10 +23,11 @@ const ALL_CONTEXT_KEY = 'driveAccessToAll';
 export type DriveVisible = { read: DocID[]; edit: DocID[] };
 
 /**
- * The one item a rule is asked about: a record, or a stored file's name. With `versions`, the rule
- * may also be tested against the record's saved versions, and `id` may be the id of one of them.
+ * The items a rule is asked about: one record, several of one kind, or a stored file's name. With
+ * `versions`, the rule may also be tested against the record's saved versions, and `id` may be the
+ * id of one of them.
  */
-export type DriveTarget = { id: DocID; versions?: true } | { filename: string };
+export type DriveTarget = { id: DocID; versions?: true } | { ids: DocID[] } | { filename: string };
 
 type FolderLevel = { id: DocID; edit: boolean };
 
@@ -228,7 +230,7 @@ function canWalkUp(
 
   if ('filename' in target) return !versions.drafts;
 
-  return !target.versions || !flattenedFields.some(({ name }) => name === 'id');
+  return !('versions' in target) || !flattenedFields.some(({ name }) => name === 'id');
 }
 
 async function foldersHolding(
@@ -247,7 +249,9 @@ async function foldersHolding(
     where:
       'id' in target
         ? { id: { equals: target.id } }
-        : filenameWhere({ filename: target.filename, upload: upload || undefined }),
+        : 'ids' in target
+          ? idIn(target.ids)
+          : filenameWhere({ filename: target.filename, upload: upload || undefined }),
     select,
     pagination: false,
     req,
@@ -307,7 +311,7 @@ export async function visibleFolders(
 }
 
 /**
- * `visibleFolders` for a rule about one item: only the folders that hold it, or held a saved version
+ * `visibleFolders` for a rule about a `target`: only the folders that hold it, or held a saved version
  * of it, and the folders above them. Uses the whole list when the request has already worked it out,
  * and for an id no record has.
  */

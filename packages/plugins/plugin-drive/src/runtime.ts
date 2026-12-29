@@ -4,6 +4,7 @@ import {
   type DocID,
   executeAccess,
   type FrogBotRequest,
+  type Where,
 } from 'frogbot';
 
 import { DRIVE_KINDS } from './constants.js';
@@ -136,6 +137,19 @@ export function chunks<T>(values: readonly T[], size = 500): T[][] {
   }
 
   return out;
+}
+
+/** `ids` in lists to look up together. One with other characters than `[\w-]` is alone: D1 refuses it in a list. */
+export function idLists(ids: readonly DocID[]): DocID[][] {
+  const listed = (id: DocID) => /^[\w-]+$/.test(String(id));
+  const alone = ids.filter((id) => !listed(id)).map((id) => [id]);
+
+  return [ids.filter(listed), ...alone].filter((list) => list.length > 0);
+}
+
+/** A filter for the records with one of `ids`, a list from `idLists`. */
+export function idIn(ids: DocID[]): Where {
+  return { id: ids.length === 1 ? { equals: ids[0] } : { in: ids } };
 }
 
 /** The items of one collection directly inside any of `parents`, trash included. */
