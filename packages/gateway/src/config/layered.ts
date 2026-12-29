@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, parse, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 import { ConfigError } from '../errors/gatewayError.js';
 import { isRecord, loadConfigFile, mergeConfigs } from './parse.js';
@@ -110,53 +110,33 @@ async function existingGlobalConfigPaths(env: NodeJS.ProcessEnv): Promise<string
 }
 
 async function projectConfigPaths(cwd: string, env: NodeJS.ProcessEnv): Promise<string[]> {
-  const out: string[] = [];
-  let dir = resolve(cwd);
-  const boundary = findProjectRoot(dir, env);
+  const dirs = ancestors(resolve(cwd));
+  const root = env.GATEWAY_CONFIG_ROOT
+    ? resolve(env.GATEWAY_CONFIG_ROOT)
+    : (dirs.find(isProjectRoot) ?? dirs[0]);
 
-  for (let i = 0; i < 64; i++) {
+  const out: string[] = [];
+
+  for (const dir of dirs) {
     const [first] = await existing(CONFIG_NAMES.map((name) => resolve(dir, name)));
     if (first) {
-      out.push(first);
+      out.unshift(first);
     }
 
-    if (dir === boundary) {
-      break;
-    }
-
-    const parent = dirname(dir);
-    if (parent === dir || dir === parse(dir).root) {
-      break;
-    }
-
-    dir = parent;
+    if (dir === root) break;
   }
 
-  return out.reverse();
+  return out;
 }
 
-function findProjectRoot(start: string, env: NodeJS.ProcessEnv): string {
-  const override = env.GATEWAY_CONFIG_ROOT;
-  if (override) {
-    return resolve(override);
-  }
+function ancestors(dir: string): string[] {
+  const parent = dirname(dir);
 
-  let dir = start;
+  return parent === dir ? [dir] : [dir, ...ancestors(parent)];
+}
 
-  for (let i = 0; i < 64; i++) {
-    if (existsSync(resolve(dir, '.git')) || existsSync(resolve(dir, 'package.json'))) {
-      return dir;
-    }
-
-    const parent = dirname(dir);
-    if (parent === dir || dir === parse(dir).root) {
-      break;
-    }
-
-    dir = parent;
-  }
-
-  return start;
+function isProjectRoot(dir: string): boolean {
+  return existsSync(resolve(dir, '.git')) || existsSync(resolve(dir, 'package.json'));
 }
 
 async function existing(paths: string[]): Promise<string[]> {

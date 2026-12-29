@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 
+import type { InlineAddPick } from '../inlineAdd/InlineAddPicker.client.js';
 import type { BoardRow } from './BoardDocumentCard.js';
 
 /** A card being typed or saved in a column before the server returns it. */
@@ -9,14 +10,14 @@ export type BoardDraft = {
   columnKey: string;
   error?: string;
   id: string;
+  /** What the person picked for required fields, by path. */
+  picks: Record<string, InlineAddPick>;
   /** `top` from the column header's "+", `bottom` from the footer's "+ Add". */
   position: 'bottom' | 'top';
   saving: boolean;
   title: string;
   /** Set once a save was tried, so missing required fields show. */
   tried: boolean;
-  /** Values picked for required fields, by path. */
-  values: Record<string, unknown>;
 };
 
 /**
@@ -30,14 +31,14 @@ export type BoardDraft = {
  */
 export function useInlineAdd({
   create,
-  isReady = () => true,
-  keepSavedAbove = false,
+  isReady,
+  keepSavedAbove,
   onCreated,
 }: {
   create: (draft: BoardDraft) => Promise<BoardRow>;
-  isReady?: (draft: BoardDraft) => boolean;
-  keepSavedAbove?: boolean;
-  onCreated: (doc: BoardRow, draft: BoardDraft, after?: BoardRow['id']) => Promise<void> | void;
+  isReady: (draft: BoardDraft) => boolean;
+  keepSavedAbove: boolean;
+  onCreated: (doc: BoardRow, draft: BoardDraft, after?: BoardRow['id']) => Promise<void>;
 }) {
   const [drafts, setDrafts] = useState<BoardDraft[]>([]);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -62,7 +63,7 @@ export function useInlineAdd({
   const open = (
     columnKey: string,
     position: BoardDraft['position'] = 'bottom',
-    values: BoardDraft['values'] = {},
+    picks: BoardDraft['picks'] = {},
   ) => {
     const editing = current.current.find(
       (draft) =>
@@ -90,11 +91,11 @@ export function useInlineAdd({
       {
         columnKey,
         id: `draft-${nextId.current}`,
+        picks,
         position,
         saving: false,
         title: '',
         tried: false,
-        values,
       },
     ]);
   };
@@ -114,7 +115,7 @@ export function useInlineAdd({
     const saving = { ...draft, error: undefined, saving: true, title: draft.title.trim() };
 
     patch(id, saving);
-    if (next) open(draft.columnKey, draft.position, draft.values);
+    if (next) open(draft.columnKey, draft.position, draft.picks);
 
     queue.current = queue.current.then(async () => {
       try {
@@ -126,9 +127,7 @@ export function useInlineAdd({
         remove(id);
         if (keep) keepSaved({ ...savedRef.current, [draft.columnKey]: [...run, doc.id] });
 
-        await Promise.resolve(onCreated(doc, saving, keep ? run.at(-1) : undefined)).catch(
-          () => undefined,
-        );
+        await onCreated(doc, saving, keep ? run.at(-1) : undefined).catch(() => undefined);
       } catch (error) {
         patch(id, {
           error: error instanceof Error ? error.message : 'Could not save the card',
@@ -149,16 +148,16 @@ export function useInlineAdd({
     drafts,
     open,
     pending,
+    pick: (id: string, path: string, pick: InlineAddPick) => {
+      const draft = current.current.find((candidate) => candidate.id === id);
+
+      if (draft) patch(id, { picks: { ...draft.picks, [path]: pick } });
+    },
     remove,
     savedAbove: (columnKey: string) =>
       drafts.some((draft) => draft.columnKey === columnKey && draft.position === 'top')
         ? (saved[columnKey] ?? [])
         : [],
-    setValue: (id: string, path: string, value: unknown) => {
-      const draft = current.current.find((candidate) => candidate.id === id);
-
-      if (draft) patch(id, { values: { ...draft.values, [path]: value } });
-    },
     submit,
   };
 }

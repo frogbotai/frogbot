@@ -16,6 +16,7 @@ import {
 } from '../../../components/dialog.js';
 import { Label } from '../../../components/label.js';
 import { RadioGroup, RadioGroupItem } from '../../../components/radio-group.js';
+import { serverMessage } from '../../utilities/serverMessage.js';
 import {
   type AIBulkChoice,
   type AIBulkField,
@@ -26,11 +27,7 @@ import {
   aiBulkTargets,
 } from './bulk.js';
 
-type AIBulkResponse = {
-  docs?: unknown;
-  errors?: { message?: string }[];
-  message?: string;
-};
+type AIBulkResponse = { docs?: unknown; errors?: unknown };
 
 type AIBulkRun = { error?: { message?: string }; loaded: number; queued: number };
 
@@ -44,10 +41,6 @@ async function send(url: string, init?: RequestInit): Promise<AIBulkResponse | u
   if (!response) return undefined;
 
   return (await response.json().catch(() => ({}))) as AIBulkResponse;
-}
-
-function serverError(result: AIBulkResponse | undefined): { message?: string } {
-  return { message: result?.errors?.[0]?.message ?? result?.message };
 }
 
 async function runBulk({
@@ -71,7 +64,9 @@ async function runBulk({
     aiBulkLoadURL({ api, choice, collectionSlug, drafts, field, locale, where: scope.where }),
   );
 
-  if (!Array.isArray(load?.docs)) return { error: serverError(load), loaded: 0, queued: 0 };
+  if (!Array.isArray(load?.docs)) {
+    return { error: { message: serverMessage(load) }, loaded: 0, queued: 0 };
+  }
 
   const docs = load.docs as Record<string, unknown>[];
   const targets = aiBulkTargets({ docs, drafts, field });
@@ -87,7 +82,7 @@ async function runBulk({
     });
 
     if (!Array.isArray(result?.docs) || !Array.isArray(result.errors)) {
-      return { error: serverError(result), loaded: docs.length, queued };
+      return { error: { message: serverMessage(result) }, loaded: docs.length, queued };
     }
 
     queued += result.docs.length;

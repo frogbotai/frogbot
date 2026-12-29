@@ -1,15 +1,10 @@
 import type { FrogBotRequest } from 'frogbot';
-import { pieceFileId, readPieceFile } from 'frogbot/pieces';
-import { z } from 'zod';
-
-export const attachment = z.object({
-  fileId: pieceFileId,
-  name: z.string().optional(),
-});
+import { type pieceFileInput, readPieceFile } from 'frogbot/pieces';
+import type { z } from 'zod';
 
 export async function loadFileAttachment(
   req: FrogBotRequest,
-  value: z.output<typeof attachment>,
+  value: z.output<typeof pieceFileInput>,
   overrideAccess: boolean,
 ) {
   const file = await readPieceFile(req, 'Gmail', { id: value.fileId, overrideAccess });

@@ -1,7 +1,8 @@
 import type { Access, AccessArgs, DocID, FrogBotRequest } from 'frogbot';
 import type { Where } from 'payload';
 
-import { chunks, collectionOf, type DriveRuntime, driveUser, relationId } from './runtime.js';
+import { relationId } from './entry.js';
+import { chunks, collectionOf, type DriveRuntime, driveUser } from './runtime.js';
 import type { DriveItem, DriveLevel } from './types.js';
 import { hasAccessToAll, visibleFolders } from './visible.js';
 
@@ -119,14 +120,7 @@ export function driveAccess(
 
       if (allowed === false) return false;
 
-      const raw = (args.data as Record<string, unknown> | undefined)?.[runtime.folderField];
-      const parent = relationId(raw);
-
-      if (raw != null && parent === undefined) return false;
-
-      if (parent === undefined) return allowed;
-
-      return (await canEditFolder(runtime, args.req, parent)) ? allowed : false;
+      return (await canFileInto(runtime, args.req, args.data)) ? allowed : false;
     },
   };
 }
@@ -164,4 +158,19 @@ export function canEditFolder(
   folder: string | number,
 ): Promise<boolean> {
   return canAccess(runtime, req, { kind: 'folder', id: folder }, 'edit');
+}
+
+/** Whether a new item may go where `data` puts it: at the root, or in a folder the user can edit. */
+export async function canFileInto(
+  runtime: DriveRuntime,
+  req: FrogBotRequest,
+  data: Record<string, unknown> | undefined,
+): Promise<boolean> {
+  const target = data?.[runtime.folderField];
+
+  if (target === null || target === undefined) return true;
+
+  const parent = relationId(target);
+
+  return parent !== undefined && (await canEditFolder(runtime, req, parent));
 }

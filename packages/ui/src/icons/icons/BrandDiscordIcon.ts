@@ -11,6 +11,6 @@ export const brandDiscordIcon: IconNode = [
   ],
 ];
 
-const BrandDiscordIcon = createLucideIcon('BrandDiscordIcon', brandDiscordIcon, 0, '0 0 24 24');
+const BrandDiscordIcon = createLucideIcon('BrandDiscordIcon', brandDiscordIcon, 0);
 
 export default BrandDiscordIcon;

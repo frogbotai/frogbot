@@ -230,6 +230,7 @@ export async function pieceConformance<T extends PieceDefinition>(
             client: unknown;
             options: unknown;
             req: FrogBotRequest;
+            signal?: AbortSignal;
           }) => Promise<PieceOption[]>
         >
       | undefined = action.options;
@@ -244,6 +245,7 @@ export async function pieceConformance<T extends PieceDefinition>(
       client,
       options: parsedOptions,
       req,
+      signal: req.signal ?? undefined,
     });
 
     assertEqual(

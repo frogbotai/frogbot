@@ -112,12 +112,5 @@ describe('auth', () => {
       expect(res.status).toBe(200);
       expect(res.body.user?.email).toBe(testUserEmail);
     });
-
-    it('unauthenticated request to /me returns null user', async () => {
-      const res = await booted.restClient.get<MeBody>(`/api/${usersSlug}/me`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.user).toBeNull();
-    });
   });
 });

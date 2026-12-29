@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 vi.mock('../../../packages/frogbot/src/chat/turn/settle.js', () => ({
   listPendingCalls: vi.fn(() => Promise.resolve([])),
   settleClientToolCall: vi.fn(),
@@ -9,7 +7,7 @@ vi.mock('../../../packages/frogbot/src/chat/turn/settle.js', () => ({
 
 import type { ChannelTaskInput } from '../../../packages/frogbot/src/channels/types.js';
 import { createTelegramBot } from '../../../packages/pieces/piece-telegram-bot/src/index.js';
-import { channelFixture, deferred } from '../frogbot/channels/helpers.js';
+import { channelFixture } from '../frogbot/channels/helpers.js';
 
 const auth = { botToken: '123:telegram-test-token' };
 const webhookSecret = 'telegram-command-secret';
@@ -168,7 +166,7 @@ describe('Telegram commands through the installed adapter and channel host', () 
 
   it('waits for command enqueue and deduplicates update retries and repeated message IDs', async () => {
     const fixture = telegramFixture();
-    const held = deferred();
+    const held = Promise.withResolvers<void>();
 
     fixture.queue.mockImplementation(async ({ input }) => {
       await held.promise;

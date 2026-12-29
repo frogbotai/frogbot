@@ -19,7 +19,7 @@ export const closeTicket: Tool<typeof ticketInput, string> = {
 
 ## In the chat
 
-The admin chat docks the waiting call above the composer, which stays hidden until every waiting call is answered. The card shows the tool, its input, the rule's `reason` when there is one, and **Approve** and **Deny**. Deny opens an optional reason for the agent.
+The admin chat shows the waiting call as a card in the conversation, where the agent asked. The composer stays usable: a message sent meanwhile is queued and runs after the turn resumes, and never approves or denies the call. Esc never denies. The card shows the tool, its input, the rule's `reason` when there is one, and **Approve** and **Deny**. Deny opens an optional reason for the agent.
 
 | Answer | Result |
 | --- | --- |
@@ -28,6 +28,28 @@ The admin chat docks the waiting call above the composer, which stays hidden unt
 | Deny, no reason | The reply stops, as Dismiss does |
 
 An approved call runs the input the model sent, as stored with the chat. An answer can't change it.
+
+### Show it in the composer
+
+Set `position: 'composer'` on the tool to show its waiting card in the composer's place, so the person answers before writing anything else. The composer comes back, with its draft, once the call is answered, and the card goes back into the conversation with its outcome.
+
+```ts
+export const refundOrder: Tool<typeof refundInput, string> = {
+  slug: 'refund-order',
+  description: 'Refund an order',
+  inputSchema: refundInput,
+  approval: 'required',
+  position: 'composer',
+  execute: refundOrderNow
+}
+```
+
+| `position` | While the call waits |
+| --- | --- |
+| Left out | The card is in the conversation. The composer stays usable, and a message sent meanwhile is queued. |
+| `'composer'` | The card takes the composer's place until it's answered. |
+
+An MCP server's tools take `position` in its [`tools` map](/mcp/overview), next to `approval`, and a tool's own entry wins over `'*'`, as it does for `approval`. A tool's component gets `placement: 'composer'` while it's drawn there.
 
 ## Auto-approve
 

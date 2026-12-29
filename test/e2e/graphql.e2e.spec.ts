@@ -219,12 +219,4 @@ describe.skipIf(!RUN_E2E)('GraphQL in a scaffolded application', () => {
     expect(playground.status).toBe(404);
     expect(await response.json()).toEqual({ data: { Users: { totalDocs: 1 } } });
   }, 480000);
-
-  it('keeps the template free of framework branding', () => {
-    const result = run(process.execPath, [path.join(repoRoot, 'scripts', 'check-branding.mjs')], {
-      cwd: repoRoot,
-    });
-
-    expect(result.status, result.output).toBe(0);
-  });
 });

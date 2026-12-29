@@ -1,8 +1,10 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
+import { requestOptions, worksheet } from './client.js';
+import { sheetRange } from './columns.js';
 import { defineAction } from './define.js';
-import { requestOptions, sheetInput, sheetRange, worksheet, worksheetOutput } from './shared.js';
+import { sheetInput, worksheetOutput } from './schemas.js';
 import { spreadsheetOutput } from './worksheets.js';
 
 const readRangeInput = sheetInput.extend({
@@ -50,7 +52,7 @@ export const readRange = defineAction({
         majorDimension: args.input.majorDimension,
         valueRenderOption: args.input.valueRenderOption,
       },
-      requestOptions(args.req),
+      requestOptions(args.signal),
     );
 
     return {
@@ -82,7 +84,7 @@ export const findSpreadsheets = defineAction({
   input: findSpreadsheetInput,
   output: z.object({ found: z.boolean(), spreadsheets: z.array(spreadsheetOutput) }),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const spreadsheets = [];
     let pageToken: string | undefined;
     const seen = new Set<string>();
@@ -99,7 +101,7 @@ export const findSpreadsheets = defineAction({
           pageSize: 1000,
           pageToken,
         },
-        requestOptions(req),
+        requestOptions(signal),
       );
 
       spreadsheets.push(...z.array(spreadsheetOutput).parse(data.files ?? []));
@@ -138,10 +140,10 @@ export const findWorksheets = defineAction({
   input: findWorksheetInput,
   output: z.object({ found: z.boolean(), worksheets: z.array(worksheetOutput) }),
   idempotent: true,
-  async run({ client, req, input }) {
+  async run({ client, signal, input }) {
     const { data } = await client.sheets.spreadsheets.get(
       { spreadsheetId: input.spreadsheetId, fields: 'sheets.properties' },
-      requestOptions(req),
+      requestOptions(signal),
     );
 
     const worksheets = (data.sheets ?? []).flatMap((sheet) =>

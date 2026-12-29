@@ -1,4 +1,4 @@
-import type { FrogBotRequest } from 'frogbot/pieces';
+import { fetchWithRetry } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { jiraAuth, type JiraOptions } from './config.js';
@@ -21,7 +21,6 @@ export type JiraClient = Awaited<ReturnType<typeof createJiraClient>>;
 
 const accessibleResourcesUrl = 'https://api.atlassian.com/oauth/token/accessible-resources';
 const apiRoots = { platform: '/rest/api/3', agile: '/rest/agile/1.0' } as const;
-const maxRetries = 3;
 
 const jiraErrorBody = z.object({
   errorMessages: z.array(z.string()).optional(),
@@ -68,30 +67,6 @@ async function failure(response: Response) {
     response.status,
     `Jira request failed (${response.status})${detail ? `: ${detail}` : ''}`,
   );
-}
-
-function retryDelay(header: string | null) {
-  const seconds = Number(header ?? 1);
-
-  return Number.isFinite(seconds) ? Math.min(Math.max(seconds, 0), 120) * 1000 : 1000;
-}
-
-function wait(ms: number, signal?: AbortSignal) {
-  return new Promise<void>((resolve, reject) => {
-    signal?.throwIfAborted();
-
-    const abort = () => {
-      clearTimeout(timer);
-      reject(signal?.reason instanceof Error ? signal.reason : new Error('Aborted.'));
-    };
-
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', abort);
-      resolve();
-    }, ms);
-
-    signal?.addEventListener('abort', abort, { once: true });
-  });
 }
 
 async function cloudSite(accessToken: string, siteUrl: string | undefined) {
@@ -153,40 +128,29 @@ export async function createJiraClient({ auth, options }: { auth: unknown; optio
   }
 
   async function response(request: JiraRequest) {
-    const target = url(request);
     const multipart = request.body instanceof FormData;
 
-    for (let attempt = 0; ; attempt++) {
-      const result = await fetch(target, {
-        method: request.method ?? 'GET',
-        headers: {
-          authorization,
-          accept: 'application/json',
-          ...(request.body === undefined || multipart
-            ? {}
-            : { 'content-type': 'application/json' }),
-          ...request.headers,
-        },
-        body:
-          request.body === undefined
-            ? undefined
-            : multipart
-              ? (request.body as FormData)
-              : JSON.stringify(request.body),
-        redirect: 'error',
-        signal: request.signal,
-      });
+    const result = await fetchWithRetry(url(request), {
+      method: request.method ?? 'GET',
+      headers: {
+        authorization,
+        accept: 'application/json',
+        ...(request.body === undefined || multipart ? {} : { 'content-type': 'application/json' }),
+        ...request.headers,
+      },
+      body:
+        request.body === undefined
+          ? undefined
+          : multipart
+            ? (request.body as FormData)
+            : JSON.stringify(request.body),
+      redirect: 'error',
+      signal: request.signal,
+    });
 
-      if (result.ok) return result;
+    if (!result.ok) throw await failure(result);
 
-      if (result.status === 429 && attempt < maxRetries) {
-        await result.body?.cancel();
-        await wait(retryDelay(result.headers.get('retry-after')), request.signal);
-        continue;
-      }
-
-      throw await failure(result);
-    }
+    return result;
   }
 
   async function request<T>(schema: z.ZodType<T>, args: JiraRequest): Promise<T> {
@@ -213,10 +177,4 @@ export async function createJiraClient({ auth, options }: { auth: unknown; optio
       headers.set('authorization', authorization);
     },
   };
-}
-
-export function signal(req: FrogBotRequest) {
-  req.signal?.throwIfAborted();
-
-  return req.signal ?? undefined;
 }

@@ -1,8 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { setAdminTheme } from './__helpers/adminTheme';
-import { themes, viewports } from './__helpers/viewShots';
-
 let problems: string[];
 
 test.beforeEach(({ page }) => {
@@ -53,9 +50,7 @@ async function menu(page: Page, name: string, item: string) {
   await page.getByRole('menuitem', { name: item }).click();
 }
 
-test('links two accounts of one piece, sets a default and disconnects one', async ({
-  page,
-}, testInfo) => {
+test('links two accounts of one piece, sets a default and disconnects one', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('/settings/connections');
   await link(page);
@@ -74,24 +69,6 @@ test('links two accounts of one piece, sets a default and disconnects one', asyn
   expect(first).not.toBe(second);
   await expect(row(page, first).getByText('Default')).toBeVisible();
   await expect(row(page, second).getByText('Default')).toHaveCount(0);
-
-  for (const colorScheme of themes) {
-    await setAdminTheme(page, colorScheme);
-    await page.emulateMedia({ colorScheme });
-    await page.goto('/settings/connections');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
-
-    for (const viewport of viewports) {
-      await page.setViewportSize(viewport);
-      await expect(group(page).getByText('2 accounts')).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-
-      await page.screenshot({
-        path: testInfo.outputPath(`linked-accounts-${colorScheme}-${viewport.width}.png`),
-        animations: 'disabled',
-      });
-    }
-  }
 
   await menu(page, second, 'Set as default');
 

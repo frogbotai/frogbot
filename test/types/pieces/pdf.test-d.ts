@@ -13,7 +13,13 @@ expectTypeOf<Parameters<typeof pdf.createPdfFromText>[0]['input']>().toEqualType
 }>();
 
 expectTypeOf(created).toEqualTypeOf<
-  Promise<{ id: string | number; filename: string; url?: string | undefined }>
+  Promise<{
+    id: string | number;
+    filename: string;
+    mimeType: string;
+    size: number;
+    url?: string | undefined;
+  }>
 >();
 
 const _createPdfFromTextRejectsCountPdfPagesInput = () =>

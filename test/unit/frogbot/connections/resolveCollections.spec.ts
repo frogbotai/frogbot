@@ -27,6 +27,13 @@ const createPiece = definePiece({
   actions: [],
 });
 
+const recursiveAuth = z.object({
+  token: z.string(),
+  get parent() {
+    return z.optional(recursiveAuth);
+  },
+});
+
 type UncheckedConnectionEntry = {
   piece: PieceInstance;
   oauth?: unknown;
@@ -67,27 +74,6 @@ describe('resolveConnectionsCollections', () => {
     expect(result.connections).toMatchObject({ enabled: false, entries: {} });
     expect(result.connections.slug).toBeUndefined();
     expect(result.collections).toBe(input.collections);
-  });
-
-  it.each([false, true])('reserves the slug when enabled is %s', (enabled) => {
-    expect(() =>
-      resolveConnectionsCollections(
-        config({
-          collections: [{ slug: 'connections', fields: [] }],
-          connections: enabled ? [{ piece: createPiece(), secret: true }] : [],
-        }),
-      ),
-    ).toThrow("Collection slug 'connections' is reserved");
-  });
-
-  it('rejects adoption markers', () => {
-    expect(() =>
-      resolveConnectionsCollections(
-        config({
-          collections: [{ slug: 'accounts', connections: true, fields: [] } as CollectionConfig],
-        }),
-      ),
-    ).toThrow('marker is no longer supported');
   });
 
   it.each([{ oauth: true }, { secret: true }, { oauth: true, secret: true }])(
@@ -250,6 +236,8 @@ describe('resolveConnectionsCollections', () => {
     z.object({ key: z.unknown() }),
     z.record(z.string(), z.string()),
     z.union([z.string(), z.object({ key: z.string() })]),
+    z.object({ pair: z.tuple([z.string()]) }),
+    recursiveAuth,
   ])('rejects an unrenderable auth schema %#', (auth) => {
     const piece = definePiece({
       slug: 'static',

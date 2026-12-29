@@ -1,9 +1,8 @@
 import type { Tool, ToolCtx } from 'frogbot';
-import { getPayloadConfig } from 'frogbot/internal';
 import { z } from 'zod';
 
-import { CUSTOM_KEY, type DeepResearchSettings, RUNS_SLUG } from './runs.js';
-import { checkActiveRuns, startRun } from './start.js';
+import { type DeepResearchSettings, findRun, RUNS_SLUG, runSettings } from './runs.js';
+import { activeRunsRefusal, startRun } from './start.js';
 
 export const CARD = '@frogbotai/plugin-deep-research/client#DeepResearchCard';
 
@@ -30,25 +29,12 @@ export type DeepResearchStarted = {
   filesCollection?: string;
 };
 
-function isSettings(value: unknown): value is DeepResearchSettings {
-  if (!value || typeof value !== 'object') return false;
-  const settings = value as Partial<DeepResearchSettings>;
+/** The plugin's settings, or the error that the plugin isn't installed. */
+export function settings(ctx: ToolCtx, slug: string): DeepResearchSettings {
+  const found = runSettings(ctx.req);
+  if (!found) throw new Error(`${slug} needs deepResearchPlugin() in plugins.`);
 
-  return (
-    typeof settings.folder === 'string' &&
-    typeof settings.maxActiveRuns === 'number' &&
-    typeof settings.users === 'string'
-  );
-}
-
-/** The plugin's settings from the runs collection's `custom`, or the error that the plugin isn't installed. */
-export async function settings(ctx: ToolCtx, slug: string): Promise<DeepResearchSettings> {
-  const config = await getPayloadConfig(ctx.req.frogbot.config);
-  const runs = config.collections.find((collection) => collection.slug === RUNS_SLUG);
-  const own: unknown = runs?.custom?.[CUSTOM_KEY];
-  if (!isSettings(own)) throw new Error(`${slug} needs deepResearchPlugin() in plugins.`);
-
-  return own;
+  return found;
 }
 
 /**
@@ -64,13 +50,14 @@ export const deepResearch: Tool<typeof startInput, DeepResearchStarted> = {
     "Research a question in depth on the web, in the background, and write a cited markdown report. In a chat the report is saved as a file of the chat, and the person can save it to Files; elsewhere it goes straight to Files. It takes several minutes. Before calling it, ask the person 1 to 3 short questions with the question tool about scope, time period, sources or the angle they care about, unless the request is already specific. Call it right after they answer. Then tell them it's running, that they can keep chatting or close the tab, and that the card shows progress and opens the report beside the chat when it's done. When the run ends, this result becomes its title, a short summary, the key sources and `file`, the report's file pointer; answer from that. Call read_research with the runId when you need the full report.",
   inputSchema: startInput,
   execute: async ({ folder, question, title }, ctx) => {
-    const { maxActiveRuns, users } = await settings(ctx, 'deep_research');
+    const { maxActiveRuns, users } = settings(ctx, 'deep_research');
     const user = ctx.req.user;
     if (user?.collection !== users) {
       throw new Error(`Sign in as a ${users} user to start deep research.`);
     }
 
-    await checkActiveRuns(ctx.req, user.id, maxActiveRuns);
+    const refusal = await activeRunsRefusal(ctx.req, user.id, maxActiveRuns);
+    if (refusal) throw new Error(refusal);
 
     const target = folder?.trim();
     const inChat = ctx.agent.chatId !== undefined;
@@ -111,17 +98,8 @@ export const readResearch: Tool<typeof readInput, Record<string, unknown>> = {
   inputSchema: readInput,
   maxOutput: { bytes: 200_000, lines: 5000 },
   execute: async ({ runId }, ctx) => {
-    await settings(ctx, 'read_research');
-    const found = await ctx.req.frogbot.find({
-      collection: RUNS_SLUG,
-      where: { id: { equals: runId } },
-      limit: 1,
-      depth: 0,
-      overrideAccess: ctx.overrideAccess,
-      req: ctx.req,
-    });
-
-    const run = found.docs[0];
+    settings(ctx, 'read_research');
+    const run = await findRun(ctx.req, runId, { overrideAccess: ctx.overrideAccess });
     if (!run) throw new Error(`No deep research run "${runId}" that you can read.`);
     if (run.status !== 'done') {
       throw new Error(

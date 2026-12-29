@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { richText, toAdf } from '../adf.js';
-import { signal } from '../client.js';
 import { aboutIssue, identifier, issueKey } from '../config.js';
 import { defineAction } from '../define.js';
 import { issue, issuePath } from '../records.js';
@@ -12,11 +11,7 @@ export const transitionIssue = defineAction({
   label: { en: 'Transition issue' },
   summary: ({ calls }) =>
     calls.length === 1
-      ? aboutIssue(
-          calls[0].input.issueKey,
-          (key) => `transitioned Jira issue ${key}`,
-          'transitioned a Jira issue',
-        )
+      ? aboutIssue(calls[0].input.issueKey, 'transitioned')
       : `transitioned ${calls.length} Jira issues`,
   description:
     "Move a Jira issue to a new status through a workflow transition, with an optional comment. Fails when the transition isn't available from the current status.",
@@ -28,7 +23,7 @@ export const transitionIssue = defineAction({
   output: z.object({ success: z.literal(true), issue }),
   idempotent: false,
   options: { issueKey: issueOptions, transitionId: transitionOptions },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const path = issuePath(input.issueKey);
 
     await client.request(z.unknown(), {
@@ -40,12 +35,12 @@ export const transitionIssue = defineAction({
           ? {}
           : { update: { comment: [{ add: { body: toAdf(input.comment) } }] } }),
       },
-      signal: signal(req),
+      signal,
     });
 
     return {
       success: true as const,
-      issue: await client.request(issue, { path, signal: signal(req) }),
+      issue: await client.request(issue, { path, signal }),
     };
   },
 });

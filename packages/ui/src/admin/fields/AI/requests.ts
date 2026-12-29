@@ -1,6 +1,7 @@
 import { toast } from '@payloadcms/ui';
 import { aiFieldPaths } from 'frogbot/fields';
 
+import { serverMessage } from '../../utilities/serverMessage.js';
 import { appendQuery } from '../../views/cells.js';
 import { aiRegenerateRequest } from './bulk.js';
 import type { AIFieldDoc } from './poller.js';
@@ -18,16 +19,13 @@ export type RequestRegenerateArgs = {
 type UpdateResponse = {
   doc?: AIFieldDoc;
   docs?: AIFieldDoc[];
-  errors?: { message?: string }[];
-  message?: string;
+  errors?: unknown[];
 };
 
 const RECORD_CHANGED = 'This record changed since it was loaded. Reload it and try again.';
 
 function requestError(response: Response, result: UpdateResponse): Error {
-  return new Error(
-    result.errors?.[0]?.message ?? result.message ?? (response.statusText || 'Request failed'),
-  );
+  return new Error(serverMessage(result) ?? (response.statusText || 'Request failed'));
 }
 
 async function patch(url: string, body: Record<string, unknown>) {

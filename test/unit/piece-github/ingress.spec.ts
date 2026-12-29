@@ -2,8 +2,6 @@ import { createHmac } from 'node:crypto';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 const host = vi.hoisted(() => ({ webhook: vi.fn() }));
 
 vi.mock('../../../packages/frogbot/src/channels/host.js', () => ({
@@ -184,6 +182,20 @@ describe('GitHub subscription ingress', () => {
         },
       }),
     );
+    expect(frogbot.queue).not.toHaveBeenCalled();
+  });
+
+  it('rejects text after a valid signature', async () => {
+    const { frogbot, request } = fixture();
+    const req = request({ raw: body });
+    const signature = createHmac('sha256', subscriptionSecret).update(body).digest('hex');
+
+    req.headers.set('x-hub-signature-256', `sha256=${signature}=junk`);
+
+    await expect(subscribedPost.handler(req as never)).rejects.toMatchObject({
+      errors: [expect.objectContaining({ message: 'GitHub webhook signature is invalid.' })],
+    });
+
     expect(frogbot.queue).not.toHaveBeenCalled();
   });
 

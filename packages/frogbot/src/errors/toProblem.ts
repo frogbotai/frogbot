@@ -1,8 +1,10 @@
 import type { Problem, ProblemEntry } from '@frogbotai/protocol';
 
 import { frogbotError } from './catalog.js';
-import { ERRORS_DOCS_URL, type FrogBotError, isFrogBotError } from './FrogBotError.js';
+import { ERRORS_DOCS_URL } from './docsUrl.js';
+import type { FrogBotError } from './FrogBotError.js';
 import { gatewayFrogBotError, isGatewayError } from './gateway.js';
+import { isFrogBotError } from './isFrogBotError.js';
 import { toFrogBotMessage } from './upstreamMessages.js';
 
 type PayloadErrorLike = Error & {
@@ -37,8 +39,6 @@ const PAYLOAD_CODES = {
 } as const;
 
 const PAYLOAD_INVALID_JSON = 'Invalid JSON';
-
-const SIGN_IN_HINT = 'Sign in, or send an API key in the Authorization header, then retry.';
 
 /**
  * Turns any thrown value into the `Problem` every surface sends. A `FrogBotError` keeps its code;
@@ -78,33 +78,23 @@ export function toFrogBotError(error: unknown, options: ToProblemOptions = {}): 
     });
   }
 
-  const code =
+  const known =
     error.message === PAYLOAD_INVALID_JSON && error.status === 400
       ? 'request.invalid-json'
       : PAYLOAD_CODES[error.name as keyof typeof PAYLOAD_CODES];
 
   const status = error.status ?? 500;
+  const code = known ?? (status >= 500 ? 'internal' : 'request.rejected');
 
-  const hidden = isHidden(error, status, options);
-
-  if (hidden && (!code || error.isPublic === false)) {
-    return frogbotError(code ?? (status >= 500 ? 'internal' : 'request.rejected'), {
-      status,
-      cause: error,
-    });
+  if (isHidden(error, status, options) && (!known || error.isPublic === false)) {
+    return frogbotError(code, { status, cause: error });
   }
 
-  if (code === 'auth.forbidden' && options.signedIn === false) {
-    return frogbotError(code, {
-      detail: toFrogBotMessage(error.message),
-      hint: SIGN_IN_HINT,
-      status,
-      cause: error,
-    });
-  }
+  const signInFirst = code === 'auth.forbidden' && options.signedIn === false;
 
-  return frogbotError(code ?? (status >= 500 ? 'internal' : 'request.rejected'), {
+  return frogbotError(code, {
     detail: toFrogBotMessage(error.message),
+    ...(signInFirst ? { hint: frogbotError.definitions['auth.unauthenticated'].hint } : {}),
     status,
     cause: error,
   });

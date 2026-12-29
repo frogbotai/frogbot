@@ -10,14 +10,12 @@ const inputSchema = z.object({
   isDemo: z.boolean().optional(),
 });
 
-const output = z
-  .object({
-    id: z.number().int(),
-    uuid: z.string(),
-    name: z.string(),
-    api_token: z.string(),
-  })
-  .passthrough();
+const output = z.looseObject({
+  id: z.number().int(),
+  uuid: z.string(),
+  name: z.string(),
+  api_token: z.string(),
+});
 
 export const createProject = defineAction({
   slug: 'createProject',
@@ -35,17 +33,11 @@ export const createProject = defineAction({
   output,
   idempotent: false,
   async run({ input, client }) {
-    const response = await client.request({
-      method: 'POST',
-      path: '/api/projects/',
-      body: {
-        name: input.name,
-        slack_incoming_webhook: input.slackIncomingWebhook,
-        anonymize_ips: input.anonymizeIps,
-        is_demo: input.isDemo,
-      },
-    });
-
-    return response.body as z.output<typeof output>;
+    return (await client.post('/api/projects/', {
+      name: input.name,
+      slack_incoming_webhook: input.slackIncomingWebhook,
+      anonymize_ips: input.anonymizeIps,
+      is_demo: input.isDemo,
+    })) as z.output<typeof output>;
   },
 });

@@ -196,6 +196,7 @@ export interface Config {
     collections: CollectionsWidget;
     'collection-query': CollectionQueryWidget;
     activity: ActivityWidget;
+    'upload-dropzone': UploadDropzoneWidget;
   };
   user: User;
   jobs: {
@@ -276,6 +277,7 @@ export interface User {
         | 'openai/gpt-6.2-sol-healthcare'
         | 'openai/gpt-6.3-astra'
         | 'openai/gpt-6.3-astra-healthcare'
+        | 'openai/gpt-realtime-whisper'
         | 'openai/text-embedding-3-large'
         | 'openai/text-embedding-3-small'
         | 'openai/text-embedding-ada-002'
@@ -375,6 +377,19 @@ export interface File {
   };
   focalX?: number | null;
   focalY?: number | null;
+  variants?: {
+    thumbnail?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+      prefix?: string | null;
+      _objectKey?: string | null;
+      _stored?: boolean | null;
+    };
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -610,6 +625,7 @@ export interface UsageLog {
   cacheWriteTokens?: number | null;
   reasoningTokens?: number | null;
   totalTokens: number;
+  audioSeconds?: number | null;
   /**
    * Decimal amount in USD, in whole units, not minor units such as cents
    */
@@ -648,8 +664,6 @@ export interface FrogBotWaitpoint {
     | boolean
     | null;
   dispatched: boolean;
-  dispatchOwner?: string | null;
-  dispatchLeaseUntil?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -733,6 +747,23 @@ export interface FilesSelect {
       };
   focalX?: boolean;
   focalY?: boolean;
+  variants?:
+    | boolean
+    | {
+        thumbnail?:
+          | boolean
+          | {
+              url?: boolean;
+              width?: boolean;
+              height?: boolean;
+              mimeType?: boolean;
+              filesize?: boolean;
+              filename?: boolean;
+              prefix?: boolean;
+              _objectKey?: boolean;
+              _stored?: boolean;
+            };
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -927,6 +958,7 @@ export interface UsageLogsSelect {
   cacheWriteTokens?: boolean;
   reasoningTokens?: boolean;
   totalTokens?: boolean;
+  audioSeconds?: boolean;
   costUSD?: boolean;
   finishReason?: boolean;
   clientUserId?: boolean;
@@ -950,8 +982,6 @@ export interface FrogBotWaitpointsSelect {
   until?: boolean;
   data?: boolean;
   dispatched?: boolean;
-  dispatchOwner?: boolean;
-  dispatchLeaseUntil?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -982,7 +1012,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'users' | 'folders' | 'chats' | 'usage-logs';
+    relatedCollection: 'users' | 'files' | 'folders' | 'chats' | 'usage-logs';
     where?:
       | {
           [k: string]: unknown;
@@ -1006,9 +1036,19 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?:
-      ('users' | 'folders' | 'chats' | 'usage-logs')[] | null;
+      ('users' | 'files' | 'folders' | 'chats' | 'usage-logs')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "upload-dropzone_widget".
+ */
+export interface UploadDropzoneWidget {
+  data?: {
+    excludedCollections?: 'files'[] | null;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1210,6 +1250,7 @@ declare module 'frogbot' {
       | 'openai/gpt-6.2-sol-healthcare'
       | 'openai/gpt-6.3-astra'
       | 'openai/gpt-6.3-astra-healthcare'
+      | 'openai/gpt-realtime-whisper'
       | 'openai/text-embedding-3-large'
       | 'openai/text-embedding-3-small'
       | 'openai/text-embedding-ada-002'

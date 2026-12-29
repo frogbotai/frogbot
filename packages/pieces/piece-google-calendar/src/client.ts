@@ -1,5 +1,4 @@
-import type { FrogBotRequest } from 'frogbot';
-import { type calendar_v3, google } from 'googleapis';
+import { auth as google, calendar, type calendar_v3 } from '@googleapis/calendar';
 
 import { googleCalendarAuth } from './config.js';
 
@@ -7,14 +6,10 @@ export type GoogleCalendar = calendar_v3.Calendar;
 
 export function createGoogleCalendarClient({ auth }: { auth: unknown }) {
   const credential = googleCalendarAuth.parse(auth);
-  const oauth = new google.auth.OAuth2();
+  const oauth = new google.OAuth2();
+  oauth.setCredentials({ access_token: credential.accessToken });
 
-  oauth.setCredentials({
-    access_token: credential.accessToken,
-    refresh_token: credential.refreshToken,
-  });
-
-  return google.calendar({ version: 'v3', auth: oauth });
+  return calendar({ version: 'v3', auth: oauth });
 }
 
 export async function authorize(client: GoogleCalendar, url: URL, headers: Headers) {
@@ -26,8 +21,8 @@ export async function authorize(client: GoogleCalendar, url: URL, headers: Heade
   (await auth.getRequestHeaders(url)).forEach((value, key) => headers.set(key, value));
 }
 
-export function requestOptions(req: FrogBotRequest) {
-  req.signal?.throwIfAborted();
+export function requestOptions(signal?: AbortSignal) {
+  signal?.throwIfAborted();
 
-  return { signal: req.signal ?? undefined, retry: false };
+  return { signal, retry: false };
 }

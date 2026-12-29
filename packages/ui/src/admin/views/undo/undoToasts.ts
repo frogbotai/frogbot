@@ -1,4 +1,5 @@
-import { mergePatch } from '../records/saveQueue.js';
+import { isRecord } from '../../../lib/isRecord.js';
+import { mergePaths } from '../cells.js';
 
 /** How long a toast with Undo stays; a merge, or the pointer leaving it, restarts the full time. */
 export const UNDO_LIFE = 5000;
@@ -21,21 +22,24 @@ export class UndoConflictError extends Error {
  * One record's change to undo. `revert` puts back `before`. When a merged toast holds two
  * changes to one record, the befores merge with the earlier value winning on a shared path, and
  * the first change's `revert` (its anchors and columns) and the latest change's `since` are kept,
- * so Undo returns the record to where it started.
+ * so Undo returns the record to where it started. Two changes sent differently, such as edits in
+ * two languages, are each reverted on their own, the latest first.
  */
 export type UndoChange<B = unknown> = {
   before: B;
   /** The record, such as `tasks:42`. */
   key: string;
   revert: (before: B, since?: string) => Promise<void>;
+  /** How `revert` saves, such as its `locale`. Only changes that save the same way merge. */
+  sentAs?: string;
   /** The record's `updatedAt` after this change, for views that refuse to undo over a newer edit. */
   since?: string;
 };
 
-/** A live undo toast as the screen draws it. */
 /** A second button on an undo toast, beside Undo, such as Show for a card moved into a folded column. */
 export type UndoToastExtra = { label: string; run: () => void };
 
+/** A live undo toast as the screen draws it. */
 export type UndoToastState = {
   /** How many changes it undoes. */
   count: number;
@@ -93,15 +97,25 @@ const browserTimers: UndoTimers = {
 
 type Failure = { change: UndoChange; error: unknown };
 
-const isPatch = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 function mergeChange(earlier: UndoChange | undefined, later: UndoChange): UndoChange {
   if (!earlier) return later;
 
+  if (earlier.sentAs !== later.sentAs) {
+    let isLaterReverted = false;
+
+    return {
+      ...later,
+      revert: async (before, since) => {
+        if (!isLaterReverted) await later.revert(before, since);
+        isLaterReverted = true;
+        await earlier.revert(earlier.before);
+      },
+    };
+  }
+
   const before =
-    isPatch(earlier.before) && isPatch(later.before)
-      ? mergePatch(later.before, earlier.before)
+    isRecord(earlier.before) && isRecord(later.before)
+      ? mergePaths(later.before, earlier.before)
       : earlier.before;
 
   return { ...earlier, before, since: later.since };

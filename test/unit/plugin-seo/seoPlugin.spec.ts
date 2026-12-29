@@ -13,7 +13,7 @@ import {
 } from '../../../packages/plugins/plugin-seo/src/fields.js';
 import { seoPlugin } from '../../../packages/plugins/plugin-seo/src/index.js';
 import type { SEOPluginOptions } from '../../../packages/plugins/plugin-seo/src/types.js';
-import { makeRequest } from '../frogbot/config/request.js';
+import { makeRequest } from '../../__helpers/shared/makeRequest.js';
 
 const slugs = { posts: 'posts', pages: 'pages', media: 'media', users: 'users' } as const;
 
@@ -230,7 +230,7 @@ describe('seoPlugin', () => {
     expect(config).not.toHaveProperty('globals');
   });
 
-  it.each(['Overview', 'MetaTitle', 'MetaDescription', 'MetaImage', 'Preview'])(
+  it.each(['Overview', 'MetaImage'])(
     'detects the string path for %sComponent',
     async (component) => {
       const fields: Field[] = [

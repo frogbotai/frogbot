@@ -1,19 +1,13 @@
 import type { TextField } from '../../config/types.js';
 import { applyFieldKind } from '../applyFieldKind.js';
 import { rejectFieldOptions } from '../rejectFieldOptions.js';
+import { SINGLE_VALUE_KEYS, type SingleValueArgs } from '../singleValue.js';
 import { getPhoneHref } from './formatPhone.js';
 
-export type PhoneFieldArgs = Omit<
-  Extract<TextField, { hasMany?: false | undefined }>,
-  'type' | 'hasMany' | 'minRows' | 'maxRows'
->;
+export type PhoneFieldArgs = SingleValueArgs<TextField>;
 
 export function phoneField(args: PhoneFieldArgs): TextField {
-  rejectFieldOptions({
-    factory: 'phoneField',
-    field: args,
-    keys: ['hasMany', 'minRows', 'maxRows'],
-  });
+  rejectFieldOptions({ factory: 'phoneField', field: args, keys: SINGLE_VALUE_KEYS });
 
   return applyFieldKind(
     { ...args, type: 'text' },

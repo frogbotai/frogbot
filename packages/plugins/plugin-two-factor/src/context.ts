@@ -1,6 +1,14 @@
-import { type FrogBotError, frogbotError, type FrogBotRequest, problemResponse } from 'frogbot';
+import {
+  commitTransaction,
+  type FrogBotError,
+  frogbotError,
+  type FrogBotRequest,
+  initTransaction,
+  killTransaction,
+  problemResponse,
+} from 'frogbot';
 import { toPayloadRequest } from 'frogbot/internal';
-import { commitTransaction, initTransaction, killTransaction, type PayloadRequest } from 'payload';
+import type { Collection, PayloadRequest, SanitizedConfig } from 'payload';
 
 import { twoFactorError, type TwoFactorErrorCode } from './errors.js';
 
@@ -30,7 +38,7 @@ export type TwoFactorEmail = (
   | { subject: string; text: string; html?: string }
   | Promise<{ subject: string; text: string; html?: string }>;
 
-/** Options for `twoFactor()`. */
+/** Options for `twoFactorPlugin()`. */
 export type TwoFactorPluginOptions = {
   /** The auth collection that gets two-factor sign-in. Defaults to `admin.user`. */
   collection?: string;
@@ -48,7 +56,7 @@ export type TwoFactorPluginOptions = {
   keysURL?: string;
 };
 
-/** `twoFactor` options with defaults filled, read by other plugins through `plugins['plugin-two-factor']`. */
+/** `twoFactorPlugin()` options with defaults filled, read by other plugins through `plugins['plugin-two-factor']`. */
 export type TwoFactorResolvedOptions = Omit<
   Required<TwoFactorPluginOptions>,
   'collection' | 'emails' | 'keysURL'
@@ -108,10 +116,22 @@ export function hasTwoFactor(user: unknown): boolean {
   );
 }
 
-export const payloadRequest = (req: FrogBotRequest): PayloadRequest => toPayloadRequest(req);
+/**
+ * What Payload's auth operations and admin settings need and `frogbot` has no public form of:
+ * the Payload request, the auth collection as Payload runs it, and the admin config.
+ */
+export function payloadAuth(
+  req: FrogBotRequest,
+  slug: string,
+): { req: PayloadRequest; collection: Collection; admin: SanitizedConfig['admin'] } {
+  const payloadReq = toPayloadRequest(req);
+  const { collections, config } = payloadReq.payload;
+
+  return { req: payloadReq, collection: collections[slug], admin: config.admin };
+}
 
 export function routes(req: FrogBotRequest, slug: string) {
-  const { config } = payloadRequest(req).payload;
+  const { config } = req.frogbot;
   const api = config.routes.api.replace(/\/+$/, '');
   const base = `${api}/${slug}/two-factor`;
   const origin = config.serverURL || new URL(req.url!).origin;
@@ -121,7 +141,7 @@ export function routes(req: FrogBotRequest, slug: string) {
     origin,
     admin: config.routes.admin,
     secure: new URL(origin).protocol === 'https:',
-    cookiePrefix: config.cookiePrefix || 'payload',
+    cookiePrefix: config.cookiePrefix,
   };
 }
 
@@ -130,11 +150,9 @@ export async function readUser(
   slug: string,
   id: string | number,
 ): Promise<TwoFactorUser | null> {
-  const payloadReq = payloadRequest(req);
-
-  return payloadReq.payload.db.findOne<TwoFactorUser>({
+  return req.frogbot.db.findOne<TwoFactorUser>({
     collection: slug,
-    req: payloadReq,
+    req,
     where: { id: { equals: id } },
   });
 }
@@ -158,20 +176,16 @@ export async function writeUser({
   sessions?: 'all' | 'others';
   keep?: string;
 }): Promise<void> {
-  const payloadReq = payloadRequest(req);
-  const { payload } = payloadReq;
-  const useSessions = Boolean(payload.collections[slug]?.config.auth?.useSessions);
-  const shouldCommit = await initTransaction(payloadReq);
+  const { db } = req.frogbot;
+  const auth = req.frogbot.collections[slug]?.config.auth;
+  const useSessions = Boolean(auth && auth.useSessions);
+  const shouldCommit = await initTransaction(req);
 
   try {
     let next: Record<string, unknown> = { ...data };
 
     if (sessions && useSessions) {
-      const user = await payload.db.findOne<TwoFactorUser>({
-        collection: slug,
-        req: payloadReq,
-        where: { id: { equals: id } },
-      });
+      const user = await readUser(req, slug, id);
 
       if (user) {
         next = {
@@ -187,31 +201,20 @@ export async function writeUser({
     }
 
     if (Object.keys(next).length) {
-      await payload.db.updateOne({
+      await db.updateOne({
         id,
         collection: slug,
         data: next,
-        req: payloadReq,
+        req,
         returning: false,
       });
     }
 
-    if (shouldCommit) await commitTransaction(payloadReq);
+    if (shouldCommit) await commitTransaction(req);
   } catch (error) {
-    await killTransaction(payloadReq);
+    if (shouldCommit) await killTransaction(req);
     throw error;
   }
-}
-
-/** `value` as a path on `origin`, or `null` when it points anywhere else. */
-export function safeReturnTo(value: string, origin: string): string | null {
-  if (!value.startsWith('/') || value !== value.trim() || /[\\\p{Cc}]/u.test(value)) return null;
-
-  const url = new URL(value, origin);
-
-  return url.origin === new URL(origin).origin && !url.pathname.startsWith('//')
-    ? `${url.pathname}${url.search}${url.hash}`
-    : null;
 }
 
 /** Reads a JSON object or URL-encoded body; `body` is `null` when it is neither. `form` is true for the browser's own form posts. */

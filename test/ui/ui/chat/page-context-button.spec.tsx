@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 async function loadPageContextButton() {
@@ -35,9 +36,34 @@ describe('PageContextButton', () => {
 
     expect(addPageContext).toHaveBeenCalledWith(1);
 
-    fireEvent.mouseDown(document.body);
+    await userEvent.click(screen.getByRole('button', { name: 'Outside' }));
 
     await waitFor(() => expect(screen.queryByText('Example tab')).toBeNull());
+  });
+
+  it('closes on Escape and gives focus back to the button', async () => {
+    const PageContextButton = await loadPageContextButton();
+    const user = userEvent.setup();
+
+    render(
+      <PageContextButton
+        isLoading={false}
+        getOpenTabs={vi.fn().mockResolvedValue({ success: true, tabs: [tab] })}
+        addPageContext={vi.fn()}
+        removePageContext={vi.fn()}
+        selectedTabIds={new Set()}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: 'Add tab context' });
+
+    await user.click(button);
+    await screen.findByText('Example tab');
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByText('Example tab')).toBeNull());
+
+    expect(document.activeElement).toBe(button);
   });
 
   it('removes selected tab context', async () => {

@@ -1,9 +1,9 @@
-import type { DocID, FrogBot, FrogBotRequest } from 'frogbot';
+import type { DocID, FrogBot, FrogBotRequest, Where } from 'frogbot';
 import { FROGBOT_QUEUE } from 'frogbot';
-import { toPayloadRequest, updateColumns } from 'frogbot/internal';
-import type { Where } from 'payload';
+import { updateColumns } from 'frogbot/internal';
 
-import { ADOPT_TASK, type DriveRuntime, relationId } from './runtime.js';
+import { relationId } from './entry.js';
+import { ADOPT_TASK, type DriveRuntime, existingUsers, patchVersions } from './runtime.js';
 
 const PAGE = 500;
 
@@ -37,8 +37,7 @@ function authorTargets(
   req: FrogBotRequest,
   collection: string,
 ): Partial<Record<AuthorField, AuthorTarget>> {
-  const fields =
-    toPayloadRequest(req).payload.collections[collection]?.config.flattenedFields ?? [];
+  const fields = req.frogbot.collections[collection]?.config.flattenedFields ?? [];
 
   return Object.fromEntries(
     AUTHOR_FIELDS.flatMap((name) => {
@@ -49,26 +48,6 @@ function authorTargets(
       return field?.type === 'relationship' ? [[name, field.relationTo] as const] : [];
     }),
   );
-}
-
-async function existingUsers(
-  runtime: DriveRuntime,
-  req: FrogBotRequest,
-  ids: DocID[],
-): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
-
-  const { docs } = await req.frogbot.find({
-    collection: runtime.usersSlug,
-    where: { id: { in: ids } },
-    select: {},
-    pagination: false,
-    depth: 0,
-    overrideAccess: true,
-    req,
-  });
-
-  return new Set(docs.map((doc) => String(doc.id)));
 }
 
 async function firstUser(runtime: DriveRuntime, req: FrogBotRequest): Promise<DocID | undefined> {
@@ -109,37 +88,6 @@ function fixOf(
   }
 
   return { data, counts };
-}
-
-async function ownVersions(
-  req: FrogBotRequest,
-  collection: string,
-  id: DocID,
-  owner: unknown,
-): Promise<void> {
-  if (owner === undefined) return;
-
-  const payloadReq = toPayloadRequest(req);
-  const { docs } = await req.frogbot.db.findVersions({
-    collection,
-    where: { parent: { equals: id } },
-    pagination: false,
-    req: payloadReq,
-  });
-
-  for (const row of docs as {
-    id: DocID;
-    updatedAt: string;
-    version: Record<string, unknown>;
-  }[]) {
-    await req.frogbot.db.updateVersion({
-      collection,
-      id: row.id,
-      versionData: { version: { ...row.version, owner }, updatedAt: row.updatedAt },
-      req: payloadReq,
-      returning: false,
-    });
-  }
 }
 
 /**
@@ -194,13 +142,15 @@ export async function adoptPage(
     const fix = fixOf(isFile, doc, author, fallback);
 
     await updateColumns({
-      req: toPayloadRequest(req),
+      req,
       collection,
       where: { and: [{ id: { equals: doc.id } }, UNSTAMPED] },
       data: fix.data,
     });
 
-    if (isFile) await ownVersions(req, collection, doc.id, fix.data.owner);
+    if (isFile && fix.data.owner !== undefined) {
+      await patchVersions(req, collection, doc.id, () => ({ owner: fix.data.owner }));
+    }
 
     counts.owned += fix.counts.owned;
     counts.toFirstUser += fix.counts.toFirstUser;
@@ -234,7 +184,7 @@ export async function runAdopt(
       queue: FROGBOT_QUEUE,
       input: { collection: input.collection, ...total },
       overrideAccess: true,
-      req: toPayloadRequest(req),
+      req,
     });
 
     return;

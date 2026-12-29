@@ -35,7 +35,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('calendar drop spot (116 rule 4)', () => {
+describe('calendar drop spot', () => {
   it('a time slot starts at the snapped wall time under the pointer, for the default length', () => {
     under(document.createElement('span'), column('2026-09-08'));
 

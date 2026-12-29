@@ -1,17 +1,12 @@
 import type { ClientField } from 'payload';
 
+import { isEmptyValue } from '../../../fields/kind.js';
 import { getPath } from '../../cells.js';
 import { sentence, type Translate } from '../../notify.js';
 
 type Label = Record<string, string> | string;
 
 type Option = Label | { label: Label; value: string };
-
-function isEmpty(value: unknown): boolean {
-  return (
-    value === null || value === undefined || value === '' || (Array.isArray(value) && !value.length)
-  );
-}
 
 function readLabel(field: ClientField): Label | undefined {
   const label = 'label' in field ? field.label : undefined;
@@ -48,7 +43,7 @@ export function cellChangeLabel({
     return sentence(t(value ? 'frogbot:toastChecked' : 'frogbot:toastUnchecked', { field: name }));
   }
 
-  if (isEmpty(value)) return sentence(t('frogbot:toastCleared', { field: name }));
+  if (isEmptyValue(value)) return sentence(t('frogbot:toastCleared', { field: name }));
 
   if ((field.type === 'select' || field.type === 'radio') && typeof value === 'string') {
     const option = (field.options as Option[]).find((candidate) =>

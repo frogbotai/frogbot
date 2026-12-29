@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -85,14 +85,5 @@ describe('docs fences gate', () => {
 
     expect(result.code).toBe(0);
     expect(result.output).toContain('[check-docs-fences] OK - 1 files and 4 fences scanned.');
-  });
-
-  it('uses bash for migrations commands', () => {
-    const migrations = readFileSync(join(repoRoot, 'docs', 'database', 'migrations.mdx'), 'utf8');
-
-    const fences = migrations.match(/^```\w*\nnpx frogbot migrate/gm) ?? [];
-
-    expect(fences.length).toBeGreaterThan(0);
-    expect(fences.filter((fence) => !fence.startsWith('```bash\n'))).toEqual([]);
   });
 });

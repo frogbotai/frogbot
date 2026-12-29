@@ -11,7 +11,6 @@ import { getCellEditMode, getFieldKindType } from '../admin/views/cellEdit.js';
 import { SUMMARY_OPERATIONS, type SummaryKind } from '../admin/views/summary.js';
 import type { CollectionView, CollectionViewMetadata } from '../admin/views/types.js';
 import {
-  didYouMean,
   findViewConfigProblems,
   isKnownViewType,
   reportViewConfigProblems,

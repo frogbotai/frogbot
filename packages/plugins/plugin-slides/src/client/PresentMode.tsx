@@ -1,5 +1,7 @@
 'use client';
 
+import './PresentMode.css';
+
 import { Dialog, DialogContent, DialogTitle } from '@frogbotai/ui';
 import {
   BookOpenIcon,
@@ -10,25 +12,17 @@ import {
   MessageSquareTextIcon,
   XIcon,
 } from '@frogbotai/ui/icons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   extractSlideTitle,
   extractSpeakerNotes,
   isSlideSkipped,
-  resolveSlideTransition,
   type SlidesDeck,
 } from '../schema.js';
 import { SlideCanvas } from './SlideCanvas.js';
 import { openSpeakerNotesPopup, updateSpeakerNotesPopup } from './speaker-notes-window.js';
-
-function countSlideSteps(html: string): number {
-  if (typeof DOMParser === 'undefined') return 0;
-
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-
-  return doc.querySelectorAll('.fragment, [data-build-in]').length;
-}
+import { useSlidePlayer } from './useSlidePlayer.js';
 
 function formatElapsed(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -43,7 +37,6 @@ export type PresentModeProps = {
   onExit: () => void;
 };
 
-/** Fullscreen presentation player with fragments, transitions, Wake Lock, blank screens, and Speaker Notes popup. */
 export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) {
   const activeSlides = useMemo(
     () => deck.slides.filter((slide) => !isSlideSkipped(slide)),
@@ -55,18 +48,8 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
     [activeSlides],
   );
 
-  const [position, setIndex] = useState(() =>
-    Math.max(
-      0,
-      activeSlides.findIndex((slide) => slide.id === initialSlideId),
-    ),
-  );
-
-  const index = Math.max(0, Math.min(position, activeSlides.length - 1));
-  const [step, setStep] = useState(0);
-  const [ended, setEnded] = useState(false);
-  const [blank, setBlank] = useState<'none' | 'black' | 'white'>('none');
-  const [transitionClass, setTransitionClass] = useState<string>('');
+  const player = useSlidePlayer(activeSlides, initialSlideId, onExit);
+  const { index, currentSlide, step, totalSteps, ended, blank, setBlank } = player;
   const [inlineNotesOpen, setInlineNotesOpen] = useState(false);
   const [popupBlockedNotice, setPopupBlockedNotice] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -77,13 +60,7 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
   const notesWinRef = useRef<Window | null>(null);
   const digitBufferRef = useRef({ value: '', time: 0 });
 
-  const currentSlide = activeSlides[index];
-  const nextSlide = activeSlides[index + 1];
-  const totalSteps = useMemo(
-    () => (currentSlide ? countSlideSteps(currentSlide.html) : 0),
-    [currentSlide],
-  );
-
+  const nextSlide = activeSlides.at(index + 1);
   const currentNotes = useMemo(
     () => (currentSlide ? extractSpeakerNotes(currentSlide) : ''),
     [currentSlide],
@@ -137,84 +114,23 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
     };
   }, [root]);
 
-  const stepForward = useCallback(() => {
-    if (blank !== 'none') {
-      setBlank('none');
+  const latestPlayer = useRef(player);
 
-      return;
-    }
+  useEffect(() => {
+    latestPlayer.current = player;
+  });
 
-    if (ended || !currentSlide) {
-      onExit();
-
-      return;
-    }
-
-    if (step < totalSteps) {
-      setStep((s) => s + 1);
-
-      return;
-    }
-
-    if (index < activeSlides.length - 1) {
-      const transition = resolveSlideTransition(currentSlide);
-      setTransitionClass(transition === 'none' ? '' : `is-transition-${transition}`);
-      setIndex(index + 1);
-      setStep(0);
-    } else {
-      setEnded(true);
-    }
-  }, [activeSlides.length, blank, currentSlide, ended, index, onExit, step, totalSteps]);
-
-  const stepBackward = useCallback(() => {
-    if (blank !== 'none') {
-      setBlank('none');
-
-      return;
-    }
-
-    if (ended) {
-      setEnded(false);
-
-      return;
-    }
-
-    if (step > 0) {
-      setStep((s) => s - 1);
-
-      return;
-    }
-
-    if (index > 0) {
-      const prev = activeSlides[index - 1];
-
-      setIndex(index - 1);
-      setStep(prev ? countSlideSteps(prev.html) : 0);
-    }
-  }, [activeSlides, blank, ended, index, step]);
-
-  const jumpTo = useCallback(
-    (targetIdx: number) => {
-      const clamped = Math.max(0, Math.min(activeSlides.length - 1, targetIdx));
-
-      setEnded(false);
-      setBlank('none');
-      setIndex(clamped);
-      setStep(0);
-    },
-    [activeSlides.length],
-  );
-
-  const toggleFullscreen = useCallback(() => {
+  const toggleFullscreen = () => {
     if (!root || !document.fullscreenEnabled) return;
+
     if (document.fullscreenElement === root) {
       void document.exitFullscreen().catch(() => undefined);
     } else {
       void root.requestFullscreen().catch(() => undefined);
     }
-  }, [root]);
+  };
 
-  const syncNotesPopup = useCallback(() => {
+  const syncNotesPopup = () =>
     updateSpeakerNotesPopup(notesWinRef.current, {
       ended,
       index,
@@ -225,57 +141,20 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
       notes: currentNotes,
       nextTitle: nextSlide ? extractSlideTitle(nextSlide, index + 1) : null,
     });
-  }, [
-    activeSlides.length,
-    currentNotes,
-    elapsedSeconds,
-    ended,
-    index,
-    nextSlide,
-    step,
-    totalSteps,
-  ]);
 
-  useEffect(() => {
-    syncNotesPopup();
-  }, [syncNotesPopup]);
+  useEffect(syncNotesPopup);
 
-  const openNotesWindow = useCallback(() => {
+  const openNotesWindow = () => {
     if (notesWinRef.current && !notesWinRef.current.closed) {
       notesWinRef.current.focus();
-      syncNotesPopup();
 
       return;
     }
 
-    const win = openSpeakerNotesPopup((direction) => {
-      window.dispatchEvent(new CustomEvent('fb-slides-present-nav', { detail: direction }));
-    });
-
-    if (!win) {
-      setPopupBlockedNotice(true);
-
-      return;
-    }
-
-    notesWinRef.current = win;
-    setPopupBlockedNotice(false);
+    notesWinRef.current = openSpeakerNotesPopup((direction) => latestPlayer.current[direction]());
+    setPopupBlockedNotice(!notesWinRef.current);
     syncNotesPopup();
-  }, [syncNotesPopup]);
-
-  useEffect(() => {
-    const onNav = (e: Event) => {
-      const detail = (e as CustomEvent<string>).detail;
-
-      if (detail === 'prev') stepBackward();
-
-      if (detail === 'next') stepForward();
-    };
-
-    window.addEventListener('fb-slides-present-nav', onNav);
-
-    return () => window.removeEventListener('fb-slides-present-nav', onNav);
-  }, [stepBackward, stepForward]);
+  };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -316,7 +195,7 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
         else openNotesWindow();
       } else if (key === 'home' || key === 'end') {
         event.preventDefault();
-        jumpTo(key === 'home' ? 0 : activeSlides.length - 1);
+        player.jumpTo(key === 'home' ? 0 : activeSlides.length - 1);
       } else if (/^[0-9]$/.test(key)) {
         event.preventDefault();
         const digits = digitBufferRef.current;
@@ -324,33 +203,23 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
         digits.value = (now - digits.time < 700 ? digits.value : '') + key;
         digits.time = now;
         const parsed = Number(digits.value);
-        if (parsed >= 1 && parsed <= activeSlides.length) jumpTo(parsed - 1);
+        if (parsed >= 1 && parsed <= activeSlides.length) player.jumpTo(parsed - 1);
       } else if (
         (key === ' ' && event.shiftKey) ||
         ['arrowleft', 'arrowup', 'backspace', 'pageup', 'p'].includes(key)
       ) {
         event.preventDefault();
-        stepBackward();
+        player.previous();
       } else if (['arrowright', 'arrowdown', ' ', 'pagedown', 'enter', 'n'].includes(key)) {
         event.preventDefault();
-        stepForward();
+        player.next();
       }
     };
 
     window.addEventListener('keydown', onKeyDown, true);
 
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [
-    activeSlides.length,
-    blank,
-    hasNotes,
-    jumpTo,
-    onExit,
-    openNotesWindow,
-    stepBackward,
-    stepForward,
-    toggleFullscreen,
-  ]);
+  });
 
   const fullScreenLabel = isFullscreen ? 'Exit full screen' : 'Full screen';
   const notesLabel = inlineNotesOpen ? 'Hide notes below slide' : 'Show notes below slide';
@@ -384,17 +253,17 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
             </button>
           ) : (
             <div
-              className={`fb-slides-present__slide-frame ${transitionClass}`}
+              className={`fb-slides-present__slide-frame ${player.transitionClass}`}
               key={currentSlide.id}
               onAnimationEnd={(event) => {
-                if (event.target === event.currentTarget) setTransitionClass('');
+                if (event.target === event.currentTarget) player.clearTransition();
               }}
             >
               <SlideCanvas
                 css={deck.css}
                 faces={deck.faces}
                 mode="present"
-                onStageClick={stepForward}
+                onStageClick={player.next}
                 revealedSteps={step}
                 size={deck.size}
                 slide={currentSlide}
@@ -419,7 +288,7 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
                 className="fb-slide-left-1"
                 aria-label="Previous slide"
                 disabled={index === 0 && step === 0 && !ended && blank === 'none'}
-                onClick={stepBackward}
+                onClick={player.previous}
                 title="Previous slide"
                 type="button"
               >
@@ -431,7 +300,7 @@ export function PresentMode({ deck, initialSlideId, onExit }: PresentModeProps) 
               <button
                 className="fb-slide-right-1"
                 aria-label="Next slide"
-                onClick={stepForward}
+                onClick={player.next}
                 title="Next slide"
                 type="button"
               >

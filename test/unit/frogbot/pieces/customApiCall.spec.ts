@@ -413,7 +413,7 @@ describe('defineCustomApiCall', () => {
 
     expect(result.body).toEqual({
       id: 7,
-      name: 'report.pdf',
+      filename: 'report.pdf',
       mimeType: 'application/pdf',
       size: 3,
       url: '/api/files/file/report.pdf',
@@ -444,7 +444,12 @@ describe('defineCustomApiCall', () => {
     const req = request({ config: { files: { slug: 'files' } }, create });
     const result = await call({ path: '/files/%E0%A4%A', responseType: 'binary' }, piece(), req);
 
-    expect(result.body).toMatchObject({ id: 8, name: '%E0%A4%A', url: null });
+    expect(result.body).toEqual({
+      id: 8,
+      filename: '%E0%A4%A',
+      mimeType: 'application/octet-stream',
+      size: 1,
+    });
   });
 
   it('refuses a binary call before fetch when the app has no files collection', async () => {

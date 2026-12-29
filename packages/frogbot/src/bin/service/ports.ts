@@ -48,8 +48,6 @@ export function freePort(host = HOST): Promise<number> {
   });
 }
 
-export class PortTakenError extends Error {}
-
 /** `node (pid 123)` for the process listening on `port`, when `lsof` can tell. */
 export function portHolder(port: number): Promise<string | undefined> {
   return new Promise((resolve) => {
@@ -70,7 +68,7 @@ export function portHolder(port: number): Promise<string | undefined> {
 async function takenError(port: number, holder: (port: number) => Promise<string | undefined>) {
   const by = await holder(port);
 
-  return new PortTakenError(
+  return new Error(
     `[frogbot] port ${port} is taken${by ? ` by ${by}` : ''}; pick another with --port`,
   );
 }
@@ -106,7 +104,7 @@ export async function choosePort({
     if (!taken.has(port) && (await isFree(port))) return port;
   }
 
-  throw new PortTakenError(
+  throw new Error(
     `[frogbot] no free port from ${FIRST_PORT} to ${LAST_PORT}; pick one with --port`,
   );
 }
@@ -130,22 +128,10 @@ export function parsePortNumber(value: string | undefined): number | undefined {
   return port;
 }
 
-/** Reads `.frogbot/port`: JSON, or the bare number FrogBot 0.39 wrote. */
+/** Reads `.frogbot/port`; `undefined` when it is missing or unreadable. */
 export function readSavedPort(file: string): SavedPort | undefined {
-  let text: string;
-
   try {
-    text = readFileSync(file, 'utf8').trim();
-  } catch {
-    return undefined;
-  }
-
-  try {
-    const value = JSON.parse(text) as unknown;
-
-    if (typeof value === 'number') return { port: parsePortNumber(String(value))!, chosen: false };
-
-    const { port, chosen } = value as Partial<SavedPort>;
+    const { port, chosen } = JSON.parse(readFileSync(file, 'utf8')) as Partial<SavedPort>;
     const valid = parsePortNumber(String(port));
 
     return valid === undefined ? undefined : { port: valid, chosen: chosen === true };
@@ -162,11 +148,11 @@ export function writeSavedPort(file: string, saved: SavedPort): void {
 /** The message for a listen error on the public port. */
 export function listenError(port: number, error: NodeJS.ErrnoException): Error {
   if (error.code === 'EACCES') {
-    return new PortTakenError(`[frogbot] port ${port} needs admin rights; pick one above 1023`);
+    return new Error(`[frogbot] port ${port} needs admin rights; pick one above 1023`);
   }
 
   if (error.code === 'EADDRINUSE') {
-    return new PortTakenError(`[frogbot] port ${port} is taken; pick another with --port`);
+    return new Error(`[frogbot] port ${port} is taken; pick another with --port`);
   }
 
   return error;

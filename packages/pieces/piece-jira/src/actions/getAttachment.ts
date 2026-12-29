@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 import { attachment } from '../records.js';
@@ -15,10 +14,10 @@ export const getAttachment = defineAction({
   input: z.object({ attachmentId: identifier }),
   output: attachment,
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return client.request(attachment, {
       path: `/attachment/${encodeURIComponent(input.attachmentId)}`,
-      signal: signal(req),
+      signal,
     });
   },
 });

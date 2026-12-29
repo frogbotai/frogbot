@@ -1,9 +1,8 @@
 import { z } from 'zod';
 
-import { FigmaError, requestSignal } from '../client.js';
 import { defineAction } from '../define.js';
 import { COST, link, nodeId, nodeIds, version } from '../inputs.js';
-import { normalizeNodeId, resolveTarget } from '../links.js';
+import { nodeTargets, resolveTarget } from '../links.js';
 import {
   DEFAULT_DEPTH,
   fetchNodes,
@@ -12,6 +11,7 @@ import {
   frameSummary,
   inspect,
   inspectedNode,
+  MAX_NODES,
 } from '../nodes.js';
 
 const depth = z
@@ -60,9 +60,8 @@ export const findFrame = defineAction({
   output: findFrameOutput,
   idempotent: true,
   annotations: { readOnlyHint: true },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const target = resolveTarget({ link: input.link, nodeId: input.nodeId });
-    const signal = requestSignal(req);
 
     if (!target.nodeId) {
       const outline = await fetchOutline({
@@ -123,7 +122,7 @@ export const inspectNode = defineAction({
     link,
     nodeIds: nodeIds
       .optional()
-      .describe("The nodes to read, up to 20. Defaults to the link's node."),
+      .describe(`The nodes to read, up to ${MAX_NODES}. Defaults to the link's node.`),
     depth,
     version,
   }),
@@ -140,29 +139,15 @@ export const inspectNode = defineAction({
   }),
   idempotent: true,
   annotations: { readOnlyHint: true },
-  async run({ client, input, req }) {
-    const target = resolveTarget({ link: input.link });
-    const ids = input.nodeIds
-      ? [...new Set(input.nodeIds.map(normalizeNodeId))]
-      : target.nodeId
-        ? [target.nodeId]
-        : [];
-
-    if (ids.length === 0) {
-      throw new FigmaError({
-        reason: 'bad-request',
-        message:
-          'The link has no node-id. Pass nodeIds, or use findFrame to list the frames first.',
-      });
-    }
-
+  async run({ client, input, signal }) {
+    const { fileKey, ids } = nodeTargets(input);
     const read = await fetchNodes({
       client,
-      fileKey: target.fileKey,
+      fileKey,
       ids,
       depth: input.depth + 1,
       version: input.version,
-      signal: requestSignal(req),
+      signal,
     });
 
     let cut = false;
@@ -174,7 +159,7 @@ export const inspectNode = defineAction({
     });
 
     return {
-      fileKey: target.fileKey,
+      fileKey,
       fileName: read.fileName,
       version: read.version,
       nodes,

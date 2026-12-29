@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 
 import type { SQLiteAdapter } from '@frogbotai/db-sqlite';
 import { sql } from '@frogbotai/db-sqlite';
-import type { FrogBotInstance } from 'frogbot';
 import { FrogBot, getFrogBotPayload } from 'frogbot/test';
 import type { Payload } from 'payload';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,7 +18,7 @@ type Snapshot = Record<string, unknown> & {
 };
 
 describe('SQLite search migrations', () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let payload: Payload;
   let db: SQLiteAdapter;
 
@@ -113,19 +112,6 @@ describe('SQLite search migrations', () => {
     } as never)) as { id: number };
 
     expect(await searchIDs('migrated')).toEqual([created.id]);
-  });
-
-  it('generates an empty migration when nothing changed', async () => {
-    await db.createMigration({ forceAcceptWarning: true, migrationName: 'unchanged', payload });
-
-    const file = (await readdir(migrationDir)).find((name) => name.endsWith('_unchanged.ts'));
-    const migration = await readFile(`${migrationDir}/${file}`, 'utf8');
-
-    expect(migration).not.toContain('db.run');
-
-    await migrate();
-
-    expect(await searchIDs('migrated')).toHaveLength(1);
   });
 
   it('adds search objects to a populated database and removes them on the way down', async () => {

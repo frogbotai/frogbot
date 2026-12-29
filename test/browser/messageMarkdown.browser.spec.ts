@@ -53,16 +53,10 @@ const measure = (page: Page) =>
   });
 
 for (const host of ['standalone', 'admin'] as const) {
-  test(`assistant markdown blocks keep a vertical rhythm (${host})`, async ({ page }, testInfo) => {
+  test(`assistant markdown blocks keep a vertical rhythm (${host})`, async ({ page }) => {
     await page.setViewportSize({ width: 720, height: 1200 });
 
-    for (const theme of ['light', 'dark'] as const) {
-      await renderGallery(page, { css: css[host], js, theme, admin: host === 'admin' });
-
-      await page
-        .locator('#g')
-        .screenshot({ path: testInfo.outputPath(`message-markdown-${host}-${theme}.png`) });
-    }
+    await renderGallery(page, { css: css[host], js, theme: 'light', admin: host === 'admin' });
 
     const measured = await measure(page);
 

@@ -8,7 +8,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   choosePort,
   freePort,
-  isPortFree,
   listenError,
   parsePort,
   readSavedPort,
@@ -32,16 +31,6 @@ describe('port choice', () => {
     if (dir) rmSync(dir, { recursive: true, force: true });
     dir = undefined;
     await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
-  });
-
-  it('sees a port held on 127.0.0.1 as taken', async () => {
-    const port = await freePort();
-
-    expect(await isPortFree(port)).toBe(true);
-
-    await hold(port);
-
-    expect(await isPortFree(port)).toBe(false);
   });
 
   it('uses --port when free and fails when it is taken', async () => {
@@ -98,7 +87,7 @@ describe('port choice', () => {
     expect(() => parsePort('70000')).toThrow(/isn't a port/);
   });
 
-  it('reads .frogbot/port as JSON, or as the bare number FrogBot 0.39 wrote', () => {
+  it('reads .frogbot/port, and nothing from a missing or unreadable one', () => {
     dir = mkdtempSync(join(tmpdir(), 'frogbot-port-'));
 
     const file = join(dir, '.frogbot', 'port');
@@ -108,10 +97,6 @@ describe('port choice', () => {
     writeSavedPort(file, { port: 4000, chosen: true });
 
     expect(readSavedPort(file)).toEqual({ port: 4000, chosen: true });
-
-    writeFileSync(file, '3000\n');
-
-    expect(readSavedPort(file)).toEqual({ port: 3000, chosen: false });
 
     writeFileSync(file, 'nonsense');
 

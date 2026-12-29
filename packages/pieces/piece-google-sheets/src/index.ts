@@ -33,35 +33,6 @@ import {
 } from './worksheets.js';
 
 export { googleSheetsScopes };
-export const googleSheetsActions = [
-  'appendRow',
-  'insertRow',
-  'appendRows',
-  'updateRow',
-  'updateRows',
-  'deleteRow',
-  'deleteRows',
-  'findRows',
-  'findOrCreateRow',
-  'createSpreadsheet',
-  'createWorksheet',
-  'findOrCreateWorksheet',
-  'clearWorksheet',
-  'clearRows',
-  'deleteWorksheet',
-  'renameWorksheet',
-  'formatRows',
-  'getRow',
-  'getNextRows',
-  'getRows',
-  'readRange',
-  'findSpreadsheets',
-  'findWorksheets',
-  'copyWorksheet',
-  'createColumn',
-  'exportWorksheet',
-  'customApiCall',
-] as const;
 
 export const createGoogleSheets = definePiece({
   slug: 'google-sheets',
@@ -80,10 +51,7 @@ export const createGoogleSheets = definePiece({
       defaults: ['spreadsheets', 'drive.readonly', 'drive'],
       required: googleOAuth.scopes.required,
     },
-    toAuth: ({ tokens }) => ({
-      accessToken: tokens.access_token ?? '',
-      refreshToken: tokens.refresh_token,
-    }),
+    toAuth: ({ tokens }) => ({ accessToken: tokens.access_token ?? '' }),
   },
   actions: [
     appendRow,

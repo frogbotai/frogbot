@@ -1,6 +1,4 @@
-import { setTimeout } from 'node:timers/promises';
-
-import { type FrogBotRequest, isFrogBotError } from 'frogbot';
+import type { FrogBotRequest } from 'frogbot';
 
 import { TEN_MINUTES } from './context.js';
 
@@ -15,7 +13,7 @@ const failuresKey = (slug: string, id: string | number) =>
   `two-factor:failures:${JSON.stringify([slug, id])}`;
 
 /** Runs `fn` while holding the user's code lock, so two requests can't both accept one code. */
-export async function withCodeLock<T>({
+export function withCodeLock<T>({
   req,
   slug,
   id,
@@ -26,17 +24,7 @@ export async function withCodeLock<T>({
   id: string | number;
   fn: () => Promise<T>;
 }): Promise<T> {
-  const deadline = Date.now() + 5_000;
-
-  for (;;) {
-    try {
-      return await req.frogbot.kv.lock(lockKey(slug, id), 30_000, fn);
-    } catch (error) {
-      if (!isFrogBotError(error, 'kv.lock-held') || Date.now() >= deadline) throw error;
-
-      await setTimeout(50);
-    }
-  }
+  return req.frogbot.kv.lock(lockKey(slug, id), 30_000, fn, { wait: 5_000 });
 }
 
 async function readFailures(req: FrogBotRequest, key: string): Promise<Failures | null> {

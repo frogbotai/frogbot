@@ -1,22 +1,24 @@
+import { matchesMimeType } from '@frogbotai/ui/forms/rules';
+import { formatBytes } from '@frogbotai/ui/shared';
 import type { FrogBotConfig, FrogBotRequest, UploadField } from 'frogbot';
 
 import { createFormSubmission } from './access.js';
+import { unanswered } from './answers.js';
+import type { FormError } from './checkForm.js';
 import {
   DEFAULT_UPLOAD_LIMITS,
   type UploadLimits,
   type UploadRules,
   uploadRules,
 } from './definition.js';
-import type { FormError, FormTarget } from './questions.js';
+import type { FormTarget } from './questions.js';
 import type { FormDocument, FormFieldError, FormQuestionConfig } from './types.js';
-
-const MiB = 1024 * 1024;
 
 /** Most files one question may take. */
 export const MAX_FILES = 5;
 
 /** Room left in a request for the answers and multipart framing, beside the files. */
-export const ANSWERS_ALLOWANCE = MiB;
+export const ANSWERS_ALLOWANCE = 1024 * 1024;
 
 const MIME_PATTERN = /^[\w!#$&^.+-]+\/(?:\*|[\w!#$&^.+-]+)$/;
 
@@ -60,26 +62,6 @@ export function resolveUploadLimits(
     files: options.limits?.files ?? DEFAULT_UPLOAD_LIMITS.files,
     requestSize: options.requestSizeLimit ?? DEFAULT_UPLOAD_LIMITS.requestSize,
   };
-}
-
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes)) return 'any size';
-  if (bytes < MiB) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-
-  return `${Number((bytes / MiB).toFixed(1))} MB`;
-}
-
-/** True when the type matches a pattern like `application/pdf` or `image/*`; any type when there are none. */
-export function matchesMimeType(type: string, patterns: string[]): boolean {
-  if (patterns.length === 0) return true;
-
-  const actual = type.toLowerCase();
-
-  return patterns.some((pattern) => {
-    const expected = pattern.toLowerCase();
-
-    return expected.endsWith('/*') ? actual.startsWith(expected.slice(0, -1)) : actual === expected;
-  });
 }
 
 /** Why no form can store files through `field`, after its name, or `undefined` when one can. */
@@ -182,7 +164,7 @@ export function checkUploadTotals(
   if (bytes + ANSWERS_ALLOWANCE > limits.requestSize) {
     errors.push({
       path: 'steps',
-      message: `${names} take up to ${formatBytes(bytes)} of files together, over the app's ${formatBytes(limits.requestSize)} request limit less ${formatBytes(ANSWERS_ALLOWANCE)} for the answers. Raise upload.requestSizeLimit in the config, or lower maxFileSize or maxFiles.`,
+      message: `${names} take up to ${Number.isFinite(bytes) ? formatBytes(bytes) : 'any size'} of files together, over the app's ${formatBytes(limits.requestSize)} request limit less ${formatBytes(ANSWERS_ALLOWANCE)} for the answers. Raise upload.requestSizeLimit in the config, or lower maxFileSize or maxFiles.`,
     });
   }
 
@@ -225,12 +207,6 @@ function filesFor(files: FrogBotRequest['files'], key: string): RequestFile[] {
   return Array.isArray(value) ? value : [value];
 }
 
-function isEmptyAnswer(value: unknown): boolean {
-  return (
-    value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)
-  );
-}
-
 /**
  * Checks the attached files against each question before anything is saved. A value in `data`
  * for a file question, such as an existing file's ID, is refused: visitors send files only.
@@ -243,7 +219,7 @@ export function checkFiles(
   const errors: FormFieldError[] = [];
 
   for (const { key, required, rules } of questions) {
-    if (Object.hasOwn(answers, key) && !isEmptyAnswer(answers[key])) {
+    if (Object.hasOwn(answers, key) && !unanswered(answers[key])) {
       errors.push({ field: key, message: "Attach the file itself. File IDs aren't accepted." });
 
       continue;

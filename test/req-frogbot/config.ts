@@ -1,3 +1,4 @@
+import { lexicalEditor, MentionFeature } from '@frogbotai/richtext-lexical';
 import type { Block, CollectionConfig, Field, FrogBotRequest } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../__helpers/shared/buildTestConfig.js';
@@ -98,6 +99,26 @@ const Members: CollectionConfig = {
       hooks: {
         afterRead: [({ req }) => (record('probe.afterRead', req), null)],
       },
+    },
+  ],
+};
+
+const Writers: CollectionConfig = {
+  slug: 'writers',
+  auth: true,
+  access: openAccess,
+  admin: { useAsTitle: 'name' },
+  fields: [
+    { name: 'name', type: 'text' },
+    {
+      name: 'bio',
+      type: 'richText',
+      editor: lexicalEditor({
+        features: ({ defaultFeatures }) => [
+          ...defaultFeatures,
+          MentionFeature({ relationTo: 'writers' }),
+        ],
+      }),
     },
   ],
 };
@@ -301,7 +322,7 @@ export default await buildTestConfig({
     },
   },
   blocks: [sharedBlock],
-  collections: [Members, Items, Holders, Probes],
+  collections: [Members, Items, Holders, Probes, Writers],
   endpoints: [
     {
       path: '/probe',

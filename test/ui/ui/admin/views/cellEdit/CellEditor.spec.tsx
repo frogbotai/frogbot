@@ -73,7 +73,7 @@ async function renderEditor({
 
   document.body.append(table);
 
-  render(
+  const editor = (settling: boolean) => (
     <CellEditor
       collectionSlug="things"
       field={menu ? priority : field}
@@ -85,13 +85,16 @@ async function renderEditor({
       parentPath=""
       path={menu ? 'priority' : 'title'}
       permissions={undefined}
+      settling={settling}
       values={values}
-    />,
-    { container: row.insertCell() },
+    />
   );
+
+  const { rerender } = render(editor(false), { container: row.insertCell() });
 
   return {
     handleRef,
+    settle: (settling: boolean) => rerender(editor(settling)),
     input: menu ? await screen.findByRole('combobox') : await screen.findByLabelText('custom'),
     onDone,
     onSaved,
@@ -152,6 +155,16 @@ describe('CellEditor keys', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(onDone).toHaveBeenCalledWith('saved'));
+  });
+
+  it('takes the caret again when its cell reopens before the saved row arrives', async () => {
+    const { input, settle } = await renderEditor();
+
+    settle(true);
+    input.blur();
+    settle(false);
+
+    expect(document.activeElement).toBe(input);
   });
 
   it('leaves Enter to a control that prevents it', async () => {
@@ -294,12 +307,17 @@ describe('CellEditor pending save', () => {
       ),
     );
 
-    const { handleRef } = await renderEditor();
+    const { handleRef, input, settle } = await renderEditor();
 
     await waitFor(() => expect(handleRef.current?.pending()).toBe(true));
 
     await expect(handleRef.current!.commit()).resolves.toBe(false);
     expect(handleRef.current!.pending()).toBe(true);
+
+    settle(true);
+    settle(false);
+
+    expect(input.closest('td')?.hasAttribute('data-cell-error')).toBe(true);
     expect((await screen.findByRole('dialog')).textContent).toContain("couldn't reach the server");
   });
 });

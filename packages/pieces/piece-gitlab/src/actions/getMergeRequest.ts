@@ -19,9 +19,10 @@ export const getMergeRequest = defineAction({
   input: z.object({ project, mergeRequestIid }),
   output: mergeRequest,
   idempotent: true,
-  run: ({ client, input }) =>
+  run: ({ client, input, signal }) =>
     client.request(
       `${projectPath(input.project)}/merge_requests/${input.mergeRequestIid}`,
       mergeRequest,
+      { signal },
     ),
 });

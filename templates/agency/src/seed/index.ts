@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { notify } from '@frogbotai/plugin-notifications';
-import type { CollectionSlug, FrogBotRequest } from 'frogbot';
+import type { CollectionSlug, FrogBotRequest, TypedUser } from 'frogbot';
 
 import { SAMPLE_RECORDS } from '../hooks/rules';
 import { isManager } from '../roles';
@@ -15,7 +15,7 @@ import {
   TIME_PER_PROJECT,
 } from './billing';
 import { CLIENTS } from './clients';
-import { at, day } from './dates';
+import { at, day, weekday, workday } from './dates';
 import { FOLDERS } from './drive';
 import { MEETINGS } from './meetings';
 import { type Person, TEAMMATES } from './people';
@@ -38,9 +38,9 @@ export const SAMPLE_COLLECTIONS = [
   'playbooks',
 ] as const satisfies CollectionSlug[];
 
-type ID = number | string;
+type ID = TypedUser['id'];
 
-type Added = { collection: CollectionSlug; id: ID };
+type Added = { collection: CollectionSlug; id: number | string };
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -94,6 +94,28 @@ export async function seed({
   }
 }
 
+const creator =
+  (req: FrogBotRequest, added: Added[]) =>
+  async <T extends CollectionSlug>(
+    collection: T,
+    data: Parameters<typeof req.frogbot.create<T>>[0]['data'],
+    more: { draft?: boolean; filePath?: string } = {},
+  ): Promise<ID> => {
+    const { id } = await req.frogbot.create({
+      collection,
+      data,
+      context: { [SAMPLE_RECORDS]: true },
+      depth: 0,
+      overrideAccess: true,
+      req,
+      ...more,
+    });
+
+    added.push({ collection, id });
+
+    return id as ID;
+  };
+
 async function addSample({
   added,
   req,
@@ -103,28 +125,9 @@ async function addSample({
   req: FrogBotRequest;
   today: Date;
 }) {
-  const create = async <T extends CollectionSlug>(
-    collection: T,
-    data: Record<string, unknown>,
-    more: { draft?: boolean; filePath?: string } = {},
-  ): Promise<ID> => {
-    const doc = await req.frogbot.create({
-      collection,
-      data: data as never,
-      context: { [SAMPLE_RECORDS]: true },
-      depth: 0,
-      overrideAccess: true,
-      req,
-      ...more,
-    });
-
-    added.push({ collection, id: doc.id });
-
-    return doc.id;
-  };
-
+  const create = creator(req, added);
   const people = await addPeople({ req, create });
-  const person = (key: Person | null) => (key ? people.get(key) : null);
+  const person = (key: Person) => people.get(key)!;
 
   const clients = new Map<string, ID>();
   const contacts = new Map<string, ID>();
@@ -197,7 +200,7 @@ async function addSample({
   for (const folder of FOLDERS) {
     const folderID = await create('folders', {
       name: folder.name,
-      grants: [{ to: 'everyone', level: 'view' }],
+      everyone: 'view',
     });
 
     for (const name of folder.files) {
@@ -224,11 +227,11 @@ async function addSample({
       status: task.status,
       completed: task.status === 'done',
       priority: task.priority,
-      assignee: person(task.assignee),
+      assignee: task.assignee ? person(task.assignee) : undefined,
       startDate: task.start === null ? undefined : day(today, task.start),
       dueDate: task.due === null ? undefined : day(today, task.due),
       estimate: task.estimate === null ? undefined : task.estimate * 3600,
-      attachments: attachment ? [files.get(attachment)] : [],
+      attachments: attachment ? [files.get(attachment)!] : [],
     });
 
     tasks.set(task.title, id);
@@ -244,7 +247,7 @@ async function addSample({
         parent: id,
         status: subtask.status,
         completed: subtask.status === 'done',
-        assignee: person(subtask.assignee),
+        assignee: subtask.assignee ? person(subtask.assignee) : undefined,
       });
     }
 
@@ -276,7 +279,7 @@ async function addSample({
       client: client ? clients.get(client) : undefined,
       project: project ? projects.get(project) : undefined,
       attendees: meeting.attendees.map(person),
-      contacts: names.map((name) => contacts.get(name)),
+      contacts: names.map((name) => contacts.get(name)!),
     });
   }
 
@@ -417,47 +420,6 @@ async function addMemories({ req }: { req: FrogBotRequest }) {
 }
 
 /**
- * The calendar offset of the `count`th working day after `today`, or before it when negative, so
- * tomorrow's meetings land on the next working day whatever day `today` is. 0 stays today.
- */
-function workday(today: Date, count: number): number {
-  let offset = 0;
-
-  for (let left = Math.abs(count); left > 0;) {
-    offset += Math.sign(count);
-
-    const weekdayOf = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() + offset,
-    ).getDay();
-
-    if (weekdayOf !== 0 && weekdayOf !== 6) left -= 1;
-  }
-
-  return offset;
-}
-
-/** A day offset moved back off a weekend, so time is logged Monday to Friday. */
-function weekday(today: Date, offset: number): number {
-  const date = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate() + offset,
-  );
-
-  const shift = date.getDay() === 0 ? 2 : date.getDay() === 6 ? 1 : 0;
-
-  return offset - shift;
-}
-
-type Create = <T extends CollectionSlug>(
-  collection: T,
-  data: Record<string, unknown>,
-  more?: { draft?: boolean; filePath?: string },
-) => Promise<ID>;
-
-/**
  * The person loading the records (`me`) and Pondside's five teammates. A teammate whose email
  * already exists is reused, so loading again after a reset adds nobody twice. Each new one gets a
  * random password nobody is told, so they can't sign in until an admin resets it.
@@ -466,11 +428,11 @@ async function addPeople({
   create,
   req,
 }: {
-  create: Create;
+  create: ReturnType<typeof creator>;
   req: FrogBotRequest;
 }): Promise<Map<Person, ID>> {
   const people = new Map<Person, ID>();
-  const me = req.user?.id ?? (await firstUser(req));
+  const me = req.user?.id;
 
   if (me !== undefined) people.set('me', me);
 
@@ -496,19 +458,6 @@ async function addPeople({
   }
 
   return people;
-}
-
-async function firstUser(req: FrogBotRequest): Promise<ID | undefined> {
-  const { docs } = await req.frogbot.find({
-    collection: 'users',
-    depth: 0,
-    limit: 1,
-    sort: 'createdAt',
-    overrideAccess: true,
-    req,
-  });
-
-  return docs[0]?.id;
 }
 
 /**
@@ -545,7 +494,7 @@ async function addNotifications({
       kind: 'update',
       source: 'updates',
     },
-    !req.user || isManager(req.user)
+    isManager(req.user)
       ? {
           title: 'An invoice to Lumen Labs is 10 days overdue',
           link: `/collections/invoices/${links.invoice}`,

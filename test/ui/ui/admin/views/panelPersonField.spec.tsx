@@ -162,6 +162,22 @@ describe('PanelPersonField', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('draws the id of a person whose lookup fails, and leaves no unhandled rejection', async () => {
+    const unhandled = vi.fn();
+
+    state.value = 'gone';
+    process.on('unhandledRejection', unhandled);
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+
+    render(<PanelPersonField field={field} path="owner" />);
+    await settle();
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off('unhandledRejection', unhandled);
+
+    expect(screen.getByTestId('value').textContent).toContain('gone');
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
   it('shows initials for a person without a picture, and the email when there is no name', async () => {
     state.value = 'me';
     serve(() => [{ email: 'ro@example.com', id: 'me' }]);

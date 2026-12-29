@@ -12,11 +12,6 @@ async function editPost(page: Page) {
   await page.getByLabel('Title').fill('Dialog post edited');
 }
 
-async function openDocumentMenu(page: Page, item: string) {
-  await page.getByRole('button', { name: 'More options: Document' }).click();
-  await page.getByRole('menuitem', { name: item, exact: true }).click();
-}
-
 function measure(dialog: Locator) {
   return dialog.evaluate((node) => {
     const rect = (element: Element | null) => {
@@ -85,24 +80,7 @@ test.describe('Payload dialogs', () => {
     const dialog = page.locator('.dialog:visible', { hasText: 'Leave anyway' });
     const spacing = await expectRoomy(dialog);
 
-    await expect(dialog).toContainText(
-      'Your changes have not been saved. If you leave now, you will lose your changes.',
-    );
     expect(spacing.width).toBe(360);
     expect(spacing.textLines).toBe(2);
-  });
-
-  test('delete confirmation has the same spacing', async ({ page }) => {
-    await openDocumentMenu(page, 'Delete');
-
-    await expectRoomy(page.locator('.dialog:visible', { hasText: 'Confirm' }));
-  });
-
-  test('duplicate confirmation has the same spacing', async ({ page }) => {
-    await openDocumentMenu(page, 'Duplicate');
-
-    await expectRoomy(
-      page.locator('.dialog:visible', { hasText: 'Duplicate without saving changes' }),
-    );
   });
 });

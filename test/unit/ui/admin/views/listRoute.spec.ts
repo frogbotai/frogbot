@@ -31,6 +31,7 @@ vi.mock('../../../../../packages/ui/src/admin/views/List/ListFrame.client.js', (
   ListFrameClient: () => null,
 }));
 
+vi.mock('../../../../../packages/ui/src/admin/views/List/emptyGroupColumns.js', () => ({}));
 vi.mock('../../../../../packages/ui/src/admin/views/List/groupedTable.js', () => ({}));
 
 vi.mock('../../../../../packages/ui/src/admin/views/frame.js', () => ({
@@ -123,8 +124,6 @@ describe('ListView routing', () => {
     ['board', mocks.BoardView],
     ['calendar', mocks.CalendarView],
     ['custom', mocks.CustomCollectionView],
-    ['gallery', mocks.GalleryView],
-    ['timeline', mocks.TimelineView],
   ])('renders a first %s view at the collection root', async (type, View) => {
     await expect(ListView(listProps([type, 'list'], ROOT))).resolves.toBe(type);
     expect(View).toHaveBeenCalledWith(

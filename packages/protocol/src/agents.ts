@@ -9,7 +9,6 @@ export type AgentErrorCode =
   | 'agent.model-not-allowed'
   | 'agent.no-model-available'
   | 'agent.reasoning-unavailable'
-  | 'agent.primary-only'
   | 'agent.subagent-only'
   | 'auth.unauthenticated';
 
@@ -63,4 +62,9 @@ export type AgentManifestEntry<TModel extends string = string> = {
   ownRowTools?: string[];
   /** The agent's tools that change an artifact (`artifact: true`), drawn with the artifact card. */
   artifactTools?: string[];
+  /**
+   * The exact names of the agent's tools whose waiting card shows in the composer's place
+   * (`position: 'composer'`). An MCP server's tools are listed from its catalog.
+   */
+  composerTools?: string[];
 };

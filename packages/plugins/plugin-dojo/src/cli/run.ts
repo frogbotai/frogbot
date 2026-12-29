@@ -5,23 +5,25 @@ import { basename, join, resolve } from 'node:path';
 import type { DeployContext, DeployIO, PreflightIssue } from 'frogbot';
 import { DeployError } from 'frogbot/internal';
 
-import { nameTaken, toSlug } from './appSlug.js';
-import type { ShareArchive } from './archive.js';
+import { createRefusal, toSlug } from './appSlug.js';
+import type { SourceArchive } from './archive.js';
 import { createArchive } from './archive.js';
 import { authPath } from './auth.js';
 import { askData } from './data/ask.js';
 import type { DataInventory } from './data/inventory.js';
 import { describeData, takeInventory } from './data/inventory.js';
 import { askReplace, replaceMessages } from './data/replace.js';
-import { formatBytes, uploadData } from './data/upload.js';
-import type { DojoClient } from './dojo.js';
+import { uploadData } from './data/upload.js';
+import type { BuildStatus, DojoClient } from './dojo.js';
 import { createDojo, followBuild, segment } from './dojo.js';
 import type { EnvKey } from './envKeys.js';
 import { databaseKey, envKeys, readEnvFiles } from './envKeys.js';
-import { dojoError, dojoStop, ShareError } from './error.js';
-import { shareFiles } from './files.js';
-import type { ShareFlags } from './flags.js';
-import { parseShareArgs } from './flags.js';
+import { DojoStop, dojoStop } from './error.js';
+import { sourceFiles } from './files.js';
+import type { DojoDeployFlags } from './flags.js';
+import { parseDeployArgs } from './flags.js';
+import { count, formatBytes } from './format.js';
+import type { DojoIO } from './io.js';
 import { dojoProgram, say } from './io.js';
 import type { ComparedKeys, LiveKeys } from './keys.js';
 import { chooseFirstKeys, compareLiveKeys } from './keys.js';
@@ -38,7 +40,7 @@ async function asDeployStop<T>(work: () => T | Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    if (error instanceof ShareError) {
+    if (error instanceof DojoStop) {
       throw new DeployError(error.message, error.exitCode, {
         code: error.code,
         fields: error.fields,
@@ -51,9 +53,9 @@ async function asDeployStop<T>(work: () => T | Promise<T>): Promise<T> {
 }
 
 /** The `dojo` target's own checks: its flags and the keys `--skip-key` names. */
-export async function sharePreflight(context: DeployContext): Promise<PreflightIssue[]> {
+export async function preflightDojo(context: DeployContext): Promise<PreflightIssue[]> {
   return asDeployStop(() => {
-    const flags = parseShareArgs(context.args, context.io.program);
+    const flags = parseDeployArgs(context.args, context.io.program);
 
     const env = readEnvFiles(context.root);
 
@@ -64,15 +66,15 @@ export async function sharePreflight(context: DeployContext): Promise<PreflightI
 }
 
 /** Sends the app to Dojo: the `dojo` deploy target's body. Under `--json` its progress goes to stderr. */
-export async function shareToDojo(context: DeployContext): Promise<Record<string, unknown>> {
+export async function deployToDojo(context: DeployContext): Promise<Record<string, unknown>> {
   const io = context.flags.json ? { ...context.io, stdout: context.io.stderr } : context.io;
 
-  return asDeployStop(() => share({ ...context, io }));
+  return asDeployStop(() => deploy({ ...context, io }));
 }
 
-async function share(context: DeployContext): Promise<Record<string, unknown>> {
+async function deploy(context: DeployContext): Promise<Record<string, unknown>> {
   const { root, config } = context;
-  const flags = parseShareArgs(context.args, context.io.program);
+  const flags = parseDeployArgs(context.args, context.io.program);
   const io = flags.wait ? { ...context.io, waits: true } : context.io;
   const folderLink = await readLink(root);
   const fileEnv = readEnvFiles(root);
@@ -100,7 +102,7 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
 
   const replacing = started && flags.replaceData;
 
-  if (started && flags.data && !replacing) say(io, `[frogbot] ${replaceMessages.firstShareOnly}`);
+  if (started && flags.data && !replacing) say(io, `[frogbot] ${replaceMessages.firstDeployOnly}`);
 
   const data = replacing
     ? await askReplace({
@@ -115,21 +117,13 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
       ? undefined
       : await askData({ data: flags.replaceData || flags.data, root, config, io });
 
-  let archive: ShareArchive | undefined;
+  let archive: SourceArchive | undefined;
 
   try {
-    const { files, symlinks } = await shareFiles({
-      root,
-      collections: config.collections,
-      databaseUrl: fileEnv.DATABASE_URL ?? io.env.DATABASE_URL,
-      authFile: resolve(io.cwd, authPath(io.env)),
-    });
+    const { files, symlinks } = await filesToSend(context, fileEnv.DATABASE_URL);
 
     if (symlinks.length > 0) {
-      say(
-        io,
-        `[frogbot] Skipped ${symlinks.length} ${symlinks.length === 1 ? 'symlink' : 'symlinks'}: ${symlinks.join(', ')}`,
-      );
+      say(io, `[frogbot] Skipped ${count(symlinks.length, 'symlink')}: ${symlinks.join(', ')}`);
     }
 
     archive = await createArchive({ root, files });
@@ -174,7 +168,7 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
 
     say(io, `[frogbot] ${archive.summary}`);
 
-    const deploymentId = await deploy({
+    const deploymentId = await startDeployment({
       dojo,
       io,
       appId,
@@ -186,33 +180,7 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
 
     if (target && !folderLink) await writeLink(root, target.link);
 
-    const build = await followBuild({
-      dojo,
-      deploymentId,
-      program: io.program,
-      onLine: (line) => say(io, `[build] ${line}`),
-    }).catch((error: unknown) => {
-      if (!(error instanceof ShareError) || error.deploymentId !== undefined) throw error;
-
-      throw new ShareError(
-        `${error.message} The build may still finish: run \`frogbot dojo deployments logs ${deploymentId} --follow\`.`,
-        error.exitCode,
-        { code: error.code, status: error.status, url: error.url, deploymentId, cause: error },
-      );
-    });
-
-    if (build.status === 'failed') {
-      throw new ShareError(
-        [
-          `Build failed: ${build.error || 'see the log above'}`,
-          ...(build.tail ?? []),
-          `Run \`frogbot dojo deployments logs ${deploymentId}\` for the full log.`,
-        ].join('\n'),
-        1,
-        { code: 'BUILD_FAILED', deploymentId },
-      );
-    }
-
+    const build = await watchBuild({ dojo, io, deploymentId });
     const shareLink = editor ? null : `${dojo.url}/collections/apps/${appId}/settings?share=1`;
 
     if (shareLink) {
@@ -231,6 +199,53 @@ async function share(context: DeployContext): Promise<Record<string, unknown>> {
   }
 }
 
+function filesToSend({ root, config, io }: DeployContext, databaseUrl: string | undefined) {
+  return sourceFiles({
+    root,
+    collections: config.collections,
+    databaseUrl: databaseUrl ?? io.env.DATABASE_URL,
+    authFile: resolve(io.cwd, authPath(io.env)),
+  });
+}
+
+async function watchBuild({
+  dojo,
+  io,
+  deploymentId,
+}: {
+  dojo: DojoClient;
+  io: DojoIO;
+  deploymentId: string | number;
+}): Promise<BuildStatus> {
+  const build = await followBuild({
+    dojo,
+    deploymentId,
+    program: io.program,
+    onLine: (line) => say(io, `[build] ${line}`),
+  }).catch((error: unknown) => {
+    if (!(error instanceof DojoStop) || error.deploymentId !== undefined) throw error;
+
+    throw error.withNote(
+      `The build may still finish: run \`frogbot dojo deployments logs ${deploymentId} --follow\`.`,
+      { deploymentId },
+    );
+  });
+
+  if (build.status === 'failed') {
+    throw new DojoStop(
+      [
+        `Build failed: ${build.error || 'see the log above'}`,
+        ...(build.tail ?? []),
+        `Run \`frogbot dojo deployments logs ${deploymentId}\` for the full log.`,
+      ].join('\n'),
+      1,
+      { code: 'BUILD_FAILED', deploymentId },
+    );
+  }
+
+  return build;
+}
+
 async function dryRun({
   context,
   flags,
@@ -239,19 +254,13 @@ async function dryRun({
   databaseUrl,
 }: {
   context: DeployContext;
-  flags: ShareFlags;
+  flags: DojoDeployFlags;
   link: AppLink | undefined;
   keys: EnvKey[];
   databaseUrl: string | undefined;
 }): Promise<Record<string, unknown>> {
-  const { root, config, io } = context;
-  const { files } = await shareFiles({
-    root,
-    collections: config.collections,
-    databaseUrl: databaseUrl ?? io.env.DATABASE_URL,
-    authFile: resolve(io.cwd, authPath(io.env)),
-  });
-
+  const { root, config } = context;
+  const { files } = await filesToSend(context, databaseUrl);
   const archive = await createArchive({ root, files });
 
   try {
@@ -289,7 +298,7 @@ function leftOut(io: DeployIO, { leftFolders, leftNames }: DataInventory): void 
   if (leftNames.length > 0) {
     say(
       io,
-      `[frogbot] Left out ${leftNames.length} ${leftNames.length === 1 ? 'file' : 'files'} whose names Dojo can't store: ${leftNames.map(visible).join(', ')}`,
+      `[frogbot] Left out ${count(leftNames.length, 'file')} whose names Dojo can't store: ${leftNames.map(visible).join(', ')}`,
     );
   }
 }
@@ -310,7 +319,7 @@ function checkSkipKeys(skipKey: string[], keys: EnvKey[]): void {
 
   if (unknown.length === 0) return;
 
-  throw new ShareError(
+  throw new DojoStop(
     `No ${unknown.length === 1 ? 'key' : 'keys'} named ${unknown.join(', ')}; ${names.length > 0 ? `keys are: ${names.join(', ')}` : 'the .env files have no keys'}.`,
     2,
   );
@@ -332,7 +341,7 @@ async function createApp({
 }: {
   dojo: DojoClient;
   io: DeployIO;
-  flags: ShareFlags;
+  flags: DojoDeployFlags;
   root: string;
 }): Promise<{ id: string | number; slug: string }> {
   const workspace = await chooseWorkspace({ dojo, io, slug: flags.workspace });
@@ -348,21 +357,10 @@ async function createApp({
   );
 
   if (!created.ok) {
-    const stop = await dojoStop(
-      created.clone(),
-      "Dojo couldn't create the app",
-      created.status === 409 ? ' Rerun with --name <another name>.' : '',
-    );
+    const advice = 'Rerun with --name <another name>.';
+    const stop = await createRefusal(created, slug, advice);
 
-    if (nameTaken(created.status, (await dojoError(created)).body)) {
-      throw new ShareError(
-        `The name "${slug}" is taken on Dojo. Rerun with --name <another name>.`,
-        1,
-        { code: 'name_taken', status: created.status },
-      );
-    }
-
-    throw stop;
+    throw stop.status === 409 && stop.code !== 'name_taken' ? stop.withNote(advice) : stop;
   }
 
   const { doc } = (await created.json()) as { doc: { id: string | number; slug: string } };
@@ -400,7 +398,7 @@ async function laterKeys({
   const { salt, keys: live } = (await response.json()) as Partial<LiveKeys>;
 
   if (typeof salt !== 'string' || !Array.isArray(live)) {
-    throw new ShareError("Couldn't read the app's keys: Dojo sent no salt or key list.");
+    throw new DojoStop("Couldn't read the app's keys: Dojo sent no salt or key list.");
   }
 
   return compareLiveKeys({ keys, live: { salt, keys: live }, appId, updateKeys, io });
@@ -418,7 +416,7 @@ async function sealedKeys(dojo: DojoClient, keys: EnvKey[]): Promise<SealedKeys>
   return sealKeys(Object.fromEntries(keys.map((key) => [key.name, key.value])), sealingKey);
 }
 
-async function deploy({
+async function startDeployment({
   dojo,
   io,
   appId,
@@ -430,7 +428,7 @@ async function deploy({
   dojo: DojoClient;
   io: DeployIO;
   appId: string | number;
-  archive: ShareArchive;
+  archive: SourceArchive;
   keys: EnvKey[];
   updateKeys: boolean;
   data: boolean | 'replace' | undefined;

@@ -2,20 +2,17 @@ import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerCompo
 import type { AdminViewServerProps } from 'payload';
 import { formatAdminURL } from 'payload/shared';
 
-import { getActiveViewSlug, resolveCollectionViews, withPageProps } from './collectionViews.js';
+import { findActiveView, withPageProps } from './collectionViews.js';
 import { CollectionViewShell } from './CollectionViewShell.js';
 import { RecordPanelRoot } from './panel/RecordPanelRoot.client.js';
 import { redirectRecordParam } from './panel/redirectRecord.js';
 
 export async function CustomCollectionView(input: AdminViewServerProps) {
   const props = await withPageProps(input);
-  const { runtime, views } = await resolveCollectionViews(props);
-  const activeSlug = getActiveViewSlug(props) ?? runtime[0]?.slug;
-  const view = runtime.find(
-    ({ slug }) => slug === activeSlug && views.some((item) => item.slug === slug),
-  );
+  const active = await findActiveView(props, 'custom');
+  if (!active?.view.component) return props.server.notFound();
 
-  if (!view || view.type !== 'custom' || !view.component) return props.server.notFound();
+  const { view, views } = active;
   const content = RenderServerComponent({
     Component: view.component,
     importMap: props.importMap,

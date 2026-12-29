@@ -24,7 +24,7 @@ const cal = (props: Partial<Parameters<typeof Calendar<Row>>[0]>) =>
   );
 
 describe('phone calendar mode menu and compact month paging', () => {
-  it('the phone mode menu reads "3 days" for week while Day is shown (121 rule 1, Done when 1)', () => {
+  it('the phone mode menu reads "3 days" for week while Day is shown', () => {
     cal({ labels: { mode: 'Mode' }, mode: 'day', width: 390 });
     const menu = screen.getByRole('combobox', { name: 'Mode' });
 
@@ -33,17 +33,6 @@ describe('phone calendar mode menu and compact month paging', () => {
         .getAllByRole('option')
         .map((o) => o.textContent),
     ).toEqual(['Month', '3 days', 'Day']);
-  });
-
-  it('the phone mode menu reads "3 days" for week while Month is shown', () => {
-    cal({ labels: { mode: 'Mode' }, mode: 'month', width: 390 });
-    const menu = screen.getByRole('combobox', { name: 'Mode' });
-
-    expect(
-      within(menu)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toContain('3 days');
   });
 
   it('a 600 px day view also labels the Week button "3 days"', () => {

@@ -1,9 +1,8 @@
-import { pieceFileId, quoted } from 'frogbot/pieces';
+import { pieceFileId, quoted, readPieceFile } from 'frogbot/pieces';
 import * as XLSX from 'xlsx';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
-import { loadFile } from '../files.js';
 
 const inputSchema = z.object({
   fileId: pieceFileId.meta({
@@ -42,9 +41,9 @@ export const convertExcelToCsv = defineAction({
   input: inputSchema,
   output,
   async run({ input, req, overrideAccess }) {
-    const buffer = await loadFile(req, input.fileId, overrideAccess);
-    const isXlsx = buffer[0] === 0x50 && buffer[1] === 0x4b;
-    const isXls = buffer[0] === 0xd0 && buffer[1] === 0xcf;
+    const { data } = await readPieceFile(req, 'CSV', { id: input.fileId, overrideAccess });
+    const isXlsx = data[0] === 0x50 && data[1] === 0x4b;
+    const isXls = data[0] === 0xd0 && data[1] === 0xcf;
 
     if (!isXlsx && !isXls) {
       throw new Error(
@@ -52,7 +51,7 @@ export const convertExcelToCsv = defineAction({
       );
     }
 
-    const workbook = XLSX.read(buffer, { type: 'buffer' });
+    const workbook = XLSX.read(data, { type: 'buffer' });
     const sheetName = input.sheetName?.trim() || workbook.SheetNames[0];
 
     if (!sheetName || !workbook.SheetNames.includes(sheetName)) {

@@ -280,7 +280,7 @@ test('controlled RenderLexical state resets and does not persist with the form',
 
   const editors = page.locator('[contenteditable="true"]');
 
-  await expect(editors).toHaveCount(7);
+  await expect(editors).toHaveCount(8);
 
   const requiredEditor = editors.first();
   const controlledEditor = editors.nth(3);
@@ -356,7 +356,7 @@ test('CodeBlock exposes the documented TypeScript language in the editor', async
 
   const editors = page.locator('[contenteditable="true"]');
 
-  await expect(editors).toHaveCount(7);
+  await expect(editors).toHaveCount(8);
 
   const editor = page.locator('[data-field-path="typedCode"] [contenteditable="true"]').first();
 
@@ -372,7 +372,7 @@ test('divider inserts from the slash menu and typed Markdown', async ({ page }) 
 
   const editors = page.locator('[contenteditable="true"]');
 
-  await expect(editors).toHaveCount(7);
+  await expect(editors).toHaveCount(8);
 
   const editor = page
     .locator('[data-field-path="dividerContent"] [contenteditable="true"]')
@@ -462,7 +462,7 @@ test('view selection preserves saved content and safely renders editor nodes', a
 
   const editors = page.locator('[contenteditable="true"]');
 
-  await expect(editors).toHaveCount(7);
+  await expect(editors).toHaveCount(8);
 
   const viewEditor = page
     .locator('[data-field-path="viewContent"] [contenteditable="true"]')
@@ -482,4 +482,114 @@ test('view selection preserves saved content and safely renders editor nodes', a
   await expect(
     page.getByTestId('rendered-view-content').locator('.post-preview-banner'),
   ).toContainText('View banner');
+});
+
+test.describe('mentions', () => {
+  const manifest = {
+    agents: [
+      { label: 'Assistant', mode: 'all', slug: 'assistant' },
+      { label: 'Hidden helper', mode: 'all', slug: 'helper', hidden: true },
+    ],
+    defaultAgent: 'assistant',
+  };
+
+  test('lists agents first, then records by their title, and ignores an @ inside an email', async ({
+    page,
+  }) => {
+    await page.route('**/api/agents', (route) => route.fulfill({ json: manifest }));
+
+    const created = await page.request.post('/api/posts', {
+      data: { title: 'Lumen Labs launch' },
+    });
+
+    expect(created.ok()).toBe(true);
+
+    await page.goto('/admin/collections/posts/create');
+
+    const editor = page.locator('[data-field-path="notes"] [contenteditable="true"]').first();
+
+    await editor.click();
+
+    const searched = page.waitForRequest((request) => request.url().includes('/api/users?'), {
+      timeout: 1500,
+    });
+
+    await page.keyboard.type('mail me at a@');
+    await expect(searched).rejects.toThrow();
+    await expect(page.locator('.fb-mention-menu')).toHaveCount(0);
+    await page.keyboard.type('b.com ');
+
+    await page.keyboard.type('@');
+
+    const menu = page.locator('.fb-mention-menu');
+    const titles = menu.locator('.slash-menu-popup__group-title');
+
+    await expect(titles.first()).toHaveText('Agents');
+    await expect(menu.locator('.fb-mention-menu__item').first()).toContainText('Assistant');
+    await expect(menu).not.toContainText('Hidden helper');
+
+    await page.keyboard.type('lumen');
+    await expect(menu.locator('.fb-mention-menu__item')).toHaveCount(1);
+    await expect(menu.locator('.fb-mention-menu__item').first()).toContainText('Lumen Labs launch');
+    await page.keyboard.press('Enter');
+
+    await expect(editor.locator('.fb-mention .fb-mention__name')).toHaveText('Lumen Labs launch');
+
+    await page.keyboard.type('@assis');
+    await expect(menu.locator('.fb-mention-menu__item').first()).toContainText('Assistant');
+    await page.keyboard.press('Enter');
+
+    await expect(editor.locator('.fb-mention--agent .fb-mention__name')).toHaveText('Assistant');
+  });
+
+  test('shows "No access" for a record the reader cannot read', async ({ page }) => {
+    const secret = await page.request.post('/api/secrets', { data: { title: 'Board minutes' } });
+
+    expect(secret.ok()).toBe(true);
+
+    const secretID = getDocumentID(await secret.json());
+    const post = await page.request.post('/api/posts', {
+      data: {
+        notes: {
+          root: {
+            children: [
+              {
+                children: [
+                  {
+                    label: 'Board minutes',
+                    relationTo: 'secrets',
+                    type: 'mention',
+                    value: secretID,
+                    version: 1,
+                  },
+                ],
+                direction: 'ltr',
+                format: '',
+                indent: 0,
+                textFormat: 0,
+                type: 'paragraph',
+                version: 1,
+              },
+            ],
+            direction: 'ltr',
+            format: '',
+            indent: 0,
+            type: 'root',
+            version: 1,
+          },
+        },
+        title: 'Has a secret mention',
+      },
+    });
+
+    expect(post.ok()).toBe(true);
+
+    await page.goto(`/admin/collections/posts/${getDocumentID(await post.json())}`);
+
+    const chip = page.locator('[data-field-path="notes"] .fb-mention');
+
+    await expect(chip).toHaveText('No access');
+    await expect(chip).toHaveClass(/fb-mention--denied/);
+    await expect(page.locator('[data-field-path="notes"]')).not.toContainText('Board minutes');
+  });
 });

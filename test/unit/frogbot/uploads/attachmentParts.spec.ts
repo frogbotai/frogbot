@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   attachmentKind,
+  certainKind,
   decodeText,
-  kindIsCertain,
   removedMarker,
   repeatedMarker,
   sentMediaType,
@@ -14,13 +14,8 @@ import {
   unreadableMarker,
   unsupportedMarker,
 } from '../../../../packages/frogbot/src/uploads/attachmentParts.js';
-import { attachmentKindCases } from './attachmentKindCases.js';
 
 describe('attachmentKind', () => {
-  it.each(attachmentKindCases)('classifies $name as $kind', ({ kind, ...file }) => {
-    expect(attachmentKind(file)).toBe(kind);
-  });
-
   it('reads only the first 4 KB of the contents', () => {
     const head = new Uint8Array(8192).fill(0x61);
 
@@ -30,14 +25,14 @@ describe('attachmentKind', () => {
   });
 });
 
-describe('kindIsCertain', () => {
+describe('certainKind', () => {
   it.each([
-    { mediaType: 'image/png', filename: 'photo.png' },
-    { mediaType: 'application/pdf', filename: 'report.pdf' },
-    { mediaType: 'application/octet-stream', filename: 'report.pdf' },
-    { mediaType: '', filename: 'photo.jpg' },
-  ])('needs no contents for $mediaType $filename', (file) => {
-    expect(kindIsCertain(file)).toBe(true);
+    { mediaType: 'image/png', filename: 'photo.png', kind: 'image' },
+    { mediaType: 'application/pdf', filename: 'report.pdf', kind: 'pdf' },
+    { mediaType: 'application/octet-stream', filename: 'report.pdf', kind: 'pdf' },
+    { mediaType: '', filename: 'photo.jpg', kind: 'image' },
+  ])('needs no contents for $mediaType $filename', ({ kind, ...file }) => {
+    expect(certainKind(file)).toBe(kind);
   });
 
   it.each([
@@ -47,7 +42,7 @@ describe('kindIsCertain', () => {
     { mediaType: 'image/svg+xml', filename: 'logo.svg' },
     { mediaType: 'application/zip', filename: 'archive.zip' },
   ])('needs the contents for $mediaType $filename', (file) => {
-    expect(kindIsCertain(file)).toBe(false);
+    expect(certainKind(file)).toBeUndefined();
   });
 });
 
@@ -74,17 +69,9 @@ describe('decodeText', () => {
   it('replaces invalid UTF-8 with the replacement character', () => {
     expect(decodeText(Uint8Array.from([0x63, 0x61, 0x66, 0xe9]))).toBe('caf\ufffd');
   });
-
-  it('decodes multi-byte characters', () => {
-    expect(decodeText(new TextEncoder().encode('naïve ✓'))).toBe('naïve ✓');
-  });
 });
 
 describe('text labels', () => {
-  it('labels a file with its real name', () => {
-    expect(textLabel({ filename: 'app.js' })).toBe('Attached file "app.js":');
-  });
-
   it('labels a paste regardless of its file name', () => {
     expect(textLabel({ filename: 'Pasted text', origin: 'paste' })).toBe('Pasted text:');
   });

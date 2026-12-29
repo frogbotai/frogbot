@@ -1,7 +1,8 @@
 import nextEnvImport from '@next/env';
 
 import type { FrogBotSanitizedConfig } from '../../config/sanitized.js';
-import { formatCliError } from '../formatCliError.js';
+import { cliErrorMessage, formatCliError } from '../formatCliError.js';
+import { commandUsage, deployFlags } from '../help.js';
 import { processDeployIO } from './io.js';
 import type { coreDeployTargetNames } from './names.js';
 import { runDeploy } from './run.js';
@@ -22,8 +23,6 @@ export const coreDeployTargets: Record<(typeof coreDeployTargetNames)[number], D
 };
 
 const dojoPackage = '@frogbotai/plugin-dojo';
-
-const sharedUsage = '[--dry-run] [--json] [--no-interactive] [--env-file <path>]';
 
 function targetList(targets: Record<string, DeployTarget>, { flags = false } = {}): string {
   const width = Math.max(...Object.keys(targets).map((name) => name.length));
@@ -55,11 +54,11 @@ export function deployHelp(args: string[], { config, loadError }: LoadedConfig =
   const target = named && Object.hasOwn(targets, named) ? targets[named] : undefined;
 
   if (named && target) {
-    return `[frogbot] usage: frogbot deploy ${named} ${sharedUsage}${target.usage ? ` ${target.usage}` : ''}\n${target.describe}`;
+    return `[frogbot] usage: frogbot deploy ${named} ${deployFlags}${target.usage ? ` ${target.usage}` : ''}\n${target.describe}`;
   }
 
   return [
-    `[frogbot] usage: frogbot deploy [target] ${sharedUsage} [target flags]`,
+    commandUsage('deploy'),
     Object.hasOwn(targets, 'dojo') ? 'With no target, deploys to dojo.' : undefined,
     loadError
       ? 'Targets that plugins add, such as dojo, load only with a working config.'
@@ -97,7 +96,7 @@ export async function deploy(
     const issue = loadError
       ? {
           code: 'CONFIG_INVALID',
-          message: formatCliError(loadError).replace(/^\[frogbot\] /, ''),
+          message: cliErrorMessage(loadError),
           fix: "Fix frogbot.config.ts and rerun; `frogbot check` shows what's wrong. Targets that plugins add load only with a working config.",
         }
       : {
@@ -112,7 +111,7 @@ export async function deploy(
     if (loadError) stderr.write(`${formatCliError(loadError)}\n`);
     else {
       stderr.write(
-        `${name ? `[frogbot] ${issue.message}\n` : ''}${name === 'dojo' ? `[frogbot] ${pluginHint}\n` : ''}[frogbot] usage: frogbot deploy <target> ${sharedUsage}\nTargets:\n${targetList(listedTargets(targets))}\n`,
+        `${name ? `[frogbot] ${issue.message}\n` : ''}${name === 'dojo' ? `[frogbot] ${pluginHint}\n` : ''}[frogbot] usage: frogbot deploy <target> ${deployFlags}\nTargets:\n${targetList(listedTargets(targets))}\n`,
       );
     }
 

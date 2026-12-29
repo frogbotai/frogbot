@@ -2,21 +2,20 @@
 // check: full-only
 // check: heavy
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { importMaps, openLog } from './check.mjs';
+import { mapLimit } from './lib/mapLimit.mjs';
 import { acquireSlot } from './lib/slot.mjs';
 import { readJSON, ROOT } from './lib/workspace.mjs';
 
 export const BASELINE = 'test/typecheck-baseline.json';
 
 export const TSCONFIG = 'test/tsconfig.json';
-
-export const HEAP_MB = 16_384;
 
 export const PROGRAM_MB = 2_048;
 
@@ -28,15 +27,15 @@ export const ELSEWHERE = {
   'test/e2e/fixtures/sdk-frontend': '`test/e2e/sdkPackaging.e2e.spec.ts`',
 };
 
+const ROOTS = ['test', 'templates'];
+
 const ALWAYS_EXCLUDED = ['node_modules', 'dist', '.tmp', '.apps'];
 
 export const WRITE_LINE = `run \`pnpm check test-types --write\` to lower ${BASELINE}`;
 
-const USAGE = [
-  'usage: pnpm check test-types [--write]',
-  '       node scripts/check-test-types.mjs --shard <k>/<n> <result.json>',
-  '       node scripts/check-test-types.mjs --merge <result.json>...',
-].join('\n');
+const USAGE = 'usage: pnpm check test-types [--write]';
+
+const TSC = path.join(ROOT, 'node_modules', 'typescript-7', 'bin', 'tsc');
 
 const LOCATED = /^(\S.*?)\((\d+),(\d+)\): error (TS\d+): (.*)$/;
 
@@ -188,7 +187,7 @@ export function discoverPrograms(root = ROOT) {
     }
   };
 
-  walk('test');
+  for (const dir of ROOTS) walk(dir);
 
   const dirs = configs.map((config) => path.posix.dirname(config));
   const size = Object.fromEntries(dirs.map((dir) => [dir, 0]));
@@ -304,20 +303,11 @@ function tsc(config, tmp) {
 
   if (stable) writeFileSync(project, JSON.stringify(stable));
 
-  const heap = `--max-old-space-size=${HEAP_MB}`;
-
   return new Promise((resolve) => {
     const child = spawn(
-      path.join(ROOT, 'node_modules', '.bin', 'tsc'),
-      ['-p', project, '--noEmit', '--pretty', 'false'],
-      {
-        cwd: ROOT,
-        env: {
-          ...process.env,
-          NODE_OPTIONS: process.env.NODE_OPTIONS ? `${process.env.NODE_OPTIONS} ${heap}` : heap,
-        },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
+      process.execPath,
+      [TSC, '-p', project, '--noEmit', '--pretty', 'false', '--checkers', '2'],
+      { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] },
     );
 
     let stdout = '';
@@ -339,25 +329,10 @@ function tsc(config, tmp) {
   });
 }
 
-/** Splits the programs across `total` machines: shard `index` (from 1) takes every `total`th one. */
-export function shardPrograms(programs, { index, total }) {
-  return programs.filter((_, position) => position % total === index - 1);
-}
-
-export function parseShard(value) {
-  const match = /^(\d+)\/(\d+)$/.exec(value ?? '');
-  const index = Number(match?.[1]);
-  const total = Number(match?.[2]);
-
-  return match && index >= 1 && index <= total ? { index, total } : null;
-}
-
-async function typecheck(shard = { index: 1, total: 1 }) {
-  const discovered = discoverPrograms();
-  const { augmented } = discovered;
-  const programs = shardPrograms(discovered.programs, shard);
+async function typecheck() {
+  const { programs, augmented } = discoverPrograms();
   const problems = layoutProblems({
-    programs: discovered.programs.map((config) => ({
+    programs: programs.map((config) => ({
       config,
       exclude: readJSON(path.join(ROOT, config)).exclude ?? [],
     })),
@@ -371,101 +346,45 @@ async function typecheck(shard = { index: 1, total: 1 }) {
   if (!generated.ok) return { errors: [], global: generated.groups.flat() };
 
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'frogbot-test-types-'));
-  const results = [];
-  let next = 0;
-
-  const worker = async () => {
-    while (next < programs.length) {
-      const index = next++;
-
-      results[index] = await tsc(programs[index], tmp);
-    }
-  };
 
   try {
-    await Promise.all(Array.from({ length: Math.min(poolSize(), programs.length) }, worker));
+    const results = await mapLimit(programs, poolSize(), (program) => tsc(program, tmp));
+
+    return {
+      errors: mergeErrors(results.map(({ errors }) => errors)),
+      global: results.flatMap(({ global }) => global),
+    };
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-
-  return {
-    errors: mergeErrors(results.map(({ errors }) => errors)),
-    global: results.flatMap(({ global }) => global),
-  };
 }
 
-function writeBaseline(baseline) {
-  writeFileSync(path.join(ROOT, BASELINE), `${JSON.stringify(baseline, null, 2)}\n`);
-}
-
-const OPTIONS = {
-  write: { type: 'boolean', default: false },
-  shard: { type: 'string' },
-  merge: { type: 'boolean', default: false },
-};
+const OPTIONS = { write: { type: 'boolean', default: false } };
 
 function parse(args) {
   try {
-    return parseArgs({ args, options: OPTIONS, allowPositionals: true });
+    return parseArgs({ args, options: OPTIONS }).values;
   } catch {
     return null;
   }
 }
 
-async function results(args) {
-  const parsed = parse(args);
-
-  if (!parsed) return null;
-
-  const { values, positionals } = parsed;
-
-  if (values.merge) {
-    if (values.write || values.shard || positionals.length === 0) return null;
-
-    const parts = positionals.map((file) => readJSON(path.resolve(file)));
-
-    return {
-      write: false,
-      errors: mergeErrors(parts.map(({ errors }) => errors)),
-      global: parts.flatMap(({ global }) => global),
-    };
-  }
-
-  if (values.shard) {
-    const shard = parseShard(values.shard);
-
-    if (!shard || values.write || positionals.length !== 1) return null;
-
-    await acquireSlot('test-types');
-
-    const result = await typecheck(shard);
-
-    writeFileSync(path.resolve(positionals[0]), JSON.stringify(result));
-    console.log(`test-types shard ${values.shard}: ${result.errors.length} errors`);
-
-    return { done: true };
-  }
-
-  if (positionals.length > 0) return null;
-
-  await acquireSlot('test-types');
-
-  return { write: values.write, ...(await typecheck()) };
-}
-
 async function main() {
-  const outcome = await results(process.argv.slice(2));
+  const options = parse(process.argv.slice(2));
 
-  if (!outcome) {
+  if (!options) {
     console.log(USAGE);
     process.exitCode = 2;
 
     return;
   }
 
-  if (outcome.done) return;
+  await acquireSlot('test-types');
 
-  const { write, errors, global } = outcome;
+  const { write } = options;
+  const file = path.join(ROOT, BASELINE);
+  const baseline = readJSON(file);
+  const { errors, global } = await typecheck();
 
   if (global.length > 0) {
     console.log(global.join('\n'));
@@ -475,22 +394,12 @@ async function main() {
   }
 
   const counts = countErrors(errors);
-  const file = path.join(ROOT, BASELINE);
-
-  if (write && !existsSync(file)) {
-    writeBaseline(counts);
-    console.log(`${BASELINE}: ${errors.length} errors in ${Object.keys(counts).length} files`);
-
-    return;
-  }
-
-  const baseline = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   const { over, dropped } = compareBaseline({ counts, baseline });
 
   if (write && over.length === 0) {
     const lowered = lowerBaseline({ counts, baseline });
 
-    writeBaseline(lowered);
+    writeFileSync(file, `${JSON.stringify(lowered, null, 2)}\n`);
 
     console.log(
       `${BASELINE}: ${baselineTotal(lowered)} errors in ${Object.keys(lowered).length} files`,

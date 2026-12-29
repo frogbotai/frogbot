@@ -1,12 +1,11 @@
-import type { ClientCollectionConfig } from 'payload';
-
 import { getPath } from '../cells.js';
 
 /** The checkbox field a collection marks done records with, from `admin.useAsDone`. */
-export function getUseAsDone(collectionConfig: ClientCollectionConfig): string | undefined {
-  const frogbot = collectionConfig.admin?.custom?.frogbot as { useAsDone?: unknown } | undefined;
+export function getUseAsDone({ admin }: { admin?: { custom?: unknown } }): string | undefined {
+  const custom = admin?.custom as { frogbot?: { useAsDone?: unknown } } | undefined;
+  const useAsDone = custom?.frogbot?.useAsDone;
 
-  return typeof frogbot?.useAsDone === 'string' ? frogbot.useAsDone : undefined;
+  return typeof useAsDone === 'string' ? useAsDone : undefined;
 }
 
 export function isRecordDone(row: Record<string, unknown>, useAsDone: string | undefined): boolean {
@@ -19,3 +18,8 @@ export function recordClassName({ done, selected }: { done: boolean; selected: b
     .filter(Boolean)
     .join(' ');
 }
+
+/** Whether a save's `updatedAt` is later than the one held, or nothing is held. */
+export const isNewer = (updatedAt: unknown, held: unknown) =>
+  typeof updatedAt === 'string' &&
+  (typeof held !== 'string' || Date.parse(updatedAt) > Date.parse(held));

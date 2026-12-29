@@ -10,15 +10,6 @@ import { createGmailClient } from './client.js';
 import { gmailAuth, gmailScopes } from './config.js';
 import { newEmail } from './triggers/newEmail.js';
 
-export const gmailActions = [
-  'send',
-  'replyToEmail',
-  'createDraftReply',
-  'getEmail',
-  'searchEmails',
-  'customApiCall',
-] as const;
-export const gmailTriggers = ['newEmail'] as const;
 export { gmailScopes };
 
 export const createGmail = definePiece({
@@ -35,10 +26,7 @@ export const createGmail = definePiece({
       defaults: ['gmail.send', 'gmail.readonly', 'gmail.compose'],
       required: googleOAuth.scopes.required,
     },
-    toAuth: ({ tokens }) => ({
-      accessToken: tokens.access_token ?? '',
-      refreshToken: tokens.refresh_token,
-    }),
+    toAuth: ({ tokens }) => ({ accessToken: tokens.access_token ?? '' }),
   },
   actions: [send, replyToEmail, createDraftReply, getEmail, searchEmails, customApiCall],
   triggers: [newEmail],

@@ -1,6 +1,6 @@
+import { MicrosoftGraphError } from '@frogbotai/piece-microsoft';
 import { z } from 'zod';
 
-import { MicrosoftGraphError, signal } from '../client.js';
 import { identifier } from '../config.js';
 import { defineAction } from '../define.js';
 
@@ -14,12 +14,12 @@ export const deleteEvent = defineAction({
   input: z.object({ eventId: identifier }),
   output: z.object({ eventId: z.string(), found: z.boolean() }),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     try {
       await client.request(
         `${client.mailbox}/events/${encodeURIComponent(input.eventId)}`,
         z.unknown(),
-        { method: 'DELETE', signal: signal(req) },
+        { method: 'DELETE', signal },
       );
     } catch (error) {
       if (error instanceof MicrosoftGraphError && error.status === 404) {

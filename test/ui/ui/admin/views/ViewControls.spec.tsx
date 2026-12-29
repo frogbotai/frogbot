@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   MobileViewControls: vi.fn(({ toolbar }: { toolbar?: React.ReactNode }) => (
     <div data-testid="phone-toolbar">{toolbar}</div>
   )),
+  query: {} as Record<string, unknown>,
   SortBuilder: vi.fn(() => null),
   smallBreak: false,
   width: 1200,
@@ -25,12 +26,16 @@ vi.mock('@payloadcms/ui', async () => {
       return createElement(
         'div',
         null,
-        createElement('button', {
-          'aria-expanded': open,
-          id: 'toggle-list-sort',
-          onClick: () => setOpen(!open),
-          type: 'button',
-        }),
+        createElement(
+          'button',
+          {
+            'aria-expanded': open,
+            id: 'toggle-list-sort',
+            onClick: () => setOpen(!open),
+            type: 'button',
+          },
+          createElement('span', { className: 'btn__label' }, 'Sort'),
+        ),
         createElement(
           'div',
           { className: 'list-controls__actions', 'data-testid': 'actions' },
@@ -38,7 +43,7 @@ vi.mock('@payloadcms/ui', async () => {
         ),
       );
     },
-    useListQuery: () => ({ query: {}, refineListData: vi.fn() }),
+    useListQuery: () => ({ query: mocks.query, refineListData: vi.fn() }),
     useTranslation: () => ({
       i18n: { language: 'en', t: (key: string) => key },
       t: (key: string) => key,
@@ -96,6 +101,7 @@ beforeEach(() => {
   mocks.MobileViewControls.mockClear();
   mocks.FilterBuilder.mockClear();
   mocks.ListControls.mockClear();
+  mocks.query = {};
   mocks.SortBuilder.mockClear();
   mocks.smallBreak = false;
 });
@@ -129,6 +135,38 @@ describe('ViewControls', () => {
     fireEvent.click(document.getElementById('toggle-list-sort')!);
 
     await waitFor(() => expect(screen.getByTestId('sort-height').dataset.height).toBe('auto'));
+  });
+
+  it('names a sort field that sits inside a row', () => {
+    mocks.query = { sort: 'due' };
+
+    renderControls({
+      collectionConfig: {
+        ...collectionConfig,
+        fields: [{ type: 'row', fields: [{ name: 'due', label: 'Due date', type: 'date' }] }],
+      },
+      enableSort: true,
+    });
+
+    expect(screen.getByText('Sort').dataset.value).toBe('Due date');
+  });
+
+  it('names the relationship a sort goes through', () => {
+    const customer = {
+      name: 'customer',
+      label: 'Customer',
+      relationTo: 'customers',
+      type: 'relationship',
+    };
+
+    mocks.query = { sort: '-customer.name' };
+
+    renderControls({
+      collectionConfig: { ...collectionConfig, fields: [customer] },
+      enableSort: true,
+    });
+
+    expect(screen.getByText('Sort').dataset.value).toBe('Customer');
   });
 
   it("puts the view's toolbar and the Display menu in Payload's controls row, and leaves out Payload's Columns", () => {

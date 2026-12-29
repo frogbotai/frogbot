@@ -1,4 +1,5 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -88,8 +89,15 @@ vi.mock('../../../packages/ui/src/admin/views/Board/useBoardRecords.js', () => (
 
         return Promise.resolve();
       },
+      removeRow: (id: Row['id']) => setRows((current) => current.filter((row) => row.id !== id)),
       rows,
       setRows,
+      upsertRow: (doc: Row) =>
+        setRows((current) =>
+          current.some((row) => row.id === doc.id)
+            ? current.map((row) => (row.id === doc.id ? doc : row))
+            : [...current, doc],
+        ),
     };
   },
 }));
@@ -127,7 +135,7 @@ vi.mock('../../../packages/ui/src/admin/views/states/ViewStates.js', () => ({
 
 const panelCreate = vi.hoisted(() => vi.fn());
 
-vi.mock('../../../packages/ui/src/admin/views/panel/RecordPanelProvider.client.js', () => ({
+vi.mock('../../../packages/ui/src/admin/views/panel/recordPanelContext.client.js', () => ({
   useRecordPanel: () => ({ create: panelCreate }),
   useRecordPanelEvents: () => undefined,
 }));
@@ -203,6 +211,10 @@ function stubFetch() {
       );
     }
 
+    if (url.startsWith('/api/projects?')) {
+      return new Response(JSON.stringify({ docs: [{ id: 5, title: 'Website' }] }));
+    }
+
     if (url.includes('/reorder')) return new Response(JSON.stringify({ success: true }));
 
     if (init.method === 'POST' && url.startsWith('/api/tasks?')) {
@@ -242,13 +254,12 @@ function renderBoard(
   return render(
     <BoardViewClient
       canCreate
-      canDelete
-      canTrash
       canToggleDone={false}
       canUpdate
       collectionSlug="tasks"
       columnState={{ collapsed: [], hidden: [] }}
       columns={statusColumns}
+      deleteMode="trash"
       groupBy="status"
       inlineAdd={{ groupRequired: false, inline: true, required: [] }}
       limit={20}
@@ -275,7 +286,7 @@ async function typeAndEnter(input: HTMLElement, title: string) {
 const posts = (calls: Call[]) =>
   calls.filter(({ method, url }) => method === 'POST' && url.startsWith('/api/tasks?'));
 
-describe('BoardView: header "+" at the top (214)', () => {
+describe('BoardView: header "+" at the top', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     panelCreate.mockReset();
@@ -380,7 +391,7 @@ describe('BoardView: header "+" at the top (214)', () => {
   });
 });
 
-describe('BoardView: what a new card is created with (213)', () => {
+describe('BoardView: what a new card is created with', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     panelCreate.mockReset();
@@ -451,7 +462,153 @@ describe('BoardView: what a new card is created with (213)', () => {
   });
 });
 
-describe('BoardView: more top adds and totals (214, 215)', () => {
+describe('BoardView: the required fields a new card asks for', () => {
+  const zone = process.env.TZ;
+
+  afterEach(() => {
+    process.env.TZ = zone;
+    vi.unstubAllGlobals();
+  });
+
+  const code = { name: 'code', required: true, type: 'text' };
+  const due = { name: 'due', label: 'Due', required: true, type: 'date' };
+  const project = {
+    name: 'project',
+    label: 'Project',
+    relationTo: 'projects',
+    required: true,
+    type: 'relationship',
+  };
+
+  async function openCard(...asked: { label?: false | string; name: string }[]) {
+    const calls = stubFetch();
+    const user = userEvent.setup();
+    const { container } = renderBoard({
+      fields: [{ name: 'title', type: 'text' }, statusField, ...asked],
+      inlineAdd: {
+        groupRequired: false,
+        inline: true,
+        required: asked.map(({ name }) => ({ path: name, pickable: true })),
+      },
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Add a card to To do' }));
+
+    return { calls, card: () => container.querySelector('.frog-board__inline'), user };
+  }
+
+  const title = () => screen.getByRole('textbox', { name: 'Card title' });
+
+  it('saves the day the person picked', async () => {
+    process.env.TZ = 'Pacific/Auckland';
+
+    const { calls, user } = await openCard(due);
+
+    await user.type(title(), 'Ship it');
+    await user.click(screen.getByRole('button', { name: 'Choose due' }));
+    await user.type(screen.getByRole('textbox', { name: 'Type a date' }), '2026-12-12{Enter}');
+    await user.type(title(), '{Enter}');
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+
+    expect(posts(calls)[0].body).toMatchObject({
+      due: '2026-12-11T23:00:00.000Z',
+      title: 'Ship it',
+    });
+  });
+
+  it('keeps an empty card open while its menu is, and after Escape in the menu', async () => {
+    const { card, user } = await openCard(project);
+
+    await user.click(screen.getByRole('button', { name: 'Choose project' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Filter Project' }));
+
+    expect(card()).not.toBeNull();
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(card()).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Choose project' }));
+
+    await user.keyboard('{Escape}');
+
+    expect(card()).toBeNull();
+  });
+
+  it('closes the menu on a click outside, then the empty card on the next', async () => {
+    const { card, user } = await openCard(project);
+
+    await user.click(screen.getByRole('button', { name: 'Choose project' }));
+    await screen.findByRole('option', { name: 'Website' });
+    await user.click(document.body);
+
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(card()).not.toBeNull();
+
+    await user.click(document.body);
+
+    expect(card()).toBeNull();
+  });
+
+  it('goes straight from one open menu to another field', async () => {
+    const { user } = await openCard(project, due);
+
+    await user.click(screen.getByRole('button', { name: 'Choose project' }));
+    await user.click(screen.getByRole('button', { name: 'Choose due' }));
+
+    const typed = screen.getByRole('textbox', { name: 'Type a date' });
+
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(document.activeElement).toBe(typed);
+
+    await user.click(title());
+
+    expect(screen.queryByRole('textbox', { name: 'Type a date' })).toBeNull();
+    expect(document.activeElement).toBe(title());
+  });
+
+  it('asks for the field, then keeps the pick, by name, on the next card', async () => {
+    const { calls, user } = await openCard(project);
+
+    await user.type(title(), 'First{Enter}');
+
+    expect(screen.getByRole('alert').textContent).toBe('Choose a project');
+    expect(posts(calls)).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: 'Choose project' }));
+    await user.click(await screen.findByRole('option', { name: 'Website' }));
+    await user.type(title(), '{Enter}');
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+
+    expect(posts(calls)[0].body).toMatchObject({ project: 5, title: 'First' });
+    expect(await screen.findByRole('button', { name: 'Project: Website' })).toBeTruthy();
+  });
+
+  it('saves on Enter right after the last field is picked', async () => {
+    const { calls, user } = await openCard(project);
+
+    await user.type(title(), 'First');
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await user.click(await screen.findByRole('option', { name: 'Website' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Project: Website' }));
+
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+
+    expect(posts(calls)[0].body).toMatchObject({ project: 5, title: 'First' });
+  });
+
+  it('names a field with `label: false` after its path', async () => {
+    await openCard({ ...project, label: false }, { ...code, label: false });
+
+    expect(screen.getByRole('button', { name: 'Choose project' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'code' })).toBeTruthy();
+  });
+});
+
+describe('BoardView: more top adds and totals', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     panelCreate.mockReset();
@@ -493,12 +650,12 @@ describe('BoardView: Undo of an add', () => {
   });
 
   it.each([
-    { canTrash: false, trash: false },
-    { canTrash: true, trash: true },
-  ])('removes the card to the trash only when the user may trash ($canTrash)', async (row) => {
+    { deleteMode: 'permanent' as const, trash: false },
+    { deleteMode: 'trash' as const, trash: true },
+  ])('removes the card the way the user may delete it ($deleteMode)', async (row) => {
     stubFetch();
 
-    const { container, getByRole } = renderBoard({ canTrash: row.canTrash, trash: true });
+    const { container, getByRole } = renderBoard({ deleteMode: row.deleteMode, trash: true });
 
     fireEvent.click(getByRole('button', { name: 'Add a card to To do' }));
 
@@ -515,11 +672,7 @@ describe('BoardView: Undo of an add', () => {
   it('offers no Undo when the user may neither trash nor delete the card', async () => {
     const calls = stubFetch();
 
-    const { container, getByRole } = renderBoard({
-      canDelete: false,
-      canTrash: false,
-      trash: true,
-    });
+    const { container, getByRole } = renderBoard({ deleteMode: undefined, trash: true });
 
     fireEvent.click(getByRole('button', { name: 'Add a card to To do' }));
 

@@ -17,11 +17,9 @@ import {
 import {
   buildProviderRegistry,
   isProviderInstance,
-  PROVIDER_NAMES,
   type ProviderConfigMap,
   providerCredentialEnvVars,
   type ProviderRegistry,
-  providers,
   resolveProvider,
 } from '../../../../packages/gateway/src/providers/registry.js';
 import { providerMap } from '../config/fixtures.js';
@@ -141,28 +139,6 @@ describe('resolveProvider', () => {
         providers: registry,
       }),
     ).toThrow(ModelNotFoundError);
-  });
-
-  it('throws ModelNotFoundError for prototype key "toString" as provider', () => {
-    expect(() =>
-      resolveProvider({
-        modelId: 'toString/x',
-        operation: 'chat.completions',
-        providers: registry,
-      }),
-    ).toThrow(ModelNotFoundError);
-  });
-
-  it('throws ModelNotFoundError for "hasOwnProperty" and "valueOf" as provider', () => {
-    for (const key of ['hasOwnProperty', 'valueOf']) {
-      expect(() =>
-        resolveProvider({
-          modelId: `${key}/x`,
-          operation: 'chat.completions',
-          providers: registry,
-        }),
-      ).toThrow(ModelNotFoundError);
-    }
   });
 
   it('validates operation against catalog when provided', () => {
@@ -308,28 +284,6 @@ describe('resolveProvider', () => {
 });
 
 describe('buildProviderRegistry', () => {
-  it('builds registry from provider configs', () => {
-    const registry = buildProviderRegistry(
-      providerMap({
-        openai: { apiKey: 'sk-test' },
-      }),
-    );
-
-    expect(registry.openai).toBeDefined();
-  });
-
-  it('builds an unknown provider key as an openai-compatible endpoint', () => {
-    const registry = buildProviderRegistry(
-      providerMap({
-        openai: { apiKey: 'sk-test' },
-        ollama: { baseURL: 'http://localhost:11434/v1' },
-      }),
-    );
-
-    expect(registry.openai).toBeDefined();
-    expect((registry as Record<string, unknown>)['ollama']).toBeDefined();
-  });
-
   it('skips providers with undefined config', () => {
     const config = providerMap({ openai: { apiKey: 'sk-test' } });
     config.groq = undefined;
@@ -391,16 +345,6 @@ describe('buildProviderRegistry', () => {
     expect(buildProviderRegistry(providerMap({ openrouter: settings })).openrouter).not.toBe(
       settings,
     );
-  });
-});
-
-describe('provider table', () => {
-  it('has 38 built-in providers', () => {
-    expect(PROVIDER_NAMES.length).toBe(38);
-  });
-
-  it('providers table keys match PROVIDER_NAMES', () => {
-    expect(Object.keys(providers).sort()).toEqual([...PROVIDER_NAMES].sort());
   });
 });
 

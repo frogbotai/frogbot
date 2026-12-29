@@ -23,6 +23,11 @@
       "import": "./src/drizzle.ts",
       "types": "./src/drizzle.ts",
       "default": "./src/drizzle.ts"
+    },
+    "./drizzle/sqlite-core": {
+      "import": "./src/drizzle/sqlite-core.ts",
+      "types": "./src/drizzle/sqlite-core.ts",
+      "default": "./src/drizzle/sqlite-core.ts"
     }
   },
   "files": [
@@ -59,6 +64,11 @@
         "import": "./dist/drizzle.js",
         "types": "./dist/drizzle.d.ts",
         "default": "./dist/drizzle.js"
+      },
+      "./drizzle/sqlite-core": {
+        "import": "./dist/drizzle/sqlite-core.js",
+        "types": "./dist/drizzle/sqlite-core.d.ts",
+        "default": "./dist/drizzle/sqlite-core.js"
       }
     }
   }

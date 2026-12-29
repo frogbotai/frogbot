@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { pieceInstanceTools } from '../../../packages/frogbot/src/pieces/definePiece.js';
 import { downloadLimits } from '../../../packages/pieces/piece-figma/src/client.js';
 import { createFigma } from '../../../packages/pieces/piece-figma/src/index.js';

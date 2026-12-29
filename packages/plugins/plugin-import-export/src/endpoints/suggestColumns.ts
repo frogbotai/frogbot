@@ -1,11 +1,9 @@
-import { Output } from 'frogbot';
-import { attachRegisteredFrogBot } from 'frogbot/internal';
-import type { Endpoint } from 'payload';
+import { type Endpoint, Output } from 'frogbot';
 
 import type { ImportColumn } from '../columns/columnMap.js';
-import { readColumnMap } from '../columns/columnMap.js';
+import { readColumnMap, toColumn } from '../columns/columnMap.js';
 import type { ImportTarget } from '../columns/suggest.js';
-import { sanitizeColumns, suggestColumns, toColumn } from '../columns/suggest.js';
+import { sanitizeColumns, suggestColumns } from '../columns/suggest.js';
 import { importExportError } from '../errors.js';
 import type { ColumnsEndpointProps } from './request.js';
 import { readColumnsRequest } from './request.js';
@@ -57,20 +55,15 @@ export const suggestColumnsEndpoint = (props: ColumnsEndpointProps): Endpoint =>
       return Response.json({ columns, suggested: 0 } satisfies SuggestColumnsResponse);
     }
 
-    const frogbotReq = attachRegisteredFrogBot(req);
-    const { frogbot } = frogbotReq;
-    const model = frogbot.config.ai?.smallModel ?? frogbot.config.ai?.defaultModel;
-
-    if (!model) {
-      throw importExportError('import-export.ai-model-missing');
-    }
+    const { frogbot } = req;
+    const model = (frogbot.config.ai?.smallModel ?? frogbot.config.ai?.defaultModel)!;
 
     let picks: Record<string, unknown>;
 
     try {
       const result = await frogbot.generateText({
         model,
-        req: frogbotReq,
+        req,
         instructions,
         prompt: JSON.stringify({
           columns: skipped.map((header) => ({ header, samples: samples[header] ?? [] })),

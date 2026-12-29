@@ -1,4 +1,5 @@
 import type { DriveEntry, DriveItem } from '../types.js';
+import type { DriveDetails } from './adapter.js';
 
 /** A stable key for an item, as `file:12` or `folder:7`. */
 export function itemKey({ kind, id }: Pick<DriveItem, 'kind' | 'id'>): string {
@@ -9,21 +10,12 @@ export function toItem({ kind, id }: DriveEntry): DriveItem {
   return { kind, id };
 }
 
-const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
-
-/** A file size such as `1.2 MB`. */
-export function formatSize(bytes: number | null | undefined): string {
-  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '';
-
-  let value = bytes;
-  let unit = 0;
-
-  while (value >= 1024 && unit < UNITS.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-
-  return `${unit === 0 || value >= 10 ? Math.round(value) : value.toFixed(1)} ${UNITS[unit]}`;
+/** Who owns an item, as `You` when it's `user`. */
+export function ownerName(
+  { owner, ownerLabel }: DriveDetails,
+  user: string | number | undefined,
+): string | undefined {
+  return owner != null && String(owner) === String(user) ? 'You' : ownerLabel;
 }
 
 /** A date as today's time, or a short date. */
