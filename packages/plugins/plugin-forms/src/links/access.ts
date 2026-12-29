@@ -1,6 +1,14 @@
-import type { Access, AccessResult, FrogBotRequest, Where } from 'frogbot';
+import {
+  type Access,
+  type AccessResult,
+  type FrogBotRequest,
+  toStoredID,
+  type Where,
+} from 'frogbot';
 
 export const FORM_LINKS_SLUG = 'form-links';
+
+const PAGE = 1000;
 
 const CREATE_KEY = 'plugin-forms:create-link';
 const creating = new WeakSet<object>();
@@ -32,10 +40,16 @@ export function updateRule(req: FrogBotRequest, slug: string) {
   return req.frogbot.collections[slug]?.config.access.update;
 }
 
-async function matchingIds(req: FrogBotRequest, slug: string, where: Where): Promise<string[]> {
+async function matchingIds(
+  req: FrogBotRequest,
+  slug: string,
+  where: Where,
+  limit?: number,
+): Promise<string[]> {
   const result = await req.frogbot.find({
     collection: slug,
     where,
+    limit,
     pagination: false,
     select: {},
     depth: 0,
@@ -63,7 +77,63 @@ export async function canUpdateRecord(
   return ids.length > 0;
 }
 
-/** The records of each collection whose update rule the request's user passes. */
+async function linkedIds(req: FrogBotRequest, slug: string, where: Where): Promise<string[]> {
+  const { flattenedFields, versions } = req.frogbot.collections[FORM_LINKS_SLUG].config;
+  const recordId = flattenedFields.find(({ name }) => name === 'recordId');
+
+  if (versions || recordId?.type !== 'text' || recordId.hasMany || recordId.localized) {
+    return matchingIds(req, slug, where);
+  }
+
+  const linked = (limit?: number) =>
+    req.frogbot.db.findDistinct({
+      collection: FORM_LINKS_SLUG,
+      field: 'recordId',
+      limit,
+      locale: req.locale ?? undefined,
+      req,
+      where: { collection: { equals: slug } },
+    });
+
+  const first = await linked(PAGE);
+
+  if (first.hasNextPage) {
+    const { totalDocs } = await req.frogbot.count({
+      collection: slug,
+      overrideAccess: true,
+      req,
+      where,
+    });
+
+    if (totalDocs <= first.totalDocs) return matchingIds(req, slug, where);
+  }
+
+  const { values } = first.hasNextPage ? await linked() : first;
+
+  const ids = values
+    .map(({ recordId }) => toStoredID({ collection: slug, id: String(recordId), req }))
+    .filter((id) => id !== null);
+
+  const found: string[] = [];
+
+  for (let start = 0; start < ids.length; start += PAGE) {
+    const page: Where = { id: { in: ids.slice(start, start + PAGE) } };
+
+    found.push(...(await matchingIds(req, slug, { and: [page, where] })));
+  }
+
+  return found.length ? found : matchingIds(req, slug, where, 1);
+}
+
+/**
+ * The records of each collection whose update rule the request's user passes. When a rule gives the
+ * user only some records, it checks the records with links, or lists every record the user may
+ * update when those are fewer. It always lists them when links have versions, because an older
+ * version can be for another record than its link, and when the app changes `recordId` to hold a
+ * list or a value for each locale. The lookup asks the database itself, so no app hook or field
+ * access changes its answer. When none of the user's records has a link, the grant names one without:
+ * they may manage links, and there are none yet.
+ */
 export async function recordGrants(req: FrogBotRequest, slugs: string[]): Promise<RecordGrant[]> {
   const grants: RecordGrant[] = [];
 
@@ -72,7 +142,7 @@ export async function recordGrants(req: FrogBotRequest, slugs: string[]): Promis
     const result: AccessResult = rule ? await rule({ req, slug }) : Boolean(req.user);
 
     if (result === true) grants.push({ collection: slug });
-    else if (result) grants.push({ collection: slug, ids: await matchingIds(req, slug, result) });
+    else if (result) grants.push({ collection: slug, ids: await linkedIds(req, slug, result) });
   }
 
   return grants;

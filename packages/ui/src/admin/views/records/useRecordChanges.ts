@@ -32,12 +32,13 @@ type Stream = {
   hiddenTimer?: ReturnType<typeof setTimeout>;
   live?: EventSource;
   parked: boolean;
+  retryAt?: number;
   retryTimer?: ReturnType<typeof setTimeout>;
   source?: EventSource;
   sources: Set<EventSource>;
   subscribers: Set<Subscriber>;
+  unlisten?: () => void;
   url?: string;
-  visibility?: () => void;
 };
 
 const streams = new Map<string, Stream>();
@@ -72,6 +73,25 @@ function drop(stream: Stream, source: EventSource): void {
   source.close();
   stream.sources.delete(source);
   if (stream.live === source) stream.live = undefined;
+}
+
+function retry(api: string, stream: Stream, wait: number): void {
+  clearTimeout(stream.retryTimer);
+  stream.retryAt = Date.now() + wait;
+  stream.retryTimer = setTimeout(() => connect(api, stream), wait);
+}
+
+function retrySoon(api: string, stream: Stream): void {
+  if (stream.parked) return;
+
+  stream.delay = RECONNECT_FIRST;
+
+  if (stream.source || !stream.retryAt) return;
+
+  const wait = Math.random() * RECONNECT_FIRST;
+  const left = stream.retryAt - Date.now();
+
+  if (left <= 0 || left > wait) retry(api, stream, wait);
 }
 
 function connect(api: string, stream: Stream): void {
@@ -122,8 +142,7 @@ function connect(api: string, stream: Stream): void {
 
     close(stream);
     stream.away = true;
-    clearTimeout(stream.retryTimer);
-    stream.retryTimer = setTimeout(() => connect(api, stream), stream.delay);
+    retry(api, stream, stream.delay);
     stream.delay = Math.min(stream.delay * 2, RECONNECT_MAX);
   });
 }
@@ -143,11 +162,28 @@ function onVisibility(api: string, stream: Stream): () => void {
       return;
     }
 
-    if (!stream.parked) return;
+    if (!stream.parked) {
+      retrySoon(api, stream);
+
+      return;
+    }
 
     stream.parked = false;
     stream.delay = RECONNECT_FIRST;
     connect(api, stream);
+  };
+}
+
+function listen(api: string, stream: Stream): () => void {
+  const visibility = onVisibility(api, stream);
+  const online = () => retrySoon(api, stream);
+
+  document.addEventListener('visibilitychange', visibility);
+  window.addEventListener('online', online);
+
+  return () => {
+    document.removeEventListener('visibilitychange', visibility);
+    window.removeEventListener('online', online);
   };
 }
 
@@ -163,11 +199,7 @@ function subscribe(api: string, subscriber: Subscriber): () => void {
 
   streams.set(api, stream);
 
-  if (!stream.visibility) {
-    stream.visibility = onVisibility(api, stream);
-    document.addEventListener('visibilitychange', stream.visibility);
-  }
-
+  stream.unlisten ??= listen(api, stream);
   stream.subscribers.add(subscriber);
   connect(api, stream);
 
@@ -180,7 +212,7 @@ function subscribe(api: string, subscriber: Subscriber): () => void {
       return;
     }
 
-    if (stream.visibility) document.removeEventListener('visibilitychange', stream.visibility);
+    stream.unlisten?.();
     clearTimeout(stream.retryTimer);
     clearTimeout(stream.hiddenTimer);
     close(stream);
@@ -198,11 +230,12 @@ function isLive(collectionConfig: ClientCollectionConfig | undefined): boolean {
  * Hears about records created, updated or deleted anywhere, by anyone, through FrogBot's live
  * stream at `GET <api>/frogbot/changes`. Every subscriber in a tab shares one `EventSource`; each
  * gets only its own collections, and a collection that publishes nothing, such as usage logs, is
- * skipped. A dropped stream reconnects with backoff (1 s doubling to 2 min) and then calls
- * `onChange` with `resync: true`, as does a tab that comes back after 60 s hidden, because changes
- * sent while it was away are gone. A tab opened in the background connects, then resyncs, when it is
- * first shown. A change names the record, not its values: fetch the ids to see them, with your own
- * access. It reads the API route from the admin's config.
+ * skipped. A dropped stream reconnects with backoff (1 s doubling to 2 min), or within a second once
+ * the browser is online again or the tab is shown, and then calls `onChange` with `resync: true`, as
+ * does a tab that comes back after 60 s hidden, because changes sent while it was away are gone. A
+ * tab opened in the background connects, then resyncs, when it is first shown. A change names the
+ * record, not its values: fetch the ids to see them, with your own access. It reads the API route
+ * from the admin's config.
  */
 export function useRecordChanges({ collections, onChange }: UseRecordChangesProps): void {
   const { config, getEntityConfig } = useConfig();

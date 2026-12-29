@@ -3,6 +3,8 @@ import { z } from 'zod';
 import type { FrontClient } from './client.js';
 import { definePollingTrigger } from './define.js';
 
+const overlapInMs = 60 * 1000;
+
 const eventOutput = z.record(z.string(), z.unknown());
 const conversationId = z.string().min(1).meta({ label: 'Conversation' });
 const inboxId = z.string().min(1).meta({ label: 'Inbox' }).optional();
@@ -22,7 +24,8 @@ async function eventPages(client: FrontClient, path: string) {
   let next: string | undefined = path;
 
   while (next) {
-    const response = await client.request('GET', next);
+    const { pathname, search } = new URL(next, 'https://api2.frontapp.com');
+    const response = await client.request('GET', `${pathname}${search}`);
 
     if (Array.isArray(response._results)) events.push(...response._results);
 
@@ -66,6 +69,7 @@ function eventsTrigger<const TSlug extends string, TInput extends z.ZodObject>({
       const since = cursor;
 
       const params = new URLSearchParams({ 'q[types]': type, limit: String(limit) });
+      params.set('q[after]', String((since - overlapInMs) / 1000));
       if (input.inboxId) params.set('q[inboxes]', String(input.inboxId));
 
       const results = await eventPages(client, `/events?${params}`);

@@ -1,6 +1,7 @@
 import { type MentionData, mentionsOf } from '@frogbotai/richtext-lexical';
 
 import type { RichTextArticle } from './frogbot-types.js';
+import { articlesSlug } from './shared.js';
 
 export type Chip = MentionData;
 
@@ -59,6 +60,24 @@ export const content = {
     version: 1,
   },
 } as RichTextArticle['content'];
+
+/** Rich text that holds only a link to another article. */
+export function linkTo(id: number | string): RichTextArticle['content'] {
+  const value: unknown = {
+    root: {
+      children: [
+        { format: '', relationTo: articlesSlug, type: 'relationship', value: id, version: 2 },
+      ],
+      direction: 'ltr',
+      format: '',
+      indent: 0,
+      type: 'root',
+      version: 1,
+    },
+  };
+
+  return value as RichTextArticle['content'];
+}
 
 export function chips(doc: { notes?: unknown }) {
   return mentionsOf(doc.notes).map(({ chipId, label, value }) => ({ chipId, label, value }));

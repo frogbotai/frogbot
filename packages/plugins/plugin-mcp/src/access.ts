@@ -10,6 +10,7 @@ import {
 import type { PayloadRequest } from 'payload';
 import { UnauthorizedError } from 'payload';
 
+import { withSlugInput } from './slugInput.js';
 import { writeLikeChat } from './writes.js';
 
 /** The API key plugin's strategy and the auth collection it signs people in to. */
@@ -99,5 +100,8 @@ export async function authorizeMcp({
     req,
   });
 
-  return { items: items.map((item) => writeLikeChat(item, frogbotReq)), overrideAccess: false };
+  return {
+    items: items.map((item) => writeLikeChat(withSlugInput(item), frogbotReq)),
+    overrideAccess: false,
+  };
 }
