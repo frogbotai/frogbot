@@ -397,7 +397,7 @@ export const Users: CollectionConfig = {
 
 A Settings collection gets its own item in the Settings sidebar, after Collections and before the `settings` entries, in `collections` order, with its `admin.icon`. Every page FrogBot draws for it, such as its list, a document or its versions, shows the Settings sidebar, whatever link opened it; its URLs stay `/collections/<slug>`. Account shows the Settings sidebar too, so **Back to app** is the way out of Settings.
 
-It leaves the main sidebar, the dashboard's collection cards and activity, Recents, Pinned and the Settings → Collections cards, whatever its `group`. The command palette still finds it and its documents under **Settings**. Its item shows only to users who can read the collection, and `admin.hidden` still removes it everywhere.
+It leaves the main sidebar, the dashboard's collection cards and activity, Recents, Pinned and the Settings → Collections cards, whatever its `group`. The command palette still lists it, after the sidebar's pages, and its matching records under a "Results in" heading with its label, such as **Results in Users**. Its item shows only to users who can read the collection, and `admin.hidden` still removes it everywhere.
 
 On narrow screens, the Settings sidebar is the same drawer as the main sidebar, opened by the same menu button.
 
