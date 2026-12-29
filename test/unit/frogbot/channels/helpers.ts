@@ -236,7 +236,8 @@ export function channelFixture({
     },
     config: {
       chat: { enabled: true, chatsSlug: 'chats', messagesSlug: 'messages' },
-      _internal: { triggers: {}, payloadConfig: Promise.resolve({ admin: { user: 'users' } }) },
+      admin: { user: 'users' },
+      _internal: { triggers: {} },
     },
     connections: {
       resolvePieceCredential: vi.fn((): Promise<{ auth: unknown; key: object }> =>
