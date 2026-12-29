@@ -82,6 +82,7 @@ const tool = (type: string, collectionSlug?: string) => ({
   configKey: 'find',
   label: 'find',
   mcpName: 'findDocuments',
+  tool: {},
   ...(collectionSlug ? { collectionSlug } : {}),
 });
 

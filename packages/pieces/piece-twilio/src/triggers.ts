@@ -4,6 +4,7 @@ import { definePollingTrigger } from './define.js';
 import { listAll } from './pagination.js';
 
 const output = z.looseObject({ sid: z.string(), date_created: z.string() });
+const dayInMs = 24 * 60 * 60 * 1000;
 const emptyInput = z.object({});
 const cursorSchema = z.object({ date: z.number(), sid: z.string() });
 
@@ -28,6 +29,7 @@ function pollingTrigger<const TSlug extends string, TInput extends z.ZodType>({
   resource,
   key,
   query,
+  dayFilter,
   keep = () => true,
 }: {
   slug: TSlug;
@@ -36,6 +38,7 @@ function pollingTrigger<const TSlug extends string, TInput extends z.ZodType>({
   resource: string;
   key: string;
   query?: (input: z.output<TInput>) => Record<string, unknown>;
+  dayFilter?: 'DateCreated>' | 'StartTime>';
   keep?: (item: Resource) => boolean;
 }) {
   return definePollingTrigger({
@@ -50,7 +53,12 @@ function pollingTrigger<const TSlug extends string, TInput extends z.ZodType>({
       const items = await listAll<Resource>(client, {
         resource,
         key,
-        query: query?.(input),
+        query: {
+          ...query?.(input),
+          ...(dayFilter && previous?.date
+            ? { [dayFilter]: new Date(previous.date - dayInMs).toISOString().slice(0, 10) }
+            : {}),
+        },
         signal,
       });
 
@@ -92,6 +100,7 @@ export const recordingCompleted = pollingTrigger({
   input: emptyInput,
   resource: 'Recordings',
   key: 'recordings',
+  dayFilter: 'DateCreated>',
 });
 
 export const transcriptionCompleted = pollingTrigger({
@@ -109,5 +118,6 @@ export const callCompleted = pollingTrigger({
   input: emptyInput,
   resource: 'Calls',
   key: 'calls',
+  dayFilter: 'StartTime>',
   keep: completed,
 });

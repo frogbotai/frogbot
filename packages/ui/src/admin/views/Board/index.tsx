@@ -80,9 +80,8 @@ export async function BoardView(input: AdminViewServerProps) {
     query: setup.query,
   });
 
-  const { queryByGroup: _queryByGroup, ...restQuery } = setup.query;
   const initialQuery = {
-    ...restQuery,
+    ...setup.query,
     columns: transformColumnsToSearchParams(cardColumns),
     groupBy: selectedGroupBy,
     sort: selectedSort,

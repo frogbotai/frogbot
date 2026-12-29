@@ -4,6 +4,7 @@ import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { getJobRunContext, isJobClaim } from './run.js';
 import { dropLeases, holdLease, isStopping, trackClaim, trackJobs } from './stop.js';
+import { onTransactionEnd } from './transactions.js';
 
 const endings = new WeakMap<Payload, Map<number | string, ((committed: boolean) => void)[]>>();
 
@@ -91,9 +92,7 @@ export function trackClaims({ payload }: { payload: Payload }): void {
     const ended =
       transactionID === undefined
         ? undefined
-        : new Promise<void>((resolve) => {
-            transactions.set(transactionID, [...(transactions.get(transactionID) ?? []), resolve]);
-          });
+        : new Promise<boolean>((run) => onTransactionEnd({ payload, run, transactionID }));
 
     const claim = (async () => {
       const claimed = await nativeUpdateJobs(args);
@@ -107,6 +106,11 @@ export function trackClaims({ payload }: { payload: Payload }): void {
     })();
 
     trackClaim({ payload, settled: ended ? Promise.all([claim, ended]) : claim });
+
+    void Promise.all([claim, ended]).then(
+      ([claimed, committed = true]) => context?.onClaim?.(committed && Boolean(claimed?.length)),
+      () => undefined,
+    );
 
     return claim;
   };

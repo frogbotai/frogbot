@@ -1,7 +1,7 @@
 'use client';
 
 import type { DragEndEvent, DragMoveEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useChangeHold } from '../hooks/use-change-hold.js';
 import { usePendingOverrides } from '../hooks/use-pending-overrides.js';
@@ -171,13 +171,17 @@ export function useCalendar<T extends CalendarEvent>({
     matches: (event, value) => sameRange(value, event),
   });
 
-  const displayedEvents = events.map((event) => {
-    const override = overrides[event.id];
+  const displayedEvents = useMemo(
+    () =>
+      events.map((event) => {
+        const override = overrides[event.id];
 
-    return override ? { ...event, ...override } : event;
-  });
+        return override ? { ...event, ...override } : event;
+      }),
+    [events, overrides],
+  );
 
-  const { navigate, range } = getCalendarPage({
+  const { navigate, range: page } = getCalendarPage({
     date,
     dateOnly,
     days,
@@ -187,6 +191,11 @@ export function useCalendar<T extends CalendarEvent>({
     weekStartsOn,
   });
 
+  const range = useMemo<CalendarRange>(
+    () => ({ end: page.end, start: page.start, timeZone: page.timeZone }),
+    [page.end, page.start, page.timeZone],
+  );
+
   const resizable = canResize && !dateOnly;
   const moveOptions = (from: unknown): CalendarMoveOptions => ({
     dateOnly,
@@ -195,7 +204,7 @@ export function useCalendar<T extends CalendarEvent>({
     timeZone: range.timeZone,
   });
 
-  const cells = expandToCells(displayedEvents, range);
+  const cells = useMemo(() => expandToCells(displayedEvents, range), [displayedEvents, range]);
 
   const place = (next: CalendarPlacement | null) => {
     placementRef.current = next;
