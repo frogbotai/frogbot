@@ -8,7 +8,7 @@ import type * as StreamTurnModule from '../../../../packages/frogbot/src/chat/tu
 import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import {
   bindMCPConnections,
-  type MCPConnections,
+  MCPConnections,
 } from '../../../../packages/frogbot/src/mcp/connections.js';
 import { mcpServer } from '../../../../packages/frogbot/src/mcp/server.js';
 import {
@@ -100,19 +100,20 @@ function makeAgent(): AgentInstance {
 }
 
 function fakeCatalog(agent: AgentInstance, catalog: Record<string, string[]>) {
-  const connections = {
-    get: (_agent: string, server: { name: string }) =>
-      Promise.resolve({
-        listTools: () =>
-          Promise.resolve({ tools: (catalog[server.name] ?? []).map((name) => ({ name })) }),
-        toolsFromDefinitions: ({ tools }: { tools: { name: string }[] }) =>
-          Object.fromEntries(tools.map(({ name }) => [name, { execute: () => 'ok' }])),
-      }),
-    warnOnce: () => {},
-    discard: () => Promise.resolve(),
-  };
+  const connections = new MCPConnections({ warn: () => {} });
 
-  bindMCPConnections(agent, connections as unknown as MCPConnections);
+  vi.spyOn(connections, 'get').mockImplementation((_agent, server) =>
+    Promise.resolve({
+      listTools: () =>
+        Promise.resolve({ tools: (catalog[server.name] ?? []).map((name) => ({ name })) }),
+      toolsFromDefinitions: ({ tools }: { tools: { name: string }[] }) =>
+        Object.fromEntries(tools.map(({ name }) => [name, { execute: () => 'ok' }])),
+    } as never),
+  );
+
+  bindMCPConnections(agent, connections);
+
+  return connections;
 }
 
 async function composerTools(agent: AgentInstance) {
@@ -484,6 +485,26 @@ describe('agent endpoints', () => {
     fakeCatalog(agent, { crm: ['delete_contact', 'search'] });
 
     expect(await composerTools(agent)).toEqual(['crm_delete_contact']);
+  });
+
+  it('asks a server that recently failed, so its tools dock once it is back', async () => {
+    const agent = makeAgent();
+
+    const crm = mcpServer({
+      name: 'crm',
+      type: 'remote',
+      url: 'https://mcp.example.com',
+      tools: { '*': { approval: 'ask', position: 'composer' } },
+    });
+
+    agent.config.mcp = [crm];
+
+    const connections = fakeCatalog(agent, { crm: ['delete_contact'] });
+
+    connections.settled(agent.slug, crm, Date.now() - 30_000, 'timed out');
+
+    expect(await composerTools(agent)).toEqual(['crm_delete_contact']);
+    expect(connections.failure(agent.slug, crm)).toBeUndefined();
   });
 
   it('leaves composerTools out when no tool sets position', async () => {
