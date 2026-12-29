@@ -120,7 +120,7 @@ export function getSearchTarget({
     collection,
     name,
     table,
-    ...(versions ? { parent: columns.parent.name } : {}),
+    ...(versions ? { latest: columns.latest.name, parent: columns.parent.name } : {}),
     ...(locales ? { locales } : {}),
     ...(keys ? { keys } : {}),
     ...(lexical ? { lexical } : {}),

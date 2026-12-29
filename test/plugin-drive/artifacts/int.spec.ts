@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { DriveBrowseResult, DriveClientConfig, DriveEntry } from '@frogbotai/plugin-drive';
+import type { AccessArgs, AccessResult, DocID } from 'frogbot';
 import { CHAT_ARTIFACTS_SLUG, getPayloadConfig } from 'frogbot/internal';
 import type { SanitizedDocumentPermissions } from 'payload';
 import { afterAll, assert, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -507,4 +508,108 @@ describe('Drive artifacts & unified views', () => {
       'Q4 Board Deck',
     ]);
   });
+
+  it('answers for one artifact as it does for a list, through shares and moves', async () => {
+    const lee = await signUp(booted, 'lee');
+    const reviewer = await signUp(booted, 'reviewer');
+    const people = [ana, sam, lee, reviewer];
+    const top = await folder(booted, ana, 'Top');
+    const inner = await folder(booted, ana, 'Inner', top.id);
+    const open = await folder(booted, sam, 'Open');
+    const { access } = booted.frogbot.collections[CHAT_ARTIFACTS_SLUG].config;
+    const { deck } = await chatDeck();
+    const { deck: unowned } = await chatDeck({ owned: false });
+    const ids: DocID[] = [deck.id, unowned.id];
+
+    for (let index = 0; index < 8; index += 1) await file(booted, sam, { name: `${index}.txt` });
+
+    const place = (id: DocID, parent: DocID | null) =>
+      booted.frogbot.db.updateOne({
+        collection: CHAT_ARTIFACTS_SLUG,
+        id,
+        data: { _h_folders: parent },
+        returning: false,
+      });
+
+    for (const parent of [undefined, top.id, inner.id, inner.id, open.id]) {
+      const { body } = await booted.restClient.post<{ entry: DriveEntry }>(
+        '/api/drive/artifacts',
+        { kind: 'slides' },
+        { headers: ana.headers },
+      );
+
+      if (parent !== undefined) await place(body.entry.id, parent);
+
+      ids.push(body.entry.id);
+    }
+
+    const allowed = async (rule: AccessResult) => {
+      if (rule === false) return [];
+
+      const { docs } = await booted.frogbot.find({
+        collection: CHAT_ARTIFACTS_SLUG,
+        ...(rule === true ? {} : { where: rule }),
+        depth: 0,
+        trash: true,
+        pagination: false,
+        overrideAccess: true,
+      });
+
+      return docs.map(({ id }) => id);
+    };
+
+    const compare = async (stage: string) => {
+      const seen = { allowed: 0, refused: 0 };
+
+      for (const person of people) {
+        const request = () => booted.frogbot.createRequest({ user: person.doc });
+        const { body } = await booted.restClient.get<{ docs: { id: DocID }[] }>(
+          `/api/${CHAT_ARTIFACTS_SLUG}?limit=0&depth=0`,
+          { headers: person.headers },
+        );
+
+        const listed = body.docs.map(({ id }) => id);
+        const editable = await allowed(await access.update({ req: await request() } as AccessArgs));
+
+        for (const id of ids) {
+          const { status } = await booted.restClient.get(`/api/${CHAT_ARTIFACTS_SLUG}/${id}`, {
+            headers: person.headers,
+          });
+
+          const label = `${stage}: ${person.email} ${id}`;
+
+          expect(status === 200, label).toBe(listed.includes(id));
+
+          seen[status === 200 ? 'allowed' : 'refused'] += 1;
+
+          if (id !== deck.id && id !== unowned.id) {
+            const one = await allowed(
+              await access.update({ req: await request(), id } as AccessArgs),
+            );
+
+            expect(one.includes(id), `${label} update`).toBe(editable.includes(id));
+          }
+        }
+      }
+
+      expect(seen.allowed).toBeGreaterThan(0);
+      expect(seen.refused).toBeGreaterThan(0);
+    };
+
+    await compare('private');
+
+    await share(booted, ana, { kind: 'folder', id: top.id }, { viewers: [sam.id] });
+    await share(booted, ana, { kind: 'folder', id: inner.id }, { editors: [lee.id] });
+    await share(booted, sam, { kind: 'folder', id: open.id }, { everyone: 'view' });
+    await compare('shared');
+
+    await place(deck.id, inner.id);
+    await place(unowned.id, open.id);
+    await place(ids[2], top.id);
+    await place(ids[3], null);
+    await compare('moved');
+
+    await share(booted, ana, { kind: 'folder', id: top.id }, {});
+    await compare('no longer shared');
+  }, 120_000);
 });

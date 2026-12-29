@@ -6,7 +6,15 @@ import { bootJobsFixture } from './fixture.js';
 let fixture: Awaited<ReturnType<typeof bootJobsFixture>>;
 
 beforeAll(async () => {
-  fixture = await bootJobsFixture();
+  fixture = await bootJobsFixture({
+    jobs: {
+      tasks: ['registered', 'retired'].map((slug) => ({ slug, handler: () => ({ output: {} }) })),
+    },
+  });
+
+  const { jobs } = fixture.payload.config;
+
+  jobs.tasks = jobs.tasks?.filter(({ slug }) => slug !== 'retired');
 });
 
 afterAll(async () => {
@@ -24,16 +32,12 @@ it('the sweep deletes only failed scheduled jobs whose task is gone', async () =
   const failed = { hasError: true, error: { message: 'Task is not registered.' } };
   const scheduled = { meta: { scheduled: true } };
 
-  await job('orphan', {
-    taskSlug: 'frogbot-reset-ai-budgets',
-    ...scheduled,
-    ...failed,
-  });
+  await job('orphan', { taskSlug: 'retired', ...scheduled, ...failed });
 
   const kept = await Promise.all([
-    job('registered', { taskSlug: 'fail-for-good', ...scheduled, ...failed }),
-    job('pending', { taskSlug: 'frogbot-reset-ai-budgets', ...scheduled, totalTried: 0 }),
-    job('unscheduled', { taskSlug: 'frogbot-reset-ai-budgets', ...failed }),
+    job('registered', { taskSlug: 'registered', ...scheduled, ...failed }),
+    job('pending', { taskSlug: 'retired', ...scheduled, totalTried: 0 }),
+    job('unscheduled', { taskSlug: 'retired', ...failed }),
   ]);
 
   const sweep = await fixture.payload.jobs.queue({

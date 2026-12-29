@@ -1,5 +1,7 @@
 import type { Job, Payload } from 'payload';
 
+import { onStopSignal, whenDrained } from '../utilities/stopSignal.js';
+
 type JobsStopState = {
   held: Set<string>;
   claims: Set<Promise<unknown>>;
@@ -7,75 +9,11 @@ type JobsStopState = {
   stopped?: Promise<void>;
 };
 
-const SIGNALS = ['SIGTERM', 'SIGINT'] as const;
-const EXIT_GRACE_MS = 2000;
-
 const states = new WeakMap<Payload, JobsStopState>();
 const servers = new Set<Payload>();
-const drains = new Set<() => Promise<unknown>>();
-let drained: Promise<unknown> = Promise.resolve();
-let watching = false;
 
-function holdSignal() {}
-
-function onSignal(signal: NodeJS.Signals) {
-  const alone = process.listenerCount(signal) === 1;
-
-  for (const name of SIGNALS) {
-    process.off(name, onSignal);
-    process.on(name, holdSignal);
-  }
-
-  watching = false;
-
-  drained = Promise.allSettled([...drains].map((drain) => drain()));
-
-  const stopped = Promise.allSettled([
-    drained,
-    ...[...servers].map((payload) => stopJobs({ payload })),
-  ]);
-
-  let timer: NodeJS.Timeout | undefined;
-  const grace = drained.then(
-    () =>
-      new Promise((resolve) => {
-        timer = setTimeout(resolve, EXIT_GRACE_MS);
-      }),
-  );
-
-  const settled = Promise.race([stopped, grace]).finally(() => {
-    clearTimeout(timer);
-
-    for (const name of SIGNALS) process.off(name, holdSignal);
-  });
-
-  const exit = process.exit.bind(process);
-
-  process.exit = ((code) => {
-    void settled.then(() => exit(code));
-  }) as typeof process.exit;
-
-  if (alone) void settled.then(() => process.kill(process.pid, signal));
-}
-
-function watchSignals(payload?: Payload) {
-  if (payload) servers.add(payload);
-
-  if (watching) return;
-
-  watching = true;
-
-  for (const name of SIGNALS) process.prependListener(name, onSignal);
-}
-
-/**
- * Runs `drain` on SIGTERM or SIGINT, before this process gives its job leases back, and holds the
- * exit until it settles. A second signal meanwhile waits for it too. The 2-second exit grace starts once every drain has settled, so `drain`
- * bounds its own wait.
- */
-export function drainOnStop(drain: () => Promise<unknown>): void {
-  drains.add(drain);
-  watchSignals();
+function stopServers() {
+  return Promise.allSettled([...servers].map((payload) => stopJobs({ payload })));
 }
 
 /** Starts tracking the job leases `payload` claims; `release` clears the leases with these tokens. */
@@ -114,7 +52,10 @@ export function assertNotStopping({ payload, job }: { payload: Payload; job: Job
 export function holdLease({ payload, token }: { payload: Payload; token: string }): void {
   states.get(payload)?.held.add(token);
 
-  if (payload.crons.length) watchSignals(payload);
+  if (!payload.crons.length) return;
+
+  servers.add(payload);
+  onStopSignal(stopServers);
 }
 
 /** Whether this process holds the job lease `token`: one of its own runners claimed that job. */
@@ -146,7 +87,7 @@ export function dropLeases({ payload, tokens }: { payload: Payload; tokens: Iter
  * Stops `payload`'s job runner: its autoRun crons stop, it claims no more jobs, and the leases it
  * holds are cleared, so the next server runs those jobs on its next tick instead of after the lease.
  * A job cut off mid-run repeats its work, as it would after its lease ran out. On a signal the
- * leases are given back only after every {@link drainOnStop} drain has settled.
+ * leases are given back only after every `drainOnStop` drain has settled.
  */
 export function stopJobs({ payload }: { payload: Payload }): Promise<void> {
   const state = states.get(payload);
@@ -157,7 +98,7 @@ export function stopJobs({ payload }: { payload: Payload }): Promise<void> {
     for (const cron of payload.crons.splice(0)) cron.stop();
 
     await Promise.allSettled(state.claims);
-    await drained;
+    await whenDrained();
 
     const tokens = [...state.held];
 

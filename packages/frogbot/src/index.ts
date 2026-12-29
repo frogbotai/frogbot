@@ -634,6 +634,8 @@ export type {
   UntypedFrogBotTypes,
 } from './types/generated.js';
 export type { FrogBotRequest, MigrationArgs, MigrationRequest } from './types/request.js';
+export type { FilenameWhereProps } from './uploads/filenameWhere.js';
+export { filenameWhere } from './uploads/filenameWhere.js';
 export type { HashUploadProps } from './uploads/hashUpload.js';
 export { hashUpload } from './uploads/hashUpload.js';
 export type { OfficeKind, OfficeTextProps } from './uploads/office/officeText.js';

@@ -163,6 +163,7 @@ export function buildPayloadConfig({
     settings: _settings,
     storage: _storage,
     tools: _tools,
+    vm: _vm,
     ...payloadKeys
   } = config;
 

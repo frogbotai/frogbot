@@ -42,7 +42,7 @@ import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
-import { transactionEnded } from '../jobs/claims.js';
+import { transactionEnded } from '../jobs/transactions.js';
 import { bindMCPConnections, type MCPConnections } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
 import type { CompactionInput } from '../memory/agent.js';
@@ -132,6 +132,7 @@ type AgentRun = {
   baseline?: ChatBaseline;
   turnContext?: ModelMessage;
   cacheTtl: CacheTtl;
+  abortSignal?: AbortSignal;
 };
 
 export function createAgentInstance(
@@ -260,7 +261,12 @@ export function createAgentInstance(
           contexts,
           scopes,
           build,
-          ...(memory ? { recall: (query, exclude) => recallHits(memory, query, exclude) } : {}),
+          ...(memory
+            ? {
+                recall: (query, exclude) =>
+                  recallHits(memory, query, { exclude, abortSignal: run.abortSignal }),
+              }
+            : {}),
         });
 
         run.baseline = chat.baseline;
@@ -427,7 +433,7 @@ export function createAgentInstance(
                 });
 
           if (memory && stepNumber === 0 && !run.baseline) {
-            run.recalled = recallMemories(memory, messages);
+            run.recalled = recallMemories(memory, messages, run.abortSignal);
           }
 
           const compacted = run.compaction
@@ -628,6 +634,7 @@ export function createAgentInstance(
       autoApprove,
       denied,
       cacheTtl,
+      abortSignal: call.abortSignal,
       ...(options.chatId !== undefined && options.compaction
         ? {
             compaction: createCompactionRun({

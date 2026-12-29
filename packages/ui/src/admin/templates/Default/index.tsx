@@ -35,15 +35,21 @@ function getIssuedRuntime(req: FrogBotRequest): PayloadDefaultTemplateProps['pay
   return payload as PayloadDefaultTemplateProps['payload'];
 }
 
-export function DefaultTemplate({ req, user, ...props }: DefaultTemplateProps) {
-  const payloadReq = toPayloadRequest(req);
+/**
+ * The admin frame for a page that brings its own template, such as an agent's chat. It shows the
+ * root `actions`, as Payload's own pages do; pass `viewActions` to show others.
+ */
+export function DefaultTemplate({ req, user, viewActions, ...props }: DefaultTemplateProps) {
+  const payload = getIssuedRuntime(req);
+  const rootActions = payload.config?.admin?.components?.actions;
 
   return (
     <PayloadDefaultTemplate
       {...props}
-      payload={getIssuedRuntime(req)}
-      req={payloadReq}
+      payload={payload}
+      req={toPayloadRequest(req)}
       user={user}
+      viewActions={viewActions ?? (rootActions && [...rootActions].reverse())}
     />
   );
 }

@@ -118,6 +118,7 @@ const { RecordPanelHeader } =
 
 let answer: (url: string, init?: RequestInit) => Answer;
 let calls: { method: string; url: string }[];
+let toastTimers: number[];
 
 beforeEach(() => {
   mocks.deleteAllowed = true;
@@ -126,6 +127,17 @@ beforeEach(() => {
   mocks.trashAllowed = true;
   mocks.useAsDone = undefined;
   calls = [];
+  toastTimers = [];
+
+  const setTimer = window.setTimeout.bind(window);
+
+  vi.spyOn(window, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => {
+    const timer = setTimer(run, ms);
+
+    toastTimers.push(timer);
+
+    return timer;
+  }) as typeof window.setTimeout);
 
   answer = (url, init) =>
     init?.method === 'POST' && url.includes('/duplicate')
@@ -145,6 +157,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.mocked(window.setTimeout).mockRestore();
+
+  for (const timer of toastTimers) window.clearTimeout(timer);
+
   vi.unstubAllGlobals();
   vi.mocked(mocks.toast).mockClear();
   vi.mocked(mocks.toast.error).mockClear();

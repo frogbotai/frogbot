@@ -34,24 +34,27 @@ export async function labelsSettled(value: unknown): Promise<void> {
  * Looks a chip's record up with the reader's access, through the request's dataloader, which
  * batches every lookup in one collection into a single `find` and drops ids that aren't valid.
  * Reads only the title field and email, so the record's own rich text, and the chips in it, are
- * never read: a record that mentions itself can't loop.
+ * never read: a record that mentions itself can't loop. `currentDepth` keeps a record loaded by a
+ * batch from waiting for a name queued in that same batch, which would never finish.
  */
 export async function lookup(args: {
   collection: MentionCollection;
+  /** One more than the depth of the record that holds the chip. */
+  currentDepth: number;
   /** The app's default locale, used when the read asks for every locale. */
   defaultLocale?: string;
   id: number | string;
   overrideAccess: boolean;
   req: FrogBotRequest;
 }): Promise<Doc | undefined> {
-  const { collection, defaultLocale = 'en', id, overrideAccess, req } = args;
+  const { collection, currentDepth, defaultLocale = 'en', id, overrideAccess, req } = args;
   const locale = !req.locale || req.locale === 'all' ? defaultLocale : req.locale;
 
   const doc: unknown = await req.payloadDataLoader
     .load(
       createDataloaderCacheKey({
         collectionSlug: collection.slug,
-        currentDepth: 1,
+        currentDepth,
         depth: 0,
         docID: id,
         draft: false,

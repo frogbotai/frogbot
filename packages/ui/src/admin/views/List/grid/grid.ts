@@ -213,12 +213,53 @@ export function columnSelector(accessor: string): string {
  * The stylesheet that sizes every resized column: header, body and summary cells of each table
  * in the list share one rule, in `@layer frogbot` so app CSS wins. Cells are matched by Payload's
  * `data-column`, `heading-` id and `cell-` class, so the plain and the orderable table both work.
+ * The first rule keeps a cell scrolled into view by focus or a click beside the sticky title, not
+ * under it, `sticky` pixels in, for the list whose `data-list-grid` is `grid`.
  */
-export function columnWidthsCss(widths: ColumnWidths): string {
+export function columnWidthsCss(widths: ColumnWidths, sticky: number, grid: string): string {
   const rules = Object.entries(widths).map(
     ([accessor, width]) =>
       `.fb-list-grid :is(${columnSelector(accessor)}){width:${width}px;min-width:${width}px;max-width:${width}px}`,
   );
 
-  return rules.length ? `@layer frogbot{${rules.join('')}}` : '';
+  const scroller = `[data-list-grid=${cssString(grid)}] .table{scroll-padding-inline-start:${sticky}px}`;
+
+  return `@layer frogbot{${scroller}${rules.join('')}}`;
+}
+
+/**
+ * Changes the sizes in a `columnWidthsCss` stylesheet that already has a rule for each column of
+ * `widths`, in the same order. New text makes the browser restyle the whole page; a changed rule
+ * restyles only its column. False, with nothing changed, when the sheet doesn't hold those rules.
+ */
+export function updateColumnWidths(
+  sheet: CSSStyleSheet | null | undefined,
+  widths: ColumnWidths,
+  sticky: number,
+): boolean {
+  const layer = sheet?.cssRules[0];
+  const rules =
+    layer && 'cssRules' in layer
+      ? Array.from(layer.cssRules as Iterable<{ style?: CSSStyleDeclaration }>)
+      : [];
+
+  const edits = [sticky, ...Object.values(widths)].map((size, i) => ({
+    properties: i === 0 ? ['scroll-padding-inline-start'] : ['width', 'min-width', 'max-width'],
+    size: `${size}px`,
+    style: rules[i]?.style,
+  }));
+
+  const matches = edits.every(({ properties, style }) =>
+    properties.every((property) => style?.getPropertyValue(property)),
+  );
+
+  if (!matches || rules.length !== edits.length) return false;
+
+  for (const { properties, size, style } of edits) {
+    for (const property of properties) {
+      if (style?.getPropertyValue(property) !== size) style?.setProperty(property, size);
+    }
+  }
+
+  return true;
 }

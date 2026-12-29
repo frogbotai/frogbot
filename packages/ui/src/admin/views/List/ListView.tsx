@@ -306,6 +306,7 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
       editableColumns={editableColumns}
       isEmpty={isEmpty}
       loadError={list?.loadError}
+      ownContent={list?.ownContent}
       listMenuItems={clientProps.listMenuItems}
       listProps={{
         ...clientProps,

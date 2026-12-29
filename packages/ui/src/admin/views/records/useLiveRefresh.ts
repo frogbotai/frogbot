@@ -36,6 +36,19 @@ function clearLive(): void {
   page.held = false;
 }
 
+const settled = new Set<() => void>();
+
+function settle(): void {
+  const { cancel, held, running, timer, waiting } = page;
+
+  if (running || waiting.length || timer !== undefined || cancel || held) return;
+
+  const ready = [...settled];
+
+  settled.clear();
+  ready.forEach((resolve) => resolve());
+}
+
 function start(run: Run): void {
   const [host] = page.hosts;
 
@@ -81,6 +94,8 @@ function proceed(run: Run): void {
 
   if (next) start(next);
   else release();
+
+  settle();
 }
 
 function leave(host: Host): void {
@@ -95,6 +110,7 @@ function leave(host: Host): void {
   page.waiting.splice(0).forEach(({ done }) => done.forEach((resolve) => resolve()));
   page.last = 0;
   clearLive();
+  settle();
 }
 
 function release(): void {
@@ -224,6 +240,17 @@ export function afterRefresh(change: Change): () => void {
   }
 
   return () => undefined;
+}
+
+/**
+ * Resolves once no refresh of the page is waiting or running, so what's on screen can be compared
+ * with a change heard before the call.
+ */
+export function refreshSettled(): Promise<void> {
+  return new Promise((resolve) => {
+    settled.add(resolve);
+    settle();
+  });
 }
 
 /**

@@ -102,7 +102,7 @@ export function createMentionsCollection(options: CollectionOptions): Collection
       ...overrides.admin,
     },
     access: {
-      read: readAccess(options.sources),
+      read: readAccess(options.sources, slug),
       create: never,
       update: never,
       delete: never,
