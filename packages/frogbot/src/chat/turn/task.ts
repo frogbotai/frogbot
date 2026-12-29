@@ -2,6 +2,7 @@ import type { UIMessageChunk } from 'ai';
 import { generateId } from 'ai';
 import type { Job, JobsConfig, Payload, TaskConfig } from 'payload';
 
+import type { DocID } from '../../collections/config/types.js';
 import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { getFrogBotInstance } from '../../instanceRegistry.js';
@@ -9,13 +10,13 @@ import { dropLeases } from '../../jobs/stop.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { findActorUser } from './actor.js';
 import { wasHandedOver } from './drain.js';
-import { openTurnEventLog } from './events.js';
+import { openTurnEventLog, readTurnLog } from './events.js';
 import type { TurnJobInput, TurnJobOutcome } from './hostTurn.js';
 import { takeTurnWaiter, TURN_TASK_SLUG } from './hostTurn.js';
 import { loadChatHistory } from './messages.js';
 import { releaseIdleTurn } from './releaseIdleTurn.js';
 import { prepareResume, withResumeTask } from './resume.js';
-import { isCurrentClaim, markTurnJob, releaseTurn } from './state.js';
+import { isCurrentClaim, markTurnJob, releaseTurn, takeOverTurn } from './state.js';
 import { streamTurn, TURN_ERROR_MESSAGE } from './streamTurn.js';
 import type { TurnClaim } from './types.js';
 
@@ -40,13 +41,15 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
     const claim = { chatId: input.chatId, attempt: input.turnId };
     const base = await frogbot.createRequest({});
 
-    if (!(await isCurrentClaim({ req: base, claim }))) {
+    const current = await isCurrentClaim({ req: base, claim });
+
+    if (!current && !(await takeOverUnstarted({ req: base, claim, job: job.id }))) {
       waiter?.reject(frogbotError('turn.in-progress', 'Another turn now holds this chat.'));
 
       return { output: { outcome: 'superseded' } };
     }
 
-    if (!(await markTurnJob({ req: base, claim, job: job.id }))) {
+    if (current && !(await markTurnJob({ req: base, claim, job: job.id }))) {
       waiter?.reject(
         frogbotError('turn.running-elsewhere', {
           data: { chatId: claim.chatId, turnId: claim.attempt, jobId: job.id },
@@ -75,16 +78,16 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
         ...(input.locale ? { locale: input.locale } : {}),
       });
 
-      if (input.resume) {
-        const resumed = await prepareResume({ req, agent, claim, from: input.resume.from });
+      const resumed = input.resume
+        ? await prepareResume({ req, agent, claim, from: input.resume.from })
+        : 'fresh';
 
-        if (resumed === 'limit') throw frogbotError('turn.resume-limit');
+      if (resumed === 'limit') throw frogbotError('turn.resume-limit');
 
-        if (resumed === 'awaiting') {
-          await releaseTurn({ req: base, claim, state: 'awaiting' });
+      if (resumed === 'awaiting') {
+        await releaseTurn({ req: base, claim, state: 'awaiting' });
 
-          return { output: { outcome: 'awaiting' } };
-        }
+        return { output: { outcome: 'awaiting' } };
       }
 
       streaming = true;
@@ -105,7 +108,7 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
         remember: input.remember,
         strictAttachments: waiter?.strictAttachments,
         onError: waiter?.onError,
-        ...(input.resume ? { resumed: true as const } : {}),
+        ...(resumed === 'continue' ? { resumed: true as const } : {}),
         job: true,
       });
 
@@ -139,6 +142,20 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
   };
 
   return withResumeTask({ ...jobs, tasks: [...(jobs.tasks ?? []), task] });
+}
+
+async function takeOverUnstarted({
+  req,
+  claim,
+  job,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  job: DocID;
+}): Promise<boolean> {
+  if (await readTurnLog({ req, chatId: claim.chatId, turnId: claim.attempt })) return false;
+
+  return takeOverTurn({ req, claim, job });
 }
 
 function keepJobForResume({

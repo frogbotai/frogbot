@@ -28,8 +28,7 @@ type JobDocument = { taskSlug?: string; input?: TurnJobInput };
 
 /**
  * Resumes a job turn whose lease ran out, as when its server went away mid-turn: claims it with a
- * new `attempt` and queues a job that continues it. A turn that never started, such as one a
- * draining server queued, starts without the restart note; every claim counts toward the cap.
+ * new `attempt` and queues a job that continues it. Every claim counts toward the cap.
  * `lost` when another runner claimed it first, `unavailable` when it can't resume, because someone
  * stopped it or its job is gone.
  */
@@ -55,8 +54,6 @@ export async function resumeTurn({
   if (job?.taskSlug !== TURN_TASK_SLUG || !job.input) return 'unavailable';
 
   const claim: TurnClaim = { chatId: turn.id, attempt: randomUUID() };
-  const ran =
-    (await readTurnLog({ req: jobReq, chatId: turn.id, turnId: turn.attempt })) !== undefined;
 
   const claimed = await compareAndSet({
     req: jobReq,
@@ -84,7 +81,7 @@ export async function resumeTurn({
     input: {
       ...job.input,
       turnId: claim.attempt,
-      ...(ran ? { resume: { from: turn.attempt } } : {}),
+      resume: { from: turn.attempt },
     },
   }).catch(() => {});
 
@@ -93,8 +90,9 @@ export async function resumeTurn({
 
 /**
  * Readies the reply a resumed job turn continues: saves what the cut-off turn did, and repairs its
- * log so a replay shows the reply once. `continue` when the turn goes on, `awaiting` when it waits
- * on a person, and `limit` when it resumed too often and ends.
+ * log so a replay shows the reply once. `continue` when the turn goes on, `fresh` when it goes on
+ * but nothing ran before, as for a turn a draining server queued, so it gets no restart note,
+ * `awaiting` when it waits on a person, and `limit` when it resumed too often and ends.
  */
 export async function prepareResume({
   req,
@@ -106,14 +104,16 @@ export async function prepareResume({
   agent: AgentInstance;
   claim: TurnClaim;
   from: string;
-}): Promise<'continue' | 'awaiting' | 'limit'> {
+}): Promise<'continue' | 'fresh' | 'awaiting' | 'limit'> {
   const turn = await findTurn({ req, chatId: claim.chatId });
   const limit = (turn?.resumes ?? 0) > MAX_TURN_RESUMES;
   const stored = await findTurnMessage({ req, chatId: claim.chatId });
   const log = await readTurnLog({ req, chatId: claim.chatId, turnId: from });
   const messageId = log?.messageId ?? stored?.id;
 
-  if (!messageId) return limit ? 'limit' : 'continue';
+  const goOn = log ? 'continue' : 'fresh';
+
+  if (!messageId) return limit ? 'limit' : goOn;
 
   const tools = new Map((agent.config.tools ?? []).map((tool) => [tool.slug, tool]));
   const chunks = (log?.batches ?? []).flatMap(({ chunks }) => chunks);
@@ -159,7 +159,7 @@ export async function prepareResume({
 
   if (limit) return 'limit';
 
-  return resumed.message && hasPendingParts(resumed.message) ? 'awaiting' : 'continue';
+  return resumed.message && hasPendingParts(resumed.message) ? 'awaiting' : goOn;
 }
 
 /**

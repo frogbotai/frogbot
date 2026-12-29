@@ -338,6 +338,34 @@ export async function handOverTurn({
   });
 }
 
+/**
+ * Takes `claim`'s turn back for `job`, the job that holds its input, once its lease ran out, as a
+ * draining server leaves a turn it queued and never started. Renews the lease unless someone else
+ * resumed the turn first.
+ */
+export async function takeOverTurn({
+  req,
+  claim,
+  job,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  job: DocID;
+}): Promise<boolean> {
+  return compareAndSet({
+    req,
+    collection: CHAT_TURNS_SLUG,
+    where: {
+      and: [
+        runningWhere(claim),
+        { job: { equals: String(job) } },
+        { leaseUntil: { less_than: new Date().toISOString() } },
+      ],
+    },
+    data: { leaseUntil: leaseUntil() },
+  });
+}
+
 /** Whether `claim` is still the chat's running turn, so its runner may write. */
 export async function isCurrentClaim({
   req,

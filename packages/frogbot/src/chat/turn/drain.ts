@@ -12,12 +12,16 @@ type LocalTurn = {
 };
 
 const turns = new Map<string, LocalTurn>();
+const held = new Set<Promise<unknown>>();
 const handedOver = new Set<string>();
 let draining: Promise<void> | undefined;
+let waiting = false;
+let wake: (() => void) | undefined;
 
 /**
  * Tracks a turn this process runs, so a SIGTERM or SIGINT waits for it. `handOver` marks a job
- * turn, which the drain cuts off and hands to another server when it outlasts the window.
+ * turn, which the drain cuts off and hands to another server when it outlasts the window. A job
+ * turn that starts after the drain's window is handed over at once.
  */
 export function trackLocalTurn({
   turnId,
@@ -34,6 +38,23 @@ export function trackLocalTurn({
   void ended.finally(() => {
     if (turns.get(turnId)?.ended === ended) turns.delete(turnId);
   });
+
+  if (waiting) wake?.();
+  else if (draining && handOver) handOverTurn(turnId, handOver);
+}
+
+/**
+ * Makes a drain wait for `work` within its window, as for a queued message that starts once a
+ * turn ends, so the process doesn't exit before that work has queued its turn.
+ */
+export function holdDrain(work: Promise<unknown>): void {
+  const settled = work.catch(() => undefined);
+
+  held.add(settled);
+
+  void settled.then(() => held.delete(settled));
+
+  if (waiting) wake?.();
 }
 
 /** Whether this process is draining, so it starts no turn job and resumes none. */
@@ -47,36 +68,53 @@ export function wasHandedOver(turnId: string): boolean {
 }
 
 /**
- * Drains this process's turns: it stops starting turn jobs, waits up to `window` for its turns,
- * then hands every job turn still running to another server. Request-hosted turns are left to end
- * as the process does.
+ * Drains this process's turns: it stops starting turn jobs, waits up to `window` from now for its
+ * turns and held work, counting those that start during the wait, then hands every job turn still
+ * running to another server. Request-hosted turns are left to end as the process does.
  */
 export function drainTurns({ window = TURN_DRAIN_WINDOW } = {}): Promise<void> {
   draining ??= (async () => {
-    await within(
-      [...turns.values()].map(({ ended }) => ended),
-      window,
-    );
+    waiting = true;
+    await waitForWork(Date.now() + window);
+    waiting = false;
 
     const left = [...turns].filter(([, turn]) => turn.handOver);
 
-    for (const [turnId, turn] of left) {
-      handedOver.add(turnId);
-      turn.handOver!();
-    }
+    for (const [turnId, turn] of left) handOverTurn(turnId, turn.handOver!);
 
-    await within(
-      left.map(([, turn]) => turn.ended),
-      TURN_HANDOVER_WINDOW,
-    );
+    await within([...left.map(([, turn]) => turn.ended), ...held], TURN_HANDOVER_WINDOW);
   })();
 
   return draining;
 }
 
+function handOverTurn(turnId: string, handOver: () => void): void {
+  handedOver.add(turnId);
+  handOver();
+}
+
+async function waitForWork(deadline: number): Promise<void> {
+  while (turns.size > 0 || held.size > 0) {
+    const left = deadline - Date.now();
+
+    if (left <= 0) return;
+
+    const woken = new Promise<void>((resolve) => {
+      wake = resolve;
+    });
+
+    await within([Promise.race([Promise.allSettled(pending()), woken])], left);
+  }
+}
+
+function pending(): Promise<unknown>[] {
+  return [...[...turns.values()].map(({ ended }) => ended), ...held];
+}
+
 /** Ends a drain, for a test that keeps using this process afterwards. */
 export function resetTurnDrain(): void {
   draining = undefined;
+  waiting = false;
   handedOver.clear();
 }
 

@@ -256,9 +256,9 @@ Job turns need no Redis and work on SQLite, PostgreSQL and MongoDB. Every server
 
 ### Shut down
 
-On `SIGTERM` or `SIGINT` a server stops starting turn jobs and waits up to 25 seconds for the turns it runs. A send that arrives meanwhile is saved and its turn queued for another server, which starts it as soon as someone sends to the chat, opens its stream, or the queue runs. After the 25 seconds, each job turn still running is cut off where it is: its finished steps are kept, its cut-off calls are left for the resume instead of being marked interrupted, and its lease is given up, so another server resumes it at once. A turn in the request ends with the process, as in [Crash recovery](#crash-recovery). A server with no running turn exits at once.
+On `SIGTERM` or `SIGINT` a server stops starting turn jobs and waits up to 25 seconds for the turns it runs. A send that arrives meanwhile is saved and its turn queued for another server, which starts it as soon as someone sends to the chat, opens its stream, or the queue runs. After the 25 seconds, each job turn still running is cut off where it is: its finished steps are kept, its cut-off calls are left for the resume instead of being marked interrupted, and its lease is given up, so another server resumes it at once. A turn that starts during the 25 seconds, and a queued message that starts when an earlier turn ends, get the same 25 seconds; one that starts after them is handed over at once. A second signal during the wait doesn't cut it short. A turn in the request ends with the process, as in [Crash recovery](#crash-recovery). A server with no running turn exits at once.
 
-Give your platform's shutdown grace at least 30 seconds, for example `terminationGracePeriodSeconds: 30` on Kubernetes. `frogbot up` and its swaps already wait 30 seconds before they kill a server.
+Give your platform's shutdown grace at least 30 seconds, for example `terminationGracePeriodSeconds: 30` on Kubernetes. `frogbot up`, its swaps and `frogbot down` already wait 30 seconds before they kill a server.
 
 ### Resume
 

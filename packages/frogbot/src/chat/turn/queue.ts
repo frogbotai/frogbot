@@ -9,6 +9,7 @@ import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
 import { messagesToUIMessages } from '../messagesToUIMessages.js';
 import { canRunLater, requestForActor } from './actor.js';
+import { holdDrain } from './drain.js';
 import { hostTurn, isRunningElsewhere } from './hostTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { loadChatHistory, messagesConfig, updateMessageIfVersion } from './messages.js';
@@ -49,7 +50,7 @@ export function registerTurnRunner(frogbot: FrogBot, runner: TurnRunner): () => 
 /**
  * Runs the chat's oldest queued message as the next turn. With `after`, runs the oldest one sent
  * after that time and leaves earlier ones queued, as a stopped turn does; only web chats can be
- * stopped, so that path skips the channel runner's schedule.
+ * stopped, so that path skips the channel runner's schedule. A draining server waits for it.
  */
 export async function promoteQueuedMessage({
   req,
@@ -70,7 +71,7 @@ export async function promoteQueuedMessage({
     log(error);
   }
 
-  void runQueuedTurn({ frogbot: req.frogbot, chatId, after }).catch(log);
+  holdDrain(runQueuedTurn({ frogbot: req.frogbot, chatId, after }).catch(log));
 }
 
 export async function runQueuedTurn({

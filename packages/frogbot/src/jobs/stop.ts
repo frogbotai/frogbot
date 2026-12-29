@@ -16,10 +16,15 @@ const drains = new Set<() => Promise<unknown>>();
 let drained: Promise<unknown> = Promise.resolve();
 let watching = false;
 
+function holdSignal() {}
+
 function onSignal(signal: NodeJS.Signals) {
   const alone = process.listenerCount(signal) === 1;
 
-  for (const name of SIGNALS) process.off(name, onSignal);
+  for (const name of SIGNALS) {
+    process.off(name, onSignal);
+    process.on(name, holdSignal);
+  }
 
   watching = false;
 
@@ -38,7 +43,12 @@ function onSignal(signal: NodeJS.Signals) {
       }),
   );
 
-  const settled = Promise.race([stopped, grace]).finally(() => clearTimeout(timer));
+  const settled = Promise.race([stopped, grace]).finally(() => {
+    clearTimeout(timer);
+
+    for (const name of SIGNALS) process.off(name, holdSignal);
+  });
+
   const exit = process.exit.bind(process);
 
   process.exit = ((code) => {
@@ -60,7 +70,7 @@ function watchSignals(payload?: Payload) {
 
 /**
  * Runs `drain` on SIGTERM or SIGINT, before this process gives its job leases back, and holds the
- * exit until it settles. The 2-second exit grace starts once every drain has settled, so `drain`
+ * exit until it settles. A second signal meanwhile waits for it too. The 2-second exit grace starts once every drain has settled, so `drain`
  * bounds its own wait.
  */
 export function drainOnStop(drain: () => Promise<unknown>): void {
