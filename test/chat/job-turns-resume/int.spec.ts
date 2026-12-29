@@ -83,8 +83,7 @@ describe('resuming job turns', () => {
 
   afterEach(async () => {
     release.forEach((open) => open());
-    work.slowGate.open();
-    work.commandGate.open();
+    work.openAll();
 
     await vi.waitFor(
       async () => {

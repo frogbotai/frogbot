@@ -1,8 +1,8 @@
 import type { CollectionConfig } from 'frogbot';
 
 import { buildTestConfig, openAccess } from '../../__helpers/shared/buildTestConfig.js';
-import { agentSlug, chatsSlug, modelPort, usersSlug } from '../shared.js';
-import { runCommand, slowTask } from './tools.js';
+import { agentSlug, chatsSlug, messagesSlug, modelPort, usersSlug } from '../shared.js';
+import { deployCommand, quickLookup, runCommand, slowTask, work } from './tools.js';
 
 const Users: CollectionConfig = {
   slug: usersSlug,
@@ -11,9 +11,28 @@ const Users: CollectionConfig = {
   fields: [{ name: 'name', type: 'text' }],
 };
 
+const Messages: CollectionConfig = {
+  slug: messagesSlug,
+  message: true,
+  fields: [],
+  hooks: {
+    beforeChange: [
+      async ({ data, operation }) => {
+        if (operation === 'create' && data?.role === 'assistant' && work.blockNextReplySave) {
+          work.blockNextReplySave = false;
+          work.saveBlocked = true;
+          await work.saveGate.opened;
+        }
+
+        return data;
+      },
+    ],
+  },
+};
+
 export default await buildTestConfig({
   jobs: { deleteJobOnComplete: false },
-  collections: [Users, { slug: chatsSlug, chat: true, fields: [] }],
+  collections: [Users, Messages, { slug: chatsSlug, chat: true, fields: [] }],
   ai: {
     defaultModel: 'test/thinker',
     turn: { job: true },
@@ -31,7 +50,7 @@ export default await buildTestConfig({
       slug: agentSlug,
       instructions: 'Help the user.',
       access: () => true,
-      tools: [slowTask, runCommand],
+      tools: [slowTask, runCommand, quickLookup, deployCommand],
     },
   ],
 });
