@@ -164,11 +164,11 @@ export function CommandMenu({
                       if (!isActive) setActiveId(item.id);
                     }}
                   >
-                    {item.icon != null && (
+                    {item.icon ? (
                       <span aria-hidden="true" className="fb-command-menu__icon">
                         {item.icon}
                       </span>
-                    )}
+                    ) : null}
                     <span className="fb-command-menu__label">{item.label}</span>
                   </div>
                 );
