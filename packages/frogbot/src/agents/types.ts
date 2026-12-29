@@ -102,6 +102,33 @@ export type AgentChatOptions = {
   detail?: ChatDetail;
 };
 
+/**
+ * How the agent's chat turns run, and when a turn that outlives its request stops on its own.
+ * Each timeout is in milliseconds, or `false` for no limit.
+ */
+export type AgentTurnOptions = {
+  /**
+   * Runs the agent's turns as `frogbot-run-turn` jobs (`true`) or inside the request (`false`).
+   * @default the app's `ai.turn.job`, which defaults to `false`
+   */
+  job?: boolean;
+  /**
+   * Stops the turn when the model sends nothing for this long while no tool runs.
+   * @default 300000 (5 min)
+   */
+  idleTimeoutMs?: number | false;
+  /**
+   * Stops the turn when a running tool calls neither `ctx.output` nor `ctx.heartbeat()` for this long.
+   * @default 600000 (10 min)
+   */
+  toolIdleTimeoutMs?: number | false;
+  /**
+   * Stops the turn this long after it started, however busy it is.
+   * @default false
+   */
+  maxDurationMs?: number | false;
+};
+
 /** An environment as a function returns it: a name, or a whole environment object a plugin reads. */
 export type AgentEnvironmentValue = string | ({ name: string } & Record<string, unknown>);
 

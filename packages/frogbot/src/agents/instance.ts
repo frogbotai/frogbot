@@ -284,7 +284,12 @@ export function createAgentInstance(
           contexts,
           scopes,
           build,
-          ...(memory ? { recall: (query, exclude) => recallHits(memory, query, exclude) } : {}),
+          ...(memory
+            ? {
+                recall: (query, exclude) =>
+                  recallHits(memory, query, { exclude, abortSignal: run.abortSignal }),
+              }
+            : {}),
           ...(repoContext
             ? {
                 repo: () =>

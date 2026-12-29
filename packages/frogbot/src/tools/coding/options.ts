@@ -2,7 +2,7 @@ import { isRecord } from '../../utilities/isRecord.js';
 import { assertToolApproval, type ToolApprovalOption } from '../approval.js';
 import type { ToolAccess } from '../types.js';
 
-const CODING = Symbol('frogbot.codingTool');
+const CODING = Symbol.for('frogbot.codingTool');
 
 /** Whether a tool is one of the coding tools, which work in the chat's VM. */
 export function isCodingTool(tool: object): boolean {
