@@ -2,6 +2,7 @@ import type { Payload } from 'payload';
 
 import { getJobRunContext, isJobClaim } from './run.js';
 import { dropLeases, holdLease, isStopping, trackClaim, trackJobs } from './stop.js';
+import { onTransactionEnd } from './transactions.js';
 
 /** Tracks the job leases `payload` claims, so a stopping server gives them back and claims no more. */
 export function trackClaims({ payload }: { payload: Payload }): void {
@@ -16,27 +17,6 @@ export function trackClaims({ payload }: { payload: Payload }): void {
     });
 
   trackJobs({ payload, release });
-
-  const transactions = new Map<number | string, (() => void)[]>();
-
-  const endTransaction = (end: typeof payload.db.commitTransaction): typeof end => {
-    const nativeEnd = end.bind(payload.db);
-
-    return async (id) => {
-      try {
-        return await nativeEnd(id);
-      } finally {
-        const key = await id;
-
-        for (const resolve of transactions.get(key) ?? []) resolve();
-
-        transactions.delete(key);
-      }
-    };
-  };
-
-  payload.db.commitTransaction = endTransaction(payload.db.commitTransaction);
-  payload.db.rollbackTransaction = endTransaction(payload.db.rollbackTransaction);
 
   payload.db.updateJobs = async (args) => {
     if (!isJobClaim(args.data)) return nativeUpdateJobs(args);
@@ -55,9 +35,7 @@ export function trackClaims({ payload }: { payload: Payload }): void {
     const ended =
       transactionID === undefined
         ? undefined
-        : new Promise<void>((resolve) => {
-            transactions.set(transactionID, [...(transactions.get(transactionID) ?? []), resolve]);
-          });
+        : new Promise<boolean>((run) => onTransactionEnd({ payload, run, transactionID }));
 
     const claim = (async () => {
       const claimed = await nativeUpdateJobs(args);
@@ -71,6 +49,11 @@ export function trackClaims({ payload }: { payload: Payload }): void {
     })();
 
     trackClaim({ payload, settled: ended ? Promise.all([claim, ended]) : claim });
+
+    void Promise.all([claim, ended]).then(
+      ([claimed, committed = true]) => context?.onClaim?.(committed && Boolean(claimed?.length)),
+      () => undefined,
+    );
 
     return claim;
   };

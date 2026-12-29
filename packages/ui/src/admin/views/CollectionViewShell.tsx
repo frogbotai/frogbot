@@ -1,5 +1,9 @@
 import type { AdminViewServerProps, Column, ListQuery, PaginatedDocs, Where } from 'payload';
-import { formatAdminURL } from 'payload/shared';
+import {
+  formatAdminURL,
+  transformColumnsToPreferences,
+  transformColumnsToSearchParams,
+} from 'payload/shared';
 import type { ReactNode } from 'react';
 
 import {
@@ -29,7 +33,12 @@ type CollectionViewShellProps = AdminViewServerProps & {
   views: Array<{ label: string; path: string; slug: string; type: string }>;
 };
 
-/** Board, calendar and custom views in the shared frame, with Payload's list query around them. */
+/**
+ * Board, calendar and custom views in the shared frame, with Payload's list query around them. The
+ * list query writes `columns` and `queryByGroup` to the address as JSON, so `columns` is parsed here
+ * and `queryByGroup`, which only the list uses, is left out: passed on as strings they would be
+ * quoted again on every render.
+ */
 export async function CollectionViewShell(props: CollectionViewShellProps) {
   const { children, clientConfig, collectionConfig, collectionSlug, importMap, initPageResult } =
     props;
@@ -37,7 +46,14 @@ export async function CollectionViewShell(props: CollectionViewShellProps) {
   if (!collectionConfig || !collectionSlug) return null;
 
   const { req } = initPageResult;
-  const query = props.query ?? req.query ?? {};
+  const {
+    columns: rawColumns,
+    queryByGroup: _queryByGroup,
+    ...rest
+  }: ListQuery = props.query ?? req.query ?? {};
+
+  const columns = transformColumnsToPreferences(rawColumns);
+  const query = columns ? { ...rest, columns: transformColumnsToSearchParams(columns) } : rest;
   const view = props.view;
 
   redirectRecordParam({

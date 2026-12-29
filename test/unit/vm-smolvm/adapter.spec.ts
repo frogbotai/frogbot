@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -187,6 +189,248 @@ describe('smolvmAdapter', () => {
     await adapter.start({ ...ref, network: 'none' });
 
     expect(smolvm.networks.get('frogbot-net-1')).toEqual({ mode: 'blocked' });
+
+    await adapter.destroy(ref);
+  });
+
+  it('sends an empty update to revoke values on a machine with credential bindings', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const vmId = 'policy-revoke';
+    const saved: VMMachineSpec = {
+      network: ['git.example.com'],
+      credentials: { TOKEN: { hosts: ['git.example.com'] } },
+    };
+
+    const { binding } = await adapter.create({
+      vmId,
+      labels: { 'frogbot-vm': vmId },
+      machine: saved,
+    });
+
+    const ref = { vmId, binding, machine: saved };
+
+    await adapter.start({ ...ref, credentials: { TOKEN: 'value' } });
+
+    expect(smolvm.simulate.credentials(binding)).toEqual({ TOKEN: 'value' });
+
+    await adapter.start({ ...ref, credentials: {} });
+
+    expect(smolvm.simulate.credentials(binding)).toEqual({});
+
+    await adapter.destroy(ref);
+  });
+
+  async function policyMachine(state: string) {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const vmId = 'policy-failure-' + state;
+    const { binding } = await adapter.create({ vmId, labels: { 'frogbot-vm': vmId }, machine });
+    const ref = { vmId, binding, machine };
+
+    if (state === 'running') await adapter.start({ ...ref, credentials: {} });
+
+    return { adapter, vmId, ref };
+  }
+
+  it.each(['stopped', 'running'])(
+    'restores the saved network after a failed change on a %s machine',
+    async (state) => {
+      const { adapter, vmId, ref } = await policyMachine(state);
+
+      await expect(
+        adapter.start({
+          ...ref,
+          network: ['docs.example.invalid'],
+          credentials: { UNDECLARED: 'value' },
+        }),
+      ).rejects.toThrow();
+
+      expect(smolvm.networks.get('frogbot-' + vmId)).toEqual({ mode: 'blocked' });
+      expect(await adapter.inspect(ref)).toMatchObject({ state: 'stopped' });
+
+      await adapter.destroy(ref);
+    },
+  );
+
+  async function withProxy(
+    failing: (line: string) => 'before' | 'after' | undefined,
+    run: (url: string) => Promise<void>,
+  ) {
+    const proxy = createServer((req, res) => {
+      const when = failing(`${req.method} ${req.url}`);
+
+      if (when === 'before') return void res.destroy();
+
+      const forwarded = request(
+        smolvm.url + req.url,
+        { method: req.method, headers: req.headers },
+        (answer) => {
+          if (when === 'after') {
+            answer.on('end', () => res.destroy()).resume();
+
+            return;
+          }
+
+          res.writeHead(answer.statusCode!, answer.headers);
+          answer.pipe(res);
+        },
+      );
+
+      req.pipe(forwarded);
+    });
+
+    await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+
+    try {
+      await run(`http://127.0.0.1:${(proxy.address() as AddressInfo).port}`);
+    } finally {
+      proxy.closeAllConnections();
+      proxy.close();
+    }
+  }
+
+  const hosts: VMMachineSpec = { network: ['git.example.com'] };
+
+  async function runningVM(url: string, vmId: string, machine = hosts) {
+    const adapter = smolvmAdapter({ url });
+    const labels = { 'frogbot-vm': vmId };
+    const { binding } = await adapter.create({ vmId, labels, machine });
+    const ref = { vmId, binding, machine, credentials: {} };
+
+    await adapter.start(ref);
+
+    return { adapter, ref };
+  }
+
+  it('restores the saved network when the answer to the change is lost', async () => {
+    let changes = 0;
+
+    await withProxy(
+      (line) => (line.endsWith('/network') && changes++ === 0 ? 'after' : undefined),
+      async (url) => {
+        const { adapter, ref } = await runningVM(url, 'policy-lost-answer');
+
+        await expect(
+          adapter.start({ ...ref, network: ['git.example.com', 'wide.example.com'] }),
+        ).rejects.toMatchObject({ code: 'vm.unreachable' });
+
+        expect(smolvm.networks.get('frogbot-policy-lost-answer')).toEqual({
+          mode: 'allowCidrs',
+          hosts: ['git.example.com'],
+        });
+
+        await adapter.destroy(ref);
+      },
+    );
+  });
+
+  it('leaves a running machine running when the request to change an open network is lost', async () => {
+    let changes = 0;
+
+    await withProxy(
+      (line) => (line.endsWith('/network') && changes++ === 0 ? 'before' : undefined),
+      async (url) => {
+        const adapter = smolvmAdapter({ url });
+        const machine: VMMachineSpec = { network: 'open' };
+        const { ref } = await runningVM(url, 'policy-lost-request', machine);
+
+        await expect(adapter.start({ ...ref, network: 'none' })).rejects.toMatchObject({
+          code: 'vm.unreachable',
+        });
+
+        expect(await adapter.inspect(ref)).toMatchObject({ state: 'running' });
+
+        await adapter.destroy(ref);
+      },
+    );
+  });
+
+  it('leaves a running machine running when it refuses the change', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const { ref } = await runningVM(smolvm.url, 'policy-refused');
+
+    await expect(adapter.start({ ...ref, network: 'open' })).rejects.toMatchObject({
+      code: 'vm.running',
+    });
+
+    expect(await adapter.inspect(ref)).toMatchObject({ state: 'running' });
+
+    await adapter.destroy(ref);
+  });
+
+  it('reports why a start failed when restoring the network fails too', async () => {
+    let down = false;
+
+    await withProxy(
+      (line) => {
+        if (down && /\/(network|stop)$/.test(line)) return 'before';
+        if (line.endsWith('/network')) down = true;
+
+        return undefined;
+      },
+      async (url) => {
+        const { adapter, ref } = await runningVM(url, 'policy-both-fail');
+
+        await expect(
+          adapter.start({
+            ...ref,
+            network: ['wide.example.com'],
+            credentials: { UNDECLARED: 'value' },
+          }),
+        ).rejects.toThrow(/no binding/);
+
+        await adapter.destroy(ref);
+      },
+    );
+  });
+
+  it('reconciles an interrupted change on a fresh adapter without rewriting a live policy', async () => {
+    const vmId = 'policy-retry';
+    const { binding } = await smolvmAdapter({ url: smolvm.url }).create({
+      vmId,
+      labels: { 'frogbot-vm': vmId },
+      machine,
+    });
+
+    smolvm.networks.set('frogbot-' + vmId, { mode: 'allowCidrs', hosts: ['docs.example.invalid'] });
+
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const ref = { vmId, binding, machine, credentials: {} };
+
+    await adapter.start(ref);
+
+    expect(smolvm.networks.get('frogbot-' + vmId)).toEqual({ mode: 'blocked' });
+
+    smolvm.requests.length = 0;
+    await adapter.start(ref);
+    await adapter.pause!(ref);
+    await adapter.start(ref);
+
+    expect(await adapter.inspect(ref)).toMatchObject({ state: 'running' });
+    expect(smolvm.requests.some((line) => line.endsWith('/network'))).toBe(false);
+    expect(smolvm.requests.some((line) => line.endsWith('/credential-values'))).toBe(false);
+
+    await adapter.destroy(ref);
+  });
+
+  it('refuses to boot with a stale policy if the host requires a stop to restore it', async () => {
+    const adapter = smolvmAdapter({ url: smolvm.url });
+    const vmId = 'policy-running';
+    const { binding } = await adapter.create({ vmId, labels: { 'frogbot-vm': vmId }, machine });
+    const ref = { vmId, binding, credentials: {} };
+
+    await adapter.start({ ...ref, network: ['docs.example.invalid'] });
+    smolvm.requests.length = 0;
+
+    await expect(adapter.start({ ...ref, machine })).rejects.toMatchObject({
+      code: 'vm.running',
+    });
+    expect(smolvm.requests.some((line) => line.endsWith('/start'))).toBe(false);
+    expect(smolvm.requests.some((line) => line.endsWith('/credential-values'))).toBe(false);
+
+    await adapter.stop(ref);
+    await adapter.start({ ...ref, machine });
+
+    expect(smolvm.networks.get('frogbot-' + vmId)).toEqual({ mode: 'blocked' });
 
     await adapter.destroy(ref);
   });

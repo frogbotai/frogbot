@@ -1,4 +1,4 @@
-import type { Payload, PayloadRequest, Where } from 'payload';
+import { NotFound, type Payload, type PayloadRequest, type Where } from 'payload';
 
 import { frogbotError } from '../errors/catalog.js';
 import { toPayloadRequest } from '../seams/request.js';
@@ -68,6 +68,10 @@ function payloadOf(req: FrogBotRequest): { payload: Payload; req: PayloadRequest
   return { payload: payloadReq.payload, req: payloadReq };
 }
 
+function notFound(id: string): Error {
+  return frogbotError('vm.not-found', `VM '${id}' was not found.`);
+}
+
 export async function createRecord(
   req: FrogBotRequest,
   data: {
@@ -105,7 +109,7 @@ export async function findRecord(req: FrogBotRequest, id: string): Promise<VM> {
     req: payloadReq,
   });
 
-  if (!docs[0]) throw frogbotError('vm.not-found', `VM '${id}' was not found.`);
+  if (!docs[0]) throw notFound(id);
 
   return toVM(docs[0]);
 }
@@ -137,14 +141,18 @@ export async function updateRecord(
 ): Promise<VM> {
   const { payload, req: payloadReq } = payloadOf(req);
 
-  const doc = await payload.update({
-    collection: VMS_SLUG,
-    id,
-    data,
-    depth: 0,
-    overrideAccess: true,
-    req: payloadReq,
-  });
+  const doc = await payload
+    .update({
+      collection: VMS_SLUG,
+      id,
+      data,
+      depth: 0,
+      overrideAccess: true,
+      req: payloadReq,
+    })
+    .catch((error: unknown) => {
+      throw error instanceof NotFound ? notFound(id) : error;
+    });
 
   return toVM(doc);
 }

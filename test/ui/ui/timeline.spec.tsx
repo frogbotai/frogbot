@@ -773,6 +773,81 @@ describe('timeline bands and windowing', () => {
   });
 });
 
+describe('timeline width', () => {
+  const VIEW_WIDTH = '--frog-timeline-view-width';
+
+  const renderAt = (phone: boolean) => {
+    let notify = () => {};
+
+    let width = 1200;
+
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      addEventListener: () => undefined,
+      matches: phone && query === '(max-width: 767px)',
+      removeEventListener: () => undefined,
+    }));
+
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(read: () => void) {
+          notify = read;
+        }
+
+        observe() {}
+        disconnect() {}
+      },
+    );
+
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+      run();
+
+      return 0;
+    });
+
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
+
+    const { container } = renderTimeline({ empty: 'No tasks yet', items: [] });
+    const at = (selector: string) => container.querySelector(selector) as HTMLElement;
+
+    return {
+      empty: at('.frog-timeline__empty'),
+      grid: at('.frog-timeline__grid'),
+      resize: (next: number) =>
+        act(() => {
+          width = next;
+          notify();
+        }),
+    };
+  };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('writes nothing on the grid as a desktop timeline changes width, only on the empty row', () => {
+    const { empty, grid, resize } = renderAt(false);
+
+    expect(empty.style.getPropertyValue(VIEW_WIDTH)).toBe('1200px');
+
+    const before = grid.getAttribute('style');
+
+    resize(1100);
+
+    expect(empty.style.getPropertyValue(VIEW_WIDTH)).toBe('1100px');
+    expect(grid.getAttribute('style')).toBe(before);
+    expect(grid.style.getPropertyValue(VIEW_WIDTH)).toBe('');
+  });
+
+  it('keeps the width on the grid on a phone, for the band headers', () => {
+    const { grid, resize } = renderAt(true);
+
+    expect(grid.style.getPropertyValue(VIEW_WIDTH)).toBe('1200px');
+
+    resize(1100);
+
+    expect(grid.style.getPropertyValue(VIEW_WIDTH)).toBe('1100px');
+  });
+});
+
 describe('timeline on a phone', () => {
   it('Today centres today again after a sideways swipe on today’s range, and desktop keeps its scroll', () => {
     vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1344);

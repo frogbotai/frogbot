@@ -1,6 +1,7 @@
 import type { FrogBotRequest, Where } from 'frogbot';
 
 import type { MentionsConfig } from '../types.js';
+import { linkWhere } from './linkWhere.js';
 import type { ScannedField } from './scan.js';
 
 type Id = number | string;
@@ -34,13 +35,12 @@ export type Origin = {
   source: { relationTo: string; value: Id };
 };
 
-function originWhere(config: MentionsConfig, origin: Origin): Where {
+function originWhere(req: FrogBotRequest, config: MentionsConfig, origin: Origin): Where {
   if (origin.comment !== undefined) return { comment: { equals: origin.comment } };
 
   return {
     and: [
-      { 'source.relationTo': { equals: origin.source.relationTo } },
-      { 'source.value': { equals: origin.source.value } },
+      linkWhere(req, 'source', origin.source),
       ...(config.commentsSlug ? [{ comment: { exists: false } }] : []),
     ],
   };
@@ -161,7 +161,7 @@ export async function syncRows(args: {
     overrideAccess: true,
     pagination: false,
     req,
-    where: originWhere(config, origin),
+    where: originWhere(req, config, origin),
   });
 
   const rows = docs.map(rowOf);
