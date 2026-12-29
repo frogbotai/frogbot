@@ -317,8 +317,6 @@ function ChatInner({
 
   const stopped = useRef(false);
   const turnId = useRef<string | undefined>(undefined);
-  const stopWhenNamed = useRef(false);
-  const nameTurn = useRef<(id: string) => void>(undefined);
   const composerHandle = useRef<ComposerHandle>(null);
   const queuedRequest = useRef(false);
   const toolOutputAdded = useRef(false);
@@ -345,7 +343,9 @@ function ChatInner({
             createdChatId.current = nextChatId;
             emitChatMutation();
           },
-          onTurnId: (id) => nameTurn.current?.(id),
+          onTurnId: (id) => {
+            turnId.current = id;
+          },
           onNoReply: () => noReply.current?.(),
         }),
       ),
@@ -403,7 +403,7 @@ function ChatInner({
       detail.receive(part);
       liveOutput.receive(part);
 
-      if (part.type === 'data-turn') nameTurn.current?.((part.data as { turnId: string }).turnId);
+      if (part.type === 'data-turn') turnId.current = (part.data as { turnId: string }).turnId;
 
       if (part.type === 'data-queued') queueMessage((part.data as { messageId: string }).messageId);
 
@@ -489,7 +489,6 @@ function ChatInner({
   function endTurn(paused: boolean) {
     stopped.current = false;
     turnId.current = undefined;
-    stopWhenNamed.current = false;
     liveOutput.clear();
     queue.drop((entry) => entry.steering);
 
@@ -791,11 +790,9 @@ function ChatInner({
     }
   };
 
-  const stopRunning = () => {
+  const stop = () => {
     const chatId = createdChatId.current ?? request.current.chatId;
     const running = turnId.current;
-
-    stopWhenNamed.current = false;
 
     if (running && chatId !== undefined && adapter.stopTurn) {
       adapter.stopTurn(agent, chatId, running).catch((error: unknown) => {
@@ -803,29 +800,11 @@ function ChatInner({
       });
     }
 
-    void chat.stop();
-  };
-
-  nameTurn.current = (id) => {
-    turnId.current = id;
-
-    if (stopWhenNamed.current) stopRunning();
-  };
-
-  const stop = () => {
-    const unnamed = chat.status === 'submitted' && !turnId.current && adapter.stopTurn;
-
     setAborted(true);
     stopped.current = true;
     queue.pause();
-
-    if (unnamed && !stopWhenNamed.current) stopWhenNamed.current = true;
-    else stopRunning();
+    void chat.stop();
   };
-
-  useEffect(() => {
-    if (chat.status === 'streaming' && stopWhenNamed.current) stopRunning();
-  });
 
   const editMessage = async (message: UIMessage, prompt: ComposerPrompt) => {
     const parts = [

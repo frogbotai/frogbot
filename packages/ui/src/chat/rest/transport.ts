@@ -22,6 +22,11 @@ export type FrogBotChatTransportOptions<UI_MESSAGE extends UIMessage> = Omit<
   /** Called when a reconnect finds no reply in progress, so the caller can reload the messages. */
   onNoReply?: () => void;
   onTurnId?: (turnId: string) => void;
+  /**
+   * Stops a turn on the server. A send aborted before the server answers ends at once here, and its
+   * turn is stopped as soon as the answer names it.
+   */
+  stopTurn?: (chatId: string, turnId: string) => Promise<void>;
 };
 
 export function prepareChatRequest<UI_MESSAGE extends UIMessage>(
@@ -49,6 +54,51 @@ function isAnswer({ headers, status }: Response): boolean {
   return status < 502 || headers.get('Content-Type')?.includes('json') === true;
 }
 
+async function sendPastStop({
+  signal,
+  send,
+  stop,
+}: {
+  signal?: AbortSignal | null;
+  send: (signal: AbortSignal) => Promise<Response>;
+  stop: (response: Response) => Promise<void>;
+}): Promise<Response> {
+  signal?.throwIfAborted();
+
+  const request = new AbortController();
+  const answer = send(request.signal);
+
+  if (!signal) return answer;
+
+  return new Promise((resolve, reject) => {
+    let answered = false;
+
+    signal.addEventListener(
+      'abort',
+      () => {
+        if (answered) {
+          request.abort(signal.reason);
+
+          return;
+        }
+
+        reject(signal.reason as Error);
+
+        void answer
+          .then(stop)
+          .catch(() => undefined)
+          .finally(() => request.abort());
+      },
+      { once: true },
+    );
+
+    answer.then((response) => {
+      answered = true;
+      resolve(response);
+    }, reject);
+  });
+}
+
 export class FrogBotChatTransport<
   UI_MESSAGE extends UIMessage = UIMessage,
 > extends DefaultChatTransport<UI_MESSAGE> {
@@ -65,6 +115,7 @@ export class FrogBotChatTransport<
     onNoReply,
     onTurnId,
     prepareSendMessagesRequest: prepare,
+    stopTurn,
     ...options
   }: FrogBotChatTransportOptions<UI_MESSAGE>) {
     const configuredHeaders = options.headers;
@@ -100,7 +151,28 @@ export class FrogBotChatTransport<
         return merged;
       },
       fetch: async (input, init) => {
-        const response = await sdk.fetch(input, init);
+        const response =
+          init?.method === 'POST' && stopTurn
+            ? await sendPastStop({
+                signal: init.signal,
+                send: (signal) => sdk.fetch(input, { ...init, signal }),
+                stop: async ({ headers }) => {
+                  const chatId = headers.get('X-FrogBot-Chat-Id');
+                  const turnId = headers.get('X-FrogBot-Turn-Id');
+
+                  if (chatId && !this.chatId) {
+                    this.chatId = chatId;
+                    onChatId?.(chatId);
+                  }
+
+                  if (chatId && turnId) await stopTurn(chatId, turnId);
+                },
+              }).catch((error: unknown) => {
+                if (init.signal?.aborted) this.unanswered = undefined;
+
+                throw error;
+              })
+            : await sdk.fetch(input, init);
 
         if (init?.method === 'POST' && isAnswer(response)) this.unanswered = undefined;
 
