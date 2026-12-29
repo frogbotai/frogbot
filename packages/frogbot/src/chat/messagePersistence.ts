@@ -14,6 +14,8 @@ export type PersistAssistantMessageProps = {
   history?: UIMessage[];
   mainModel?: string;
   createdAt?: string;
+  /** Saves the reply only while it answers true, as `persistTurnMessage` describes. */
+  fence?: () => Promise<boolean>;
 };
 
 export function createMessageUsage(
@@ -43,8 +45,9 @@ export async function persistAssistantMessage({
   history,
   mainModel,
   createdAt,
+  fence,
 }: PersistAssistantMessageProps): Promise<void> {
-  await persistTurnMessage({ req, chatId, message, createdAt });
+  if (!(await persistTurnMessage({ req, chatId, message, createdAt, fence }))) return;
 
   await req.frogbot.update({
     collection: messagesConfig(req).chatsSlug,

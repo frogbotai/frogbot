@@ -4,10 +4,10 @@ import type { DocID } from '../../collections/config/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { ChannelChatAccess } from '../channelAccess.js';
 import { findWritableChat } from '../findChat.js';
+import { hostTurn } from './hostTurn.js';
 import { findTurnMessage, getPendingCalls, loadChatHistory } from './messages.js';
 import { findGoverningSelection } from './selection.js';
 import { claimTurn, findTurnState, releaseTurn } from './state.js';
-import { streamTurn } from './streamTurn.js';
 import type { ClientToolsOption } from './types.js';
 
 export type ContinueTurnProps = {
@@ -59,7 +59,7 @@ export async function continueTurn({
     throw error;
   }
 
-  const turn = await streamTurn({
+  const turn = await hostTurn({
     req,
     agent,
     claim,

@@ -33,7 +33,7 @@ export function trackClaims({ payload }: { payload: Payload }): void {
 
     const transactionID = await args.req?.transactionID;
     const ended =
-      transactionID === undefined
+      transactionID == null
         ? undefined
         : new Promise<boolean>((run) => onTransactionEnd({ payload, run, transactionID }));
 

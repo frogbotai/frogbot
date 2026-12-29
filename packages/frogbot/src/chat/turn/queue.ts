@@ -8,12 +8,14 @@ import type { FrogBotRequest } from '../../types/request.js';
 import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
 import { messagesToUIMessages } from '../messagesToUIMessages.js';
-import { canRunLater } from './actor.js';
+import { canRunLater, requestForActor } from './actor.js';
+import { holdDrain } from './drain.js';
+import { hostTurn, isRunningElsewhere } from './hostTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { loadChatHistory, messagesConfig, updateMessageIfVersion } from './messages.js';
 import { readSelection } from './selection.js';
 import { claimTurn, releaseTurn } from './state.js';
-import { allClientTools, streamTurn } from './streamTurn.js';
+import { allClientTools } from './streamTurn.js';
 import type { MessageDelivery, TurnActor, TurnClaim } from './types.js';
 
 export type TurnRunnerArgs = {
@@ -48,7 +50,7 @@ export function registerTurnRunner(frogbot: FrogBot, runner: TurnRunner): () => 
 /**
  * Runs the chat's oldest queued message as the next turn. With `after`, runs the oldest one sent
  * after that time and leaves earlier ones queued, as a stopped turn does; only web chats can be
- * stopped, so that path skips the channel runner's schedule.
+ * stopped, so that path skips the channel runner's schedule. A draining server waits for it.
  */
 export async function promoteQueuedMessage({
   req,
@@ -69,7 +71,7 @@ export async function promoteQueuedMessage({
     log(error);
   }
 
-  void runQueuedTurn({ frogbot: req.frogbot, chatId, after }).catch(log);
+  holdDrain(runQueuedTurn({ frogbot: req.frogbot, chatId, after }).catch(log));
 }
 
 export async function runQueuedTurn({
@@ -139,16 +141,20 @@ export async function runQueuedTurn({
 
     if (runner && (await runner.run({ req, agent, chat, claim, uiMessages, selection }))) return;
 
-    const turn = await streamTurn({
+    const turn = await hostTurn({
       req,
       agent,
       claim,
       uiMessages,
       selection,
       clientTools: chat.channelKey ? { kinds: [] } : allClientTools(agent),
+    }).catch((error: unknown) => {
+      if (isRunningElsewhere(error)) return undefined;
+
+      throw error;
     });
 
-    await turn.persistence;
+    await turn?.persistence;
   } finally {
     if (!started) {
       const released = await releaseTurn({ req: baseReq, claim, state: 'idle' });
@@ -156,6 +162,14 @@ export async function runQueuedTurn({
       if (released && promoteNext) await promoteQueuedMessage({ req: baseReq, chatId });
     }
   }
+}
+
+/**
+ * Where a steer lands in the history: just before the reply it joined (created at
+ * `replyCreatedAt`), so it reads as part of that reply's turn rather than a send of its own.
+ */
+export function steerCreatedAt(replyCreatedAt: string): string {
+  return new Date(new Date(replyCreatedAt).getTime() - 1).toISOString();
 }
 
 export async function promoteSteerMessages({
@@ -177,9 +191,7 @@ export async function promoteSteerMessages({
 
   if (messages.length === 0) return [];
 
-  const createdAt = before
-    ? new Date(new Date(before).getTime() - 1).toISOString()
-    : new Date().toISOString();
+  const createdAt = before ? steerCreatedAt(before) : new Date().toISOString();
 
   const promoted: TurnMessageDocument[] = [];
 
@@ -271,48 +283,4 @@ async function findQueuedMessages({
   });
 
   return result.docs as TurnMessageDocument[];
-}
-
-async function requestForActor({
-  frogbot,
-  chat,
-  actor,
-}: {
-  frogbot: FrogBot;
-  chat: ChatDocument;
-  actor?: TurnActor | null;
-}): Promise<FrogBotRequest> {
-  const collection = actor?.user?.collection || frogbot.config.admin.user;
-
-  const user = actor?.user
-    ? await frogbot.findByID({
-        collection,
-        id: actor.user.id,
-        depth: 0,
-        disableErrors: true,
-        overrideAccess: true,
-      })
-    : null;
-
-  const channel = actor?.channel;
-  const threadId = chat.channelThread?.thread.id;
-
-  return frogbot.createRequest({
-    user: user ? { ...user, collection } : null,
-    ...(channel && threadId
-      ? {
-          context: {
-            channel: {
-              piece: channel.piece,
-              threadId,
-              author: {
-                id: channel.id,
-                ...(channel.username ? { username: channel.username } : {}),
-                ...(channel.name ? { name: channel.name } : {}),
-              },
-            },
-          },
-        }
-      : {}),
-  });
 }

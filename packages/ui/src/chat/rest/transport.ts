@@ -1,6 +1,8 @@
 import type { FrogBotSDK } from '@frogbotai/sdk';
 import {
+  type ChatTransport,
   DefaultChatTransport,
+  generateId,
   type HttpChatTransportInitOptions,
   type PrepareSendMessagesRequest,
   type UIMessage,
@@ -15,6 +17,10 @@ export type FrogBotChatTransportOptions<UI_MESSAGE extends UIMessage> = Omit<
   agentSlug: string;
   sdk: FrogBotSDK;
   onChatId?: (chatId: string) => void;
+  /** The saved chat to reconnect to; without it, the `useChat` id unless it is a new chat's. */
+  reconnectChatId?: () => string | number | undefined;
+  /** Called when a reconnect finds no reply in progress, so the caller can reload the messages. */
+  onNoReply?: () => void;
   onTurnId?: (turnId: string) => void;
   /**
    * Stops a turn on the server. A send aborted before the server answers ends at once here, and its
@@ -40,6 +46,12 @@ export function prepareChatRequest<UI_MESSAGE extends UIMessage>(
 
     return { body: { messages: sent, chatId, model, reasoning } };
   };
+}
+
+const NEW_CHAT_PREFIX = 'new:';
+
+function isAnswer({ headers, status }: Response): boolean {
+  return status < 502 || headers.get('Content-Type')?.includes('json') === true;
 }
 
 async function sendPastStop({
@@ -91,20 +103,42 @@ export class FrogBotChatTransport<
   UI_MESSAGE extends UIMessage = UIMessage,
 > extends DefaultChatTransport<UI_MESSAGE> {
   chatId?: string;
+  private readonly reconnectChatId?: () => string | number | undefined;
+  private readonly onNoReply?: () => void;
+  private unanswered?: { send: string; clientNonce: string };
 
   constructor({
     agentSlug,
     sdk,
     onChatId,
+    reconnectChatId,
+    onNoReply,
     onTurnId,
+    prepareSendMessagesRequest: prepare,
     stopTurn,
     ...options
   }: FrogBotChatTransportOptions<UI_MESSAGE>) {
     const configuredHeaders = options.headers;
 
+    const api = `${sdk.baseURL}/agents/${encodeURIComponent(agentSlug)}`;
+
     super({
       ...options,
-      api: `${sdk.baseURL}/agents/${encodeURIComponent(agentSlug)}`,
+      api,
+      prepareSendMessagesRequest:
+        prepare &&
+        (async (request) => {
+          const prepared = await prepare(request);
+          const body = prepared.body as { chatId?: string | number };
+          const clientNonce = this.nonceFor(request.messages, body.chatId);
+
+          return { ...prepared, body: { ...body, clientNonce } };
+        }),
+      prepareReconnectToStreamRequest: ({ id, headers, credentials }) => ({
+        api: `${api}/chats/${encodeURIComponent(id)}/stream`,
+        headers,
+        credentials,
+      }),
       headers: async () => {
         const headers = await (typeof configuredHeaders === 'function'
           ? configuredHeaders()
@@ -133,8 +167,14 @@ export class FrogBotChatTransport<
 
                   if (chatId && turnId) await stopTurn(chatId, turnId);
                 },
+              }).catch((error: unknown) => {
+                if (init.signal?.aborted) this.unanswered = undefined;
+
+                throw error;
               })
             : await sdk.fetch(input, init);
+
+        if (init?.method === 'POST' && isAnswer(response)) this.unanswered = undefined;
 
         const chatId = response.headers.get('X-FrogBot-Chat-Id');
 
@@ -156,9 +196,38 @@ export class FrogBotChatTransport<
         return response;
       },
     });
+
+    this.reconnectChatId = reconnectChatId;
+    this.onNoReply = onNoReply;
   }
 
-  override reconnectToStream(): Promise<null> {
-    return Promise.resolve(null);
+  /** The send's id, kept while no answer to it came, so sending it again never runs it twice. */
+  private nonceFor(messages: UI_MESSAGE[], chatId?: string | number): string | undefined {
+    const last = messages.at(-1);
+
+    if (last?.role !== 'user') return undefined;
+
+    const send = JSON.stringify([chatId, last.parts]);
+
+    if (this.unanswered?.send !== send) this.unanswered = { send, clientNonce: generateId() };
+
+    return this.unanswered.clientNonce;
+  }
+
+  /** Replays the reply in progress from its first chunk, then follows it live. */
+  override async reconnectToStream(
+    options: Parameters<ChatTransport<UI_MESSAGE>['reconnectToStream']>[0],
+  ) {
+    const chatId =
+      this.reconnectChatId?.() ??
+      (options.chatId.startsWith(NEW_CHAT_PREFIX) ? undefined : options.chatId);
+
+    if (chatId === undefined) return null;
+
+    const stream = await super.reconnectToStream({ ...options, chatId: String(chatId) });
+
+    if (stream === null) this.onNoReply?.();
+
+    return stream;
   }
 }

@@ -7,9 +7,15 @@ import type { StreamTurnProps } from '../../../../../packages/frogbot/src/chat/t
 const saved = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../../../packages/frogbot/src/chat/turn/state.js', () => ({
-  holdTurn: () => ({ signal: new AbortController().signal, stop: () => {} }),
+  holdTurn: () => ({ signal: new AbortController().signal, stop: () => {}, stopped: () => false }),
   findStopRequestedAt: () => Promise.resolve(null),
   releaseTurn: () => Promise.resolve(false),
+  holdsClaim: () => Promise.resolve(true),
+}));
+
+vi.mock('../../../../../packages/frogbot/src/chat/turn/events.js', () => ({
+  openTurnEventLog: () =>
+    Promise.resolve({ tap: () => new TransformStream(), drain: () => Promise.resolve() }),
 }));
 
 vi.mock('../../../../../packages/frogbot/src/chat/turn/selection.js', () => ({

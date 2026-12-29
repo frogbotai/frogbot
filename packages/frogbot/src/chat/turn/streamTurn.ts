@@ -1,9 +1,10 @@
 import type { UIMessage, UIMessageChunk } from 'ai';
-import { consumeStream, generateId, toUIMessageStream } from 'ai';
+import { consumeStream, createUIMessageStream, generateId, toUIMessageStream } from 'ai';
 
 import { withAgentAccessChecked } from '../../agents/service.js';
 import type { AgentInstance, AgentSelection, AgentStreamResult } from '../../agents/types.js';
 import { aiErrorText } from '../../ai/aiError.js';
+import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
@@ -12,6 +13,8 @@ import { createCompactionParts } from '../compaction/stream.js';
 import { createMessageUsage, persistAssistantMessage } from '../messagePersistence.js';
 import { toolErrorText } from '../toolErrorText.js';
 import { detachedRequest } from './detachedRequest.js';
+import { trackLocalTurn } from './drain.js';
+import { openTurnEventLog, type TurnEventLog } from './events.js';
 import {
   findMessage,
   hasPendingParts,
@@ -22,11 +25,13 @@ import { releaseIdleTurn } from './releaseIdleTurn.js';
 import { createReplyStream } from './replyStream.js';
 import { assertStoredSelection } from './selection.js';
 import { toolSources } from './sources.js';
-import { holdTurn, releaseTurn } from './state.js';
+import { recordStartedCalls } from './startedCalls.js';
+import { handOverTurn, holdsClaim, holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
 import { turnWatchdog } from './timeouts.js';
 import { liveToolOutput } from './toolOutput.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
+import { usesJobTurns } from './usesJobTurns.js';
 
 export type StreamTurnProps = {
   req: FrogBotRequest;
@@ -49,15 +54,31 @@ export type StreamTurnProps = {
    */
   detached?: boolean;
   onError?: (error: unknown) => string;
+  /** Set on a job turn that resumed: its first model call ends with the restart note. */
+  resumed?: true;
+  /**
+   * Set on a turn its `frogbot-run-turn` job runs. Each tool call is recorded before it runs. A
+   * draining server hands the turn over when it outlasts the drain: cut off with its calls
+   * unrepaired, and its lease given up for another server.
+   */
+  job?: true;
 };
+
+/**
+ * How a turn ended: it `finished`, waits on a person (`awaiting`), someone `stopped` it, it ended
+ * on an `error`, or it was cut off (`interrupted`) by a lost lease or an abort.
+ */
+export type TurnEnd = 'finished' | 'awaiting' | 'stopped' | 'error' | 'interrupted';
 
 export type TurnStream = {
   result: AgentStreamResult;
   uiMessageStream: ReadableStream<UIMessageChunk>;
   persistence: Promise<void>;
+  /** Settles once the turn is saved and released. */
+  ended: Promise<TurnEnd>;
 };
 
-const TURN_ERROR_MESSAGE =
+export const TURN_ERROR_MESSAGE =
   'Something went wrong generating a reply. Check the terminal for details.';
 
 export function allClientTools(agent: AgentInstance): ClientToolsOption {
@@ -83,6 +104,8 @@ export async function streamTurn({
   abortSignal,
   detached = !abortSignal,
   onError,
+  resumed,
+  job,
 }: StreamTurnProps): Promise<TurnStream> {
   const chatId = claim.chatId;
   const turnReq = await requestReq.frogbot.createRequest({
@@ -93,9 +116,11 @@ export async function streamTurn({
   const lease = holdTurn({ req: turnReq, claim });
   const watchdog = detached ? turnWatchdog(agent.config.turn) : undefined;
   const checkpointFailure = new AbortController();
+  const handover = new AbortController();
   const turnSignal = AbortSignal.any([
     lease.signal,
     checkpointFailure.signal,
+    handover.signal,
     ...(abortSignal ? [abortSignal] : []),
     ...(watchdog ? [watchdog.signal] : []),
   ]);
@@ -119,10 +144,19 @@ export async function streamTurn({
   const runId = generateId();
   let result: AgentStreamResult;
   let mainModel: string;
+  let log: TurnEventLog;
   const compaction = createCompactionParts();
   const toolOutput = liveToolOutput();
+  const startedCalls = job ? recordStartedCalls({ req: turnReq, claim }) : undefined;
 
   try {
+    log = await openTurnEventLog({
+      req: turnReq,
+      claim,
+      messageId,
+      continues: last?.role === 'assistant',
+    });
+
     mainModel = (
       await assertStoredSelection({
         agent,
@@ -158,8 +192,10 @@ export async function streamTurn({
           toolOutput.sink(activity);
           watchdog?.tool(activity);
         },
+        ...(startedCalls ? { onToolStart: startedCalls.start } : {}),
         ...(autoApprove === undefined ? {} : { autoApprove }),
         ...(remember === false ? { remember } : {}),
+        ...(resumed ? { resumed } : {}),
       }),
       abortSignal: turnSignal,
     });
@@ -209,6 +245,19 @@ export async function streamTurn({
     );
 
   let awaiting = false;
+  let failed = false;
+  let superseded = false;
+
+  const holdsTurn = async () => {
+    superseded ||= !(await holdsClaim({ req: turnReq, claim }));
+
+    return !superseded;
+  };
+
+  let endTurn!: (end: TurnEnd) => void;
+  const ended = new Promise<TurnEnd>((resolve) => {
+    endTurn = resolve;
+  });
 
   const describeError =
     onError ??
@@ -226,8 +275,7 @@ export async function streamTurn({
     return text;
   };
 
-  const stream = createReplyStream({
-    originalMessages: uiMessages,
+  const reply = createUIMessageStream({
     generateId: () => messageId,
     onError: errorText,
     execute: ({ writer }) => {
@@ -262,18 +310,53 @@ export async function streamTurn({
           ),
       );
     },
+  });
+
+  const stream = createReplyStream({
+    originalMessages: uiMessages,
+    generateId: () => messageId,
+    onError: errorText,
+    execute: ({ writer }) =>
+      writer.merge(
+        reply
+          .pipeThrough(
+            new TransformStream<UIMessageChunk, UIMessageChunk>({
+              transform: (chunk, controller) => {
+                const code = chunk.type === 'error' ? errorCodes.get(chunk.errorText) : undefined;
+                const coded = code ? { ...chunk, code } : chunk;
+
+                if (chunk.type === 'error') failed = true;
+
+                controller.enqueue(coded);
+              },
+            }),
+          )
+          .pipeThrough(log.tap()),
+      ),
     onStepEnd: async ({ responseMessage }) => {
       try {
-        await persistTurnMessage({
+        const saved = await persistTurnMessage({
           req: turnReq,
           chatId,
           message: responseMessage,
           createdAt: replyCreatedAt,
+          fence: holdsTurn,
         });
+
+        if (!saved) {
+          checkpointFailure.abort(
+            frogbotError('turn.in-progress', 'Another runner took the turn.'),
+          );
+
+          return;
+        }
+
+        startedCalls?.stepSaved();
 
         if (!hasPendingParts(responseMessage)) return;
 
         endHold();
+        await log.drain();
 
         awaiting = await releaseTurn({ req: turnReq, claim, state: 'awaiting' });
       } catch (error) {
@@ -283,12 +366,25 @@ export async function streamTurn({
     onEnd: async ({ responseMessage }) => {
       endHold();
 
+      if (handover.signal.aborted && !awaiting) {
+        await log.drain();
+
+        await handOverTurn({ req: turnReq, claim }).catch((error: unknown) => {
+          req.frogbot.logger.error({ err: error, chatId }, '[frogbot] Failed to hand a turn over.');
+        });
+
+        endTurn('interrupted');
+
+        return;
+      }
+
       try {
         if (responseMessage.parts.length > 0) {
           await persistAssistantMessage({
             req: turnReq,
             chatId,
             createdAt: replyCreatedAt,
+            ...(awaiting ? {} : { fence: holdsTurn }),
             message: awaiting
               ? responseMessage
               : { ...responseMessage, parts: repairInterruptedParts(responseMessage.parts) },
@@ -297,23 +393,28 @@ export async function streamTurn({
           });
         }
       } finally {
-        if (!awaiting) await releaseIdle();
+        await log.drain();
+
+        if (!awaiting && !superseded) await releaseIdle();
+
+        endTurn(
+          awaiting
+            ? 'awaiting'
+            : superseded
+              ? 'interrupted'
+              : lease.stopped()
+                ? 'stopped'
+                : failed
+                  ? 'error'
+                  : turnSignal.aborted
+                    ? 'interrupted'
+                    : 'finished',
+        );
       }
     },
   });
 
-  const [streamed, persisted] = stream.tee();
-
-  const uiMessageStream = streamed.pipeThrough(
-    new TransformStream<UIMessageChunk, UIMessageChunk>({
-      transform: (chunk, controller) => {
-        const code = chunk.type === 'error' ? errorCodes.get(chunk.errorText) : undefined;
-        const coded = code ? { ...chunk, code } : chunk;
-
-        controller.enqueue(coded);
-      },
-    }),
-  );
+  const [uiMessageStream, persisted] = stream.tee();
 
   const persistence = consumeStream({
     stream: persisted,
@@ -322,7 +423,20 @@ export async function streamTurn({
     },
   });
 
-  void persistence.catch(() => {});
+  void persistence.catch(() => endTurn('error'));
 
-  return { result, uiMessageStream, persistence };
+  if (usesJobTurns(req.frogbot.config)) {
+    trackLocalTurn({
+      turnId: claim.attempt,
+      ended,
+      ...(job
+        ? {
+            handOver: () =>
+              handover.abort(frogbotError('turn.in-progress', 'The server is shutting down.')),
+          }
+        : {}),
+    });
+  }
+
+  return { result, uiMessageStream, persistence, ended };
 }

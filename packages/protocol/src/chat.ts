@@ -9,16 +9,21 @@ export type ChatDetail = 'verbose' | 'normal' | 'focus';
 export type TurnState = 'idle' | 'running' | 'awaiting';
 
 export type TurnErrorCode =
+  | 'turn.actor-not-found'
   | 'turn.already-settled'
   | 'turn.call-not-found'
   | 'turn.channel-chat'
   | 'turn.compaction-failed'
+  | 'turn.context-not-serializable'
   | 'turn.forbidden'
   | 'turn.invalid-output'
   | 'turn.not-awaiting'
   | 'turn.not-found'
   | 'turn.not-queued'
   | 'turn.not-running'
+  | 'turn.not-started'
+  | 'turn.resume-limit'
+  | 'turn.running-elsewhere'
   | 'turn.nothing-to-compact'
   | 'turn.pending-calls'
   | 'turn.selection-unavailable'

@@ -128,9 +128,12 @@ export type {
   AgentScheduleHandler,
   AgentScheduleTrigger,
   AgentSelection,
+  AgentStreamMessage,
   AgentStreamMessageOpts,
   AgentStreamMessageQueuedResult,
   AgentStreamMessageResult,
+  AgentStreamMessageRunningResult,
+  AgentStreamMessageStartedResult,
   AgentStreamOpts,
   AgentStreamResult,
 } from './agents/types.js';
@@ -170,6 +173,7 @@ export type {
   AIChatConfig,
   AIConfig,
   AIOutput,
+  AITurnConfig,
   BaseAIOpts,
   EmbedManyOpts,
   EmbedOpts,
@@ -673,7 +677,7 @@ export type {
   ProblemField,
   TurnErrorCode,
 } from '@frogbotai/protocol';
-export type { StopCondition, UIMessage } from 'ai';
+export type { StopCondition, UIMessage, UIMessageChunk } from 'ai';
 export { isStepCount, Output, stepCountIs } from 'ai';
 export type {
   CollectionAdminOptions as AdminConfig,
