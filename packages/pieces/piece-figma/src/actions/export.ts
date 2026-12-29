@@ -1,20 +1,18 @@
-import { filesCollectionSlug } from 'frogbot/pieces';
+import {
+  createPieceFile,
+  filesCollectionSlug,
+  type SavedPieceFile,
+  savedPieceFile,
+  times,
+} from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { downloadLimits, type FigmaClient, FigmaError, requestSignal } from '../client.js';
+import { downloadLimits, type FigmaClient, FigmaError } from '../client.js';
 import { defineAction } from '../define.js';
-import {
-  extensionOf,
-  filePointer,
-  formatTypes,
-  safeName,
-  savedFile,
-  saveFile,
-  sniffType,
-} from '../files.js';
+import { extensionOf, filePointer, formatTypes, safeName, sniffType } from '../files.js';
 import { COST, link, nodeId, nodeIds, version } from '../inputs.js';
-import { normalizeNodeId, resolveTarget } from '../links.js';
-import { fetchNodes, type RawNode } from '../nodes.js';
+import { nodeTargets, resolveTarget } from '../links.js';
+import { fetchNodes, MAX_NODES, type RawNode } from '../nodes.js';
 
 /**
  * The longest edge a preview is rendered at, so the model sees it without resizing. Anthropic's
@@ -39,27 +37,6 @@ const scale = z
   .max(4)
   .optional()
   .describe('Image scale, from 0.01 to 4. Only PNG and JPG use it.');
-
-function nodeTargets(input: { link: string; nodeIds?: string[] }): {
-  fileKey: string;
-  ids: string[];
-} {
-  const target = resolveTarget({ link: input.link });
-  const ids = input.nodeIds
-    ? [...new Set(input.nodeIds.map(normalizeNodeId))]
-    : target.nodeId
-      ? [target.nodeId]
-      : [];
-
-  if (ids.length === 0) {
-    throw new FigmaError({
-      reason: 'bad-request',
-      message: 'The link has no node-id. Pass nodeIds, or use findFrame to list the frames first.',
-    });
-  }
-
-  return { fileKey: target.fileKey, ids };
-}
 
 async function render({
   client,
@@ -100,7 +77,7 @@ function failure(error: unknown): string {
   throw error;
 }
 
-const preview = savedFile.extend({
+const preview = savedPieceFile.extend({
   nodeId: z.string(),
   name: z.string(),
   width: z.number(),
@@ -128,11 +105,10 @@ export const renderPreview = defineAction({
     text: `Preview of "${output.name}" (node ${output.nodeId}), ${output.width}×${output.height} px, saved as ${output.filename} (id ${output.id}).`,
     files: [filePointer(output.id)],
   }),
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     filesCollectionSlug(req, 'Figma');
 
     const target = resolveTarget({ link: input.link, nodeId: input.nodeId });
-    const signal = requestSignal(req);
 
     if (!target.nodeId) {
       throw new FigmaError({
@@ -194,11 +170,8 @@ export const renderPreview = defineAction({
     }
 
     const { data } = await client.download(url, signal);
-    const saved = await saveFile({
-      req,
-      data,
-      filename: `${safeName(node.name)}.png`,
-      mimeType: 'image/png',
+    const saved = await createPieceFile(req, 'Figma', {
+      file: { data, name: `${safeName(node.name)}.png`, mimeType: 'image/png' },
       overrideAccess,
     });
 
@@ -253,15 +226,14 @@ export const exportNodes = defineAction({
   description: `Export Figma nodes, such as a logo or an icon, as PNG, JPG, SVG or PDF files saved in the app, one per node. Saved files keep working after Figma's links expire. A node Figma can't render is listed in failed and the rest still save. Pass several ids at once rather than one call each. ${COST}`,
   input: exportInput,
   output: z.object({
-    files: z.array(savedFile.extend({ nodeId: z.string() })),
+    files: z.array(savedPieceFile.extend({ nodeId: z.string() })),
     failed: z.array(failedFile),
   }),
   component: SAVED_IMAGE_CARD,
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     filesCollectionSlug(req, 'Figma');
 
     const { fileKey, ids } = nodeTargets(input);
-    const signal = requestSignal(req);
     const images = await render({
       client,
       fileKey,
@@ -281,7 +253,7 @@ export const exportNodes = defineAction({
     });
 
     const mimeType = formatTypes[input.format];
-    const files: (z.output<typeof savedFile> & { nodeId: string })[] = [];
+    const files: (SavedPieceFile & { nodeId: string })[] = [];
     const failed: z.output<typeof failedFile>[] = [];
 
     for (const id of ids) {
@@ -298,11 +270,8 @@ export const exportNodes = defineAction({
 
       try {
         const { data } = await client.download(url, signal);
-        const saved = await saveFile({
-          req,
-          data,
-          filename: `${safeName(id.replace(/:/g, '-'))}.${input.format}`,
-          mimeType,
+        const saved = await createPieceFile(req, 'Figma', {
+          file: { data, name: `${safeName(id.replace(/:/g, '-'))}.${input.format}`, mimeType },
           overrideAccess,
         });
 
@@ -345,26 +314,24 @@ function imageFills(node: RawNode): { imageRef: string; nodeId: string; name: st
 export const exportImageFills = defineAction({
   slug: 'exportImageFills',
   label: { en: 'Export image fills' },
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'exported Figma images' : `exported Figma images ${calls.length} times`,
+  summary: times('exported Figma images'),
   description: `Save the original images placed in Figma nodes, such as a hero photo, at their uploaded size and without crops or effects, one file per image. Reads every visible image fill inside the nodes, skipping hidden layers and fills. At most ${downloadLimits.files} images per call; more are listed in failed. Costs a Tier-1 read and a Tier-2 call. ${COST}`,
   input: z.object({
     link,
     nodeIds: nodeIds
       .optional()
-      .describe("The nodes whose images to save, up to 20. Defaults to the link's node."),
+      .describe(`The nodes whose images to save, up to ${MAX_NODES}. Defaults to the link's node.`),
     version,
   }),
   output: z.object({
-    files: z.array(savedFile.extend({ imageRef: z.string(), nodeId: z.string() })),
+    files: z.array(savedPieceFile.extend({ imageRef: z.string(), nodeId: z.string() })),
     failed: z.array(failedFile),
   }),
   component: SAVED_IMAGE_CARD,
-  async run({ client, input, req, overrideAccess }) {
+  async run({ client, input, req, signal, overrideAccess }) {
     filesCollectionSlug(req, 'Figma');
 
     const { fileKey, ids } = nodeTargets(input);
-    const signal = requestSignal(req);
     const read = await fetchNodes({ client, fileKey, ids, version: input.version, signal });
     const unique = new Map<string, { imageRef: string; nodeId: string; name: string }>();
 
@@ -383,7 +350,7 @@ export const exportImageFills = defineAction({
       signal,
     });
 
-    const files: (z.output<typeof savedFile> & { imageRef: string; nodeId: string })[] = [];
+    const files: (SavedPieceFile & { imageRef: string; nodeId: string })[] = [];
     const failed: z.output<typeof failedFile>[] = [];
 
     for (const [index, fill] of [...unique.values()].entries()) {
@@ -410,13 +377,11 @@ export const exportImageFills = defineAction({
       }
 
       try {
-        const download = await client.download(url, signal);
-        const mimeType = sniffType(download.data, download.contentType);
-        const saved = await saveFile({
-          req,
-          data: download.data,
-          filename: `${safeName(fill.name)}-${fill.imageRef.slice(0, 8)}.${extensionOf(mimeType)}`,
-          mimeType,
+        const { data, contentType } = await client.download(url, signal);
+        const mimeType = sniffType(data, contentType);
+        const name = `${safeName(fill.name)}-${fill.imageRef.slice(0, 8)}.${extensionOf(mimeType)}`;
+        const saved = await createPieceFile(req, 'Figma', {
+          file: { data, name, mimeType },
           overrideAccess,
         });
 

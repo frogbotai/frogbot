@@ -19,7 +19,8 @@ describe('@frogbotai/ui/admin client export', () => {
   });
 
   it('exports the AI cell and field', () => {
-    expect(source).toContain("export { AICell, AIField } from '../fields/AI/index.client.js'");
+    expect(source).toContain("export { AICell } from '../fields/AI/Cell.client.js'");
+    expect(source).toContain("export { AIField } from '../fields/AI/index.client.js'");
   });
 
   it('exports the field cell', () => {
@@ -47,13 +48,5 @@ describe('@frogbotai/ui/admin client export', () => {
     ['RatingCell, RatingField', 'Rating'],
   ])('exports the %s kind cell and field', (names, folder) => {
     expect(source).toContain(`export { ${names} } from '../fields/${folder}/index.client.js'`);
-  });
-
-  it.each(['DraggableSortable', 'DraggableSortableItem'])('exports Payload %s', (name) => {
-    expect(source).toContain(`export { ${name} } from '@payloadcms/ui'`);
-  });
-
-  it('does not export the CostUSD components', () => {
-    expect(source).not.toContain('CostUSD');
   });
 });

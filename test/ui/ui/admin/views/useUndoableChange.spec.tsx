@@ -97,6 +97,48 @@ describe('useUndoableChange', () => {
     expect(calls[1]).toMatchObject({ method: 'DELETE', url: '/api/notes/4' });
   });
 
+  it('undoes two edits of one record in the language each was made in, newest first', async () => {
+    const { result } = renderHook(() => useUndoableChange());
+    const edit = (locale: string, before: Record<string, string>, since: string) =>
+      result.current.offer({
+        changes: [
+          result.current.record({
+            before,
+            collectionSlug: 'tasks',
+            id: 1,
+            save: { extraQuery: { locale } },
+            since,
+          }),
+        ],
+        kind: 'edited',
+        label: (count) => `${count} edited`,
+        view: 'languages',
+      });
+
+    act(() => {
+      edit('en', { title: 'Hello' }, 'first');
+      edit('de', { note: 'Notiz', title: 'Hallo' }, 'second');
+      edit('de', { title: 'Hallo!' }, 'after');
+    });
+
+    const [label, options] = toast.mock.calls.at(-1) as [
+      string,
+      { action: ReactElement<{ onUndo: () => void }> },
+    ];
+
+    expect(label).toBe('1 edited');
+
+    act(() => options.action.props.onUndo());
+
+    await waitFor(() => expect(calls).toHaveLength(3));
+
+    expect(calls.map(({ body, url }) => ({ body, url }))).toEqual([
+      { body: undefined, url: '/api/tasks/1?depth=0&select[updatedAt]=true' },
+      { body: { note: 'Notiz', title: 'Hallo' }, url: '/api/tasks/1?depth=0&locale=de' },
+      { body: { title: 'Hello' }, url: '/api/tasks/1?depth=0&locale=en' },
+    ]);
+  });
+
   it('a merged undo with one conflict and one offline failure still offers Retry for the offline one', async () => {
     vi.stubGlobal(
       'fetch',

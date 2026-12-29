@@ -3,8 +3,8 @@ import type { ModelMessage } from 'ai';
 import { pinnedHeading, pinnedTokens, pinnedWithinBudget } from './budget.js';
 import { memoryQueryWords } from './database/dedupe.js';
 import { escapeMemoryText, memoryLine } from './line.js';
-import { type MemoryResolvedScope, memoryRun, type MemoryRunSource } from './run-context.js';
-import type { Memory } from './types.js';
+import { memoryRun, type MemoryRunSource } from './run-context.js';
+import type { Memory, MemoryResolvedScope } from './types.js';
 
 /** How many memories that aren't pinned are recalled for a turn. */
 export const RECALL_LIMIT = 5;
@@ -161,23 +161,10 @@ export async function recallHits(
   if (memoryQueryWords(query).length === 0) return [];
 
   const run = await memoryRun(source);
-  const scopes = await run.available();
+  const hits = await run.search({ query, limit: RECALL_LIMIT * 2 });
 
-  return (
-    await Promise.all(
-      scopes.map((scope) =>
-        source.req.frogbot.memory.search({
-          ...run.callArgs,
-          scope,
-          query,
-          limit: RECALL_LIMIT * 2,
-        }),
-      ),
-    )
-  )
-    .flat()
+  return hits
     .filter(({ memory }) => !memory.pinned && exclude.get(memory.id) !== memoryLine(memory))
-    .sort((a, b) => b.score - a.score)
     .slice(0, RECALL_LIMIT)
     .map(({ memory }) => memory);
 }

@@ -11,7 +11,7 @@ import { useScheduleTray } from '../unscheduled/useScheduleTray.js';
 import type { TimelineRow } from './TimelineView.client.js';
 
 /**
- * The timeline's Unscheduled tray (308) on the shared tray: a drag from a row onto a band saves the
+ * The timeline's Unscheduled tray on the shared tray: a drag from a row onto a band saves the
  * mode's create length from the day under the pointer and, for a band of another group, that
  * group ("No value" clears it), which Undo puts back. The tray opens itself once per person and view when the range has
  * no dated records but undated ones match.

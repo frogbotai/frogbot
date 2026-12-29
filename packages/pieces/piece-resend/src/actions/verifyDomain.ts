@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineAction } from '../define.js';
 
-const input = z.object({ domain_id: z.string() }).passthrough();
+const input = z.object({ domain_id: z.string() });
 
 export const verifyDomain = defineAction({
   slug: 'verifyDomain',

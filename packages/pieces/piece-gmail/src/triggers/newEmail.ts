@@ -1,16 +1,11 @@
 import { z } from 'zod';
 
 import { definePollingTrigger } from '../define.js';
-import { emailOutput, getOriginal, saveAttachments, searchQuery } from '../mail.js';
+import { emailOutput, findEmails, searchFields } from '../mail.js';
 
 const inputSchema = z.object({
-  query: z.string().optional(),
-  from: z.string().optional(),
-  to: z.string().optional(),
-  subject: z.string().optional(),
-  labelIds: z.array(z.string()).optional(),
+  ...searchFields,
   maxResults: z.number().int().min(1).max(500).default(100),
-  includeSpamTrash: z.boolean().default(false),
 });
 
 export const newEmail = definePollingTrigger({
@@ -25,19 +20,13 @@ export const newEmail = definePollingTrigger({
 
     if (typeof cursor !== 'number') return { events: [], cursor: now };
 
-    const list = await client.users.messages.list({
-      userId: 'me',
-      q: searchQuery(input, cursor),
-      labelIds: input.labelIds,
-      maxResults: input.maxResults,
-      includeSpamTrash: input.includeSpamTrash,
+    const events = await findEmails({
+      client,
+      req,
+      input,
+      after: cursor,
+      overrideAccess: true,
     });
-
-    const events = await Promise.all(
-      (list.data.messages ?? []).map(async ({ id }) =>
-        id ? saveAttachments(client, req, await getOriginal(client, id), false) : {},
-      ),
-    );
 
     return { events, cursor: now };
   },

@@ -1,7 +1,7 @@
 import { parse } from 'csv-parse/sync';
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { dataRoot, fieldName, objectName } from '../config.js';
 import { defineAction } from '../define.js';
 import { objectOptions } from './options.js';
@@ -42,12 +42,12 @@ export const createQueryJob = defineAction({
   }),
   output: job,
   idempotent: false,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return client.request(job, {
       method: 'POST',
       path: `${dataRoot}/jobs/query`,
       body: { operation: input.queryAll ? 'queryAll' : 'query', query: input.soql },
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -63,10 +63,10 @@ export const getQueryJob = defineAction({
   input: z.object({ id: jobId }),
   output: job,
   idempotent: true,
-  run({ client, input, req }) {
+  run({ client, input, signal }) {
     return client.request(job, {
       path: `${dataRoot}/jobs/query/${input.id}`,
-      signal: signal(req),
+      signal,
     });
   },
 });
@@ -74,10 +74,7 @@ export const getQueryJob = defineAction({
 export const getQueryJobResults = defineAction({
   slug: 'getQueryJobResults',
   label: { en: 'Get bulk query results' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'read Salesforce bulk query results'
-      : `read Salesforce bulk query results ${calls.length} times`,
+  summary: times('read Salesforce bulk query results'),
   description:
     "Read one page of a finished Bulk query job's records, then the next page with the returned locator. Values come back as strings, empty when blank.",
   input: z.object({
@@ -94,12 +91,12 @@ export const getQueryJobResults = defineAction({
     locator: z.string().nullable().meta({ description: 'null once every page is read.' }),
   }),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const response = await client.send({
       path: `${dataRoot}/jobs/query/${input.id}/results`,
       query: { locator: input.locator, maxRecords: input.maxRecords },
       headers: { accept: 'text/csv' },
-      signal: signal(req),
+      signal,
     });
 
     const locator = response.headers.get('sforce-locator');
@@ -132,7 +129,7 @@ export const upsertRecordsBulk = defineAction({
   output: z.object({ id: z.string(), state: z.string() }),
   idempotent: true,
   options: { object: objectOptions },
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     const created = await client.request(job, {
       method: 'POST',
       path: `${dataRoot}/jobs/ingest`,
@@ -143,21 +140,21 @@ export const upsertRecordsBulk = defineAction({
         operation: 'upsert',
         lineEnding: input.csv.includes('\r\n') ? 'CRLF' : 'LF',
       },
-      signal: signal(req),
+      signal,
     });
 
     await client.send({
       method: 'PUT',
       path: `${dataRoot}/jobs/ingest/${created.id}/batches`,
       csv: input.csv,
-      signal: signal(req),
+      signal,
     });
 
     const uploaded = await client.request(job, {
       method: 'PATCH',
       path: `${dataRoot}/jobs/ingest/${created.id}`,
       body: { state: 'UploadComplete' },
-      signal: signal(req),
+      signal,
     });
 
     return { id: uploaded.id, state: uploaded.state };

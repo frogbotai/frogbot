@@ -1,4 +1,3 @@
-import type { FrogBotRequest } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { salesforceAuth } from './config.js';
@@ -150,15 +149,11 @@ export function createSalesforceClient({ auth }: { auth: unknown }, loginHost?: 
     return response;
   }
 
-  async function json(request: SalesforceRequest): Promise<unknown> {
-    const response = await send(request);
-    const text = response.status === 204 || response.status === 304 ? '' : await response.text();
-
-    return text ? JSON.parse(text) : undefined;
-  }
-
   async function request<T>(schema: z.ZodType<T>, options: SalesforceRequest): Promise<T> {
-    return schema.parse(await json(options));
+    const response = await send(options);
+    const text = await response.text();
+
+    return schema.parse(text ? JSON.parse(text) : undefined);
   }
 
   const ids = credential.identityUrl?.match(/\/id\/([A-Za-z0-9]{15,18})\/([A-Za-z0-9]{15,18})$/);
@@ -167,7 +162,6 @@ export function createSalesforceClient({ auth }: { auth: unknown }, loginHost?: 
     instanceUrl,
     orgId: ids?.[1],
     send,
-    json,
     request,
     authorize(headers: Headers) {
       headers.set('authorization', authorization);
@@ -192,10 +186,4 @@ export function createSalesforceClient({ auth }: { auth: unknown }, loginHost?: 
       return identity.parse(await response.json());
     },
   };
-}
-
-export function signal(req: FrogBotRequest) {
-  req.signal?.throwIfAborted();
-
-  return req.signal ?? undefined;
 }

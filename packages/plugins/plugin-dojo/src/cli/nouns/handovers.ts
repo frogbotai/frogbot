@@ -1,13 +1,13 @@
 import type { Noun, Verb, VerbFlag } from '../command.js';
 import type { DojoClient } from '../dojo.js';
 import { dojoJSON, segment } from '../dojo.js';
-import { needsPayment, ShareError } from '../error.js';
+import { DojoStop } from '../error.js';
+import { count } from '../format.js';
 import type { DojoIO } from '../io.js';
-import { canWait, dojoProgram, done, say } from '../io.js';
-import { maxPolls, payPage, pollMs, showPayLink } from '../payment.js';
+import { dojoProgram, done } from '../io.js';
+import { withPayLink } from '../payment.js';
 import type { Workspace } from '../workspaces.js';
 import { findWorkspace, listWorkspaces } from '../workspaces.js';
-import { count } from './resolve.js';
 
 type Level = 'use' | 'editor' | 'owner';
 
@@ -51,68 +51,18 @@ export function handoverId(ref: string): string {
   const [path = ''] = text.replace(/^[a-z][\w+.-]*:\/\/[^/?#]*/i, '').split(/[?#]/);
   const id = path.split('/').filter(Boolean).at(-1);
 
-  if (!id) throw new ShareError(`"${text}" names no handover. Pass its id or the emailed link.`, 2);
+  if (!id) throw new DojoStop(`"${text}" names no handover. Pass its id or the emailed link.`, 2);
 
   return id;
 }
 
 /** `--to`, required: a missing or blank one is refused before any request. */
-export function recipient(value: unknown): string {
-  const email = typeof value === 'string' ? value.trim() : '';
+export function recipient(value: string | undefined): string {
+  const email = value?.trim();
 
-  if (!email) throw new ShareError('Name who it goes to with --to <email>.', 2);
+  if (!email) throw new DojoStop('Name who it goes to with --to <email>.', 2);
 
   return email;
-}
-
-/**
- * A move's refusal keeps Dojo's words and code. When Dojo sent its upgrade page, it is a payment a person
- * makes there. With a terminal or `--wait` it shows the page once and sends the request again every 5 seconds until
- * Dojo takes it, for up to 30 minutes: Dojo's plan check can't see the room a move pays for, so only sending it again
- * tells. Without either it exits 4, with the page as the step's link. Any other refusal is thrown as it came.
- */
-export async function withPayLink<T>(
-  dojo: DojoClient,
-  io: DojoIO,
-  send: () => Promise<T>,
-): Promise<T> {
-  for (let polls = 0; ; polls += 1) {
-    try {
-      const sent = await send();
-
-      if (polls > 0) say(io, '[frogbot] Paid. Carrying on.');
-
-      return sent;
-    } catch (error) {
-      if (!(error instanceof ShareError) || !error.url) throw error;
-
-      const url = payPage(dojo, error.url);
-
-      if (!url) throw error;
-
-      const { code, status } = error;
-
-      if (!canWait(io)) {
-        throw new ShareError(
-          `${error.message} Pay for room at ${url}, then run the command again. Add --wait to wait for the payment here.`,
-          needsPayment,
-          { code, status, url, needs: 'payment', link: url },
-        );
-      }
-
-      if (polls === 0) showPayLink(io, error.message, url);
-
-      if (polls >= maxPolls) {
-        throw new ShareError(
-          `Dojo still has no payment for the room after ${(maxPolls * pollMs) / 60_000} minutes. Once it's paid, run the command again.`,
-          1,
-          { code: 'payment_required', status, url },
-        );
-      }
-
-      await io.wait(pollMs);
-    }
-  }
 }
 
 /** Sends a handover of an app or project and prints it, with the command its sender cancels it with. */
@@ -169,7 +119,7 @@ async function acceptInto(
   const [only] = offered;
 
   if (!only) {
-    throw new ShareError(
+    throw new DojoStop(
       `You admin no workspace that can take ${subject(details)}. Create one with ${dojoProgram(io.program)} workspaces create <name>, then rerun.`,
     );
   }
@@ -179,7 +129,7 @@ async function acceptInto(
   const slugs = offered.map((workspace) => workspace.slug).join(', ');
 
   if (!io.isTTY) {
-    throw new ShareError(`Choose where it goes (${slugs}), then rerun with --workspace <slug>.`, 2);
+    throw new DojoStop(`Choose where it goes (${slugs}), then rerun with --workspace <slug>.`, 2);
   }
 
   const picked = await io.prompts.select(
@@ -216,24 +166,22 @@ const accept: Verb = {
   args: '<handover>',
   flags: { workspace: intoFlag },
   confirm: true,
-  run: async ({ io, dojo, confirm, values, positionals: [ref = ''] }) => {
+  run: async ({ io, dojo, confirm, text, positionals: [ref = ''] }) => {
     const handover = await readDetails(dojo(), handoverId(ref));
 
     if (!handover.recipient) {
-      throw new ShareError(
+      throw new DojoStop(
         `This handover was sent to ${handover.email}. Sign in as them to accept it.`,
       );
     }
 
     if (handover.status !== 'pending') {
-      throw new ShareError(
+      throw new DojoStop(
         `This handover is ${handover.status}, so it can't be accepted. Its sender can send a new one.`,
       );
     }
 
-    const slug =
-      typeof values.workspace === 'string' ? values.workspace.trim() || undefined : undefined;
-
+    const slug = text('workspace')?.trim() || undefined;
     const workspace = await acceptInto(dojo(), io, handover, slug);
 
     await confirm(
@@ -283,13 +231,13 @@ const removeAccess: Verb = {
     const handover = await readDetails(dojo(), handoverId(ref));
 
     if (handover.status !== 'accepted') {
-      throw new ShareError(
+      throw new DojoStop(
         `This handover is ${handover.status}. Access is removed only after it's accepted.`,
       );
     }
 
     if (!handover.canRemove && handover.people.length > 0) {
-      throw new ShareError(
+      throw new DojoStop(
         `Removing access to ${subject(handover)} needs Admin access to ${handover.toWorkspace ? `${handover.toWorkspace}, ` : ''}the workspace it moved into.`,
       );
     }

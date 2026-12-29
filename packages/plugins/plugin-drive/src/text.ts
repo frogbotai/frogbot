@@ -1,11 +1,6 @@
 import type { DocID, FrogBotRequest } from 'frogbot';
 import { formatPointer, officeKind, officeText } from 'frogbot';
-import {
-  embedFromText,
-  getEmbedFromOptions,
-  toPayloadRequest,
-  updateColumns,
-} from 'frogbot/internal';
+import { embedFromText, getEmbedFromOptions, updateColumns } from 'frogbot/internal';
 import { readPieceFile } from 'frogbot/pieces';
 
 import type { DriveRuntime } from './runtime.js';
@@ -85,10 +80,9 @@ export async function runText(
 
   const stored = text ? text.slice(0, MAX_TEXT) : null;
   const sha256 = typeof file.doc.sha256 === 'string' ? file.doc.sha256 : null;
-  const pr = toPayloadRequest(req);
 
   await updateColumns({
-    req: pr,
+    req,
     collection: runtime.filesSlug,
     where: { id: { equals: id }, sha256: sha256 ? { equals: sha256 } : { exists: false } },
     data: { text: stored },
@@ -97,7 +91,7 @@ export async function runText(
   const current = await req.frogbot.db.findOne<Record<string, unknown> & { id: DocID }>({
     collection: runtime.filesSlug,
     where: { id: { equals: id } },
-    req: pr,
+    req,
   });
 
   if (current && (current.sha256 ?? null) === sha256 && (current.text ?? null) === stored) {
@@ -110,7 +104,7 @@ async function embedText(
   req: FrogBotRequest,
   doc: Record<string, unknown> & { id: DocID },
 ): Promise<void> {
-  const { fields } = toPayloadRequest(req).payload.collections[runtime.filesSlug].config;
+  const { fields } = req.frogbot.collections[runtime.filesSlug].config;
   const data: Record<string, unknown> = {};
 
   for (const field of fields) {
@@ -142,7 +136,7 @@ async function embedText(
     collection: runtime.filesSlug,
     id: doc.id,
     data,
-    req: toPayloadRequest(req),
+    req,
     returning: false,
   });
 }

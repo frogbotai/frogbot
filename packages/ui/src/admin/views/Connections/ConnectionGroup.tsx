@@ -1,20 +1,8 @@
 'use client';
 
 import { Badge } from '../../../components/badge.js';
-import { Button } from '../../../components/button.js';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../../../components/dropdown-menu.js';
-import { GlowSpinner } from '../../../components/glow-spinner.js';
-import DeleteIcon from '../../../icons/icons/DeleteIcon.js';
-import MoreHorizontalIcon from '../../../icons/icons/MoreHorizontalIcon.js';
-import RefreshIcon from '../../../icons/icons/RefreshIcon.js';
-import StarIcon from '../../../icons/icons/StarIcon.js';
+import { ConnectionControls } from './ConnectionControls.js';
 import { PieceLogo } from './PieceLogo.js';
-import { connectionStatus } from './status.js';
 import type { ConnectionItem, ConnectionPiece } from './types.js';
 
 export type ConnectionAction = 'default' | 'reconnect' | 'disconnect';
@@ -34,11 +22,7 @@ function ConnectionRow({
   busy: boolean;
   onAction: (action: ConnectionAction) => void;
 }) {
-  const status = connectionStatus(connection, piece?.scopes);
   const name = connection.account?.label || connection.account?.email || label;
-  const method =
-    connection.method === 'oauth' ? (piece?.oauthLabel ?? 'OAuth') : 'Static credentials';
-
   const email =
     connection.account?.email && connection.account.email !== connection.account.label
       ? connection.account.email
@@ -54,44 +38,15 @@ function ConnectionRow({
       </div>
       <div className="frogbot-connections__row-actions">
         {showDefault && connection.isDefault && <Badge variant="accent">Default</Badge>}
-        <span className={`frogbot-connections__status frogbot-connections__status--${status}`}>
-          {status === 'relink' ? 'needs re-link' : status}
-        </span>
-        <span className="frogbot-connections__muted">{method}</span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="frogbot-connections__menu"
-              disabled={busy}
-              aria-label={`Options for ${name}`}
-            >
-              {busy ? <GlowSpinner delay={200} size={16} /> : <MoreHorizontalIcon size={16} />}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {!connection.isDefault && (
-              <DropdownMenuItem onSelect={() => onAction('default')}>
-                <StarIcon size={16} />
-                Set as default
-              </DropdownMenuItem>
-            )}
-            {piece && (
-              <DropdownMenuItem onSelect={() => onAction('reconnect')}>
-                <RefreshIcon size={16} />
-                Reconnect
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem
-              className="frogbot-connections__disconnect"
-              onSelect={() => onAction('disconnect')}
-            >
-              <DeleteIcon size={16} />
-              Disconnect
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ConnectionControls
+          busy={busy}
+          connection={connection}
+          name={name}
+          piece={piece}
+          onDisconnect={() => onAction('disconnect')}
+          onReconnect={piece ? () => onAction('reconnect') : undefined}
+          onSetDefault={connection.isDefault ? undefined : () => onAction('default')}
+        />
       </div>
     </div>
   );

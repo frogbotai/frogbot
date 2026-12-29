@@ -10,6 +10,17 @@ import type { MCPServer } from './types.js';
 
 export const DEFAULT_STARTUP_TIMEOUT = 30_000;
 
+const byAgent = new WeakMap<object, MCPConnections>();
+
+/** Ties an agent instance to the connections its runs use, so the manifest lists the same catalog. */
+export function bindMCPConnections(agent: object, connections: MCPConnections): void {
+  byAgent.set(agent, connections);
+}
+
+export function mcpConnectionsOf(agent: object): MCPConnections | undefined {
+  return byAgent.get(agent);
+}
+
 /** One client per agent and server, opened on first use and kept across runs. */
 export class MCPConnections {
   readonly #clients = new Map<string, Promise<MCPClient>>();

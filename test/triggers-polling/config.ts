@@ -1,3 +1,6 @@
+import os from 'node:os';
+import path from 'node:path';
+
 import { definePiece } from 'frogbot';
 
 import { buildTestConfig } from '../__helpers/shared/buildTestConfig.js';
@@ -11,7 +14,14 @@ const locked = defineLockedPollPiece(definePiece)();
 export const pollDeliveries: Array<{ agent: string; event: unknown }> = [];
 
 export default await buildTestConfig({
-  collections: [],
+  collections: [
+    {
+      slug: 'files',
+      file: true,
+      upload: { staticDir: path.join(os.tmpdir(), 'frogbot-triggers-polling-int') },
+      fields: [],
+    },
+  ],
   jobs: { deleteJobOnComplete: false, shouldAutoRun: () => false },
   ai: {
     providers: {

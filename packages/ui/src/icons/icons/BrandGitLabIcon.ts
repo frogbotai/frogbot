@@ -11,6 +11,6 @@ export const brandGitLabIcon: IconNode = [
   ],
 ];
 
-const BrandGitLabIcon = createLucideIcon('BrandGitLabIcon', brandGitLabIcon, 0, '0 0 24 24');
+const BrandGitLabIcon = createLucideIcon('BrandGitLabIcon', brandGitLabIcon, 0);
 
 export default BrandGitLabIcon;

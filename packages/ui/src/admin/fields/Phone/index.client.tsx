@@ -4,7 +4,7 @@ import { DefaultCell, TextField, useField, withCondition } from '@payloadcms/ui'
 import { formatPhone, getPhoneHref } from 'frogbot/fields';
 import type { DefaultCellComponentProps, TextFieldClientProps } from 'payload';
 
-import { isEmptyKindValue, isKindReadOnly } from '../kind.js';
+import { isEmptyValue, isKindReadOnly } from '../kind.js';
 import { KindFieldLayout } from '../KindFieldLayout/index.client.js';
 import { KindLink } from '../KindLink/index.client.js';
 import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
@@ -12,7 +12,7 @@ import { ReadOnlyValue } from '../ReadOnly/ReadOnlyValue.client.js';
 export function PhoneCell(props: DefaultCellComponentProps) {
   const { cellData, link, onClick } = props;
 
-  if (isEmptyKindValue(cellData)) return null;
+  if (isEmptyValue(cellData)) return null;
 
   const href = getPhoneHref({ value: cellData });
 

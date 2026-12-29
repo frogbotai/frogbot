@@ -49,6 +49,8 @@ The instance slug defaults to `microsoft-teams`. Give each instance its own slug
 
 See [factory options](/pieces/overview#factory-options) for `slug`, `auth`, `oauth`, and `scopes`.
 
+Graph errors keep Graph's code, message and status. When Graph throttles a request, FrogBot waits for its `Retry-After` and retries up to 3 times.
+
 ## Register the bot
 
 1. In Azure, create an **Azure Bot** with a Microsoft Entra application. Record the application ID as `appId` and create a client secret for `appPassword`.

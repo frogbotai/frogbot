@@ -7,7 +7,7 @@ import { sqliteAdapter } from '@frogbotai/db-sqlite';
 import { createOidc } from '@frogbotai/piece-oidc';
 import { createOkta } from '@frogbotai/piece-okta';
 import { serve } from '@hono/node-server';
-import { buildConfig, type FrogBotInstance } from 'frogbot';
+import { buildConfig } from 'frogbot';
 import { FrogBot } from 'frogbot/test';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,7 +30,7 @@ type Person = {
 };
 
 describe(`Sign in with OpenID Connect [${process.env.FROGBOT_DATABASE || 'sqlite'}]`, () => {
-  let frogbot: FrogBotInstance;
+  let frogbot: FrogBot;
   let app: ReturnType<typeof serve>;
   let stub: ReturnType<typeof serve>;
   let baseURL: string;

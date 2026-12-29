@@ -1,5 +1,7 @@
 'use client';
 
+import './EmptyDeckState.css';
+
 import type { RefObject } from 'react';
 
 import { SLIDE_LAYOUTS, type SlideLayoutId } from '../layouts.js';
@@ -11,7 +13,6 @@ export type EmptyDeckStateProps = {
   onFocusComposer?: () => void;
 };
 
-/** Empty deck layout picker ("Start your deck") and initial streaming skeleton ("Writing slides…"). */
 export function EmptyDeckState({
   rootRef,
   streaming,

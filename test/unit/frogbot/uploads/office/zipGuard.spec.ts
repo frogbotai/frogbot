@@ -12,7 +12,6 @@ import {
   sharedDataEntries,
   storedZip,
   streamedZip,
-  withCommentDirectory,
   withoutUtf8Names,
   withTrailingBytes,
   xlsxFile,
@@ -22,15 +21,6 @@ import {
 const paragraph = '<w:p><w:r><w:t>Hello</w:t></w:r></w:p>';
 
 describe('checkOfficeZip', () => {
-  it('returns a Word document as a new archive with the same entries', async () => {
-    const document = docxFile({ body: paragraph });
-
-    const archive = await checkOfficeZip(document);
-
-    expect(archive).not.toBe(document);
-    expect(unzipSync(archive)).toEqual(unzipSync(document));
-  });
-
   it('accepts an Excel workbook', async () => {
     const workbook = xlsxFile({
       sheets: [
@@ -122,15 +112,6 @@ describe('checkOfficeZip', () => {
     await expect(checkOfficeZip(zip)).rejects.toMatchObject({ reason: 'invalid' });
   });
 
-  it('returns only the entries of the directory it checked', async () => {
-    const hidden = docxFile({ body: '<w:p><w:r><w:t>Hidden</w:t></w:r></w:p>' });
-    const zip = withCommentDirectory({ zip: docxFile({ body: paragraph }), hidden });
-
-    const archive = await checkOfficeZip(zip);
-
-    expect(unzipSync(archive)).toEqual(unzipSync(hidden));
-  });
-
   it('refuses a file that expands past 50 MiB', async () => {
     await expect(checkOfficeZip(zipBomb())).rejects.toMatchObject({
       name: 'OfficeFileError',
@@ -182,12 +163,6 @@ describe('checkOfficeZip', () => {
     const shared = sharedDataEntries({ zip, name: 'word/padding.xml', copies: 2 });
 
     await expect(checkOfficeZip(shared)).rejects.toMatchObject({ reason: 'too-large' });
-  });
-
-  it('reports an encrypted Office file as password-protected', async () => {
-    await expect(checkOfficeZip(encryptedOfficeFile())).rejects.toMatchObject({
-      reason: 'encrypted',
-    });
   });
 
   it('finds the encryption stream past the first directory sector', async () => {

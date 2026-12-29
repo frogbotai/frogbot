@@ -7,13 +7,10 @@ export const INTERRUPTED_TOOL_ERROR = 'Interrupted before the tool call complete
 
 /**
  * Whether a call was cut off before it finished. The server settles such a call as `output-error`
- * marked `toolMetadata.interrupted`; chats stored before the marker carry only its error text.
+ * marked `toolMetadata.interrupted`.
  */
 export function isInterruptedCall(part: ToolPartValue): boolean {
-  return (
-    part.state === 'output-error' &&
-    (part.toolMetadata?.interrupted === true || part.errorText === INTERRUPTED_TOOL_ERROR)
-  );
+  return part.state === 'output-error' && part.toolMetadata?.interrupted === true;
 }
 
 /**

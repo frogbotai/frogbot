@@ -8,7 +8,7 @@ import {
 } from '../../pieces/definePiece.js';
 import type { PieceAction, PieceInstance } from '../../pieces/types.js';
 import { isRecord } from '../../utilities/isRecord.js';
-import { assertToolApproval } from '../approval.js';
+import { assertToolApproval, assertToolPosition } from '../approval.js';
 import type { AnyTool } from '../types.js';
 import { isClientTool } from '../types.js';
 
@@ -87,6 +87,12 @@ export function sanitizeToolList(
         );
       }
 
+      assertToolPosition({
+        position: (tool as { position?: unknown }).position,
+        label: `Client tool '${tool.slug}' in ${context}`,
+        waits: true,
+      });
+
       toolSlugs.add(tool.slug);
 
       return tool;
@@ -100,6 +106,12 @@ export function sanitizeToolList(
 
     assertToolApproval(tool.approval, `Tool '${tool.slug}' in ${context}`);
 
+    assertToolPosition({
+      position: tool.position,
+      label: `Tool '${tool.slug}' in ${context}`,
+      waits: tool.approval !== undefined && tool.approval !== false,
+    });
+
     if (tool.access !== undefined && typeof tool.access !== 'function') {
       throw new Error(
         `[frogbot] Tool '${tool.slug}' in ${context}: \`access\` must be a function.`,
@@ -108,14 +120,6 @@ export function sanitizeToolList(
 
     toolSlugs.add(tool.slug);
 
-    const sanitizedTool: AnyTool = {
-      ...tool,
-      description: tool.description,
-      execute: tool.execute,
-      inputSchema: tool.inputSchema,
-      slug: tool.slug,
-    };
-
-    return sanitizedTool;
+    return tool;
   });
 }

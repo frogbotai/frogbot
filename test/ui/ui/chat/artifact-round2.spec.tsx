@@ -495,6 +495,18 @@ describe('artifact round 2', () => {
       expect(writeText).toHaveBeenCalledWith('Copy me');
     });
 
+    it('keeps its Copy button on a plain http address', async () => {
+      vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
+
+      const { adapter } = makeServer({ a1: { content: 'Copy me', revision: 1 } });
+
+      render(shell(adapter));
+      await tick();
+      act(() => void panel.open({ id: 'a1', kind: 'artifact', label: 'Doc a1' }));
+
+      expect(await within(chatPanel()).findByRole('button', { name: 'Copy' })).toBeTruthy();
+    });
+
     it('shows a primary action as a bar button with the content it acts on', async () => {
       const onSelect = vi.fn();
 

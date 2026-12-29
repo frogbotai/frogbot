@@ -1,5 +1,7 @@
 'use client';
 
+import './TextFormatToolbar.css';
+
 import { CheckIcon, LinkIcon, MinusIcon, PlusSignIcon } from '@frogbotai/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 

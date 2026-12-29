@@ -3,12 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import {
-  ALLOWED,
-  importerVersions,
-  peerVariants,
-  unusedAllowances,
-} from '../../../scripts/check-peer-variants.mjs';
+import { importerVersions, peerVariants } from '../../../scripts/check-peer-variants.mjs';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 
@@ -57,7 +52,7 @@ describe('importerVersions', () => {
 
 describe('peerVariants', () => {
   it('reports one version installed as two peer variants', () => {
-    expect(peerVariants({ lockfile: split, allow: [] })).toEqual([
+    expect(peerVariants({ lockfile: split })).toEqual([
       {
         name: '@payloadcms/richtext-lexical',
         version: '3.90.1',
@@ -75,26 +70,12 @@ describe('peerVariants', () => {
       'templates/blank': { react: '19.2.6', sharp: '0.34.5' },
     });
 
-    expect(peerVariants({ lockfile: shared, allow: [] })).toEqual([]);
+    expect(peerVariants({ lockfile: shared })).toEqual([]);
   });
 
-  it('skips an allowed importer, and flags the allowance once it is unused', () => {
-    const allow = [{ name: '@payloadcms/richtext-lexical', importer: 'test', reason: 'types' }];
-    const aligned = lockfile({
-      'packages/richtext-lexical': { '@payloadcms/richtext-lexical': lexical('react@19.2.6') },
-      test: { '@payloadcms/richtext-lexical': lexical('react@19.2.6') },
-    });
-
-    expect(peerVariants({ lockfile: split, allow })).toEqual([]);
-    expect(unusedAllowances({ lockfile: split, allow })).toEqual([]);
-    expect(unusedAllowances({ lockfile: aligned, allow })).toEqual(allow);
-  });
-
-  it('passes the repo lockfile, every allowance with a reason', () => {
+  it('passes the repo lockfile', () => {
     const repo = readFileSync(path.join(root, 'pnpm-lock.yaml'), 'utf8');
 
     expect(peerVariants({ lockfile: repo })).toEqual([]);
-    expect(unusedAllowances({ lockfile: repo })).toEqual([]);
-    expect(ALLOWED.filter(({ reason }) => !reason)).toEqual([]);
   });
 });

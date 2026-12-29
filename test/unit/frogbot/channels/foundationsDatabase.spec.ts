@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { BasePayload } from 'payload';
+import { BasePayload, type JobsConfig as PayloadJobsConfig } from 'payload';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { sqliteAdapter } from '../../../../packages/db-sqlite/src/index.js';
@@ -29,7 +29,7 @@ describe('channel foundations with SQLite', () => {
       db: sqliteAdapter({ client: { url: `file:${directory}/channels.db` }, push: true }),
       typescript: { autoGenerate: false },
       admin: { importMap: { autoGenerate: false } },
-      jobs: { tasks: resolveChannelTask().tasks as JobsConfig['tasks'] },
+      jobs: { tasks: resolveChannelTask<PayloadJobsConfig>({}).tasks as JobsConfig['tasks'] },
       collections: [
         { slug: 'users', auth: true, fields: [] },
         { slug: 'chats', chat: true, fields: [] },

@@ -139,6 +139,25 @@ describe('notifications plugin', () => {
     expect(await inbox('kim')).toEqual([]);
   });
 
+  it('names an author without a name by the part of their email before the @', async () => {
+    const record = await deal();
+
+    await booted.frogbot.update({
+      collection: 'users',
+      data: { name: null },
+      id: users.ana.id,
+      overrideAccess: true,
+    });
+
+    await comment('ana', {
+      body: body(mention(users.sam.id, 'Sam')),
+      collection: 'deals',
+      documentId: String(record.id),
+    });
+
+    expect(await inbox('sam')).toMatchObject([{ title: 'ana mentioned you in a comment' }]);
+  });
+
   it('notifies nobody on an edit, except a user the edit adds', async () => {
     const record = await deal();
     const created = await comment('ana', {

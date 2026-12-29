@@ -8,16 +8,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@frogbotai/ui';
-import { CloseIcon } from '@frogbotai/ui/icons';
+import { XIcon } from '@frogbotai/ui/icons';
 import { useState } from 'react';
 
-import type { DriveItem, DriveLevel } from '../types.js';
-import type {
-  DriveAdapter,
-  DriveInheritedSharing,
-  DrivePerson,
-  DriveSharedWith,
-} from './adapter.js';
+import type { DriveLevel } from '../types.js';
+import type { DriveAdapter, DriveDetails, DrivePerson, DriveSharedWith } from './adapter.js';
+import { ownerName, toItem } from './format.js';
 import { PersonLabel, SharePeople } from './SharePeople.js';
 
 type General = 'restricted' | DriveLevel;
@@ -49,15 +45,10 @@ function fromRows(list: readonly Shared[], everyone: DriveLevel | null): DriveSh
 
 export type SharingEditorProps = {
   adapter: DriveAdapter;
-  item: DriveItem;
-  sharing: DriveSharedWith;
-  /** Whether the person may change the sharing; otherwise it's listed only. */
-  editable: boolean;
-  /** The owner's name, shown first. */
-  owner?: string;
-  ownerId?: string | number | null;
-  /** The sharing it takes from the folders above it, listed read-only under its own. */
-  inherited?: readonly DriveInheritedSharing[];
+  /** The shared item: its owner, its sharing, and whether the person may change it. */
+  details: DriveDetails;
+  /** The signed-in person, to tell what they own. */
+  user?: string | number;
   onSaved: (sharing: DriveSharedWith) => void;
 };
 
@@ -66,16 +57,11 @@ export type SharingEditorProps = {
  * signed in. A folder's sharing reaches everything inside it, so the folders above an item list
  * theirs under its own, read-only. Each change saves at once.
  */
-export function SharingEditor({
-  adapter,
-  editable,
-  inherited = [],
-  item,
-  onSaved,
-  owner,
-  ownerId,
-  sharing,
-}: SharingEditorProps) {
+export function SharingEditor({ adapter, details, onSaved, user }: SharingEditorProps) {
+  const { inherited = [], owner: ownerId, sharing } = details;
+  const item = toItem(details);
+  const owner = ownerName(details, user);
+  const editable = !details.deletedAt && details.canShare !== false;
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const shared = rows(sharing);
@@ -195,7 +181,7 @@ export function SharingEditor({
                     type="button"
                     variant="ghost"
                   >
-                    <CloseIcon aria-hidden />
+                    <XIcon aria-hidden />
                   </Button>
                 </>
               ) : (

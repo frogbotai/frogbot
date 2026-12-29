@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 import { createJira } from '../../../packages/pieces/piece-jira/src/index.js';
 import { api, calls, filesReq, json, req, site, stubJira } from './fixtures.js';
 
@@ -39,8 +37,8 @@ describe('Jira downloadAttachment', () => {
     expect(args.file.data.toString()).toBe('log body');
     expect(result).toEqual({
       attachmentId: '20',
-      fileId: 'file-log.txt',
-      name: 'log.txt',
+      id: 'file-log.txt',
+      filename: 'log.txt',
       mimeType: 'text/plain',
       size: 8,
       url: '/api/files/file/log.txt',

@@ -2,6 +2,8 @@
 
 import { useCallback, useSyncExternalStore } from 'react';
 
+const MOBILE_QUERY = '(max-width: 767px)';
+
 /** Whether a CSS media query matches, kept in sync as the window changes. `false` on the server. */
 export function useMediaQuery(query: string) {
   const subscribe = useCallback(
@@ -22,5 +24,10 @@ export function useMediaQuery(query: string) {
 }
 
 export function useIsMobile() {
-  return useMediaQuery('(max-width: 767px)');
+  return useMediaQuery(MOBILE_QUERY);
+}
+
+/** Whether the window is phone-sized right now, for event handlers. */
+export function isMobile(): boolean {
+  return window.matchMedia(MOBILE_QUERY).matches;
 }

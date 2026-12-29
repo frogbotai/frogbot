@@ -4,7 +4,7 @@ import { expectTypeOf } from 'vitest';
 
 declare const req: FrogBotRequest;
 
-const graphql = createGraphql();
+const graphql = createGraphql({ allowPrivateNetwork: true });
 
 const _response = graphql.sendRequest({
   input: { url: 'https://example.com/graphql', query: '{ frogs { name } }' },
@@ -19,10 +19,6 @@ expectTypeOf<Parameters<typeof graphql.sendRequest>[0]['input']>().toEqualTypeOf
   headers?: Record<string, string> | undefined;
   query: string;
   variables?: Record<string, unknown> | undefined;
-  useProxy?: boolean | undefined;
-  proxySettings?:
-    | { host: string; port: number; username?: string | undefined; password?: string | undefined }
-    | undefined;
   timeout?: number | undefined;
   failsafe?: boolean | undefined;
 }>();

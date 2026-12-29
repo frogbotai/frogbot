@@ -24,10 +24,9 @@ const labelled = new Set<string>([
   'upload',
 ]);
 
-type SanitizeDescriptionAppearanceArgs = (
-  { block?: undefined; collection: string } | { block: string; collection?: undefined }
-) & {
+type SanitizeDescriptionAppearanceArgs = {
   field: Field;
+  owner: string;
   path: string;
 };
 
@@ -42,9 +41,8 @@ type DescribedAdmin = {
  * field's empty `Label` and `Description` slots so the description shows beside the label.
  */
 export function sanitizeDescriptionAppearance({
-  block,
-  collection,
   field,
+  owner,
   path,
 }: SanitizeDescriptionAppearanceArgs): Field {
   const admin: DescribedAdmin | undefined = 'admin' in field ? field.admin : undefined;
@@ -54,8 +52,6 @@ export function sanitizeDescriptionAppearance({
   const { descriptionAppearance, ...rest } = admin;
 
   if (descriptionAppearance !== undefined && !appearances.has(descriptionAppearance)) {
-    const owner = collection ? `collection '${collection}'` : `block '${block}'`;
-
     throw new Error(
       `[frogbot] Field '${path}' in ${owner}: unknown admin.descriptionAppearance '${String(descriptionAppearance)}'. Use 'inline' or 'tooltip'. See ${DOCS}`,
     );

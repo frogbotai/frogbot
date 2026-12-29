@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import type {
   ChannelQuestionCall,
@@ -17,8 +17,6 @@ import {
   initialState,
   type TelegramQuestionState,
 } from '../../../packages/pieces/piece-telegram-bot/src/questions/state.js';
-
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
 
 type Item = ChannelQuestionCall['input']['questions'][number];
 

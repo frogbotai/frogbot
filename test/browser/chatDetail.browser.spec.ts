@@ -70,13 +70,14 @@ test('folds each run into a worded line that opens to step lines, each opening i
   await expect(
     thread(page).locator('[data-part="tool"]:visible', { hasText: 'Task List' }),
   ).toHaveText(/Task List\s*3 steps/);
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(2);
-  await expect(page.locator('.fb-chat__dock [data-part="tool"]')).toHaveCount(1);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(3);
+  await expect(thread(page).locator('[data-waiting-tool-call] [data-part="tool"]')).toHaveCount(1);
+  await expect(page.locator('.fb-chat__dock')).toHaveCount(0);
 
   await line.click();
 
   await expect(line).toHaveAttribute('aria-expanded', 'true');
-  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(8);
+  await expect(thread(page).locator('[data-part="tool"]:visible')).toHaveCount(9);
   await expect(line.locator('.fb-part-run__icon')).toBeVisible();
 
   const steps = line.locator('xpath=..').locator('.fb-tool-card--line');
@@ -108,14 +109,18 @@ async function shootLine(page: Page, line: Locator, name: string) {
 }
 
 async function firstLineOffsets(line: Locator) {
-  return line.evaluate((toggle) => {
+  return line.evaluate(async (toggle) => {
+    const moving = () => toggle.getAnimations({ subtree: true });
+
+    while (moving().length) await Promise.allSettled(moving().map(({ finished }) => finished));
+
     const title = toggle.querySelector('.fb-part-run__title')!;
     const { top } = title.getBoundingClientRect();
     const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);
     const center = (selector: string) => {
       const box = toggle.querySelector(selector)!.getBoundingClientRect();
 
-      return box.top + box.height / 2 - (top + lineHeight / 2);
+      return Math.round((box.top + box.height / 2 - (top + lineHeight / 2)) * 100) / 100 + 0;
     };
 
     return {
@@ -337,109 +342,4 @@ test('fits every mobile composer control and label inside the composer without o
   }
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-});
-
-test('screenshots every level, width and theme', async ({ page }) => {
-  test.skip(!shots, 'Set CHAT_DETAIL_SCREENSHOTS to a folder to save the PR screenshots.');
-
-  for (const level of ['verbose', 'normal', 'focus'] as const) {
-    await openToolRun(page, { detail: level });
-
-    for (const width of [375, 1280]) {
-      await page.setViewportSize({ width, height: width === 375 ? 2200 : 1600 });
-
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate(
-          (value) => document.documentElement.setAttribute('data-theme', value),
-          theme,
-        );
-
-        await page.mouse.move(0, 0);
-
-        await page.screenshot({
-          path: path.join(shots!, `${level}-${width}-${theme}.png`),
-        });
-      }
-    }
-  }
-
-  await openToolRun(page, { approval: false });
-
-  const line = thread(page).getByRole('button', { name: firstLine });
-  const steps = line.locator('xpath=..').locator('.fb-tool-card--line');
-
-  const states = [
-    ['folded', async () => {}],
-    ['open', () => line.click()],
-    ['step-open', () => steps.first().locator('.fb-tool-card__header').click()],
-  ] as const;
-
-  for (const [state, enter] of states) {
-    await enter();
-
-    for (const width of [375, 1280]) {
-      await page.setViewportSize({ width, height: width === 375 ? 1400 : 1000 });
-
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate(
-          (value) => document.documentElement.setAttribute('data-theme', value),
-          theme,
-        );
-
-        await page.mouse.move(0, 0);
-        await line.scrollIntoViewIfNeeded();
-        await page.screenshot({ path: path.join(shots!, `run-${state}-${width}-${theme}.png`) });
-      }
-    }
-  }
-
-  const release = await startLiveRun(page);
-
-  await page.setViewportSize({ width: 1280, height: 900 });
-
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(
-      (value) => document.documentElement.setAttribute('data-theme', value),
-      theme,
-    );
-
-    await page.mouse.move(0, 0);
-    await page.screenshot({ path: path.join(shots!, `streaming-1280-${theme}.png`) });
-  }
-
-  release();
-  await expect(thread(page).getByText('Found it.')).toBeVisible();
-
-  await page.goto('/account');
-  await expect(page.locator('.payload-settings__chat-detail')).toBeVisible();
-
-  for (const width of [375, 1280]) {
-    await page.setViewportSize({ width, height: width === 375 ? 1500 : 1100 });
-
-    for (const theme of ['light', 'dark']) {
-      await page.evaluate(
-        (value) => document.documentElement.setAttribute('data-theme', value),
-        theme,
-      );
-
-      await page.locator('.payload-settings').scrollIntoViewIfNeeded();
-      await page.screenshot({ path: path.join(shots!, `account-${width}-${theme}.png`) });
-    }
-  }
-
-  await openToolRun(page, { approval: false });
-
-  for (const width of [375, 1280]) {
-    await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
-
-    for (const theme of ['light', 'dark']) {
-      await page.evaluate(
-        (value) => document.documentElement.setAttribute('data-theme', value),
-        theme,
-      );
-
-      await expect(page.locator('.fb-chat__composer')).toBeVisible();
-      await page.screenshot({ path: path.join(shots!, `composer-${width}-${theme}.png`) });
-    }
-  }
 });

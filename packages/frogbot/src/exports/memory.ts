@@ -20,6 +20,7 @@ export type {
   MemoryList,
   MemoryListArgs,
   MemoryOptions,
+  MemoryResolvedScope,
   MemorySaveArgs,
   MemoryScope,
   MemoryScopeArgs,

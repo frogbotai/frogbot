@@ -5,7 +5,6 @@ import { withDojoBadge, withDojoImports } from './badge.js';
 import { dojoTarget } from './deploy.js';
 import { readDojoEnv } from './env.js';
 import { withDojoExport } from './export.js';
-import { withDojoFirstUser } from './firstUser.js';
 import { withDojoJobs } from './jobs.js';
 import { withDojoSignIn } from './signIn.js';
 import { withDojoStorage } from './storage.js';
@@ -55,14 +54,9 @@ export const dojo = definePlugin<DojoPluginOptions | undefined>({
     if (!env) return listed;
 
     const signedIn = options?.signIn === false ? listed : withDojoSignIn(listed, env);
-    const withDojo = signedIn.collections.find((entry, i) => entry !== listed.collections[i]);
-    const seeded =
-      withDojo && env.firstUserEmail
-        ? withDojoFirstUser(signedIn, withDojo, env.firstUserEmail)
-        : signedIn;
 
     const deployed = withDojoExport(
-      withDojoJobs(withDojoAI(withDojoStorage(seeded, env), env), env),
+      withDojoJobs(withDojoAI(withDojoStorage(signedIn, env), env), env),
       env,
     );
 

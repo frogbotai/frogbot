@@ -10,7 +10,7 @@ import ignore from 'ignore';
 const execFileAsync = promisify(execFile);
 
 /** Laptop-only paths, relative to the app root: never in a deploy, code or data. */
-export const neverShared = ignore().add([
+export const laptopOnly = ignore().add([
   '.git',
   '.frogbot',
   '.env*',
@@ -20,23 +20,23 @@ export const neverShared = ignore().add([
   '.next',
 ]);
 
-const neverShipped = ignore().add(neverShared).add('/files');
+const neverShipped = ignore().add(laptopOnly).add('/files');
 
 /** A collection as Payload sanitizes it; only upload collections have `upload` set. */
-export type ShareCollection = {
+export type SourceCollection = {
   slug: string;
   upload?: false | { staticDir?: string; disableLocalStorage?: boolean };
 };
 
-export type ShareFilesProps = {
+export type SourceFilesProps = {
   root: string;
-  collections: ShareCollection[];
+  collections: SourceCollection[];
   databaseUrl?: string;
   /** The CLI's login file, never shipped even when it sits inside the app. */
   authFile?: string;
 };
 
-export type ShareFileList = {
+export type SourceFileList = {
   /** Regular files to ship. */
   files: string[];
   /** Symlinks, and files reached through one, left out: Dojo refuses links and nothing outside the app ships. */
@@ -44,12 +44,12 @@ export type ShareFileList = {
 };
 
 /** The app's working files to ship, relative to `root` with `/` separators. */
-export async function shareFiles({
+export async function sourceFiles({
   root,
   collections,
   databaseUrl,
   authFile,
-}: ShareFilesProps): Promise<ShareFileList> {
+}: SourceFilesProps): Promise<SourceFileList> {
   const candidates = (await gitFiles(root)) ?? (await walk(root));
 
   const folders = collections.flatMap((collection) =>
@@ -58,7 +58,8 @@ export async function shareFiles({
       : [],
   );
 
-  const database = databasePath(root, databaseUrl);
+  const file = databaseFile(databaseUrl, root);
+  const database = file && inside(root, file);
 
   const kept = candidates.filter(
     (path) =>
@@ -148,21 +149,26 @@ function ignoredBy(scoped: GitignoreRules[], path: string, isDir: boolean): bool
   return false;
 }
 
-function databasePath(root: string, url: string | undefined): string | undefined {
+/** The SQLite file a `file:` URL names, as the app's own process opens it, or as written when it can't be decoded. */
+export function databaseFile(url: string | undefined, cwd: string): string | undefined {
   if (!url?.startsWith('file:')) return undefined;
 
   const [location = ''] = url.split('?');
+  const written = location.slice('file:'.length);
 
   try {
-    const path = location.startsWith('file://') ? fileURLToPath(location) : location.slice(5);
+    const path = location.startsWith('file://')
+      ? fileURLToPath(location)
+      : decodeURIComponent(written);
 
-    return inside(root, resolve(root, path));
+    return path && path !== ':memory:' ? resolve(cwd, path) : undefined;
   } catch {
-    return undefined;
+    return resolve(cwd, written);
   }
 }
 
-function inside(root: string, path: string): string | undefined {
+/** `path` relative to `root` with `/` separators, or undefined when it isn't inside it. */
+export function inside(root: string, path: string): string | undefined {
   const rel = relative(root, path);
 
   if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return undefined;

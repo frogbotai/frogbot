@@ -1,24 +1,11 @@
 import { forgetSignIn, readToken } from './auth.js';
 import { dojoUrl } from './dojo.js';
-import { dojoStop, reachDojo, reportStop, ShareError } from './error.js';
+import { dojoStop, reachDojo } from './error.js';
 import type { DojoIO } from './io.js';
 import { dojoProgram, done, say } from './io.js';
 
-/**
- * Runs `frogbot dojo logout`: revokes the stored key in Dojo, keeping the keys it made, then forgets
- * it. Returns the exit code.
- */
-export async function runLogout(args: string[], io: DojoIO): Promise<number> {
-  try {
-    return await logout(args, io);
-  } catch (error) {
-    return reportStop(io, error);
-  }
-}
-
-async function logout(args: string[], io: DojoIO): Promise<number> {
-  if (args.length > 0) throw new ShareError(`Usage: ${dojoProgram(io.program)} logout`, 2);
-
+/** Revokes the stored key in Dojo, keeping the keys it made, then forgets it. Never signs in. */
+export async function logout(io: DojoIO): Promise<void> {
   const url = dojoUrl(io.env);
   const token = await readToken(io.env, url);
 
@@ -34,7 +21,7 @@ async function logout(args: string[], io: DojoIO): Promise<number> {
     say(io, '[frogbot] Not signed in.');
     done(io, { url, signedOut: false });
 
-    return 0;
+    return;
   }
 
   const headers = { authorization: `Bearer ${token}`, accept: 'application/json' };
@@ -65,6 +52,4 @@ async function logout(args: string[], io: DojoIO): Promise<number> {
   await forgetSignIn(io.env, url);
   say(io, `[frogbot] Signed out of ${url}.`);
   done(io, { url, signedOut: true });
-
-  return 0;
 }

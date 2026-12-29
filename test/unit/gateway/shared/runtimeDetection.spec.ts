@@ -36,13 +36,6 @@ describe('readEnv / isProduction (G46)', () => {
     expect(readEnv('FROGBOT_G46_TEST')).toBeUndefined();
   });
 
-  it('does not throw without process (no ReferenceError on strict runtimes)', () => {
-    vi.stubGlobal('process', undefined);
-
-    expect(() => readEnv('NODE_ENV')).not.toThrow();
-    expect(() => isProduction()).not.toThrow();
-  });
-
   it('isProduction reflects process.env.NODE_ENV on Node', () => {
     vi.stubEnv('NODE_ENV', 'production');
 

@@ -1,13 +1,11 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { definePollingTrigger } from '../define.js';
 import { crmRecord } from '../records.js';
 import {
   baseline,
   emit,
   epochOf,
-  floorOf,
   type PollItem,
   readCursor,
   schedule,
@@ -52,10 +50,7 @@ type ActivityType = keyof typeof activities;
 
 const activityTypes = Object.keys(activities) as ActivityType[];
 
-const output = z.object({
-  type: z.enum(['NOTE', 'EMAIL', 'CALL', 'MEETING', 'TASK']),
-  record: crmRecord,
-});
+const output = z.object({ type: z.enum(activityTypes), record: crmRecord });
 
 export const newEngagement = definePollingTrigger({
   slug: 'newEngagement',
@@ -65,46 +60,38 @@ export const newEngagement = definePollingTrigger({
   schedule,
   input: z.object({
     eventType: z
-      .enum(['NOTE', 'EMAIL', 'CALL', 'MEETING', 'TASK'])
+      .enum(activityTypes)
       .optional()
       .meta({ label: 'Activity type', description: 'Every type when empty.' }),
   }),
   output,
-  async run({ client, input, cursor, req }) {
-    const now = Date.now();
+  async run({ client, input, cursor, signal }) {
     const previous = readCursor(cursor);
 
-    if (!previous) return baseline(now);
+    if (!previous) return baseline(Date.now());
 
-    const floor = floorOf(previous);
     const items: PollItem<z.output<typeof output>>[] = [];
-    let reached = now;
+    let reached = Infinity;
 
     for (const type of input.eventType ? [input.eventType] : activityTypes) {
       const { objectType, properties } = activities[type];
-      const { records, truncated } = await searchSince(client, {
+      const search = await searchSince(client, {
+        previous,
         objectType,
         timeProperty: 'hs_createdate',
-        floor,
         properties: [...shared, ...properties],
-        signal: signal(req),
+        signal,
       });
 
       items.push(
-        ...records.map((record) => ({
+        ...search.records.map((record) => ({
           id: `${objectType}:${record.id}`,
           epoch: epochOf(record, 'hs_createdate'),
           event: { type, record },
         })),
       );
 
-      if (truncated) {
-        const last = Math.max(
-          ...records.map((record) => epochOf(record, 'hs_createdate')).filter(Number.isFinite),
-        );
-
-        reached = Math.min(reached, Math.max(previous.since, last));
-      }
+      reached = Math.min(reached, search.reached);
     }
 
     return emit(previous, items, reached);

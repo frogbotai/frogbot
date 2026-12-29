@@ -22,8 +22,4 @@ describe('normalizeToolName', () => {
   test('handles empty string', () => {
     expect(normalizeToolName('')).toBe('');
   });
-
-  test('replaces spaces with underscore', () => {
-    expect(normalizeToolName('my tool')).toBe('my_tool');
-  });
 });

@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto';
-
-import type { PieceJSON } from 'frogbot/pieces';
+import { payloadDedupeKey, type PieceJSON } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { xeroRecord } from './client.js';
 import { defineAppTrigger, definePollingTrigger } from './define.js';
+import { anyOf, equals } from './filter.js';
 
 const date = z
   .string()
@@ -35,43 +34,19 @@ type PollInput = z.output<typeof pollInput>;
 
 type PollCursor = z.output<typeof pollCursor>;
 
-function escapeFilter(value: string) {
-  return value.replaceAll('"', '\\"');
-}
+const dateTime = (day: string) => `DateTime(${day.split('-').join(', ')})`;
 
-function where(input: PollInput, typeField = 'Type') {
-  const filters: string[] = [];
-
-  if (input.types.length === 1) filters.push(`${typeField}=="${escapeFilter(input.types[0])}"`);
-  if (input.types.length > 1) {
-    filters.push(
-      `(${input.types.map((value) => `${typeField}=="${escapeFilter(value)}"`).join(' OR ')})`,
-    );
-  }
-
-  if (input.statuses.length === 1) filters.push(`Status=="${escapeFilter(input.statuses[0])}"`);
-  if (input.statuses.length > 1) {
-    filters.push(
-      `(${input.statuses.map((value) => `Status=="${escapeFilter(value)}"`).join(' OR ')})`,
-    );
-  }
-
-  if (input.contactId) filters.push(`Contact.ContactID==guid("${input.contactId}")`);
-  if (input.reference) filters.push(`Reference=="${escapeFilter(input.reference)}"`);
-
-  if (input.dateFrom) {
-    const [year, month, day] = input.dateFrom.split('-');
-
-    filters.push(`Date>=DateTime(${year}, ${month}, ${day})`);
-  }
-
-  if (input.dateTo) {
-    const [year, month, day] = input.dateTo.split('-');
-
-    filters.push(`Date<DateTime(${year}, ${month}, ${day})`);
-  }
-
-  return filters.join(' AND ');
+function where(input: PollInput) {
+  return [
+    anyOf('Type', input.types),
+    anyOf('Status', input.statuses),
+    input.contactId && `Contact.ContactID==guid("${input.contactId}")`,
+    input.reference && equals('Reference', input.reference),
+    input.dateFrom && `Date>=${dateTime(input.dateFrom)}`,
+    input.dateTo && `Date<${dateTime(input.dateTo)}`,
+  ]
+    .filter(Boolean)
+    .join(' AND ');
 }
 
 function pollingTrigger<const TSlug extends string>({
@@ -80,7 +55,6 @@ function pollingTrigger<const TSlug extends string>({
   path,
   responseKey,
   idKey,
-  input = pollInput,
   base,
   select,
   fixedWhere,
@@ -91,7 +65,6 @@ function pollingTrigger<const TSlug extends string>({
   path: string;
   responseKey: string;
   idKey: string;
-  input?: typeof pollInput;
   base?: 'projects';
   select?: (record: z.output<typeof xeroRecord>, cursor: PollCursor) => boolean;
   fixedWhere?: string;
@@ -103,13 +76,13 @@ function pollingTrigger<const TSlug extends string>({
     description: `${label} in Xero.`,
     type: 'polling',
     schedule: '*/5 * * * *',
-    input,
+    input: pollInput,
     output: xeroRecord,
-    async run({ input: value, cursor, client, req }) {
+    async run({ input, cursor, client, signal }) {
       const current = pollCursor.parse(cursor ?? {});
       const seen = new Set(current.seenIds);
       const records: z.output<typeof xeroRecord>[] = [];
-      const filters = [fixedWhere, where(value)].filter(Boolean).join(' AND ');
+      const filters = [fixedWhere, where(input)].filter(Boolean).join(' AND ');
       const windowStarted = current.windowStarted ?? new Date().toISOString();
       let nextPage = current.nextPage;
       let exhausted = false;
@@ -120,17 +93,17 @@ function pollingTrigger<const TSlug extends string>({
           {
             base,
             path,
-            tenantId: value.tenantId,
+            tenantId: input.tenantId,
             query: {
               page,
-              pageSize: value.pageSize,
+              pageSize: input.pageSize,
               order: base ? undefined : 'UpdatedDateUTC ASC',
               where: filters || undefined,
             },
             headers: current.modifiedAfter
               ? { 'If-Modified-Since': current.modifiedAfter }
               : undefined,
-            signal: req.signal ?? undefined,
+            signal,
           },
           z.object({ [responseKey]: z.array(xeroRecord).default([]) }),
         );
@@ -152,7 +125,7 @@ function pollingTrigger<const TSlug extends string>({
           records.push(record);
         });
 
-        if (pageRecords.length < value.pageSize) {
+        if (pageRecords.length < input.pageSize) {
           exhausted = true;
 
           break;
@@ -210,7 +183,7 @@ function webhookTrigger<const TSlug extends string>({
     event: 'xero.events',
     input: webhookInput,
     output: xeroRecord,
-    async run({ input, client, req }) {
+    async run({ input, client, req, signal }) {
       const delivery = webhookDelivery.parse(req.data);
       const events = delivery.events.filter(
         (event) =>
@@ -236,7 +209,7 @@ function webhookTrigger<const TSlug extends string>({
             {
               path: url.pathname.replace('/api.xro/2.0', ''),
               tenantId: event.tenantId,
-              signal: req.signal ?? undefined,
+              signal,
             },
             z.object({ [responseKey]: z.array(xeroRecord).min(1) }),
           );
@@ -249,7 +222,7 @@ function webhookTrigger<const TSlug extends string>({
         }
 
         output.push({
-          dedupeKey: createHash('sha256').update(JSON.stringify(event)).digest('hex'),
+          dedupeKey: payloadDedupeKey(event),
           data,
         });
       }

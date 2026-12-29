@@ -3,7 +3,7 @@ import type { Endpoint } from 'frogbot';
 import { hasSampleData, seed } from './index';
 
 /** `POST /api/seed`: adds the sample data for the signed-in user to an app that has none yet. */
-export function seedEndpoint(run: typeof seed = seed): Endpoint {
+export function seedEndpoint(): Endpoint {
   return {
     path: '/seed',
     method: 'post',
@@ -26,7 +26,7 @@ export function seedEndpoint(run: typeof seed = seed): Endpoint {
           );
         }
 
-        await run({ req });
+        await seed({ req });
       } catch (err) {
         req.frogbot.logger.error({ err }, 'Seeding the database failed');
 

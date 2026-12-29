@@ -94,13 +94,3 @@ test('a PDF record shows its preview above the fields', async ({ page }) => {
 
   await expectAboveFields(page, body(page).locator('.pdf-preview'));
 });
-
-test('a record without an upload keeps the block layout', async ({ page }) => {
-  const me = await page.request.get('/api/users/me');
-  const { user } = (await me.json()) as { user: { id: number } };
-  await page.goto(`/collections/users?record=${user.id}`);
-
-  const wrapper = body(page).locator('.collection-edit__main-wrapper');
-  await expect(wrapper).toBeAttached();
-  await expect(wrapper).toHaveCSS('display', 'block');
-});

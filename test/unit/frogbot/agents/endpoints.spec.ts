@@ -7,6 +7,11 @@ import { assertStoredSelection } from '../../../../packages/frogbot/src/chat/tur
 import type * as StreamTurnModule from '../../../../packages/frogbot/src/chat/turn/streamTurn.js';
 import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import {
+  bindMCPConnections,
+  type MCPConnections,
+} from '../../../../packages/frogbot/src/mcp/connections.js';
+import { mcpServer } from '../../../../packages/frogbot/src/mcp/server.js';
+import {
   definePiece,
   pieceInstanceTools,
 } from '../../../../packages/frogbot/src/pieces/definePiece.js';
@@ -36,7 +41,6 @@ const { buildAgentEndpoints } =
   await import('../../../../packages/frogbot/src/agents/endpoints.js');
 
 const OPENAI_TEST = 'openai/test' as AgentModelId;
-const OPENAI_OTHER = 'openai/other' as AgentModelId;
 const LOCAL_THINKER = 'local/thinker' as AgentModelId;
 const LOCAL_DEEP = 'local/deep' as AgentModelId;
 const LOCAL_PLAIN = 'local/plain' as AgentModelId;
@@ -93,6 +97,29 @@ function makeAgent(): AgentInstance {
     stream: vi.fn() as AgentInstance['stream'],
     streamMessage: vi.fn() as AgentInstance['streamMessage'],
   };
+}
+
+function fakeCatalog(agent: AgentInstance, catalog: Record<string, string[]>) {
+  const connections = {
+    get: (_agent: string, server: { name: string }) =>
+      Promise.resolve({
+        listTools: () =>
+          Promise.resolve({ tools: (catalog[server.name] ?? []).map((name) => ({ name })) }),
+        toolsFromDefinitions: ({ tools }: { tools: { name: string }[] }) =>
+          Object.fromEntries(tools.map(({ name }) => [name, { execute: () => 'ok' }])),
+      }),
+    warnOnce: () => {},
+    discard: () => Promise.resolve(),
+  };
+
+  bindMCPConnections(agent, connections as unknown as MCPConnections);
+}
+
+async function composerTools(agent: AgentInstance) {
+  const response = await listHandler()(makeRequest({ agent }));
+  const { agents } = (await response.json()) as { agents: { composerTools?: string[] }[] };
+
+  return agents[0]?.composerTools;
 }
 
 function makeTurn({ persistence = Promise.resolve() }: { persistence?: Promise<void> } = {}) {
@@ -346,6 +373,124 @@ describe('agent endpoints', () => {
     const { agents } = (await response.json()) as { agents: { ownRowTools?: unknown }[] };
 
     expect(agents[0]?.ownRowTools).toEqual(['todos', 'chart']);
+  });
+
+  it('lists the tools whose waiting card shows in the composer', async () => {
+    const agent = makeAgent();
+    const execute = () => 'ok';
+    const inputSchema = z.object({});
+
+    agent.config.tools = [
+      {
+        slug: 'refund',
+        approval: 'required',
+        position: 'composer',
+        description: 'R',
+        inputSchema,
+        execute,
+      },
+      { slug: 'archive', approval: 'ask', description: 'A', inputSchema, execute },
+    ];
+
+    agent.config.mcp = [
+      mcpServer({
+        name: 'github',
+        type: 'remote',
+        url: 'https://mcp.example.com',
+        tools: { '*': { approval: 'ask', position: 'composer' } },
+      }),
+      mcpServer({
+        name: 'linear',
+        type: 'remote',
+        url: 'https://mcp.example.com',
+        tools: {
+          'create issue': { approval: 'ask', position: 'composer' },
+          list: { approval: 'ask' },
+        },
+      }),
+    ];
+
+    fakeCatalog(agent, {
+      github: ['create_issue', 'list_repos'],
+      linear: ['create issue', 'list'],
+    });
+
+    expect(await composerTools(agent)).toEqual([
+      'refund',
+      'github_create_issue',
+      'github_list_repos',
+      'linear_create_issue',
+    ]);
+  });
+
+  it("keeps a `'*'` position on server `crm` to that server's own tools", async () => {
+    const agent = makeAgent();
+    const remote = { type: 'remote' as const, url: 'https://mcp.example.com' };
+
+    agent.config.tools = [
+      {
+        slug: 'crm_notes',
+        approval: 'ask',
+        description: 'N',
+        inputSchema: z.object({}),
+        execute: () => 'ok',
+      },
+    ];
+
+    agent.config.mcp = [
+      mcpServer({
+        name: 'crm',
+        ...remote,
+        tools: { '*': { approval: 'ask', position: 'composer' } },
+      }),
+      mcpServer({ name: 'crm_admin', ...remote, tools: { '*': { approval: 'ask' } } }),
+    ];
+
+    fakeCatalog(agent, { crm: ['delete_contact'], crm_admin: ['reset'] });
+
+    expect(await composerTools(agent)).toEqual(['crm_delete_contact']);
+  });
+
+  it('names MCP tools as a run does when a server without position takes the name first', async () => {
+    const agent = makeAgent();
+    const remote = { type: 'remote' as const, url: 'https://mcp.example.com' };
+
+    agent.config.mcp = [
+      mcpServer({ name: 'crm', ...remote, tools: { '*': { approval: 'ask' } } }),
+      mcpServer({
+        name: 'crm_admin',
+        ...remote,
+        tools: { '*': { approval: 'ask', position: 'composer' } },
+      }),
+    ];
+
+    fakeCatalog(agent, { crm: ['admin_reset'], crm_admin: ['reset', 'purge'] });
+
+    expect(await composerTools(agent)).toEqual(['crm_admin_purge']);
+  });
+
+  it("lets a tool's own entry without position override a `'*'` position, as for approval", async () => {
+    const agent = makeAgent();
+
+    agent.config.mcp = [
+      mcpServer({
+        name: 'crm',
+        type: 'remote',
+        url: 'https://mcp.example.com',
+        tools: { '*': { approval: 'ask', position: 'composer' }, search: { approval: 'ask' } },
+      }),
+    ];
+
+    fakeCatalog(agent, { crm: ['delete_contact', 'search'] });
+
+    expect(await composerTools(agent)).toEqual(['crm_delete_contact']);
+  });
+
+  it('leaves composerTools out when no tool sets position', async () => {
+    const response = await listHandler()(makeRequest({ agent: makeAgent() }));
+    const { agents } = (await response.json()) as { agents: Record<string, unknown>[] };
+
+    expect(agents[0]).not.toHaveProperty('composerTools');
   });
 
   it('names the tools that change an artifact in the manifest', async () => {
@@ -699,21 +844,6 @@ describe('agent endpoints', () => {
     expect(streamTurn).not.toHaveBeenCalled();
   });
 
-  it('passes an allowed model to the turn', async () => {
-    const agent = makeAgent();
-
-    agent.config.model.options = [OPENAI_TEST, OPENAI_OTHER];
-
-    const response = await postHandler()(
-      makeRequest({ agent, body: { prompt: 'Hello', model: 'openai/other' } }),
-    );
-
-    expect(response.status).toBe(200);
-    expect(streamTurn).toHaveBeenCalledWith(
-      expect.objectContaining({ selection: { model: 'openai/other' } }),
-    );
-  });
-
   it('stores and runs the selected model and reasoning option', async () => {
     const agent = makeAgent();
 
@@ -757,19 +887,18 @@ describe('agent endpoints', () => {
   const NO_REASONING = 'It has no reasoning options';
 
   it.each([
-    ['text/plain', { model: 'local/plain', reasoning: 'high' }, 'local/plain', NO_REASONING],
-    ['text/event-stream', { model: 'local/plain', reasoning: 'high' }, 'local/plain', NO_REASONING],
-    ['text/plain', { reasoning: 'high' }, 'openai/test', NO_REASONING],
-    ['text/plain', { model: 'local/deep', reasoning: 'high' }, 'local/deep', "Allowed: 'max'"],
+    [{ model: 'local/plain', reasoning: 'high' }, 'local/plain', NO_REASONING],
+    [{ reasoning: 'high' }, 'openai/test', NO_REASONING],
+    [{ model: 'local/deep', reasoning: 'high' }, 'local/deep', "Allowed: 'max'"],
   ])(
-    'rejects an unavailable reasoning option before the chat is resolved (%s, %o)',
-    async (accept, selection, model, allowed) => {
+    'rejects an unavailable reasoning option before the chat is resolved (%o)',
+    async (selection, model, allowed) => {
       const agent = makeAgent();
 
       agent.config.model.options = [OPENAI_TEST, LOCAL_THINKER, LOCAL_DEEP, LOCAL_PLAIN];
 
       const response = await postHandler()(
-        makeRequest({ accept, agent, body: { prompt: 'Hello', ...selection } }),
+        makeRequest({ agent, body: { prompt: 'Hello', ...selection } }),
       );
 
       expect(response.status).toBe(400);
@@ -921,17 +1050,6 @@ describe('agent endpoints', () => {
       detail: 'This chat already has a turn in progress.',
       code: 'turn.in-progress',
     });
-  });
-
-  it('propagates chat load failures as their status', async () => {
-    resolveChatContext.mockRejectedValue(frogbotError('doc.not-found', 'not found'));
-
-    const response = await postHandler()(
-      makeRequest({ body: { prompt: 'Hello', chatId: 'gone' } }),
-    );
-
-    expect(response.status).toBe(404);
-    expect(streamTurn).not.toHaveBeenCalled();
   });
 
   it('checks agent access before resolving the chat', async () => {

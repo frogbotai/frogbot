@@ -4,24 +4,25 @@ import { DatabaseKVAdapter, kvDatabase } from './adapters/DatabaseKVAdapter.js';
 
 export const KV_CLEANUP_TASK_SLUG = 'frogbot-cleanup-kv';
 
-export function resolveKVCleanupTask({
+export function resolveKVCleanupTask<T extends JobsConfig>({
   kv,
   jobs,
 }: {
   kv: KVAdapterResult;
-  jobs?: JobsConfig;
-}): JobsConfig | undefined {
+  jobs: T;
+}): T {
   if (!(kvDatabase in kv) || kv[kvDatabase] !== true) return jobs;
-  if (jobs?.tasks?.some((task) => task.slug === KV_CLEANUP_TASK_SLUG)) {
+
+  if (jobs.tasks?.some((task) => task.slug === KV_CLEANUP_TASK_SLUG)) {
     throw new Error(
-      `Job task slug '${KV_CLEANUP_TASK_SLUG}' is reserved for KV expiration cleanup`,
+      `[frogbot] Job task slug '${KV_CLEANUP_TASK_SLUG}' is reserved for KV expiration cleanup.`,
     );
   }
 
   return {
     ...jobs,
     tasks: [
-      ...(jobs?.tasks ?? []),
+      ...(jobs.tasks ?? []),
       {
         slug: KV_CLEANUP_TASK_SLUG,
         interfaceName: 'TaskFrogBotCleanupKv',

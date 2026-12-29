@@ -11,6 +11,6 @@ export const brandPostHogIcon: IconNode = [
   ],
 ];
 
-const BrandPostHogIcon = createLucideIcon('BrandPostHogIcon', brandPostHogIcon, 0, '0 0 24 24');
+const BrandPostHogIcon = createLucideIcon('BrandPostHogIcon', brandPostHogIcon, 0);
 
 export default BrandPostHogIcon;

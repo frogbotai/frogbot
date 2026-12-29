@@ -1,4 +1,5 @@
 import type { ElementPath } from '../html-patch.js';
+import type { slideDimensions } from '../schema.js';
 import { parseCssColorToHex } from '../themes.js';
 
 export type SelectedElementInfo = {
@@ -17,20 +18,14 @@ export type SelectedElementInfo = {
   connectorRoute?: string;
   connectorHead?: string;
   alt?: string;
-  fit?: string;
   x: number;
   y: number;
   width: number;
-  height: number;
-  rotate: number;
   fontFamily: string;
   fontSize: number;
   fontWeight: string;
   fontStyle: string;
-  textDecoration: string;
   textAlign: string;
-  lineHeight: string;
-  letterSpacing: string;
   color: string;
   backgroundColor: string;
   sectionBackgroundColor: string;
@@ -38,7 +33,6 @@ export type SelectedElementInfo = {
   borderWidth: number;
   borderRadius: number;
   opacity: number;
-  padding: number;
 };
 
 export type SnapGuide = {
@@ -87,8 +81,6 @@ export function selectionName(info: SelectedElementInfo): string {
 
   return info.isText ? 'text' : 'selection';
 }
-
-export const SAFE_MARGIN = 128;
 
 export function parseTranslate(transform: string): { tx: number; ty: number; rot: number } {
   let tx = 0;
@@ -217,7 +209,6 @@ export function measureSelectedElement(
   const secCs = window.getComputedStyle(section);
   const box = rectInCanvas(el, section, scale);
   const tag = el.tagName.toLowerCase();
-  const { rot } = parseTranslate(el.style.transform || '');
 
   return {
     path,
@@ -235,12 +226,9 @@ export function measureSelectedElement(
     connectorRoute: el.getAttribute('route') ?? undefined,
     connectorHead: el.getAttribute('head') ?? undefined,
     alt: el.getAttribute('alt') ?? undefined,
-    fit: el.getAttribute('data-fit') ?? 'none',
     x: Math.round(box.x),
     y: Math.round(box.y),
     width: Math.round(box.w),
-    height: Math.round(box.h),
-    rotate: Math.round(rot),
     fontFamily:
       cs.fontFamily
         .split(',')[0]
@@ -249,10 +237,7 @@ export function measureSelectedElement(
     fontSize: Math.round(Number.parseFloat(cs.fontSize) || 32),
     fontWeight: cs.fontWeight || '400',
     fontStyle: cs.fontStyle || 'normal',
-    textDecoration: cs.textDecorationLine || 'none',
     textAlign: cs.textAlign || 'left',
-    lineHeight: cs.lineHeight || '1.4',
-    letterSpacing: cs.letterSpacing || 'normal',
     color: parseCssColorToHex(cs.color) ?? '#141821',
     backgroundColor: solidColor(cs.backgroundColor) ?? 'transparent',
     sectionBackgroundColor:
@@ -264,108 +249,89 @@ export function measureSelectedElement(
     borderWidth: Math.round(Number.parseFloat(cs.borderTopWidth) || 0),
     borderRadius: Math.round(Number.parseFloat(cs.borderTopLeftRadius) || 0),
     opacity: Math.round(Number.parseFloat(cs.opacity || '1') * 100),
-    padding: Math.round(Number.parseFloat(cs.paddingTop) || 0),
   };
 }
 
-export type SnapTarget = { value: number; rank: number; label?: string };
+type SnapTarget = { value: number; rank: number; label?: string };
+
+type SnapTargets = { vTargets: SnapTarget[]; hTargets: SnapTarget[] };
+
+function canvasTargets(size: number, margin: number): SnapTarget[] {
+  return [
+    { value: size / 2, rank: 3, label: 'center' },
+    { value: margin, rank: 2, label: `margin ${margin}` },
+    { value: size - margin, rank: 2, label: `margin ${margin}` },
+    { value: 0, rank: 1 },
+    { value: size, rank: 1 },
+  ];
+}
+
+function edges(start: number, length: number): number[] {
+  return [start, start + length / 2, start + length];
+}
+
+function siblingTargets(start: number, length: number): SnapTarget[] {
+  return edges(start, length).map((value, index) => ({ value, rank: index === 1 ? 2 : 1 }));
+}
 
 export function collectSnapTargets(
   section: HTMLElement,
   dragged: HTMLElement,
-  width: number,
-  height: number,
+  canvas: ReturnType<typeof slideDimensions>,
   scale: number,
-): { vTargets: SnapTarget[]; hTargets: SnapTarget[] } {
-  const vTargets: SnapTarget[] = [
-    { value: width / 2, rank: 3, label: 'center' },
-    { value: SAFE_MARGIN, rank: 2, label: 'margin 128' },
-    { value: width - SAFE_MARGIN, rank: 2, label: 'margin 128' },
-    { value: 0, rank: 1 },
-    { value: width, rank: 1 },
-  ];
+): SnapTargets {
+  const siblings = Array.from(section.children)
+    .filter((el) => el !== dragged && el.localName !== 'aside')
+    .map((el) => rectInCanvas(el, section, scale));
 
-  const hTargets: SnapTarget[] = [
-    { value: height / 2, rank: 3, label: 'center' },
-    { value: SAFE_MARGIN, rank: 2, label: 'margin 128' },
-    { value: height - SAFE_MARGIN, rank: 2, label: 'margin 128' },
-    { value: 0, rank: 1 },
-    { value: height, rank: 1 },
-  ];
+  return {
+    vTargets: [
+      ...canvasTargets(canvas.width, canvas.margin),
+      ...siblings.flatMap(({ x, w }) => siblingTargets(x, w)),
+    ],
+    hTargets: [
+      ...canvasTargets(canvas.height, canvas.margin),
+      ...siblings.flatMap(({ y, h }) => siblingTargets(y, h)),
+    ],
+  };
+}
 
-  Array.from(section.children).forEach((sib) => {
-    if (sib === dragged || sib.tagName.toLowerCase() === 'aside') return;
+function bestSnap(
+  start: number,
+  length: number,
+  targets: SnapTarget[],
+  tolerance: number,
+): (SnapTarget & { diff: number }) | undefined {
+  let best: (SnapTarget & { diff: number }) | undefined;
 
-    const sr = rectInCanvas(sib, section, scale);
+  for (const edge of edges(start, length)) {
+    for (const target of targets) {
+      const diff = target.value - edge;
 
-    vTargets.push(
-      { value: sr.x, rank: 1 },
-      { value: sr.x + sr.w / 2, rank: 2 },
-      { value: sr.x + sr.w, rank: 1 },
-    );
+      if (Math.abs(diff) > tolerance) continue;
 
-    hTargets.push(
-      { value: sr.y, rank: 1 },
-      { value: sr.y + sr.h / 2, rank: 2 },
-      { value: sr.y + sr.h, rank: 1 },
-    );
-  });
+      if (!best || target.rank > best.rank || Math.abs(diff) < Math.abs(best.diff)) {
+        best = { ...target, diff };
+      }
+    }
+  }
 
-  return { vTargets, hTargets };
+  return best;
 }
 
 export function applySnapping(
-  initialRect: CanvasRect,
+  rect: CanvasRect,
   dx: number,
   dy: number,
-  targets: { vTargets: SnapTarget[]; hTargets: SnapTarget[] },
+  { vTargets, hTargets }: SnapTargets,
   tolerance: number,
 ): { dx: number; dy: number; guides: SnapGuide[] } {
-  let snappedDx = dx;
-  let snappedDy = dy;
+  const x = bestSnap(rect.x + dx, rect.w, vTargets, tolerance);
+  const y = bestSnap(rect.y + dy, rect.h, hTargets, tolerance);
   const guides: SnapGuide[] = [];
-  const candX = initialRect.x + dx;
-  const candY = initialRect.y + dy;
-  const xEdges = [candX, candX + initialRect.w / 2, candX + initialRect.w];
-  const yEdges = [candY, candY + initialRect.h / 2, candY + initialRect.h];
 
-  let bestX: { diff: number; pos: number; rank: number; label?: string } | null = null;
+  if (x) guides.push({ orientation: 'v', position: x.value, label: x.label });
+  if (y) guides.push({ orientation: 'h', position: y.value, label: y.label });
 
-  for (const edge of xEdges) {
-    for (const target of targets.vTargets) {
-      const diff = target.value - edge;
-
-      if (Math.abs(diff) <= tolerance) {
-        if (!bestX || target.rank > bestX.rank || Math.abs(diff) < Math.abs(bestX.diff)) {
-          bestX = { diff, pos: target.value, rank: target.rank, label: target.label };
-        }
-      }
-    }
-  }
-
-  if (bestX) {
-    snappedDx += bestX.diff;
-    guides.push({ orientation: 'v', position: bestX.pos, label: bestX.label });
-  }
-
-  let bestY: { diff: number; pos: number; rank: number; label?: string } | null = null;
-
-  for (const edge of yEdges) {
-    for (const target of targets.hTargets) {
-      const diff = target.value - edge;
-
-      if (Math.abs(diff) <= tolerance) {
-        if (!bestY || target.rank > bestY.rank || Math.abs(diff) < Math.abs(bestY.diff)) {
-          bestY = { diff, pos: target.value, rank: target.rank, label: target.label };
-        }
-      }
-    }
-  }
-
-  if (bestY) {
-    snappedDy += bestY.diff;
-    guides.push({ orientation: 'h', position: bestY.pos, label: bestY.label });
-  }
-
-  return { dx: snappedDx, dy: snappedDy, guides };
+  return { dx: dx + (x?.diff ?? 0), dy: dy + (y?.diff ?? 0), guides };
 }

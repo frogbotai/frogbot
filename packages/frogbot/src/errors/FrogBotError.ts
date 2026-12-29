@@ -1,11 +1,7 @@
 import type { ProblemField } from '@frogbotai/protocol';
 import { APIError } from 'payload';
 
-/** The docs site every link in an error points into. */
-export const DOCS_URL = 'https://docs.frogbot.ai';
-
-/** Where every error code's docs live: `${ERRORS_DOCS_URL}#<code>`. */
-export const ERRORS_DOCS_URL = `${DOCS_URL}/errors`;
+import { DOCS_URL } from './docsUrl.js';
 
 /** One code in a catalog passed to `defineErrors`. */
 export type ErrorDefinition = {
@@ -147,21 +143,4 @@ export function defineErrors<const TDefinitions extends Record<string, ErrorDefi
     );
 
   return Object.assign(factory, { definitions });
-}
-
-/**
- * Whether a value is a `FrogBotError`, optionally with one code. Checks the shape, so an error
- * from another installed copy of `frogbot` matches too.
- */
-export function isFrogBotError<TCode extends string = string>(
-  error: unknown,
-  code?: TCode,
-): error is FrogBotError<TCode> {
-  if (!(error instanceof Error) || error.name !== 'FrogBotError') return false;
-
-  const candidate = error as Partial<FrogBotError>;
-
-  if (typeof candidate.code !== 'string' || typeof candidate.status !== 'number') return false;
-
-  return code === undefined || candidate.code === code;
 }

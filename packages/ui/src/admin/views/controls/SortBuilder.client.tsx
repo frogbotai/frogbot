@@ -13,13 +13,7 @@ import type { ClientField } from 'payload';
 import { isFieldDisabled } from 'payload/shared';
 import React, { useEffect, useMemo, useState } from 'react';
 
-import {
-  isBoardOrderField,
-  parseSort,
-  serializeSort,
-  type SortRow,
-  syncSortRows,
-} from '../Board/data.js';
+import { isOrderField, parseSort, serializeSort, type SortRow, syncSortRows } from './sort.js';
 
 const baseClass = 'sort-builder';
 
@@ -61,7 +55,7 @@ export const SortBuilder: React.FC<SortBuilderProps> = ({
           ({ field, fieldPath }) =>
             !isFieldDisabled(field, 'column') &&
             sortableFieldTypes.has(field.type) &&
-            !isBoardOrderField(fieldPath),
+            !isOrderField(fieldPath),
         )
         .map(({ fieldPath, label, plainTextLabel }) => ({
           label,

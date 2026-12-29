@@ -1,6 +1,7 @@
+import { times } from 'frogbot/pieces';
 import { z } from 'zod';
 
-import { type AsanaClient, type AsanaRequest, signal } from '../client.js';
+import type { AsanaClient, AsanaRequest } from '../client.js';
 import { gid } from '../config.js';
 import { defineAction } from '../define.js';
 import {
@@ -87,13 +88,12 @@ function listAction<
   return defineAction({
     slug,
     label: { en: `List ${noun}` },
-    summary: ({ calls }) =>
-      calls.length === 1 ? `listed Asana ${noun}` : `listed Asana ${noun} ${calls.length} times`,
+    summary: times(`listed Asana ${noun}`),
     description,
     input: z.object({ ...input, ...pageInput }),
     output: listOutput(item),
     idempotent: true,
-    async run({ client, input: values, req }) {
+    async run({ client, input: values, signal }) {
       const { path, query } = request(values as z.output<z.ZodObject<TShape>>);
       const paging = values as { limit: number; cursor?: string };
 
@@ -102,7 +102,7 @@ function listAction<
         query: { ...query, opt_fields: optFields },
         limit: paging.limit,
         cursor: paging.cursor,
-        signal: signal(req),
+        signal,
       });
     },
   });
@@ -176,8 +176,7 @@ export const listUsers = listAction({
 export const listTasks = defineAction({
   slug: 'listTasks',
   label: { en: 'List tasks' },
-  summary: ({ calls }) =>
-    calls.length === 1 ? 'listed Asana tasks' : `listed Asana tasks ${calls.length} times`,
+  summary: times('listed Asana tasks'),
   description:
     'List one page of the top-level tasks in a project or a section, with their assignee, dates, memberships, tags and custom field values.',
   input: z
@@ -191,13 +190,13 @@ export const listTasks = defineAction({
     }),
   output: listOutput(task),
   idempotent: true,
-  async run({ client, input, req }) {
+  async run({ client, input, signal }) {
     return page(client, task, {
       path: '/tasks',
       query: { project: input.projectGid, section: input.sectionGid, opt_fields: fields.task },
       limit: input.limit,
       cursor: input.cursor,
-      signal: signal(req),
+      signal,
     });
   },
 });

@@ -4,9 +4,9 @@ import { useAuth, useForm } from '@payloadcms/ui';
 import type { ClientField } from 'payload';
 import { useEffect, useRef } from 'react';
 
-import { findPanelField } from './config.js';
+import { resolveFieldAtPath } from '../fieldPath.js';
 import { usePanelLayout } from './PanelConfig.client.js';
-import { useRecordPanel } from './RecordPanelProvider.client.js';
+import { useRecordPanel } from './recordPanelContext.client.js';
 
 const SINGLE = 'relationship--single-value';
 const MULTI = 'relationship--multi-value-label';
@@ -75,11 +75,8 @@ export function PanelRelationshipLinks() {
       if (!element || !current) return undefined;
 
       const path = element.id.slice('field-'.length).replaceAll('__', '.');
-      const found = findPanelField(current.collectionConfig.fields, path);
-      if (
-        !found ||
-        (found.field.type === 'relationship' && found.field.admin?.allowEdit === false)
-      ) {
+      const field = resolveFieldAtPath(current.collectionConfig.fields, path)?.field;
+      if (!field || (field.type === 'relationship' && field.admin?.allowEdit === false)) {
         return undefined;
       }
 
@@ -89,7 +86,7 @@ export function PanelRelationshipLinks() {
 
       const root = chip.closest(`.${MULTI}`);
       const index = root ? chips.indexOf(root) : 0;
-      const related = relatedAt(found.field, value, index);
+      const related = relatedAt(field, value, index);
 
       return related && access?.collections?.[related.collection]?.read ? related : undefined;
     };

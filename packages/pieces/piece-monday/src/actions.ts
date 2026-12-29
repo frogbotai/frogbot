@@ -1,5 +1,4 @@
-import type { FrogBotRequest } from 'frogbot';
-import { quoted } from 'frogbot/pieces';
+import { quoted, times } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import type { Monday } from './client.js';
@@ -35,15 +34,11 @@ const writableTypes = new Set([
   'world_clock',
 ]);
 
-async function query<T>(client: Monday, req: FrogBotRequest, document: string, variables = {}) {
-  return client.query<T>(document, variables, req.signal ?? undefined);
-}
-
-export async function workspaces({ client, req }: { client: Monday; req: FrogBotRequest }) {
-  const data = await query<{ workspaces: Array<{ id: string; name: string }> }>(
-    client,
-    req,
+export async function workspaces({ client, signal }: { client: Monday; signal?: AbortSignal }) {
+  const data = await client.query<{ workspaces: Array<{ id: string; name: string }> }>(
     'query { workspaces(limit: 100) { id name } }',
+    {},
+    signal,
   );
 
   return data.workspaces.map((workspace) => ({ label: workspace.name, value: workspace.id }));
@@ -52,19 +47,18 @@ export async function workspaces({ client, req }: { client: Monday; req: FrogBot
 export async function boards({
   input,
   client,
-  req,
+  signal,
 }: {
   input: { workspaceId?: string };
   client: Monday;
-  req: FrogBotRequest;
+  signal?: AbortSignal;
 }) {
   if (!input.workspaceId) return [];
 
-  const data = await query<{ boards: Array<{ id: string; name: string; type: string }> }>(
-    client,
-    req,
+  const data = await client.query<{ boards: Array<{ id: string; name: string; type: string }> }>(
     'query($workspaceId: ID!) { boards(workspace_ids: [$workspaceId], order_by: created_at) { id name type } }',
     { workspaceId: input.workspaceId },
+    signal,
   );
 
   return data.boards
@@ -72,67 +66,59 @@ export async function boards({
     .map((board) => ({ label: board.name, value: board.id }));
 }
 
-async function boardDetails(client: Monday, req: FrogBotRequest, board: string) {
-  const data = await query<{
+async function boardDetails(client: Monday, board: string, signal?: AbortSignal) {
+  const data = await client.query<{
     boards: Array<{
       groups: Array<{ id: string; title: string }>;
       columns: Array<{ id: string; title: string; type: string }>;
       items_page: { items: Array<{ id: string; name: string }> };
     }>;
   }>(
-    client,
-    req,
     'query($boardId: ID!) { boards(ids: [$boardId]) { groups { id title } columns { id title type } items_page { items { id name } } } }',
     { boardId: board },
+    signal,
   );
 
   return data.boards[0];
 }
 
-export function boardOptions(
-  select: 'groups' | 'items' | 'columns',
-  filter?: (type: string) => boolean,
-) {
-  return async ({
-    input,
-    client,
-    req,
-  }: {
-    input: { boardId?: string };
-    client: Monday;
-    req: FrogBotRequest;
-  }) => {
-    if (!input.boardId) return [];
+type BoardArgs = { input: { boardId?: string }; client: Monday; signal?: AbortSignal };
 
-    const board = await boardDetails(client, req, input.boardId);
-    if (!board) return [];
-
-    if (select === 'groups') {
-      return board.groups.map((group) => ({ label: group.title, value: group.id }));
-    }
-
-    if (select === 'items') {
-      return board.items_page.items.map((item) => ({ label: item.name, value: item.id }));
-    }
-
-    return board.columns
-      .filter((column) => !filter || filter(column.type))
-      .map((column) => ({ label: column.title, value: column.id }));
-  };
+async function chosenBoard({ input, client, signal }: BoardArgs) {
+  return input.boardId ? boardDetails(client, input.boardId, signal) : undefined;
 }
 
+async function groupOptions(args: BoardArgs) {
+  const board = await chosenBoard(args);
+
+  return (board?.groups ?? []).map((group) => ({ label: group.title, value: group.id }));
+}
+
+async function itemOptions(args: BoardArgs) {
+  const board = await chosenBoard(args);
+
+  return (board?.items_page.items ?? []).map((item) => ({ label: item.name, value: item.id }));
+}
+
+const columnOptions =
+  (matches: (type: string) => boolean = () => true) =>
+  async (args: BoardArgs) => {
+    const board = await chosenBoard(args);
+
+    return (board?.columns ?? [])
+      .filter((column) => matches(column.type))
+      .map((column) => ({ label: column.title, value: column.id }));
+  };
+
 const commonOptions = { workspaceId: workspaces, boardId: boards };
-const groupOptions = boardOptions('groups');
-const itemOptions = boardOptions('items');
-const columnOptions = boardOptions('columns');
 
 async function encodedColumnValues(
   client: Monday,
-  req: FrogBotRequest,
   board: string,
   values: Record<string, unknown>,
+  signal?: AbortSignal,
 ) {
-  const details = await boardDetails(client, req, board);
+  const details = await boardDetails(client, board, signal);
   const types = new Map(details?.columns.map((column) => [column.id, column.type]) ?? []);
   const result: Record<string, unknown> = {};
 
@@ -146,14 +132,32 @@ async function encodedColumnValues(
 }
 
 const itemFields =
-  'id name column_values { id type value text ... on ButtonValue { label } ... on StatusValue { label } ... on VoteValue { vote_count } ... on TagsValue { tags { name } } ... on BoardRelationValue { linked_item_ids } ... on DependencyValue { linked_item_ids } ... on WeekValue { start_date end_date } }';
+  'id name column_values(ids: $columnIds) { id type value text ... on ButtonValue { label } ... on StatusValue { label } ... on VoteValue { vote_count } ... on TagsValue { tags { name } } ... on BoardRelationValue { linked_item_ids } ... on DependencyValue { linked_item_ids } ... on WeekValue { start_date end_date } }';
 
-function parseItem(item: { id: string; name: string; column_values: MondayColumnValue[] }) {
+type MondayItem = { id: string; name: string; column_values: MondayColumnValue[] };
+
+type ItemsPage = { boards: Array<{ items_page: { items: MondayItem[] } }> };
+
+function parseItem(item: MondayItem) {
   const result: Record<string, unknown> = { id: item.id, name: item.name };
 
   for (const column of item.column_values) result[column.id] = parseColumnValue(column);
 
   return result;
+}
+
+async function changeColumns(
+  client: Monday,
+  variables: { boardId: string; itemId: string; columnValues: string },
+  signal?: AbortSignal,
+) {
+  const data = await client.query<{ change_multiple_column_values: Record<string, unknown> }>(
+    'mutation($itemId: ID!, $boardId: ID!, $columnValues: JSON!) { change_multiple_column_values(item_id: $itemId, board_id: $boardId, column_values: $columnValues) { id name } }',
+    variables,
+    signal,
+  );
+
+  return data.change_multiple_column_values;
 }
 
 export const createColumn = defineAction({
@@ -171,12 +175,11 @@ export const createColumn = defineAction({
   input: z.object({ workspaceId, boardId, title: z.string().min(1), type: z.string().min(1) }),
   output: objectOutput,
   options: commonOptions,
-  async run({ input, client, req }) {
-    const data = await query<{ create_column: Record<string, unknown> }>(
-      client,
-      req,
+  async run({ input, client, signal }) {
+    const data = await client.query<{ create_column: Record<string, unknown> }>(
       'mutation($boardId: ID!, $title: String!, $type: ColumnType!) { create_column(board_id: $boardId, title: $title, column_type: $type) { id } }',
       input,
+      signal,
     );
 
     return data.create_column;
@@ -198,12 +201,11 @@ export const createGroup = defineAction({
   input: z.object({ workspaceId, boardId, name: z.string().min(1) }),
   output: objectOutput,
   options: commonOptions,
-  async run({ input, client, req }) {
-    const data = await query<{ create_group: Record<string, unknown> }>(
-      client,
-      req,
+  async run({ input, client, signal }) {
+    const data = await client.query<{ create_group: Record<string, unknown> }>(
       'mutation($boardId: ID!, $name: String!) { create_group(board_id: $boardId, group_name: $name) { id } }',
       input,
+      signal,
     );
 
     return data.create_group;
@@ -231,14 +233,13 @@ export const createItem = defineAction({
     createLabelsIfMissing: z.boolean().default(false),
   }),
   output: objectOutput,
-  options: { ...commonOptions, groupId: groupOptions, columnValues: columnOptions },
-  async run({ input, client, req }) {
-    const values = await encodedColumnValues(client, req, input.boardId, input.columnValues);
-    const data = await query<{ create_item: Record<string, unknown> }>(
-      client,
-      req,
+  options: { ...commonOptions, groupId: groupOptions, columnValues: columnOptions() },
+  async run({ input, client, signal }) {
+    const values = await encodedColumnValues(client, input.boardId, input.columnValues, signal);
+    const data = await client.query<{ create_item: Record<string, unknown> }>(
       'mutation($name: String!, $boardId: ID!, $groupId: String, $columnValues: JSON, $createLabelsIfMissing: Boolean) { create_item(item_name: $name, board_id: $boardId, group_id: $groupId, column_values: $columnValues, create_labels_if_missing: $createLabelsIfMissing) { id } }',
       { ...input, columnValues: values },
+      signal,
     );
 
     return data.create_item;
@@ -253,12 +254,11 @@ export const createUpdate = defineAction({
   description: 'Create an update on an item.',
   input: z.object({ itemId, body: z.string().min(1) }),
   output: objectOutput,
-  async run({ input, client, req }) {
-    const data = await query<{ create_update: Record<string, unknown> }>(
-      client,
-      req,
+  async run({ input, client, signal }) {
+    const data = await client.query<{ create_update: Record<string, unknown> }>(
       'mutation($itemId: ID!, $body: String!) { create_update(item_id: $itemId, body: $body) { id } }',
       input,
+      signal,
     );
 
     return data.create_update;
@@ -268,27 +268,16 @@ export const createUpdate = defineAction({
 export const listBoardItems = defineAction({
   slug: 'listBoardItems',
   label: { en: 'List board items' },
-  summary: ({ calls }) =>
-    calls.length === 1
-      ? 'listed monday.com board items'
-      : `listed monday.com board items ${calls.length} times`,
+  summary: times('listed monday.com board items'),
   description: 'List a board’s items and column values.',
   input: z.object({ workspaceId, boardId, columnIds: z.array(id).optional() }),
   output: z.array(objectOutput),
-  options: { ...commonOptions, columnIds: columnOptions },
-  async run({ input, client, req }) {
-    const fields = itemFields.replace('column_values {', 'column_values(ids: $columnIds) {');
-    const data = await query<{
-      boards: Array<{
-        items_page: {
-          items: Array<{ id: string; name: string; column_values: MondayColumnValue[] }>;
-        };
-      }>;
-    }>(
-      client,
-      req,
-      `query($boardId: ID!, $columnIds: [String!]) { boards(ids: [$boardId]) { items_page(query_params: { order_by: { column_id: "__last_updated__", direction: desc } }) { items { ${fields} } } } }`,
+  options: { ...commonOptions, columnIds: columnOptions() },
+  async run({ input, client, signal }) {
+    const data = await client.query<ItemsPage>(
+      `query($boardId: ID!, $columnIds: [String!]) { boards(ids: [$boardId]) { items_page(query_params: { order_by: { column_id: "__last_updated__", direction: desc } }) { items { ${itemFields} } } } }`,
       input,
+      signal,
     );
 
     return (data.boards[0]?.items_page.items ?? []).map(parseItem);
@@ -305,20 +294,12 @@ export const getItemColumnValues = defineAction({
   description: 'Get one item’s column values.',
   input: z.object({ workspaceId, boardId, itemId, columnIds: z.array(id).optional() }),
   output: objectOutput,
-  options: { ...commonOptions, itemId: itemOptions, columnIds: columnOptions },
-  async run({ input, client, req }) {
-    const fields = itemFields.replace('column_values {', 'column_values(ids: $columnIds) {');
-    const data = await query<{
-      boards: Array<{
-        items_page: {
-          items: Array<{ id: string; name: string; column_values: MondayColumnValue[] }>;
-        };
-      }>;
-    }>(
-      client,
-      req,
-      `query($boardId: ID!, $itemId: ID!, $columnIds: [String!]) { boards(ids: [$boardId]) { items_page(query_params: { ids: [$itemId] }) { items { ${fields} } } } }`,
+  options: { ...commonOptions, itemId: itemOptions, columnIds: columnOptions() },
+  async run({ input, client, signal }) {
+    const data = await client.query<ItemsPage>(
+      `query($boardId: ID!, $itemId: ID!, $columnIds: [String!]) { boards(ids: [$boardId]) { items_page(query_params: { ids: [$itemId] }) { items { ${itemFields} } } } }`,
       input,
+      signal,
     );
 
     const item = data.boards[0]?.items_page.items[0];
@@ -339,17 +320,11 @@ export const updateItemColumnValues = defineAction({
   description: 'Update multiple column values on an item.',
   input: z.object({ workspaceId, boardId, itemId, columnValues }),
   output: objectOutput,
-  options: { ...commonOptions, itemId: itemOptions, columnValues: columnOptions },
-  async run({ input, client, req }) {
-    const values = await encodedColumnValues(client, req, input.boardId, input.columnValues);
-    const data = await query<{ change_multiple_column_values: Record<string, unknown> }>(
-      client,
-      req,
-      'mutation($itemId: ID!, $boardId: ID!, $columnValues: JSON!) { change_multiple_column_values(item_id: $itemId, board_id: $boardId, column_values: $columnValues) { id name } }',
-      { ...input, columnValues: values },
-    );
+  options: { ...commonOptions, itemId: itemOptions, columnValues: columnOptions() },
+  async run({ input, client, signal }) {
+    const values = await encodedColumnValues(client, input.boardId, input.columnValues, signal);
 
-    return data.change_multiple_column_values;
+    return changeColumns(client, { ...input, columnValues: values }, signal);
   },
 });
 
@@ -368,15 +343,12 @@ export const updateItemName = defineAction({
   input: z.object({ workspaceId, boardId, itemId, name: z.string().min(1) }),
   output: objectOutput,
   options: { ...commonOptions, itemId: itemOptions },
-  async run({ input, client, req }) {
-    const data = await query<{ change_multiple_column_values: Record<string, unknown> }>(
+  async run({ input, client, signal }) {
+    return changeColumns(
       client,
-      req,
-      'mutation($itemId: ID!, $boardId: ID!, $columnValues: JSON!) { change_multiple_column_values(item_id: $itemId, board_id: $boardId, column_values: $columnValues) { id name } }',
       { ...input, columnValues: JSON.stringify({ name: input.name }) },
+      signal,
     );
-
-    return data.change_multiple_column_values;
   },
 });
 
@@ -404,10 +376,10 @@ export const uploadFileToColumn = defineAction({
   options: {
     ...commonOptions,
     itemId: itemOptions,
-    columnId: boardOptions('columns', (type) => type === 'file'),
+    columnId: columnOptions((type) => type === 'file'),
   },
-  async run({ input, client, req }) {
-    return client.upload(input, req.signal ?? undefined);
+  async run({ input, client, signal }) {
+    return client.upload(input, signal);
   },
 });
 

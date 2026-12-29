@@ -7,12 +7,13 @@ import {
   readUser,
   type TwoFactorContext,
   type TwoFactorUser,
+  writeUser,
   WRONG_CODE,
 } from './context.js';
 import { sendTwoFactorEmail } from './emails.js';
 import type { TwoFactorErrorCode } from './errors.js';
 import { clearCodeFailures, codeLockSeconds, recordCodeFailure, withCodeLock } from './lock.js';
-import { spendRecoveryCode } from './recovery.js';
+import { createRecoveryCodes, spendRecoveryCode } from './recovery.js';
 import { verifyTOTP } from './totp.js';
 
 export type CodeOutcome<T> =
@@ -153,18 +154,50 @@ export async function withStoredCode<T>({
   });
 }
 
-/** Checks the first code for a secret that isn't saved yet, refusing nothing but a wrong code. */
-export async function verifyNewSecret({
+/**
+ * Turns two-factor sign-in on when `code` proves the authenticator holds `secret` (still
+ * encrypted). Returns the recovery codes, or `null` for a wrong code. Call it inside the user's
+ * code lock.
+ */
+export async function enableTwoFactor({
   req,
+  slug,
+  id,
   secret,
   code,
+  sessions,
+  keep,
 }: {
   req: FrogBotRequest;
+  slug: string;
+  id: string | number;
   secret: string;
   code: string;
-}): Promise<number | null> {
-  return verifyTOTP({
+  sessions: 'all' | 'others';
+  keep?: string;
+}): Promise<string[] | null> {
+  const step = verifyTOTP({
     secret: await req.frogbot.config.connections.encryption.decrypt(secret),
     code,
   });
+
+  if (step === null) return null;
+
+  const { codes, hashes } = createRecoveryCodes();
+
+  await writeUser({
+    req,
+    slug,
+    id,
+    data: {
+      [FIELDS.enabled]: true,
+      [FIELDS.secret]: secret,
+      [FIELDS.recovery]: hashes,
+      [FIELDS.lastStep]: step,
+    },
+    sessions,
+    keep,
+  });
+
+  return codes;
 }

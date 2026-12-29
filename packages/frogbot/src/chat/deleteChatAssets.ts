@@ -4,11 +4,9 @@ import { toPayloadRequest } from '../seams/request.js';
 import type { FrogBotRequest } from '../types/request.js';
 import { POINTER_ID_SOURCE } from '../uploads/pointer.js';
 
-/** A per-chat collection whose documents can name a chat asset. */
+/** A per-chat collection, linked by its `chat` field, whose documents can name a chat asset. */
 export type AssetReferenceSource = {
   collection: string;
-  /** The relationship to the chats collection. Defaults to `chat`. */
-  chatField?: string;
   /** Fields scanned for `asset:<id>` text and `file-reference` parts. */
   fields?: string[];
   /** Relationship fields to the assets collection, read as asset ids. */
@@ -222,9 +220,9 @@ async function scanSource(
   },
   found: (chat: DocID, ids: string[]) => void,
 ): Promise<void> {
-  const { collection, chatField = 'chat', fields = [], relationships = [] } = source;
+  const { collection, fields = [], relationships = [] } = source;
   const select = Object.fromEntries(
-    [chatField, ...fields, ...relationships].map((field) => [field, true as const]),
+    ['chat', ...fields, ...relationships].map((field) => [field, true as const]),
   );
 
   for (let after: DocID | undefined; ;) {
@@ -232,8 +230,8 @@ async function scanSource(
       collection,
       where: {
         and: [
-          { [chatField]: { not_equals: chatId } },
-          { [`${chatField}.user`]: { equals: user } },
+          { chat: { not_equals: chatId } },
+          { 'chat.user': { equals: user } },
           ...(since ? [{ updatedAt: { greater_than_equal: since } }] : []),
           ...(after !== undefined ? [{ id: { greater_than: after } }] : []),
         ],
@@ -249,7 +247,7 @@ async function scanSource(
     });
 
     for (const doc of result.docs) {
-      const target = docID(doc[chatField]);
+      const target = docID(doc.chat);
 
       if (target === undefined) continue;
 

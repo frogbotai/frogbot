@@ -42,7 +42,7 @@ export function CalendarHeader<TMode extends HeaderMode = CalendarMode>({
 }: {
   /** Controls after the mode switch, such as the Unscheduled button. */
   actions?: ReactNode;
-  /** A phone-narrow calendar: one row, the modes in a menu instead of buttons, and no Fit (314 rule 2). */
+  /** A phone-narrow calendar: one row, the modes in a menu instead of buttons, and no Fit. */
   compact?: boolean;
   date: string;
   /** Replaces the date label, for views that show a range. */

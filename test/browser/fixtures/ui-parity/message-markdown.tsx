@@ -40,7 +40,7 @@ The end.`;
 createRoot(document.getElementById('root')!).render(
   <div id="g" style={{ maxWidth: 640, padding: 16 }}>
     <Message role="assistant">
-      <TextPart part={{ type: 'text', text, state: 'done' }} role="assistant" />
+      <TextPart part={{ type: 'text', text, state: 'done' }} />
     </Message>
   </div>,
 );

@@ -46,7 +46,35 @@ Pieces expose actions directly.
 - **As agent tools.** Pass only the actions your agent needs in `tools`, or pass the piece to expose all of its actions.
 - **On the server.** Call an action with `{ input, req }` to use the caller's credentials. Add `overrideAccess: true` for a trusted call with no user. From a custom tool, pass its context as `ctx` (`{ input, req: ctx.req, ctx }`), so a file the action saves lands in that tool's chat, as it does when the model calls the action.
 
-An action's `run` receives the agent run's `overrideAccess` (or the call's, default `false`) and forwards it to the files it reads and writes.
+An action's `run` receives:
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `input` | The parsed `input` schema | What the model or caller passed. |
+| `client` | The piece's client | Built with the caller's credential. |
+| `options` | The parsed `options` schema | The factory's options. |
+| `req` | `FrogBotRequest` | The current request, with `req.frogbot` and `req.user`. |
+| `signal` | `AbortSignal` | Aborts when the person stops the run or the request is cancelled. Pass it to every vendor call. |
+| `overrideAccess` | `boolean` | The agent run's trust flag, or the call's (default `false`). Forward it to Local API calls and to the files the action reads and writes. |
+| `instanceSlug` | `string` | The factory's `slug`, or the piece's own. Use it to key what the action stores. |
+
+`options` loaders and webhook trigger callbacks receive `signal` too. A poll has none, because no request started it.
+
+### Retry a rate-limited request
+
+`fetchWithRetry` waits as long as the vendor asks on a 429, or a 503 with `Retry-After`, and tries again up to 3 times. It returns the last response, so the client throws its own error:
+
+```ts
+import { fetchWithRetry } from 'frogbot/pieces'
+
+const response = await fetchWithRetry(
+  'https://api.example.com/items',
+  { headers: { authorization: `Bearer ${token}` }, signal },
+  { defaultWaitSeconds: 10 },
+)
+```
+
+`defaultWaitSeconds` (default `1`) is the wait when the vendor sends no `Retry-After`. No wait is longer than 120 seconds.
 
 An action is also a tool object, so you change one by spreading it: `{ ...googleSheets.updateRow, approval: 'ask' }` asks a person before each call and keeps the action's connection. Listed next to the whole piece, it replaces the piece's tool of the same slug. See [Change a tool you didn't write](/agents/overview#change-a-tool-you-didnt-write).
 
@@ -78,9 +106,7 @@ A piece's `icon` is its logo. It shows on every chat card for the piece's tool c
 
 Brand pieces use their brand's mark, and helper pieces a plain icon, such as `calculator` for Math Helper and `table` for CSV. A finished call keeps the logo in the text color rather than turning it green; a failed, denied or stopped call still tints it.
 
-These brand marks ship in `@frogbotai/ui/icons`, so an app can use them by name too, for example `admin.icon: 'brand-notion'`:
-
-`brand-airtable`, `brand-amex`, `brand-asana`, `brand-brave`, `brand-chat-gpt`, `brand-chrome`, `brand-claude-ai`, `brand-discord`, `brand-discover`, `brand-dropbox`, `brand-facebook`, `brand-figma`, `brand-frog-bot`, `brand-frog-bot-head`, `brand-git-hub`, `brand-git-lab`, `brand-google`, `brand-google-gemini`, `brand-hub-spot`, `brand-instagram`, `brand-jira`, `brand-linear`, `brand-linked-in`, `brand-mastercard`, `brand-mcp`, `brand-microsoft`, `brand-monday`, `brand-notion`, `brand-okta`, `brand-pager-duty`, `brand-post-hog`, `brand-reddit`, `brand-resend`, `brand-salesforce`, `brand-slack`, `brand-stripe`, `brand-telegram`, `brand-trello`, `brand-twilio`, `brand-twitter`, `brand-visa`, `brand-xero`, `brand-youtube`, `brand-zendesk`, `brand-zoom`.
+The brand marks ship in `@frogbotai/ui/icons`, so an app can use them by name too, for example `admin.icon: 'brand-notion'`. Type `brand-` in `admin.icon` and your editor lists them all; a name that doesn't exist stops startup with the full list.
 
 The marks pieces use are drawn in one color, `currentColor`, so they read in light and dark themes. Their sources and licenses are in [`packages/ui/src/icons/BRANDS.md`](https://github.com/frogbotai/frogbot/blob/main/packages/ui/src/icons/BRANDS.md).
 
@@ -90,24 +116,24 @@ Configure only the tools an agent needs. About 20 to 40 tools per agent is a pra
 
 ## Network access
 
-The HTTP and GraphQL pieces can request arbitrary URLs without an allowlist. Only assign them to trusted agents and treat access to private network addresses and cloud metadata endpoints as an intentional SSRF risk.
+The HTTP and GraphQL pieces can request any public URL without an allowlist, so only assign them to agents you trust. They refuse private network addresses and cloud metadata endpoints unless you create them with [`allowPrivateNetwork: true`](/pieces/index#read-web-pages-with-the-http-piece).
 
 ## File output
 
-Pieces that create files buffer the complete result in memory and write it to the collection marked [`file: true`](/upload/files). Set upload size limits appropriate for your deployment. In a chat with no marked collection, the file becomes a [chat asset](/chat/overview#chat-assets) of that chat, and the action's result gives its pointer, such as `asset:12`, as the file's ID. Anywhere else without a marked collection, those actions fail when they run:
+Pieces that create files buffer the complete result in memory and write it to the collection marked [`file: true`](/upload/files). Upload [size limits](/upload/overview#upload-limits) apply to files people upload, not to files a piece saves. In a chat with no marked collection, the file becomes a [chat asset](/chat/overview#chat-assets) of that chat, and the action's result gives its pointer, such as `asset:12`, as the file's ID. Anywhere else without a marked collection, those actions fail when they run:
 
 ```text
 [frogbot] QR Code requires a files collection. Add an upload collection with `file: true`.
 ```
 
-A custom piece saves a file with `createPieceFile`, which picks the files collection or the chat's assets and returns the saved document, its `id` the pointer in the chat case. Call `filesCollectionSlug` first to fail before any outside work; it returns the slug the file will be saved to or throws that error:
+A custom piece saves a file with `createPieceFile`, which picks the files collection or the chat's assets and returns `{ id, filename, mimeType, size, url? }`, its `id` the pointer in the chat case. Call `filesCollectionSlug` first to fail before any outside work; it returns the slug the file will be saved to or throws that error:
 
 ```ts
 import { createPieceFile, filesCollectionSlug } from 'frogbot/pieces'
 
 filesCollectionSlug(req, 'QR Code')
 
-const doc = await createPieceFile(req, 'QR Code', {
+const saved = await createPieceFile(req, 'QR Code', {
   overrideAccess,
   file: { data, mimeType: 'image/png', name: 'code.png' },
 })
@@ -138,7 +164,15 @@ A custom piece reads the document with `findPieceFile(req, piece, { id, override
 
 `looksLikePointer` matches leading spaces and any letter case, so ` Asset:12` is refused as a malformed pointer instead of being read as a bare ID.
 
-Use `pieceFileId` as the input schema for a file and `savedPieceFile` as the output schema for a saved one. `pieceFileId` tells the model to pass the pointer exactly as shown. An action that reads a file and returns a new one:
+`frogbot/pieces` exports the schemas for both:
+
+| Schema | Use it for |
+| --- | --- |
+| `pieceFileId` | A file the action takes. It tells the model to pass the pointer exactly as shown. |
+| `pieceFileInput` | A file with an optional new name: `{ fileId, name? }`. |
+| `savedPieceFile` | The output of an action that saves a file: what `createPieceFile` returns. |
+
+An action that reads a file and returns a new one:
 
 ```ts
 import { createPieceFile, pieceFileId, readPieceFile, savedPieceFile } from 'frogbot/pieces'
@@ -155,12 +189,11 @@ defineAction({
       maxBytes: 20_000_000,
     })
     const text = await ocr(source.data, source.mimeType)
-    const saved = await createPieceFile(req, 'OCR', {
+
+    return createPieceFile(req, 'OCR', {
       overrideAccess,
       file: { data: Buffer.from(text), name: `${source.filename}.txt`, mimeType: 'text/plain' },
     })
-
-    return { id: saved.id, filename: `${source.filename}.txt` }
   },
 })
 ```

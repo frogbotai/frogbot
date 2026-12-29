@@ -1,6 +1,7 @@
 import { quoted } from 'frogbot/pieces';
 import { z } from 'zod';
 
+import { repoPath } from './client.js';
 import { defineAction } from './define.js';
 import { repositoryOptions } from './options.js';
 import {
@@ -10,9 +11,22 @@ import {
   findUserOutput,
   issueOutput,
   repositoryInput,
+  userOutput,
 } from './schemas.js';
 
 const repository = { repository: repositoryInput };
+
+async function findOne<T>(request: Promise<T>) {
+  try {
+    return { found: true, result: await request };
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('(404)')) {
+      return { found: false, result: {} };
+    }
+
+    throw error;
+  }
+}
 
 export const findBranch = defineAction({
   slug: 'findBranch',
@@ -30,22 +44,12 @@ export const findBranch = defineAction({
   output: findBranchOutput,
   idempotent: true,
   options: repositoryOptions,
-  async run({ client, input }) {
-    try {
-      const result = await client.request(
-        `/repos/${input.repository.owner}/${input.repository.repo}/branches/${input.branch}`,
-        branchOutput,
-      );
-
-      return { found: true, result };
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('(404)')) {
-        return { found: false, result: {} };
-      }
-
-      throw error;
-    }
-  },
+  run: ({ client, input, signal }) =>
+    findOne(
+      client.request(`${repoPath(input.repository)}/branches/${input.branch}`, branchOutput, {
+        signal,
+      }),
+    ),
 });
 
 export const findIssue = defineAction({
@@ -68,7 +72,7 @@ export const findIssue = defineAction({
   output: findIssueOutput,
   idempotent: true,
   options: repositoryOptions,
-  async run({ client, input }) {
+  async run({ client, input, signal }) {
     const state = input.state === 'all' ? '' : ` state:${input.state}`;
     const result = await client.request(
       '/search/issues',
@@ -78,6 +82,7 @@ export const findIssue = defineAction({
           q: `repo:${input.repository.owner}/${input.repository.repo} is:issue in:title "${input.title}"${state}`,
           per_page: 1,
         },
+        signal,
       },
     );
 
@@ -100,20 +105,6 @@ export const findUser = defineAction({
   input: z.object({ username: z.string().min(1) }),
   output: findUserOutput,
   idempotent: true,
-  async run({ client, input }) {
-    try {
-      const result = await client.request(
-        `/users/${input.username}`,
-        z.looseObject({ id: z.number().int(), login: z.string() }),
-      );
-
-      return { found: true, result };
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('(404)')) {
-        return { found: false, result: {} };
-      }
-
-      throw error;
-    }
-  },
+  run: ({ client, input, signal }) =>
+    findOne(client.request(`/users/${input.username}`, userOutput, { signal })),
 });

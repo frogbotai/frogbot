@@ -29,7 +29,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@frogbotai/piece-oidc": "workspace:*"
+    "@frogbotai/piece-oidc": "workspace:*",
+    "zod": "^4.3.6"
   },
   "peerDependencies": {
     "frogbot": "workspace:*"

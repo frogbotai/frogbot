@@ -2,7 +2,13 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { startStubChatModel, type StubChatModel } from '../__helpers/shared/StubChatModel';
 import { composerInput, fillComposer } from './__helpers/composer';
-import { chatsSlug, modelPort, researchPort, sources } from './fixtures/deep-research/shared';
+import {
+  agentSlug,
+  chatsSlug,
+  modelPort,
+  researchPort,
+  sources,
+} from './fixtures/deep-research/shared';
 
 const queries = JSON.stringify({ queries: [{ query: 'how far frogs jump', goal: 'Distances.' }] });
 const learnings = JSON.stringify({
@@ -55,7 +61,15 @@ async function startResearch(page: Page) {
   );
 
   await fillComposer(page, 'Research how far frogs jump');
+
+  const reply = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `/api/agents/${agentSlug}` &&
+      response.request().method() === 'POST',
+  );
+
   await composerInput(page).press('Enter');
+  expect(await (await reply).finished()).toBeNull();
   await expect(page.getByText('It is running. The card shows progress.')).toBeVisible();
 
   return page.locator('[data-part="tool"]').filter({ hasText: 'Frog report' });

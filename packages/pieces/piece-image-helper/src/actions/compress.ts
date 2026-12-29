@@ -1,12 +1,15 @@
-import Jimp from 'jimp';
+import { pieceFileId, savedPieceFile } from 'frogbot/pieces';
 import { z } from 'zod';
 
 import { defineAction } from '../define.js';
-import { imageFile, loadImage, savedImage, saveImage } from '../files.js';
+import { openImage, saveImage } from '../files.js';
 
 const inputSchema = z.object({
-  image: imageFile.meta({ label: 'Image' }),
-  quality: z.union([z.literal(90), z.literal(60)]),
+  image: pieceFileId.meta({ label: 'Image' }),
+  quality: z
+    .union([z.literal(90), z.literal(60)])
+    .default(60)
+    .describe('JPEG only. A PNG is reduced to 256 colors instead.'),
   format: z.enum(['jpg', 'png']),
   resultFileName: z.string().min(1).optional(),
 });
@@ -18,24 +21,20 @@ export const compress = defineAction({
     calls.length === 1
       ? `compressed an image to ${calls[0].input.format.toUpperCase()}`
       : `compressed ${calls.length} images`,
-  description: 'Compress an image with the selected quality.',
+  description: 'Compress an image to a JPEG or PNG.',
   input: inputSchema,
-  output: savedImage,
+  output: savedPieceFile,
   async run({ input, req, overrideAccess }) {
-    const source = await loadImage(req, input.image, overrideAccess);
-    const image = await Jimp.read(source.data);
-    const mimeType = input.format === 'jpg' ? Jimp.MIME_JPEG : Jimp.MIME_PNG;
-
-    image.quality(input.quality);
-
-    const data = await image.getBufferAsync(mimeType);
+    const { image } = await openImage({ req, id: input.image, overrideAccess });
 
     return saveImage({
       req,
       overrideAccess,
-      data,
-      name: `${input.resultFileName ?? 'image'}.${input.format}`,
-      mimeType,
+      name: input.resultFileName,
+      image:
+        input.format === 'jpg'
+          ? image.jpeg({ quality: input.quality })
+          : image.png({ palette: true }),
     });
   },
 });

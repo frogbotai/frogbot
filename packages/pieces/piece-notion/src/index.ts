@@ -15,7 +15,6 @@ import { customApiCall } from './actions/customApiCall.js';
 import { getPageMarkdown, listPages } from './actions/pages.js';
 import {
   findDatabaseItem,
-  findPage,
   getBlockContent,
   getPageComments,
   retrieveDatabase,
@@ -28,32 +27,6 @@ import {
   updatedDatabaseItem,
   updatedPage,
 } from './triggers/polling.js';
-
-export const notionActions = [
-  'listDatabases',
-  'createDatabaseItem',
-  'updateDatabaseItem',
-  'findDatabaseItem',
-  'listDatabasePages',
-  'createPage',
-  'appendToPage',
-  'getBlockContent',
-  'archiveDatabaseItem',
-  'restoreDatabaseItem',
-  'addComment',
-  'retrieveDatabase',
-  'getPageComments',
-  'findPage',
-  'listPages',
-  'getPageMarkdown',
-  'customApiCall',
-] as const;
-export const notionTriggers = [
-  'newDatabaseItem',
-  'updatedDatabaseItem',
-  'newComment',
-  'updatedPage',
-] as const;
 
 export const createNotion = definePiece({
   slug: 'notion',
@@ -87,7 +60,6 @@ export const createNotion = definePiece({
     addComment,
     retrieveDatabase,
     getPageComments,
-    findPage,
     listPages,
     getPageMarkdown,
     customApiCall,

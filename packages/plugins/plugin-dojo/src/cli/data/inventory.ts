@@ -1,7 +1,7 @@
 import type { Dirent } from 'node:fs';
 import { mkdtemp, readdir, realpath, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 
 import type { DatabaseAdapter, DatabaseSnapshot } from 'frogbot';
 import { isInternalCollection } from 'frogbot/internal';
@@ -10,7 +10,8 @@ import type { SanitizedCollectionConfig, SanitizedConfig } from 'payload';
 import { formatLabels } from 'payload/shared';
 import toSnakeCase from 'to-snake-case';
 
-import { neverShared } from '../files.js';
+import { inside, laptopOnly } from '../files.js';
+import { count } from '../format.js';
 
 const laptopTables = [
   'payload_jobs',
@@ -20,7 +21,7 @@ const laptopTables = [
   'frogbot_trigger_subscriptions',
 ];
 
-const neverBrought = ignore().add(neverShared).add('.payload-staged-uploads');
+const neverBrought = ignore().add(laptopOnly).add('.payload-staged-uploads');
 
 export type DataCount = {
   slug: string;
@@ -70,7 +71,7 @@ export async function takeInventory({
 
   if (!snapshot) return 'unsupported';
 
-  const folder = await mkdtemp(join(tmpdir(), 'frogbot-share-'));
+  const folder = await mkdtemp(join(tmpdir(), 'frogbot-deploy-'));
   const dispose = () => rm(folder, { recursive: true, force: true });
 
   try {
@@ -136,7 +137,7 @@ export async function takeInventory({
 export function describeData({ counts, fileCount }: Pick<DataInventory, 'counts' | 'fileCount'>) {
   return [
     ...counts.map(({ count, label }) => `${count} ${label}`),
-    ...(fileCount > 0 ? [`${fileCount} ${fileCount === 1 ? 'file' : 'files'}`] : []),
+    ...(fileCount > 0 ? [count(fileCount, 'file')] : []),
   ].join(', ');
 }
 
@@ -204,7 +205,7 @@ async function uploadedFiles(
 
     if (!folder) continue;
 
-    if (!isInside(realRoot, folder)) {
+    if (inside(realRoot, folder) === undefined) {
       found.leftFolders.push(`${collection.slug} (${staticDir})`);
       continue;
     }
@@ -228,12 +229,6 @@ async function uploadedFiles(
   }
 
   return found;
-}
-
-function isInside(root: string, folder: string): boolean {
-  const path = relative(root, folder);
-
-  return path !== '' && path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
 }
 
 function refusedByDojo(key: string): boolean {

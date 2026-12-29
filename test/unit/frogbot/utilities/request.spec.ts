@@ -1,5 +1,5 @@
 import { APIError as PayloadAPIError } from 'payload';
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   addDataAndFileToRequest,
@@ -7,7 +7,7 @@ import {
   APIError,
   type FrogBotRequest,
   headersWithCors,
-  type SanitizedCollectionConfig,
+  readJSONObject,
 } from '../../../../packages/frogbot/src/index.js';
 
 function request(init: RequestInit & { config?: object; data?: object; url?: string }) {
@@ -20,15 +20,6 @@ function request(init: RequestInit & { config?: object; data?: object; url?: str
 }
 
 describe('request helpers', () => {
-  it('takes FrogBotRequest, not Payload request types', () => {
-    expectTypeOf(addDataAndFileToRequest).parameter(0).toEqualTypeOf<FrogBotRequest>();
-    expectTypeOf(addLocalesToRequestFromData).parameter(0).toEqualTypeOf<FrogBotRequest>();
-    expectTypeOf(headersWithCors)
-      .parameter(0)
-      .toEqualTypeOf<{ headers: Headers; req: Partial<FrogBotRequest> }>();
-    expectTypeOf<SanitizedCollectionConfig>().toHaveProperty('slug');
-  });
-
   it('re-exports the APIError class', () => {
     const error = new APIError('You have sent too many requests', 429);
 
@@ -46,6 +37,25 @@ describe('request helpers', () => {
     await addDataAndFileToRequest(req);
 
     expect(req.data).toEqual({ title: 'Hello' });
+  });
+
+  it('reads a JSON object body', async () => {
+    const req = request({ method: 'POST', body: JSON.stringify({ title: 'Hello' }) });
+
+    expect(await readJSONObject(req)).toEqual({ title: 'Hello' });
+  });
+
+  it.each([
+    ['an array', '[]'],
+    ['a string', '"hello"'],
+    ['null', 'null'],
+    ['broken JSON', '{"title":'],
+    ['no body', undefined],
+  ])('refuses %s where a JSON object belongs', async (_label, body) => {
+    await expect(readJSONObject(request({ method: 'POST', body }))).rejects.toMatchObject({
+      code: 'request.invalid-json',
+      status: 400,
+    });
   });
 
   it('adds the locale from request data', () => {

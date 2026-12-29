@@ -88,14 +88,35 @@ export function findRecords(
   };
 }
 
-function getInputOf(collection: Setup['collection']) {
+function recordInputOf(collection: Setup['collection']) {
   return z.object({ collection, id: idSchema, draft: draftInput }).strict();
+}
+
+type RecordInput = z.output<ReturnType<typeof recordInputOf>>;
+
+async function readRecord({
+  name,
+  input,
+  ctx,
+}: {
+  name: string;
+  input: RecordInput;
+  ctx: Pick<ToolCtx, 'req' | 'overrideAccess'>;
+}): Promise<RecordDoc> {
+  return ctx.req.frogbot.findByID({
+    collection: collectionOf(name, input.collection, ctx),
+    id: input.id,
+    depth: 0,
+    req: ctx.req,
+    overrideAccess: ctx.overrideAccess,
+    ...(input.draft !== undefined ? { draft: input.draft } : {}),
+  });
 }
 
 /** The `get_record` tool: reads one record by `id` from the listed collections, as the run's user. */
 export function getRecord(
   options: RecordToolOptions,
-): Tool<ReturnType<typeof getInputOf>, RecordDoc> {
+): Tool<ReturnType<typeof recordInputOf>, RecordDoc> {
   const { name, listed, collection } = setup('getRecord', options);
 
   return {
@@ -103,24 +124,11 @@ export function getRecord(
     label: { en: 'Read record' },
     summary: ({ calls }) => named(calls, 'read'),
     description: `Read one record by id from one of these collections: ${listed}. ${untrusted}`,
-    inputSchema: getInputOf(collection),
+    inputSchema: recordInputOf(collection),
     annotations: { readOnlyHint: true, openWorldHint: false },
     approval: options.approval ?? false,
-    async execute(input, ctx) {
-      return ctx.req.frogbot.findByID({
-        collection: collectionOf(name, input.collection, ctx),
-        id: input.id,
-        depth: 0,
-        req: ctx.req,
-        overrideAccess: ctx.overrideAccess,
-        ...(input.draft !== undefined ? { draft: input.draft } : {}),
-      });
-    },
+    execute: (input, ctx) => readRecord({ name, input, ctx }),
   };
-}
-
-function openInputOf(collection: Setup['collection']) {
-  return z.object({ collection, id: idSchema, draft: draftInput }).strict();
 }
 
 const openOutput = z
@@ -153,24 +161,12 @@ const reasons: Record<OpenRecordOutput['status'], readonly (string | undefined)[
  */
 export function openRecord(
   options: OpenRecordOptions,
-): ClientTool<ReturnType<typeof openInputOf>, typeof openOutput> {
+): ClientTool<ReturnType<typeof recordInputOf>, typeof openOutput> {
   const { name, listed, collection } = setup('openRecord', options, ['collections']);
 
-  type Input = z.output<ReturnType<typeof openInputOf>>;
-
-  const read = (ctx: Pick<ToolCtx, 'req' | 'overrideAccess'>, input: Input) =>
-    ctx.req.frogbot.findByID({
-      collection: collectionOf(name, input.collection, ctx),
-      id: input.id,
-      depth: 0,
-      req: ctx.req,
-      overrideAccess: ctx.overrideAccess,
-      ...(input.draft !== undefined ? { draft: input.draft } : {}),
-    });
-
-  const readable = async (req: ToolCtx['req'], input: Input) => {
+  const readable = async (req: ToolCtx['req'], input: RecordInput) => {
     try {
-      await read({ req, overrideAccess: false }, input);
+      await readRecord({ name, input, ctx: { req, overrideAccess: false } });
 
       return true;
     } catch {
@@ -197,13 +193,13 @@ export function openRecord(
       "Their browser answers with `status`: `shown` when the panel shows it; `held` when unsaved edits kept the record named by `showing` on screen; `unavailable` when there is no panel to show it or they can't read it (`reason`).",
       "Unless it is `shown`, don't say the record is open: tell them its link under your answer opens it.",
     ].join(' '),
-    inputSchema: openInputOf(collection),
+    inputSchema: recordInputOf(collection),
     outputSchema: openOutput,
     ownRow: false,
     client: {
       kind: 'record-panel',
       validate: async ({ req, input, output }) => {
-        const call = input as Input;
+        const call = input as RecordInput;
         const answer = output as OpenRecordOutput;
 
         if (answer.collection !== call.collection || String(answer.id) !== String(call.id)) {
@@ -224,7 +220,7 @@ export function openRecord(
     sources: async (output, ctx, input) =>
       output.status === 'unavailable'
         ? []
-        : [recordSource(ctx, input.collection, await read(ctx, input))],
+        : [recordSource(ctx, input.collection, await readRecord({ name, input, ctx }))],
   };
 }
 

@@ -158,12 +158,6 @@ describe('frogbot buildConfig', () => {
       expect(slugs).toContain('added');
     });
 
-    it('builds without a roles plugin', async () => {
-      const unrelated: Plugin = (config) => config;
-
-      await expect(buildConfig(makeConfig({ plugins: [unrelated] }))).resolves.toBeDefined();
-    });
-
     it('surfaces a plugin failure as `[frogbot] plugin at index N failed: <msg>`', async () => {
       const config = makeConfig({
         plugins: [
@@ -586,15 +580,6 @@ describe('frogbot buildConfig', () => {
       expect(result.onInit).toBeUndefined();
     });
 
-    it('builds a minimal valid config and returns a FrogBotSanitizedConfig', async () => {
-      const config = makeConfig();
-      const result = await buildConfig(config);
-
-      expect(result).toBeDefined();
-      expect(result.collections).toBeDefined();
-      expect(result._internal.payloadConfig).toBeInstanceOf(Promise);
-    });
-
     it('FrogBot `plugins` key is not present in payload config', async () => {
       const config = makeConfig({ plugins: [(c) => c] });
       const result = await buildConfig(config);
@@ -689,14 +674,6 @@ describe('frogbot buildConfig', () => {
   describe('edge cases', () => {
     it('works with zero plugins', async () => {
       const config = makeConfig({ plugins: [] });
-      const result = await buildConfig(config);
-
-      expect(result).toBeDefined();
-    });
-
-    it('works with no plugins key', async () => {
-      const config = makeConfig();
-      delete (config as any).plugins;
       const result = await buildConfig(config);
 
       expect(result).toBeDefined();

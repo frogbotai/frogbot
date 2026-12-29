@@ -1,9 +1,8 @@
 import { z } from 'zod';
 
-import { signal } from '../client.js';
 import { definePollingTrigger } from '../define.js';
 import { issue } from '../records.js';
-import { jqlInput, pollIssues } from './poll.js';
+import { changesTo, jqlInput, pollIssues } from './poll.js';
 
 const assignee = z.object({ accountId: z.string().nullish(), displayName: z.string().nullish() });
 
@@ -24,7 +23,7 @@ export const issueAssigned = definePollingTrigger({
     issue,
     change: z.object({ from: assignee, to: assignee, by: z.unknown(), at: z.string() }),
   }),
-  async run({ client, input, cursor, req }) {
+  async run({ client, input, cursor, signal }) {
     const target = input.assignedToMe
       ? ' TO currentUser()'
       : input.assignee
@@ -38,27 +37,24 @@ export const issueAssigned = definePollingTrigger({
       scope: (window) => `assignee CHANGED${target} AFTER ${window}`,
       expand: ['changelog'],
       items: ({ changelog, ...item }) =>
-        (changelog?.histories ?? []).flatMap((history) =>
-          history.items
-            .filter((change) => change.fieldId === 'assignee' || change.field === 'assignee')
-            .filter(
-              (change) => input.assignedToMe || !input.assignee || change.to === input.assignee,
-            )
-            .map((change) => ({
-              id: history.id,
-              epoch: Date.parse(history.created),
-              event: {
-                issue: item,
-                change: {
-                  from: { accountId: change.from, displayName: change.fromString },
-                  to: { accountId: change.to, displayName: change.toString },
-                  by: history.author,
-                  at: history.created,
-                },
+        changesTo(changelog, 'assignee')
+          .filter(
+            ({ change }) => input.assignedToMe || !input.assignee || change.to === input.assignee,
+          )
+          .map(({ change, history }) => ({
+            id: history.id,
+            epoch: Date.parse(history.created),
+            event: {
+              issue: item,
+              change: {
+                from: { accountId: change.from, displayName: change.fromString },
+                to: { accountId: change.to, displayName: change.toString },
+                by: history.author,
+                at: history.created,
               },
-            })),
-        ),
-      signal: signal(req),
+            },
+          })),
+      signal,
     });
   },
 });

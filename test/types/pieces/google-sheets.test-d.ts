@@ -1,4 +1,5 @@
 import { createGoogleSheets } from '@frogbotai/piece-google-sheets';
+import type { SavedPieceFile } from 'frogbot/pieces';
 import { expectTypeOf } from 'vitest';
 
 const sheets = createGoogleSheets({ auth: { accessToken: 'token' } });
@@ -15,13 +16,7 @@ expectTypeOf<Parameters<typeof sheets.exportWorksheet>[0]['input']>().toEqualTyp
 }>();
 
 expectTypeOf(exported).toEqualTypeOf<
-  Promise<
-    | { text: string; format: 'csv' | 'tsv' }
-    | {
-        file: { id: string | number; filename: string; url?: string | undefined };
-        format: 'csv' | 'tsv';
-      }
-  >
+  Promise<{ text: string; format: 'csv' | 'tsv' } | { file: SavedPieceFile; format: 'csv' | 'tsv' }>
 >();
 
 const _exportWorksheetRejectsCreateSpreadsheetInput = () =>

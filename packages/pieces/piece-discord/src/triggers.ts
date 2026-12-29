@@ -3,9 +3,6 @@ import { z } from 'zod';
 import { discordObject } from './client.js';
 import { defineAppTrigger } from './define.js';
 
-const triggerInput = z.object({});
-const triggerOutput = discordObject;
-
 function nonempty(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
@@ -47,8 +44,8 @@ function appTrigger<const TSlug extends string>(slug: TSlug, description: string
     description,
     type: 'app',
     event: slug,
-    input: triggerInput,
-    output: triggerOutput,
+    input: z.object({}),
+    output: discordObject,
     sample: {},
     run({ req }) {
       const delivery = discordObject.parse(req.data);

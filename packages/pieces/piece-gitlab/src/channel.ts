@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { createGitlabClient, type GitlabClient } from './client.js';
 import type { GitlabAuth, GitlabOptions } from './config.js';
-import { gitlabQuestions } from './questions/index.js';
+import { gitlabQuestions } from './questions.js';
 import { sameSecret, validSignature } from './webhook.js';
 
 type AdapterRequestOptions = Parameters<GitLabAdapter['request']>[2];

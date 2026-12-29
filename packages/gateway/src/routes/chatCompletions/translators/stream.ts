@@ -1,12 +1,11 @@
 import type { TextStreamPart, ToolSet } from 'ai';
 
-import {
-  extractOpenAIStreamErrorInfo,
-  type StreamErrorMaskOptions,
-} from '../../../shared/extractStreamErrorInfo.js';
+import type { ErrorResponseOptions } from '../../../errors/envelope.js';
+import { extractOpenAIStreamErrorInfo } from '../../../shared/extractStreamErrorInfo.js';
 import { peekRawValue } from '../../../shared/rawPeek.js';
 import { toReasoningDetail } from '../../../shared/toReasoningDetail.js';
-import type { OpenAIReasoningDetail } from './types.js';
+import { mapFinishReason, toOpenAIUsage } from './toOpenAIResponse.js';
+import type { OpenAIReasoningDetail, OpenAIUsage } from './types.js';
 
 export type OpenAIStreamChunk = {
   id: string;
@@ -16,7 +15,7 @@ export type OpenAIStreamChunk = {
   system_fingerprint?: string | null;
   service_tier?: string | null;
   choices: OpenAIStreamChoice[];
-  usage?: OpenAIStreamUsage | null;
+  usage?: OpenAIUsage | null;
   error?: {
     message: string;
     type: string;
@@ -49,19 +48,6 @@ type OpenAIStreamToolCallDelta = {
   };
 };
 
-type OpenAIStreamUsage = {
-  prompt_tokens: number;
-  completion_tokens: number;
-  total_tokens: number;
-  prompt_tokens_details?: {
-    cached_tokens?: number;
-    cache_write_tokens?: number;
-  };
-  completion_tokens_details?: {
-    reasoning_tokens?: number;
-  };
-};
-
 type StreamState = {
   roleEmitted: boolean;
   toolCallIndices: Map<string, number>;
@@ -75,11 +61,11 @@ type StreamState = {
   serviceTier: string | null;
   includeUsage: boolean;
   refusal: string | null;
-  maskOpts: StreamErrorMaskOptions;
+  maskOpts: ErrorResponseOptions;
 };
 
 function createStreamState(
-  args: { model: string; includeUsage?: boolean } & StreamErrorMaskOptions,
+  args: { model: string; includeUsage?: boolean } & ErrorResponseOptions,
 ): StreamState {
   return {
     roleEmitted: false,
@@ -107,7 +93,7 @@ export function createOpenAIStreamTransform(
   args: {
     model: string;
     includeUsage?: boolean;
-  } & StreamErrorMaskOptions,
+  } & ErrorResponseOptions,
 ): TransformStream<TextStreamPart<ToolSet>, string> {
   const state = createStreamState(args);
 
@@ -125,13 +111,7 @@ export function createOpenAIStreamTransform(
 function partToChunks(part: TextStreamPart<ToolSet>, state: StreamState): OpenAIStreamChunk[] {
   switch (part.type) {
     case 'text-delta': {
-      const delta: OpenAIStreamDelta = { content: part.text };
-      if (!state.roleEmitted) {
-        delta.role = 'assistant';
-        state.roleEmitted = true;
-      }
-
-      return [makeChunk(state, { delta, finish_reason: null })];
+      return [contentChunk(state, { content: part.text })];
     }
 
     case 'reasoning-delta': {
@@ -148,17 +128,7 @@ function partToChunks(part: TextStreamPart<ToolSet>, state: StreamState): OpenAI
         index,
       });
 
-      const delta: OpenAIStreamDelta = {
-        reasoning_content: part.text,
-        reasoning_details: [detail],
-      };
-
-      if (!state.roleEmitted) {
-        delta.role = 'assistant';
-        state.roleEmitted = true;
-      }
-
-      return [makeChunk(state, { delta, finish_reason: null })];
+      return [contentChunk(state, { reasoning_content: part.text, reasoning_details: [detail] })];
     }
 
     case 'tool-input-start': {
@@ -168,23 +138,18 @@ function partToChunks(part: TextStreamPart<ToolSet>, state: StreamState): OpenAI
         state.toolCallIndices.set(part.id, index);
       }
 
-      const delta: OpenAIStreamDelta = {
-        tool_calls: [
-          {
-            index,
-            id: part.id,
-            type: 'function',
-            function: { name: part.toolName, arguments: '' },
-          },
-        ],
-      };
-
-      if (!state.roleEmitted) {
-        delta.role = 'assistant';
-        state.roleEmitted = true;
-      }
-
-      return [makeChunk(state, { delta, finish_reason: null })];
+      return [
+        contentChunk(state, {
+          tool_calls: [
+            {
+              index,
+              id: part.id,
+              type: 'function',
+              function: { name: part.toolName, arguments: '' },
+            },
+          ],
+        }),
+      ];
     }
 
     case 'tool-input-delta': {
@@ -203,46 +168,10 @@ function partToChunks(part: TextStreamPart<ToolSet>, state: StreamState): OpenAI
 
     case 'finish-step': {
       const finishReason = mapFinishReason(part.finishReason);
-      const chunk = makeChunk(state, {
-        delta: {},
-        finish_reason: finishReason,
-      });
+      const usage = toOpenAIUsage(part.usage);
+      const chunk = makeChunk(state, { delta: {}, finish_reason: finishReason });
 
-      const usage: OpenAIStreamUsage = {
-        prompt_tokens: part.usage.inputTokens ?? 0,
-        completion_tokens: part.usage.outputTokens ?? 0,
-        total_tokens: part.usage.totalTokens ?? 0,
-      };
-
-      if (
-        part.usage.inputTokenDetails?.cacheReadTokens !== undefined ||
-        part.usage.inputTokenDetails?.cacheWriteTokens !== undefined
-      ) {
-        usage.prompt_tokens_details = {
-          ...(part.usage.inputTokenDetails.cacheReadTokens !== undefined
-            ? { cached_tokens: part.usage.inputTokenDetails.cacheReadTokens }
-            : {}),
-          ...(part.usage.inputTokenDetails.cacheWriteTokens !== undefined
-            ? {
-                cache_write_tokens: part.usage.inputTokenDetails.cacheWriteTokens,
-              }
-            : {}),
-        };
-      }
-
-      if (part.usage.outputTokenDetails?.reasoningTokens !== undefined) {
-        usage.completion_tokens_details = {
-          reasoning_tokens: part.usage.outputTokenDetails.reasoningTokens,
-        };
-      }
-
-      if (state.includeUsage) {
-        return [chunk, makeUsageChunk(state, usage)];
-      }
-
-      chunk.usage = usage;
-
-      return [chunk];
+      return state.includeUsage ? [chunk, { ...chunk, choices: [], usage }] : [{ ...chunk, usage }];
     }
 
     case 'raw': {
@@ -258,13 +187,8 @@ function partToChunks(part: TextStreamPart<ToolSet>, state: StreamState): OpenAI
 
         if (extras.refusal) {
           state.refusal = (state.refusal ?? '') + extras.refusal;
-          const delta: OpenAIStreamDelta = { refusal: extras.refusal };
-          if (!state.roleEmitted) {
-            delta.role = 'assistant';
-            state.roleEmitted = true;
-          }
 
-          return [makeChunk(state, { delta, finish_reason: null })];
+          return [contentChunk(state, { refusal: extras.refusal })];
         }
       }
 
@@ -289,6 +213,16 @@ function partToChunks(part: TextStreamPart<ToolSet>, state: StreamState): OpenAI
   }
 }
 
+function contentChunk(state: StreamState, delta: OpenAIStreamDelta): OpenAIStreamChunk {
+  const first = !state.roleEmitted;
+  state.roleEmitted = true;
+
+  return makeChunk(state, {
+    delta: first ? { ...delta, role: 'assistant' } : delta,
+    finish_reason: null,
+  });
+}
+
 function makeChunk(
   state: StreamState,
   choice: { delta: OpenAIStreamDelta; finish_reason: string | null },
@@ -308,37 +242,4 @@ function makeChunk(
   }
 
   return chunk;
-}
-
-function makeUsageChunk(state: StreamState, usage: OpenAIStreamUsage): OpenAIStreamChunk {
-  return {
-    id: state.responseId,
-    object: 'chat.completion.chunk',
-    created: state.created,
-    model: state.model,
-    ...(state.systemFingerprint ? { system_fingerprint: state.systemFingerprint } : {}),
-    ...(state.serviceTier ? { service_tier: state.serviceTier } : {}),
-    choices: [],
-    usage,
-  };
-}
-
-function mapFinishReason(reason: string): string {
-  switch (reason) {
-    case 'stop':
-      return 'stop';
-    case 'length':
-      return 'length';
-    case 'tool-calls':
-      return 'tool_calls';
-    case 'content-filter':
-      return 'content_filter';
-    case 'error':
-      return 'error';
-    case 'other':
-    case 'unknown':
-      return 'other';
-    default:
-      return 'stop';
-  }
 }

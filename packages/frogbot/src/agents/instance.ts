@@ -24,6 +24,11 @@ import type { CompactionParts } from '../chat/compaction/stream.js';
 import { createCompactionParts } from '../chat/compaction/stream.js';
 import { generateMessage } from '../chat/generateMessage.js';
 import { persistAssistantMessage } from '../chat/messagePersistence.js';
+import { reasoningAuthor, stepReasoning } from '../chat/modelInput/foreignReasoning.js';
+import { sortToolKeys } from '../chat/modelInput/sortKeys.js';
+import { toAgentModelMessages } from '../chat/modelInput/toAgentModelMessages.js';
+import type { AttachmentHashes } from '../chat/modelInput/toModelInput.js';
+import { toModelInput } from '../chat/modelInput/toModelInput.js';
 import { actorFromRequest } from '../chat/turn/actor.js';
 import { messagesConfig, repairInterruptedParts } from '../chat/turn/messages.js';
 import { promoteQueuedMessage, promoteSteerMessages } from '../chat/turn/queue.js';
@@ -34,7 +39,7 @@ import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
 import type { FrogBot } from '../frogbot.js';
-import type { MCPConnections } from '../mcp/connections.js';
+import { bindMCPConnections, type MCPConnections } from '../mcp/connections.js';
 import { resolveMCPTools } from '../mcp/tools.js';
 import type { CompactionInput } from '../memory/agent.js';
 import { startAfterTurn, startBeforeCompaction } from '../memory/agent.js';
@@ -46,10 +51,6 @@ import { resolveToolApproval, toApprovalStatus } from '../tools/approval.js';
 import type { ToolCtx } from '../tools/types.js';
 import { isClientTool } from '../tools/types.js';
 import type { FrogBotRequest } from '../types/request.js';
-import { reasoningAuthor, stepReasoning } from '../uploads/foreignReasoning.js';
-import { toAgentModelMessages } from '../uploads/toAgentModelMessages.js';
-import type { AttachmentHashes } from '../uploads/toModelInput.js';
-import { toModelInput } from '../uploads/toModelInput.js';
 import type { ToolFileCache } from '../uploads/toolFiles.js';
 import { loadToolFiles, toolFilesToUser } from '../uploads/toolFiles.js';
 import { askDepthLimit, consultChain } from './askAgent/chain.js';
@@ -385,12 +386,14 @@ export function createAgentInstance(
               resolve: (name) => resolveModel(name, config),
             });
 
-            return toModelInput({
-              messages: toolFilesToUser({ messages: reasoned, provider: chatModel.provider }),
-              inputs,
-              provider,
-              hashes: run.hashes,
-            });
+            return sortToolKeys(
+              toModelInput({
+                messages: toolFilesToUser({ messages: reasoned, provider: chatModel.provider }),
+                inputs,
+                provider,
+                hashes: run.hashes,
+              }),
+            );
           };
 
           const loaded = await loadToolFiles({
@@ -1032,6 +1035,8 @@ export function createAgentInstance(
     stream,
     streamMessage,
   };
+
+  bindMCPConnections(instance, deps.mcp);
 
   return instance;
 }

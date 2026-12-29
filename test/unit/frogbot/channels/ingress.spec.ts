@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Adapter } from '../../../../packages/frogbot/node_modules/chat/dist/index.js';
 import { getChannelHost } from '../../../../packages/frogbot/src/channels/host.js';
 import { definePiece } from '../../../../packages/frogbot/src/pieces/definePiece.js';
-import { channelFixture, deferred } from './helpers.js';
+import { channelFixture } from './helpers.js';
 import { ingressFixture } from './ingress.js';
 
 const fixtures: ReturnType<typeof ingressFixture>[] = [];
@@ -71,7 +71,7 @@ describe('ChannelHost ingress-only lifecycle', () => {
     await initialize();
 
     expect(factory).not.toHaveBeenCalled();
-    expect(getChannelHost(frogbot as never)!.hasGatewayAdapters()).toBe(false);
+    expect(getChannelHost(frogbot as never)!.gateway.hasAdapters()).toBe(false);
   });
 
   it.each([false, true])('initializes once, channel = %s', async (conversational) => {
@@ -128,28 +128,9 @@ describe('ChannelHost ingress-only lifecycle', () => {
     expect(await secondChat.getState().get('key')).toBe('second');
   });
 
-  it('drains every initialized ingress adapter when a later initialization fails', async () => {
-    const first = fixture({ slug: 'first' });
-    const second = fixture({ slug: 'second' });
-    const failure = new Error('adapter initialization failed');
-
-    Object.assign(
-      first.frogbot.config._internal.triggers,
-      second.frogbot.config._internal.triggers,
-    );
-
-    second.adapter.initialize.mockRejectedValue(failure);
-
-    await expect(first.initialize()).rejects.toBe(failure);
-
-    expect(first.disconnect).toHaveBeenCalledOnce();
-    expect(second.disconnect).toHaveBeenCalledOnce();
-    expect(getChannelHost(first.frogbot as never)).toBeUndefined();
-  });
-
   it.each([false, true])('owns one Gateway lifecycle, channel = %s', async (conversational) => {
-    const started = deferred();
-    const drain = deferred();
+    const started = Promise.withResolvers<void>();
+    const drain = Promise.withResolvers<void>();
     let listenerSignal: AbortSignal | undefined;
 
     const startGatewayListener = vi.fn(
@@ -171,7 +152,7 @@ describe('ChannelHost ingress-only lifecycle', () => {
 
     const host = getChannelHost(result.frogbot as never)!;
 
-    expect(host.hasGatewayAdapters()).toBe(true);
+    expect(host.gateway.hasAdapters()).toBe(true);
 
     await started.promise;
 

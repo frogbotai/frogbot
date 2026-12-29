@@ -72,7 +72,7 @@ export function renderFlagPart(part: DataPartValue) {
 
   return (
     <div data-testid="data-prompt" className="fb-flag-part fb-flag-part--prompt">
-      <div className="fb-flag-part__preview fb-flag-part__preview--prompt">{data.title}</div>
+      <div className="fb-flag-part__preview">{data.title}</div>
       <div className="fb-flag-part__label">PROMPT</div>
     </div>
   );

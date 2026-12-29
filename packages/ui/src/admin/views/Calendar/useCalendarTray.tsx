@@ -10,7 +10,7 @@ import { useScheduleTray } from '../unscheduled/useScheduleTray.js';
 import type { Row } from './CalendarEvent.client.js';
 
 /**
- * The calendar's Unscheduled tray (116) on the shared tray. A row dropped on a week or day time
+ * The calendar's Unscheduled tray on the shared tray. A row dropped on a week or day time
  * slot starts at the snapped time under the pointer for `defaultDuration` minutes; on an all-day or
  * month cell it takes that day. While a row is dragged, the slot shows a dashed placeholder with
  * the record's title and a day cell shows the placing outline.
@@ -42,7 +42,7 @@ export function useCalendarTray({
   defaultDuration: number;
   end?: string;
   endDateOnly?: boolean;
-  /** The first card field, shown at the end of each row (116). */
+  /** The first card field, shown at the end of each row. */
   field?: Pick<Column, 'accessor' | 'field'>;
   filter?: Record<string, unknown>;
   formatDate: (value: string) => string;

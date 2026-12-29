@@ -18,8 +18,6 @@ import { renderSlackQuestion } from '../../../packages/pieces/piece-slack/src/qu
 import { settleSlackQuestion } from '../../../packages/pieces/piece-slack/src/questions/settled.js';
 import { updateSlackQuestion } from '../../../packages/pieces/piece-slack/src/questions/updated.js';
 
-vi.mock('frogbot/pieces', () => import('../../../packages/frogbot/src/exports/pieces.js'));
-
 type Item = ChannelQuestionCall['input']['questions'][number];
 
 function call(...questions: Array<Partial<Item> & Pick<Item, 'header'>>): ChannelQuestionCall {
@@ -94,6 +92,17 @@ describe('Slack question blocks', () => {
     const blocks = questionBlocks(call({ header: 'Color', options: options(count) }));
 
     expect(elements(blocks)[0]).toMatchObject({ type });
+  });
+
+  it('cuts a long option label without splitting an emoji', () => {
+    const label = `${'a'.repeat(73)}🐸 and more`;
+    const blocks = questionBlocks(
+      call({ header: 'Color', options: [{ label }, { label: 'Blue' }] }),
+    );
+
+    const [button] = elements(blocks) as Array<{ text: { text: string } }>;
+
+    expect(button.text.text).toBe(`${'a'.repeat(73)}…`);
   });
 
   it('groups more than 100 options without dropping any', () => {

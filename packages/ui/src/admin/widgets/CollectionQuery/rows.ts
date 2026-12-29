@@ -1,7 +1,7 @@
 import type { CollectionView } from 'frogbot';
 import type { FlattenedField, SelectType } from 'payload';
 
-const STAMPS = new Set(['createdAt', 'updatedAt']);
+import { STAMPS } from '../../fields/formatRecordDate.js';
 
 /**
  * A field a row shows beside its title: a single relationship as the name of what it points to,

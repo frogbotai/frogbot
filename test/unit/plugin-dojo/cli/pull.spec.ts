@@ -8,8 +8,8 @@ import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
 import { writeToken } from '../../../../packages/plugins/plugin-dojo/src/cli/auth.js';
-import { formatBytes } from '../../../../packages/plugins/plugin-dojo/src/cli/data/upload.js';
-import { runPull } from '../../../../packages/plugins/plugin-dojo/src/cli/pull.js';
+import { runDojo } from '../../../../packages/plugins/plugin-dojo/src/cli/commands.js';
+import { formatBytes } from '../../../../packages/plugins/plugin-dojo/src/cli/format.js';
 import { startFakeDojo } from './fakeDojo.js';
 import { tempDir, testIO, writeFiles } from './helpers.js';
 
@@ -60,7 +60,7 @@ async function setup() {
   const run = async (args: string[]) => {
     const io = testIO({ cwd, env });
 
-    return { code: await runPull(args, io.io), ...io };
+    return { code: await runDojo(['apps', 'pull', ...args], io.io), ...io };
   };
 
   return { cwd, dojo, run };
@@ -177,7 +177,9 @@ describe('frogbot pull', () => {
       const result = await run(args);
 
       expect(result.code).toBe(2);
-      expect(result.stderr()).toEqual(['[frogbot] Usage: frogbot apps pull <app> [--data]']);
+      expect(result.stderr()).toEqual([
+        expect.stringContaining('Usage: frogbot apps pull <app> [--data] [--json] [--wait]'),
+      ]);
       expect(dojo.requests).toEqual([]);
     },
   );
@@ -253,9 +255,9 @@ describe('frogbot pull', () => {
           message: "You can't share to this app. Only its editors and owners can.",
         },
       },
-      "You can't share to this app. Only its editors and owners can.",
+      `Couldn't find the app "deals": You can't share to this app. Only its editors and owners can. It needs editor or owner access to the app.`,
     ],
-    ['404 on the lookup', 'nope', {}, 'No such app.'],
+    ['404 on the lookup', 'nope', {}, 'Couldn\'t find the app "nope": No such app.'],
     ['404 on the source', 'deals', {}, 'This app has nothing live to pull yet.'],
     [
       '403 on the source',
@@ -405,6 +407,17 @@ describe('frogbot pull', () => {
       });
     });
 
+    it('a download that stopped short prints one sentence with one full stop', async () => {
+      const { dojo, run } = await owner();
+
+      dojo.dataZip = zipOf({ 'frogbot.db': 'SQLite format 3\0' }).subarray(0, 40);
+
+      const result = await run(['deals', '--data']);
+
+      expect(result.code).toBe(1);
+      expect(result.stderr()).toEqual([expect.stringMatching(/truncated\.$/)]);
+    });
+
     it('refuses a zip holding frogbot.db twice', async () => {
       const { cwd, dojo, run } = await owner();
       const zip = zipOf({ 'frogbot.db': 'SQLite format 3\0', 'frogbot.dX': 'second' });
@@ -456,10 +469,11 @@ describe('frogbot pull', () => {
       expect(dojo.paths()).toEqual([
         'GET /api/users/me',
         'GET /api/apps/deals/cli',
+        'GET /api/apps/7/cli',
         'GET /api/apps/7/source',
         'GET /api/apps/7/data',
       ]);
-      expect(dojo.requests[1].search).toBe('?secret=1');
+      expect(dojo.requests[2].search).toBe('?secret=1');
 
       const pulled = new DatabaseSync(join(dest, 'frogbot.db'));
       const tables = pulled.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
@@ -508,7 +522,7 @@ describe('frogbot pull', () => {
 
       expect(result.code).toBe(1);
       expect(result.stderr()).toEqual([
-        "[frogbot] Couldn't unpack the app's data: it names a file outside the folder: ../escape.txt.",
+        "[frogbot] Couldn't unpack the app's data: invalid relative path: ../escape.txt.",
       ]);
       expect(await readdir(cwd)).toEqual([]);
     });

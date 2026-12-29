@@ -27,16 +27,6 @@ export const adapterName =
 
 const sourceAdapters = process.env.TICKET121_ADAPTER_SOURCE === '1';
 
-export function deferred() {
-  let resolve!: () => void;
-
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-
-  return { promise, resolve };
-}
-
 export type FrogBotJob = Job & {
   jobId?: null | string;
   priority?: null | number;
@@ -48,8 +38,8 @@ export function timestamp(value: null | string | undefined) {
 }
 
 export type JobGate = {
-  entered: ReturnType<typeof deferred>;
-  release: ReturnType<typeof deferred>;
+  entered: PromiseWithResolvers<void>;
+  release: PromiseWithResolvers<void>;
 };
 
 function externalRequire() {

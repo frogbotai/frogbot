@@ -11,6 +11,7 @@ import { useChats } from '../../../chat/use-chats.js';
 import BrandFrogBotHeadIcon from '../../../icons/icons/BrandFrogBotHeadIcon.js';
 import { useNavAdapter } from '../../../nav/adapter.js';
 import { NavItem } from '../../../nav/NavItem.js';
+import { useNotify } from '../../views/notify.js';
 
 /** One agent page in the sidebar's Agents section. */
 export type AgentsSectionLink = {
@@ -23,7 +24,6 @@ export type AgentsSectionLink = {
 export type AgentsSectionClientProps = {
   agents: AgentsSectionLink[];
   chatsSlug: string;
-  messagesSlug: string;
   /** The agent whose page the server rendered, which `recents` belong to. */
   openAgent?: string;
   recents: ChatDocument[];
@@ -53,6 +53,7 @@ function AgentRecents({
   initial: ChatDocument[] | undefined;
 }) {
   const { navigate, pathname } = useNavAdapter();
+  const notify = useNotify();
   const chats = useChats({
     adapter,
     agent: agent.slug,
@@ -89,6 +90,7 @@ function AgentRecents({
             onDeleted={() => {
               if (within(pathname, path)) navigate(agent.path);
             }}
+            onError={(error) => notify.error(error)}
           >
             <div className="fb-recent-chats__item">
               <NavItem
@@ -108,7 +110,6 @@ function AgentRecents({
 export function AgentsSectionClient({
   agents,
   chatsSlug,
-  messagesSlug,
   openAgent,
   recents,
 }: AgentsSectionClientProps) {
@@ -120,9 +121,8 @@ export function AgentsSectionClient({
         apiBase: config.routes.api,
         fetch: cookieFetch(),
         chatsSlug,
-        messagesSlug,
       }),
-    [chatsSlug, config.routes.api, messagesSlug],
+    [chatsSlug, config.routes.api],
   );
 
   return (
