@@ -2,7 +2,17 @@ import { fileURLToPath } from 'node:url';
 
 import type { FrogBot } from 'frogbot';
 import type { VMMachine } from 'frogbot/vm';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot.js';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot.js';
@@ -222,6 +232,65 @@ describe('frogbot.vm', () => {
     expect(start.mock.calls[1][0].machine?.network).toEqual(['registry.example.com']);
 
     await frogbot.vm.delete({ id });
+  });
+
+  it('refuses a stranger at once while another start is running', async () => {
+    const { id } = await frogbot.vm.create({});
+    const user = await createUser('stranger@example.com');
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const run = vm.start.bind(vm);
+
+    onTestFinished(() => release.resolve());
+
+    vi.spyOn(vm, 'start').mockImplementationOnce(async (args) => {
+      entered.resolve();
+      await release.promise;
+
+      return run(args);
+    });
+
+    const running = frogbot.vm.start({ id });
+
+    await entered.promise;
+
+    await expect(frogbot.vm.start({ id, user, overrideAccess: false })).rejects.toMatchObject({
+      status: 403,
+    });
+
+    release.resolve();
+    await running;
+    await frogbot.vm.delete({ id });
+  }, 5_000);
+
+  it('a start gives up on one that never ends with vm.busy', async () => {
+    const { id } = await frogbot.vm.create({});
+    const lock = frogbot.kv.lock.bind(frogbot.kv);
+
+    vi.spyOn(frogbot.kv, 'lock').mockImplementationOnce((key, ttl, fn, options) => {
+      expect(options?.wait).toBeLessThan(Infinity);
+
+      return lock(key, ttl, () => lock(key, ttl, fn, { wait: 0 }));
+    });
+
+    await expect(frogbot.vm.start({ id })).rejects.toMatchObject({ code: 'vm.busy' });
+
+    await frogbot.vm.delete({ id });
+  });
+
+  it('a stop that races a delete says the VM was not found', async () => {
+    const { id } = await frogbot.vm.create({});
+    const inspect = vm.inspect.bind(vm);
+
+    vi.spyOn(vm, 'inspect').mockImplementationOnce(async (args) => {
+      const answer = await inspect(args);
+
+      await frogbot.vm.delete({ id });
+
+      return answer;
+    });
+
+    await expect(frogbot.vm.stop({ id })).rejects.toMatchObject({ code: 'vm.not-found' });
   });
 
   it('refuses a credential the machine does not declare, by name and never by value', async () => {
