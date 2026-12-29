@@ -5,7 +5,7 @@ description: Give agents a computer of their own, a VM with a shell and files, t
 keywords: [vm, vms, sandbox, smolvm, exec, shell, files, adapters]
 ---
 
-A VM gives agent code a computer of its own: a shell, files and dev servers, apart from your app. Turn it on once in your config with a VM adapter, then create and use VMs with `frogbot.vm`.
+A VM gives agent code a computer of its own: a shell, files and dev servers, apart from your app. Turn it on once in your config with a VM adapter, then create and use VMs with `frogbot.vm`. FrogBot has no built-in agent tools for VMs yet, so call `frogbot.vm` from your own tools.
 
 ```ts
 import { buildConfig } from 'frogbot'
@@ -111,7 +111,7 @@ await frogbot.vm.delete({ id: vm.id })
 | `start({ id, credentials?, network?, branchable? })` | Boots the machine. `network` replaces what it may [reach](#machines). `branchable` keeps it ready for `branch`. |
 | `stop({ id })` | Stops it. Its files stay. |
 | `pause({ id })`, `resume({ id, credentials? })` | Freezes and thaws it. Needs the `pause` capability. If the server lost the paused memory, `resume` throws `vm.not-running` and the VM is stopped with its files, so call `start`. `start` handles both by itself. |
-| `branch({ id, contextRefs? })` | A copy-on-write copy as a new VM. The caller becomes its owner. A copy that was cut short becomes `failed`, never an empty machine. Needs the `branch` capability. |
+| `branch({ id, contextRefs? })` | A copy-on-write copy as a new VM. The caller becomes its owner. A copy that was cut short becomes `failed`, never an empty machine. `start` the source with `branchable: true` first. Without `contextRefs`, the copy keeps the source's. Needs the `branch` capability. |
 | `delete({ id })` | Destroys the machine and deletes the record. |
 | `exec.*` | Runs commands. See [Run commands](#run-commands). |
 | `files.*` | Reads and writes files. See [Files](#files). |
@@ -125,7 +125,9 @@ Every method also takes these, to say who the call runs as:
 | `user` | `TypedUser` | — | The user the call runs as. Replaces the request's user. |
 | `overrideAccess` | `boolean` | `true` | Skips `access`, like every server-side operation. |
 
-A VM is `{ id, owner, contextRefs, environment, machine, binding, state, stateReason, createdAt, updatedAt }`. It holds no adapter name, because an app has one adapter. `state` is one of:
+Don't create or start a VM inside a database transaction. A rollback removes the record but not its machine, and on SQLite a `start` fails while the transaction has unsaved writes.
+
+A VM is `{ id, owner, contextRefs, environment, machine, binding, branchOf, state, stateReason, createdAt, updatedAt }`. `environment` is unused for now. It holds no adapter name, because an app has one adapter. `state` is one of:
 
 | State | Means |
 | --- | --- |
@@ -171,7 +173,7 @@ await frogbot.vm.start({ id: vm.id, network: ['registry.npmjs.org'] })
 
 On smolvm, one list of hosts can replace another while the VM runs. Going to or from `'open'` or `'none'` needs it stopped, or `start` throws `vm.running`.
 
-FrogBot runs starts for the same VM one at a time. It saves a network change after the adapter starts the machine successfully. If startup fails, a plain `start({ id })` retries with the last saved policy. To retry the change itself, pass `network` again.
+FrogBot runs starts for the same VM one at a time. It saves a network change after the adapter starts the machine successfully. If startup fails, a plain `start({ id })` retries with the last saved policy. To retry the change itself, pass `network` again. A start that waits more than a minute for an earlier one throws `vm.busy`.
 
 The smolvm adapter checks the host's policy before a plain start and restores the saved policy if they differ. If the host requires a stop, `vm.running` tells you to stop the machine before retrying. If smolvm cannot roll back a failed network change while the machine runs, the adapter stops it to restore the policy. A stop can interrupt running commands.
 
@@ -309,7 +311,7 @@ An adapter is an object of type `VMAdapter` from `frogbot/vm`. Core saves the VM
 | `create({ vmId, labels, machine })` | Makes a machine from [`machine`](#machines) and returns `{ binding }`, any JSON your adapter needs to find it again. `machine.network` is always set and includes the credentials' hosts. Put `labels` on the machine. |
 | `lookup({ vmId, labels })` | Optional. Finds the machine an earlier `create` made, by its labels, or returns `null`. |
 | `inspect(ref)` | Returns `{ state, reason? }`, which core saves. Answer `lost` only when the host says the machine doesn't exist. |
-| `start({ ...ref, branchable?, credentials, machine?, network? })` | Boots the machine, or resumes a paused one, with these credential values. `network` replaces what it may reach. Throw `vm.running` if the machine must be stopped for that, or `vm.unsupported` if it can't change. |
+| `start({ ...ref, branchable?, credentials, machine?, network? })` | Boots the machine, or resumes a paused one, with these credential values. `network` replaces what it may reach. Throw `vm.running` if the machine must be stopped for that, or `vm.unsupported` if it can't change. Throw `vm.not-found` when the machine is gone, and `vm.busy` while the host is still stopping or starting it. |
 | `stop(ref)` | Stops it, also when it is paused. |
 | `destroy({ vmId, binding })` | Deletes it. Succeeds when `binding` is `null` or the machine is already gone. |
 | `pause(ref)`, `resume({ ...ref, credentials })` | Optional, with the `pause` capability. If the paused memory is lost, `resume` leaves the machine stopped with its files and throws `vm.not-running`. |
@@ -331,13 +333,13 @@ Declare what the backend can do. A call that needs a missing capability throws `
 | `watch` | `boolean` | — | `files.watch` works. |
 | `credentials` | `'env' \| 'host'` | — | `host` keeps credential values outside the VM; `env` puts them in it as plain env vars. |
 
-**Tell a lost machine from an unreachable server.** FrogBot replaces a machine that `inspect` calls `lost`, and its files are gone with it. When the server doesn't answer, throw `vm.unreachable` instead: nothing is replaced, and the person is told to try again. A bare `404` or `502` can come from a proxy in front of the server, so check for the server's own error code before you answer `lost`.
+**Tell a lost machine from an unreachable server.** Core saves the state `inspect` returns, so a wrong `lost` tells the app that the files are gone. When the server doesn't answer, throw `vm.unreachable` instead: the saved state stays as it was, and the caller can try again. A bare `404` or `502` can come from a proxy in front of the server, so check for the server's own error code before you answer `lost`.
 
 FrogBot passes the saved machine as `machine` on each `start`. Its `machine.network` already includes credential hosts. An explicit `network` is the proposed replacement. If your backend applies the new policy before it finishes booting, restore the saved policy on failure and check it again on the next plain start. Another server may handle the retry after a crash.
 
 **Map the backend's own names here.** `machine` holds FrogBot's fields only, so your adapter turns `size.memoryMb` or `network` into whatever its backend calls them. Throw `vm.unsupported` for one it can't give, never ignore it.
 
-The driver's errors are `FrogBotError`s from `frogbotError`: `vm.unreachable`, `vm.not-found`, `vm.not-a-directory`, `vm.is-a-directory`, `vm.conflict` and `vm.not-running`, as in [Errors](#errors).
+The driver's errors are `FrogBotError`s from `frogbotError`: `vm.unreachable`, `vm.not-found`, `vm.not-a-directory`, `vm.is-a-directory`, `vm.conflict`, `vm.not-running`, and `vm.invalid` for a directory moved into itself, as in [Errors](#errors).
 
 ### An adapter for a placement service
 
@@ -361,6 +363,7 @@ async function call(method: string, path: string, body?: unknown) {
   })
   const answer = await response.json().catch(() => ({}))
   if (answer.code === 'NOT_FOUND') return null
+  if (response.status >= 500) throw frogbotError('vm.unreachable')
   if (!response.ok) throw new Error(`placement ${response.status}`)
   return answer
 }
@@ -396,7 +399,9 @@ export const placementAdapter: VMAdapter = {
   async start({ binding, credentials, network }) {
     if (network) throw frogbotError('vm.unsupported', "The placement service can't change a network.")
 
-    await call('PUT', `${path(binding)}/credential-values`, { values: credentials })
+    const sent = await call('PUT', `${path(binding)}/credential-values`, { values: credentials })
+    if (!sent) throw frogbotError('vm.not-found', 'The machine is gone.')
+
     await call('POST', `${path(binding)}/start`, {})
   },
   async stop({ binding }) {
@@ -446,7 +451,7 @@ Adapters and `frogbot.vm` throw a `FrogBotError` with one of these codes.
 | Code | Status | When |
 | --- | --- | --- |
 | `vm.invalid` | `400` | The input is wrong. |
-| `vm.not-found` | `404` | No VM has that id, or nothing is at the path. |
+| `vm.not-found` | `404` | No VM has that id, its machine is gone, or nothing is at the path. |
 | `vm.not-a-directory` | `400` | A directory call reached a file. |
 | `vm.is-a-directory` | `400` | A file call reached a directory. |
 | `vm.conflict` | `409` | A write's `ifHash` doesn't match the file. |
@@ -456,7 +461,7 @@ Adapters and `frogbot.vm` throw a `FrogBotError` with one of these codes.
 | `vm.unsupported` | `400` | The adapter can't do what the call needs. |
 | `vm.unreachable` | `503` | The VM server didn't answer. The VM and its files may be fine, so try again. |
 | `vm.provisioning` | `409` | A read reached a VM whose machine isn't made yet. A write makes it. |
-| `vm.busy` | `409` | The machine is still stopping or starting. Its files are fine, so try again in a few seconds. |
+| `vm.busy` | `409` | The machine is still stopping or starting, or an earlier `start` has run for more than a minute. Its files are fine, so try again in a few seconds. |
 | `vm.failed` | `409` | The VM's machine couldn't be made or branched. Delete it and create a new one. |
 | `vm.unconfigured` | `500` | `vm` isn't set in your config. |
 | `vm.malformed` | `500` | A stored VM, or an adapter's answer, is missing what FrogBot needs. |
