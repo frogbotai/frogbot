@@ -673,7 +673,7 @@ describe('artifact round 2', () => {
   });
 
   describe('P2 the edit card', () => {
-    it('shows what the edit replaced', async () => {
+    it('shows what the edit replaced without a click, and opens the artifact from its header', async () => {
       const { adapter } = makeServer({ a1: { content: 'New text', revision: 2 } });
       const part = toolPart(
         'artifact_edit',
@@ -688,10 +688,15 @@ describe('artifact round 2', () => {
 
       const card = document.querySelector<HTMLElement>('[data-artifact-call="artifact_edit"]')!;
 
-      fireEvent.click(within(card).getByRole('button', { name: /Edited/ }));
-
       expect(card.querySelector('del')?.textContent).toBe('Old text');
       expect(card.querySelector('ins')?.textContent).toBe('New text');
+      expect(card.querySelector('.fb-tool-card__chevron')).toBeNull();
+
+      fireEvent.click(within(card).getByRole('button', { name: 'Open Edited Doc a1' }));
+
+      await waitFor(() => expect(within(card).queryByRole('button')).toBeNull());
+
+      expect(card.querySelector('del')?.textContent).toBe('Old text');
     });
   });
 });

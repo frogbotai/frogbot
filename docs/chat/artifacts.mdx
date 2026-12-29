@@ -61,7 +61,7 @@ An agent with kinds gets these tools. Each works only on artifacts in the chat i
 | `artifact_write` | `{ id, baseRevision, content, title? }` | `{ id, kind, title, revision }`, or a [conflict](#revisions) |
 | `artifact_edit` | `{ id, baseRevision, find, replace, all? }` | The same as `artifact_write`. Only kinds whose `content` is a `z.string()`; `find` must match once unless `all` is `true` |
 
-`content` is checked against the kind's schema on every write. The agent's instructions gain an Artifacts section with each kind's `instructions`, and the panel opens for a new artifact only when it's closed; otherwise the call's card shows **Open**.
+`content` is checked against the kind's schema on every write. The agent's instructions gain an Artifacts section with each kind's `instructions`, and the panel opens for a new artifact only when it's closed; otherwise click the call's card to open it.
 
 ## Revisions
 

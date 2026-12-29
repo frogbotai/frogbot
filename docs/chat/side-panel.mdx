@@ -105,18 +105,20 @@ export const browse: Tool<typeof browseSchema> = {
 }
 ```
 
-The component draws both places and gets `placement`. On the card it also gets `openPanel` while the panel shows something else; in the panel it gets the same live `part` as the card, so it updates as the call streams and finishes.
+The component draws both places and gets `placement`. On the card it also gets `openPanel` while the panel shows something else, which `ToolCard`'s `onOpen` turns into a click on the card; in the panel it gets the same live `part` as the card, so it updates as the call streams and finishes.
 
 ```tsx title="components/BrowserView.tsx"
 'use client'
 
-import type { ToolRendererProps } from '@frogbotai/ui/chat/tools'
+import { ToolCard, toolCardStatus, type ToolRendererProps } from '@frogbotai/ui/chat/tools'
 
 export function BrowserView({ openPanel, part, placement }: ToolRendererProps) {
   const url = (part.input as { url?: string } | undefined)?.url
 
   if (placement === 'card') {
-    return <button disabled={!openPanel} onClick={openPanel} type="button">Browsing {url}</button>
+    return (
+      <ToolCard icon="web" onOpen={openPanel} status={toolCardStatus(part)} title={`Browsing ${url}`} />
+    )
   }
 
   return <p>{part.state === 'output-available' ? String(part.output) : `Loading ${url}…`}</p>

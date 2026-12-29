@@ -3,7 +3,6 @@
 import { getToolName } from 'ai';
 import { useEffect, useRef, useState } from 'react';
 
-import { Button } from '../../components/button.js';
 import { type SidePanelEntry, useSidePanel } from '../../components/side-panel-host.js';
 import type { IconName } from '../../icons/registry.js';
 import { ToolCard, type ToolCardStatus, toolCardStatus } from '../tool-card.js';
@@ -219,9 +218,9 @@ function cut(value: string): string {
 }
 
 /**
- * The card for an artifact tool call: what the agent did to which artifact, with Open when the
- * panel shows something else. A create or write streams into the panel as it arrives, and opens
- * the panel only when it's closed.
+ * The card for an artifact tool call: what the agent did to which artifact. The card opens the
+ * artifact when the panel shows something else. A create or write streams into the panel as it
+ * arrives, and opens the panel only when it's closed.
  */
 export function ArtifactToolCard({ part }: ToolRendererProps) {
   const panel = useSidePanel();
@@ -256,25 +255,19 @@ export function ArtifactToolCard({ part }: ToolRendererProps) {
       status={status}
       title={title(name, status, shown, conflict)}
       subtitle={subtitle}
+      onOpen={
+        openable && panel && !isOpen
+          ? () => void panel.open(artifactEntry({ id: key, label: shown }))
+          : undefined
+      }
       footer={
-        openable && panel && !isOpen ? (
-          <Button
-            onClick={() => panel.open(artifactEntry({ id: key, label: shown }))}
-            size="sm"
-            type="button"
-            variant="outline"
-          >
-            Open
-          </Button>
+        find !== undefined && replace !== undefined && status === 'done' && !conflict ? (
+          <p className="fb-artifact-tool-card__diff">
+            <del>{cut(find)}</del> <ins>{cut(replace)}</ins>
+          </p>
         ) : undefined
       }
-    >
-      {find !== undefined && replace !== undefined && status === 'done' && !conflict ? (
-        <p className="fb-artifact-tool-card__diff">
-          <del>{cut(find)}</del> <ins>{cut(replace)}</ins>
-        </p>
-      ) : null}
-    </ToolCard>
+    />
   );
 }
 
