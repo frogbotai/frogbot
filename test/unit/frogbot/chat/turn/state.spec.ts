@@ -452,9 +452,13 @@ describe('saveStartedCalls', () => {
       collection: CHAT_TURNS_SLUG,
       where: {
         and: [
-          { id: { equals: '7' } },
-          { state: { equals: 'running' } },
-          { attempt: { equals: 'attempt-1' } },
+          {
+            and: [
+              { id: { equals: '7' } },
+              { state: { equals: 'running' } },
+              { attempt: { equals: 'attempt-1' } },
+            ],
+          },
           { stopRequestedAt: { exists: false } },
         ],
       },

@@ -394,7 +394,10 @@ export async function takeOverTurn({
   });
 }
 
-/** Saves the calls `claim`'s turn started. `false` when `claim` no longer holds the chat. */
+/**
+ * Saves the calls `claim`'s turn started. `false` when `claim` no longer holds the chat or someone
+ * stopped it, so a stopped turn starts no other tool, even before its runner sees the Stop.
+ */
 export async function saveStartedCalls({
   req,
   claim,
@@ -407,7 +410,7 @@ export async function saveStartedCalls({
   return compareAndSet({
     req,
     collection: CHAT_TURNS_SLUG,
-    where: runningWhere(claim),
+    where: { and: [runningWhere(claim), { stopRequestedAt: { exists: false } }] },
     data: { startedCalls: calls },
   });
 }
