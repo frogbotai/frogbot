@@ -176,6 +176,54 @@ describe('frogbot.vm', () => {
     await frogbot.vm.delete({ id });
   });
 
+  it('passes the last successful network and credential hosts on every start', async () => {
+    const { id } = await frogbot.vm.create({
+      machine: { credentials: { TOKEN: { hosts: ['git.example.com'] } } },
+    });
+
+    const start = vi.spyOn(vm, 'start');
+
+    await frogbot.vm.start({ id, network: ['registry.example.com'] });
+
+    expect(start.mock.calls[0][0]).toMatchObject({
+      machine: { network: ['git.example.com'] },
+      network: ['registry.example.com', 'git.example.com'],
+    });
+
+    await expect(frogbot.vm.start({ id, network: 'open' })).rejects.toMatchObject({
+      code: 'vm.running',
+    });
+
+    await frogbot.vm.start({ id });
+
+    expect(start.mock.calls[2][0]).toMatchObject({
+      machine: { network: ['registry.example.com', 'git.example.com'] },
+    });
+    expect(start.mock.calls[2][0]).not.toHaveProperty('network');
+
+    await frogbot.vm.delete({ id });
+  });
+
+  it('a concurrent start uses the policy committed by the preceding start', async () => {
+    const { id } = await frogbot.vm.create({});
+    const entered = Promise.withResolvers<void>();
+    const run = vm.start.bind(vm);
+    const start = vi.spyOn(vm, 'start').mockImplementationOnce((args) => {
+      entered.resolve();
+
+      return run(args);
+    });
+
+    const change = frogbot.vm.start({ id, network: ['registry.example.com'] });
+
+    await entered.promise;
+    await Promise.all([change, frogbot.vm.start({ id })]);
+
+    expect(start.mock.calls[1][0].machine?.network).toEqual(['registry.example.com']);
+
+    await frogbot.vm.delete({ id });
+  });
+
   it('refuses a credential the machine does not declare, by name and never by value', async () => {
     const { id } = await frogbot.vm.create({});
     const error = await frogbot.vm

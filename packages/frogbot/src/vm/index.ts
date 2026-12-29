@@ -23,6 +23,7 @@ import {
   refresh,
   requireAdapter,
   requireCapability,
+  requireID,
   resolveCreator,
   resolveRequest,
   settled,
@@ -130,22 +131,32 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
     async start({ branchable, credentials, network, ...args }) {
       if (network !== undefined) checkNetwork(network, 'network');
 
-      const loaded = await loadVM({ args, frogbot, kind: 'write' });
-      const values = credentialsOf(credentials, loaded.vm.machine);
-      const { ref, vm } = await bound({ ...loaded, kind: 'write' });
+      return frogbot.kv.lock(
+        'vm:start:' + requireID(args.id),
+        30_000,
+        async ({ signal }) => {
+          const loaded = await loadVM({ args, frogbot, kind: 'write' });
+          const values = credentialsOf(credentials, loaded.vm.machine);
+          const { ref, vm } = await bound({ ...loaded, kind: 'write' });
 
-      const machine = network === undefined ? vm.machine : { ...vm.machine, network };
+          const machine = network === undefined ? vm.machine : { ...vm.machine, network };
 
-      await loaded.adapter.start({
-        ...ref,
-        ...(branchable === undefined ? {} : { branchable }),
-        credentials: values,
-        ...(network === undefined ? {} : { network: specOf(machine).network }),
-      });
+          await loaded.adapter.start({
+            ...ref,
+            signal,
+            ...(branchable === undefined ? {} : { branchable }),
+            credentials: values,
+            machine: specOf(vm.machine),
+            ...(network === undefined ? {} : { network: specOf(machine).network }),
+          });
 
-      if (network !== undefined) await updateRecord(loaded.req, vm.id, { machine });
+          signal.throwIfAborted();
+          if (network !== undefined) await updateRecord(loaded.req, vm.id, { machine });
 
-      return refresh({ ...loaded, vm });
+          return refresh({ ...loaded, vm });
+        },
+        { wait: Infinity },
+      );
     },
     async stop(args) {
       const loaded = await loadVM({ args, frogbot, kind: 'write' });

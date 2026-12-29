@@ -236,7 +236,13 @@ export type VMAdapter = {
    * Throw `vm.busy` when the host is still stopping or starting the machine, so the caller knows to try again.
    */
   start: (
-    args: VMRef & { branchable?: boolean; credentials: VMCredentials; network?: VMNetwork },
+    args: VMRef & {
+      branchable?: boolean;
+      credentials: VMCredentials;
+      network?: VMNetwork;
+      /** Saved machine, including credential hosts. On a plain retry, restore its network before booting. */
+      machine?: VMMachineSpec;
+    },
   ) => Promise<void>;
   /** Stops the machine, also when it is paused. */
   stop: (args: VMRef) => Promise<void>;
