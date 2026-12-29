@@ -84,9 +84,14 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
         );
       }
 
-      const machine = machineOf(
-        environment === undefined ? asked : await adapter.machineFor?.({ environment, req }),
-      );
+      const resolved =
+        environment === undefined ? asked : await adapter.machineFor?.({ environment, req });
+
+      if (environment !== undefined && resolved === undefined) {
+        throw frogbotError('vm.invalid', `No machine was found for environment '${environment}'.`);
+      }
+
+      const machine = machineOf(resolved);
 
       requireHiddenCredentials(adapter, machine);
       requireCredentialPorts(adapter, machine);
