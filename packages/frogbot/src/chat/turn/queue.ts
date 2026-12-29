@@ -9,7 +9,7 @@ import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
 import { messagesToUIMessages } from '../messagesToUIMessages.js';
 import { requestForActor } from './actor.js';
-import { hostTurn } from './hostTurn.js';
+import { hostTurn, isRunningElsewhere } from './hostTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { loadChatHistory, messagesConfig, updateMessageIfVersion } from './messages.js';
 import { readSelection } from './selection.js';
@@ -147,9 +147,13 @@ export async function runQueuedTurn({
       uiMessages,
       selection,
       clientTools: chat.channelKey ? { kinds: [] } : allClientTools(agent),
+    }).catch((error: unknown) => {
+      if (isRunningElsewhere(error)) return undefined;
+
+      throw error;
     });
 
-    await turn.persistence;
+    await turn?.persistence;
   } finally {
     if (!started) {
       const released = await releaseTurn({ req: baseReq, claim, state: 'idle' });

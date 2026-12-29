@@ -279,7 +279,10 @@ export type AgentStreamMessageQueuedResult = {
   delivery: MessageDelivery;
 };
 
-/** What `streamMessage({ wait: false })` resolves with once the turn has started. */
+/**
+ * What `streamMessage` resolves with once the turn has started without waiting for it: with
+ * `wait: false`, or when another runner took the turn's job.
+ */
 export type AgentStreamMessageStartedResult = {
   status: 'started';
   chatId: DocID;

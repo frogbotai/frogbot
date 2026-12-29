@@ -17,6 +17,7 @@ import {
   messagesSlug,
   modelPort,
   notesSlug,
+  turnEventsSlug,
   usersSlug,
 } from '../shared.js';
 import { inlineAgentSlug } from './config.js';
@@ -36,7 +37,7 @@ function outcome(job: TurnJob): string | undefined {
   return job.log?.at(-1)?.output?.outcome;
 }
 
-type Chunk = { type: string; data?: { turnId?: string }; delta?: string };
+type Chunk = { type: string; data?: { turnId?: string }; delta?: string; code?: string };
 
 function turnOf(result: object): AgentStreamMessageResult {
   if ('status' in result) throw new Error(`Expected a turn, got ${String(result.status)}.`);
@@ -94,6 +95,7 @@ describe('chat turns as jobs', () => {
 
   afterEach(() => {
     model.reset();
+    vi.restoreAllMocks();
   });
 
   afterAll(async () => {
@@ -429,7 +431,7 @@ describe('chat turns as jobs', () => {
       frogbot: booted.frogbot,
       chatId,
       agent: booted.frogbot.agents[agentSlug],
-      actor: { user: { collection: usersSlug, id: 999_999 } },
+      actor: { user: { collection: usersSlug, id: await deletedUserId() } },
     });
 
     expect(queued).toMatchObject({ turnId: expect.any(String) });
@@ -463,6 +465,98 @@ describe('chat turns as jobs', () => {
     expect(outcome(job)).toBe('stopped');
     await expect(turnState(started.chatId)).resolves.toBe('idle');
   });
+
+  it('keeps generate without a chatId in its caller', async () => {
+    model.respond({ text: 'No chat.' });
+
+    const result = await booted.frogbot.agents[agentSlug].generate({
+      prompt: 'Hi',
+      req: { user: { ...(await userDoc(memberName)), collection: usersSlug } },
+    });
+
+    expect(result.text).toBe('No chat.');
+    expect(await turnJobs()).toEqual([]);
+  });
+
+  it('logs an error part for a turn whose user was deleted, so followers see why it ended', async () => {
+    const chatId = await newChat();
+
+    await queueTurn({
+      frogbot: booted.frogbot,
+      chatId,
+      agent: booted.frogbot.agents[agentSlug],
+      actor: { user: { collection: usersSlug, id: await deletedUserId() } },
+    });
+
+    await finishedJobs(1);
+
+    const { docs } = await booted.frogbot.find({
+      collection: turnEventsSlug,
+      where: { chat: { equals: String(chatId) } },
+      pagination: false,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(docs.flatMap((doc) => (doc as { chunks: Chunk[] }).chunks)).toContainEqual(
+      expect.objectContaining({ type: 'error', code: 'turn.actor-not-found' }),
+    );
+  });
+
+  it('keeps the claim and answers running when another runner took the job first', async () => {
+    const jobs = booted.frogbot.jobs;
+    const runByID = jobs.runByID.bind(jobs);
+
+    vi.spyOn(jobs, 'runByID').mockImplementation(async (args) => {
+      await booted.payload.db.updateOne({
+        collection: 'payload-jobs',
+        id: args.id,
+        data: {
+          processingUntil: new Date(Date.now() + 600_000).toISOString(),
+          processingToken: 'another-runner',
+        },
+      });
+
+      return runByID(args);
+    });
+
+    const response = await post(`/agents/${agentSlug}`, { prompt: 'Hi' });
+    const body = (await response.json()) as { status: string; chatId: string };
+
+    expect(response.status).toBe(202);
+    expect(body.status).toBe('running');
+    await expect(turnState(body.chatId)).resolves.toBe('running');
+    expect(await turnJobs()).toHaveLength(1);
+  });
+
+  it('cancels a job this server could not start, frees the chat and answers 503', async () => {
+    vi.spyOn(booted.frogbot.jobs, 'runByID').mockResolvedValue(undefined as never);
+
+    const response = await post(`/agents/${agentSlug}`, { prompt: 'Hi' });
+    const body = (await response.json()) as { code: string };
+    const { docs: chats } = await booted.frogbot.find({
+      collection: chatsSlug,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    expect(response.status).toBe(503);
+    expect(body.code).toBe('turn.not-started');
+    expect(await turnJobs()).toEqual([]);
+    await expect(turnState(chats[0].id)).resolves.toBe('idle');
+  });
+
+  async function deletedUserId() {
+    const user = await booted.frogbot.create({
+      collection: usersSlug,
+      data: { email: 'gone@frogbot.local', password, name: 'Gone' },
+      overrideAccess: true,
+    });
+
+    await booted.frogbot.delete({ collection: usersSlug, id: user.id, overrideAccess: true });
+
+    return user.id;
+  }
 
   async function userDoc(name: string) {
     return booted.frogbot.findByID({

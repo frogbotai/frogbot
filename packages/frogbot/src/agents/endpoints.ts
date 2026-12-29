@@ -6,12 +6,13 @@ import { aiError } from '../ai/aiError.js';
 import type { ChatContext } from '../chat/chatContext.js';
 import { findSentMessage, resolveChatContext } from '../chat/chatContext.js';
 import { buildTurnEndpoints, replayResponse } from '../chat/turn/endpoints.js';
-import { hostTurn, isJobTurn } from '../chat/turn/hostTurn.js';
+import { hostTurn, isJobTurn, isRunningElsewhere } from '../chat/turn/hostTurn.js';
 import type { TurnMessageDocument } from '../chat/turn/messages.js';
 import { messagesConfig } from '../chat/turn/messages.js';
 import { steerCreatedAt } from '../chat/turn/queue.js';
 import { listPendingCalls } from '../chat/turn/settle.js';
 import { findTurnState } from '../chat/turn/state.js';
+import type { TurnStream } from '../chat/turn/streamTurn.js';
 import { allClientTools } from '../chat/turn/streamTurn.js';
 import {
   describeMessagesError,
@@ -136,48 +137,53 @@ export function buildAgentEndpoints() {
           const disconnect = !job && detached ? unanswered.signal : (req.signal ?? undefined);
           const stopsOnDisconnect = wait && (!job || agent.config.stopOnDisconnect === true);
 
-          const turn = await hostTurn({
-            req,
-            agent,
-            claim: context.claim,
-            uiMessages: context.uiMessages,
-            strictAttachments: true,
-            selection: context.selection,
-            clientTools: allClientTools(agent),
-            abortSignal: stopsOnDisconnect ? disconnect : undefined,
-            detached,
-            ...(eventStream || !wait
-              ? {}
-              : {
-                  onError: (error: unknown) => {
-                    throw error;
-                  },
-                }),
-          });
+          const headers = {
+            'X-FrogBot-Chat-Id': String(context.chatId),
+            'X-FrogBot-Turn-Id': context.claim.attempt,
+          };
 
-          req.signal?.removeEventListener('abort', abortUnanswered);
+          let turn: TurnStream;
 
-          if (!wait) {
+          try {
+            turn = await hostTurn({
+              req,
+              agent,
+              claim: context.claim,
+              uiMessages: context.uiMessages,
+              strictAttachments: true,
+              selection: context.selection,
+              clientTools: allClientTools(agent),
+              abortSignal: stopsOnDisconnect ? disconnect : undefined,
+              detached,
+              ...(eventStream || !wait
+                ? {}
+                : {
+                    onError: (error: unknown) => {
+                      throw error;
+                    },
+                  }),
+            });
+          } catch (error) {
+            if (!isRunningElsewhere(error)) throw error;
+
+            req.signal?.removeEventListener('abort', abortUnanswered);
+
+            if (!wait) return startedResponse({ chatId: context.chatId, headers });
+
+            if (eventStream) return replayResponse({ req, chatId: context.chatId, headers });
+
             return Response.json(
-              { status: 'started', chatId: context.chatId, turnId: context.claim.attempt },
-              {
-                status: 202,
-                headers: {
-                  'X-FrogBot-Chat-Id': String(context.chatId),
-                  'X-FrogBot-Turn-Id': context.claim.attempt,
-                },
-              },
+              { status: 'running', chatId: context.chatId },
+              { status: 202, headers },
             );
           }
 
+          req.signal?.removeEventListener('abort', abortUnanswered);
+
+          if (!wait) return startedResponse({ chatId: context.chatId, headers });
+
           if (eventStream) {
-            return createUIMessageStreamResponse({
-              stream: turn.uiMessageStream,
-              headers: {
-                'X-FrogBot-Chat-Id': String(context.chatId),
-                'X-FrogBot-Turn-Id': context.claim.attempt,
-              },
-            });
+            return createUIMessageStreamResponse({ stream: turn.uiMessageStream, headers });
           }
 
           await turn.persistence;
@@ -211,6 +217,19 @@ export function buildAgentEndpoints() {
       },
     },
   ];
+}
+
+function startedResponse({
+  chatId,
+  headers,
+}: {
+  chatId: string | number;
+  headers: Record<string, string>;
+}): Response {
+  return Response.json(
+    { status: 'started', chatId, turnId: headers['X-FrogBot-Turn-Id'] },
+    { status: 202, headers },
+  );
 }
 
 function toUIMessages(body: AgentRequestBody): UIMessage[] {

@@ -374,6 +374,12 @@ const turnErrors = {
     hint: 'It already ended, or another turn replaced it. `data.currentTurnId` names the turn running now, if any.',
     docs: '/chat/turns#stop-a-turn',
   },
+  'turn.running-elsewhere': {
+    status: 409,
+    title: 'The turn runs on another server.',
+    hint: "Read the reply from the chat's stream, `GET /api/agents/<slug>/chats/<chatId>/stream`.",
+    docs: '/chat/turns#run-turns-as-jobs',
+  },
   'turn.not-started': {
     status: 503,
     title: "The turn's job could not start on this server.",

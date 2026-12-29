@@ -15,6 +15,7 @@ import { validateChatMessages } from '../validateMessages.js';
 import { actorFromRequest } from './actor.js';
 import { continueTurn } from './continueTurn.js';
 import { findTurnReplay, replayTurnEvents } from './events.js';
+import { isRunningElsewhere } from './hostTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { findMessage } from './messages.js';
 import { discardQueuedMessage, isSameActor, updateQueuedMessage } from './queue.js';
@@ -123,10 +124,17 @@ export function buildTurnEndpoints(): Endpoint[] {
           agentSlug: agent.slug,
           clientTools: allClientTools(agent),
           ...(agent.config.stopOnDisconnect ? { abortSignal: req.signal ?? undefined } : {}),
+        }).catch((error: unknown) => {
+          if (isRunningElsewhere(error)) return { status: 'running' as const };
+
+          throw error;
         });
 
         if (!('persistence' in turn)) {
-          return Response.json({ status: turn.status, chatId, settlement });
+          return Response.json(
+            { status: turn.status, chatId, settlement },
+            turn.status === 'running' ? { status: 202 } : undefined,
+          );
         }
 
         await turn.persistence;

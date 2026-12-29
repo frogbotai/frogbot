@@ -65,7 +65,7 @@ export type TurnStream = {
   ended: Promise<TurnEnd>;
 };
 
-const TURN_ERROR_MESSAGE =
+export const TURN_ERROR_MESSAGE =
   'Something went wrong generating a reply. Check the terminal for details.';
 
 export function allClientTools(agent: AgentInstance): ClientToolsOption {

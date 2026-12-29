@@ -25,7 +25,7 @@ import { createCompactionParts } from '../chat/compaction/stream.js';
 import { generateMessage } from '../chat/generateMessage.js';
 import { persistAssistantMessage } from '../chat/messagePersistence.js';
 import { actorFromRequest } from '../chat/turn/actor.js';
-import { hostTurn, isJobTurn } from '../chat/turn/hostTurn.js';
+import { hostTurn, isJobTurn, isRunningElsewhere } from '../chat/turn/hostTurn.js';
 import { messagesConfig, repairInterruptedParts } from '../chat/turn/messages.js';
 import { promoteSteerMessages } from '../chat/turn/queue.js';
 import { releaseIdleTurn } from '../chat/turn/releaseIdleTurn.js';
@@ -896,7 +896,11 @@ export function createAgentInstance(
     const { claim, uiMessages } = context;
     const selection = requested ?? context.selection;
 
-    if (output === undefined && isJobTurn({ agent: instance, config: frogbot.config })) {
+    if (
+      chatId !== undefined &&
+      output === undefined &&
+      isJobTurn({ agent: instance, config: frogbot.config })
+    ) {
       const turn = await hostTurn({
         req,
         agent: instance,
@@ -1043,9 +1047,13 @@ export function createAgentInstance(
               throw error;
             },
           }),
+    }).catch((error: unknown) => {
+      if (isRunningElsewhere(error)) return undefined;
+
+      throw error;
     });
 
-    if (wait === false) {
+    if (!turn || wait === false) {
       return { status: 'started', chatId: context.chatId, turnId: context.claim.attempt };
     }
 

@@ -2,6 +2,7 @@ import type { AgentInstance, AgentSelection } from '../../agents/types.js';
 import type { DocID } from '../../collections/config/types.js';
 import type { FrogBotSanitizedConfig } from '../../config/sanitized.js';
 import { frogbotError } from '../../errors/catalog.js';
+import { isFrogBotError } from '../../errors/FrogBotError.js';
 import type { FrogBot } from '../../frogbot.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { isRecord } from '../../utilities/isRecord.js';
@@ -111,6 +112,11 @@ export async function hostTurn(props: StreamTurnProps): Promise<TurnStream> {
   return turn;
 }
 
+/** Whether `hostTurn` failed only because another runner took the turn's job, which runs it. */
+export function isRunningElsewhere(error: unknown): boolean {
+  return isFrogBotError(error) && error.code === 'turn.running-elsewhere';
+}
+
 /**
  * Claims an idle chat's turn and runs it as a job, with no request: for code that starts a turn on
  * its own, such as a thread an agent opens. Resolves once the job is queued and started, with the
@@ -216,12 +222,56 @@ async function startTurnJob({
   }
 
   void req.frogbot.jobs.runByID({ id: jobId, overrideAccess: true }).then(async () => {
-    if (waiters.has(claim.attempt)) {
+    if (!waiters.has(claim.attempt)) return;
+
+    if (await cancelUnclaimedJob({ req, jobId })) {
       await notStarted(frogbotError('turn.not-started', { data: { jobId } }));
+
+      return;
     }
+
+    takeTurnWaiter(claim.attempt)?.reject(
+      frogbotError('turn.running-elsewhere', {
+        data: { chatId: claim.chatId, turnId: claim.attempt, jobId },
+      }),
+    );
   }, notStarted);
 
   return jobId;
+}
+
+async function cancelUnclaimedJob({
+  req,
+  jobId,
+}: {
+  req: FrogBotRequest;
+  jobId: DocID;
+}): Promise<boolean> {
+  const now = new Date().toISOString();
+
+  await req.frogbot.delete({
+    collection: 'payload-jobs',
+    where: {
+      and: [
+        { id: { equals: jobId } },
+        { completedAt: { exists: false } },
+        { or: [{ processingUntil: { exists: false } }, { processingUntil: { less_than: now } }] },
+      ],
+    },
+    req,
+    overrideAccess: true,
+  });
+
+  const job: unknown = await req.frogbot.findByID({
+    collection: 'payload-jobs',
+    id: jobId,
+    depth: 0,
+    disableErrors: true,
+    req,
+    overrideAccess: true,
+  });
+
+  return !job;
 }
 
 function stopOnAbort({

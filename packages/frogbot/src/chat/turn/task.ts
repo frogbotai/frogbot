@@ -1,13 +1,19 @@
+import type { UIMessageChunk } from 'ai';
+import { generateId } from 'ai';
 import type { JobsConfig, TaskConfig } from 'payload';
 
 import { frogbotError } from '../../errors/catalog.js';
+import { isFrogBotError } from '../../errors/FrogBotError.js';
 import { getFrogBotInstance } from '../../instanceRegistry.js';
+import type { FrogBotRequest } from '../../types/request.js';
 import { findActorUser } from './actor.js';
+import { openTurnEventLog } from './events.js';
 import type { TurnJobInput, TurnJobOutcome } from './hostTurn.js';
 import { takeTurnWaiter, TURN_TASK_SLUG } from './hostTurn.js';
 import { loadChatHistory } from './messages.js';
 import { isCurrentClaim, releaseTurn } from './state.js';
-import { streamTurn } from './streamTurn.js';
+import { streamTurn, TURN_ERROR_MESSAGE } from './streamTurn.js';
+import type { TurnClaim } from './types.js';
 
 type TurnTask = {
   input: TurnJobInput;
@@ -35,6 +41,8 @@ export function resolveTurnTask(jobs?: JobsConfig): JobsConfig {
       return { output: { outcome: 'superseded' } };
     }
 
+    let streaming = false;
+
     try {
       const agent = frogbot.agents[input.agent];
 
@@ -51,6 +59,8 @@ export function resolveTurnTask(jobs?: JobsConfig): JobsConfig {
         context: input.context,
         ...(input.locale ? { locale: input.locale } : {}),
       });
+
+      streaming = true;
 
       const turn = await streamTurn({
         req,
@@ -74,6 +84,8 @@ export function resolveTurnTask(jobs?: JobsConfig): JobsConfig {
 
       return { output: { outcome: await turn.ended } };
     } catch (error) {
+      if (!streaming) await logTurnError({ req: base, claim, error });
+
       await releaseTurn({ req: base, claim, state: 'idle' });
 
       if (waiter) {
@@ -94,4 +106,43 @@ export function resolveTurnTask(jobs?: JobsConfig): JobsConfig {
   };
 
   return { ...jobs, tasks: [...(jobs?.tasks ?? []), task] };
+}
+
+async function logTurnError({
+  req,
+  claim,
+  error,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  error: unknown;
+}): Promise<void> {
+  try {
+    const messageId = generateId();
+    const log = await openTurnEventLog({ req, claim, messageId, continues: false });
+    const coded = isFrogBotError(error) && error.code !== 'internal';
+    const chunks: UIMessageChunk[] = [
+      { type: 'data-turn', transient: true, data: { turnId: claim.attempt } },
+      { type: 'start', messageId },
+      {
+        type: 'error',
+        errorText: coded ? error.message : TURN_ERROR_MESSAGE,
+        ...(coded ? { code: error.code } : {}),
+      },
+    ];
+
+    await new ReadableStream<UIMessageChunk>({
+      start: (controller) => {
+        for (const chunk of chunks) controller.enqueue(chunk);
+
+        controller.close();
+      },
+    })
+      .pipeThrough(log.tap())
+      .pipeTo(new WritableStream());
+
+    await log.drain();
+  } catch (logError) {
+    req.frogbot.logger.error({ err: logError }, '[frogbot] Failed to log a job turn error.');
+  }
 }
