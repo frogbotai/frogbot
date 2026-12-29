@@ -98,7 +98,23 @@ const config: FrogBotConfig = {
     }),
     importExportPlugin(importExport),
   ],
-  upload: { transformers: [sharpTransformer()] },
+  upload: {
+    transformers: [
+      sharpTransformer({
+        collections: {
+          media: {
+            variants: [
+              {
+                name: 'thumbnail',
+                width: 480,
+                formatOptions: { format: 'webp' },
+              },
+            ],
+          },
+        },
+      }),
+    ],
+  },
 };
 
 export default buildConfig(config);

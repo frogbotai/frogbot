@@ -157,7 +157,7 @@ describe('Slack native piece', () => {
       req: {
         frogbot: {
           config: {
-            _internal: { payloadConfig: Promise.resolve({ admin: { user: 'members' } }) },
+            admin: { user: 'members' },
           },
           find,
         },
@@ -180,7 +180,7 @@ describe('Slack native piece', () => {
     const req = {
       frogbot: {
         config: {
-          _internal: { payloadConfig: Promise.resolve({ admin: { user: 'users' } }) },
+          admin: { user: 'users' },
         },
         find,
       },

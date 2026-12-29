@@ -56,8 +56,9 @@ function createHarness({ serverURL = 'https://frog.test/', api = '/api' } = {}) 
 
   const config = {
     pieces: undefined as { instances: (typeof instance)[] } | undefined,
+    serverURL,
+    routes: { api },
     _internal: {
-      payloadConfig: Promise.resolve({ serverURL, routes: { api } }),
       triggers: { echo: { instance, subscribers: [subscriber] } } as IngressRegistry,
     },
   };
@@ -387,10 +388,8 @@ describe('trigger subscriptions', () => {
     const { subscriptions, config, docs } = createHarness();
     await subscriptions.reconcile();
 
-    config._internal.payloadConfig = Promise.resolve({
-      serverURL: 'https://frog.test/',
-      routes: { api: '/backend' },
-    });
+    config.serverURL = 'https://frog.test/';
+    config.routes = { api: '/backend' };
 
     await subscriptions.reconcile();
 

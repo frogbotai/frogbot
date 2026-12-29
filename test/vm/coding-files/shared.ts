@@ -10,17 +10,26 @@ export const vmState = { noRipgrep: false };
 
 const decoder = new TextDecoder();
 
-function filesUnder(disk: FakeDisk, root: string): string[] {
+function filesUnder(
+  disk: FakeDisk,
+  root: string,
+  show: { git: boolean; hidden: boolean; ignored: boolean },
+): string[] {
+  const shown = (part: string) => {
+    if (part === '.git') return show.git && show.hidden;
+
+    return (show.hidden || !part.startsWith('.')) && (show.ignored || part !== 'node_modules');
+  };
+
   return [...disk.entries]
     .filter(([path, entry]) => entry.type === 'file' && path.startsWith(`${root}/`))
-    .filter(
-      ([path]) =>
-        !path
-          .slice(root.length + 1)
-          .split('/')
-          .some((part) => part.startsWith('.')),
-    )
     .map(([path]) => path)
+    .filter((path) =>
+      path
+        .slice(root.length + 1)
+        .split('/')
+        .every(shown),
+    )
     .sort();
 }
 
@@ -42,11 +51,18 @@ function ripgrep(disk: FakeDisk, cwd: string, args: string[]) {
   const given = args[dash + 1] ?? '.';
   const root = posix.resolve(cwd, given);
   const shown = (path: string) => posix.join(given, posix.relative(root, path));
-  const include = optionAfter(options, '--glob');
+  const include = options.find(
+    (option, index) => options[index - 1] === '--glob' && !option.startsWith('!'),
+  );
+
   const files =
     disk.entries.get(root)?.type === 'file'
       ? [root]
-      : filesUnder(disk, root).filter((path) => !include || globMatches(cwd, path, include));
+      : filesUnder(disk, root, {
+          git: !options.includes('!**/.git/**'),
+          hidden: options.includes('--hidden') || (include?.endsWith('*') ?? false),
+          ignored: include?.endsWith('*') ?? false,
+        }).filter((path) => !include || globMatches(cwd, path, include));
 
   if (options.includes('--files')) {
     return { stdout: files.map((path) => `${shown(path)}\n`).join(''), code: files.length ? 0 : 1 };

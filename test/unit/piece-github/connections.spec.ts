@@ -92,7 +92,10 @@ describe('GitHub connections', () => {
       };
 
       const frogbot = {
-        config: { _internal: { payloadConfig: Promise.resolve({ admin: { user: 'users' } }) } },
+        config: {
+          admin: { user: 'users' },
+          _internal: { payloadConfig: Promise.resolve({ admin: { user: 'users' } }) },
+        },
         find: vi.fn().mockResolvedValue({ docs: [row] }),
       };
 

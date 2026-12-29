@@ -85,25 +85,47 @@ export function findMatches(text: string, search: string): Match[] {
   return lineOccurrences(text, search);
 }
 
-function bigrams(text: string): Map<string, number> {
-  const counts = new Map<string, number>();
-  const plain = normalise(text).replace(/\s+/g, ' ').trim();
+function pairsOf(line: string): string[] {
+  const plain = normalise(line).replace(/\s+/g, ' ').trim();
 
-  for (let at = 0; at < plain.length - 1; at += 1) {
-    const pair = plain.slice(at, at + 2);
-
-    counts.set(pair, (counts.get(pair) ?? 0) + 1);
-  }
-
-  return counts;
+  return Array.from({ length: Math.max(0, plain.length - 1) }, (_, at) => plain.slice(at, at + 2));
 }
 
-function likeness(a: Map<string, number>, b: Map<string, number>, sizes: number): number {
-  let shared = 0;
+class SharedPairs {
+  private readonly target = new Map<string, number>();
+  private readonly seen = new Map<string, number>();
+  private readonly targetSize: number;
+  private size = 0;
+  private shared = 0;
 
-  for (const [pair, count] of a) shared += Math.min(count, b.get(pair) ?? 0);
+  constructor(wanted: string[]) {
+    const pairs = wanted.flatMap(pairsOf);
 
-  return sizes === 0 ? 0 : (2 * shared) / sizes;
+    for (const pair of pairs) this.target.set(pair, (this.target.get(pair) ?? 0) + 1);
+
+    this.targetSize = pairs.length;
+  }
+
+  move(pairs: string[], by: 1 | -1): void {
+    this.size += by * pairs.length;
+
+    for (const pair of pairs) {
+      const most = this.target.get(pair);
+
+      if (most === undefined) continue;
+
+      const before = this.seen.get(pair) ?? 0;
+
+      this.seen.set(pair, before + by);
+      this.shared += Math.min(before + by, most) - Math.min(before, most);
+    }
+  }
+
+  get likeness(): number {
+    const sizes = this.targetSize + this.size;
+
+    return sizes === 0 ? 0 : (2 * this.shared) / sizes;
+  }
 }
 
 const MIN_LIKENESS = 0.5;
@@ -123,16 +145,22 @@ export function closestLines(text: string, search: string): string | undefined {
     .slice(0, MAX_HINT_LINES);
 
   const size = Math.max(1, Math.min(wanted.length, lines.length));
-  const target = bigrams(wanted.join('\n'));
-  const targetSize = [...target.values()].reduce((sum, count) => sum + count, 0);
+  const shared = new SharedPairs(wanted);
+  const window: string[][] = [];
   let best: { at: number; score: number } | undefined;
 
-  for (let at = 0; at + size <= lines.length; at += 1) {
-    const window = bigrams(lines.slice(at, at + size).join('\n'));
-    const windowSize = [...window.values()].reduce((sum, count) => sum + count, 0);
-    const score = likeness(target, window, targetSize + windowSize);
+  for (const [index, line] of lines.entries()) {
+    const pairs = pairsOf(line);
 
-    if (!best || score > best.score) best = { at, score };
+    window.push(pairs);
+    shared.move(pairs, 1);
+
+    if (window.length > size) shared.move(window.shift() ?? [], -1);
+    if (window.length < size) continue;
+
+    const score = shared.likeness;
+
+    if (!best || score > best.score) best = { at: index - size + 1, score };
   }
 
   if (!best || best.score < MIN_LIKENESS) return undefined;
