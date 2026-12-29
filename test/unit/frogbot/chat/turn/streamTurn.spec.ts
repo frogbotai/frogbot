@@ -8,6 +8,7 @@ const saved = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../../../packages/frogbot/src/chat/turn/state.js', () => ({
   holdTurn: () => ({ signal: new AbortController().signal, stop: () => {} }),
+  findStopRequestedAt: () => Promise.resolve(null),
   releaseTurn: () => Promise.resolve(false),
 }));
 

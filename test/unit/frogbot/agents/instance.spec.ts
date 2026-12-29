@@ -182,6 +182,7 @@ vi.mock('../../../../packages/frogbot/src/chat/messagePersistence.js', async (im
 vi.mock('../../../../packages/frogbot/src/chat/turn/state.js', async (importOriginal) => ({
   ...(await importOriginal<typeof State>()),
   holdTurn: turn.holdTurn,
+  findStopRequestedAt: () => Promise.resolve(undefined),
   releaseTurn: turn.releaseTurn,
 }));
 
@@ -357,9 +358,11 @@ beforeEach(() => {
 
   turn.stop.mockReset();
 
-  turn.holdTurn
-    .mockReset()
-    .mockReturnValue({ signal: new AbortController().signal, stop: turn.stop });
+  turn.holdTurn.mockReset().mockReturnValue({
+    signal: new AbortController().signal,
+    stop: turn.stop,
+    stopped: () => false,
+  });
 
   turn.persistAssistantMessage.mockReset().mockResolvedValue(undefined);
   turn.promoteQueuedMessage.mockReset();
@@ -821,6 +824,29 @@ describe('agent generate turns', () => {
     expect(turn.promoteQueuedMessage).not.toHaveBeenCalled();
   });
 
+  it('does not promote queued messages after a Stop', async () => {
+    turn.holdTurn.mockReturnValue({
+      signal: new AbortController().signal,
+      stop: turn.stop,
+      stopped: () => true,
+    });
+
+    const req = makeReq();
+    const agent = createAgentInstance(
+      {
+        slug: 'support',
+        model: { default: 'openai/gpt-6-sol', options: ['openai/gpt-6-sol'] },
+        instructions: 'Help',
+      },
+      makeDeps(makeConfig(emptyHooks()), req),
+    );
+
+    await agent.generate({ prompt: 'Hello', req });
+
+    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.promoteQueuedMessage).not.toHaveBeenCalled();
+  });
+
   it('releases the turn without persisting when the model call fails', async () => {
     agentState.generateError = new Error('Model unavailable');
 
@@ -843,7 +869,7 @@ describe('agent generate turns', () => {
   it('aborts the model call when the turn lease is lost', async () => {
     const lease = new AbortController();
 
-    turn.holdTurn.mockReturnValue({ signal: lease.signal, stop: turn.stop });
+    turn.holdTurn.mockReturnValue({ signal: lease.signal, stop: turn.stop, stopped: () => false });
 
     const req = makeReq();
     const agent = createAgentInstance(

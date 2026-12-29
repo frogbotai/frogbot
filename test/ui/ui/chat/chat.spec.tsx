@@ -1071,6 +1071,100 @@ describe('Chat', () => {
     expect(screen.getByText('Aborted')).toBeTruthy();
   });
 
+  it('stops the running turn on the server by its id, and ignores one that already ended', async () => {
+    const onError = vi.fn();
+
+    state.status = 'streaming';
+
+    state.fetch.mockResolvedValue(
+      Response.json({ code: 'turn.not-running', status: 409 }, { status: 409 }),
+    );
+
+    render(<Chat {...props} chatId="chat-1" onError={onError} />);
+
+    act(() => {
+      state.options?.onData?.({ type: 'data-turn', data: { turnId: 'turn-1' } });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    expect(state.stop).toHaveBeenCalledOnce();
+
+    await waitFor(() => expect(state.fetch).toHaveBeenCalled());
+
+    const [url, init] = state.fetch.mock.calls[0] as [string, RequestInit];
+
+    expect(url).toMatch(/\/agents\/support\/chats\/chat-1\/stop$/);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ turnId: 'turn-1' });
+
+    await Promise.resolve();
+
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  describe('Stop before the reply starts', () => {
+    const stops = () =>
+      state.fetch.mock.calls.filter(([url]) => String(url).endsWith('/stop')) as [
+        string,
+        RequestInit,
+      ][];
+
+    function send(headers: Promise<Record<string, string>>) {
+      const reading = new AbortController();
+
+      state.status = 'submitted';
+      state.stop.mockImplementation(() => reading.abort());
+
+      state.fetch.mockImplementation(async (url: string) =>
+        url.endsWith('/stop')
+          ? Response.json({ status: 'stopping' }, { status: 202 })
+          : new Response(new ReadableStream(), { headers: await headers }),
+      );
+
+      render(<Chat {...props} chatId={undefined} />);
+
+      return state.options?.transport?.sendMessages({
+        chatId: 'runtime-1',
+        messageId: undefined,
+        messages: [message],
+        trigger: 'submit-message',
+        abortSignal: reading.signal,
+      });
+    }
+
+    it('stops reading at once, and stops the turn on the server once it is named', async () => {
+      const headers = Promise.withResolvers<Record<string, string>>();
+      const sent = send(headers.promise);
+
+      await waitFor(() => expect(state.fetch).toHaveBeenCalled());
+
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+      await expect(sent).rejects.toMatchObject({ name: 'AbortError' });
+      expect(state.stop).toHaveBeenCalledOnce();
+      expect(screen.getByText('Aborted')).toBeTruthy();
+      expect(stops()).toHaveLength(0);
+
+      headers.resolve({ 'X-FrogBot-Chat-Id': 'chat-9', 'X-FrogBot-Turn-Id': 'turn-9' });
+
+      await waitFor(() => expect(stops()).toHaveLength(1));
+
+      expect(stops()[0][0]).toMatch(/\/agents\/support\/chats\/chat-9\/stop$/);
+      expect(JSON.parse(stops()[0][1].body as string)).toEqual({ turnId: 'turn-9' });
+    });
+
+    it('uses the turn the headers name, before its first part arrives', async () => {
+      await send(Promise.resolve({ 'X-FrogBot-Chat-Id': 'chat-9', 'X-FrogBot-Turn-Id': 'turn-9' }));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+      await waitFor(() => expect(stops()).toHaveLength(1));
+
+      expect(state.stop).toHaveBeenCalledOnce();
+    });
+  });
+
   it('reports a failed turn through onError with a displayable message', () => {
     const onError = vi.fn();
 

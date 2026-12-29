@@ -316,6 +316,7 @@ function ChatInner({
   );
 
   const stopped = useRef(false);
+  const turnId = useRef<string | undefined>(undefined);
   const composerHandle = useRef<ComposerHandle>(null);
   const queuedRequest = useRef(false);
   const toolOutputAdded = useRef(false);
@@ -340,6 +341,9 @@ function ChatInner({
           onChatId: (nextChatId) => {
             createdChatId.current = nextChatId;
             emitChatMutation();
+          },
+          onTurnId: (id) => {
+            turnId.current = id;
           },
         }),
       ),
@@ -395,6 +399,8 @@ function ChatInner({
     onData: (part) => {
       detail.receive(part);
       liveOutput.receive(part);
+
+      if (part.type === 'data-turn') turnId.current = (part.data as { turnId: string }).turnId;
 
       if (part.type === 'data-queued') queueMessage((part.data as { messageId: string }).messageId);
 
@@ -466,6 +472,7 @@ function ChatInner({
 
   function endTurn(paused: boolean) {
     stopped.current = false;
+    turnId.current = undefined;
     liveOutput.clear();
     queue.drop((entry) => entry.steering);
 
@@ -768,6 +775,15 @@ function ChatInner({
   };
 
   const stop = () => {
+    const chatId = createdChatId.current ?? request.current.chatId;
+    const running = turnId.current;
+
+    if (running && chatId !== undefined && adapter.stopTurn) {
+      adapter.stopTurn(agent, chatId, running).catch((error: unknown) => {
+        failAction(error, 'Failed to stop');
+      });
+    }
+
     setAborted(true);
     stopped.current = true;
     queue.pause();
