@@ -400,6 +400,56 @@ describe('thread chats: a saved status, and a life of their own', () => {
     });
   });
 
+  it('goes to Trash with its parent while its turn keeps writing its row', async () => {
+    const parent = await serverChat({ title: 'Plan the release' });
+    const child = await thread(parent);
+    const claim = await claimTurn({
+      req: await booted.frogbot.createRequest({}),
+      chatId: child.id,
+      from: 'idle',
+    });
+
+    const heartbeats = (async () => {
+      for (let beat = 0; beat < 20; beat += 1) {
+        await booted.payload.db.updateOne({
+          collection: turnsSlug,
+          where: { id: { equals: String(child.id) } },
+          data: { leaseUntil: new Date(Date.now() + 60_000).toISOString() },
+        });
+      }
+    })();
+
+    await booted.frogbot.update({
+      collection: chatsSlug,
+      id: parent.id,
+      data: { deletedAt: new Date().toISOString() },
+      overrideAccess: true,
+    });
+
+    await heartbeats;
+
+    const trashed = (await booted.frogbot.findByID({
+      collection: chatsSlug,
+      id: child.id,
+      depth: 0,
+      trash: true,
+      overrideAccess: true,
+    })) as Chat;
+
+    expect(trashed.deletedAt).toBeTruthy();
+
+    await vi.waitFor(async () =>
+      expect(
+        await booted.frogbot.findByID({
+          collection: turnsSlug,
+          id: String(child.id),
+          depth: 0,
+          overrideAccess: true,
+        }),
+      ).toMatchObject({ attempt: claim!.attempt, stopRequestedAt: expect.any(String) }),
+    );
+  });
+
   it('goes to Trash with its parent and stops working, and comes back with it without starting', async () => {
     const parent = await serverChat({ title: 'Plan the release' });
     const child = await thread(parent);
