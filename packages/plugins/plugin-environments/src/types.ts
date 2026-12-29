@@ -1,0 +1,53 @@
+import type { PieceInstance } from 'frogbot/pieces';
+import type { VMNetwork, VMSize } from 'frogbot/vm';
+
+/** A server env var to read a credential's value from, made by `env('NAME')`. */
+export type EnvironmentEnvSource = { env: string };
+
+/**
+ * Where a credential's value comes from, looked up fresh on every start and resume and stored nowhere: a piece (the
+ * VM owner's own linked account), `{ piece, as }` (an app account from `connections`), or `env('NAME')`.
+ */
+export type EnvironmentCredentialSource =
+  PieceInstance | { piece: PieceInstance; as: string } | EnvironmentEnvSource;
+
+/** A secret env var of the VM, keyed by its name. */
+export type EnvironmentCredential = {
+  from: EnvironmentCredentialSource;
+  /** The only hosts that may receive the value. They join the agent's network. */
+  hosts: string[];
+  /** Allows the real value inside the VM, on an adapter that can't keep it out. */
+  inVm?: boolean;
+};
+
+/** A machine a VM starts from, defined in config. */
+export type Environment = {
+  /** What `frogbot.vm.create({ environment })` and an agent's `environment` name. */
+  name: string;
+  /** An OCI image, such as `node:22`. */
+  image?: string;
+  size?: VMSize;
+  /** Plain env vars, stored with each VM. A secret belongs in `credentials`. */
+  env?: Record<string, string>;
+  /** Where commands start, and where `repo` is cloned. */
+  workdir?: string;
+  credentials?: Record<string, EnvironmentCredential>;
+  network?: {
+    /** What the clone and `setup` script may reach. Defaults to `'open'`. */
+    setup?: VMNetwork;
+    /** What the VM may reach afterwards. Defaults to `trustedHosts`. */
+    agent?: VMNetwork;
+  };
+  scripts?: {
+    /** Runs once per VM, after the clone, under `network.setup`. */
+    setup?: string;
+    /** Runs on every cold start, never on a resume. */
+    start?: string;
+  };
+  /** Cloned into `workdir` on the first start, over HTTPS. */
+  repo?: { url: string; branch?: string };
+};
+
+export type EnvironmentsPluginOptions = {
+  environments: Environment[];
+};
