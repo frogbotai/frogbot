@@ -5,12 +5,13 @@ import type { JobsConfig, TaskConfig } from 'payload';
 import type { AgentInstance } from '../../agents/types.js';
 import { compareAndSet } from '../../database/compareAndSet.js';
 import { getFrogBotInstance } from '../../instanceRegistry.js';
+import { FROGBOT_QUEUE } from '../../jobs/autoRun.js';
 import { isClientTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
 import { appendTurnEvents, readTurnLog, truncateTurnLog } from './events.js';
 import type { TurnJobInput } from './hostTurn.js';
-import { startTurnJob, TURN_QUEUE, TURN_TASK_SLUG } from './hostTurn.js';
+import { startTurnJob, TURN_TASK_SLUG } from './hostTurn.js';
 import { findTurnMessage, hasPendingParts, persistTurnMessage } from './messages.js';
 import { resumeMessage } from './resumeMessage.js';
 import type { TurnDocument } from './state.js';
@@ -161,7 +162,7 @@ export function withResumeTask<T extends JobsConfig>(jobs: T): T {
     slug: RESUME_TASK_SLUG,
     interfaceName: 'TaskFrogBotResumeTurns',
     retries: 0,
-    schedule: [{ cron: '* * * * *', queue: TURN_QUEUE }],
+    schedule: [{ cron: '* * * * *', queue: FROGBOT_QUEUE }],
     handler: async ({ req: jobReq }) => {
       const frogbot = getFrogBotInstance(jobReq.payload);
 
