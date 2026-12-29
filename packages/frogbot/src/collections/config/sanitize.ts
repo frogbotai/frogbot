@@ -75,6 +75,7 @@ function wrapTabConditions(
 function toPayloadAdmin(
   c: CollectionConfig,
   attachFrogBot: AttachFrogBot,
+  collections?: readonly CollectionConfig[],
 ): { admin: PayloadCollectionConfig['admin']; views: CollectionView[] } {
   if (c.admin && Object.hasOwn(c.admin, 'defaultDocumentLayout')) {
     throw new Error(
@@ -92,6 +93,7 @@ function toPayloadAdmin(
 
   let admin = compileCollectionViews({
     collection: c,
+    ...(collections ? { collections } : {}),
     onRuntimeViews: (runtimeViews) => {
       views = runtimeViews;
     },
@@ -291,16 +293,8 @@ export function sanitizeCollection(
   const pluginSignIn = !signIn.length && isSignInCollection(c);
   if (pluginSignIn) assertSignInCollection(c);
   const takesSignIn = signIn.length > 0 || pluginSignIn;
-  let collectionViews: CollectionView[] = [];
-  const admin = compileCollectionViews({
-    collection: c,
-    ...(collections ? { collections } : {}),
-    onRuntimeViews: (views) => {
-      collectionViews = views;
-    },
-  });
 
-  const { admin, views: collectionViews } = toPayloadAdmin(c, attachFrogBot);
+  const { admin, views: collectionViews } = toPayloadAdmin(c, attachFrogBot, collections);
   const orderable = hasBoardView(c);
   const {
     chat: _chat,

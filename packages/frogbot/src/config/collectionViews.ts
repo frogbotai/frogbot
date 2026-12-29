@@ -19,6 +19,7 @@ import type { CollectionConfig } from '../collections/config/types.js';
 import type { Field, TabAsField } from '../fields/config/types.js';
 import { flattenTopLevelFields } from '../seams/config.js';
 import { getFieldNodes } from '../search/getEligibleFields.js';
+import { didYouMean } from '../utilities/didYouMean.js';
 import { resolveFieldPath } from './fieldPath.js';
 import { validateUseAsSubtitle } from './useAsSubtitle.js';
 
