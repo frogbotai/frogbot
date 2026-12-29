@@ -55,6 +55,27 @@ describe('closestLines', () => {
   it('names nothing when no lines are close', () => {
     expect(closestLines('alpha\nbeta', 'zzzz qqqq')).toBeUndefined();
   });
+
+  it('finds the closest lines of a long file in time that does not grow with the searched lines', () => {
+    const line = (name: string, index: number) => `  const ${name}${index} = compute(${index});`;
+    const text = Array.from({ length: 10_000 }, (_, index) => line('value', index)).join('\n');
+
+    const find = (count: number) => {
+      const wanted = Array.from({ length: count }, (_, index) => line('valve', index + 5_000));
+      const started = performance.now();
+      const near = closestLines(text, wanted.join('\n'));
+
+      return { first: near?.split('\n')[0], took: performance.now() - started };
+    };
+
+    find(1);
+
+    const one = find(1);
+    const twenty = find(20);
+
+    expect(twenty.first).toBe('5001:   const value5000 = compute(5000);');
+    expect(twenty.took).toBeLessThan(one.took * 5 + 50);
+  });
 });
 
 describe('summaries', () => {
