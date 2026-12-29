@@ -1,0 +1,98 @@
+---
+title: VMs
+sidebarTitle: Overview
+description: Give agents a computer of their own, a VM with a shell and files, through an adapter like the database's.
+keywords: [vm, vms, sandbox, exec, shell, files, adapters]
+---
+
+A VM gives agent code a computer of its own: a shell, files and dev servers, apart from your app. Turn it on once in your config with a VM adapter, then create and use VMs with `frogbot.vm`.
+
+```ts
+import { buildConfig } from 'frogbot'
+
+export default buildConfig({
+  // ...
+  vm: myVMAdapter,
+})
+```
+
+`vm` is unset by default. Without it, FrogBot adds no `vms` collection and `frogbot.vm` calls fail with a message that names the fix.
+
+## Local API
+
+```ts
+const vm = await frogbot.vm.create({
+  machine: {
+    image: 'node:22',
+    size: { cpus: 2, memoryMb: 4096, diskGb: 20 },
+    env: { NODE_ENV: 'development' },
+    network: ['registry.npmjs.org'],
+    credentials: { NPM_TOKEN: { hosts: ['registry.npmjs.org'] } }
+  },
+  contextRefs: [{ collection: 'chats', id: chat.id }]
+})
+
+await frogbot.vm.start({ id: vm.id, credentials: { NPM_TOKEN: token } })
+
+for await (const event of frogbot.vm.exec.run({ id: vm.id, command: 'npm test' })) {
+  if (event.type === 'output') process.stdout.write(event.data)
+}
+
+await frogbot.vm.files.write({ id: vm.id, path: 'notes.txt', body: new TextEncoder().encode('hi') })
+await frogbot.vm.delete({ id: vm.id })
+```
+
+## Machines
+
+The adapter says how to reach the VM service. `machine` says what one VM is made of, so each can differ. The adapter turns these fields into its backend's own request.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `image` | `string` | The adapter's | An OCI image, such as `node:22`. |
+| `size` | `{ cpus?, memoryMb?, diskGb? }` | The adapter's | Whole numbers. |
+| `env` | `Record<string, string>` | — | Plain env vars. They are stored with the VM, so put a secret in `credentials`. |
+| `network` | `'open' \| 'none' \| string[]` | `'none'` | What the machine may reach, besides its credentials' hosts. `start({ network })` replaces it. |
+| `workdir` | `string` | The adapter's | Where commands start. |
+| `credentials` | `Record<string, { hosts, inVm? }>` | — | Secret env vars by name. See [Credentials](#credentials). |
+
+## Credentials
+
+Declare each secret's name and the only `hosts` that may receive it when you create the VM. Pass its value on every `start` and `resume`, because a host can lose values when it restarts. FrogBot never stores a value, and refuses one the machine doesn't declare.
+
+An adapter whose `credentials` capability is `'host'` keeps the value outside the VM. With `'env'` the value would be a plain env var the agent can read, so `create` throws `vm.unsupported` unless that credential has `inVm: true`.
+
+## Access
+
+Calls skip access unless you pass `overrideAccess: false`. Then the VM's owner, the person who created it, may do anything. Anyone else needs the adapter's `access.read` (get, find, inspect, file reads and exec output) or `access.write` (everything else). Without that function, they're refused before the adapter runs.
+
+## Testing adapters
+
+`testVMAdapter` from `frogbot/vm/testing` runs the same cases against any adapter, and `fakeVMAdapter()` keeps machines and files in memory, running a few built-in commands and never anything on your host.
+
+```ts
+import { fakeVMAdapter, testVMAdapter } from 'frogbot/vm/testing'
+
+const adapter = fakeVMAdapter()
+
+await testVMAdapter(adapter, { simulate: adapter.simulate })
+```
+
+## Errors
+
+Adapters and `frogbot.vm` throw a `FrogBotError` with one of these codes.
+
+| Code | Status | When |
+| --- | --- | --- |
+| `vm.invalid` | `400` | The input is wrong. |
+| `vm.not-found` | `404` | No VM has that id, or nothing is at the path. |
+| `vm.not-a-directory` | `400` | A directory call reached a file. |
+| `vm.is-a-directory` | `400` | A file call reached a directory. |
+| `vm.conflict` | `409` | A write's `ifHash` doesn't match the file. |
+| `vm.credential-undeclared` | `400` | A `start` or `resume` sent a credential the machine doesn't declare. |
+| `vm.running` | `409` | The change needs the VM stopped, such as a new `network`. |
+| `vm.unsupported` | `400` | The adapter can't do what the call needs. |
+| `vm.provisioning` | `409` | A read reached a VM whose machine isn't made yet. A write makes it. |
+| `vm.busy` | `409` | The machine is still stopping or starting. Its files are fine, so try again in a few seconds. |
+| `vm.failed` | `409` | The VM's machine couldn't be made or branched. Delete it and create a new one. |
+| `vm.unconfigured` | `500` | `vm` isn't set in your config. |
+| `vm.malformed` | `500` | A stored VM, or an adapter's answer, is missing what FrogBot needs. |
