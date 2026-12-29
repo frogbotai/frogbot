@@ -812,6 +812,7 @@ See [Aggregate](/queries/aggregate) for the result shape and errors.
 | `candidates` | `number` | Server default | How many candidates each ranking method considers before the final hits are chosen. |
 | `select` | `SelectType` | — | Which fields to include in each hit's document. |
 | `depth` | `number` | Server default | How many levels of relationship and upload fields to populate. |
+| `populate` | `PopulateType` | — | Which fields to include from populated documents, per collection. |
 | `draft` | `boolean` | `false` | Search the latest drafts instead of published documents. |
 | `locale` | `string` | — | The locale of the returned documents. |
 | `fallbackLocale` | `false \| TypedLocale` | — | The locale to fall back to when a localized field has no value. `false` turns fallback off, so untranslated fields come back empty. |
@@ -837,6 +838,7 @@ Each entry in `collections` accepts:
 | `select` | `SelectType` | — | Which fields to include in each hit's document. |
 | `candidates` | `number` | Server default | How many candidates each ranking method considers before the final hits are chosen. |
 | `depth` | `number` | Server default | How many levels of relationship and upload fields to populate. |
+| `populate` | `PopulateType` | — | Which fields to include from populated documents, per collection. |
 
 The server always enforces the caller's access. A collection the caller can't read fails the whole call with a `403` `FrogBotSDKError`.
 

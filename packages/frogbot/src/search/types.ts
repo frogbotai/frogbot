@@ -1,4 +1,4 @@
-import type { SelectType, TypedLocale, Where } from 'payload';
+import type { PopulateType, SelectType, TypedLocale, Where } from 'payload';
 
 import type { CollectionSlug, TypedCollection } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
@@ -93,6 +93,7 @@ export type SearchOptions<T extends CollectionSlug = CollectionSlug> = {
   candidates?: number;
   select?: SelectType;
   depth?: number;
+  populate?: PopulateType;
   draft?: boolean;
   locale?: string;
   fallbackLocale?: false | TypedLocale;
@@ -124,7 +125,7 @@ export type SearchResult<T extends CollectionSlug = CollectionSlug> = {
 
 export type SearchManyCollection<T extends CollectionSlug = CollectionSlug> = Pick<
   SearchOptions<T>,
-  'collection' | 'index' | 'where' | 'select' | 'candidates' | 'depth'
+  'collection' | 'index' | 'where' | 'select' | 'candidates' | 'depth' | 'populate'
 >;
 
 export type SearchManyOptions<C extends readonly CollectionSlug[] = readonly CollectionSlug[]> =

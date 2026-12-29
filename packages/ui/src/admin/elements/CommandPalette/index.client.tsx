@@ -1,6 +1,12 @@
 'use client';
 
-import { commandPaletteSlug, useConfig, useModal, useTranslation } from '@payloadcms/ui';
+import {
+  commandPaletteSlug,
+  DocumentIcon,
+  useConfig,
+  useModal,
+  useTranslation,
+} from '@payloadcms/ui';
 import { formatAdminURL } from 'payload/shared';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
@@ -27,6 +33,14 @@ type Target = { createPath?: string; path: string };
 
 const SEARCH_DELAY_MS = 200;
 const NO_SEARCH: RecordSearch = { id: 0, results: {} };
+
+function RecordThumbnail({ icon, url }: { icon?: ReactNode; url?: string }) {
+  const [failedURL, setFailedURL] = useState<string>();
+
+  if (!url || url === failedURL) return icon ?? <DocumentIcon />;
+
+  return <img alt="" loading="lazy" src={url} onError={() => setFailedURL(url)} />;
+}
 
 function highlight(label: string, indices: number[] | undefined): ReactNode {
   if (!indices?.length) return label;
@@ -134,7 +148,7 @@ export function RecordPalette({ collections, rows }: RecordPaletteProps) {
   }));
 
   const recordGroups: CommandMenuGroup[] = text
-    ? collections.flatMap(({ label, slug }) => {
+    ? collections.flatMap(({ label, slug, thumbnail }) => {
         const state = search.results[slug];
 
         if (!state || state === 'failed') return [];
@@ -153,7 +167,16 @@ export function RecordPalette({ collections, rows }: RecordPaletteProps) {
 
               targets.set(id, { path });
 
-              return { id, label: record.title };
+              return {
+                ...(record.subtitle ? { description: record.subtitle } : {}),
+                id,
+                label: record.title,
+                ...(thumbnail
+                  ? {
+                      media: <RecordThumbnail icon={thumbnail.icon} url={record.thumbnailURL} />,
+                    }
+                  : {}),
+              };
             }),
             label,
             loading: state === 'loading',

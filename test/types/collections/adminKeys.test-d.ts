@@ -25,7 +25,7 @@ type Dropped =
   | 'enableRichTextLink'
   | 'enableRichTextRelationship';
 
-type FrogBotOnly = 'icon' | 'panel' | 'settings' | 'useAsDone' | 'views';
+type FrogBotOnly = 'icon' | 'panel' | 'settings' | 'useAsDone' | 'useAsSubtitle' | 'views';
 
 type Reviewed = Kept | MovedToViews | Dropped;
 

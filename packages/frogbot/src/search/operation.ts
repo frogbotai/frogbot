@@ -41,6 +41,7 @@ const searchManyCollectionKeys = new Set<string>([
   'collection',
   'depth',
   'index',
+  'populate',
   'select',
   'where',
 ] satisfies (keyof SearchManyCollection)[]);
@@ -150,6 +151,10 @@ function prepareSearch<T extends CollectionSlug>(
 
   if (options.select !== undefined && !isRecord(options.select)) {
     throw searchInvalid(`${label} requires an object select.`);
+  }
+
+  if (options.populate !== undefined && !isRecord(options.populate)) {
+    throw searchInvalid(`${label} requires an object populate.`);
   }
 
   if (options.draft !== undefined && typeof options.draft !== 'boolean') {
@@ -289,6 +294,7 @@ async function runSearch<T extends CollectionSlug>(
     fallbackLocale: options.fallbackLocale,
     locale: options.locale,
     overrideAccess,
+    populate: options.populate,
     req: payloadReq,
     select: options.select,
   });

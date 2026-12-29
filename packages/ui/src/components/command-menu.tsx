@@ -14,9 +14,13 @@ import { Skeleton } from './skeleton.js';
 import { type Slide, slideClass } from './slide.js';
 
 export type CommandMenuItem = {
+  /** A smaller second line under the label, wrapping to two lines at most; a string is also its `title`. */
+  description?: ReactNode;
   /** Unique across every group. */
   id: string;
   label: ReactNode;
+  /** A decorative 32px square before the label and description, such as an image or an icon. */
+  media?: ReactNode;
   /** Hover direction. Default `'right'`; `'none'` stays still. */
   slide?: Slide;
 };
@@ -162,7 +166,26 @@ export function CommandMenu({
                       if (!isActive) setActiveId(item.id);
                     }}
                   >
-                    <span className="fb-command-menu__label">{item.label}</span>
+                    {item.media !== undefined && (
+                      <span aria-hidden="true" className="fb-command-menu__media">
+                        {item.media}
+                      </span>
+                    )}
+                    {item.description === undefined ? (
+                      <span className="fb-command-menu__label">{item.label}</span>
+                    ) : (
+                      <span className="fb-command-menu__text">
+                        <span className="fb-command-menu__label">{item.label}</span>{' '}
+                        <span
+                          className="fb-command-menu__description"
+                          title={
+                            typeof item.description === 'string' ? item.description : undefined
+                          }
+                        >
+                          {item.description}
+                        </span>
+                      </span>
+                    )}
                   </div>
                 );
               })}

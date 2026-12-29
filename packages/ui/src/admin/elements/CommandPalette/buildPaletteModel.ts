@@ -1,8 +1,11 @@
 import { getTranslation } from '@payloadcms/translations';
+import { getDocumentThumbnailSelect } from '@payloadcms/ui/utilities/getDocumentThumbnailSelect';
 import type { SearchIndexDescriptors } from 'frogbot';
-import type { Field, SanitizedCollectionConfig } from 'payload';
+import type { Field, PopulateType, SanitizedCollectionConfig, SelectType } from 'payload';
 import { formatAdminURL } from 'payload/shared';
+import type { ReactNode } from 'react';
 
+import { getCardThumbnailPopulate, resolveCardThumbnail } from '../../views/cards/thumbnail.js';
 import { getSettingsCollections, type SettingsEntry } from '../../views/Settings/resolveSection.js';
 import {
   buildCollectionGroups,
@@ -17,11 +20,27 @@ export type PaletteRow = {
   path: string;
 };
 
+/**
+ * A collection's record image in results: the upload field `field` names, else an upload
+ * collection's own file. `select` and `populate` load it in the same request as the results.
+ */
+export type PaletteThumbnail = {
+  field?: string;
+  /** The collection's icon, drawn when a record has no image. */
+  icon?: ReactNode;
+  populate?: PopulateType;
+  select: SelectType;
+  upload: boolean;
+};
+
 export type PaletteCollection = {
   index?: string;
   label: string;
   searchFields: string[];
   slug: string;
+  /** `admin.useAsSubtitle`: the fields shown, in order, as a second line under the title. */
+  subtitleFields?: string[];
+  thumbnail?: PaletteThumbnail;
   titleField: string;
 };
 
@@ -94,6 +113,44 @@ export function pickLexicalIndex(collection: SanitizedCollectionConfig): string 
 
     return lexical && !lexical.fields.some(({ path }) => guarded.has(path));
   });
+}
+
+function getSubtitleFields(collection: SanitizedCollectionConfig): string[] {
+  const frogbot = collection.admin.custom?.frogbot as { useAsSubtitle?: unknown } | undefined;
+  const fields = frogbot?.useAsSubtitle;
+
+  return Array.isArray(fields) ? fields.filter((field) => typeof field === 'string') : [];
+}
+
+/** The collection's card image, as boards and galleries resolve it, or `undefined` for none. */
+export function getPaletteThumbnail({
+  collection,
+  collections,
+}: {
+  collection: SanitizedCollectionConfig;
+  collections: SanitizedCollectionConfig[];
+}): PaletteThumbnail | undefined {
+  const thumbnail = resolveCardThumbnail({ collectionConfig: collection, view: {} });
+
+  if (!thumbnail || (!thumbnail.field && !thumbnail.upload)) return undefined;
+
+  const fieldSelect: SelectType = thumbnail.field ? { [thumbnail.field]: true } : {};
+  const select = thumbnail.upload
+    ? getDocumentThumbnailSelect({ collectionConfig: collection, select: fieldSelect })
+    : fieldSelect;
+
+  const populate = getCardThumbnailPopulate({
+    collectionConfig: collection,
+    collections,
+    thumbnail,
+  });
+
+  return {
+    ...(thumbnail.field ? { field: thumbnail.field } : {}),
+    ...(populate ? { populate } : {}),
+    select,
+    upload: thumbnail.upload,
+  };
 }
 
 /** Builds the command palette's "go to" rows and searchable collections, in sidebar order, then Settings collections and pages. */
@@ -172,6 +229,8 @@ export function buildPaletteModel({
     const titleField = collection.admin.useAsTitle || 'id';
     const label = getTranslation(collection.labels.plural, i18n);
     const index = pickLexicalIndex(collection);
+    const subtitleFields = getSubtitleFields(collection);
+    const thumbnail = getPaletteThumbnail({ collection, collections: config.collections });
 
     collections.push({
       ...(index ? { index } : {}),
@@ -180,6 +239,8 @@ export function buildPaletteModel({
         ? collection.admin.listSearchableFields
         : [titleField],
       slug: collection.slug,
+      ...(subtitleFields.length ? { subtitleFields } : {}),
+      ...(thumbnail ? { thumbnail } : {}),
       titleField,
     });
   }
