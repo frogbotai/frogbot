@@ -176,10 +176,10 @@ describe('job turns and their runners', () => {
       armed = true;
       tick = jobs.run({ queue: 'frogbot', overrideAccess: true });
       await entered.promise;
-      const result = await runByID(args);
+
       setTimeout(gate.resolve, 300);
 
-      return result;
+      return runByID(args) as never;
     });
 
     model.respond({ text: 'Here.' });
@@ -308,39 +308,42 @@ describe('job turns and their runners', () => {
   it.each([
     ['a job agent', agentSlug],
     ['an agent with turn.job false', inlineAgentSlug],
-  ])('starts a wait: false turn on %s whose req is inside a transaction', async (_label, slug) => {
-    const chat = await booted.frogbot.create({
-      collection: chatsSlug,
-      data: { agent: slug, user: member.id as number },
-      overrideAccess: true,
-    });
+  ] as const)(
+    'starts a wait: false turn on %s whose req is inside a transaction',
+    async (_label, slug) => {
+      const chat = await booted.frogbot.create({
+        collection: chatsSlug,
+        data: { agent: slug, user: member.id as number },
+        overrideAccess: true,
+      });
 
-    const req = await booted.frogbot.createRequest({
-      user: { ...(await memberDoc()), collection: usersSlug },
-    });
+      const req = await booted.frogbot.createRequest({
+        user: { ...(await memberDoc()), collection: usersSlug },
+      });
 
-    const owns = await initTransaction(req);
+      const owns = await initTransaction(req);
 
-    cleanups.push(async () => {
-      if (owns && req.transactionID) await killTransaction(req);
-    });
+      cleanups.push(async () => {
+        if (owns && req.transactionID) await killTransaction(req);
+      });
 
-    model.respond({ text: 'In a transaction.' });
+      model.respond({ text: 'In a transaction.' });
 
-    const result = await booted.frogbot.agents[slug].streamMessage({
-      chatId: chat.id,
-      prompt: 'Hi',
-      req,
-      wait: false,
-    });
+      const result = await booted.frogbot.agents[slug as typeof agentSlug].streamMessage({
+        chatId: chat.id,
+        prompt: 'Hi',
+        req,
+        wait: false,
+      });
 
-    await commitTransaction(req);
+      await commitTransaction(req);
 
-    expect(result).toMatchObject({ status: 'started' });
+      expect(result).toMatchObject({ status: 'started' });
 
-    await vi.waitFor(
-      async () => expect(await assistantTexts(chat.id)).toEqual(['In a transaction.']),
-      { timeout: 10_000 },
-    );
-  });
+      await vi.waitFor(
+        async () => expect(await assistantTexts(chat.id)).toEqual(['In a transaction.']),
+        { timeout: 10_000 },
+      );
+    },
+  );
 });

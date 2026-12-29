@@ -296,24 +296,13 @@ export type AgentStreamMessageRunningResult = {
 };
 
 /** `streamMessage`, typed by `wait`: `false` never resolves with the reply. */
-export type AgentStreamMessage = {
-  (
-    opts: AgentStreamMessageOpts & { wait: false },
-  ): Promise<AgentStreamMessageQueuedResult | AgentStreamMessageStartedResult>;
-  (
-    opts: AgentStreamMessageOpts & { wait?: true },
-  ): Promise<
-    AgentStreamMessageResult | AgentStreamMessageQueuedResult | AgentStreamMessageRunningResult
-  >;
-  (
-    opts: AgentStreamMessageOpts,
-  ): Promise<
-    | AgentStreamMessageResult
-    | AgentStreamMessageQueuedResult
-    | AgentStreamMessageStartedResult
-    | AgentStreamMessageRunningResult
-  >;
-};
+export type AgentStreamMessage = <TWait extends boolean | undefined = undefined>(
+  opts: AgentStreamMessageOpts & { wait?: TWait },
+) => Promise<
+  TWait extends false
+    ? AgentStreamMessageQueuedResult | AgentStreamMessageStartedResult
+    : AgentStreamMessageResult | AgentStreamMessageQueuedResult | AgentStreamMessageRunningResult
+>;
 
 export type AgentCallOptions = {
   req?: FrogBotRequest;
