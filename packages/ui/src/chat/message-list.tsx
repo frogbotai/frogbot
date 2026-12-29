@@ -6,6 +6,7 @@ import {
   type ReactNode,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -15,9 +16,9 @@ import { LinkedRecords } from './linked-records.js';
 import { Message } from './message.js';
 import { MessageParts } from './message-parts.js';
 import { MessageRows } from './message-rows.js';
-import { composerHeight, MessageScrubber } from './message-scrubber.js';
+import { composerHeight, MessageScrubber, remOf } from './message-scrubber.js';
 import { SourceList } from './source-list.js';
-import { useDrawnRows } from './use-drawn-rows.js';
+import { ROWS_PER_STEP, useDrawnRows } from './use-drawn-rows.js';
 import { LiveContext } from './use-paced-text.js';
 import type { TurnClock } from './use-turn-clock.js';
 import { onUserScroll, prefersReducedMotion } from './user-scroll.js';
@@ -76,6 +77,12 @@ function blurJump(button: HTMLElement | null, scroller: HTMLElement | null) {
   }
 }
 
+function rowOf(content: HTMLElement | null, id: string) {
+  return [...(content?.children ?? [])].find(
+    (child) => child instanceof HTMLElement && child.dataset.messageId === id,
+  );
+}
+
 function glide(scroller: HTMLElement, top: number, still: boolean) {
   const reduce = still || prefersReducedMotion();
   const target = reduce || Math.abs(scroller.scrollTop - top) < 1 ? null : top;
@@ -85,38 +92,15 @@ function glide(scroller: HTMLElement, top: number, still: boolean) {
   return target;
 }
 
-export function MessageList({ renderMessage, ...props }: MessageListProps) {
-  const { messages, pending = false } = props;
-
-  const rows = messages.map((message) => (
-    <div key={message.id} className="fb-message-list__item" data-message-id={message.id}>
-      <LiveContext value={pending && message === messages.at(-1)}>
-        {renderMessage ? (
-          renderMessage(message)
-        ) : (
-          <Message role={message.role}>
-            <LinkedRecords>
-              <MessageParts id={message.id} parts={message.parts} role={message.role} />
-              <SourceList parts={message.parts} />
-            </LinkedRecords>
-          </Message>
-        )}
-      </LiveContext>
-    </div>
-  ));
-
-  return <MessageListInner {...props} rows={rows} />;
-}
-
-function MessageListInner({
+export function MessageList({
   className,
   clock,
   icon,
   messages,
   pending = false,
-  rows,
+  renderMessage,
   ...props
-}: Omit<MessageListProps, 'renderMessage'> & { rows: ReactNode[] }) {
+}: MessageListProps) {
   const ref = useRef<HTMLDivElement>(null);
   const jumpRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -125,13 +109,40 @@ function MessageListInner({
   const seen = useRef<{ first?: string; last?: string }>(undefined);
   const [showJump, setShowJump] = useState(false);
   const [cardAway, setCardAway] = useState(false);
-  const drawn = useDrawnRows(messages, pending, ref);
+  const { start, drawTo } = useDrawnRows(messages, pending, ref);
+  const filling = start > 0;
   const waitingCount = useWaitingDecisions().inline.size;
   const [pinned, setPinned] = useState<string | null>(null);
   const pinnedRef = useRef(pinned);
   const wasPending = useRef(pending);
 
   pinnedRef.current = pinned;
+
+  const rows = useMemo(
+    () =>
+      messages.map((message, index) => (
+        <div
+          key={message.id}
+          aria-live={index < messages.length - ROWS_PER_STEP ? 'off' : undefined}
+          className="fb-message-list__item"
+          data-message-id={message.id}
+        >
+          <LiveContext value={pending && message === messages.at(-1)}>
+            {renderMessage ? (
+              renderMessage(message)
+            ) : (
+              <Message role={message.role}>
+                <LinkedRecords>
+                  <MessageParts id={message.id} parts={message.parts} role={message.role} />
+                  <SourceList parts={message.parts} />
+                </LinkedRecords>
+              </Message>
+            )}
+          </LiveContext>
+        </div>
+      )),
+    [messages, pending, renderMessage],
+  );
 
   useEffect(() => {
     if (wasPending.current && !pending) follow.current = false;
@@ -245,9 +256,7 @@ function MessageListInner({
       last?.role === 'user' && last.id !== before?.last && (!opened || messages.length === 1);
 
     if (sent) {
-      const row = [...content.children].find(
-        (child) => child instanceof HTMLElement && child.dataset.messageId === last.id,
-      );
+      const row = rowOf(content, last.id);
 
       if (!row) return;
 
@@ -261,7 +270,7 @@ function MessageListInner({
       setPinned(null);
       blurJump(jumpRef.current, scroller);
       setShowJump(false);
-      moving.current = glide(scroller, scroller.scrollTop + rowTop - view - offset, drawn.filling);
+      moving.current = glide(scroller, scroller.scrollTop + rowTop - view - offset, filling);
 
       return;
     }
@@ -272,7 +281,7 @@ function MessageListInner({
     follow.current = true;
     moving.current = null;
     scroller.scrollTop = scroller.scrollHeight;
-  }, [messages, drawn.filling]);
+  }, [messages, filling]);
 
   useLayoutEffect(() => {
     const scroller = ref.current;
@@ -309,33 +318,40 @@ function MessageListInner({
     moving.current = glide(
       scroller,
       scroller.scrollTop + card.getBoundingClientRect().top - band(scroller).top - offset,
-      drawn.filling,
+      filling,
     );
 
     card.focus({ preventScroll: true });
   };
 
-  const pin = (id: string | null) => {
-    setPinned(id);
+  const jumpTo = (id: string) => {
+    drawTo(id);
 
-    if (!id) return;
+    const scroller = ref.current;
+    const row = rowOf(contentRef.current, id);
+
+    if (!scroller || !row) return;
+
+    const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 
     follow.current = false;
+    setPinned(id);
     setShowJump(true);
+    glide(scroller, scroller.scrollTop + top - remOf(document.documentElement), filling);
   };
 
   return (
     <div className="fb-message-list">
       <div
         ref={ref}
-        aria-live={drawn.filling ? 'off' : 'polite'}
+        aria-live="polite"
         className={`fb-message-list__scroller${className ? ` ${className}` : ''}`}
         role="log"
         tabIndex={-1}
         {...props}
       >
         <div ref={contentRef} className="fb-message-list__content">
-          <MessageRows contentRef={contentRef} scrollerRef={ref} start={drawn.start}>
+          <MessageRows contentRef={contentRef} scrollerRef={ref} start={start}>
             {rows}
           </MessageRows>
           <WorkingIndicator active={pending} clock={clock} icon={icon} />
@@ -363,9 +379,8 @@ function MessageListInner({
         messages={messages}
         pinned={pinned}
         scrollerRef={ref}
-        onDraw={drawn.drawTo}
-        onJump={(scroller, top) => glide(scroller, top, drawn.filling)}
-        onPin={pin}
+        onJump={jumpTo}
+        onUnpin={() => setPinned(null)}
       />
     </div>
   );

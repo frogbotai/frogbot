@@ -298,21 +298,20 @@ describe('a long thread', () => {
     expect(drawn()).toHaveLength(12);
   });
 
-  it('stays silent for screen readers until the older messages are drawn', () => {
-    const live: (string | null)[] = [];
+  it('announces a reply that ends while older messages, kept quiet, are being drawn', () => {
+    const messages = thread(40);
+    const { rerender } = render(<MessageList messages={messages} />);
+    const live = (id: string) => row(id).closest('[aria-live]')!.getAttribute('aria-live');
 
-    render(<MessageList messages={thread(24)} />);
+    rerender(<MessageList messages={[...messages, message('reply', 'assistant')]} />);
 
-    live.push(log().getAttribute('aria-live'));
-    step();
+    expect(drawn()).toHaveLength(13);
+    expect(live('reply')).toBe('polite');
 
-    expect(drawn()).toHaveLength(24);
+    fill();
 
-    live.push(log().getAttribute('aria-live'));
-    step();
-    live.push(log().getAttribute('aria-live'));
-
-    expect(live).toEqual(['off', 'off', 'polite']);
+    expect(new Set(ids(messages.slice(0, 28)).map(live))).toEqual(new Set(['off']));
+    expect(live('reply')).toBe('polite');
   });
 
   it('hydrates server markup of the newest messages without a mismatch', () => {

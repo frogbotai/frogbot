@@ -17,10 +17,8 @@ import { onUserScroll } from './user-scroll.js';
 
 export interface MessageScrubberProps {
   messages: UIMessage[];
-  /** Puts a message on the page now, if it isn't drawn yet. */
-  onDraw: (id: string) => void;
-  onJump: (scroller: HTMLElement, top: number) => void;
-  onPin: (id: string | null) => void;
+  onJump: (id: string) => void;
+  onUnpin: () => void;
   pinned: string | null;
   scrollerRef: RefObject<HTMLDivElement | null>;
 }
@@ -72,7 +70,7 @@ function replyOf(messages: UIMessage[], userId: string) {
   return texts.length ? speechText(texts.join('\n\n')) : '';
 }
 
-function remOf(element: Element) {
+export function remOf(element: Element) {
   return parseFloat(getComputedStyle(element).fontSize) || 16;
 }
 
@@ -84,9 +82,8 @@ export function composerHeight(scroller: HTMLElement) {
 
 export function MessageScrubber({
   messages,
-  onDraw,
   onJump,
-  onPin,
+  onUnpin,
   pinned,
   scrollerRef,
 }: MessageScrubberProps) {
@@ -110,9 +107,9 @@ export function MessageScrubber({
   const [active, setActive] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
 
-  const live = useRef({ focused, onPin, pinned });
+  const live = useRef({ focused, onUnpin, pinned });
 
-  live.current = { focused, onPin, pinned };
+  live.current = { focused, onUnpin, pinned };
 
   const shown = overflowing && users.length >= 2;
   const current = users.some((user) => user.id === pinned) ? pinned : (onScreen ?? users[0]?.id);
@@ -189,7 +186,7 @@ export function MessageScrubber({
     scroller.addEventListener('scroll', sync, { passive: true });
 
     const stop = onUserScroll(scroller, () => {
-      if (live.current.pinned) live.current.onPin(null);
+      if (live.current.pinned) live.current.onUnpin();
     });
 
     sync();
@@ -222,24 +219,6 @@ export function MessageScrubber({
   }, [current, inView, shown]);
 
   if (!shown) return null;
-
-  const jump = (id: string) => {
-    onDraw(id);
-
-    const scroller = scrollerRef.current;
-    const item = scroller && itemsOf(scroller).get(id);
-
-    if (!scroller || !item) return;
-
-    const top =
-      scroller.scrollTop +
-      item.getBoundingClientRect().top -
-      scroller.getBoundingClientRect().top -
-      remOf(document.documentElement);
-
-    onPin(id);
-    onJump(scroller, top);
-  };
 
   const show = () => {
     clearTimeout(closeTimer.current);
@@ -321,7 +300,7 @@ export function MessageScrubber({
                   data-distance={distance <= fisheye ? distance : undefined}
                   data-in-view={visible.has(user.id) || user.id === current || undefined}
                   tabIndex={user.id === (focused ?? current) ? 0 : -1}
-                  onClick={() => jump(user.id)}
+                  onClick={() => onJump(user.id)}
                   onFocus={() => {
                     setFocused(user.id);
                     setActive(user.id);
@@ -347,7 +326,7 @@ export function MessageScrubber({
         collisionPadding={8}
         side="right"
         sideOffset={10}
-        onClick={() => active && jump(active)}
+        onClick={() => active && onJump(active)}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onFocusOutside={insideRail}
         onMouseDown={(event) => event.preventDefault()}
