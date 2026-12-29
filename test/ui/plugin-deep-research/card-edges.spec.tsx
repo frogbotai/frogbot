@@ -55,9 +55,7 @@ it('keeps one poll going after Try again while a poll is in flight', async () =>
 
   render(<DeepResearchCard part={started} placement="panel" />);
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Stop and discard' }));
-  await screen.findByRole('button', { name: 'Try again' });
+  await screen.findByRole('button', { name: 'Stop' });
 
   holdNext = true;
   await vi.advanceTimersByTimeAsync(3000);

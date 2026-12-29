@@ -162,7 +162,11 @@ describe('DeepResearchCard', () => {
   });
 
   it('has no Stop on the card, and stops a running run from its panel', async () => {
-    runs.push({ title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 });
+    runs.push(
+      { title: 'How far frogs jump', status: 'running', topics: ['frogs'], sources: 1 },
+      { id: '7', status: 'cancelled' },
+      { title: 'How far frogs jump', status: 'cancelled', topics: [], sources: 1 },
+    );
 
     const { container } = render(
       <>
@@ -519,6 +523,37 @@ describe('DeepResearchCard', () => {
       method: 'POST',
       credentials: 'include',
     });
+  });
+
+  it('keeps Try again disabled until the card has read the run again', async () => {
+    runs.push(
+      { title: 'How far frogs jump', status: 'cancelled' },
+      { id: '7', status: 'queued' },
+      { title: 'How far frogs jump', status: 'running', topics: ['frogs again'], sources: 0 },
+    );
+
+    render(<DeepResearchCard part={started} />);
+
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    let land = () => undefined as void;
+
+    fetchMock.mockImplementationOnce(respond).mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        land = resolve;
+      });
+
+      return respond();
+    });
+
+    fireEvent.click(again);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveProperty('disabled', true);
+
+    land();
+    await screen.findByText('Searching: frogs again');
+
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
   it('never asks for notification permission, and shows no notification when a run finishes', async () => {
