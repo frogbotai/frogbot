@@ -44,6 +44,11 @@ export type ChatTransportOptions = {
   onChatId: (chatId: ChatId) => void;
   /** Call it when the backend names the turn, before its first part, so Stop can reach it. */
   onTurnId?: (turnId: string) => void;
+  /**
+   * Called when a reconnect (`ChatTransport.reconnectToStream`) finds no reply in progress, so
+   * the UI reloads the messages a dropped stream may have missed.
+   */
+  onNoReply?: () => void;
 };
 
 export type ToolCallSettlement = {

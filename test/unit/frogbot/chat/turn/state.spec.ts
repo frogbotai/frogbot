@@ -39,6 +39,7 @@ function makeReq({
   const req = {
     frogbot: {
       createRequest: vi.fn().mockResolvedValue(detached),
+      delete: vi.fn(),
       findByID,
       logger: { error },
     },

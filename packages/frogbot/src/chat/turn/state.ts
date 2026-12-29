@@ -6,6 +6,7 @@ import { frogbotError } from '../../errors/catalog.js';
 import type { Where } from '../../types/payload.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
+import { deleteTurnEvents, expireTurnEvents } from './events.js';
 import { findTurnMessage, hasPendingCalls } from './messages.js';
 import type { TurnClaim, TurnState } from './types.js';
 
@@ -41,7 +42,11 @@ export async function findTurnState({
 
   if (turn.state === 'awaiting' && message) return 'awaiting';
 
-  if (turn.state === 'running' && !(message && hasPendingCalls(message))) return 'idle';
+  if (turn.state === 'running' && !(message && hasPendingCalls(message))) {
+    await deleteTurnEvents({ req, chatId });
+
+    return 'idle';
+  }
 
   const state = turn.state === 'running' ? 'awaiting' : 'idle';
 
@@ -52,7 +57,11 @@ export async function findTurnState({
     data: { state, attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
   });
 
-  return recovered ? state : findTurnState({ req, chatId });
+  if (!recovered) return findTurnState({ req, chatId });
+
+  await deleteTurnEvents({ req, chatId });
+
+  return state;
 }
 
 export async function claimTurn({
@@ -261,12 +270,16 @@ export async function releaseTurn({
   claim: TurnClaim;
   state: 'idle' | 'awaiting';
 }): Promise<boolean> {
-  return compareAndSet({
+  const released = await compareAndSet({
     req,
     collection: CHAT_TURNS_SLUG,
     where: runningWhere(claim),
     data: { state, attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
   });
+
+  if (released && state === 'idle') expireTurnEvents({ req, chatId: claim.chatId });
+
+  return released;
 }
 
 export async function closeAwaitingTurn({
@@ -276,12 +289,16 @@ export async function closeAwaitingTurn({
   req: FrogBotRequest;
   chatId: DocID;
 }): Promise<boolean> {
-  return compareAndSet({
+  const closed = await compareAndSet({
     req,
     collection: CHAT_TURNS_SLUG,
     where: { and: [{ id: { equals: String(chatId) } }, { state: { equals: 'awaiting' } }] },
     data: { state: 'idle', attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
   });
+
+  if (closed) expireTurnEvents({ req, chatId });
+
+  return closed;
 }
 
 async function findTurn({

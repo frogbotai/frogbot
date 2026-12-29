@@ -12,6 +12,11 @@ vi.mock('../../../../../packages/frogbot/src/chat/turn/state.js', () => ({
   releaseTurn: () => Promise.resolve(false),
 }));
 
+vi.mock('../../../../../packages/frogbot/src/chat/turn/events.js', () => ({
+  openTurnEventLog: () =>
+    Promise.resolve({ tap: () => new TransformStream(), drain: () => Promise.resolve() }),
+}));
+
 vi.mock('../../../../../packages/frogbot/src/chat/turn/selection.js', () => ({
   assertStoredSelection: () => Promise.resolve({ model: 'test/writer' }),
 }));
