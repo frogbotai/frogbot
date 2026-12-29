@@ -176,8 +176,9 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     visibleEntities,
   };
 
-  const paletteFallbackIcons = {
+  const fallbackIcons = {
     collection: <FolderIcon size={20} />,
+    collections: <TileIcon size={20} />,
     entry: <SettingIcon size={20} />,
   };
 
@@ -185,7 +186,7 @@ export async function FrogBotNav(props: FrogBotNavProps) {
     ...modelProps,
     renderIcon: (icon, fallback) =>
       renderNavIcon({ icon, importMap: payload.importMap, serverProps, size: 20 }) ??
-      paletteFallbackIcons[fallback],
+      fallbackIcons[fallback],
     settingsEntries,
   });
 
@@ -234,12 +235,6 @@ export async function FrogBotNav(props: FrogBotNavProps) {
       req: frogbotReq,
       visibleEntities,
     });
-
-    const fallbackIcons = {
-      collection: <FolderIcon size={20} />,
-      collections: <TileIcon size={20} />,
-      entry: <SettingIcon size={20} />,
-    };
 
     return (
       <FrogBotSettingsNavClient
