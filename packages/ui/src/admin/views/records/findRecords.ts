@@ -34,10 +34,20 @@ function compactLists(value: unknown): unknown {
   );
 }
 
+function filterValues(value: unknown): unknown {
+  if (value === null) return 'null';
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(filterValues);
+  if (!value || typeof value !== 'object') return value;
+
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, filterValues(item)]));
+}
+
 /**
  * The REST find for a view, sent as POST with `X-HTTP-Method-Override: GET` so a long
  * `where` never goes in the URL. `in` and `not_in` lists go as one comma-separated value, which the
- * server splits, so a long id list stays under the server's 1000-parameter parse limit.
+ * server splits, so a long id list stays under the server's 1000-parameter parse limit. A `null` or
+ * a Date in the `where` goes as the text the REST API reads it from.
  */
 export async function findRecords<T>({
   api,
@@ -48,7 +58,9 @@ export async function findRecords<T>({
 }: FindRecordsProps): Promise<T> {
   const params = new URLSearchParams();
 
-  Object.entries(query).forEach(([key, value]) => appendQuery(params, key, compactLists(value)));
+  Object.entries(query).forEach(([key, value]) =>
+    appendQuery(params, key, compactLists(key === 'where' ? filterValues(value) : value)),
+  );
 
   const response = await fetch(`${api}/${encodeURIComponent(collectionSlug)}`, {
     body: params.toString(),

@@ -60,6 +60,30 @@ describe('DefaultTemplate', () => {
     ).toBeUndefined();
   });
 
+  it('shows the root `actions` on a page that brings its own template, in the order Payload uses', () => {
+    const issuedReq = { frogbot: {} };
+
+    Object.defineProperty(issuedReq, Symbol.for('@frogbotai/request-runtime'), {
+      enumerable: true,
+      value: {
+        config: { admin: { components: { actions: ['/First#First', '/Second#Second'] } } },
+        importMap: {},
+      },
+    });
+
+    const props = {
+      i18n: {},
+      req: issuedReq,
+      visibleEntities: { collections: [], globals: [] },
+    } as never;
+
+    expect(DefaultTemplate(props).props.viewActions).toEqual(['/Second#Second', '/First#First']);
+    expect(
+      DefaultTemplate({ ...(props as object), viewActions: ['/Own#Own'] } as never).props
+        .viewActions,
+    ).toEqual(['/Own#Own']);
+  });
+
   it('rejects a manually forged public request', () => {
     expect(() =>
       DefaultTemplate({
