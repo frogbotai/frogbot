@@ -114,7 +114,7 @@ export const MentionFeature = createServerFeature<
         createNode<MentionNode, SerializedMentionNode>({
           hooks: {
             afterRead: [
-              ({ node, overrideAccess, populationPromises, req }) => {
+              ({ currentDepth, node, overrideAccess, populationPromises, req }) => {
                 const collection =
                   node.kind === 'agent' ? undefined : bySlug.get(node.relationTo ?? '');
 
@@ -127,6 +127,7 @@ export const MentionFeature = createServerFeature<
                     node,
                     lookup({
                       collection,
+                      currentDepth: currentDepth + 1,
                       defaultLocale,
                       id: node.value,
                       overrideAccess: Boolean(overrideAccess),

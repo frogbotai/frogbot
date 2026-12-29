@@ -110,15 +110,15 @@ describe('list grid settings', () => {
   });
 
   it('sizes each resized column in one rule for every table kind, in the frogbot layer', () => {
-    const css = columnWidthsCss({ name: 240, 'company.name': 120 });
+    const css = columnWidthsCss({ name: 240, 'company.name': 120 }, 278, 'a');
 
     expect(css).toContain('[class~="cell-name"]){width:240px;min-width:240px;max-width:240px}');
     expect(css).toContain('[class~="cell-company__name"]){width:120px;');
-    expect(columnWidthsCss({})).toBe('');
+    expect(css).toContain('[data-list-grid="a"] .table{scroll-padding-inline-start:278px}');
   });
 
   it('escapes accessors so they cannot leave the selector or the style element', () => {
-    const css = columnWidthsCss({ 'a"]{}</style><b': 100 });
+    const css = columnWidthsCss({ 'a"]{}</style><b': 100 }, 0, 'a');
 
     expect(css).not.toContain('</style>');
     expect(css).toContain('[data-column="a\\"]{}\\3c /style\\3e \\3c b"]');

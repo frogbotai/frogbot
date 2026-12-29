@@ -56,6 +56,10 @@ function call(id, name, args) {
       setTimeout(() => result(id, { content: [{ type: 'text', text: 'done' }] }), 60_000);
 
       return;
+    case 'look.up':
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, args.ms);
+
+      return result(id, { content: [{ type: 'text', text: 'unblocked' }] });
     case 'die':
       process.exit(0);
 
