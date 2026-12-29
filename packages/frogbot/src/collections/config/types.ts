@@ -596,6 +596,8 @@ export type UpdateManyArgs<TSlug extends CollectionSlug> = LockedWriteArgs &
     where: Where;
     data: Partial<TypedCollection<TSlug>>;
     draft?: boolean;
+    limit?: number;
+    sort?: Sort;
   };
 
 export type UpdateArgs<TSlug extends CollectionSlug> =

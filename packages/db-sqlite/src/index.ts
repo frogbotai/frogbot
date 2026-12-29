@@ -34,7 +34,8 @@ export type SQLiteAdapterArgs = Omit<PayloadSQLiteAdapterArgs, 'prodMigrations'>
     down: (args: MigrateDownArgs) => Promise<void>;
   }[];
   /**
-   * Milliseconds a write waits for the write or transaction ahead of it before it fails. Defaults to `5000`.
+   * Milliseconds a write waits before it fails while the writes and transactions ahead of it run no statement.
+   * Defaults to `5000`.
    */
   writeLockTimeout?: number;
 };
@@ -99,6 +100,7 @@ export function sqliteAdapter({ writeLockTimeout = 5000, ...args }: SQLiteAdapte
             client: this.client,
             pragmas: connectionPragmas(this),
             timeout: writeLockTimeout,
+            wal: Boolean(this.wal) && isFileDatabase(this.clientConfig.url),
           });
 
           if (devSync) await syncInDev(this);

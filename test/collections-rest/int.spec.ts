@@ -123,6 +123,35 @@ describe('collections-rest', () => {
       expect(res.body).toMatchObject({ doc: expect.objectContaining({ title: 'Updated' }) });
     });
 
+    it('PATCH /api/projects updates every match, past one batch', async () => {
+      const create = (title: string) =>
+        booted.frogbot.create({
+          collection: projectsSlug,
+          data: { title },
+          overrideAccess: true,
+        });
+
+      for (let index = 0; index < 30; index++) await create('Old');
+
+      const other = await create('Other');
+
+      const res = await booted.restClient.patch(
+        `/api/${projectsSlug}?where[title][equals]=Old&depth=0`,
+        { description: 'Edited together' },
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        errors: [],
+        message: 'Updated 30 Projects successfully.',
+      });
+      expect((res.body as { docs: unknown[] }).docs).toHaveLength(30);
+
+      const untouched = await booted.restClient.get(`/api/${projectsSlug}/${other.id}`);
+
+      expect(untouched.body).toMatchObject({ description: null });
+    });
+
     it('DELETE /api/projects/:id removes the document', async () => {
       const created = await booted.restClient.post(`/api/${projectsSlug}`, {
         title: 'Delete Me',

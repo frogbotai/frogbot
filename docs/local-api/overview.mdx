@@ -417,6 +417,8 @@ Accepts the [common options](#local-options-available) plus:
 | `collection` | `string` | Required | The collection slug. |
 | `where` | `Where` | Required | A [query](/queries/overview) selecting the documents. |
 | `data` | `object` | Required | The fields to change on every matching document. |
+| `limit` | `number` | — | Update at most this many documents. |
+| `sort` | `string \| string[]` | Collection `defaultSort` | [Sort](/queries/sort) that decides which documents a `limit` picks, and the order of the result. |
 | `draft` | `boolean` | `false` | Save as a draft. Required fields aren't validated unless `versions.drafts.validate` is on. Needs [drafts](/versions/drafts). |
 | `overrideLock` | `boolean` | `true` | Document locks are ignored by default. Set to `false` to skip documents another user holds the lock on; each is reported in `errors`. |
 | `filePath` | `string` | — | Upload collections only. Absolute path of a new file on disk to store in place of the current one. |
