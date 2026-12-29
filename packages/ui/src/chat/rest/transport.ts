@@ -2,6 +2,7 @@ import type { FrogBotSDK } from '@frogbotai/sdk';
 import {
   type ChatTransport,
   DefaultChatTransport,
+  generateId,
   type HttpChatTransportInitOptions,
   type PrepareSendMessagesRequest,
   type UIMessage,
@@ -20,6 +21,7 @@ export type FrogBotChatTransportOptions<UI_MESSAGE extends UIMessage> = Omit<
   reconnectChatId?: () => string | number | undefined;
   /** Called when a reconnect finds no reply in progress, so the caller can reload the messages. */
   onNoReply?: () => void;
+  onTurnId?: (turnId: string) => void;
 };
 
 export function prepareChatRequest<UI_MESSAGE extends UIMessage>(
@@ -43,12 +45,17 @@ export function prepareChatRequest<UI_MESSAGE extends UIMessage>(
 
 const NEW_CHAT_PREFIX = 'new:';
 
+function isAnswer({ headers, status }: Response): boolean {
+  return status < 502 || headers.get('Content-Type')?.includes('json') === true;
+}
+
 export class FrogBotChatTransport<
   UI_MESSAGE extends UIMessage = UIMessage,
 > extends DefaultChatTransport<UI_MESSAGE> {
   chatId?: string;
   private readonly reconnectChatId?: () => string | number | undefined;
   private readonly onNoReply?: () => void;
+  private unanswered?: { send: string; clientNonce: string };
 
   constructor({
     agentSlug,
@@ -56,6 +63,8 @@ export class FrogBotChatTransport<
     onChatId,
     reconnectChatId,
     onNoReply,
+    onTurnId,
+    prepareSendMessagesRequest: prepare,
     ...options
   }: FrogBotChatTransportOptions<UI_MESSAGE>) {
     const configuredHeaders = options.headers;
@@ -65,6 +74,15 @@ export class FrogBotChatTransport<
     super({
       ...options,
       api,
+      prepareSendMessagesRequest:
+        prepare &&
+        (async (request) => {
+          const prepared = await prepare(request);
+          const body = prepared.body as { chatId?: string | number };
+          const clientNonce = this.nonceFor(request.messages, body.chatId);
+
+          return { ...prepared, body: { ...body, clientNonce } };
+        }),
       prepareReconnectToStreamRequest: ({ id, headers, credentials }) => ({
         api: `${api}/chats/${encodeURIComponent(id)}/stream`,
         headers,
@@ -83,12 +101,19 @@ export class FrogBotChatTransport<
       },
       fetch: async (input, init) => {
         const response = await sdk.fetch(input, init);
+
+        if (init?.method === 'POST' && isAnswer(response)) this.unanswered = undefined;
+
         const chatId = response.headers.get('X-FrogBot-Chat-Id');
 
         if (chatId) {
           this.chatId = chatId;
           onChatId?.(chatId);
         }
+
+        const turnId = response.headers.get('X-FrogBot-Turn-Id');
+
+        if (turnId) onTurnId?.(turnId);
 
         if (response.status === 499) {
           return new Response(new ReadableStream({ start: (controller) => controller.close() }), {
@@ -102,6 +127,19 @@ export class FrogBotChatTransport<
 
     this.reconnectChatId = reconnectChatId;
     this.onNoReply = onNoReply;
+  }
+
+  /** The send's id, kept while no answer to it came, so sending it again never runs it twice. */
+  private nonceFor(messages: UI_MESSAGE[], chatId?: string | number): string | undefined {
+    const last = messages.at(-1);
+
+    if (last?.role !== 'user') return undefined;
+
+    const send = JSON.stringify([chatId, last.parts]);
+
+    if (this.unanswered?.send !== send) this.unanswered = { send, clientNonce: generateId() };
+
+    return this.unanswered.clientNonce;
   }
 
   /** Replays the reply in progress from its first chunk, then follows it live. */

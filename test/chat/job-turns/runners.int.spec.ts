@@ -346,4 +346,41 @@ describe('job turns and their runners', () => {
       );
     },
   );
+
+  it('answers the send when its runner fails before the turn starts', async () => {
+    const { frogbot } = booted;
+    const findByID = frogbot.findByID.bind(frogbot);
+    const runByID = frogbot.jobs.runByID.bind(frogbot.jobs);
+    let failNext = false;
+
+    vi.spyOn(frogbot.jobs, 'runByID').mockImplementation((args) => {
+      failNext = true;
+
+      return runByID(args);
+    });
+
+    vi.spyOn(frogbot, 'findByID').mockImplementation(async (args) => {
+      if (failNext && args.collection === 'frogbot-chat-turns') {
+        failNext = false;
+
+        throw new Error('The database went away.');
+      }
+
+      return findByID(args);
+    });
+
+    model.respond({ text: 'Done.' });
+
+    const route = `/agents/${agentSlug}?wait=false`;
+    const failed = await post(route, { prompt: 'Hi' }, { signal: AbortSignal.timeout(5_000) });
+
+    expect(failed.status).toBe(500);
+    expect(model.requests).toHaveLength(0);
+
+    const { docs } = await frogbot.find({ collection: chatsSlug, overrideAccess: true });
+    const req = await frogbot.createRequest({});
+
+    expect(await findTurnState({ req, chatId: docs[0].id })).toBe('idle');
+    expect((await post(route, { prompt: 'Again', chatId: docs[0].id })).status).toBe(202);
+  });
 });
