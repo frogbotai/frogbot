@@ -56,7 +56,10 @@ describe('FrogBotChatTransport', () => {
   it('sends every message of a chat without an id, because the server stores them all', async () => {
     const first = { ...message, id: 'user-0' };
 
-    expect(await captureBody({}, [first, message])).toEqual({ messages: [first, message] });
+    expect(await captureBody({}, [first, message])).toEqual({
+      clientNonce: expect.any(String),
+      messages: [first, message],
+    });
   });
 
   describe('a saved chat of 401 messages', () => {
@@ -149,6 +152,7 @@ describe('FrogBotChatTransport', () => {
     };
 
     expect(await captureBody({ chatId: 'chat-1' }, [image, message])).toEqual({
+      clientNonce: expect.any(String),
       messages: [message],
       chatId: 'chat-1',
     });
@@ -157,7 +161,11 @@ describe('FrogBotChatTransport', () => {
   it('omits reasoning when the Default level is selected', async () => {
     const body = await captureBody({ model: 'openai/gpt-5.5', reasoning: undefined });
 
-    expect(body).toEqual({ messages: [message], model: 'openai/gpt-5.5' });
+    expect(body).toEqual({
+      clientNonce: expect.any(String),
+      messages: [message],
+      model: 'openai/gpt-5.5',
+    });
   });
 
   it('resolves a lazy chat id at send time', async () => {
@@ -182,10 +190,12 @@ describe('FrogBotChatTransport', () => {
     await send();
 
     expect(JSON.parse(fetch.mock.calls[0][1]?.body as string)).toEqual({
+      clientNonce: expect.any(String),
       messages: [message],
       model: 'zen/big-pickle',
     });
     expect(JSON.parse(fetch.mock.calls[1][1]?.body as string)).toEqual({
+      clientNonce: expect.any(String),
       messages: [message],
       chatId: 'chat-1',
       model: 'zen/big-pickle',
@@ -296,5 +306,76 @@ describe('FrogBotChatTransport', () => {
       await transport.reconnectToStream({ chatId: 'new:agent', metadata: undefined }),
     ).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  describe('clientNonce', () => {
+    const repeat = { ...message, id: 'user-2' };
+    const empty = () =>
+      Promise.resolve(
+        new Response(new ReadableStream({ start: (controller) => controller.close() })),
+      );
+
+    async function nonces(
+      answers: (() => Promise<Response>)[],
+      sends: UIMessage[][] = answers.map(() => [message]),
+    ) {
+      const fetch = vi.fn<typeof globalThis.fetch>();
+      const transport = new FrogBotChatTransport({
+        agentSlug: 'agent',
+        sdk: sdk(fetch),
+        prepareSendMessagesRequest: prepareChatRequest(() => ({})),
+      });
+
+      for (const [index, answer] of answers.entries()) {
+        fetch.mockImplementationOnce(answer);
+        await transport.sendMessages(sendOptions({ messages: sends[index] })).catch(() => {});
+      }
+
+      return fetch.mock.calls.map(
+        ([, init]) => (JSON.parse(init?.body as string) as { clientNonce?: string }).clientNonce,
+      );
+    }
+
+    it.each([
+      ['a dropped connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+      [
+        'a proxy timeout',
+        () =>
+          Promise.resolve(
+            new Response('<h1>504</h1>', { status: 504, headers: { 'Content-Type': 'text/html' } }),
+          ),
+      ],
+    ])('stays the same when a message is sent again after %s', async (_, lost) => {
+      const [first, retry, next] = await nonces(
+        [lost, empty, empty],
+        [[message], [repeat], [repeat]],
+      );
+
+      expect(first).toMatch(/.{16}/);
+      expect(retry).toBe(first);
+      expect(next).not.toBe(first);
+    });
+
+    it('is new for a changed message, and once the server answered', async () => {
+      const lost = () => Promise.reject(new TypeError('Failed to fetch'));
+
+      const refused = () =>
+        Promise.resolve(Response.json({ code: 'ai.request-failed' }, { status: 502 }));
+
+      const edited: UIMessage = { ...message, parts: [{ type: 'text', text: 'Hello again' }] };
+
+      const [first, changed, answered] = await nonces(
+        [lost, refused, empty],
+        [[message], [edited], [edited]],
+      );
+
+      expect(new Set([first, changed, answered]).size).toBe(3);
+    });
+
+    it('is left out when the assistant message continues, as after an approval', async () => {
+      const reply: UIMessage = { id: 'reply-1', role: 'assistant', parts: [] };
+
+      expect(await nonces([empty], [[message, reply]])).toEqual([undefined]);
+    });
   });
 });

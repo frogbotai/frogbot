@@ -488,19 +488,27 @@ describe('Chat', () => {
   it('sends the strict request body for a new chat', async () => {
     render(<Chat agent="support" />);
 
-    expect(await sendTransportMessage()).toEqual({ messages: [message] });
+    expect(await sendTransportMessage()).toEqual({
+      clientNonce: expect.any(String),
+      messages: [message],
+    });
   });
 
   it('sends the strict request body for an existing chat', async () => {
     render(<Chat agent="support" defaultChatId="chat-1" />);
 
-    expect(await sendTransportMessage()).toEqual({ messages: [message], chatId: 'chat-1' });
+    expect(await sendTransportMessage()).toEqual({
+      clientNonce: expect.any(String),
+      messages: [message],
+      chatId: 'chat-1',
+    });
   });
 
   it('sends the selected model and reasoning level with the message', async () => {
     render(<Chat agent="support" model="openai/gpt-5" reasoning="high" />);
 
     expect(await sendTransportMessage()).toEqual({
+      clientNonce: expect.any(String),
       messages: [message],
       model: 'openai/gpt-5',
       reasoning: 'high',
@@ -529,6 +537,7 @@ describe('Chat', () => {
     await send();
 
     expect(JSON.parse(state.fetch.mock.calls[0][1].body as string)).toEqual({
+      clientNonce: expect.any(String),
       messages: [message],
     });
 
@@ -547,6 +556,7 @@ describe('Chat', () => {
     await send();
 
     expect(JSON.parse(state.fetch.mock.calls[1][1].body as string)).toEqual({
+      clientNonce: expect.any(String),
       messages: [message],
       chatId: 'chat-9',
     });
@@ -2041,7 +2051,10 @@ describe('Chat tool approval', () => {
 
     render(<Chat agent="support" />);
 
-    expect(await sendTransportMessage()).toEqual({ messages: [message] });
+    expect(await sendTransportMessage()).toEqual({
+      clientNonce: expect.any(String),
+      messages: [message],
+    });
   });
 
   it('titles a tool card with the label from the manifest, else its slug', () => {
