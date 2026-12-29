@@ -1,3 +1,4 @@
+import { personName } from '@frogbotai/ui/shared';
 import { formatAdminURL, type FrogBotRequest } from 'frogbot';
 
 import type { FreshMention, Origin } from './indexing/sync.js';
@@ -37,15 +38,6 @@ function asUser(req: FrogBotRequest, user: unknown): FrogBotRequest {
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
-}
-
-/** A person's title field, or the part of their email before the @. Never a whole email address. */
-export function personName(person: Doc, titleField: string | undefined): string {
-  const name = text(titleField && person[titleField]) ?? text(person.email);
-
-  if (!name) return 'Someone';
-
-  return /^\S+@\S+$/.test(name.trim()) ? name.trim().split('@')[0] : name;
 }
 
 function labelOf(labels: unknown, fallback: string): string {

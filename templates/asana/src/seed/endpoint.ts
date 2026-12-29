@@ -4,7 +4,10 @@ import { hasSampleData, seed } from './index';
 
 let seeding = false;
 
-/** `POST /api/seed`: adds the sample data for the signed-in user to an app that has none yet. */
+/**
+ * `POST /api/seed`: adds the sample data for the signed-in user to an app that has none yet. It
+ * answers 409 once the app has projects, or while another load runs.
+ */
 export function seedEndpoint(): Endpoint {
   return {
     path: '/seed',

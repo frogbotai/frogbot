@@ -233,6 +233,21 @@ describe('bedrockProvider.build', () => {
     expect(standardLanguageModel).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['AWS_REGION', 'eu-west-1', 'eu-west-1'],
+    ['us-east-1 without AWS_REGION', undefined, 'us-east-1'],
+  ])('uses %s for standard models when the settings name no region', (_from, env, region) => {
+    vi.stubEnv('AWS_REGION', env);
+
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+
+    bedrockProvider.build({ apiKey: 'token-123' });
+
+    expect(createAmazonBedrock).toHaveBeenCalledWith({ apiKey: 'token-123', region });
+  });
+
   it('sends Mantle models to AWS_REGION when the settings name no region', () => {
     vi.stubEnv('AWS_REGION', 'eu-west-1');
 

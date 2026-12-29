@@ -269,7 +269,7 @@ describe('piece-backed transactional email', () => {
     });
 
     const req = await booted.frogbot.createRequest({ user: { ...user, collection: usersSlug } });
-    const store = await booted.frogbot.connections.store;
+    const store = booted.frogbot.connections.store;
     const owner = { id: user.id, collection: usersSlug };
 
     await store.upsert({
@@ -505,7 +505,7 @@ describe('email piece boot and runtime isolation', () => {
     });
 
     const req = await runtime.createRequest({ user: { ...user, collection: usersSlug } });
-    const store = await runtime.connections.store;
+    const store = runtime.connections.store;
 
     await store.upsert({
       owner: { id: user.id, collection: usersSlug },

@@ -117,7 +117,7 @@ export const bedrockProvider: ProviderDefinition<BedrockConfig, AmazonBedrockPro
         };
 
     const region = settings.region ?? readEnv('AWS_REGION') ?? 'us-east-1';
-    const standard = createAmazonBedrock(settings);
+    const standard = createAmazonBedrock({ ...settings, region });
     const mantleProviders = new Map<string, BedrockMantleProvider>();
     const languageModel: AmazonBedrockProvider['languageModel'] = (modelId) => {
       const sdk = DEFAULT_MODEL_CATALOG.get(`bedrock/${modelId}`)?.sdk;
