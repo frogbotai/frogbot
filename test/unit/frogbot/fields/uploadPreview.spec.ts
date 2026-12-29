@@ -50,7 +50,7 @@ describe('upload preview', () => {
   });
 
   it('passes cellTitle: false to the cell through admin.custom.frogbot and drops the key', () => {
-    const [field] = sanitizeVectorFields({
+    const [field] = sanitizeFields({
       collection: 'videos',
       fields: [
         upload({
@@ -71,7 +71,7 @@ describe('upload preview', () => {
   });
 
   it('leaves the field alone for the default cellTitle', () => {
-    const [field] = sanitizeVectorFields({
+    const [field] = sanitizeFields({
       collection: 'videos',
       fields: [upload({ cellTitle: true })],
     });
