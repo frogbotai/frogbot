@@ -19,7 +19,7 @@ vi.mock('../../../../../packages/frogbot/src/chat/turn/streamTurn.js', () => ({
   streamTurn: mocks.streamTurn,
 }));
 
-const { hostTurn, isJobTurn, takeTurnWaiter } =
+const { hostTurn, isJobTurn, runsAsJob, takeTurnWaiter } =
   await import('../../../../../packages/frogbot/src/chat/turn/hostTurn.js');
 
 function agent(job?: boolean): AgentInstance {
@@ -77,6 +77,21 @@ describe('isJobTurn', () => {
       isJobTurn({ agent: agent(false), config: { ai: { turn: { job: true } } as never } }),
     ).toBe(false);
     expect(isJobTurn({ agent: agent(true), config: { ai: {} as never } })).toBe(true);
+  });
+});
+
+describe('runsAsJob', () => {
+  it.each([
+    [null, true],
+    [undefined, true],
+    [0, false],
+    ['tx-1', false],
+  ] as const)('checks the resolved transaction ID %s', async (id, expected) => {
+    const { props: turn } = props({ appJob: true });
+
+    Object.assign(turn.req, { transactionID: Promise.resolve(id) });
+
+    await expect(runsAsJob(turn)).resolves.toBe(expected);
   });
 });
 

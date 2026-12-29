@@ -86,7 +86,7 @@ export async function runsAsJob({
   return (
     isJobTurn({ agent, config: req.frogbot.config }) &&
     canRunLater(req) &&
-    (await req.transactionID) === undefined
+    (await req.transactionID) == null
   );
 }
 
