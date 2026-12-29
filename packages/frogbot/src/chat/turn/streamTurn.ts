@@ -234,10 +234,10 @@ export async function streamTurn({
   let failed = false;
   let superseded = false;
 
-  const lostClaim = async () => {
+  const holdsTurn = async () => {
     superseded ||= !(await holdsClaim({ req: turnReq, claim }));
 
-    return superseded;
+    return !superseded;
   };
 
   let endTurn!: (end: TurnEnd) => void;
@@ -321,20 +321,21 @@ export async function streamTurn({
       ),
     onStepEnd: async ({ responseMessage }) => {
       try {
-        if (await lostClaim()) {
+        const saved = await persistTurnMessage({
+          req: turnReq,
+          chatId,
+          message: responseMessage,
+          createdAt: replyCreatedAt,
+          fence: holdsTurn,
+        });
+
+        if (!saved) {
           checkpointFailure.abort(
             frogbotError('turn.in-progress', 'Another runner took the turn.'),
           );
 
           return;
         }
-
-        await persistTurnMessage({
-          req: turnReq,
-          chatId,
-          message: responseMessage,
-          createdAt: replyCreatedAt,
-        });
 
         if (!hasPendingParts(responseMessage)) return;
 
@@ -350,11 +351,12 @@ export async function streamTurn({
       endHold();
 
       try {
-        if (responseMessage.parts.length > 0 && (awaiting || !(await lostClaim()))) {
+        if (responseMessage.parts.length > 0) {
           await persistAssistantMessage({
             req: turnReq,
             chatId,
             createdAt: replyCreatedAt,
+            ...(awaiting ? {} : { fence: holdsTurn }),
             message: awaiting
               ? responseMessage
               : { ...responseMessage, parts: repairInterruptedParts(responseMessage.parts) },
