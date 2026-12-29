@@ -4,7 +4,7 @@ description: Define in config what a VM starts from (image, size, env vars, a re
 keywords: [vm, environments, setup script, network, allow list, credentials, secrets, smolvm]
 ---
 
-An environment is a named machine your VMs start from: an image and size, plain env vars, a repo to clone, setup and start scripts, the hosts the VM may reach, and which secret goes to which host. You write environments in config code with `@frogbotai/plugin-environments`. A VM made from one gets its credentials' values fresh on every start and resume, and FrogBot stores none of them.
+An environment gives a VM a starting point. It specifies the image, size, plain env vars, repository, setup and start scripts, network rules and credentials. This example passes named environments to `@frogbotai/plugin-environments`. The plugin looks up fresh credentials on each start and resume and keeps their values out of the VM record.
 
 ## Install
 
@@ -98,7 +98,7 @@ Each credential is an env var, declared per environment, so a token goes only to
 
 The plugin looks up every value again before each `start` and `resume`, as the VM's owner, and passes it to the adapter, so a person who relinks an account or a server that rotates a variable takes effect at the next start. A missing connection fails the start with the error Connections gives. An unset server env var, or a connection that is neither a plain token nor has an `accessToken`, fails with `vm.invalid`. From a connection, the plugin sends that token.
 
-A VM declares its credentials' names and hosts when it's made. A credential you add to the environment later reaches only VMs made after that.
+You can rotate a token without replacing the VM. If you change an existing credential's hosts, its `inVm` setting or the destination of its Git credentials, `start` and `resume` throw `vm.invalid` before looking up any values. Create a new VM to use those changes. New credentials also apply only to new VMs.
 
 ### Keeping values out of the VM
 
@@ -134,7 +134,7 @@ network: {
 
 A credential's hosts join the agent list. One that already has a rule keeps that rule as written, and one that overlaps a limited rule through a wildcard is refused, so a token's hosts never lift a limit. A limited rule replaces a plain rule for the same host, so spreading `trustedHosts` and limiting one of its hosts works. A plain wildcard that covers a limited rule's host is refused, because it would cancel the limit.
 
-An adapter declares which limits it enforces in `capabilities.network`. `create`, and `start` with a new network, throw `vm.unsupported` for a limit the adapter can't enforce, instead of allowing the whole host.
+An adapter declares which limits it enforces in `capabilities.network`. If the adapter cannot enforce a requested limit, `create` or `start` throws `vm.unsupported`. The smolvm adapter also checks saved limits on a plain `start({ id })`.
 
 ### Trusted hosts
 

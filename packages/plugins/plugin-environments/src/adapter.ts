@@ -98,10 +98,6 @@ export function environmentsAdapter({
     const { state } = await masked(mask, () => inner.inspect(ref));
     const cold = state !== 'running';
 
-    if (!cold && args.network !== undefined) {
-      await masked(mask, () => inner.start({ ...args, credentials: values }));
-    }
-
     const needsSetup = hasSetup(environment) && !setup.ready;
     const prepared = !needsSetup && setup.failure === null;
 

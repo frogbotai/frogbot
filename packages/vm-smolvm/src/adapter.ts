@@ -46,6 +46,10 @@ type MachineInfo = {
   state: string;
   labels?: Record<string, string>;
   stateReason?: string;
+  network?: boolean;
+  allowedHosts?: string[] | null;
+  allowedCidrs?: string[] | null;
+  egressRules?: unknown[];
   ports?: { host: number; guest: number; protocol?: string }[];
 };
 
@@ -102,6 +106,18 @@ function networkOf(network: VMNetwork) {
     mode: 'allowCidrs',
     hosts: [...new Set(hosts.map((host) => host.replace(/^\*\./, '').replace(/:443$/, '')))],
   };
+}
+
+function matchesNetwork(machine: MachineInfo, network: VMNetwork): boolean {
+  const policy = networkOf(network);
+
+  if (policy.mode === 'blocked') return machine.network === false;
+  if (!machine.network || machine.allowedCidrs != null || machine.egressRules?.length) return false;
+  if (!policy.hosts) return !machine.allowedHosts?.length;
+
+  const hosts = new Set(machine.allowedHosts);
+
+  return hosts.size === policy.hosts.length && policy.hosts.every((host) => hosts.has(host));
 }
 
 function createBody({ credentials, env, image, network, size, workdir }: VMMachineSpec) {
@@ -242,6 +258,14 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
 
   type Target = Pick<VMRef, 'binding' | 'signal'>;
 
+  const setNetwork = ({ binding, signal }: Target, network: VMNetwork) =>
+    onMachine(binding, {
+      method: 'PUT',
+      action: 'network',
+      json: networkOf(network),
+      ...(signal ? { signal } : {}),
+    });
+
   const lifecycle = ({ binding, signal }: Target, action: string, json: unknown = {}) =>
     onMachine(binding, { method: 'POST', action, json, ...(signal ? { signal } : {}) });
 
@@ -381,25 +405,64 @@ export function smolvmAdapter(options: SmolvmAdapterOptions): VMAdapter {
 
       return { state, ...(reason ? { reason } : {}) };
     },
-    async start({ binding, branchable, credentials, network, signal }) {
+    async start({ binding, branchable, credentials, machine: saved, network, signal }) {
       const target = { binding, ...(signal ? { signal } : {}) };
+      const savedNetwork = saved?.network;
+
+      if (saved) {
+        requireCredentialPorts(adapter, saved);
+        requireEnforceable(adapter, saved.network);
+      }
+
+      const restoreNetwork = async () => {
+        if (network === undefined || savedNetwork === undefined) return;
+
+        const { machine, url } = bindingOf(binding);
+        const current = await info(server(url), machine).catch(() => undefined);
+
+        if (current && matchesNetwork(current, savedNetwork)) return;
+
+        await setNetwork({ binding }, savedNetwork)
+          .catch(async () => {
+            await bringTo('stopped', { binding }, () => lifecycle({ binding }, 'stop'));
+            await setNetwork({ binding }, savedNetwork);
+          })
+          .catch(() => undefined);
+      };
 
       if (network !== undefined) {
         requireEnforceable(adapter, network);
 
-        await onMachine(binding, {
-          method: 'PUT',
-          action: 'network',
-          json: networkOf(network),
-          ...(signal ? { signal } : {}),
+        await setNetwork(target, network).catch(async (error: unknown) => {
+          if (isFrogBotError(error, 'vm.unreachable') || signal?.aborted) await restoreNetwork();
+
+          throw error;
         });
+      } else if (savedNetwork !== undefined) {
+        const { machine, url } = bindingOf(binding);
+        const current = await info(server(url), machine, signal);
+
+        if (!current) throw frogbotError('vm.not-found', `The machine '${machine}' is gone.`);
+        if (!matchesNetwork(current, savedNetwork)) await setNetwork(target, savedNetwork);
       }
 
-      await sendCredentials(target, credentials);
+      try {
+        if (
+          !saved ||
+          Object.keys(saved.credentials ?? {}).length ||
+          Object.keys(credentials).length
+        ) {
+          await sendCredentials(target, credentials);
+        }
 
-      await bringTo('running', target, () =>
-        lifecycle(target, 'start', { branchable: branchable ?? false }),
-      );
+        await bringTo('running', target, () =>
+          lifecycle(target, 'start', { branchable: branchable ?? false }),
+        );
+      } catch (error) {
+        await restoreNetwork();
+
+        throw error;
+      }
     },
     stop: (ref) => bringTo('stopped', ref, () => lifecycle(ref, 'stop')),
     async destroy({ binding, signal }) {

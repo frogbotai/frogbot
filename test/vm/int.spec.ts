@@ -189,6 +189,113 @@ describe('frogbot.vm', () => {
     await frogbot.vm.delete({ id });
   });
 
+  it('passes the last successful network and credential hosts on every start', async () => {
+    const { id } = await frogbot.vm.create({
+      machine: { credentials: { TOKEN: { hosts: ['git.example.com'] } } },
+    });
+
+    const start = vi.spyOn(vm, 'start');
+
+    await frogbot.vm.start({ id, network: ['registry.example.com'] });
+
+    expect(start.mock.calls[0][0]).toMatchObject({
+      machine: { network: ['git.example.com'] },
+      network: ['registry.example.com', 'git.example.com'],
+    });
+
+    await expect(frogbot.vm.start({ id, network: 'open' })).rejects.toMatchObject({
+      code: 'vm.running',
+    });
+
+    await frogbot.vm.start({ id });
+
+    expect(start.mock.calls[2][0]).toMatchObject({
+      machine: { network: ['registry.example.com', 'git.example.com'] },
+    });
+    expect(start.mock.calls[2][0]).not.toHaveProperty('network');
+
+    await frogbot.vm.delete({ id });
+  });
+
+  it('a concurrent start uses the policy committed by the preceding start', async () => {
+    const { id } = await frogbot.vm.create({});
+    const entered = Promise.withResolvers<void>();
+    const run = vm.start.bind(vm);
+    const start = vi.spyOn(vm, 'start').mockImplementationOnce((args) => {
+      entered.resolve();
+
+      return run(args);
+    });
+
+    const change = frogbot.vm.start({ id, network: ['registry.example.com'] });
+
+    await entered.promise;
+    await Promise.all([change, frogbot.vm.start({ id })]);
+
+    expect(start.mock.calls[1][0].machine?.network).toEqual(['registry.example.com']);
+
+    await frogbot.vm.delete({ id });
+  });
+
+  it('refuses a stranger at once while another start is running', async () => {
+    const { id } = await frogbot.vm.create({});
+    const user = await createUser('stranger@example.com');
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const run = vm.start.bind(vm);
+
+    onTestFinished(() => release.resolve());
+
+    vi.spyOn(vm, 'start').mockImplementationOnce(async (args) => {
+      entered.resolve();
+      await release.promise;
+
+      return run(args);
+    });
+
+    const running = frogbot.vm.start({ id });
+
+    await entered.promise;
+
+    await expect(frogbot.vm.start({ id, user, overrideAccess: false })).rejects.toMatchObject({
+      status: 403,
+    });
+
+    release.resolve();
+    await running;
+    await frogbot.vm.delete({ id });
+  }, 5_000);
+
+  it('a start gives up on one that never ends with vm.busy', async () => {
+    const { id } = await frogbot.vm.create({});
+    const lock = frogbot.kv.lock.bind(frogbot.kv);
+
+    vi.spyOn(frogbot.kv, 'lock').mockImplementationOnce((key, ttl, fn, options) => {
+      expect(options?.wait).toBeLessThan(Infinity);
+
+      return lock(key, ttl, () => lock(key, ttl, fn, { wait: 0 }));
+    });
+
+    await expect(frogbot.vm.start({ id })).rejects.toMatchObject({ code: 'vm.busy' });
+
+    await frogbot.vm.delete({ id });
+  });
+
+  it('a stop that races a delete says the VM was not found', async () => {
+    const { id } = await frogbot.vm.create({});
+    const inspect = vm.inspect.bind(vm);
+
+    vi.spyOn(vm, 'inspect').mockImplementationOnce(async (args) => {
+      const answer = await inspect(args);
+
+      await frogbot.vm.delete({ id });
+
+      return answer;
+    });
+
+    await expect(frogbot.vm.stop({ id })).rejects.toMatchObject({ code: 'vm.not-found' });
+  });
+
   it('makes a VM from an environment, checked and stored like an inline machine', async () => {
     const machineFor = vi.spyOn(vm, 'machineFor');
     const ada = await createUser('ada-env@example.com');
@@ -212,6 +319,38 @@ describe('frogbot.vm', () => {
     });
 
     await frogbot.vm.delete({ id: made.id });
+  });
+
+  it('refuses a named environment without a resolver before creating a default VM', async () => {
+    const original = frogbot.config.vm!;
+    const machines = vm.simulate.machines();
+
+    onTestFinished(() => {
+      frogbot.config.vm = original;
+    });
+
+    frogbot.config.vm = { ...original };
+    delete frogbot.config.vm.machineFor;
+
+    await expect(frogbot.vm.create({ environment: 'node-web' })).rejects.toMatchObject({
+      code: 'vm.invalid',
+      message: expect.stringContaining('machineFor'),
+    });
+    expect(vm.simulate.machines()).toBe(machines);
+    expect(await storedRows()).toBe('[]');
+  });
+
+  it('refuses a resolver that returns no machine for a named environment', async () => {
+    const machines = vm.simulate.machines();
+
+    vi.spyOn(vm, 'machineFor').mockReturnValueOnce(undefined as never);
+
+    await expect(frogbot.vm.create({ environment: 'node-web' })).rejects.toMatchObject({
+      code: 'vm.invalid',
+      message: expect.stringContaining('node-web'),
+    });
+    expect(vm.simulate.machines()).toBe(machines);
+    expect(await storedRows()).toBe('[]');
   });
 
   it('refuses an unknown environment, or one with a machine too, before any machine exists', async () => {
