@@ -50,13 +50,26 @@ function sanitizeVirtualPath(field: Field): Field {
 const LARGE_PREVIEW_CLASS = 'fb-upload-preview--large';
 
 function sanitizeUploadPreview(field: UploadField): Field {
-  const { preview, ...rest } = field;
+  const { cellTitle, preview, ...rest } = field;
 
-  if (preview !== 'large') return rest;
+  if (preview !== 'large' && cellTitle !== false) return rest;
 
-  const className = [rest.admin?.className, LARGE_PREVIEW_CLASS].filter(Boolean).join(' ');
+  const admin: NonNullable<UploadField['admin']> = { ...rest.admin };
 
-  return { ...rest, admin: { ...rest.admin, className } } as Field;
+  if (preview === 'large') {
+    admin.className = [admin.className, LARGE_PREVIEW_CLASS].filter(Boolean).join(' ');
+  }
+
+  if (cellTitle === false) {
+    const frogbot = admin.custom?.frogbot;
+
+    admin.custom = {
+      ...admin.custom,
+      frogbot: { ...(frogbot && typeof frogbot === 'object' ? frogbot : {}), cellTitle: false },
+    };
+  }
+
+  return { ...rest, admin } as Field;
 }
 
 function walkFields(

@@ -77,6 +77,7 @@ Crop, size limits and image variants are the files collection's own upload setti
 | `maxDepth` | `number` | Request depth | Maximum population depth for this field, regardless of the remaining request depth. See [depth](/queries/depth#max-depth). |
 | `displayPreview` | `boolean` | The file collection's setting | Whether the field shows a file preview. See [File collection options](/upload/overview#collection-upload-options). |
 | `preview` | `'small' \| 'large'` | `'small'` | How big the picture shows on the record. `small` is a thumbnail beside the file name. `large` shows it across the form and hides the file size and type, for fields where the picture is the point, such as a product photo or a video thumbnail. Either way, clicking an image opens it full size. |
+| `cellTitle` | `boolean` | `true` | Whether list, board and gallery cells show the person's name beside the photo. Set `false` when another column already shows it. See [Upload field](/fields/upload#config-options). |
 | `graphQL` | `{ complexity?: number }` | `{ complexity: 10 }` | Query complexity for this field in [GraphQL](/graphql/overview). |
 | `label` | `string \| Record<string, string> \| (({ i18n, t }) => string) \| false` | Generated from `name` | Label shown in the admin panel. Use an object keyed by language code for translations, or `false` to hide the label. |
 | `required` | `boolean` | `false` | Requires every user to have a photo. |
