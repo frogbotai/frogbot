@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url';
 
 import { expect, it } from 'vitest';
 
-const stopModule = pathToFileURL(resolve('packages/frogbot/dist/jobs/stop.js')).href;
+const dist = (file: string) =>
+  JSON.stringify(pathToFileURL(resolve('packages/frogbot/dist', file)).href);
 
 type Exit = { code: number | null; signal: NodeJS.Signals | null; stdout: string };
 
@@ -18,7 +19,8 @@ function server(
 
   writeFileSync(
     file,
-    `import { drainOnStop, trackJobs, holdLease } from ${JSON.stringify(stopModule)};
+    `import { trackJobs, holdLease } from ${dist('jobs/stop.js')};
+import { drainOnStop } from ${dist('utilities/stopSignal.js')};
 const payload = { crons: [{ stop() {} }] };
 ${body}
 console.log('ready');

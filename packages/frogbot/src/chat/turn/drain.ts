@@ -1,4 +1,4 @@
-import { drainOnStop } from '../../jobs/stop.js';
+import { drainOnStop } from '../../utilities/stopSignal.js';
 
 /** How long a stopping server waits for its turns before it hands its job turns over. */
 export const TURN_DRAIN_WINDOW = 25_000;

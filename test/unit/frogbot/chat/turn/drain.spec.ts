@@ -10,7 +10,9 @@ import {
   wasHandedOver,
 } from '../../../../../packages/frogbot/src/chat/turn/drain.js';
 
-vi.mock('../../../../../packages/frogbot/src/jobs/stop.js', () => ({ drainOnStop: vi.fn() }));
+vi.mock('../../../../../packages/frogbot/src/utilities/stopSignal.js', () => ({
+  drainOnStop: vi.fn(),
+}));
 
 function turn(turnId: string, { job = false } = {}) {
   let end!: () => void;
