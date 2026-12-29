@@ -4,7 +4,17 @@ import { fileURLToPath } from 'node:url';
 import type { UIMessage, UIMessageChunk } from 'ai';
 import { readUIMessageStream } from 'ai';
 import { findTurnState, TURN_EVENT_TIMING } from 'frogbot/test';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
@@ -216,6 +226,55 @@ describe('chat turns: replay and retry safety', () => {
       const { chatId } = (await done.json()) as { chatId: string };
 
       expect((await stream(chatId)).status).toBe(204);
+    });
+
+    it("lets only the chat's owner replay and stop it", async () => {
+      const signIn = async (email: string) => {
+        const data = { email, password: crypto.randomUUID() };
+
+        await booted.frogbot.create({ collection: 'users', data, overrideAccess: true });
+
+        const { token } = (await (await post('/users/login', data)).json()) as { token: string };
+
+        return { 'content-type': 'application/json', Authorization: `JWT ${token}` };
+      };
+
+      const owner = await signIn('owner@testing.invalid');
+      const stranger = await signIn('stranger@testing.invalid');
+      const agentUrl = `${booted.baseUrl}/api/agents/${builderAgentSlug}`;
+      const gate = deferred();
+
+      buildGate.hold = gate.promise;
+      onTestFinished(gate.resolve);
+
+      model.respond(
+        { toolCalls: [{ id: 'call-build', name: 'run_build', input: {} }] },
+        { text: 'Done.' },
+      );
+
+      const live = reader(
+        await fetch(agentUrl, {
+          method: 'POST',
+          headers: { ...owner, accept: 'text/event-stream' },
+          body: JSON.stringify({ prompt: 'Run the build.' }),
+        }),
+      );
+
+      await live.readUntil(has('data-tool-output'));
+
+      const chat = `${agentUrl}/chats/${live.response.headers.get('x-frogbot-chat-id')}`;
+      const body = JSON.stringify({ turnId: live.response.headers.get('x-frogbot-turn-id') });
+
+      const ask = async (headers: Record<string, string>) => [
+        (await fetch(`${chat}/stream`, { headers })).status,
+        (await fetch(`${chat}/stop`, { method: 'POST', headers, body })).status,
+      ];
+
+      expect(await ask(stranger)).toEqual([404, 404]);
+      expect(await ask(owner)).toEqual([200, 202]);
+
+      gate.resolve();
+      await live.readUntil(() => false);
     });
 
     it('refuses a chat the caller cannot read', async () => {
@@ -585,6 +644,42 @@ describe('chat turns: replay and retry safety', () => {
 
       expect(other.status).toBe(200);
       expect(await other.json()).toMatchObject({ text: 'Approver answer.' });
+    });
+
+    it('runs one turn when a first send is retried while it is still being saved', async () => {
+      model.respond({ text: 'Only answer.' }, { text: 'Second answer.' });
+
+      const body = { prompt: 'Run once.', clientNonce: 'twice' };
+      const create = booted.frogbot.create.bind(booted.frogbot);
+      const saving = deferred();
+      const save = deferred();
+
+      const saves = vi.spyOn(booted.frogbot, 'create').mockImplementation(async (args) => {
+        if (args.collection === chatsSlug) {
+          saving.resolve();
+          await save.promise;
+        }
+
+        return create(args);
+      });
+
+      onTestFinished(() => saves.mockRestore());
+
+      const first = post(`/agents/${builderAgentSlug}`, body);
+
+      await saving.promise;
+
+      const retry = post(`/agents/${builderAgentSlug}`, body);
+
+      setTimeout(save.resolve, 100);
+
+      const [sent, retried] = (await Promise.all(
+        (await Promise.all([first, retry])).map((response) => response.json()),
+      )) as { chatId: string }[];
+
+      expect(retried.chatId).toEqual(sent.chatId);
+      expect(model.requests).toHaveLength(1);
+      expect((await messages(sent.chatId)).map(({ role }) => role)).toEqual(['user', 'assistant']);
     });
 
     it('does not create a second chat for a retried first send', async () => {

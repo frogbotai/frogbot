@@ -119,15 +119,24 @@ export function ToolCard({
 
 function LiveOutput({ text }: { text: string }) {
   const ref = useRef<HTMLPreElement>(null);
+  const atEnd = useRef(true);
 
   useLayoutEffect(() => {
     const element = ref.current;
 
-    if (element) element.scrollTop = element.scrollHeight;
+    if (element && atEnd.current) element.scrollTop = element.scrollHeight;
   }, [text]);
 
   return (
-    <pre ref={ref} className="fb-tool-card__live" role="log" aria-label="Live output">
+    <pre
+      ref={ref}
+      className="fb-tool-card__live"
+      role="log"
+      aria-label="Live output"
+      onScroll={({ currentTarget: { clientHeight, scrollHeight, scrollTop } }) => {
+        atEnd.current = scrollHeight - scrollTop - clientHeight < 8;
+      }}
+    >
       {text}
     </pre>
   );

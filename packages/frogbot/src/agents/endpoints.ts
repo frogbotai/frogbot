@@ -4,7 +4,8 @@ import { z } from 'zod';
 
 import { aiError } from '../ai/aiError.js';
 import type { TurnStart } from '../chat/chatContext.js';
-import { findSentMessage, resolveChatContext } from '../chat/chatContext.js';
+import { resolveChatContext } from '../chat/chatContext.js';
+import { sendOnce } from '../chat/sendOnce.js';
 import { buildTurnEndpoints, replayResponse } from '../chat/turn/endpoints.js';
 import { hostTurn, isRunningElsewhere, runsAsJob } from '../chat/turn/hostTurn.js';
 import type { TurnMessageDocument } from '../chat/turn/messages.js';
@@ -99,23 +100,26 @@ export function buildAgentEndpoints() {
 
           const eventStream = acceptsEventStream(req.headers.get('accept'));
 
-          const sent = clientNonce
-            ? await findSentMessage({ req, agentSlug: agent.slug, chatId, clientNonce })
-            : undefined;
+          const start = () =>
+            resolveChatContext({
+              req,
+              agentSlug: agent.slug,
+              chatId,
+              incoming,
+              selection,
+              tools: agent.aiAgent.tools,
+              delivery,
+              autoApprove,
+              clientNonce,
+            });
 
-          if (sent) return sentResponse({ req, message: sent, eventStream });
+          const send = clientNonce
+            ? await sendOnce({ req, agentSlug: agent.slug, chatId, clientNonce, start })
+            : { started: await start() };
 
-          const context = await resolveChatContext({
-            req,
-            agentSlug: agent.slug,
-            chatId,
-            incoming,
-            selection,
-            tools: agent.aiAgent.tools,
-            delivery,
-            autoApprove,
-            clientNonce,
-          });
+          if ('sent' in send) return sentResponse({ req, message: send.sent, eventStream });
+
+          const context = send.started;
 
           if (context.status === 'queued') return queuedResponse({ context, eventStream });
 
