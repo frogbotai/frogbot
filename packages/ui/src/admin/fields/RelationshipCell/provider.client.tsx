@@ -36,6 +36,8 @@ type Action =
   | { docs: RelatedValue[]; type: 'REQUEST' }
   | { docs: TypeWithID[]; idsToLoad: string[]; relationTo: string; type: 'ADD_LOADED' };
 
+const REQUEST_LIMIT = 250;
+
 const Context = createContext<RelationshipContext | undefined>(undefined);
 
 /**
@@ -73,8 +75,9 @@ export function relationshipReducer(
 }
 
 /**
- * Loads related documents for list, card and board cells in one request per collection, like
- * Payload's `RelationshipProvider`, which it also renders for cells that read Payload's context.
+ * Loads related documents for list, card and board cells, 250 records of a collection per
+ * request, like Payload's `RelationshipProvider`, which it also renders for cells that read Payload's
+ * context.
  */
 export function RelationshipProvider({ children }: { children?: ReactNode }) {
   const [documents, dispatch] = useReducer(relationshipReducer, {});
@@ -107,22 +110,35 @@ export function RelationshipProvider({ children }: { children?: ReactNode }) {
 
       if (collection.upload) appendUploadSelectFields({ collectionConfig: collection, select });
 
-      const params = new URLSearchParams({ depth: '0', draft: 'true', limit: '250' });
+      const url = formatAdminURL({ apiRoute: api, path: `/${slug}` });
 
-      if (locale) params.append('locale', locale);
-      params.append('where[id][in]', idsToLoad.join(','));
-
-      void fetch(
-        `${formatAdminURL({ apiRoute: api, path: `/${slug}` })}?${params.toString()}&${qs.stringify({ select })}`,
-        { credentials: 'include', headers: { 'Accept-Language': i18n.language } },
-      )
-        .then(async (response) =>
-          response.ok ? ((await response.json()) as { docs?: TypeWithID[] }).docs : [],
-        )
-        .catch(() => [])
-        .then((loaded) => {
-          if (loaded) dispatch({ docs: loaded, idsToLoad, relationTo: slug, type: 'ADD_LOADED' });
+      const load = (ids: string[]): Promise<TypeWithID[]> => {
+        const params = new URLSearchParams({
+          depth: '0',
+          draft: 'true',
+          limit: String(REQUEST_LIMIT),
         });
+
+        if (locale) params.append('locale', locale);
+        params.append('where[id][in]', ids.join(','));
+
+        return fetch(`${url}?${params.toString()}&${qs.stringify({ select })}`, {
+          credentials: 'include',
+          headers: { 'Accept-Language': i18n.language },
+        })
+          .then(async (response) =>
+            response.ok ? (((await response.json()) as { docs?: TypeWithID[] }).docs ?? []) : [],
+          )
+          .catch(() => []);
+      };
+
+      const batches = Array.from({ length: Math.ceil(idsToLoad.length / REQUEST_LIMIT) }, (_, i) =>
+        load(idsToLoad.slice(i * REQUEST_LIMIT, (i + 1) * REQUEST_LIMIT)),
+      );
+
+      void Promise.all(batches).then((loaded) =>
+        dispatch({ docs: loaded.flat(), idsToLoad, relationTo: slug, type: 'ADD_LOADED' }),
+      );
     }
   }, [api, collections, debounced, i18n, locale]);
 

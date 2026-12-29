@@ -101,7 +101,7 @@ Text results reach the model as text and images as images, so a screenshot is so
 
 - **First run:** FrogBot connects when an agent's run first needs the server, never at startup, so `next build`, type generation and jobs start nothing.
 - **One connection per agent:** each agent gets its own connection to each server and keeps it across runs. Two agents that list one local server start two processes.
-- **Each run:** FrogBot lists the server's tools from the open connection, so tools the server adds or removes show up on the next run.
+- **Each run:** FrogBot lists the server's tools from the open connection, unless the server [recently failed](#when-a-server-fails), so tools the server adds or removes show up on the next run.
 - **Stop:** stopping a turn cancels the tool call in flight.
 - **Shutdown:** `frogbot.destroy()` and a config reload close every connection and end local processes. A local server still running 2 seconds after `SIGTERM` gets `SIGKILL`.
 
@@ -109,7 +109,12 @@ FrogBot sends the plain `initialize` handshake with the agent's slug as the clie
 
 ## When a server fails
 
-A server that fails to start, or to list its tools within its timeouts, is left out of that run. FrogBot logs one warning, `[frogbot] MCP server '<name>' for agent '<slug>' is unavailable: <reason>`, and the run goes on with the agent's other tools. The next run tries again.
+A server that fails to start, or to list its tools within its timeouts, is left out of that run. FrogBot logs one warning, `[frogbot] MCP server '<name>' for agent '<slug>' is unavailable: <reason>`, and the run goes on with the agent's other tools.
+
+What happens next depends on how long the latest failure took:
+
+- **Under a second**, such as a refused connection: the next run tries again.
+- **Longer**, such as a server that accepts the connection and never answers: each later run tries the server again and waits for it at most one second. If the server answers in that second, the run has its tools. If not, the run goes ahead without them, logs the same warning, and leaves the try running behind it. There is one try at a time, and a run doesn't wait for one that already took over a second. 5 minutes after the latest failure, the next run waits for the server itself.
 
 A local server that exits while connected fails the call in flight, and FrogBot logs `[frogbot] MCP server '<name>' for agent '<slug>' exited (<code or signal>); it starts again on the next run.`
 

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Where } from 'payload';
 
 import { frogbotError } from '../errors/catalog.js';
+import { isFrogBotError } from '../errors/isFrogBotError.js';
 import type { FrogBot } from '../frogbot.js';
 import { checkVMAccess, userKey } from './access.js';
 import { closeVMDriver } from './drivers.js';
@@ -14,7 +15,14 @@ import {
   specOf,
 } from './machine.js';
 import { createVMDriverAPI } from './operations.js';
-import { createRecord, deleteRecord, findRecords, refKey, updateRecord } from './records.js';
+import {
+  createRecord,
+  deleteRecord,
+  findRecord,
+  findRecords,
+  refKey,
+  updateRecord,
+} from './records.js';
 import {
   bound,
   findMachine,
@@ -32,6 +40,8 @@ import {
 import type { FrogBotVM, VM, VMContextRef } from './types.js';
 
 export const MAX_FIND_LIMIT = 100;
+
+const START_WAIT_MS = 60_000;
 
 function contextKeys(refs: VMContextRef[] | undefined): string[] {
   if (refs === undefined) return [];
@@ -132,20 +142,34 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
 
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
       const values = credentialsOf(credentials, loaded.vm.machine);
-      const { ref, vm } = await bound({ ...loaded, kind: 'write' });
 
-      const machine = network === undefined ? vm.machine : { ...vm.machine, network };
+      const run = async ({ signal }: { signal: AbortSignal }) => {
+        const saved = await findRecord(loaded.req, loaded.vm.id);
+        const { ref, vm } = await bound({ ...loaded, kind: 'write', vm: saved });
+        const machine = network === undefined ? vm.machine : { ...vm.machine, network };
 
-      await loaded.adapter.start({
-        ...ref,
-        ...(branchable === undefined ? {} : { branchable }),
-        credentials: values,
-        ...(network === undefined ? {} : { network: specOf(machine).network }),
-      });
+        await loaded.adapter.start({
+          ...ref,
+          signal,
+          ...(branchable === undefined ? {} : { branchable }),
+          credentials: values,
+          machine: specOf(vm.machine),
+          ...(network === undefined ? {} : { network: specOf(machine).network }),
+        });
 
-      if (network !== undefined) await updateRecord(loaded.req, vm.id, { machine });
+        signal.throwIfAborted();
+        if (network !== undefined) await updateRecord(loaded.req, vm.id, { machine });
 
-      return refresh({ ...loaded, vm });
+        return refresh({ ...loaded, vm });
+      };
+
+      return frogbot.kv
+        .lock('vm:start:' + loaded.vm.id, 30_000, run, { wait: START_WAIT_MS })
+        .catch((error: unknown) => {
+          throw isFrogBotError(error, 'kv.lock-held')
+            ? frogbotError('vm.busy', `VM '${loaded.vm.id}' is still running an earlier start.`)
+            : error;
+        });
     },
     async stop(args) {
       const loaded = await loadVM({ args, frogbot, kind: 'write' });
