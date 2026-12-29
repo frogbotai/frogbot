@@ -25,6 +25,7 @@ import { releaseIdleTurn } from './releaseIdleTurn.js';
 import { createReplyStream } from './replyStream.js';
 import { assertStoredSelection } from './selection.js';
 import { toolSources } from './sources.js';
+import { recordStartedCalls } from './startedCalls.js';
 import { handOverTurn, holdsClaim, holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
 import { turnWatchdog } from './timeouts.js';
@@ -56,8 +57,9 @@ export type StreamTurnProps = {
   /** Set on a job turn that resumed: its first model call ends with the restart note. */
   resumed?: true;
   /**
-   * Set on a turn its `frogbot-run-turn` job runs. A draining server hands it over when it outlasts
-   * the drain: cut off with its calls unrepaired, and its lease given up for another server.
+   * Set on a turn its `frogbot-run-turn` job runs. Each tool call is recorded before it runs. A
+   * draining server hands the turn over when it outlasts the drain: cut off with its calls
+   * unrepaired, and its lease given up for another server.
    */
   job?: true;
 };
@@ -145,6 +147,7 @@ export async function streamTurn({
   let log: TurnEventLog;
   const compaction = createCompactionParts();
   const toolOutput = liveToolOutput();
+  const startedCalls = job ? recordStartedCalls({ req: turnReq, claim }) : undefined;
 
   try {
     log = await openTurnEventLog({
@@ -189,6 +192,7 @@ export async function streamTurn({
           toolOutput.sink(activity);
           watchdog?.tool(activity);
         },
+        ...(startedCalls ? { onToolStart: startedCalls.start } : {}),
         ...(autoApprove === undefined ? {} : { autoApprove }),
         ...(remember === false ? { remember } : {}),
         ...(resumed ? { resumed } : {}),
@@ -346,6 +350,8 @@ export async function streamTurn({
 
           return;
         }
+
+        startedCalls?.stepSaved();
 
         if (!hasPendingParts(responseMessage)) return;
 

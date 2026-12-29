@@ -35,7 +35,7 @@ import type { AnyTool } from '../tools/types.js';
 import type { AgentSlug, FrogBotTypes } from '../types/generated.js';
 import type { FrogBotRequest } from '../types/request.js';
 import type { PromptCacheTtl } from './promptCache.js';
-import type { ToolActivitySink } from './tools.js';
+import type { ToolActivitySink, ToolStartSink } from './tools.js';
 
 export type AgentAccess = (args: {
   req: FrogBotRequest;
@@ -321,6 +321,8 @@ export type AgentCallOptions = {
   remember?: false;
   /** Set by chat turns: receives each tool call's live output and heartbeats. */
   onToolActivity?: ToolActivitySink;
+  /** Set by job turns: records each tool call before it runs. */
+  onToolStart?: ToolStartSink;
   /** Set by a job turn that resumed: its first model call ends with the restart note. */
   resumed?: true;
 };

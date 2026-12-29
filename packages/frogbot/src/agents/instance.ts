@@ -300,7 +300,7 @@ export function createAgentInstance(
                 ...(run.askTool ? { [ASK_AGENT_SLUG]: run.askTool } : {}),
               },
             }),
-        toolsContext: toAISDKToolsContext(agentConfig.tools, ctx, options.onToolActivity),
+        toolsContext: toAISDKToolsContext(agentConfig.tools, ctx, options),
         ...(clientTools.length === 0 && run.denied.size === 0
           ? {}
           : {

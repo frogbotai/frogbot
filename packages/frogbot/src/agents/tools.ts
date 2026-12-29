@@ -44,7 +44,15 @@ export type ToolActivity = {
 /** Receives each tool call's live output and heartbeats during a chat turn. */
 export type ToolActivitySink = (activity: ToolActivity) => void;
 
-type RunToolCtx = ToolCtx & { onToolActivity?: ToolActivitySink };
+/** A tool call about to run. */
+export type StartedCall = { toolCallId: string; toolName: string; input: unknown };
+
+/** Records a tool call before it runs. The call doesn't run when this rejects. */
+export type ToolStartSink = (call: StartedCall) => Promise<void>;
+
+type ToolSinks = { onToolActivity?: ToolActivitySink; onToolStart?: ToolStartSink };
+
+type RunToolCtx = ToolCtx & ToolSinks;
 
 export type ToAISDKToolsOptions = {
   skip?: (messages: ModelMessage[]) => boolean;
@@ -71,13 +79,15 @@ export function toAISDKTools(
             contextSchema: z.custom<RunToolCtx>(),
             execute: async (input, { context, messages, abortSignal, toolCallId }) => {
               if (skip?.(messages)) return SKIPPED_FOR_CLIENT_INPUT;
-              const { onToolActivity, ...rest } = context;
+              const { onToolActivity, onToolStart, ...rest } = context;
               const ctx = { ...rest, agent: { ...rest.agent, toolCallId } };
               const live = liveToolCall(toolCallId, onToolActivity);
 
               onToolActivity?.({ toolCallId, state: 'start' });
 
               try {
+                await onToolStart?.({ toolCallId, toolName: t.slug, input });
+
                 return await t.execute(input, {
                   ...ctx,
                   ...(abortSignal && { abortSignal }),
@@ -107,9 +117,13 @@ export function toAISDKTools(
 export function toAISDKToolsContext(
   tools: readonly AnyTool[] | undefined,
   ctx: ToolCtx,
-  onToolActivity?: ToolActivitySink,
+  { onToolActivity, onToolStart }: ToolSinks = {},
 ): Record<string, RunToolCtx> {
-  const context: RunToolCtx = onToolActivity ? { ...ctx, onToolActivity } : ctx;
+  const context: RunToolCtx = {
+    ...ctx,
+    ...(onToolActivity ? { onToolActivity } : {}),
+    ...(onToolStart ? { onToolStart } : {}),
+  };
 
   return Object.fromEntries(
     (tools ?? []).filter((t) => !isClientTool(t)).map((t) => [t.slug, context]),

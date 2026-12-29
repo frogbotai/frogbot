@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import type { StartedCall } from '../../agents/tools.js';
 import type { DocID } from '../../collections/config/types.js';
 import { compareAndSet } from '../../database/compareAndSet.js';
 import { frogbotError } from '../../errors/catalog.js';
@@ -30,6 +31,8 @@ export type TurnDocument = {
   job?: string | null;
   /** How many times the turn resumed after its server went away. */
   resumes?: number | null;
+  /** The tool calls a job turn started since it last saved a step. */
+  startedCalls?: StartedCall[] | null;
 };
 
 export async function findTurnState({
@@ -50,7 +53,7 @@ export async function findTurnState({
 
     const resumed = await resumeTurn({ req, turn });
 
-    if (resumed === 'claimed') return 'running';
+    if (resumed === 'claimed' || resumed === 'postponed') return 'running';
     if (resumed === 'lost') return findTurnState({ req, chatId });
   }
 
@@ -366,6 +369,44 @@ export async function takeOverTurn({
   });
 }
 
+/** Saves the calls `claim`'s turn started. `false` when `claim` no longer holds the chat. */
+export async function saveStartedCalls({
+  req,
+  claim,
+  calls,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  calls: StartedCall[];
+}): Promise<boolean> {
+  return compareAndSet({
+    req,
+    collection: CHAT_TURNS_SLUG,
+    where: runningWhere(claim),
+    data: { startedCalls: calls },
+  });
+}
+
+/**
+ * Whether `job` still holds the input of a turn that has to resume: its lease ran out, or a
+ * resume claimed it and hasn't started.
+ */
+export async function isJobNeeded({
+  req,
+  claim,
+  job,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+  job: DocID;
+}): Promise<boolean> {
+  const turn = await findTurn({ req, chatId: claim.chatId });
+
+  if (turn?.state !== 'running' || turn.job !== String(job)) return false;
+
+  return turn.attempt !== claim.attempt || isExpired(turn.leaseUntil);
+}
+
 /** Whether `claim` is still the chat's running turn, so its runner may write. */
 export async function isCurrentClaim({
   req,
@@ -469,8 +510,12 @@ function runningWhere({ chatId, attempt }: TurnClaim): Where {
   };
 }
 
-function newTurnColumns(req: FrogBotRequest): { job?: null; resumes?: 0 } {
-  return usesJobTurns(req.frogbot.config) ? { job: null, resumes: 0 } : {};
+function newTurnColumns(req: FrogBotRequest): {
+  job?: null;
+  resumes?: 0;
+  startedCalls?: null;
+} {
+  return usesJobTurns(req.frogbot.config) ? { job: null, resumes: 0, startedCalls: null } : {};
 }
 
 export function leaseUntil(): string {

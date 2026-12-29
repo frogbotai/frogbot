@@ -10,6 +10,7 @@ import {
   toAISDKTools,
   toAISDKToolsContext,
   type ToolActivity,
+  type ToolStartSink,
 } from '../../../../packages/frogbot/src/agents/tools.js';
 import { frogbotError } from '../../../../packages/frogbot/src/errors/catalog.js';
 import type { AnyTool, Tool, ToolCtx } from '../../../../packages/frogbot/src/tools/types.js';
@@ -37,6 +38,7 @@ function lookup(
 async function modelSees(
   tool: AnyTool,
   onToolActivity?: (activity: ToolActivity) => void,
+  onToolStart?: ToolStartSink,
 ): Promise<unknown> {
   const prompts: LanguageModelV4Prompt[] = [];
   const model = new MockLanguageModelV4({
@@ -67,7 +69,7 @@ async function modelSees(
     model,
     prompt: 'Look it up',
     tools: toAISDKTools([tool]),
-    toolsContext: toAISDKToolsContext([tool], ctx, onToolActivity),
+    toolsContext: toAISDKToolsContext([tool], ctx, { onToolActivity, onToolStart }),
     stopWhen: ({ steps }) => steps.length === 2,
   });
 
@@ -454,6 +456,30 @@ describe('toAISDKTools live output', () => {
       { toolCallId: 'call-1', state: 'start' },
       { toolCallId: 'call-1', state: 'end' },
     ]);
+  });
+
+  it('runs a call only once its start is recorded', async () => {
+    let runs = 0;
+    const calls: unknown[] = [];
+    const tool = lookup(() => {
+      runs++;
+
+      return `run ${runs}, ${calls.length} recorded`;
+    });
+
+    const recorded = await modelSees(tool, undefined, (call) => {
+      calls.push(call);
+
+      return Promise.resolve();
+    });
+
+    expect(JSON.stringify(recorded)).toContain('run 1, 1 recorded');
+    expect(calls).toEqual([{ toolCallId: 'call-1', toolName: 'lookup', input: {} }]);
+
+    const refused = await modelSees(tool, undefined, () => Promise.reject(new Error('Not saved.')));
+
+    expect(JSON.stringify(refused)).toContain('Not saved.');
+    expect(runs).toBe(1);
   });
 
   it('maps an error thrown after output to a tool failure', async () => {
