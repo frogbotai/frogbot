@@ -65,7 +65,7 @@ Every coding tool works in one VM per chat. The first call finds the chat's VM, 
 
 ### bash
 
-`bash` runs `bash -c <command>` with `CI=1`, `GIT_TERMINAL_PROMPT=0`, `PAGER=cat`, `TERM=dumb` and no stdin, so nothing waits for a person, a pager or a password. It runs in `workdir`, or the VM's working directory.
+`bash` uses Bash when installed and `sh` on minimal images such as the default smolvm image. For commands that use Bash syntax, choose an image with Bash. The command runs with `CI=1`, `GIT_TERMINAL_PROMPT=0`, `PAGER=cat`, `TERM=dumb` and no stdin, so nothing waits for a person, a pager or a password. It runs in `workdir`, or the VM's working directory.
 
 - **Timeout.** 2 minutes in the foreground unless `timeout` (milliseconds) says otherwise; `0` turns it off, and there is no maximum. A command that times out is a result with `timeout: true`, not an error. Stopping the chat stops the command.
 - **Output.** Colour codes and overwritten progress lines are stripped. Output past the tool's limit, 2,000 lines or 50 KiB, keeps its first and last half with a marker between them, and the full output is saved in the VM at `outputPath`, which a later command can `grep` or `tail`. The model sees the exit first, so a failed build's last lines always reach it. The chat stores only the cut output.
@@ -107,4 +107,4 @@ read({
 
 ## In the chat
 
-Each call folds into the chat's run of steps when it succeeds, with a summary such as **ran 3 commands, 1 failed** or **edited 2 files**. `bash` draws a terminal card, `BashToolRender`, with the command, its output and how it ended. `edit` and `write` draw a diff card, `EditToolRender`, with the lines removed and added. See [UI registries](/chat/ui-registries).
+Successful calls fold into a summary such as **ran 3 commands** or **edited 2 files**. `bash` draws a terminal card, `BashToolRender`, with the command, its output and how it ended. `edit` and `write` draw a diff card, `EditToolRender`, with the lines removed and added. A failed command shows its exit code, signal or timeout even with the card closed. When a call needs approval, the card opens for review. An edit centers its preview on the change. A write shows the proposed file contents and warns that they replace any existing content. Choose **Show all** to inspect every line of a long proposal. See [UI registries](/chat/ui-registries).
