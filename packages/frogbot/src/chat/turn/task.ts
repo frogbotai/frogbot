@@ -11,6 +11,7 @@ import { openTurnEventLog } from './events.js';
 import type { TurnJobInput, TurnJobOutcome } from './hostTurn.js';
 import { takeTurnWaiter, TURN_TASK_SLUG } from './hostTurn.js';
 import { loadChatHistory } from './messages.js';
+import { prepareResume, withResumeTask } from './resume.js';
 import { isCurrentClaim, markTurnJob, releaseTurn } from './state.js';
 import { streamTurn, TURN_ERROR_MESSAGE } from './streamTurn.js';
 import type { TurnClaim } from './types.js';
@@ -70,6 +71,18 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
         ...(input.locale ? { locale: input.locale } : {}),
       });
 
+      if (input.resume) {
+        const resumed = await prepareResume({ req, agent, claim, from: input.resume.from });
+
+        if (resumed === 'limit') throw frogbotError('turn.resume-limit');
+
+        if (resumed === 'awaiting') {
+          await releaseTurn({ req: base, claim, state: 'awaiting' });
+
+          return { output: { outcome: 'awaiting' } };
+        }
+      }
+
       streaming = true;
 
       const turn = await streamTurn({
@@ -88,6 +101,7 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
         remember: input.remember,
         strictAttachments: waiter?.strictAttachments,
         onError: waiter?.onError,
+        ...(input.resume ? { resumed: true as const } : {}),
       });
 
       waiter?.resolve(turn);
@@ -115,7 +129,7 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
     handler,
   };
 
-  return { ...jobs, tasks: [...(jobs.tasks ?? []), task] };
+  return withResumeTask({ ...jobs, tasks: [...(jobs.tasks ?? []), task] });
 }
 
 async function logTurnError({

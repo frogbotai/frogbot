@@ -321,6 +321,8 @@ export type AgentCallOptions = {
   remember?: false;
   /** Set by chat turns: receives each tool call's live output and heartbeats. */
   onToolActivity?: ToolActivitySink;
+  /** Set by a job turn that resumed: its first model call ends with the restart note. */
+  resumed?: true;
 };
 
 export type AgentInstance = {

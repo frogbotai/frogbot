@@ -8,7 +8,9 @@ import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
 import { deleteTurnEvents, expireTurnEvents } from './events.js';
 import { findTurnMessage, hasPendingCalls } from './messages.js';
+import { resumeTurn } from './resume.js';
 import type { TurnClaim, TurnState } from './types.js';
+import { usesJobTurns } from './usesJobTurns.js';
 
 export const TURN_LEASE_DURATION = 60_000;
 export const TURN_HEARTBEAT_INTERVAL = 20_000;
@@ -17,12 +19,16 @@ export const TURN_STOP_POLL_INTERVAL = 500;
 
 const localTurns = new Map<string, () => void>();
 
-type TurnDocument = {
+export type TurnDocument = {
   id: string;
   state: TurnState;
   attempt?: string | null;
   leaseUntil?: string | null;
   stopRequestedAt?: string | null;
+  /** The job running the turn, when it runs as one. */
+  job?: string | null;
+  /** How many times the turn resumed after its server went away. */
+  resumes?: number | null;
 };
 
 export async function findTurnState({
@@ -37,6 +43,13 @@ export async function findTurnState({
   if (!turn || turn.state === 'idle') return 'idle';
 
   if (turn.state === 'running' && !isExpired(turn.leaseUntil)) return 'running';
+
+  if (turn.state === 'running' && turn.job) {
+    const resumed = await resumeTurn({ req, turn });
+
+    if (resumed === 'claimed') return 'running';
+    if (resumed === 'lost') return findTurnState({ req, chatId });
+  }
 
   const message = await findTurnMessage({ req, chatId });
 
@@ -76,7 +89,13 @@ export async function claimTurn({
   if ((await findTurnState({ req, chatId })) !== from) return undefined;
 
   const attempt = randomUUID();
-  const data = { state: 'running', attempt, leaseUntil: leaseUntil(), stopRequestedAt: null };
+  const data = {
+    state: 'running',
+    attempt,
+    leaseUntil: leaseUntil(),
+    stopRequestedAt: null,
+    ...newTurnColumns(req),
+  };
 
   const where: Where =
     from === 'awaiting'
@@ -249,8 +268,25 @@ export async function requestStop({
 }
 
 /**
- * Records the job running `claim`'s turn. It fails when `claim` no longer holds the chat, or when
- * this job already runs the turn, so a second claim of the same job never runs the turn again.
+ * Whether `claim` still holds the chat's turn, even past its lease, because nobody else has
+ * claimed it: a runner that no longer holds it, such as one another server resumed, writes nothing.
+ */
+export async function holdsClaim({
+  req,
+  claim,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+}): Promise<boolean> {
+  const turn = await findTurn({ req, chatId: claim.chatId });
+
+  return turn?.state === 'running' && turn.attempt === claim.attempt;
+}
+
+/**
+ * Records the job running `claim`'s turn, so another server can resume it if this one goes away.
+ * It fails when `claim` no longer holds the chat, or when this job already runs the turn, so a
+ * second claim of the same job never runs the turn again.
  */
 export async function markTurnJob({
   req,
@@ -341,7 +377,7 @@ export async function closeAwaitingTurn({
   return closed;
 }
 
-async function findTurn({
+export async function findTurn({
   req,
   chatId,
 }: {
@@ -378,10 +414,14 @@ function runningWhere({ chatId, attempt }: TurnClaim): Where {
   };
 }
 
-function leaseUntil(): string {
+function newTurnColumns(req: FrogBotRequest): { job?: null; resumes?: 0 } {
+  return usesJobTurns(req.frogbot.config) ? { job: null, resumes: 0 } : {};
+}
+
+export function leaseUntil(): string {
   return new Date(Date.now() + TURN_LEASE_DURATION).toISOString();
 }
 
-function isExpired(value: string | null | undefined): boolean {
+export function isExpired(value: string | null | undefined): boolean {
   return !value || new Date(value).getTime() <= Date.now();
 }

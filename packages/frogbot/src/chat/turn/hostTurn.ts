@@ -37,6 +37,8 @@ export type TurnJobInput = {
   clientTools?: ClientToolsOption;
   autoApprove?: boolean;
   remember?: false;
+  /** Set on a turn resumed after its server went away, with the `turnId` it continues. */
+  resume?: { from: string };
 };
 
 /**
@@ -163,7 +165,11 @@ export function takeTurnWaiter(turnId: string): Waiter | undefined {
   return waiter;
 }
 
-async function startTurnJob({
+/**
+ * Queues the job turn `input` for `claim` and starts it at once in this process. A job that can't
+ * be queued or started releases the turn.
+ */
+export async function startTurnJob({
   req,
   input,
   claim,

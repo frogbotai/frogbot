@@ -248,6 +248,29 @@ The job saves only what rebuilds the turn: the chat, agent, turn id, the user's 
 
 `?wait=false` on the agent endpoint, or `wait: false` on `streamMessage`, answers as soon as the turn starts, with `202` and `{ "status": "started", "chatId": "CHAT_ID", "turnId": "TURN_ID" }`. Read the reply from the chat's [stream](#pick-up-a-reply-in-another-tab). A job turn ends with its request only when the agent sets `stopOnDisconnect: true`. The task's output, `output.outcome` on the job's `log` entry, records how the turn ended: `finished`, `awaiting`, `stopped`, `error`, `interrupted`, or `superseded` when another turn, or another run of the same job, held the chat. A job is deleted when it completes unless `jobs.deleteJobOnComplete` is `false`, so set that to keep each turn's job as its history.
 
+### Resume
+
+When the server running a job turn goes away mid-turn, its lease runs out after about a minute and another server resumes the turn: at once when someone sends to the chat or opens its stream, otherwise within a minute, when `frogbot-resume-turns` runs on the `frogbot` queue. The resumed turn continues the same reply:
+
+- Steps that finished are kept, and their tool calls don't run again.
+- A step cut off before it called a tool is dropped and its model call runs again, so that call is billed twice.
+- A call cut off mid-run reads as interrupted, with "Interrupted before the tool call completed.", and the model decides what to do. A tool with `resumable: true` runs again instead, with the same input and `ctx.agent.toolCallId`, so it can reconnect to the work it started, such as a VM command keyed by the call's id. Set it only when a second run with the same `toolCallId` does no more than the first.
+- The resumed model call ends with a note that the server restarted, which isn't saved.
+- A tab following the reply ends when the turn resumes. Opening the stream again replays the reply once, then follows the resumed turn.
+
+A turn resumes at most 10 times. The next time ends it with a `turn.resume-limit` error part. A turn someone stopped doesn't resume.
+
+```ts
+export const runCommand: Tool<typeof commandInput, string> = {
+  slug: 'run-command',
+  description: 'Run a shell command in the VM',
+  inputSchema: commandInput,
+  resumable: true,
+  // The same toolCallId reaches the same run, so a resumed call reconnects to it.
+  execute: ({ command }, ctx) => vm.exec({ id: ctx.agent.toolCallId!, command }),
+};
+```
+
 ## Crash recovery
 
 FrogBot saves the assistant message after every model step, so a reply keeps every step that finished before a failure. When a stream is aborted or fails, FrogBot also saves the partial step and marks its unfinished tool calls as errors.
@@ -261,6 +284,6 @@ A running turn holds a lease that is renewed while the agent works. If the proce
 - The chat UI shows a promoted turn when it has been saved. It does not stream a promoted turn live into an open chat, and a tab only notices a turn started elsewhere when it reloads. A tab that reopens a chat whose turn is still running [replays it](#pick-up-a-reply-in-another-tab) and follows it live.
 - A reply that continues a paused message after its process stopped can't be replayed, because the earlier part of its log is gone. Reconnecting gets `204`, and the reply appears when it is saved.
 - A `clientNonce` protects a retry sent after the first send reached the server. Two sends with the same nonce that arrive at the same moment can both run.
-- A turn runs in the server process that started it. If that process stops, the turn stops with it, as in [Crash recovery](#crash-recovery).
+- A turn runs in the server process that started it. If that process stops, the turn stops with it, as in [Crash recovery](#crash-recovery), unless it is a job turn, which [resumes](#resume).
 - Chats without an owner are shared by every anonymous caller who knows the chat ID. Any of them can answer or dismiss its questions, steer its turns, and edit its queued messages.
 - Turn coordination requires the SQLite, PostgreSQL, or MongoDB adapter.

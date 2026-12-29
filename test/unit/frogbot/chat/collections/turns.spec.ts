@@ -14,4 +14,14 @@ describe('defaultChatTurnsCollection', () => {
       expect(await collection.access?.[operation]?.({ req } as never)).toBe(false);
     },
   );
+
+  it('adds the job columns only when some turn can run as a job', () => {
+    const names = (jobs?: boolean) =>
+      defaultChatTurnsCollection({ jobs }).fields.flatMap((field) =>
+        'name' in field ? [field.name] : [],
+      );
+
+    expect(names()).toEqual(['id', 'state', 'attempt', 'leaseUntil', 'stopRequestedAt']);
+    expect(names(true)).toEqual([...names(), 'job', 'resumes']);
+  });
 });

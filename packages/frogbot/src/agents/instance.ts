@@ -101,6 +101,10 @@ import type {
   SanitizedAgentConfig,
 } from './types.js';
 
+/** The note a resumed job turn's first model call ends with. It is never stored. */
+export const RESTART_NOTE =
+  'The server restarted while you were working. Continue from where you left off without repeating completed work.';
+
 export type AgentInstanceDeps = {
   gateway: Gateway;
   config: SanitizedAIConfig;
@@ -449,11 +453,16 @@ export function createAgentInstance(
             await refresh(chatId, compaction);
           }
 
-          const stepMessages = withRecalled(
+          const recalledMessages = withRecalled(
             compacted,
             run.turnContext ?? (await run.recalled),
             lastUserIndex(compacted.slice(0, compacted.length - steeredMessages.length)),
           );
+
+          const stepMessages: ModelMessage[] =
+            options?.resumed && stepNumber === 0
+              ? [...recalledMessages, { role: 'user', content: RESTART_NOTE }]
+              : recalledMessages;
 
           const middleware = [
             reasoningAuthor(model),

@@ -128,6 +128,14 @@ export type Tool<TSchema extends z.ZodType = z.ZodType, TResult = unknown> = Bas
    * revision it saved.
    */
   artifact?: boolean;
+  /**
+   * Whether a call cut off by a server going away runs again when its job turn resumes, with the
+   * same input and `ctx.agent.toolCallId`, so `execute` can reconnect to the work it started, such
+   * as a VM command keyed by the call's id. Set it only when a second `execute` with the same
+   * `toolCallId` does no more than the first. Without it, a cut-off call reads as interrupted.
+   * @default false
+   */
+  resumable?: boolean;
   execute: (input: z.infer<TSchema>, ctx: ToolCtx) => TResult | Promise<TResult>;
   /**
    * Limits on the result the model sees; `false` sends it whole. The chat keeps the full result.

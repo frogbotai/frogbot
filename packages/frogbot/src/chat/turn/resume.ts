@@ -1,0 +1,212 @@
+import { randomUUID } from 'node:crypto';
+
+import type { JobsConfig, TaskConfig } from 'payload';
+
+import type { AgentInstance } from '../../agents/types.js';
+import { compareAndSet } from '../../database/compareAndSet.js';
+import { getFrogBotInstance } from '../../instanceRegistry.js';
+import { isClientTool } from '../../tools/types.js';
+import type { FrogBotRequest } from '../../types/request.js';
+import { CHAT_TURNS_SLUG } from '../collections/turns.js';
+import { appendTurnEvents, readTurnLog, truncateTurnLog } from './events.js';
+import type { TurnJobInput } from './hostTurn.js';
+import { startTurnJob, TURN_QUEUE, TURN_TASK_SLUG } from './hostTurn.js';
+import { findTurnMessage, hasPendingParts, persistTurnMessage } from './messages.js';
+import { resumeMessage } from './resumeMessage.js';
+import type { TurnDocument } from './state.js';
+import { findTurn, findTurnState, leaseUntil } from './state.js';
+import type { TurnClaim } from './types.js';
+
+/** How many times a job turn resumes before it ends with an error. */
+export const MAX_TURN_RESUMES = 10;
+
+export const RESUME_TASK_SLUG = 'frogbot-resume-turns';
+
+type JobDocument = { taskSlug?: string; input?: TurnJobInput };
+
+/**
+ * Resumes a job turn whose lease ran out, as when its server went away mid-turn: claims it with a
+ * new `attempt` and queues a job that continues it. `lost` when another runner claimed it first,
+ * `unavailable` when it can't resume, because someone stopped it or its job is gone.
+ */
+export async function resumeTurn({
+  req,
+  turn,
+}: {
+  req: FrogBotRequest;
+  turn: TurnDocument;
+}): Promise<'claimed' | 'lost' | 'unavailable'> {
+  if (!turn.job || !turn.attempt || turn.stopRequestedAt) return 'unavailable';
+
+  const jobReq = await req.frogbot.createRequest({});
+  const job = (await jobReq.frogbot.findByID({
+    collection: 'payload-jobs',
+    id: turn.job,
+    depth: 0,
+    disableErrors: true,
+    req: jobReq,
+    overrideAccess: true,
+  })) as JobDocument | null;
+
+  if (job?.taskSlug !== TURN_TASK_SLUG || !job.input) return 'unavailable';
+
+  const claim: TurnClaim = { chatId: turn.id, attempt: randomUUID() };
+
+  const claimed = await compareAndSet({
+    req: jobReq,
+    collection: CHAT_TURNS_SLUG,
+    where: {
+      and: [
+        { id: { equals: turn.id } },
+        { state: { equals: 'running' } },
+        { attempt: { equals: turn.attempt } },
+        { leaseUntil: { less_than: new Date().toISOString() } },
+      ],
+    },
+    data: { attempt: claim.attempt, leaseUntil: leaseUntil(), resumes: (turn.resumes ?? 0) + 1 },
+  });
+
+  if (!claimed) return 'lost';
+
+  await startTurnJob({
+    req: jobReq,
+    claim,
+    input: { ...job.input, turnId: claim.attempt, resume: { from: turn.attempt } },
+  }).catch(() => {});
+
+  return 'claimed';
+}
+
+/**
+ * Readies the reply a resumed job turn continues: saves what the cut-off turn did, and repairs its
+ * log so a replay shows the reply once. `continue` when the turn goes on, `awaiting` when it waits
+ * on a person, and `limit` when it resumed too often and ends.
+ */
+export async function prepareResume({
+  req,
+  agent,
+  claim,
+  from,
+}: {
+  req: FrogBotRequest;
+  agent: AgentInstance;
+  claim: TurnClaim;
+  from: string;
+}): Promise<'continue' | 'awaiting' | 'limit'> {
+  const turn = await findTurn({ req, chatId: claim.chatId });
+  const limit = (turn?.resumes ?? 0) > MAX_TURN_RESUMES;
+  const stored = await findTurnMessage({ req, chatId: claim.chatId });
+  const log = await readTurnLog({ req, chatId: claim.chatId, turnId: from });
+  const messageId = log?.messageId ?? stored?.id;
+
+  if (!messageId) return limit ? 'limit' : 'continue';
+
+  const tools = new Map((agent.config.tools ?? []).map((tool) => [tool.slug, tool]));
+  const chunks = (log?.batches ?? []).flatMap(({ chunks }) => chunks);
+  const message = stored?.id === messageId ? stored : undefined;
+
+  const resumed = await resumeMessage({
+    message: message && { id: message.id, role: message.role, parts: message.parts },
+    messageId,
+    chunks,
+    interruptAll: limit,
+    toolKind: (name) => {
+      const tool = tools.get(name);
+
+      if (!tool) return 'server';
+      if (isClientTool(tool)) return 'client';
+
+      return tool.resumable === true ? 'resumable' : 'server';
+    },
+  });
+
+  if (log && !resumed.keepsCut) {
+    const lastFinish = log.batches.findLast(({ chunks }) =>
+      chunks.some(({ type }) => type === 'finish-step'),
+    );
+
+    if (lastFinish || !resumed.message) {
+      await truncateTurnLog({ req, chatId: claim.chatId, messageId, after: lastFinish?.seq });
+    }
+  }
+
+  if (resumed.message) {
+    await persistTurnMessage({
+      req,
+      chatId: claim.chatId,
+      message: resumed.message,
+      ...(message ? {} : { createdAt: new Date().toISOString() }),
+    });
+  }
+
+  if (log && resumed.repairs.length > 0) {
+    await appendTurnEvents({ req, chatId: claim.chatId, messageId, chunks: resumed.repairs });
+  }
+
+  if (limit) return 'limit';
+
+  return resumed.message && hasPendingParts(resumed.message) ? 'awaiting' : 'continue';
+}
+
+/**
+ * Adds `frogbot-resume-turns`, which every minute resumes the job turns whose server went away
+ * without anyone opening their chat.
+ */
+export function withResumeTask<T extends JobsConfig>(jobs: T): T {
+  if (jobs.tasks?.some((task) => task.slug === RESUME_TASK_SLUG)) {
+    throw new Error(`[frogbot] Job task slug '${RESUME_TASK_SLUG}' is reserved for job turns.`);
+  }
+
+  const task: TaskConfig<{ input: Record<string, never>; output: { resumed: number } }> = {
+    slug: RESUME_TASK_SLUG,
+    interfaceName: 'TaskFrogBotResumeTurns',
+    retries: 0,
+    schedule: [{ cron: '* * * * *', queue: TURN_QUEUE }],
+    handler: async ({ req: jobReq }) => {
+      const frogbot = getFrogBotInstance(jobReq.payload);
+
+      if (!frogbot) throw new Error('[frogbot] Resuming turns requires an initialized FrogBot.');
+
+      return { output: { resumed: await resumeExpiredTurns(await frogbot.createRequest({})) } };
+    },
+  };
+
+  return { ...jobs, tasks: [...(jobs.tasks ?? []), task] };
+}
+
+/** Resumes every job turn whose lease ran out. Returns how many it resumed. */
+export async function resumeExpiredTurns(req: FrogBotRequest): Promise<number> {
+  const { docs } = await req.frogbot.find({
+    collection: CHAT_TURNS_SLUG,
+    where: {
+      and: [
+        { state: { equals: 'running' } },
+        { leaseUntil: { less_than: new Date().toISOString() } },
+      ],
+    },
+    pagination: false,
+    depth: 0,
+    req,
+    overrideAccess: true,
+  });
+
+  let resumed = 0;
+
+  for (const turn of docs as TurnDocument[]) {
+    if (!turn.job) continue;
+
+    try {
+      const result = await resumeTurn({ req, turn });
+
+      if (result === 'claimed') resumed++;
+      if (result === 'unavailable') await findTurnState({ req, chatId: turn.id });
+    } catch (error) {
+      req.frogbot.logger.error(
+        { err: error, chatId: turn.id },
+        '[frogbot] Failed to resume a turn.',
+      );
+    }
+  }
+
+  return resumed;
+}

@@ -310,6 +310,82 @@ export function replayTurnEvents({
   });
 }
 
+export type TurnLog = {
+  messageId: string;
+  batches: Array<{ seq: number; chunks: UIMessageChunk[] }>;
+};
+
+/**
+ * The whole log of the reply the turn `turnId` wrote to, oldest batch first, or `undefined` when
+ * that turn logged nothing.
+ */
+export async function readTurnLog({
+  req,
+  chatId,
+  turnId,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  turnId: string;
+}): Promise<TurnLog | undefined> {
+  const chat = String(chatId);
+  const { docs } = await req.frogbot.find({
+    collection: CHAT_TURN_EVENTS_SLUG,
+    where: { and: [{ chat: { equals: chat } }, { turnId: { equals: turnId } }] },
+    sort: 'seq',
+    limit: 1,
+    depth: 0,
+    req,
+    overrideAccess: true,
+  });
+
+  const first = docs[0] as TurnEventBatch | undefined;
+
+  if (!first) return undefined;
+
+  const all = await req.frogbot.find({
+    collection: CHAT_TURN_EVENTS_SLUG,
+    where: { and: [{ chat: { equals: chat } }, { messageId: { equals: first.messageId } }] },
+    sort: 'seq',
+    pagination: false,
+    depth: 0,
+    req,
+    overrideAccess: true,
+  });
+
+  return {
+    messageId: first.messageId,
+    batches: (all.docs as TurnEventBatch[]).map(({ seq, chunks }) => ({ seq, chunks })),
+  };
+}
+
+/** Deletes the batches of the reply `messageId`'s log after `after`, or all of them without it. */
+export async function truncateTurnLog({
+  req,
+  chatId,
+  messageId,
+  after,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  messageId: string;
+  after?: number;
+}): Promise<void> {
+  await req.frogbot.delete({
+    collection: CHAT_TURN_EVENTS_SLUG,
+    where: {
+      and: [
+        { chat: { equals: String(chatId) } },
+        { messageId: { equals: messageId } },
+        ...(after === undefined ? [] : [{ seq: { greater_than: after } }]),
+      ],
+    },
+    req: await req.frogbot.createRequest({}),
+    overrideAccess: true,
+    disableTransaction: true,
+  });
+}
+
 /** Deletes `chatId`'s log now, such as when its turn's lease expired mid-reply. */
 export async function deleteTurnEvents({
   req,
