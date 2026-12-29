@@ -61,7 +61,10 @@ function failed(output: BashEnd | undefined): boolean {
 
 const bashInput = z
   .object({
-    command: z.string().min(1).describe('The shell command, run with `bash -c`.'),
+    command: z
+      .string()
+      .min(1)
+      .describe('The shell command. Uses Bash when installed, otherwise sh.'),
     workdir: z
       .string()
       .min(1)
@@ -92,7 +95,13 @@ function startArgs(input: BashInput) {
   const timeout = input.timeout ?? (input.background ? 0 : DEFAULT_TIMEOUT_MS);
 
   return {
-    command: ['bash', '-c', input.command],
+    command: [
+      'sh',
+      '-c',
+      'if command -v bash >/dev/null 2>&1; then exec bash -c -- "$1"; else exec sh -c -- "$1"; fi',
+      'sh',
+      input.command,
+    ],
     env: COMMAND_ENV,
     ...(input.workdir ? { cwd: input.workdir } : {}),
     ...(timeout > 0 ? { timeoutMs: timeout } : {}),
@@ -153,7 +162,8 @@ function summarizeRuns(calls: ToolSummaryCall<BashInput, BashResult | BashBackgr
 }
 
 /**
- * The `bash` tool: runs `bash -c <command>` in the chat's VM, with `CI=1`, no pager, no colour and no stdin.
+ * The `bash` tool runs a command in the chat's VM using Bash when available, otherwise sh.
+ * It sets `CI=1`, with no pager, colour or stdin.
  * Returns the output, ANSI and progress lines stripped, with the exit first; output past the tool's limits keeps
  * its first and last lines and saves the rest to `outputPath`. `background: true` returns a `shellId` instead.
  */
@@ -169,6 +179,7 @@ export function bash(
     summary: ({ calls }) => summarizeRuns(calls),
     description: [
       "Run a shell command in this chat's VM, a Linux machine of its own, and return its output.",
+      'Minimal images may only have sh. Check that Bash is installed before using Bash-specific syntax.',
       'Quote paths with spaces. Prefer `workdir` to `cd`.',
       'Long output keeps its first and last lines, and the full output is saved to `outputPath`, which a later command can search.',
       'A foreground command times out after 2 minutes unless `timeout` says otherwise.',
@@ -183,6 +194,7 @@ export function bash(
       return onChatVM(ctx, async (target) => {
         if (!input.background) return runForeground(ctx, target, execId, input);
 
+        ctx.abortSignal?.throwIfAborted();
         await ctx.req.frogbot.vm.exec.start({ ...target, ...startArgs(input), execId });
 
         return { shellId: execId };
