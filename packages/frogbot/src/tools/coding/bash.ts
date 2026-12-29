@@ -182,6 +182,7 @@ export function bash(
       return onChatVM(ctx, async (target) => {
         if (!input.background) return runForeground(ctx, target, execId, input);
 
+        ctx.abortSignal?.throwIfAborted();
         await ctx.req.frogbot.vm.exec.start({ ...target, ...startArgs(input), execId });
 
         return { shellId: execId };

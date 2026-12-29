@@ -53,6 +53,29 @@ describe('coding tools: bash edge cases', () => {
     expect([first.output, second.output]).toEqual(['echo first\n', 'echo second\n']);
   });
 
+  it('does not launch a background command if stopped while the VM starts', async () => {
+    const stop = new AbortController();
+    const start = frogbot.vm.start.bind(frogbot.vm);
+    const launch = vi.spyOn(frogbot.vm.exec, 'start');
+
+    vi.spyOn(frogbot.vm, 'start').mockImplementationOnce(async (args) => {
+      const vm = await start(args);
+
+      stop.abort();
+
+      return vm;
+    });
+
+    await expect(
+      bash().execute(
+        { command: 'build', background: true },
+        { ...(await ctxOf()), abortSignal: stop.signal },
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(launch).not.toHaveBeenCalled();
+    expect(ran).toEqual([]);
+  });
+
   it('starts a second background command when the provider reuses the tool call id', async () => {
     const start = async (command: string, runId: string) =>
       (await bash().execute(
