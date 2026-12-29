@@ -24,7 +24,7 @@ describe('withChangeHooks', () => {
       custom: { frogbot: { live: true, views: [] }, mine: true },
       useAsTitle: 'title',
     });
-    expect(hooks?.afterChange).toEqual([own, expect.any(Function)]);
+    expect(hooks?.afterChange).toEqual([expect.any(Function), own, expect.any(Function)]);
     expect(hooks?.afterDelete).toEqual([expect.any(Function)]);
   });
 

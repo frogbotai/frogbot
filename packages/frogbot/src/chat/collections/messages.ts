@@ -8,6 +8,7 @@ import { relationID } from '../../utilities/relationID.js';
 import { canWriteChat } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
 import { messageText } from '../messageText.js';
+import { canRunLater } from '../turn/actor.js';
 import { viewableParts } from '../turn/changeAccess.js';
 import { type RunPart, summarizeRuns, summaryTools } from '../turn/summaries.js';
 
