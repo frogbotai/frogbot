@@ -7,10 +7,12 @@ import {
   frogbotError,
   type FrogBotRequest,
   type Handler,
+  isolateObjectProperty,
   type TaskConfig,
 } from 'frogbot';
 
 import { importExportError } from './errors.js';
+import { attachExportFile, withExportFile } from './exportFile.js';
 
 type ExportBody = { collectionSlug?: unknown; drafts?: unknown; [key: string]: unknown };
 
@@ -33,16 +35,56 @@ export function withExportFixes(collection: CollectionConfig): CollectionConfig 
   };
 }
 
-/** Normalizes the queued export task's input the same way the collection does. */
-export function withExportTaskDrafts(task: TaskConfig): TaskConfig {
+/**
+ * Keeps a saved export's rows as text, because the engine holds every row as an object and then
+ * twice more as text. Wrap the collection after the app's override, so its hooks get the whole file.
+ */
+export function withExportSaves(collection: CollectionConfig): CollectionConfig {
+  const { hooks = {} } = collection;
+
+  return {
+    ...collection,
+    hooks: { ...hooks, beforeOperation: [saveAsText(hooks.beforeOperation ?? [])] },
+  };
+}
+
+/** Fixes the queued export task the way `withExportFixes` fixes the collection. */
+export function withExportTaskFixes(task: TaskConfig): TaskConfig {
   const { handler } = task;
 
   if (typeof handler !== 'function') return task;
 
-  const withDrafts: typeof handler = (args) =>
-    handler({ ...args, input: withoutStatusFilter(args.req, args.input as ExportBody) });
+  const fixed: typeof handler = (args) =>
+    withExportFile(async () =>
+      handler({
+        ...args,
+        req: isolateObjectProperty(args.req, 'file'),
+        input: withoutStatusFilter(args.req, args.input as ExportBody),
+      }),
+    );
 
-  return { ...task, handler: withDrafts };
+  return { ...task, handler: fixed };
+}
+
+function saveAsText(hooks: CollectionBeforeOperationHook[]): CollectionBeforeOperationHook {
+  return (hookArgs) => {
+    const { operation, req } = hookArgs;
+
+    const run = async () => {
+      let { args } = hookArgs;
+
+      for (const hook of hooks) {
+        args = (await hook({ ...hookArgs, args } as typeof hookArgs)) ?? args;
+        attachExportFile(req);
+      }
+
+      return args;
+    };
+
+    if (operation === 'update') attachExportFile(req);
+
+    return operation === 'create' ? withExportFile(run) : run();
+  };
 }
 
 const includeAllVersions: CollectionBeforeOperationHook = ({ args, operation, req }) => {
