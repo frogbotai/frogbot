@@ -143,9 +143,11 @@ export function databaseMemory(options: DatabaseMemoryOptions = {}): MemoryAdapt
 
     const shared = lastEmbedding?.text === text ? lastEmbedding.vector : undefined;
 
-    const reused = await shared?.catch(() => undefined);
+    if (shared) {
+      const reused = await shared.catch(() => undefined);
 
-    if (reused) return reused;
+      if (reused) return reused;
+    }
 
     const vector = embedText(target, embeddingModel, text);
 
