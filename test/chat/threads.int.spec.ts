@@ -37,7 +37,7 @@ const close = { id: 'call-close', name: 'close_ticket', input: { ticket: 'T-1' }
 describe('thread chats: a saved status, and a life of their own', () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
-  let ownerId: number | string;
+  let ownerId: number;
   let headers: Record<string, string>;
 
   beforeAll(async () => {
