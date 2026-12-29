@@ -85,6 +85,24 @@ describe('Drive search', () => {
     expect(await search(sam, 'Hosting')).toEqual([]);
   });
 
+  it('keeps a file with a long text editable', async () => {
+    const doc = await file(booted, ana, {
+      name: 'long.txt',
+      mimetype: 'text/plain',
+      text: 'word '.repeat(50_000),
+    });
+
+    await runJobs(booted);
+
+    const renamed = await booted.restClient.patch(
+      `/api/files/${doc.id}`,
+      { name: 'renamed' },
+      { headers: ana.headers },
+    );
+
+    expect(renamed.status).toBe(200);
+  });
+
   it('logs a damaged PDF and leaves it without text', async () => {
     const warn = vi.spyOn(booted.frogbot.logger, 'warn');
     const doc = await file(booted, ana, {
