@@ -328,6 +328,97 @@ describe('coding tools: files', () => {
     expect(await fileText('pad.txt')).toBe('AB\ngamma\n');
   });
 
+  function stopAfterMkdir(stop: AbortController) {
+    const { files } = frogbot.vm;
+    const mkdir = files.mkdir.bind(files);
+
+    vi.spyOn(files, 'mkdir').mockImplementationOnce(async (args) => {
+      await mkdir(args);
+      stop.abort();
+    });
+  }
+
+  it('skips a stopped write when it reaches the front of the VM queue', async () => {
+    await put('pending.txt', 'keep');
+
+    const stop = new AbortController();
+    const stat = vi.spyOn(frogbot.vm.files, 'stat');
+    const first = await ctxOf();
+    const second = { ...(await ctxOf()), abortSignal: stop.signal };
+
+    stopAfterMkdir(stop);
+
+    const active = write().execute({ path: 'first.txt', content: 'saved' }, first);
+    const queued = write().execute({ path: 'pending.txt', content: 'lost' }, second);
+
+    await expect(queued).rejects.toMatchObject({ name: 'AbortError' });
+
+    await active;
+
+    expect(stat.mock.calls.some(([args]) => args.path === 'pending.txt')).toBe(false);
+    expect(await fileText('first.txt')).toBe('saved');
+    expect(await fileText('pending.txt')).toBe('keep');
+  });
+
+  it('does not make new directories when stopped during a path check', async () => {
+    const stop = new AbortController();
+    const mkdir = vi.spyOn(frogbot.vm.files, 'mkdir');
+
+    vi.spyOn(frogbot.vm.files, 'stat').mockImplementationOnce(() => {
+      stop.abort();
+
+      return Promise.resolve(null);
+    });
+
+    await expect(
+      write().execute(
+        { path: 'new/file.txt', content: 'cancelled' },
+        { ...(await ctxOf()), abortSignal: stop.signal },
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(mkdir).not.toHaveBeenCalled();
+  });
+
+  it('does not overwrite a file when stopped while preparing its directory', async () => {
+    await put('file.txt', 'keep');
+
+    const stop = new AbortController();
+
+    stopAfterMkdir(stop);
+
+    await expect(
+      write().execute(
+        { path: 'file.txt', content: 'lost' },
+        { ...(await ctxOf()), abortSignal: stop.signal },
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(await fileText('file.txt')).toBe('keep');
+  });
+
+  it('does not apply a stopped edit after the read completes', async () => {
+    await put('file.txt', 'keep');
+
+    const stop = new AbortController();
+    const { files } = frogbot.vm;
+    const original = files.read.bind(files);
+
+    vi.spyOn(files, 'read').mockImplementationOnce(async (args) => {
+      const result = await original(args);
+
+      stop.abort();
+
+      return result;
+    });
+
+    await expect(
+      edit().execute(
+        { path: 'file.txt', oldString: 'keep', newString: 'lost' },
+        { ...(await ctxOf()), abortSignal: stop.signal },
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(await fileText('file.txt')).toBe('keep');
+  });
+
   it('refuses an edit when the file changes between its read and its write', async () => {
     await put('race.ts', 'value = 1\n');
 
