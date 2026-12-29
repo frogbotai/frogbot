@@ -125,7 +125,7 @@ Every method also takes these, to say who the call runs as:
 | `user` | `TypedUser` | — | The user the call runs as. Replaces the request's user. |
 | `overrideAccess` | `boolean` | `true` | Skips `access`, like every server-side operation. |
 
-Don't create or start a VM inside a database transaction. A rollback removes the record but not its machine, and on SQLite a `start` fails while the transaction has unsaved writes.
+Don't create or start a VM inside a database transaction. A rollback removes the record but not its machine, and on SQLite a `start` fails inside any open transaction.
 
 A VM is `{ id, owner, contextRefs, environment, machine, binding, branchOf, state, stateReason, createdAt, updatedAt }`. `environment` is unused for now. It holds no adapter name, because an app has one adapter. `state` is one of:
 
