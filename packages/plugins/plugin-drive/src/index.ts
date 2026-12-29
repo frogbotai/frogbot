@@ -24,6 +24,7 @@ import { configEndpoint } from './endpoints/config.js';
 import { renameEndpoint, restoreVersionEndpoint, shareEndpoint } from './endpoints/manage.js';
 import { moveEndpoint, movePreviewEndpoint } from './endpoints/move.js';
 import { markEndpoint, marksCollection } from './marks.js';
+import { withoutTextInResponses } from './responses.js';
 import {
   ADOPT_TASK,
   CUSTOM_KEY,
@@ -172,7 +173,11 @@ export const drivePlugin = definePlugin<DrivePluginOptions | undefined>({
       ...(existingFolders ? [] : [withDrive(runtime, folders, 'folder')]),
       ...(existingFiles ? [] : [withDrive(runtime, files, 'file')]),
       marksCollection(runtime, options.markOverrides ?? {}),
-    ];
+    ].map((collection) =>
+      files.select || files.defaultPopulate
+        ? collection
+        : withoutTextInResponses(filesSlug, collection),
+    );
 
     const tasks: TaskConfig[] = [
       {
