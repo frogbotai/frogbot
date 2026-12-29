@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -85,6 +85,19 @@ describe('CommandMenu', () => {
     expect(
       screen.getByRole('option', { name: 'Plain' }).querySelector('.fb-command-menu__icon'),
     ).toBeNull();
+  });
+
+  it.each<[string, ReactNode]>([
+    ['undefined', undefined],
+    ['null', null],
+    ['false', false],
+    ['an empty string', ''],
+  ])('draws no icon slot for an icon of %s, as before icons existed', (_, icon) => {
+    render(<Harness groups={[{ id: 'go', items: [{ icon, id: 'home', label: 'Home' }] }]} />);
+
+    expect(screen.getByRole('option', { name: 'Home' }).innerHTML).toBe(
+      '<span class="fb-command-menu__label">Home</span>',
+    );
   });
 
   it('keeps a label made of several nodes as one flex item, so it is not split by the gap', () => {
