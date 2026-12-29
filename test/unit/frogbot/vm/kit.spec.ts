@@ -122,6 +122,22 @@ describe('testVMAdapter', () => {
 
     await expect(testVMAdapter(broken)).rejects.toThrow("expected FrogBotError 'vm.not-found'");
   });
+
+  it('fails an adapter that reports a destroyed machine as anything but lost', async () => {
+    const adapter = fakeVMAdapter();
+    const broken = {
+      ...adapter,
+      inspect: async (args: Parameters<VMAdapter['inspect']>[0]) => {
+        const seen = await adapter.inspect(args);
+
+        return seen.state === 'lost' ? { state: 'failed' as const } : seen;
+      },
+    };
+
+    await expect(testVMAdapter(broken)).rejects.toThrow(
+      "destroy: expected state 'lost', got 'failed'",
+    );
+  });
 });
 
 describe('sanitizeVM', () => {

@@ -68,12 +68,12 @@ export function fakeExec({
   cwd,
   disk,
   handler,
-  isRunning,
+  requireRunning,
 }: {
   cwd: string;
   disk: FakeDisk;
   handler?: FakeVMHandler;
-  isRunning: () => boolean;
+  requireRunning: () => void;
 }): VMExec & { sessions: Map<string, Session> } {
   const sessions = new Map<string, Session>();
 
@@ -180,7 +180,7 @@ export function fakeExec({
       return settle(() => {
         if (sessions.has(args.execId)) return;
 
-        if (!isRunning()) throw new Error('[fakeVM] the machine is not running');
+        requireRunning();
 
         const session: Session = {
           chunks: [],

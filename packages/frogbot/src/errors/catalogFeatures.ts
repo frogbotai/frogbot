@@ -219,10 +219,23 @@ export const vmErrors = {
     hint: 'Read the file again, then write with its new hash as `ifHash`.',
     docs: '/vm/overview#errors',
   },
+  'vm.not-running': {
+    status: 409,
+    title: "The VM isn't running.",
+    hint: 'Start it with `frogbot.vm.start` or `resume`, which also sends its credentials, then call again.',
+    docs: '/vm/overview#errors',
+  },
   'vm.running': {
     status: 409,
     title: 'The VM must be stopped for that.',
     hint: 'Stop it with `frogbot.vm.stop`, then call again.',
+    docs: '/vm/overview#errors',
+  },
+  'vm.unreachable': {
+    status: 503,
+    title: "The VM server can't be reached.",
+    hint: 'Try again once it is back. If it stays away, check that it is running and that this app can connect to it: the server log has the connection error.',
+    retryable: true,
     docs: '/vm/overview#errors',
   },
   'vm.unsupported': {
