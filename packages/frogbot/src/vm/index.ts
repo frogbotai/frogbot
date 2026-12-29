@@ -171,6 +171,17 @@ export function createVM(frogbot: FrogBot): FrogBotVM {
       const run = async ({ signal }: { signal: AbortSignal }) => {
         const saved = await findRecord(loaded.req, loaded.vm.id);
 
+        if (
+          saved.binding &&
+          saved.state === 'failed' &&
+          (loaded.vm.state !== 'failed' || saved.updatedAt !== loaded.vm.updatedAt)
+        ) {
+          throw frogbotError('vm.start-failed', {
+            detail: saved.stateReason ?? 'The previous start failed.',
+            data: { vmId: saved.id },
+          });
+        }
+
         if (network !== undefined) specOf({ ...saved.machine, network });
 
         const { ref, vm } = await bound({ ...loaded, kind: 'write', vm: saved });
