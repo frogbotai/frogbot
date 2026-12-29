@@ -245,7 +245,7 @@ export type VMAdapter = {
   init?: (args: { frogbot: FrogBot }) => Promise<void> | void;
   /**
    * The machine for `frogbot.vm.create({ environment })`, as a plugin that wraps the adapter defines it. Throws
-   * `vm.invalid` for a name it doesn't know. Without it, the VM stores the name and an empty machine.
+   * `vm.invalid` for a name it doesn't know. A named environment requires a resolver that returns a machine.
    */
   machineFor?: (args: {
     environment: string;
