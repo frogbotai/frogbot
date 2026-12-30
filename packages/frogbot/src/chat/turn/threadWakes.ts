@@ -87,7 +87,7 @@ export async function chargeThreadWake({
           { or: [{ threadsHeld: { equals: false } }, { threadsHeld: { exists: false } }] },
         ],
       },
-      data: { threadWakes: wakes + 1 },
+      data: { threadWakes: wakes + 1, wakeTurn: claim.attempt },
     });
 
     if (charged) return true;

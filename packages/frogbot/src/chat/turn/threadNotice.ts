@@ -1,16 +1,17 @@
-import { generateId } from 'ai';
+import { createHash } from 'node:crypto';
 
 import type { ThreadChat } from '../../agents/threads/chats.js';
 import type { DocID } from '../../collections/config/types.js';
 import { transactionEnded } from '../../jobs/transactions.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import { oneAtATime } from '../../utilities/oneAtATime.js';
 import { relationID } from '../../utilities/relationID.js';
 import { chatOwnerId } from '../access/canWriteChat.js';
 import { finalText } from '../finalText.js';
 import { messagesToUIMessages } from '../messagesToUIMessages.js';
-import { findTurnMessage, messagesConfig } from './messages.js';
+import { findMessage, messagesConfig } from './messages.js';
 import { promoteQueuedMessage } from './queue.js';
+import type { ThreadEnd } from './threadEnds.js';
+import { findThreadEnds, removeThreadEnd } from './threadEnds.js';
 import type { TurnOutcome } from './threadStatus.js';
 import { THREAD_NOTICE_NONCE } from './threadWakes.js';
 
@@ -21,27 +22,25 @@ const ENDED: Record<TurnOutcome, string> = {
 };
 
 /**
- * Tells a thread's parent chat that the thread's turn `turnId` ended: one queued message, sent as
- * code, with the thread's id, how it ended and its final text. A repeat of the same end sends
- * nothing. The parent reads it in its next turn, or now when it is idle; `runQueuedTurn` decides
- * whether it may wake. A turn run inside its caller's transaction reports once that commits.
+ * Tells a thread's parent chat how the thread's turns ended: for each end its turn row still holds,
+ * one queued message, sent as code, with the thread's id, how it ended and the reply that turn left.
+ * The end leaves the row once the message is saved, so an end whose server died first is told by the
+ * sweep, and a repeat sends nothing. The parent reads it in its next turn, or now when it is idle;
+ * `runQueuedTurn` decides whether it may wake. A turn run inside its caller's transaction reports
+ * once that commits.
  */
-export async function reportThreadEnd({
+export async function reportThreadEnds({
   req,
   threadId,
-  turnId,
-  outcome,
 }: {
   req: FrogBotRequest;
   threadId: DocID;
-  turnId: string;
-  outcome: TurnOutcome;
 }): Promise<void> {
   const report = () =>
-    sendNotice({ req, threadId, turnId, outcome }).catch((error: unknown) => {
+    sendNotices({ req, threadId }).catch((error: unknown) => {
       req.frogbot.logger.error(
         { err: error, chatId: threadId },
-        "[frogbot] Failed to tell a thread's parent chat how the thread ended.",
+        "[frogbot] Failed to tell a thread's parent chat how the thread ended. It is tried again within a minute.",
       );
     });
 
@@ -54,46 +53,62 @@ export async function reportThreadEnd({
   void transactionEnded(req).then((committed) => (committed ? report() : undefined));
 }
 
-async function sendNotice({
+async function sendNotices({
   req: turnReq,
   threadId,
-  turnId,
-  outcome,
 }: {
   req: FrogBotRequest;
   threadId: DocID;
-  turnId: string;
-  outcome: TurnOutcome;
 }): Promise<void> {
   const req = await turnReq.frogbot.createRequest({});
   const thread = await findLiveChat({ req, id: threadId });
   const parentId = relationID(thread?.parentChat);
+  const parent =
+    thread?.kind === 'thread' && parentId !== null
+      ? await findLiveChat({ req, id: parentId })
+      : undefined;
 
-  if (!thread || thread.kind !== 'thread' || parentId === null) return;
+  let sent = false;
 
-  const parent = await findLiveChat({ req, id: parentId });
+  for (const end of await findThreadEnds({ req, threadId })) {
+    if (thread && parent && (await saveNotice({ req, thread, parent, end }))) sent = true;
 
-  if (!parent) return;
+    await removeThreadEnd({ req, threadId, turnId: end.turnId });
+  }
+
+  if (sent && parent) await promoteQueuedMessage({ req, chatId: parent.id });
+}
+
+async function saveNotice({
+  req,
+  thread,
+  parent,
+  end: { turnId, outcome, replyId },
+}: {
+  req: FrogBotRequest;
+  thread: ThreadChat;
+  parent: ThreadChat;
+  end: ThreadEnd;
+}): Promise<boolean> {
+  const owner = chatOwnerId(parent);
+
+  if (owner === null) return false;
 
   const clientNonce = `${THREAD_NOTICE_NONCE}${thread.id}:${turnId}:${outcome}`;
+  const id = createHash('sha256').update(clientNonce).digest('base64url').slice(0, 22);
+  const { messagesSlug } = messagesConfig(req);
 
-  const sent = await oneAtATime(`notice:${String(parentId)}`, async () => {
-    if ((await findNotices({ req, parentId, clientNonce })).length > 0) return false;
+  if (await noticeExists({ req, id })) return false;
 
-    const owner = chatOwnerId(parent);
+  const reply = replyId ? await findMessage({ req, id: replyId }) : undefined;
+  const answer = finalText(reply && messagesToUIMessages([reply])[0]);
 
-    if (owner === null) return false;
-
-    const reply = await findTurnMessage({ req, chatId: thread.id });
-    const answer = finalText(reply && messagesToUIMessages([reply])[0]);
-    const id = generateId();
-    const { messagesSlug } = messagesConfig(req);
-
+  try {
     await req.frogbot.create({
       collection: messagesSlug,
       data: {
         id,
-        chat: parentId,
+        chat: parent.id,
         role: 'user',
         parts: [{ type: 'text', text: noticeText({ thread, outcome, answer }) }],
         author: { user: { collection: req.frogbot.config.admin.user, id: owner }, via: 'code' },
@@ -104,19 +119,13 @@ async function sendNotice({
       req,
       overrideAccess: true,
     });
+  } catch (error) {
+    if (await noticeExists({ req, id })) return false;
 
-    const [first] = await findNotices({ req, parentId, clientNonce });
+    throw error;
+  }
 
-    if (first && first.id !== id) {
-      await req.frogbot.delete({ collection: messagesSlug, id, req, overrideAccess: true });
-
-      return false;
-    }
-
-    return true;
-  });
-
-  if (sent) await promoteQueuedMessage({ req, chatId: parentId });
+  return true;
 }
 
 function noticeText({
@@ -137,27 +146,16 @@ function noticeText({
   ].join('\n\n');
 }
 
-async function findNotices({
-  req,
-  parentId,
-  clientNonce,
-}: {
-  req: FrogBotRequest;
-  parentId: DocID;
-  clientNonce: string;
-}): Promise<{ id: string }[]> {
-  const { docs } = await req.frogbot.find({
+async function noticeExists({ req, id }: { req: FrogBotRequest; id: string }): Promise<boolean> {
+  const { totalDocs } = await req.frogbot.count({
     collection: messagesConfig(req).messagesSlug,
-    where: { and: [{ chat: { equals: parentId } }, { clientNonce: { equals: clientNonce } }] },
-    sort: ['createdAt', 'id'],
-    limit: 10,
-    depth: 0,
-    select: { clientNonce: true },
+    where: { id: { equals: id } },
+    trash: true,
     req,
     overrideAccess: true,
   });
 
-  return docs as { id: string }[];
+  return totalDocs > 0;
 }
 
 async function findLiveChat({

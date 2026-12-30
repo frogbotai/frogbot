@@ -190,6 +190,7 @@ export interface Config {
     tasks: {
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
+      'frogbot-resume-turns': TaskFrogBotResumeTurns;
       'frogbot-run-agent-schedule': TaskFrogBotRunAgentSchedule;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
       inline: {
@@ -461,6 +462,18 @@ export interface FrogBotChatTurn {
   stopRequestedAt?: string | null;
   threadWakes?: number | null;
   threadsHeld?: boolean | null;
+  wakeTurn?: string | null;
+  compacting?: boolean | null;
+  threadEnds?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  threadEndsVersion?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -754,6 +767,10 @@ export interface FrogBotChatTurnsSelect {
   stopRequestedAt?: boolean;
   threadWakes?: boolean;
   threadsHeld?: boolean;
+  wakeTurn?: boolean;
+  compacting?: boolean;
+  threadEnds?: boolean;
+  threadEndsVersion?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -897,6 +914,14 @@ export interface TaskPluginAiPolicyResetSpend {
  * via the `definition` "TaskFrogBotSweepWaitpoints".
  */
 export interface TaskFrogBotSweepWaitpoints {
+  input?: unknown;
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskFrogBotResumeTurns".
+ */
+export interface TaskFrogBotResumeTurns {
   input?: unknown;
   output?: unknown;
 }

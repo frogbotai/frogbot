@@ -5,7 +5,7 @@ import type { FrogBotRequest, StartThreadResult, Tool, ToolCtx } from 'frogbot';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { findTurnState } from '../../packages/frogbot/src/chat/turn/state.js';
-import { reportThreadEnd } from '../../packages/frogbot/src/chat/turn/threadNotice.js';
+import { reportThreadEnds } from '../../packages/frogbot/src/chat/turn/threadNotice.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
@@ -318,8 +318,13 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     const [{ clientNonce }] = await notices(parent.id);
     const turnId = clientNonce!.split(':').at(-2)!;
 
-    const repeat = () =>
-      reportThreadEnd({ req: req as never, threadId, turnId, outcome: 'completed' });
+    await booted.payload.db.updateOne({
+      collection: turnsSlug,
+      where: { id: { equals: String(threadId) } },
+      data: { threadEnds: [{ turnId, outcome: 'completed' }], threadEndsVersion: 'again' },
+    });
+
+    const repeat = () => reportThreadEnds({ req: req as never, threadId });
 
     await Promise.all([repeat(), repeat()]);
 

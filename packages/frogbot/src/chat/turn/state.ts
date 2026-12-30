@@ -11,9 +11,11 @@ import { isDraining } from './drain.js';
 import { deleteTurnEvents, expireTurnEvents } from './events.js';
 import { findTurnMessage, hasPendingCalls } from './messages.js';
 import { endStoppedTurn, resumeTurn } from './resume.js';
+import { endTurnRow } from './threadEnds.js';
+import { takeBackNotices } from './threadRecovery.js';
 import type { TurnOutcome } from './threadStatus.js';
 import { writeThreadStatus } from './threadStatus.js';
-import { stopHoldColumns } from './threadWakes.js';
+import { stopHoldColumns, usesThreads } from './threadWakes.js';
 import type { TurnClaim, TurnState } from './types.js';
 import { usesJobTurns } from './usesJobTurns.js';
 
@@ -42,6 +44,10 @@ export type TurnDocument = {
   threadWakes?: number | null;
   /** Set by a Stop: the chat's thread results wait for a person. */
   threadsHeld?: boolean | null;
+  /** The turn last counted in `threadWakes`. */
+  wakeTurn?: string | null;
+  /** The chat is held only to compact it, so no turn runs. */
+  compacting?: boolean | null;
 };
 
 export async function findTurnState({
@@ -71,24 +77,31 @@ export async function findTurnState({
   if (turn.state === 'awaiting' && message) return 'awaiting';
 
   if (turn.state === 'running' && !(message && hasPendingCalls(message))) {
-    const ended = await compareAndSet({
+    const taken = await takeBackNotices({ req, turn });
+
+    if (!taken) return findTurnState({ req, chatId });
+
+    const outcome = turn.compacting || taken.unstarted ? undefined : 'failed';
+
+    const ended = await endTurnRow({
       req,
-      collection: CHAT_TURNS_SLUG,
-      where: rowWhere(turn),
-      data: { state: 'idle', attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
+      chatId,
+      where: rowWhere(taken.turn),
+      data: {
+        state: 'idle',
+        attempt: randomUUID(),
+        leaseUntil: null,
+        stopRequestedAt: null,
+        ...taken.data,
+      },
+      ...(outcome && turn.attempt ? { end: { turnId: turn.attempt, outcome } } : {}),
     });
 
     if (!ended) return findTurnState({ req, chatId });
 
     await deleteTurnEvents({ req, chatId });
 
-    await writeThreadStatus({
-      req,
-      chatId,
-      state: 'idle',
-      outcome: 'failed',
-      ...(turn.attempt ? { turnId: turn.attempt } : {}),
-    });
+    await writeThreadStatus({ req, chatId, state: 'idle', ...(outcome ? { outcome } : {}) });
 
     return 'idle';
   }
@@ -114,10 +127,13 @@ export async function claimTurn({
   req,
   chatId,
   from,
+  compacting = false,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   from: 'idle' | 'awaiting';
+  /** The claim only compacts the chat, so one whose server goes away leaves no failed turn. */
+  compacting?: boolean;
 }): Promise<TurnClaim | undefined> {
   if ((await findTurnState({ req, chatId })) !== from) return undefined;
 
@@ -128,6 +144,7 @@ export async function claimTurn({
     leaseUntil: leaseUntil(),
     stopRequestedAt: null,
     ...newTurnColumns(req),
+    ...(usesThreads(req.frogbot.config) ? { compacting } : {}),
   };
 
   const where: Where =
@@ -497,11 +514,12 @@ export async function releaseTurn({
   state: 'idle' | 'awaiting';
   outcome?: TurnOutcome;
 }): Promise<boolean> {
-  const released = await compareAndSet({
+  const released = await endTurnRow({
     req,
-    collection: CHAT_TURNS_SLUG,
+    chatId: claim.chatId,
     where: runningWhere(claim),
     data: { state, attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
+    ...(state === 'idle' && outcome ? { end: { turnId: claim.attempt, outcome } } : {}),
   });
 
   if (!released) return false;
@@ -512,7 +530,7 @@ export async function releaseTurn({
     req,
     chatId: claim.chatId,
     state,
-    ...(state === 'idle' && outcome ? { outcome, turnId: claim.attempt } : {}),
+    ...(state === 'idle' && outcome ? { outcome } : {}),
   });
 
   return true;
@@ -529,24 +547,19 @@ export async function closeAwaitingTurn({
 
   if (turn?.state !== 'awaiting') return false;
 
-  const closed = await compareAndSet({
+  const closed = await endTurnRow({
     req,
-    collection: CHAT_TURNS_SLUG,
+    chatId,
     where: rowWhere(turn),
     data: { state: 'idle', attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
+    ...(turn.attempt ? { end: { turnId: turn.attempt, outcome: 'stopped' } } : {}),
   });
 
   if (!closed) return false;
 
   expireTurnEvents({ req, chatId });
 
-  await writeThreadStatus({
-    req,
-    chatId,
-    state: 'idle',
-    outcome: 'stopped',
-    ...(turn.attempt ? { turnId: turn.attempt } : {}),
-  });
+  await writeThreadStatus({ req, chatId, state: 'idle', outcome: 'stopped' });
 
   return true;
 }

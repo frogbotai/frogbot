@@ -1,10 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { promoteQueuedMessage } = vi.hoisted(() => ({ promoteQueuedMessage: vi.fn() }));
+const { promoteQueuedMessage, row } = vi.hoisted(() => ({
+  promoteQueuedMessage: vi.fn(),
+  row: { ends: [] as ThreadEnd[] },
+}));
 
 vi.mock('../../../../../packages/frogbot/src/chat/turn/queue.js', () => ({ promoteQueuedMessage }));
 
-import { reportThreadEnd } from '../../../../../packages/frogbot/src/chat/turn/threadNotice.js';
+vi.mock('../../../../../packages/frogbot/src/chat/turn/threadEnds.js', () => ({
+  findThreadEnds: () => Promise.resolve(row.ends),
+  removeThreadEnd: ({ turnId }: { turnId: string }) => {
+    row.ends = row.ends.filter((end) => end.turnId !== turnId);
+
+    return Promise.resolve();
+  },
+}));
+
+import type { ThreadEnd } from '../../../../../packages/frogbot/src/chat/turn/threadEnds.js';
+import { reportThreadEnds } from '../../../../../packages/frogbot/src/chat/turn/threadNotice.js';
 import type { FrogBotRequest } from '../../../../../packages/frogbot/src/types/request.js';
 
 type Row = Record<string, unknown> & { id: string | number };
@@ -28,43 +41,25 @@ function makeApp() {
 
   let created = 0;
 
-  const matches = (row: Row, where: unknown): boolean => {
-    const { and } = where as { and: Record<string, { equals?: unknown }>[] };
-
-    return and.every((clause) =>
-      Object.entries(clause).every(([key, condition]) =>
-        condition.equals === undefined ? true : String(row[key]) === String(condition.equals),
-      ),
-    );
-  };
-
   const frogbot = {
     config: {
       admin: { user: 'users' },
       chat: { enabled: true, chatsSlug: 'chats', messagesSlug: 'messages' },
     },
     logger: { error: vi.fn() },
-    findByID: vi.fn(({ id }: { id: number }) =>
-      Promise.resolve(chats.find((chat) => chat.id === id) ?? null),
+    findByID: vi.fn(({ id }: { id: string | number }) =>
+      Promise.resolve([...chats, ...messages].find((row) => row.id === id) ?? null),
     ),
-    find: vi.fn(({ where, sort }: { where: unknown; sort?: string[] }) => {
-      const docs = messages.filter((message) => matches(message, where));
-
-      return Promise.resolve({ docs: sort?.[0]?.startsWith('-') ? [...docs].reverse() : docs });
-    }),
+    count: vi.fn(({ where }: { where: { id: { equals: string } } }) =>
+      Promise.resolve({ totalDocs: messages.filter(({ id }) => id === where.id.equals).length }),
+    ),
     create: vi.fn(({ data }: { data: Row }) => {
+      if (messages.some(({ id }) => id === data.id)) return Promise.reject(new Error('taken'));
+
       created += 1;
       messages.push({ ...data, createdAt: `2026-12-30T00:00:0${created}.000Z` });
 
       return Promise.resolve(data);
-    }),
-    delete: vi.fn(({ id }: { id: string }) => {
-      messages.splice(
-        messages.findIndex((message) => message.id === id),
-        1,
-      );
-
-      return Promise.resolve({});
     }),
   };
 
@@ -78,15 +73,19 @@ function makeApp() {
   return { req, frogbot, notices };
 }
 
-describe('reportThreadEnd', () => {
+const done: ThreadEnd = { turnId: 't1', outcome: 'completed', replyId: 'm1' };
+
+describe('reportThreadEnds', () => {
   beforeEach(() => {
     promoteQueuedMessage.mockReset().mockResolvedValue(undefined);
+    row.ends = [];
   });
 
   it("queues one notice in the parent with the thread's final text, as the owner's code", async () => {
     const { req, notices } = makeApp();
 
-    await reportThreadEnd({ req, threadId: 2, turnId: 't1', outcome: 'completed' });
+    row.ends = [done];
+    await reportThreadEnds({ req, threadId: 2 });
 
     expect(notices()).toEqual([
       expect.objectContaining({
@@ -107,14 +106,46 @@ describe('reportThreadEnd', () => {
       }),
     ]);
     expect(promoteQueuedMessage).toHaveBeenCalledExactlyOnceWith({ req, chatId: 1 });
+    expect(row.ends).toEqual([]);
+  });
+
+  it('keeps an end it could not save a message for, so it is tried again', async () => {
+    const { req, frogbot, notices } = makeApp();
+
+    row.ends = [done];
+    frogbot.create.mockRejectedValueOnce(new Error('The database went away.'));
+    await reportThreadEnds({ req, threadId: 2 });
+
+    expect(row.ends).toEqual([done]);
+    expect(frogbot.logger.error).toHaveBeenCalledOnce();
+
+    await reportThreadEnds({ req, threadId: 2 });
+
+    expect(row.ends).toEqual([]);
+    expect(notices()).toHaveLength(1);
+  });
+
+  it('sends no reply text once the reply is deleted', async () => {
+    const { req, notices } = makeApp();
+
+    row.ends = [{ ...done, replyId: 'gone' }];
+    await reportThreadEnds({ req, threadId: 2 });
+
+    expect(JSON.stringify(notices()[0].parts)).not.toContain('Its last reply');
   });
 
   it('sends nothing for a repeat of the same end, even when the repeats run at once', async () => {
     const { req, notices } = makeApp();
-    const end = { req, threadId: 2, turnId: 't1', outcome: 'completed' } as const;
 
-    await Promise.all([reportThreadEnd(end), reportThreadEnd(end)]);
-    await reportThreadEnd(end);
+    row.ends = [done];
+
+    await Promise.all([
+      reportThreadEnds({ req, threadId: 2 }),
+      reportThreadEnds({ req, threadId: 2 }),
+    ]);
+
+    row.ends = [done];
+    await reportThreadEnds({ req, threadId: 2 });
 
     expect(notices()).toHaveLength(1);
     expect(promoteQueuedMessage).toHaveBeenCalledOnce();
@@ -123,8 +154,8 @@ describe('reportThreadEnd', () => {
   it('sends one notice per turn and outcome', async () => {
     const { req, notices } = makeApp();
 
-    await reportThreadEnd({ req, threadId: 2, turnId: 't1', outcome: 'completed' });
-    await reportThreadEnd({ req, threadId: 2, turnId: 't2', outcome: 'failed' });
+    row.ends = [done, { turnId: 't2', outcome: 'failed' }];
+    await reportThreadEnds({ req, threadId: 2 });
 
     expect(notices().map(({ clientNonce }) => clientNonce)).toEqual([
       'thread-notice:2:t1:completed',
@@ -135,7 +166,8 @@ describe('reportThreadEnd', () => {
   it("tells nobody about a chat that isn't a thread", async () => {
     const { req, frogbot } = makeApp();
 
-    await reportThreadEnd({ req, threadId: 3, turnId: 't1', outcome: 'completed' });
+    row.ends = [done];
+    await reportThreadEnds({ req, threadId: 3 });
 
     expect(frogbot.create).not.toHaveBeenCalled();
     expect(promoteQueuedMessage).not.toHaveBeenCalled();

@@ -203,7 +203,6 @@ describe('findTurnState', () => {
       chatId: 7,
       state: 'idle',
       outcome: 'failed',
-      turnId: 'attempt-1',
     });
   });
 
@@ -434,7 +433,6 @@ describe("saving a chat's status when its turn changes", () => {
       chatId: 7,
       state: 'idle',
       outcome: 'stopped',
-      turnId: claim.attempt,
     });
   });
 
@@ -471,7 +469,6 @@ describe("saving a chat's status when its turn changes", () => {
       chatId: 7,
       state: 'idle',
       outcome: 'stopped',
-      turnId: 'attempt-3',
     });
   });
 

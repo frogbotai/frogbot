@@ -104,9 +104,9 @@ export async function runQueuedTurn({
   claimed?: TurnClaim;
 }): Promise<void> {
   const baseReq = await frogbot.createRequest({});
-  const queued = await findQueuedMessages({ req: baseReq, chatId, after });
+  const findNext = () => findNextQueued({ req: baseReq, chatId, after, attended });
 
-  if (queued.length === 0 && !claimed) return;
+  if (!claimed && !(await findNext())) return;
 
   const claim = claimed ?? (await claimTurn({ req: baseReq, chatId, from: 'idle' }));
 
@@ -114,38 +114,18 @@ export async function runQueuedTurn({
 
   let started = false;
   let promoteNext = false;
+  let ranNothing = false;
 
   try {
-    const chat = (await frogbot.findByID({
-      collection: messagesConfig(baseReq).chatsSlug,
-      id: chatId,
-      depth: 0,
-      disableErrors: true,
-      req: baseReq,
-      overrideAccess: true,
-    })) as ChatDocument | null;
+    const next = await findNext();
 
-    const agent = chat?.agent ? frogbot.agents[chat.agent] : undefined;
+    if (!next) {
+      ranNothing = true;
 
-    if (!chat || !agent) return;
+      return;
+    }
 
-    const maxWakes = agent.config.threads?.maxWakes ?? DEFAULT_MAX_WAKES;
-    const row =
-      attended || !usesThreads(frogbot.config) ? null : await findTurn({ req: baseReq, chatId });
-
-    if (row?.threadsHeld === true && !after) return;
-
-    const held =
-      !attended && queued.some(isThreadNotice) && holdsThreadResults({ turn: row, maxWakes });
-
-    const message = attended
-      ? queued.find(isThreadNotice)
-      : held
-        ? queued.find((queuedMessage) => !isThreadNotice(queuedMessage))
-        : queued[0];
-
-    if (!message) return;
-
+    const { chat, agent, message, queued, maxWakes } = next;
     const req = await requestForActor({ frogbot, chat, actor: message.author });
 
     if (
@@ -211,8 +191,66 @@ export async function runQueuedTurn({
       const released = await releaseTurn({ req: baseReq, claim, state: 'idle' });
 
       if (released && promoteNext) await promoteQueuedMessage({ req: baseReq, chatId });
+
+      if (released && ranNothing) {
+        await runQueuedTurn({ frogbot, chatId, after });
+      }
     }
   }
+}
+
+type NextQueued = {
+  chat: ChatDocument;
+  agent: AgentInstance;
+  message: TurnMessageDocument;
+  queued: TurnMessageDocument[];
+  maxWakes: number;
+};
+
+async function findNextQueued({
+  req,
+  chatId,
+  after,
+  attended,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  after?: string;
+  attended?: true;
+}): Promise<NextQueued | undefined> {
+  const { frogbot } = req;
+  const queued = await findQueuedMessages({ req, chatId, after });
+
+  if (queued.length === 0) return undefined;
+
+  const chat = (await frogbot.findByID({
+    collection: messagesConfig(req).chatsSlug,
+    id: chatId,
+    depth: 0,
+    disableErrors: true,
+    req,
+    overrideAccess: true,
+  })) as ChatDocument | null;
+
+  const agent = chat?.agent ? frogbot.agents[chat.agent] : undefined;
+
+  if (!chat || !agent) return undefined;
+
+  const maxWakes = agent.config.threads?.maxWakes ?? DEFAULT_MAX_WAKES;
+  const row = attended || !usesThreads(frogbot.config) ? null : await findTurn({ req, chatId });
+
+  if (row?.threadsHeld === true && !after) return undefined;
+
+  const held =
+    !attended && queued.some(isThreadNotice) && holdsThreadResults({ turn: row, maxWakes });
+
+  const message = attended
+    ? queued.find(isThreadNotice)
+    : held
+      ? queued.find((queuedMessage) => !isThreadNotice(queuedMessage))
+      : queued[0];
+
+  return message && { chat, agent, message, queued, maxWakes };
 }
 
 /**

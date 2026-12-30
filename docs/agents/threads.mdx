@@ -88,6 +88,16 @@ When a thread's turn ends `done`, `failed` or `stopped`, its parent chat gets on
 
 The message is queued in the parent. An idle parent with nothing waiting on the person runs a turn to read it. A busy parent, or one waiting on an approval or a question, reads it after that turn, and every result that came in meanwhile arrives in that one turn. A message a person sends to an idle parent carries every result waiting at that moment into the turn that answers it. One the person queues behind a running turn waits its turn: results queued before it run first, as a wake-up.
 
+A redeploy or a crash loses no result. The turn's end and the message it owes the parent are saved together, and `frogbot-resume-turns` runs every minute on the `frogbot` queue to finish what a stopped server left:
+
+| The server stopped | What happens |
+| ------------------ | ------------ |
+| After the thread ended, before its parent had the message | The message is sent, with the reply that turn left. |
+| Before the parent's wake-up started | With [job turns](/chat/turns), the wake-up runs, and counts once. Without them, its results arrive with the person's next message. |
+| While the parent was being compacted | The compaction is dropped once its lease runs out, after about a minute, and the parent then reads every waiting result in one turn. |
+
+Results held by a Stop or by `maxWakes` stay held.
+
 ## Wake-ups
 
 A turn the parent runs on its own to read results is a wake-up. At most `maxWakes` of them, `3` by default, run since a person last wrote in the chat. The count is parent turns, not results: every result already waiting when the parent wakes arrives in that one turn, and results that come in while it runs arrive together in the next. A message from a person sets the count back to zero.
