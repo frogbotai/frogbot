@@ -1,0 +1,177 @@
+import type { UIMessage } from 'ai';
+import { generateId } from 'ai';
+
+import { chatOwnerId } from '../../chat/access/canWriteChat.js';
+import type { TurnStart } from '../../chat/chatContext.js';
+import type { ChatDocument } from '../../chat/findChat.js';
+import { findActorUser } from '../../chat/turn/actor.js';
+import { holdDrain } from '../../chat/turn/drain.js';
+import { hostTurn, isRunningElsewhere } from '../../chat/turn/hostTurn.js';
+import { messagesConfig } from '../../chat/turn/messages.js';
+import { allClientTools } from '../../chat/turn/streamTurn.js';
+import type { ThreadStatus } from '../../chat/turn/threadStatus.js';
+import { threadStatus } from '../../chat/turn/threadStatus.js';
+import type { TurnState } from '../../chat/turn/types.js';
+import type { DocID } from '../../collections/config/types.js';
+import type { FrogBotRequest } from '../../types/request.js';
+import type { AgentInstance } from '../types.js';
+import type { ThreadError } from './types.js';
+
+export type ThreadChat = ChatDocument & {
+  status?: ThreadStatus | null;
+  lastOutcome?: 'completed' | 'failed' | 'stopped' | null;
+  parentChat?: DocID | { id: DocID } | null;
+};
+
+/** The chat a run is in, when it is a person's own chat of that run's agent: the only chat that may start threads. */
+export async function findThreadParent({
+  req,
+  chatId,
+  agent,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID | undefined;
+  agent: string;
+}): Promise<ThreadChat | undefined> {
+  if (chatId === undefined) return undefined;
+
+  const chat = await findChat({ req, id: chatId });
+
+  return chat && !chat.kind && chat.agent === agent ? chat : undefined;
+}
+
+/** `threadId` when it is a thread `parentId` started, else `undefined`. */
+export async function findThread({
+  req,
+  threadId,
+  parentId,
+}: {
+  req: FrogBotRequest;
+  threadId: DocID;
+  parentId: DocID | undefined;
+}): Promise<ThreadChat | undefined> {
+  if (parentId === undefined) return undefined;
+
+  const chat = await findChat({ req, id: threadId });
+  const parent = chat?.parentChat;
+  const parentOf = typeof parent === 'object' && parent !== null ? parent.id : parent;
+
+  return chat?.kind === 'thread' && parentOf != null && String(parentOf) === String(parentId)
+    ? chat
+    : undefined;
+}
+
+export function notFound(threadId: DocID): ThreadError {
+  return {
+    error: `Chat '${threadId}' is not a thread of this chat. Use a threadId from list_threads.`,
+    code: 'thread.not-found',
+  };
+}
+
+/** A thread's status as saved, or from its turn state when none is saved yet. */
+export function savedStatus(chat: ThreadChat, state: TurnState): ThreadStatus {
+  return chat.status ?? threadStatus({ state, lastOutcome: chat.lastOutcome });
+}
+
+/**
+ * A request for the person who owns `chat`, loaded again by id and with no channel, so a thread
+ * runs and is written as that person's own chat, from any surface its parent runs on. `undefined`
+ * when that person no longer exists.
+ */
+export async function threadRequest({
+  req,
+  chat,
+}: {
+  req: FrogBotRequest;
+  chat: ThreadChat;
+}): Promise<FrogBotRequest | undefined> {
+  const id = chatOwnerId(chat);
+  const user = await findActorUser({
+    frogbot: req.frogbot,
+    user: id === null ? null : { collection: '', id },
+  });
+
+  if (user === undefined) return undefined;
+
+  return req.frogbot.createRequest({
+    user,
+    ...(typeof req.locale === 'string' ? { locale: req.locale } : {}),
+  });
+}
+
+/** Runs a claimed thread turn with nobody streaming it, as a job when the app's turns are jobs. */
+export function runThreadTurn({
+  req,
+  agent,
+  context,
+}: {
+  req: FrogBotRequest;
+  agent: AgentInstance;
+  context: Extract<TurnStart, { status: 'ready' }>;
+}): void {
+  const run = async () => {
+    const turn = await hostTurn({
+      req,
+      agent,
+      claim: context.claim,
+      uiMessages: context.uiMessages,
+      selection: context.selection,
+      clientTools: allClientTools(agent),
+    }).catch((error: unknown) => {
+      if (isRunningElsewhere(error)) return undefined;
+
+      throw error;
+    });
+
+    await turn?.persistence;
+  };
+
+  holdDrain(
+    run().catch((error: unknown) => {
+      req.frogbot.logger.error(
+        { err: error, chatId: context.chatId },
+        "[frogbot] A thread's turn failed to run.",
+      );
+    }),
+  );
+}
+
+export function textMessage({
+  text,
+  context,
+  caller,
+}: {
+  text: string;
+  context?: string;
+  caller: string;
+}): UIMessage {
+  return {
+    id: generateId(),
+    role: 'user',
+    parts: [
+      { type: 'text', text },
+      ...(context?.trim()
+        ? [{ type: 'text' as const, text: `Context from agent '${caller}':\n${context}` }]
+        : []),
+    ],
+  };
+}
+
+async function findChat({
+  req,
+  id,
+}: {
+  req: FrogBotRequest;
+  id: DocID;
+}): Promise<ThreadChat | undefined> {
+  const chat = (await req.frogbot.findByID({
+    collection: messagesConfig(req).chatsSlug,
+    id,
+    depth: 0,
+    disableErrors: true,
+    req,
+    overrideAccess: true,
+  })) as ThreadChat | null;
+
+  return chat ?? undefined;
+}

@@ -57,6 +57,8 @@ export type ResolveChatContextProps = {
   parentChat?: DocID;
   /** Stored on a chat this call creates: why server code started it. */
   kind?: ChatKind;
+  /** Stored on a chat this call creates, in place of a placeholder from its first message. */
+  title?: string;
   /** Stored on the sent message, so `findSentMessage` finds a retry of this send. */
   clientNonce?: string;
 };
@@ -75,6 +77,7 @@ export async function resolveChatContext({
   autoApprove,
   parentChat,
   kind,
+  title,
   clientNonce,
 }: ResolveChatContextProps): Promise<TurnStart> {
   const newMessages = chatId !== undefined ? incoming.slice(-1) : incoming;
@@ -105,7 +108,15 @@ export async function resolveChatContext({
 
   const resolvedChatId = chat
     ? chat.id
-    : await createChat({ req, agentSlug, messages: newMessages, autoApprove, parentChat, kind });
+    : await createChat({
+        req,
+        agentSlug,
+        messages: newMessages,
+        autoApprove,
+        parentChat,
+        kind,
+        title,
+      });
 
   const claim = await claimTurn({ req, chatId: resolvedChatId, from: 'idle' });
 
@@ -216,10 +227,14 @@ async function createChat({
   autoApprove,
   parentChat,
   kind,
-}: Pick<ResolveChatContextProps, 'req' | 'agentSlug' | 'autoApprove' | 'parentChat' | 'kind'> & {
+  title: given,
+}: Pick<
+  ResolveChatContextProps,
+  'req' | 'agentSlug' | 'autoApprove' | 'parentChat' | 'kind' | 'title'
+> & {
   messages: UIMessage[];
 }): Promise<DocID> {
-  const title = placeholderChatTitle(messages);
+  const title = given?.trim() || placeholderChatTitle(messages);
 
   const chat = await req.frogbot.create({
     collection: messagesConfig(req).chatsSlug,

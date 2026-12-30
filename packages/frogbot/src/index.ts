@@ -105,6 +105,13 @@ export type { AskAgentInput, AskAgentResult } from './agents/askAgent/tool.js';
 export type { PromptSections } from './agents/context/sections.js';
 export type { ChatBaseline, TurnContext } from './agents/context/store.js';
 export type {
+  ListThreadsResult,
+  MessageThreadResult,
+  ReadThreadResult,
+  StartThreadResult,
+  ThreadErrorCode,
+} from './agents/threads/types.js';
+export type {
   AgentAccess,
   AgentChatOptions,
   AgentConfig,
@@ -134,6 +141,7 @@ export type {
   AgentStreamMessageStartedResult,
   AgentStreamOpts,
   AgentStreamResult,
+  AgentThreads,
 } from './agents/types.js';
 export type {
   AggregateDateGroup,

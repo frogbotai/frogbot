@@ -84,6 +84,8 @@ import {
   userDefaultModel,
   withAgentAccessChecked,
 } from './service.js';
+import { findThreadParent } from './threads/chats.js';
+import { START_THREAD_SLUG, THREAD_TOOL_SLUGS } from './threads/tools.js';
 import { toAISDKTools, toAISDKToolsContext } from './tools.js';
 import type {
   AgentCallOptions,
@@ -602,6 +604,13 @@ export function createAgentInstance(
       : undefined;
 
     if (toolSlugs.has(ASK_AGENT_SLUG) && !askTool) denied.add(ASK_AGENT_SLUG);
+
+    if (
+      toolSlugs.has(START_THREAD_SLUG) &&
+      !(await findThreadParent({ req, chatId: options.chatId, agent: agentConfig.slug }))
+    ) {
+      for (const slug of THREAD_TOOL_SLUGS) denied.add(slug);
+    }
 
     const op = gateway.operation({
       operation: 'chat.completions',

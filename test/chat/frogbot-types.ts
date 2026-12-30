@@ -930,6 +930,7 @@ declare module 'frogbot' {
       reader: unknown;
       compactor: unknown;
       coordinator: unknown;
+      threader: unknown;
       vault: unknown;
       builder: unknown;
       'attached-builder': unknown;

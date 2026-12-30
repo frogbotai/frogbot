@@ -19,6 +19,7 @@ import { toAskTarget } from '../askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
 import { assertAgentCallSettings } from '../callSettings.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
+import { withThreadTools } from '../threads/config.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
 
 const CHAT_DETAILS: readonly unknown[] = ['verbose', 'normal', 'focus'];
@@ -35,7 +36,7 @@ type SanitizeAgentsArgs = {
 const AGENT_MODES = new Set(['primary', 'subagent', 'all']);
 
 export function sanitizeAgents(args: SanitizeAgentsArgs): SanitizedAgentConfig[] | undefined {
-  const agents = withAskTools(sanitizeAgentList(args));
+  const agents = withThreadTools(withAskTools(sanitizeAgentList(args)));
   const defaultAgent = args.ai?.chat?.defaultAgent;
 
   if (defaultAgent === undefined) return agents;

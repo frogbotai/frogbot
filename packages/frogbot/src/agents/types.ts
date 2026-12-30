@@ -129,6 +129,16 @@ export type AgentTurnOptions = {
   maxDurationMs?: number | false;
 };
 
+export type AgentThreads = {
+  /** Slugs of the configured agents a thread may run. */
+  agents: readonly string[];
+  /**
+   * Most threads of one chat that may be working or waiting on a person at once.
+   * @default 4
+   */
+  maxActive?: number;
+};
+
 /** Builds an agent's instructions once per run from that run's request. */
 export type AgentInstructions = ({ req }: { req: FrogBotRequest }) => string | Promise<string>;
 
@@ -158,6 +168,12 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
    * configured agent whose `mode` is `subagent` or `all`.
    */
   asks?: readonly string[];
+  /**
+   * Agents this agent may hand work to in background threads. Gives it `start_thread`,
+   * `list_threads`, `read_thread` and `message_thread` in a person's own chat, never in a thread
+   * or a consult.
+   */
+  threads?: AgentThreads;
   /** Gives the agent the memory tools and its memories in the prompt. Needs the root `memory` adapter. */
   memory?: boolean;
   /**
