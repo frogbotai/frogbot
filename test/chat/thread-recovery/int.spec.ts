@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { StartThreadResult, Tool } from 'frogbot';
+import type { AgentInstance, StartThreadResult, Tool } from 'frogbot';
 import {
   claimTurn,
   compactChat,
@@ -28,13 +28,11 @@ const isNotice = (data: unknown) =>
   (data as { clientNonce?: string } | undefined)?.clientNonce?.startsWith('thread-notice:') ===
   true;
 
-type ID = number | string;
-
 describe("thread results after the parent's server went away", () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
-  let owner: { id: ID };
-  let parent: ID;
+  let owner: { id: number };
+  let parent: number;
 
   beforeAll(async () => {
     model = await startStubChatModel(modelPort);
@@ -72,7 +70,7 @@ describe("thread results after the parent's server went away", () => {
   const ownerRequest = () =>
     booted.frogbot.createRequest({ user: { ...owner, collection: usersSlug } as never });
 
-  async function start(title = 'Check'): Promise<ID> {
+  async function start(title = 'Check'): Promise<number> {
     const tool = booted.frogbot.agents.coordinator.config.tools?.find(
       ({ slug }) => slug === 'start_thread',
     ) as Tool;
@@ -88,10 +86,10 @@ describe("thread results after the parent's server went away", () => {
 
     if (!('threadId' in result)) throw new Error(result.error);
 
-    return result.threadId;
+    return result.threadId as number;
   }
 
-  async function messages(chat: ID = parent) {
+  async function messages(chat: number = parent) {
     const { docs } = await booted.frogbot.find({
       collection: messagesSlug,
       where: { chat: { equals: chat } },
@@ -108,7 +106,7 @@ describe("thread results after the parent's server went away", () => {
 
   const replies = async () => (await messages()).filter(({ role }) => role === 'assistant');
 
-  async function turn(chat: ID = parent) {
+  async function turn(chat: number = parent) {
     return booted.frogbot.findByID({
       collection: turnsSlug,
       id: String(chat),
@@ -118,7 +116,7 @@ describe("thread results after the parent's server went away", () => {
     });
   }
 
-  async function expireLease(chat: ID = parent): Promise<void> {
+  async function expireLease(chat: number = parent): Promise<void> {
     await booted.payload.db.updateOne({
       collection: turnsSlug,
       where: { id: { equals: String(chat) } },
@@ -132,7 +130,7 @@ describe("thread results after the parent's server went away", () => {
     }
   }
 
-  const doneThread = (id: ID) =>
+  const doneThread = (id: number) =>
     vi.waitFor(async () => {
       const chat = await booted.frogbot.findByID({
         collection: chatsSlug,
@@ -237,7 +235,7 @@ describe("thread results after the parent's server went away", () => {
     await booted.frogbot.update({
       collection: usersSlug,
       id: owner.id,
-      data: { suspended: true },
+      data: { name: 'Suspended' },
       overrideAccess: true,
     });
 
@@ -330,9 +328,11 @@ describe("thread results after the parent's server went away", () => {
     expect((await notices()).map(({ status }) => status)).toEqual(['queued']);
   });
 
-  async function exchange(chat: ID, agent: string, count: number): Promise<void> {
+  async function exchange(chat: number, agent: string, count: number): Promise<void> {
+    const agents: Record<string, AgentInstance> = booted.frogbot.agents;
+
     for (let i = 0; i < count; i += 1) {
-      const running = await booted.frogbot.agents[agent].streamMessage({
+      const running = await agents[agent].streamMessage({
         req: await ownerRequest(),
         chatId: chat,
         prompt: `Question ${i}.`,

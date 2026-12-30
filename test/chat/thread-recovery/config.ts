@@ -16,7 +16,7 @@ export default await buildTestConfig({
       slug: usersSlug,
       auth: true,
       access: openAccess,
-      fields: [{ name: 'suspended', type: 'checkbox' }],
+      fields: [{ name: 'name', type: 'text' }],
     },
     { slug: chatsSlug, chat: true, fields: [] },
   ],
@@ -36,7 +36,7 @@ export default await buildTestConfig({
     {
       slug: 'coordinator',
       instructions: 'Coordinate.',
-      access: ({ req }) => (req.user as { suspended?: boolean } | null)?.suspended !== true,
+      access: ({ req }) => (req.user as { name?: string } | null)?.name !== 'Suspended',
       threads: { agents: ['worker'] },
     },
     { slug: 'worker', instructions: 'Verify.', tools: [lookUp] },
