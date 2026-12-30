@@ -71,6 +71,15 @@ export async function findTurnState({
   if (turn.state === 'awaiting' && message) return 'awaiting';
 
   if (turn.state === 'running' && !(message && hasPendingCalls(message))) {
+    const ended = await compareAndSet({
+      req,
+      collection: CHAT_TURNS_SLUG,
+      where: rowWhere(turn),
+      data: { state: 'idle', attempt: randomUUID(), leaseUntil: null, stopRequestedAt: null },
+    });
+
+    if (!ended) return findTurnState({ req, chatId });
+
     await deleteTurnEvents({ req, chatId });
 
     await writeThreadStatus({

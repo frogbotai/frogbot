@@ -5,7 +5,7 @@ import type { AgentInstance, AgentSelection } from '../../agents/types.js';
 import type { DocID } from '../../collections/config/types.js';
 import type { FrogBot } from '../../frogbot.js';
 import type { FrogBotRequest } from '../../types/request.js';
-import { canWriteChat } from '../access/canWriteChat.js';
+import { canWriteChat, chatOwnerId } from '../access/canWriteChat.js';
 import type { ChatDocument } from '../findChat.js';
 import { messagesToUIMessages } from '../messagesToUIMessages.js';
 import { canRunLater, requestForActor } from './actor.js';
@@ -21,6 +21,8 @@ import {
   DEFAULT_MAX_WAKES,
   holdsThreadResults,
   isThreadNotice,
+  resetThreadWakes,
+  usesThreads,
 } from './threadWakes.js';
 import type { MessageDelivery, TurnActor, TurnClaim } from './types.js';
 
@@ -92,18 +94,21 @@ export async function runQueuedTurn({
   chatId,
   after,
   attended,
+  claimed,
 }: {
   frogbot: FrogBot;
   chatId: DocID;
   after?: string;
   attended?: true;
+  /** The chat's turn, already claimed by the caller, as a resume does; it is released if nothing runs. */
+  claimed?: TurnClaim;
 }): Promise<void> {
   const baseReq = await frogbot.createRequest({});
   const queued = await findQueuedMessages({ req: baseReq, chatId, after });
 
-  if (queued.length === 0) return;
+  if (queued.length === 0 && !claimed) return;
 
-  const claim = await claimTurn({ req: baseReq, chatId, from: 'idle' });
+  const claim = claimed ?? (await claimTurn({ req: baseReq, chatId, from: 'idle' }));
 
   if (!claim) return;
 
@@ -125,21 +130,26 @@ export async function runQueuedTurn({
     if (!chat || !agent) return;
 
     const maxWakes = agent.config.threads?.maxWakes ?? DEFAULT_MAX_WAKES;
-    const held =
-      !attended && queued.some(isThreadNotice)
-        ? holdsThreadResults({ turn: await findTurn({ req: baseReq, chatId }), maxWakes })
-        : false;
+    const row =
+      attended || !usesThreads(frogbot.config) ? null : await findTurn({ req: baseReq, chatId });
 
-    const message = held
-      ? queued.find((queuedMessage) => !isThreadNotice(queuedMessage))
-      : queued[0];
+    if (row?.threadsHeld === true && !after) return;
+
+    const held =
+      !attended && queued.some(isThreadNotice) && holdsThreadResults({ turn: row, maxWakes });
+
+    const message = attended
+      ? queued.find(isThreadNotice)
+      : held
+        ? queued.find((queuedMessage) => !isThreadNotice(queuedMessage))
+        : queued[0];
 
     if (!message) return;
 
     const req = await requestForActor({ frogbot, chat, actor: message.author });
 
     if (
-      !canWriteChat({ req, chat }) ||
+      !(isThreadNotice(message) ? isOwnNotice({ chat, message }) : canWriteChat({ req, chat })) ||
       !(await hasAgentAccess({ req, agent })) ||
       (agent.config.mode === 'subagent' && !chat.channelKey && message.author?.via !== 'code')
     ) {
@@ -203,6 +213,47 @@ export async function runQueuedTurn({
       if (released && promoteNext) await promoteQueuedMessage({ req: baseReq, chatId });
     }
   }
+}
+
+/**
+ * Delivers the thread results waiting in `chatId` in one turn a person asked for, with no wake-up
+ * counted, and sets the count back to zero. `false`, and nothing changed, when the chat is running a
+ * turn or waiting on a person. Messages a person queued stay queued.
+ */
+export async function resumeThreadResults({
+  req,
+  chatId,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+}): Promise<boolean> {
+  const claim = await claimTurn({ req, chatId, from: 'idle' });
+
+  if (!claim) return false;
+
+  await resetThreadWakes({ req, chatId });
+
+  holdDrain(
+    runQueuedTurn({ frogbot: req.frogbot, chatId, attended: true, claimed: claim }).catch(
+      (error: unknown) => {
+        req.frogbot.logger.error({ err: error, chatId }, '[frogbot] Failed to resume a chat.');
+      },
+    ),
+  );
+
+  return true;
+}
+
+function isOwnNotice({
+  chat,
+  message,
+}: {
+  chat: ChatDocument;
+  message: TurnMessageDocument;
+}): boolean {
+  const owner = chatOwnerId(chat);
+
+  return owner !== null && String(message.author?.user?.id ?? '') === String(owner);
 }
 
 /**

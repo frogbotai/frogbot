@@ -22,13 +22,13 @@ import {
   countHeldThreadResults,
   discardQueuedMessage,
   isSameActor,
-  promoteQueuedMessage,
+  resumeThreadResults,
   updateQueuedMessage,
 } from './queue.js';
 import { listPendingCalls, settleClientToolCall } from './settle.js';
 import { findTurnState, requestStop } from './state.js';
 import { allClientTools } from './streamTurn.js';
-import { DEFAULT_MAX_WAKES, resetThreadWakes } from './threadWakes.js';
+import { DEFAULT_MAX_WAKES } from './threadWakes.js';
 
 const settleSchema = z.union([
   z.object({ toolCallId: z.string().min(1), output: z.unknown() }).strict(),
@@ -195,10 +195,18 @@ export function buildTurnEndpoints(): Endpoint[] {
       path: '/agents/:slug/chats/:chatId/threads/resume',
       method: 'post',
       handler: async (req: FrogBotRequest) => {
-        const { chatId } = await resolveChatRoute(req, { write: true });
+        const { agent, chatId } = await resolveChatRoute(req, { write: true });
 
-        await resetThreadWakes({ req, chatId });
-        await promoteQueuedMessage({ req, chatId, attended: true });
+        if (!agent.config.threads) {
+          throw frogbotError('route.not-found', 'This agent has no `threads`.');
+        }
+
+        if (!(await resumeThreadResults({ req, chatId }))) {
+          throw frogbotError('turn.in-progress', {
+            detail: 'This chat is running a turn or waiting on a person.',
+            hint: 'Resume once the chat is idle. Results that arrive meanwhile wait for it.',
+          });
+        }
 
         return Response.json({ status: 'resumed', chatId }, { status: 202 });
       },
