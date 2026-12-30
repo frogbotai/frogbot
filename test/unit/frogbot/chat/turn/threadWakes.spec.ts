@@ -18,9 +18,14 @@ describe('thread wake-ups', () => {
     expect(holdsThreadResults({ turn, maxWakes })).toBe(held);
   });
 
-  it('knows a thread notice by its nonce', () => {
-    expect(isThreadNotice({ clientNonce: 'thread-notice:7:t1:completed' })).toBe(true);
-    expect(isThreadNotice({ clientNonce: 'thread:call-1' })).toBe(false);
+  it('knows a thread notice by its nonce, sent as code', () => {
+    const code = { via: 'code' } as const;
+
+    expect(isThreadNotice({ clientNonce: 'thread-notice:7:t1:completed', author: code })).toBe(
+      true,
+    );
+    expect(isThreadNotice({ clientNonce: 'thread-notice:7:t1:completed', author: {} })).toBe(false);
+    expect(isThreadNotice({ clientNonce: 'thread:call-1', author: code })).toBe(false);
     expect(isThreadNotice({ clientNonce: null })).toBe(false);
     expect(isThreadNotice({})).toBe(false);
   });

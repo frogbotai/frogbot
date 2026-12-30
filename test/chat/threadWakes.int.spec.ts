@@ -182,6 +182,15 @@ describe('thread results: telling the parent, and how often it wakes', () => {
 
   const wakes = () => model.requests.filter(threader).length;
 
+  async function heldResults(parent: Chat): Promise<number> {
+    const response = await fetch(
+      `${booted.baseUrl}/api/agents/${threaderAgentSlug}/chats/${parent.id}/pending`,
+      { headers },
+    );
+
+    return ((await response.json()) as { heldThreadResults: number }).heldThreadResults;
+  }
+
   it('tells an idle parent once when a thread is done, and wakes it to read the result', async () => {
     const parent = await parentChat();
 
@@ -315,6 +324,7 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     }
 
     expect(wakes()).toBe(3);
+    expect(await heldResults(parent)).toBe(1);
     expect((await notices(parent.id)).map(({ status }) => status)).toEqual([
       'active',
       'active',
@@ -333,10 +343,11 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     await idle(parent.id);
 
     expect(lastUserText(model.requests.filter(threader)[3])).toContain('Result 4.');
-    expect((await turnOf(parent.id))?.threadWakes).toBe(1);
+    expect((await turnOf(parent.id))?.threadWakes).toBe(0);
+    expect(await heldResults(parent)).toBe(0);
   });
 
-  it('counts again from zero once the person writes', async () => {
+  it("hands held results to the person's next turn, and counts again from zero", async () => {
     const parent = await parentChat();
 
     for (const [index, toolCallId] of ['call-1', 'call-2', 'call-3', 'call-4'].entries()) {
@@ -359,11 +370,16 @@ describe('thread results: telling the parent, and how often it wakes', () => {
 
     expect(sent.status).toBe(200);
 
-    await vi.waitFor(() => expect(wakes()).toBe(5));
     await idle(parent.id);
 
-    expect(lastUserText(model.requests.filter(threader)[4])).toContain('Result 4.');
-    expect((await turnOf(parent.id))?.threadWakes).toBe(1);
+    const answered = model.requests.filter(threader)[3];
+    const read = answered.messages.filter(({ role }) => role === 'user').slice(-2);
+
+    expect(wakes()).toBe(4);
+    expect(JSON.stringify(read[0].content)).toContain('Result 4.');
+    expect(JSON.stringify(read[1].content)).toContain('Keep going.');
+    expect((await notices(parent.id)).at(-1)?.status).toBe('active');
+    expect((await turnOf(parent.id))?.threadWakes).toBe(0);
   });
 
   it('holds results after the person stops the parent, until a resume', async () => {
@@ -401,6 +417,7 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     expect(wakes()).toBe(1);
     expect((await notices(parent.id))[0].status).toBe('queued');
     expect((await turnOf(parent.id))?.threadsHeld).toBe(true);
+    expect(await heldResults(parent)).toBe(1);
 
     const resumed = await fetch(
       `${booted.baseUrl}/api/agents/${threaderAgentSlug}/chats/${parent.id}/threads/resume`,
