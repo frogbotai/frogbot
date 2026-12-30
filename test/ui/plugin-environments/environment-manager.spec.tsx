@@ -216,4 +216,117 @@ describe('Environment manager', () => {
     expect(screen.queryByRole('button', { name: 'Edit Invoices' })).toBeNull();
     expect(select).not.toHaveBeenCalled();
   });
+
+  it('keeps custom setup access separate from agent access while replacing a credential', async () => {
+    const network = library([project]);
+    const close = vi.fn();
+    render(<EnvironmentManager open onClose={close} onSelect={vi.fn()} />);
+    await edit();
+    click(/^Network access/);
+
+    const setup = () => screen.getByRole('combobox', { name: 'Setup access' });
+
+    expect(screen.queryByLabelText('Allowed setup hosts')).toBeNull();
+
+    fireEvent.change(setup(), { target: { value: 'custom' } });
+    click('Done');
+
+    expect(screen.getByRole('alert').textContent).toContain('setup host');
+
+    change('Allowed setup hosts', 'git.example.com, registry.npmjs.org');
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Agent access' }), {
+      target: { value: 'custom' },
+    });
+
+    change('Allowed hosts', 'api.example.com');
+
+    fireEvent.change(setup(), { target: { value: 'limited' } });
+
+    expect(screen.queryByLabelText('Allowed setup hosts')).toBeNull();
+
+    fireEvent.change(setup(), { target: { value: 'custom' } });
+
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Allowed setup hosts').value).toBe(
+      'git.example.com\nregistry.npmjs.org',
+    );
+
+    click('Done');
+
+    expect(screen.getByText('Setup 2 hosts · Agent 1 host')).toBeTruthy();
+
+    click(/^Network secrets/);
+    fireEvent.change(screen.getByLabelText('Replace token'), { target: { value: 'replacement' } });
+    click('Done');
+
+    const saved: SavedEnvironment = {
+      ...project,
+      revision: 3,
+      key: 'saved:billing:3',
+      setupNetwork: 'custom',
+      setupHosts: ['git.example.com', 'registry.npmjs.org'],
+      network: 'custom',
+      hosts: ['api.example.com'],
+    };
+
+    network.mockResolvedValueOnce(Response.json({ environment: saved }));
+    click('Save changes');
+
+    await screen.findByRole('status');
+
+    expect(JSON.parse(String(network.mock.calls[1][1]?.body))).toEqual({
+      ...project,
+      setupNetwork: 'custom',
+      setupHosts: saved.setupHosts,
+      network: 'custom',
+      hosts: saved.hosts,
+      secrets: [{ ...project.secrets[0], value: 'replacement' }],
+    });
+
+    await edit();
+    click(/^Network access/);
+
+    expect(screen.getByDisplayValue('git.example.com registry.npmjs.org')).toBeTruthy();
+    expect(screen.getByDisplayValue('api.example.com')).toBeTruthy();
+
+    click('Done');
+    change('Name', 'Invoice service');
+
+    network.mockResolvedValueOnce(
+      Response.json({ environment: { ...saved, name: 'Invoice service' } }),
+    );
+
+    click('Save changes');
+
+    await screen.findByRole('status');
+
+    expect(JSON.parse(String(network.mock.calls[2][1]?.body))).toEqual({
+      ...saved,
+      name: 'Invoice service',
+    });
+  });
+
+  it('omits unused host drafts after switching back to a preset', async () => {
+    const network = library([project]);
+    render(<EnvironmentManager open onClose={vi.fn()} onSelect={vi.fn()} />);
+    await edit();
+    click(/^Network access/);
+
+    for (const [access, field, preset] of [
+      ['Setup access', 'Allowed setup hosts', 'open'],
+      ['Agent access', 'Allowed hosts', 'limited'],
+    ]) {
+      const select = screen.getByRole('combobox', { name: access });
+      fireEvent.change(select, { target: { value: 'custom' } });
+      change(field, 'still typing...');
+      fireEvent.change(select, { target: { value: preset } });
+    }
+
+    click('Done');
+    network.mockResolvedValueOnce(Response.json({ environment: project }));
+    click('Save changes');
+    await screen.findByRole('status');
+
+    expect(JSON.parse(String(network.mock.calls[1][1]?.body))).toEqual(project);
+  });
 });

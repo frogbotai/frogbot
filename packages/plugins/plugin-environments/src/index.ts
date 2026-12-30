@@ -2,19 +2,23 @@ import { definePlugin } from 'frogbot';
 
 import { environmentsAdapter } from './adapter.js';
 import { checkEnvironments } from './config.js';
-import { resolveSavedEnvironment, savedCollection, savedEndpoints } from './saved/store.js';
+import { savedCollection, savedEndpoints } from './saved/store.js';
+import { resolveWorkspace } from './saved/workspace.js';
 import { setupsCollection } from './setups.js';
 import type { EnvironmentsPluginOptions } from './types.js';
 
 export { env, trustedHosts } from './config.js';
+export { resolveRepositories } from './repositories.js';
 export { getSavedEnvironment, listSavedEnvironments } from './saved/store.js';
-export type { SavedEnvironment, SavedEnvironmentInput } from './saved/types.js';
+export type { SavedEnvironment, SavedEnvironmentInput, WorkspaceSelection } from './saved/types.js';
+export { workspaceEnvironment, workspaceField } from './saved/workspace.js';
 export type {
   Environment,
   EnvironmentCredential,
   EnvironmentCredentialSource,
   EnvironmentEnvSource,
   EnvironmentsPluginOptions,
+  Repository,
 } from './types.js';
 
 declare module 'frogbot' {
@@ -39,9 +43,14 @@ export const environmentsPlugin = definePlugin<EnvironmentsPluginOptions>({
       );
     }
 
-    if (options?.saved && [...environments.keys()].some((name) => name.startsWith('saved:'))) {
+    if (
+      options?.saved &&
+      [...environments.keys()].some(
+        (name) => name.startsWith('saved:') || name.startsWith('workspace:'),
+      )
+    ) {
       throw new Error(
-        '[plugin-environments] The saved: prefix is reserved for saved environment revisions.',
+        '[plugin-environments] The saved: and workspace: prefixes are reserved for saved environments.',
       );
     }
 
@@ -56,7 +65,7 @@ export const environmentsPlugin = definePlugin<EnvironmentsPluginOptions>({
       vm: environmentsAdapter({
         adapter: config.vm,
         environments,
-        resolve: options?.saved ? resolveSavedEnvironment : undefined,
+        resolve: options?.saved ? resolveWorkspace : undefined,
       }),
     };
   },

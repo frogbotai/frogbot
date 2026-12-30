@@ -1,3 +1,5 @@
+@import "./layers.css";
+
 @layer frogbot {
   .fb-dialog__content.fb-environments {
     display: flex;

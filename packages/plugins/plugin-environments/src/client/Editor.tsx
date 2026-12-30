@@ -72,6 +72,16 @@ export function Editor({
 
   function back() {
     try {
+      if (
+        page === 'Network access' &&
+        draft.setupNetwork === 'custom' &&
+        !draft.setupHosts?.length
+      ) {
+        setError('Add a setup host or choose another access option.');
+
+        return;
+      }
+
       if (page === 'Environment variables') {
         const env = toVariables(variables);
         setDraft((current) => ({ ...current, env }));
@@ -90,7 +100,13 @@ export function Editor({
     try {
       const { environment } = await request<{ environment: SavedEnvironment }>(
         archive ? endpoint + '/archive' : endpoint,
-        archive ? { key: draft.key } : draft,
+        archive
+          ? { key: draft.key }
+          : {
+              ...draft,
+              setupHosts: draft.setupNetwork === 'custom' ? draft.setupHosts : undefined,
+              hosts: draft.network === 'custom' ? draft.hosts : [],
+            },
       );
 
       onSaved(environment);

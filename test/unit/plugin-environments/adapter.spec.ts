@@ -9,6 +9,7 @@ import { environmentsAdapter } from '../../../packages/plugins/plugin-environmen
 import {
   checkEnvironments,
   env,
+  machineFor,
 } from '../../../packages/plugins/plugin-environments/src/config.js';
 import {
   gitAuthCommand,
@@ -257,59 +258,174 @@ describe('environmentsAdapter', () => {
     expect((await adapter.inspect({ vmId: 'v', binding: {} })).state).toBe('running');
   });
 
-  it('joins a setup still running from an earlier server process, without stopping the VM first', async () => {
-    const events: string[] = [];
+  it('finishes every checkout before setup and rotates per-host Git credentials on each cold start', async () => {
+    let token = 'first-github-token';
+    const labToken = 'private-gitlab-token';
+    const github = 'https://github.com/acme/web.git';
+    const gitlab = 'https://git.acme.test/team/service.git';
+    const setup = 'cd web && pnpm install';
+    const environment: Environment = {
+      name: 'web',
+      repositories: [
+        { url: github, branch: 'release/2' },
+        { url: gitlab, directory: 'api' },
+        { url: 'https://github.com/acme/ui.git' },
+        { url: 'https://public.test/tools.git' },
+      ],
+      scripts: { setup },
+      credentials: {
+        GH: { hosts: ['github.com'], from: { resolve: () => token } },
+        GL: { hosts: ['*.acme.test'], from: { resolve: () => labToken } },
+      },
+    };
+
+    const machine = machineFor(environment);
+    const commands: string[] = [];
+    const starts: Record<string, string>[] = [];
     const inner = {
       name: 'inner',
       capabilities: { pause: false },
-      inspect: () => Promise.resolve({ state: 'running' }),
-      start: () => {
-        events.push('start');
-
-        return Promise.resolve();
-      },
-      stop: () => {
-        events.push('stop');
+      inspect: () => Promise.resolve({ state: 'stopped' }),
+      start: ({ credentials }: { credentials: Record<string, string> }) => {
+        starts.push(credentials);
 
         return Promise.resolve();
       },
       connect: () =>
         Promise.resolve({
-          files: {
-            stat: () => Promise.resolve(null),
-            mkdir: () => Promise.resolve(),
-            write: () => Promise.resolve(),
-          },
           exec: {
-            list: () =>
-              Promise.resolve([{ execId: 'frogbot-environment-setup-earlier', running: true }]),
-            start: ({ execId }: { execId: string }) => {
-              events.push(`exec ${execId}`);
+            list: () => Promise.resolve([]),
+            start: ({ command }: { command: string }) => {
+              commands.push(command);
 
               return Promise.resolve();
             },
-            read: ({ execId }: { execId: string }) => {
-              events.push(`read ${execId}`);
-
-              return Promise.resolve({ chunks: [], next: 0, exit: { code: 0 } });
-            },
+            read: () => Promise.resolve({ chunks: [], next: 0, exit: { code: 0 } }),
           },
           close: () => Promise.resolve(),
         }),
     } as unknown as VMAdapter;
 
-    const restarted = environmentsAdapter({
+    const adapter = environmentsAdapter({
       adapter: inner,
-      environments: new Map([['web', { name: 'web', scripts: { setup: 'pnpm install' } }]]),
+      environments: checkEnvironments([environment]),
     });
 
-    await restarted.init?.({ frogbot: stubApp() });
-    await restarted.start({ vmId: 'v', binding: {}, credentials: {} });
+    const start = () => adapter.start({ vmId: 'vm', binding: {}, credentials: {} });
+    const basic = (value: string) => Buffer.from(`x-access-token:${value}`).toString('base64');
 
-    const joined = events.indexOf('read frogbot-environment-setup-earlier');
+    await adapter.init?.({ frogbot: stubApp({ vm: { machine } }) });
+    await start();
 
-    expect(joined).toBeGreaterThanOrEqual(0);
-    expect(events.slice(0, joined)).not.toContain('stop');
-    expect(events.filter((event) => event.startsWith('exec '))).toEqual([]);
+    expect(machine.credentials).toEqual({
+      GH: { hosts: ['github.com'] },
+      GL: { hosts: ['*.acme.test'] },
+      FROGBOT_GIT_BASIC: { hosts: ['github.com'] },
+      FROGBOT_GIT_BASIC_2: { hosts: ['git.acme.test'] },
+    });
+    expect(starts[0]).toMatchObject({
+      FROGBOT_GIT_BASIC: basic(token),
+      FROGBOT_GIT_BASIC_2: basic(labToken),
+    });
+
+    const [auth, clone] = commands;
+
+    expect(auth).toContain(
+      `'http.${github}.extraHeader' "Authorization: Basic $FROGBOT_GIT_BASIC"`,
+    );
+    expect(auth).toContain(
+      `'http.${gitlab}.extraHeader' "Authorization: Basic $FROGBOT_GIT_BASIC_2"`,
+    );
+    expect(auth).not.toContain('public.test');
+    expect(clone).toContain(`git clone --branch 'release/2' -- '${github}' 'web'`);
+    expect(clone).toContain(`git clone -- '${gitlab}' 'api'`);
+    expect(clone.match(/git clone /g)).toHaveLength(4);
+    expect(commands).toEqual([auth, clone, setup, auth]);
+
+    for (const value of Object.values(starts[0])) expect(commands.join(' ')).not.toContain(value);
+
+    token = 'rotated-token';
+    await start();
+
+    expect(starts.at(-1)).toMatchObject({
+      FROGBOT_GIT_BASIC: basic(token),
+      FROGBOT_GIT_BASIC_2: basic(labToken),
+    });
+    expect(commands).toEqual([auth, clone, setup, auth, auth]);
   });
+
+  it.each([false, true])(
+    'joins an earlier setup without stopping the VM or repeating checkouts (has repository = %s)',
+    async (hasRepo) => {
+      const events: string[] = [];
+      let polls = 0;
+      const inner = {
+        name: 'inner',
+        capabilities: { pause: false },
+        inspect: () => Promise.resolve({ state: 'running' }),
+        start: () => {
+          events.push('start');
+
+          return Promise.resolve();
+        },
+        stop: () => {
+          events.push('stop');
+
+          return Promise.resolve();
+        },
+        connect: () =>
+          Promise.resolve({
+            files: {
+              stat: () => Promise.resolve(null),
+              mkdir: () => Promise.resolve(),
+              write: () => Promise.resolve(),
+            },
+            exec: {
+              list: () =>
+                Promise.resolve(
+                  ++polls === 1
+                    ? [{ execId: 'frogbot-environment-setup-earlier', running: true }]
+                    : [],
+                ),
+              start: ({ execId }: { execId: string }) => {
+                events.push(`exec ${execId}`);
+
+                return Promise.resolve();
+              },
+              read: ({ execId }: { execId: string }) => {
+                events.push(`read ${execId}`);
+
+                return Promise.resolve({ chunks: [], next: 0, exit: { code: 0 } });
+              },
+            },
+            close: () => Promise.resolve(),
+          }),
+      } as unknown as VMAdapter;
+
+      const restarted = environmentsAdapter({
+        adapter: inner,
+        environments: new Map([
+          [
+            'web',
+            {
+              name: 'web',
+              repositories: hasRepo ? [{ url: 'https://github.com/acme/web.git' }] : [],
+              scripts: { setup: 'pnpm install' },
+            },
+          ],
+        ]),
+      });
+
+      await restarted.init?.({ frogbot: stubApp() });
+      await restarted.start({ vmId: 'v', binding: {}, credentials: {} });
+
+      const joined = events.indexOf('read frogbot-environment-setup-earlier');
+
+      expect(joined).toBeGreaterThanOrEqual(0);
+      expect(events.slice(0, joined)).not.toContain('stop');
+      expect(events.filter((event) => event.startsWith('exec '))).toEqual(
+        hasRepo ? [expect.stringMatching(/^exec frogbot-environment-git-/)] : [],
+      );
+    },
+  );
 });

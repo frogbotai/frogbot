@@ -195,11 +195,19 @@ export function Fields({ page, value: r, change, trustedHosts, variables, onVari
           >
             <option value="open">Open internet</option>
             <option value="limited">Limited access</option>
+            <option value="custom">Only selected hosts</option>
             <option value="none" disabled={r.source === 'repo'}>
               No network access
             </option>
           </select>
         </label>
+        {r.setupNetwork === 'custom' && (
+          <Hosts
+            label="Allowed setup hosts"
+            value={r.setupHosts ?? []}
+            onChange={(setupHosts) => change({ setupHosts })}
+          />
+        )}
         {r.source === 'repo' && r.setupNetwork === 'none' && (
           <p role="alert">Allow network access during setup to clone your repository.</p>
         )}

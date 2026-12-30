@@ -122,7 +122,7 @@ function stale(): never {
   });
 }
 
-async function editable(req: FrogBotRequest, key: string): Promise<Row> {
+export async function editable(req: FrogBotRequest, key: string): Promise<Row> {
   const environment = await getSavedEnvironment(req, key);
   if (!environment) throw frogbotError('doc.not-found', 'Environment unavailable.');
 
@@ -183,7 +183,7 @@ export async function listSavedEnvironments(req: FrogBotRequest): Promise<SavedE
   return [...latest.values()].filter((item) => !item.archived);
 }
 
-function asEnvironment(
+export function asEnvironment(
   req: FrogBotRequest,
   { settings, sealed }: Pick<Row, 'settings' | 'sealed'>,
 ): Environment {
@@ -242,6 +242,7 @@ async function save(req: FrogBotRequest, input: SavedEnvironmentInput): Promise<
     archived: false,
     repo: input.source === 'repo' ? input.repo : '',
     branch: input.source === 'repo' ? input.branch : '',
+    ...(input.setupNetwork !== 'custom' && { setupHosts: undefined }),
     hosts: input.network === 'custom' ? input.hosts : [],
     secrets: secrets.map(({ name, hosts }) => ({ name, hosts })),
   };

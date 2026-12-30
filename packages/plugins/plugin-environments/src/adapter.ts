@@ -11,9 +11,9 @@ import {
 } from 'frogbot/vm';
 
 import {
-  GIT_CREDENTIAL,
   hasSetup,
   machineFor,
+  repositoryPlan,
   setupNetwork,
   validateEnvironment,
 } from './config.js';
@@ -24,9 +24,9 @@ import {
   gitAuthorCommand,
   masked,
   masker,
+  runningStep,
   runStep,
   startScript,
-  stepRunning,
 } from './scripts.js';
 import { setupStore } from './setups.js';
 import type { Environment } from './types.js';
@@ -170,6 +170,7 @@ export function environmentsAdapter({
       if (awake) return;
     }
 
+    const { repositories, credentials } = repositoryPlan(environment);
     const agent = args.network ?? specOf(vm.machine).network;
     const setupSpec = specOf({ ...vm.machine, network: setupNetwork(environment) }).network;
     let driver: VMDriver | undefined;
@@ -180,10 +181,11 @@ export function environmentsAdapter({
         ...(vm.machine.workdir ? { workdir: vm.machine.workdir } : {}),
       }));
 
-    async function step(kind: string, command: string): Promise<void> {
+    async function step(kind: string, command: string, join?: string): Promise<void> {
       await runStep({
         command,
         driver: await connect(),
+        ...(join && { join }),
         kind,
         mask,
         ...(args.signal ? { signal: args.signal } : {}),
@@ -200,28 +202,37 @@ export function environmentsAdapter({
 
       await inner.start({ ...args, credentials: values, network });
 
-      if (environment.repo) {
-        const authenticated = Object.hasOwn(values, GIT_CREDENTIAL);
+      if (repositories.length) {
+        const commands = [gitAuthorCommand(repositories[0])];
 
-        await step(
-          'git',
-          [
-            gitAuthorCommand(environment.repo),
-            ...(authenticated ? [gitAuthCommand(environment.repo)] : []),
-          ].join(' && '),
-        );
+        for (const repo of repositories) {
+          const auth = credentials.get(new URL(repo.url).host);
+          if (auth && Object.hasOwn(values, auth.key)) {
+            commands.push(gitAuthCommand(repo, auth.key));
+          }
+        }
+
+        await step('git', commands.join(' && '));
       }
     }
 
     try {
       if (needsSetup) {
-        if (cold || !(await stepRunning(await connect(), ['clone', 'setup']))) {
-          await boot(setupSpec);
+        const running = cold ? undefined : await runningStep(await connect());
+
+        if (!running) await boot(setupSpec);
+
+        if (repositories.length && running?.kind !== 'setup') {
+          await step('clone', repositories.map(cloneCommand).join(' && '), running?.execId);
         }
 
-        if (environment.repo) await step('clone', cloneCommand(environment.repo));
-
-        if (environment.scripts?.setup) await step('setup', environment.scripts.setup);
+        if (environment.scripts?.setup) {
+          await step(
+            'setup',
+            environment.scripts.setup,
+            running?.kind === 'setup' ? running.execId : undefined,
+          );
+        }
       }
 
       await boot(agent);

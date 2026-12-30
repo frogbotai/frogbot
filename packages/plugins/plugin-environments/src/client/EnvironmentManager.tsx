@@ -28,7 +28,7 @@ export function EnvironmentManager(props: EnvironmentManagerProps) {
   if (!props.open) return null;
 
   return (
-    <EnvironmentManagerInner
+    <EnvironmentManagerLibrary
       key={props.endpoint}
       {...props}
       endpoint={props.endpoint?.replace(/\/+$/, '')}
@@ -36,27 +36,15 @@ export function EnvironmentManager(props: EnvironmentManagerProps) {
   );
 }
 
-function EnvironmentManagerInner({
-  onClose,
-  onRefresh,
-  current,
-  existing,
-  onSelect,
-  endpoint = '/api/environments',
-}: EnvironmentManagerProps) {
+function EnvironmentManagerLibrary(props: EnvironmentManagerProps) {
+  const library = useLibrary(props.endpoint);
+
+  return <EnvironmentManagerInner {...props} library={library} />;
+}
+
+export function useLibrary(endpoint = '/api/environments') {
   const [list, setList] = useState<Library>();
   const [load, setLoad] = useState(0);
-  const [edit, setEdit] = useState<SavedEnvironmentInput>();
-  const [busy, setBusy] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [query, setQuery] = useState('');
-  const items = list?.environments.filter((item) =>
-    (item.name + ' ' + repoLabel(item)).toLowerCase().includes(query.trim().toLowerCase()),
-  );
-
-  const [dirty, setDirty] = useState(false);
-  const [confirm, setConfirm] = useState<'dismiss' | 'back'>();
-  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -74,6 +62,37 @@ function EnvironmentManagerInner({
 
     return () => controller.abort();
   }, [load, endpoint]);
+
+  return { list, setList, error, retry: () => setLoad((n) => n + 1) };
+}
+
+export function EnvironmentManagerInner({
+  onClose,
+  onRefresh,
+  current,
+  existing,
+  onSelect,
+  endpoint = '/api/environments',
+  library,
+  create,
+}: EnvironmentManagerProps & { library: ReturnType<typeof useLibrary>; create?: boolean }) {
+  const { list, setList } = library;
+  const [edit, setEdit] = useState<SavedEnvironmentInput | undefined>(() =>
+    create ? createBlank() : undefined,
+  );
+
+  const [busy, setBusy] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
+  const items = list?.environments.filter((item) =>
+    (item.name + ' ' + repoLabel(item)).toLowerCase().includes(query.trim().toLowerCase()),
+  );
+
+  const [dirty, setDirty] = useState(false);
+  const [confirm, setConfirm] = useState<'dismiss' | 'back'>();
+  const [message, setMessage] = useState('');
+  const [selectionError, setError] = useState('');
+  const error = selectionError || library.error;
 
   function dismiss(mode: 'dismiss' | 'back', force = false) {
     if ((busy || saving || confirm) && !force) return;
@@ -187,7 +206,10 @@ function EnvironmentManagerInner({
                   <button
                     type="button"
                     className="fb-slide-up-1"
-                    onClick={() => setLoad((n) => n + 1)}
+                    onClick={() => {
+                      setError('');
+                      library.retry();
+                    }}
                   >
                     Retry
                   </button>

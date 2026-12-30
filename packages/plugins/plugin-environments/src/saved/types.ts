@@ -1,3 +1,11 @@
+import type { Repository } from '../types.js';
+
+export type WorkspaceSelection = {
+  environmentKey: string;
+  /** An empty list explicitly starts this thread with no repositories. */
+  repositories: Repository[];
+};
+
 /** An environment version safe to return to its owner. Secrets are represented by name and hosts only. */
 export type SavedEnvironment = {
   key: string;
@@ -14,7 +22,8 @@ export type SavedEnvironment = {
   setup: string;
   start: string;
   env: Record<string, string>;
-  setupNetwork: 'open' | 'limited' | 'none';
+  setupNetwork: 'open' | 'limited' | 'none' | 'custom';
+  setupHosts?: string[];
   network: 'limited' | 'open' | 'custom' | 'none';
   hosts: string[];
   secrets: { name: string; hosts: string[] }[];

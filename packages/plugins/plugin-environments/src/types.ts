@@ -24,6 +24,14 @@ export type EnvironmentCredential = {
   inVm?: boolean;
 };
 
+/** A checkout in a child directory of the VM's working directory. */
+export type Repository = {
+  url: string;
+  branch?: string;
+  /** A unique folder name. Defaults to the repository's name without its .git suffix. */
+  directory?: string;
+};
+
 /** A machine a VM starts from. */
 export type Environment = {
   /** What `frogbot.vm.create({ environment })` and an agent's `environment` name. */
@@ -48,6 +56,8 @@ export type Environment = {
     /** Runs on every cold start, never on a resume. */
     start?: string;
   };
+  /** Cloned into separate folders under `workdir` before setup. Use this or `repo`. */
+  repositories?: Repository[];
   /** Cloned into `workdir` on the first start, over HTTPS. */
   repo?: {
     url: string;

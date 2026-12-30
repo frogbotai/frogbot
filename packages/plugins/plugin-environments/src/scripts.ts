@@ -5,7 +5,7 @@ import { frogbotError, type FrogBotErrorCode, isFrogBotError } from 'frogbot';
 import type { VMCredentials, VMDriver } from 'frogbot/vm';
 
 import { GIT_CREDENTIAL } from './config.js';
-import type { Environment } from './types.js';
+import type { Environment, Repository } from './types.js';
 
 const OUTPUT_LIMIT = 4000;
 
@@ -41,10 +41,11 @@ export function masker(values: VMCredentials): Mask {
  * Makes every git command in the VM authenticate to the repo's origin. It writes the credential's placeholder, which
  * the adapter swaps for the real `Authorization: Basic` pair, and runs on each boot because a boot may change it.
  */
-export function gitAuthCommand(repo: NonNullable<Environment['repo']>): string {
-  const key = `http.${new URL(repo.url).origin}/.extraHeader`;
+export function gitAuthCommand(repo: Repository, credential = GIT_CREDENTIAL): string {
+  const scope = repo.directory ? repo.url : `${new URL(repo.url).origin}/`;
+  const key = `http.${scope}.extraHeader`;
 
-  return `git config --global --replace-all ${quote(key)} "Authorization: Basic $${GIT_CREDENTIAL}"`;
+  return `git config --global --replace-all ${quote(key)} "Authorization: Basic $${credential}"`;
 }
 
 /** Names who commits are by, on each boot, so a changed `repo.author` reaches a VM that is already set up. */
@@ -54,11 +55,22 @@ export function gitAuthorCommand({
   return `git config --global user.name ${quote(author.name)} && git config --global user.email ${quote(author.email)}`;
 }
 
-/** Clones the repo into the working directory, unless an earlier attempt did. */
-export function cloneCommand(repo: NonNullable<Environment['repo']>): string {
+/** Preserve local changes on retry. Never adopt an unrelated checkout or follow a directory symlink. */
+export function cloneCommand(repo: Repository): string {
   const branch = repo.branch ? `--branch ${quote(repo.branch)} ` : '';
+  const target = repo.directory ? quote(repo.directory) : '.';
+  const url = quote(repo.url);
 
-  return `test -e .git || git clone ${branch}-- ${quote(repo.url)} .`;
+  return [
+    `if test -L ${target} || test -L ${target}/.git; then`,
+    `  echo 'Refusing to follow a symlink during checkout in' ${target} >&2; exit 1`,
+    `elif test -e ${target}/.git; then`,
+    `  test -d ${target}/.git && test "$(git -C ${target} config --local --get-all remote.origin.url)" = ${url} ||`,
+    `    { echo 'Repository origin does not match the requested checkout in' ${target} >&2; exit 1; }`,
+    `else`,
+    `  git clone ${branch}-- ${url} ${target}`,
+    `fi`,
+  ].join('\n');
 }
 
 /**
@@ -69,22 +81,26 @@ export function cloneCommand(repo: NonNullable<Environment['repo']>): string {
 export async function runStep({
   command,
   driver,
+  join,
   kind,
   mask,
   signal,
 }: {
   command: string;
   driver: VMDriver;
+  join?: string;
   kind: string;
   mask: Mask;
   signal?: AbortSignal;
 }): Promise<void> {
   const prefix = prefixOf(kind);
-  const running = (await driver.exec.list()).find(
-    ({ execId, running: alive }) => alive && execId.startsWith(prefix),
-  );
+  const running =
+    join ??
+    (await driver.exec.list()).find(
+      ({ execId, running: alive }) => alive && execId.startsWith(prefix),
+    )?.execId;
 
-  const execId = running?.execId ?? `${prefix}${randomUUID()}`;
+  const execId = running ?? `${prefix}${randomUUID()}`;
 
   if (!running) await driver.exec.start({ execId, command });
 
@@ -134,11 +150,17 @@ export async function startScript(driver: VMDriver, command: string): Promise<vo
   await driver.exec.start({ execId: `frogbot-environment-start-${randomUUID()}`, command });
 }
 
-/** Whether a step of one of these kinds is still running, from an earlier attempt or another server. */
-export async function stepRunning(driver: VMDriver, kinds: string[]): Promise<boolean> {
-  return (await driver.exec.list()).some(
-    ({ execId, running }) => running && kinds.some((kind) => execId.startsWith(prefixOf(kind))),
-  );
+/** Find the step to join after another server began cloning or running setup. */
+export async function runningStep(driver: VMDriver) {
+  const executions = await driver.exec.list();
+
+  for (const kind of ['setup', 'clone'] as const) {
+    const execution = executions.find(
+      ({ execId, running }) => running && execId.startsWith(prefixOf(kind)),
+    );
+
+    if (execution) return { kind, execId: execution.execId };
+  }
 }
 
 /** Runs `run`, and rethrows its error with every value in it hidden. One with a value anywhere loses its cause. */

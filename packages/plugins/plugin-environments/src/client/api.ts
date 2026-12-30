@@ -22,7 +22,9 @@ export async function request<T>(path: string, data?: unknown, signal?: AbortSig
       body?.detail ??
         body?.errors?.[0]?.message ??
         body?.message ??
-        'Could not load the environment. Please retry.',
+        (response.ok
+          ? 'The server returned an unreadable response. Try again.'
+          : 'The request failed (HTTP ' + response.status + '). Try again.'),
     );
   }
 
@@ -49,10 +51,16 @@ export function createBlank(): SavedEnvironmentInput {
   };
 }
 
-export function networkSummary({ network, setupNetwork, hosts }: SavedEnvironmentInput) {
+export function networkSummary({
+  network,
+  setupNetwork,
+  hosts,
+  setupHosts,
+}: SavedEnvironmentInput) {
+  const setup = setupNetwork === 'custom' ? count(setupHosts?.length ?? 0, 'host') : setupNetwork;
   const agent = network === 'custom' ? count(hosts.length, 'host') : network;
 
-  return `Setup ${setupNetwork} · Agent ${agent}`;
+  return `Setup ${setup} · Agent ${agent}`;
 }
 
 export const count = (n: number, unit: string) => n + ' ' + unit + (n === 1 ? '' : 's');

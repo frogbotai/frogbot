@@ -53,7 +53,8 @@ export const inputSchema = z
     memoryMb: z.int().positive(),
     diskGb: z.int().positive(),
     source: z.enum(['blank', 'repo']),
-    setupNetwork: z.enum(['open', 'limited', 'none']),
+    setupNetwork: z.enum(['open', 'limited', 'none', 'custom']),
+    setupHosts: hosts.optional(),
     repo: z.string().trim(),
     branch: z.string().trim(),
     setup: z.string(),
@@ -72,6 +73,10 @@ export const inputSchema = z
 
     if (!data.key && (data.series !== undefined || data.revision !== undefined)) {
       issue('key', 'Select the environment version to edit.');
+    }
+
+    if (data.setupNetwork === 'custom' && !data.setupHosts?.length) {
+      issue('setupHosts', 'Add a host for setup or choose another network.');
     }
 
     if (data.source === 'repo') {

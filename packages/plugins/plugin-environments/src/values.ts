@@ -2,7 +2,7 @@ import { type FrogBot, frogbotError, type FrogBotRequest } from 'frogbot';
 import type { PieceInstance } from 'frogbot/pieces';
 import type { VM, VMCredentials } from 'frogbot/vm';
 
-import { GIT_CREDENTIAL, machineFor, repoCredential } from './config.js';
+import { machineFor, repositoryPlan } from './config.js';
 import type { Environment, EnvironmentCredentialSource } from './types.js';
 
 function tokenOf(auth: unknown, name: string, piece: string): string {
@@ -111,10 +111,10 @@ export async function lookUpValues({
     if (Object.hasOwn(declared, name)) values[name] = await lookUp(name);
   }
 
-  const git = repoCredential(environment);
-
-  if (git && Object.hasOwn(declared, GIT_CREDENTIAL) && Object.hasOwn(values, git)) {
-    values[GIT_CREDENTIAL] = Buffer.from(`x-access-token:${values[git]}`).toString('base64');
+  for (const { key, source } of repositoryPlan(environment).credentials.values()) {
+    if (Object.hasOwn(declared, key) && Object.hasOwn(values, source)) {
+      values[key] = Buffer.from(`x-access-token:${values[source]}`).toString('base64');
+    }
   }
 
   return values;

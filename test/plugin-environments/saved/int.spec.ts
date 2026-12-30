@@ -5,6 +5,8 @@ import {
   type SavedEnvironment,
   type SavedEnvironmentInput,
   trustedHosts,
+  workspaceEnvironment,
+  type WorkspaceSelection,
 } from '@frogbotai/plugin-environments';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -71,6 +73,20 @@ describe('saved environments without any definitions in code', () => {
           path,
           init,
         ),
+      chat: (workspace?: WorkspaceSelection) =>
+        booted.restClient.post<{
+          doc: { id: number; workspace?: WorkspaceSelection };
+        }>('/api/chats', { workspace }, init),
+      updateChat: (id: number, workspace: WorkspaceSelection) =>
+        booted.restClient.patch<{
+          doc: { workspace?: WorkspaceSelection };
+        }>('/api/chats/' + id, { workspace, title: 'Changed title' }, init),
+      async name(chatId: number) {
+        const resolve = workspaceEnvironment('scratch');
+        if (typeof resolve !== 'function') throw new Error('Expected a resolver.');
+
+        return resolve({ req: await booted.frogbot.createRequest({ user }), chatId });
+      },
       raw: () => booted.restClient.get('/api/' + revisions, init),
       post: (input: SavedEnvironmentInput) => booted.restClient.post<Result>(path, input, init),
       async save(input: SavedEnvironmentInput) {
@@ -109,6 +125,95 @@ describe('saved environments without any definitions in code', () => {
     const { docs } = await booted.frogbot.vm.find({});
 
     for (const { id } of docs) await booted.frogbot.vm.delete({ id });
+  });
+
+  it('pins the selected version and both repositories on the owned chat across edits and restarts', async () => {
+    const owner = await signIn('owner@example.com');
+    const other = await signIn('other@example.com');
+    const first = await owner.save({
+      ...draft,
+      setupNetwork: 'custom',
+      setupHosts: ['git.acme.test', 'github.com'],
+    });
+
+    const selection = {
+      environmentKey: first.key,
+      repositories: [
+        { url: 'https://git.acme.test/group/api.git', branch: 'main' },
+        { url: 'https://github.com/team/client.git', directory: 'web' },
+      ],
+    };
+
+    expect((await other.chat(selection)).status).toBe(404);
+
+    const created = await owner.chat(selection);
+
+    expect(created.status).toBe(201);
+
+    const { id, workspace } = created.body.doc;
+
+    expect(workspace?.repositories.map((r) => r.directory)).toEqual(['api', 'web']);
+    await expect(other.name(id)).rejects.toThrow();
+
+    const second = await owner.save({ ...first, env: { BUILD: 'v2' } });
+
+    expect((await owner.chat(selection)).status).toBe(409);
+
+    const update = await owner.updateChat(id, { environmentKey: second.key, repositories: [] });
+
+    expect(update.body.doc.workspace).toEqual(workspace);
+
+    const name = await owner.name(id);
+
+    expect(name).toBe('workspace:' + id);
+
+    const machine = await owner.createVM(String(name));
+
+    expect(machine.machine.env).toEqual({ BUILD: 'v1' });
+
+    const vm = booted.frogbot.vm;
+    await vm.start({ id: machine.id });
+    const checkouts = () => ran.filter(({ command }) => command.includes(' clone '));
+
+    expect(checkouts()).toHaveLength(1);
+    expect(checkouts()[0].command).toContain('git.acme.test/group/api.git');
+    expect(checkouts()[0].command).toContain('github.com/team/client.git');
+
+    await vm.stop({ id: machine.id });
+    await vm.start({ id: machine.id });
+
+    expect(checkouts()).toHaveLength(1);
+  });
+
+  it('allows no selection and an explicit empty checkout list, rejecting invalid choices before starting a VM', async () => {
+    const user = await signIn('owner@example.com');
+    const fallback = await user.chat();
+
+    expect(await user.name(fallback.body.doc.id)).toBe('scratch');
+
+    const saved = await user.save({
+      ...draft,
+      source: 'repo',
+      repo: 'https://github.com/org/project.git',
+    });
+
+    const select = (repositories: WorkspaceSelection['repositories']) =>
+      user.chat({ environmentKey: saved.key, repositories });
+
+    expect((await select([{ url: 'https://key@example.org/org/test.git' }])).status).toBe(400);
+    expect(
+      (await select([{ url: 'https://a.org/test.git' }, { url: 'https://b.org/test.git' }])).status,
+    ).toBe(400);
+    expect((await select([{ url: 'https://a.org/test.git', directory: '../other' }])).status).toBe(
+      400,
+    );
+    expect((await user.post({ ...draft, setupNetwork: 'custom' })).status).toBe(400);
+
+    const chat = await select([]);
+    const machine = await user.createVM(String(await user.name(chat.body.doc.id)));
+    await booted.frogbot.vm.start({ id: machine.id });
+
+    expect(ran.some(({ command }) => command.includes(' clone '))).toBe(false);
   });
 
   it('requires a sign-in to list, save or archive', async () => {

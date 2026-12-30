@@ -4,7 +4,7 @@ description: Let people save VM environments or supply fixed defaults for images
 keywords: [vm, environments, setup script, network, allow list, credentials, secrets, smolvm]
 ---
 
-An environment gives a VM a starting point. It specifies the image, size, plain env vars, repository, setup and start scripts, network rules and credentials. Use the optional editor for user-created environments, fixed definitions for app defaults or both. The plugin looks up fresh credentials on each start and resume and keeps their values out of the VM record.
+An environment gives a VM a starting point. It specifies the image, size, plain env vars, repositories, setup and start scripts, network rules and credentials. Use the optional editor for user-created environments, fixed definitions for app defaults or both. The plugin looks up fresh credentials on each start and resume and keeps their values out of the VM record.
 
 ## Install
 
@@ -65,6 +65,40 @@ Use **Environment variables** for values that may be visible in the VM. Use **Ne
 
 Set setup access separately from agent access. Setup defaults to open so a new workspace can install dependencies. The agent defaults to the limited host list. Applications using an API prefix other than `/api` can set the manager's `endpoint` prop to the matching environments URL.
 
+### Choose repositories for a chat
+
+To add **+ → Workspace…** to the standard composer, register `WorkspaceChat` as the admin chat component. The person can create or select a saved environment, then choose repositories for this chat. A new chat can reuse recent repositories. Reopening the picker on an existing chat shows its pinned settings.
+
+```ts
+import {
+  environmentsPlugin, workspaceEnvironment, workspaceField,
+} from '@frogbotai/plugin-environments'
+import { codingTools } from 'frogbot/tools'
+
+const config = {
+  admin: {
+    components: {
+      chat: { Chat: '@frogbotai/plugin-environments/client#WorkspaceChat' },
+    },
+  },
+  collections: [{ slug: 'chats', chat: true, fields: [workspaceField()] }],
+  plugins: [environmentsPlugin({
+    saved: true,
+    environments: [{ name: 'scratch', workdir: '/workspace' }],
+  })],
+  agents: [{
+    slug: 'engineer',
+    instructions: 'Check the current diff and test each change.',
+    tools: [...codingTools()],
+    environment: workspaceEnvironment('scratch'),
+  }],
+}
+```
+
+The server checks the saved version and repository list on creation. The selection stays with the chat. A chat created without a selection uses `scratch`. Selecting an environment with `repositories: []` keeps its settings and skips cloning, even if it usually includes a repository.
+
+With a custom interface, import `WorkspacePicker` from `@frogbotai/plugin-environments/client`. Pass the `WorkspaceSelection` from `onSelect` as `workspace` when creating the chat. To show it again, pass the saved `workspace` to the picker's `value` prop and set `readOnly`. The `WorkspaceChat` wrapper also accepts `chatsEndpoint` and `environmentsEndpoint` for apps with custom REST paths.
+
 ## Configure
 
 The plugin wraps your app's `vm` adapter, so set `vm` first. See [VMs](/vm/overview).
@@ -118,20 +152,50 @@ await frogbot.vm.start({ id: vm.id })
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `name` | `string` | — | Required and unique. What `create({ environment })` and an agent's `environment` use. |
-| `image` | `string` | The adapter's | An OCI image, such as `node:22`. It needs `git` when you set `repo`. |
+| `image` | `string` | The adapter's | An OCI image, such as `node:22`. It needs `git` to clone repositories. |
 | `size` | `{ cpus?, memoryMb?, diskGb? }` | The adapter's | Whole numbers. |
 | `env` | `Record<string, string>` | — | Plain env vars, stored with each VM. Put a secret in `credentials`. See [Reserved names](#reserved-names). |
-| `workdir` | `string` | `/workspace` with a `repo`, else the adapter's | Where commands start, and where `repo` is cloned. |
+| `workdir` | `string` | `/workspace` when cloning, else the adapter's | Where commands and scripts start. |
 | `credentials` | `Record<string, EnvironmentCredential>` | — | Secret env vars by name. See [Credentials](#credentials). |
 | `network` | `{ setup?, agent? }` | `{ setup: 'open', agent: trustedHosts }` | What the VM may reach during setup, and afterwards. See [Network](#network). |
 | `scripts` | `{ setup?, start? }` | — | Shell commands. See [Scripts](#scripts). |
 | `repo` | `{ url, branch?, author? }` | — | An `https` URL, with no user or password in it, cloned into `workdir` on the first start. `author` is `{ name, email }`, who the agent's commits are by, and defaults to `FrogBot <noreply@frogbot.ai>`. |
+| `repositories` | `{ url, branch?, directory? }[]` | — | One folder per checkout under `workdir`. Choose either `repo` or `repositories`. |
 
-Startup fails, naming the environment, on a duplicate name, an unknown option, a reserved env var, a name in both `env` and `credentials`, an invalid network rule, two credentials that both cover the `repo`'s host, or an agent that names an environment nobody defined.
+Startup fails, naming the environment, on a duplicate name, an unknown option, a reserved env var, a name in both `env` and `credentials`, an invalid network rule, two credentials that cover the same repository host, or an agent that names an environment nobody defined.
+
+### Work in several repositories
+
+This example checks out the web app in `/workspace/web` and its API in `/workspace/service`. The setup script runs once in `/workspace` after both clones succeed.
+
+```ts
+import { env, trustedHosts, type Environment } from '@frogbotai/plugin-environments'
+
+const fullStack: Environment = {
+  name: 'full-stack',
+  image: 'node:22',
+  repositories: [
+    { url: 'https://github.com/acme/web.git' },
+    { url: 'https://git.acme.test/team/api.git', branch: 'main', directory: 'service' },
+  ],
+  credentials: {
+    GITHUB_TOKEN: { from: env('GITHUB_TOKEN'), hosts: ['github.com'] },
+    GITLAB_TOKEN: { from: env('GITLAB_TOKEN'), hosts: ['git.acme.test'] },
+  },
+  network: { setup: [...trustedHosts, 'git.acme.test'] },
+  scripts: { setup: 'npm --prefix web ci && npm --prefix service ci' },
+}
+```
+
+Use HTTPS clone URLs without credentials, query strings or fragments. Omit `branch` to use the remote's default. A folder defaults to the final URL segment without `.git`. Give it a unique name ignoring case. Use letters, numbers, underscores, dots and dashes, starting with a letter, number or underscore. `resolveRepositories(list)` validates these choices and returns a new list with folder names filled in.
+
+Even a single entry in `repositories` uses a child folder. For a repository at the root of `workdir`, use `repo`. Check that setup scripts use the correct paths when you switch layouts.
+
+If cloning fails partway through, restart the VM to retry. FrogBot reuses a checkout only when its local origin URL matches. It leaves local edits alone and stops on an unexpected origin or a symlink in place of a checkout.
 
 ### Reserved names
 
-`env` and `credentials` can't set names that change how the VM's tools or network behave: `LD_*`, `DYLD_*`, `GIT_*`, the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, `FTP_PROXY`), the CA variables (`SSL_CERT_FILE`, `SSL_CERT_DIR`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS`) and `FROGBOT_GIT_BASIC`, which the plugin sets for git.
+`env` and `credentials` can't set names that change how the VM's tools or network behave: `LD_*`, `DYLD_*`, `GIT_*`, the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, `FTP_PROXY`), the CA variables (`SSL_CERT_FILE`, `SSL_CERT_DIR`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS`) and the Git placeholders `FROGBOT_GIT_BASIC` and `FROGBOT_GIT_BASIC_*`.
 
 ## Credentials
 
@@ -186,7 +250,9 @@ network: {
 }
 ```
 
-A credential's hosts join the agent list. One that already has a rule keeps that rule as written, and one that overlaps a limited rule through a wildcard is refused, so a token's hosts never lift a limit. A limited rule replaces a plain rule for the same host, so spreading `trustedHosts` and limiting one of its hosts works. A plain wildcard that covers a limited rule's host is refused, because it would cancel the limit.
+A credential's hosts join the setup and agent lists. For a nonempty `repositories` list, enable setup networking and include each Git host in the setup rules or the credential destinations. A private GitLab server can use a named host alongside `trustedHosts`.
+
+An existing host rule keeps its limits. FrogBot rejects credential hosts that overlap a limited rule through a wildcard. A limited rule replaces a plain rule for the same host, so spreading `trustedHosts` and limiting one of its hosts works. A plain wildcard that covers a limited rule's host is refused, because it would cancel the limit.
 
 An adapter declares which limits it enforces in `capabilities.network`. If the adapter cannot enforce a requested limit, `create` or `start` throws `vm.unsupported`. The smolvm adapter also checks saved limits on a plain `start({ id })`.
 
@@ -204,7 +270,7 @@ network: { agent: [...trustedHosts, 'api.stripe.com'] }
 
 On a VM's first start the plugin prepares it, with the VM on `network.setup`:
 
-1. Clones `repo` into `workdir`. With a credential whose hosts cover the repo's host, git authenticates with it.
+1. Clones `repo` into `workdir` or checks out each entry in `repositories` in order. Each checkout uses the credential for its host when present.
 2. Runs `scripts.setup`.
 3. Restarts the VM on `network.agent`.
 4. Records, outside the VM, that setup ran, so later starts skip steps 1 to 3 and nothing in the VM can undo it. A branch of the VM keeps the record.
@@ -227,7 +293,7 @@ import { codingTools } from 'frogbot/tools'
 agents: [{ slug: 'coder', environment: 'node-web', tools: [...codingTools()] /* ... */ }]
 ```
 
-With [repo context](/vm/repo-context) on, an agent with an environment and coding tools prepares the VM before the first model call, so it sees the cloned repository's instructions immediately. With `repoContext: false`, setup waits for the first coding tool call. The person who started the chat owns the VM, so it uses their linked accounts.
+With [repository context](/vm/repo-context) enabled, an agent with an environment and coding tools prepares the chat's VM before the first model call so it can read the repositories' instructions. With `repoContext: false`, setup waits for the first coding tool call. The person who started the chat owns the VM, so it uses their linked accounts.
 
 `environment` can also be a function of `{ req, chatId }` that returns a name, to pick one per person or team. It may return a whole environment object instead, for a plugin that reads one; the chat's VM starts from its `name`:
 
@@ -256,4 +322,6 @@ Git sends HTTPS credentials as Basic auth, and smolvm can't find a placeholder i
 git config --global --replace-all 'http.https://github.com/.extraHeader' "Authorization: Basic $FROGBOT_GIT_BASIC"
 ```
 
-The config holds the placeholder, never the token, unless the credential sets `inVm: true`.
+With `repositories`, each authenticated host gets its own placeholder. Git applies the header to each selected repository URL, including its path. For example, `https://git.acme.test/team/api.git` and `https://github.com/acme/web.git` use separate headers. This controls which requests Git authenticates by default. The adapter enforces the credential's allowed hosts.
+
+On smolvm the config holds a placeholder. An adapter that requires `inVm: true` can expose the value inside the VM.

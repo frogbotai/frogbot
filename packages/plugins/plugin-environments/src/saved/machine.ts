@@ -32,7 +32,12 @@ export function machine(environment: SavedEnvironment, open: OpenCredential): En
     env,
     credentials,
     network: {
-      setup: environment.setupNetwork === 'limited' ? [...trustedHosts] : environment.setupNetwork,
+      setup:
+        environment.setupNetwork === 'limited'
+          ? [...trustedHosts]
+          : environment.setupNetwork === 'custom'
+            ? (environment.setupHosts ?? [])
+            : environment.setupNetwork,
       agent: network === 'limited' ? [...trustedHosts] : network === 'custom' ? hosts : network,
     },
     scripts: {
