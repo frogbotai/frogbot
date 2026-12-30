@@ -253,6 +253,7 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     const threadId = await start(parent, 'call-1');
 
     await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(1));
+    await vi.waitFor(() => expect(wakes()).toBe(1));
     await idle(parent.id);
 
     const [{ clientNonce }] = await notices(parent.id);
@@ -309,6 +310,7 @@ describe('thread results: telling the parent, and how often it wakes', () => {
       await start(parent, toolCallId);
 
       await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(index + 1));
+      await vi.waitFor(() => expect(wakes()).toBe(Math.min(index + 1, 3)));
       await idle(parent.id);
     }
 
@@ -343,6 +345,7 @@ describe('thread results: telling the parent, and how often it wakes', () => {
       await start(parent, toolCallId);
 
       await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(index + 1));
+      await vi.waitFor(() => expect(wakes()).toBe(Math.min(index + 1, 3)));
       await idle(parent.id);
     }
 
@@ -420,6 +423,7 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     const threadId = await start(parent, 'call-1');
 
     await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(1));
+    await vi.waitFor(() => expect(wakes()).toBe(1));
     await idle(parent.id);
 
     expect((await notices(parent.id))[0].parts).toEqual([
