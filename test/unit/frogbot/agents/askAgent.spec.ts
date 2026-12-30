@@ -3,8 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { consultChain } from '../../../../packages/frogbot/src/agents/askAgent/chain.js';
 import { runConsult } from '../../../../packages/frogbot/src/agents/askAgent/run.js';
-import type { AskAgentInput } from '../../../../packages/frogbot/src/agents/askAgent/tool.js';
+import {
+  type AskAgentInput,
+  askAgentTool,
+} from '../../../../packages/frogbot/src/agents/askAgent/tool.js';
 import type { AgentConfig, AgentInstance } from '../../../../packages/frogbot/src/agents/types.js';
+import { summarizeRuns } from '../../../../packages/frogbot/src/chat/turn/summaries.js';
 import { sanitize } from '../../../../packages/frogbot/src/config/sanitize.js';
 import type { FrogBotConfig } from '../../../../packages/frogbot/src/config/types.js';
 import type { Tool, ToolCtx } from '../../../../packages/frogbot/src/tools/types.js';
@@ -30,6 +34,57 @@ const config = (agents: AgentConfig[], chat?: unknown): FrogBotConfig => ({
   collections: [{ slug: 'users', auth: true, fields: [] }],
   ai: { providers: { openai: true }, defaultModel: 'openai/gpt-5.5', chat } as never,
   agents,
+});
+
+describe('ask_agent summaries', () => {
+  const reviewer = { slug: 'review', name: 'Reviewer' };
+  const tool = askAgentTool({ targets: [reviewer, { slug: 'builder' }] });
+  const answered = { answer: 'Private review', chatId: 1, sources: [] };
+  const failed = { error: 'Private error', chatId: 1 };
+
+  function summarize(...results: [string, unknown][]) {
+    const warn = vi.fn();
+    const summaries = summarizeRuns({
+      parts: results.map(([agent, output], index) => ({
+        type: 'tool-ask_agent',
+        toolCallId: String(index),
+        state: 'output-available',
+        input: { agent, message: 'Private prompt' },
+        output,
+      })),
+      tools: new Map([[tool.slug, tool]]),
+      i18n: { language: 'en' } as Parameters<typeof summarizeRuns>[0]['i18n'],
+      logger: { warn } as unknown as FrogBotRequest['frogbot']['logger'],
+    });
+
+    expect(warn).not.toHaveBeenCalled();
+
+    return Object.values(summaries);
+  }
+
+  it('names a configured responder without claiming approval', () => {
+    expect(summarize(['review', answered])).toEqual(['Received a reply from Reviewer']);
+    expect(summarize(['builder', answered])).toEqual(['Received a reply']);
+    expect(summarize(['private-slug', answered])).toEqual(['Received a reply']);
+    expect(summarize(['private-slug', answered], ['review', answered])).toEqual([
+      'Received 2 replies',
+    ]);
+  });
+
+  it('counts follow-ups separately from responders and failed asks', () => {
+    expect(summarize(['review', answered], ['review', answered], ['builder', failed])).toEqual([
+      'Received 2 replies from Reviewer, 1 failed',
+    ]);
+    expect(summarize(['review', answered], ['builder', { ...answered, chatId: 2 }])).toEqual([
+      'Received 2 replies from 2 agents',
+    ]);
+  });
+
+  it('requires an answer even when an error has a chat ID', () => {
+    expect(summarize(['review', failed])).toEqual(['Received no reply']);
+    expect(summarize(['review', undefined])).toEqual(['1 result unconfirmed']);
+    expect(summarize(['review', { ...answered, answer: ' ' }])).toEqual(['1 result unconfirmed']);
+  });
 });
 
 describe('asks config', () => {
