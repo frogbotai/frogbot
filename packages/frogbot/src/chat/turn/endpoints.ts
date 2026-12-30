@@ -19,6 +19,7 @@ import { runningElsewhere } from './hostTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { findMessage } from './messages.js';
 import {
+  countHeldThreadResults,
   discardQueuedMessage,
   isSameActor,
   promoteQueuedMessage,
@@ -27,7 +28,7 @@ import {
 import { listPendingCalls, settleClientToolCall } from './settle.js';
 import { findTurnState, requestStop } from './state.js';
 import { allClientTools } from './streamTurn.js';
-import { resetThreadWakes } from './threadWakes.js';
+import { DEFAULT_MAX_WAKES, resetThreadWakes } from './threadWakes.js';
 
 const settleSchema = z.union([
   z.object({ toolCallId: z.string().min(1), output: z.unknown() }).strict(),
@@ -61,12 +62,21 @@ export function buildTurnEndpoints(): Endpoint[] {
       path: '/agents/:slug/chats/:chatId/pending',
       method: 'get',
       handler: async (req: FrogBotRequest) => {
-        const { chatId } = await resolveChatRoute(req);
+        const { agent, chatId } = await resolveChatRoute(req);
 
         return Response.json({
           chatId,
           state: await findTurnState({ req, chatId }),
           pending: await listPendingCalls({ req, chatId }),
+          ...(agent.config.threads
+            ? {
+                heldThreadResults: await countHeldThreadResults({
+                  req,
+                  chatId,
+                  maxWakes: agent.config.threads.maxWakes ?? DEFAULT_MAX_WAKES,
+                }),
+              }
+            : {}),
         });
       },
     },
@@ -188,7 +198,7 @@ export function buildTurnEndpoints(): Endpoint[] {
         const { chatId } = await resolveChatRoute(req, { write: true });
 
         await resetThreadWakes({ req, chatId });
-        await promoteQueuedMessage({ req, chatId });
+        await promoteQueuedMessage({ req, chatId, attended: true });
 
         return Response.json({ status: 'resumed', chatId }, { status: 202 });
       },

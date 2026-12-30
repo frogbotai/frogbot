@@ -23,7 +23,7 @@ import {
   type ToolPart,
   type TurnMessageDocument,
 } from './turn/messages.js';
-import { isSameActor } from './turn/queue.js';
+import { deliverThreadNotices, isSameActor } from './turn/queue.js';
 import { findGoverningSelection, selectionData } from './turn/selection.js';
 import { settleCall } from './turn/settle.js';
 import { claimTurn, releaseTurn } from './turn/state.js';
@@ -150,6 +150,8 @@ export async function resolveChatContext({
   }
 
   try {
+    if (via !== 'code') await deliverThreadNotices({ req, chatId: resolvedChatId });
+
     await persistIncoming({
       req,
       chatId: resolvedChatId,

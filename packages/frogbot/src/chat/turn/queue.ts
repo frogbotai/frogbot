@@ -62,32 +62,41 @@ export async function promoteQueuedMessage({
   req,
   chatId,
   after,
+  attended,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   after?: string;
+  /** A person asked for this turn, as a resume does: held thread results run, and no wake-up is counted. */
+  attended?: true;
 }): Promise<void> {
   const log = (error: unknown) => {
     req.frogbot.logger.error({ err: error, chatId }, '[frogbot] Failed to run a queued message.');
   };
 
   try {
-    if (!after && (await runners.get(req.frogbot)?.schedule?.({ chatId }))) return;
+    if (!after && !attended && (await runners.get(req.frogbot)?.schedule?.({ chatId }))) return;
   } catch (error) {
     log(error);
   }
 
-  holdDrain(runQueuedTurn({ frogbot: req.frogbot, chatId, after }).catch(log));
+  holdDrain(
+    runQueuedTurn({ frogbot: req.frogbot, chatId, after, ...(attended ? { attended } : {}) }).catch(
+      log,
+    ),
+  );
 }
 
 export async function runQueuedTurn({
   frogbot,
   chatId,
   after,
+  attended,
 }: {
   frogbot: FrogBot;
   chatId: DocID;
   after?: string;
+  attended?: true;
 }): Promise<void> {
   const baseReq = await frogbot.createRequest({});
   const queued = await findQueuedMessages({ req: baseReq, chatId, after });
@@ -116,9 +125,10 @@ export async function runQueuedTurn({
     if (!chat || !agent) return;
 
     const maxWakes = agent.config.threads?.maxWakes ?? DEFAULT_MAX_WAKES;
-    const held = queued.some(isThreadNotice)
-      ? holdsThreadResults({ turn: await findTurn({ req: baseReq, chatId }), maxWakes })
-      : false;
+    const held =
+      !attended && queued.some(isThreadNotice)
+        ? holdsThreadResults({ turn: await findTurn({ req: baseReq, chatId }), maxWakes })
+        : false;
 
     const message = held
       ? queued.find((queuedMessage) => !isThreadNotice(queuedMessage))
@@ -138,9 +148,10 @@ export async function runQueuedTurn({
       return;
     }
 
-    const notices = isThreadNotice(message) ? queued.filter(isThreadNotice) : [];
+    const wake = isThreadNotice(message);
+    const notices = wake || isPersonMessage(message) ? queued.filter(isThreadNotice) : [];
 
-    if (notices.length > 0 && !(await chargeThreadWake({ req: baseReq, claim, maxWakes }))) {
+    if (wake && !attended && !(await chargeThreadWake({ req: baseReq, claim, maxWakes }))) {
       return;
     }
 
@@ -157,13 +168,11 @@ export async function runQueuedTurn({
       return;
     }
 
-    for (const notice of notices.filter((queuedMessage) => queuedMessage !== message)) {
-      await updateMessageIfVersion({
-        req: baseReq,
-        message: notice,
-        data: { status: 'active', delivery: null, createdAt },
-      });
-    }
+    await activateNotices({
+      req: baseReq,
+      notices: notices.filter((queuedMessage) => queuedMessage !== message),
+      createdAt: wake ? createdAt : steerCreatedAt(createdAt),
+    });
 
     const uiMessages = await loadChatHistory({ req, chatId, tools: agent.aiAgent.tools });
     const selection = readSelection(message);
@@ -241,6 +250,66 @@ export async function promoteSteerMessages({
     message: messagesToUIMessages([message])[0],
     selection: readSelection(message),
   }));
+}
+
+/**
+ * Hands the thread results queued in `chatId` to the turn a person's message starts, saved just
+ * before that message, so the agent answers the person with them and no wake-up is counted.
+ */
+export async function deliverThreadNotices({
+  req,
+  chatId,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+}): Promise<void> {
+  const notices = (await findQueuedMessages({ req, chatId })).filter(isThreadNotice);
+
+  await activateNotices({ req, notices, createdAt: new Date().toISOString() });
+}
+
+/**
+ * How many thread results wait in `chatId` for a person, because the chat ran `maxWakes` turns on
+ * its own or was stopped: 0 when none are held, even while some wait for a turn in progress.
+ */
+export async function countHeldThreadResults({
+  req,
+  chatId,
+  maxWakes,
+}: {
+  req: FrogBotRequest;
+  chatId: DocID;
+  maxWakes: number;
+}): Promise<number> {
+  const notices = (await findQueuedMessages({ req, chatId })).filter(isThreadNotice);
+
+  if (notices.length === 0) return 0;
+
+  return holdsThreadResults({ turn: await findTurn({ req, chatId }), maxWakes })
+    ? notices.length
+    : 0;
+}
+
+async function activateNotices({
+  req,
+  notices,
+  createdAt,
+}: {
+  req: FrogBotRequest;
+  notices: TurnMessageDocument[];
+  createdAt: string;
+}): Promise<void> {
+  for (const notice of notices) {
+    await updateMessageIfVersion({
+      req,
+      message: notice,
+      data: { status: 'active', delivery: null, createdAt },
+    });
+  }
+}
+
+function isPersonMessage(message: TurnMessageDocument): boolean {
+  return message.role === 'user' && message.author?.via !== 'code';
 }
 
 export async function updateQueuedMessage({

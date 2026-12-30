@@ -24,8 +24,14 @@ export function usesThreads({
   return (agents ?? []).some((agent) => agent.threads !== undefined);
 }
 
-export function isThreadNotice(message: { clientNonce?: string | null }): boolean {
-  return message.clientNonce?.startsWith(THREAD_NOTICE_NONCE) === true;
+/** A message the turn engine sent a parent for a thread's result: sent as code, with the notice nonce. */
+export function isThreadNotice(message: {
+  clientNonce?: string | null;
+  author?: { via?: 'code' } | null;
+}): boolean {
+  return (
+    message.author?.via === 'code' && message.clientNonce?.startsWith(THREAD_NOTICE_NONCE) === true
+  );
 }
 
 /** Whether the chat waits for a person before it reads more thread results: a Stop, or `maxWakes` turns. */
