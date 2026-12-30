@@ -207,7 +207,10 @@ When this caller already sent a message with that nonce to that agent, FrogBot a
 | --- | --- | --- |
 | still running | the [replay](#pick-up-a-reply-in-another-tab) of the reply in progress | `202` with `{ "status": "running", "chatId": "CHAT_ID" }` |
 | queued | a `data-queued` part | `202` with `status: "queued"` |
+| latest send ended without a saved reply | HTTP 409 with `turn.not-running` | HTTP 409 with `turn.not-running` |
 | ended | an empty stream | `status` `completed` or `awaiting-input`, the reply's `text`, `chatId`, and `pending` |
+
+If a turn fails to start after the server saves the message, the error carries `X-FrogBot-Chat-Id` and `X-FrogBot-Turn-Id`. Keep that chat open. Retrying the same nonce checks the original send and never repeats a command. Check the chat for work already done before deliberately sending another request with a new nonce.
 
 A send whose turn failed before saving a reply has no reply of its own, so once a later send has run, a retry gets `completed` with empty `text`, never the later send's reply.
 

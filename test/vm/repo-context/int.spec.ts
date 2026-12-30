@@ -133,11 +133,45 @@ describe('repository context before a coding turn', () => {
     expect((await app.frogbot.vm.find({})).docs).toHaveLength(count);
   });
 
-  it('surfaces a failed startup before asking the model to modify a workspace', async () => {
-    vi.spyOn(app.frogbot.config.vm!, 'start').mockRejectedValueOnce(new Error('host offline'));
-    model.respond({ text: 'Unexpected.' });
+  it('keeps a failed first send in the same chat and never replays it as a success', async () => {
+    const start = vi
+      .spyOn(app.frogbot.config.vm!, 'start')
+      .mockRejectedValueOnce(new Error('host offline'));
 
-    expect((await turn('coder')).status).toBeGreaterThanOrEqual(400);
+    const path = '/api/agents/coder';
+    const send = { prompt: 'Update the project.', clientNonce: 'startup-1' };
+    model.respond({ text: 'Recovered.' });
+
+    const failed = await app.restClient.post(path, send, { headers });
+
+    expect(failed.status).toBeGreaterThanOrEqual(400);
+
+    const chatId = failed.headers.get('x-frogbot-chat-id');
+
+    expect.soft(chatId).toBeTruthy();
+    expect.soft(failed.headers.get('x-frogbot-turn-id')).toBeTruthy();
+
+    for (const accept of ['application/json', 'text/event-stream']) {
+      const retry = await app.restClient.post(path, send, { headers: { ...headers, accept } });
+
+      expect.soft(retry.status).toBe(409);
+      expect.soft(retry.body).toMatchObject({ code: 'turn.not-running' });
+      expect.soft(retry.headers.get('x-frogbot-chat-id')).toBe(chatId);
+    }
+
+    expect(start).toHaveBeenCalledTimes(1);
     expect(model.requests).toHaveLength(0);
+    expect(chatId).toBeTruthy();
+
+    const resumed = await app.restClient.post<{ chatId: number | string; text: string }>(
+      path,
+      { ...send, chatId, clientNonce: 'startup-2' },
+      { headers },
+    );
+
+    expect(resumed.status).toBe(200);
+    expect(String(resumed.body.chatId)).toBe(chatId);
+    expect(resumed.body.text).toBe('Recovered.');
+    expect(model.requests).toHaveLength(1);
   });
 });
