@@ -1,4 +1,4 @@
-import { type FrogBot, frogbotError, isFrogBotError } from 'frogbot';
+import { type FrogBot, frogbotError, type FrogBotRequest, isFrogBotError } from 'frogbot';
 import {
   requireEnforceable,
   specOf,
@@ -10,7 +10,14 @@ import {
   type VMRef,
 } from 'frogbot/vm';
 
-import { GIT_CREDENTIAL, hasSetup, machineFor, setupNetwork } from './config.js';
+import {
+  GIT_CREDENTIAL,
+  hasSetup,
+  machineFor,
+  setupNetwork,
+  validateEnvironment,
+} from './config.js';
+import type { resolveSavedEnvironment } from './saved/store.js';
 import {
   cloneCommand,
   gitAuthCommand,
@@ -34,9 +41,11 @@ type StartArgs = Parameters<VMAdapter['start']>[0];
 export function environmentsAdapter({
   adapter: inner,
   environments,
+  resolve,
 }: {
   adapter: VMAdapter;
   environments: Map<string, Environment>;
+  resolve?: typeof resolveSavedEnvironment;
 }): VMAdapter {
   let app: FrogBot | undefined;
   const preparing = new Map<string, Promise<void>>();
@@ -51,28 +60,63 @@ export function environmentsAdapter({
 
   const setups = setupStore(frogbot);
 
-  async function loaded(vmId: string): Promise<{ vm: VM; environment?: Environment }> {
+  async function lookup(
+    name: string,
+    request: () => FrogBotRequest | Promise<FrogBotRequest>,
+  ): Promise<Environment | undefined> {
+    const configured = environments.get(name);
+
+    if (configured || !resolve) return configured;
+
+    const environment = await resolve({ name, req: await request() });
+
+    if (environment === undefined) return;
+
+    if (environment?.name !== name) {
+      throw frogbotError(
+        'vm.invalid',
+        `The saved environment must match the requested name '${name}'.`,
+      );
+    }
+
+    try {
+      validateEnvironment(environment);
+    } catch (error) {
+      throw frogbotError(
+        'vm.invalid',
+        error instanceof Error ? error.message : 'Invalid environment.',
+      );
+    }
+
+    return environment;
+  }
+
+  async function loaded(vmId: string) {
     const vm = await frogbot().vm.get({ id: vmId });
+    let request: Promise<FrogBotRequest> | undefined;
+    const req = () => (request ??= frogbot().createRequest(vm.owner ? { user: vm.owner } : {}));
 
-    if (!vm.environment) return { vm };
+    if (!vm.environment) return { vm, req };
 
-    const environment = environments.get(vm.environment);
+    const environment = await lookup(vm.environment, req);
 
     if (!environment) {
       throw frogbotError(
         'vm.invalid',
-        `VM '${vmId}' was made from the environment '${vm.environment}', which the config no longer has. Add '${vm.environment}' back to start it again.`,
+        resolve
+          ? `The environment '${vm.environment}' is unavailable. Check access or restore the saved version to start this VM.`
+          : `VM '${vmId}' was made from the environment '${vm.environment}', which the config no longer has. Add '${vm.environment}' back to start it again.`,
       );
     }
 
-    return { vm, environment };
+    return { vm, environment, req };
   }
 
   async function valuesFor(vmId: string, credentials: VMCredentials): Promise<VMCredentials> {
-    const { environment, vm } = await loaded(vmId);
+    const { environment, req, vm } = await loaded(vmId);
 
     return environment
-      ? { ...credentials, ...(await lookUpValues({ environment, frogbot: frogbot(), vm })) }
+      ? { ...credentials, ...(await lookUpValues({ environment, frogbot: frogbot(), req, vm })) }
       : credentials;
   }
 
@@ -216,13 +260,13 @@ export function environmentsAdapter({
   }
 
   async function start(args: StartArgs): Promise<void> {
-    const { environment, vm } = await loaded(args.vmId);
+    const { environment, req, vm } = await loaded(args.vmId);
 
     if (!environment) return inner.start(args);
 
     const values = {
       ...args.credentials,
-      ...(await lookUpValues({ environment, frogbot: frogbot(), vm })),
+      ...(await lookUpValues({ environment, frogbot: frogbot(), req, vm })),
     };
 
     if (!hasSetup(environment) && !environment.scripts?.start) {
@@ -252,8 +296,8 @@ export function environmentsAdapter({
       app = args.frogbot;
       await inner.init?.(args);
     },
-    machineFor({ environment: name }) {
-      const environment = environments.get(name);
+    async machineFor({ environment: name, req }) {
+      const environment = await lookup(name, () => req);
 
       if (!environment) {
         throw frogbotError(

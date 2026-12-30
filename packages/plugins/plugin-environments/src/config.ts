@@ -83,7 +83,18 @@ function checkSource(name: string, key: string, from: unknown): void {
   const source = from as Record<string, unknown> | null;
 
   if (typeof source !== 'object' || source === null) {
-    fail(name, `credential '${key}' needs \`from\`: a piece, { piece, as } or env('NAME').`);
+    fail(
+      name,
+      `credential '${key}' needs \`from\`: a piece, { piece, as }, env('NAME') or { resolve }.`,
+    );
+  }
+
+  if ('resolve' in source) {
+    if (typeof source.resolve !== 'function' || Object.keys(source).some((k) => k !== 'resolve')) {
+      fail(name, `credential '${key}' needs a single resolve function.`);
+    }
+
+    return;
   }
 
   if (isEnvSource(source as EnvironmentCredentialSource)) return;
@@ -91,7 +102,10 @@ function checkSource(name: string, key: string, from: unknown): void {
   const piece = 'as' in source ? source.piece : source;
 
   if (typeof (piece as { piece?: unknown } | null)?.piece !== 'string') {
-    fail(name, `credential '${key}' needs \`from\`: a piece, { piece, as } or env('NAME').`);
+    fail(
+      name,
+      `credential '${key}' needs \`from\`: a piece, { piece, as }, env('NAME') or { resolve }.`,
+    );
   }
 
   if ('as' in source && (typeof source.as !== 'string' || !source.as)) {
@@ -188,7 +202,12 @@ export function hasSetup(environment: Environment): boolean {
   return Boolean(environment.repo || environment.scripts?.setup);
 }
 
-function checkEnvironment(environment: Environment): void {
+/** Checks one definition before saving it, without reading credentials or provisioning a VM. */
+export function validateEnvironment(environment: Environment): void {
+  if (typeof environment?.name !== 'string' || !environment.name) {
+    throw new Error('[plugin-environments] Every environment needs a `name`.');
+  }
+
   const { name } = environment;
 
   const unknown = Object.keys(environment).find((key) => !KEYS.includes(key));
@@ -270,15 +289,12 @@ export function checkEnvironments(
   const byName = new Map<string, Environment>();
 
   for (const environment of environments) {
-    if (typeof environment?.name !== 'string' || !environment.name) {
-      throw new Error('[plugin-environments] Every environment needs a `name`.');
-    }
+    validateEnvironment(environment);
 
     if (byName.has(environment.name)) {
       throw new Error(`[plugin-environments] Two environments are named '${environment.name}'.`);
     }
 
-    checkEnvironment(environment);
     byName.set(environment.name, environment);
   }
 

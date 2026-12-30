@@ -2099,10 +2099,23 @@ importers:
         version: 6.0.3
 
   packages/plugins/plugin-environments:
+    dependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
     devDependencies:
+      '@frogbotai/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      '@types/react':
+        specifier: 19.2.14
+        version: 19.2.14
       frogbot:
         specifier: workspace:*
         version: link:../../frogbot
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
       typescript:
         specifier: 6.0.3
         version: 6.0.3
