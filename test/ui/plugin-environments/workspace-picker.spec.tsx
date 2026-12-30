@@ -62,6 +62,24 @@ afterEach(() => {
 });
 
 describe('Workspace picker', () => {
+  it('omits the same recent checkout when its default folder is inferred', async () => {
+    const recent = { url: project.repo, branch: project.branch, directory: 'billing' };
+
+    mount([project], { recentRepositories: [recent] });
+    await screen.findByDisplayValue(project.repo);
+
+    expect(screen.queryByRole('button', { name: /Recent/ })).toBeNull();
+
+    change('Branch', 'another');
+
+    expect(button(/Recent/)).toBeTruthy();
+
+    change('Branch', project.branch);
+    change('Repository URL', mirror);
+
+    expect(button(/Recent/)).toBeTruthy();
+  });
+
   it('prefills the only environment and sends a per-thread override with multiple HTTPS hosts', async () => {
     const { select, close, network } = mount([project]);
 

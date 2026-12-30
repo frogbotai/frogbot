@@ -69,6 +69,10 @@ Set setup access separately from agent access. Setup defaults to open so a new w
 
 To add **+ → Workspace…** to the standard composer, register `WorkspaceChat` as the admin chat component. The person can create or select a saved environment, then choose repositories for this chat. A new chat can reuse recent repositories. Reopening the picker on an existing chat shows its pinned settings.
 
+**Default repository** fills in the first checkout. You can add, replace or remove repositories for this chat without changing the saved default. People who use the same Git URL keep their own environment settings, credentials and files.
+
+**Scripts → Setup script** runs after cloning, from `/workspace`. Selecting a repository does not run its scripts. For example, if the team keeps a script in a checkout named `tools`, enter `bash tools/setup.sh` to run it. If the checkout is optional, use `if [ -f tools/setup.sh ]; then bash tools/setup.sh; fi`. Save files needed after setup in `/workspace`.
+
 ```ts
 import {
   environmentsPlugin, workspaceEnvironment, workspaceField,

@@ -147,7 +147,7 @@ export function Editor({
 
   const options = [
     [
-      'Repository',
+      'Default repository',
       BranchIcon,
       source + (draft.source === 'repo' && draft.branch ? ' · ' + draft.branch : ''),
     ],

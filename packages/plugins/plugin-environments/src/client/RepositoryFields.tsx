@@ -33,6 +33,17 @@ export function repositoryFolder(url: URL | null) {
     ?.replace(/\.git$/i, '');
 }
 
+function checkoutKey({ url, branch, directory }: Repository) {
+  const parsed = URL.parse(url);
+  const folder = directory?.trim() || repositoryFolder(parsed);
+
+  return JSON.stringify([
+    parsed?.href.replace(/\/+$/, ''),
+    branch?.trim() || '',
+    folder?.toLowerCase(),
+  ]);
+}
+
 type Props = {
   repositories: Repository[];
   recent?: Repository[];
@@ -42,13 +53,8 @@ type Props = {
 export function RepositoryFields({ repositories, recent = [], onChange }: Props) {
   const group = useRef<HTMLDivElement>(null);
   const focus = useRef<number | null>(null);
-  const choices = recent.filter(
-    (item) =>
-      !repositories.some(
-        (repo) =>
-          repo.url === item.url && repo.branch === item.branch && repo.directory === item.directory,
-      ),
-  );
+  const selected = new Set(repositories.map(checkoutKey));
+  const choices = recent.filter((item) => !selected.has(checkoutKey(item)));
 
   useLayoutEffect(() => {
     if (focus.current === null) return;

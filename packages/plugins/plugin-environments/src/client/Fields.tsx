@@ -7,7 +7,7 @@ import { useState } from 'react';
 import type { SavedEnvironmentInput } from '../saved/types.js';
 
 export type Page =
-  | 'Repository'
+  | 'Default repository'
   | 'Machine'
   | 'Network access'
   | 'Network secrets'
@@ -96,9 +96,10 @@ export function Fields({ page, value: r, change, trustedHosts, variables, onVari
     );
   }
 
-  if (page === 'Repository') {
+  if (page === 'Default repository') {
     return (
       <>
+        <p>You can add, replace or remove repositories when you start a new workspace.</p>
         <label>
           Starting files
           <select

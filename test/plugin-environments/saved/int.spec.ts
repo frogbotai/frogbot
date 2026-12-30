@@ -216,6 +216,47 @@ describe('saved environments without any definitions in code', () => {
     expect(ran.some(({ command }) => command.includes(' clone '))).toBe(false);
   });
 
+  it('keeps personal settings and checkouts separate when engineers choose the same default repo', async () => {
+    const start = async (project: string, token: string) => {
+      const engineer = await signIn(project + '@example.com');
+      const saved = await engineer.save({
+        ...draft,
+        source: 'repo',
+        repo: 'https://git.acme.test/platform/tooling.git',
+        branch: 'stable',
+        env: { PROJECT: project },
+        secrets: [{ name: 'TEAM_TOKEN', hosts: ['git.acme.test'], value: token }],
+      });
+
+      const work = `https://git.acme.test/apps/${project}.git`;
+      const chat = await engineer.chat({
+        environmentKey: saved.key,
+        repositories: [{ url: saved.repo, branch: saved.branch }, { url: work }],
+      });
+
+      const vm = await engineer.createVM(String(await engineer.name(chat.body.doc.id)));
+      ran.length = 0;
+      await booted.frogbot.vm.start({ id: vm.id });
+      const clone = ran.find(({ command }) => command.includes(' clone '))?.command;
+
+      expect(clone).toContain(saved.repo);
+      expect(clone).toContain(saved.branch);
+      expect(clone).toContain(work);
+      expect(vm.machine.env).toEqual({ PROJECT: project });
+      expect(fake.simulate.credentials(vm.binding!)).toMatchObject({ TEAM_TOKEN: token });
+
+      return { engineer, saved, clone, work };
+    };
+
+    const search = await start('search', firstSecret);
+    const billing = await start('billing', nextSecret);
+
+    expect(search.clone).not.toContain(billing.work);
+    expect(billing.clone).not.toContain(search.work);
+    expect(await search.engineer.get(billing.saved.key)).toBeUndefined();
+    expect(await billing.engineer.get(search.saved.key)).toBeUndefined();
+  });
+
   it('requires a sign-in to list, save or archive', async () => {
     const client = booted.restClient;
 
