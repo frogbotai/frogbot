@@ -97,6 +97,21 @@ describe('thread summaries', () => {
     ).toEqual(['Sent a message, queued 2 messages, 1 failed']);
   });
 
+  it('distinguishes the number of messages from the number of destinations', () => {
+    const send = (threadId: number) => ({
+      type: 'tool-message_thread',
+      output: { threadId, sent: 'started' },
+    });
+
+    expect(summarize([send(1), send(2), send(2)])).toEqual(['Sent 3 messages to 2 threads']);
+  });
+
+  it('does not mistake a failed worker for an unsuccessful read', () => {
+    expect(summarize([{ type: 'tool-read_thread', output: { ...api, status: 'failed' } }])).toEqual(
+      ['Checked a thread'],
+    );
+  });
+
   it('counts distinct calls with identical message text, even to the same thread', () => {
     const input = { threadId: 1, message: 'Please continue.' };
     const message = {

@@ -95,23 +95,32 @@ function listSummary({ calls }: { calls: ToolSummaryCall<unknown, ListThreadsRes
 }
 
 function messageSummary({ calls }: { calls: ToolSummaryCall<unknown, MessageThreadResult>[] }) {
-  let sent = 0;
-  let queued = 0;
+  const sent: string[] = [];
+  const queued: string[] = [];
 
   for (const { output } of calls) {
-    if (!output || typeof output !== 'object' || 'error' in output) continue;
-    if (output.sent === 'started') sent++;
-    if (output.sent === 'queued') queued++;
+    if (!output || typeof output !== 'object' || 'error' in output || output.threadId == null) {
+      continue;
+    }
+
+    if (output.sent === 'started') sent.push(String(output.threadId));
+    if (output.sent === 'queued') queued.push(String(output.threadId));
+  }
+
+  function messages(ids: string[]) {
+    const targets = new Set(ids).size;
+
+    return count(ids.length, 'message') + (targets > 1 ? ` to ${targets} threads` : '');
   }
 
   const words = [
-    sent && `sent ${count(sent, 'message')}`,
-    queued && `queued ${count(queued, 'message')}`,
+    sent.length && `sent ${messages(sent)}`,
+    queued.length && `queued ${messages(queued)}`,
   ]
     .filter(Boolean)
     .join(', ');
 
-  return report(calls, sent + queued, words, 'send a message');
+  return report(calls, sent.length + queued.length, words, 'send a message');
 }
 
 /** `start_thread`, listing `targets`: the agents a thread may run, as the run may use them. */
