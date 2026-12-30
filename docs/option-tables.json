@@ -110,6 +110,11 @@
     "type": "import('frogbot').Tool"
   },
   {
+    "page": "agents/threads",
+    "heading": "Options",
+    "type": "import('frogbot').AgentThreads"
+  },
+  {
     "page": "agents/overview",
     "heading": "Add skills",
     "type": "import('frogbot').SkillConfig"

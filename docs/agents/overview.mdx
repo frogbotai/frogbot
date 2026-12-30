@@ -38,7 +38,7 @@ export const supportAgent: AgentConfig = {
 | `hidden` | `boolean` | `false` | Keeps the agent out of the chat's pickers and @mentions. Other agents can still call it. |
 | `admin` | `{ page?: boolean }` | `{ page: true }` | `page: false` turns off the agent's [admin page](#agent-pages) and its link in the sidebar's Agents section. Subagents and hidden agents never get one. |
 | `asks` | `string[]` | — | Agents this agent may consult. Gives it the `ask_agent` tool. Each slug must name another configured agent that isn't `mode: 'primary'`. See [Consult other agents](#consult-other-agents). |
-| `threads` | `{ agents: string[]; maxActive?: number }` | — | Agents this agent may hand work to in background threads. Gives it `start_thread`, `list_threads`, `read_thread` and `message_thread`. `maxActive` defaults to `4`. See [Hand work to threads](#hand-work-to-threads). |
+| `threads` | `{ agents: string[]; maxActive?: number; maxWakes?: number }` | — | Agents this agent may hand work to in background threads. Gives it `start_thread`, `list_threads`, `read_thread` and `message_thread`. `maxActive` defaults to `4` and `maxWakes` to `3`. See [Threads](/agents/threads). |
 | `channels` | `ChannelPieceInstance[]` | — | Channel-capable piece instances, such as [Slack](/pieces/slack), that the agent answers in. Each instance needs factory `auth` and can belong to only one agent. |
 | `skills` | `SkillConfig[]` | — | Playbooks the agent loads on demand. See [Add skills](#add-skills). |
 | `artifacts` | `ArtifactKind[]` | — | Kinds of [artifacts](/chat/artifacts) the agent creates and edits with the person in the chat's side panel. The `general` preset has `[documentArtifact, pageArtifact]`. |
@@ -421,35 +421,7 @@ It returns `{ answer, sources, chatId }`: the text of the asked agent's last ste
 
 ## Hand work to threads
 
-List the agents an agent may hand work to in `threads`, and in a person's own chat it gets four tools. Only the chat's owner gets them: in a channel chat, such as one in [Slack](/pieces/slack), a turn by anyone else has none. A thread is a chat of its own that works in the background: `start_thread` returns at once, and the agent carries on.
-
-```ts
-export default buildConfig({
-  // required options omitted
-  ai: { turn: { job: true } },
-  agents: [
-    { slug: 'coordinator', threads: { agents: ['builder'], maxActive: 4 }, instructions: 'Plan, then hand off.' },
-    { slug: 'builder', instructions: 'Build what you are asked to.', tools: [runBuild] }
-  ]
-})
-```
-
-| Tool | Input | Returns |
-| --- | --- | --- |
-| `start_thread` | `{ agent, title, prompt, context? }` | `{ threadId, status: 'working' }`, before the thread's turn ends |
-| `list_threads` | `{ status? }` | `{ threads: [{ threadId, title, agent, status }] }`, newest first |
-| `read_thread` | `{ threadId }` | `{ threadId, status, turnId, answer?, pending? }` |
-| `message_thread` | `{ threadId, message, delivery?, expectedTurnId? }` | `{ threadId, sent: 'started' \| 'queued' }` |
-
-A refusal comes back as `{ error, code? }`, and nothing was started or sent: `thread.limit` when `maxActive` threads of the chat are `working` or `blocked`, `thread.not-found` for a chat that isn't a thread of the calling chat, and `thread.turn-changed`, with `currentTurnId`, when `expectedTurnId` is no longer the thread's turn.
-
-- **A thread is a chat.** It is stored in `chats` with `kind: 'thread'`, `parentChat` set to the chat that started it and the same owner. Its first message is `prompt`, then `context`; it never sees the parent's messages. The chat list leaves it out, and its person can open it by URL and write to it.
-- **Its `status` is saved on the chat:** `blocked` while it waits on a person, `failed`, `working`, `done` or `stopped`. Filter `chats` by `parentChat` and `status` to build your own view.
-- **It runs as its person,** the chat's owner, who must be allowed to use its agent when it starts and on every message, with their access, every client tool and approvals on, so a [question](/chat/questions) or an [approval](#ask-before-a-tool-runs) blocks it until the person answers in the thread. `read_thread` shows the parent what it waits on in `pending`. With `ai.turn.job` on, it runs as a [job turn](/chat/turns) and resumes after a redeploy.
-- **`start_thread` lists only the agents its person may use,** and is idempotent on its tool call: a retry of the same call returns the same thread.
-- **`answer` is the final text only** of the thread's last reply, never its tool output.
-- **`message_thread`** starts a turn on an idle thread, and queues the message on a busy or blocked one: `delivery: 'queue'`, the default, runs it after the current turn, and `'steer'` adds it to the running turn.
-- **Depth is 1.** A thread, a consult and a run outside a chat get none of the four tools, and the tools act only on the calling chat's own threads.
+List the agents an agent may hand work to in `threads`, and in a person's own chat it gets `start_thread`, `list_threads`, `read_thread` and `message_thread`. A thread is a chat of its own that works in the background, saves its status, and tells the chat that started it when it finishes. See [Threads](/agents/threads).
 
 ---
 
