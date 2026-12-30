@@ -72,9 +72,10 @@ const STATUS_WRITE_ATTEMPTS = 3;
  * stands, so a turn claimed while an earlier one saves its end still reads `working`; `state`
  * counts only while the row agrees or is a lease that ran out. It reads both again after each
  * write and saves again when either moved. A failed write is logged, never thrown, so the turn's
- * own state change always stands. It writes only these two columns, on a request of its own, so
- * it never saves an old copy of the chat's other fields, such as `deletedAt`, nor joins a
- * transaction another write on the turn's request opened.
+ * own state change always stands. It writes only these two columns, so it never saves an old copy
+ * of the chat's other fields, such as `deletedAt`. A turn run inside its caller's transaction
+ * writes them in that transaction, which already holds the chat's row, so they commit or roll
+ * back with the turn's own rows; any other turn writes them on a request of its own.
  */
 export async function writeThreadStatus({
   req: turnReq,
@@ -88,7 +89,8 @@ export async function writeThreadStatus({
   outcome?: TurnOutcome;
 }): Promise<void> {
   try {
-    const req = await turnReq.frogbot.createRequest({});
+    const req =
+      (await turnReq.transactionID) == null ? await turnReq.frogbot.createRequest({}) : turnReq;
 
     const collection = messagesConfig(req).chatsSlug;
 
