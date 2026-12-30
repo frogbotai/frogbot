@@ -68,6 +68,7 @@ const chatWriter: Access = ({ req }) => {
   return {
     'chat.user': { equals: id },
     'chat.channelKey': { exists: false },
+    'chat.kind': { not_equals: 'consult' },
     ...(canRunLater(req) ? {} : { status: { not_equals: 'queued' } }),
   };
 };
@@ -91,7 +92,7 @@ function createAccess(chatsSlug: string): Access {
       overrideAccess: true,
     })) as ChatDocument | null;
 
-    return !!chat && canWriteChat({ req, chat });
+    return !!chat && chat.kind !== 'consult' && canWriteChat({ req, chat });
   };
 }
 
