@@ -86,13 +86,13 @@ const waiting = await frogbot.find({
 
 When a thread's turn ends `done`, `failed` or `stopped`, its parent chat gets one message from code with the thread's id, how it ended and the final text of its reply. The same end never sends a second message, whether the turn finished, was settled, ran from a queue or resumed after a redeploy. A thread that starts working or blocks only changes its `status`: it tells the parent nothing and never wakes it.
 
-The message is queued in the parent. An idle parent with nothing waiting on the person runs a turn to read it. A busy parent, or one waiting on an approval or a question, reads it after that turn, and every result that came in meanwhile arrives in that one turn. A person's message carries every result waiting at that moment into the turn that answers it.
+The message is queued in the parent. An idle parent with nothing waiting on the person runs a turn to read it. A busy parent, or one waiting on an approval or a question, reads it after that turn, and every result that came in meanwhile arrives in that one turn. A message a person sends to an idle parent carries every result waiting at that moment into the turn that answers it. One the person queues behind a running turn waits its turn: results queued before it run first, as a wake-up.
 
 ## Wake-ups
 
 A turn the parent runs on its own to read results is a wake-up. At most `maxWakes` of them, `3` by default, run since a person last wrote in the chat. The count is parent turns, not results: every result already waiting when the parent wakes arrives in that one turn, and results that come in while it runs arrive together in the next. A message from a person sets the count back to zero.
 
-After the limit, or after the person stops the parent's turn, results wait in the parent's chat. Nothing is lost. `GET /api/agents/<slug>/chats/<chatId>/pending` says how many with `heldThreadResults`, which is `0` when none are held. They arrive with the turn that answers the person's next message, or on a resume:
+After the limit, or after the person stops the parent's turn, results wait in the parent's chat. Nothing is lost. `GET /api/agents/<slug>/chats/<chatId>/pending` says how many with `heldThreadResults`, which is `0` when none are held. They arrive with the turn that answers the person's next message to the idle chat, or on a resume:
 
 ```http
 POST /api/agents/coordinator/chats/CHAT_ID/threads/resume
