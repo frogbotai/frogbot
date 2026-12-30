@@ -29,8 +29,9 @@ type TakenTurn = {
 };
 
 /**
- * Queues the thread results again that `turn` had taken, when its server went away before the turn's
- * job was queued, so the chat reads them in a turn that runs, and gives back the wake-up it counted.
+ * Undoes a turn whose server went away before the turn's job was queued: queues the thread results it
+ * had taken again, so the chat reads them in a turn that runs, and gives back the wake-up it counted,
+ * also when it had taken no result yet.
  * It takes the row over first, so two servers never both do this: `undefined` when another one has.
  * A turn that runs in its request, or one that left something, is given back as it was.
  */
@@ -47,12 +48,14 @@ export async function takeBackNotices({
     return asItWas;
   }
 
-  const notices = await findUnreadNotices({ req, turn });
+  if (!(await neverStarted({ req, turn }))) return asItWas;
 
-  if (notices.length === 0) return asItWas;
+  const notices = await findUnreadNotices({ req, turn });
+  const woke = turn.wakeTurn === turn.attempt;
+
+  if (notices.length === 0 && !woke) return asItWas;
 
   const attempt = randomUUID();
-  const woke = turn.wakeTurn === turn.attempt;
 
   const taken = await compareAndSet({
     req,
@@ -86,6 +89,23 @@ export async function takeBackNotices({
   };
 }
 
+async function neverStarted({
+  req,
+  turn,
+}: {
+  req: FrogBotRequest;
+  turn: TurnDocument;
+}): Promise<boolean> {
+  const chat = await findChat({ req, chatId: turn.id });
+  const agent = chat?.agent ? req.frogbot.agents[chat.agent] : undefined;
+
+  if (!chat || chat.channelKey || !agent || !isJobTurn({ agent, config: req.frogbot.config })) {
+    return false;
+  }
+
+  return !(await findLoggedTurn({ req, chatId: turn.id, turnIds: [turn.attempt ?? undefined] }));
+}
+
 async function findUnreadNotices({
   req,
   turn,
@@ -93,18 +113,7 @@ async function findUnreadNotices({
   req: FrogBotRequest;
   turn: TurnDocument;
 }): Promise<TurnMessageDocument[]> {
-  const chat = await findChat({ req, chatId: turn.id });
-  const agent = chat?.agent ? req.frogbot.agents[chat.agent] : undefined;
-
-  if (!chat || chat.channelKey || !agent || !isJobTurn({ agent, config: req.frogbot.config })) {
-    return [];
-  }
-
-  if (await findLoggedTurn({ req, chatId: turn.id, turnIds: [turn.attempt ?? undefined] })) {
-    return [];
-  }
-
-  const sent = await findSentMessages({ req, chatId: chat.id, overrideAccess: true });
+  const sent = await findSentMessages({ req, chatId: turn.id, overrideAccess: true });
 
   return sent
     .slice(sent.findLastIndex(({ role }) => role === 'assistant') + 1)

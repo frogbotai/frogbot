@@ -11,6 +11,7 @@ import {
 } from 'frogbot/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { chargeThreadWake } from '../../../packages/frogbot/src/chat/turn/threadWakes.js';
 import type { BootedFrogBot } from '../../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../../__helpers/shared/bootFrogBot';
 import { clearAndSeed } from '../../__helpers/shared/clearAndSeed';
@@ -148,7 +149,10 @@ describe("thread results after the parent's server went away", () => {
     // eslint-disable-next-line no-restricted-syntax -- proves no turn starts: a sweep that wakes nobody leaves no event to wait on
     new Promise((resolve) => setTimeout(resolve, 300));
 
-  async function expectOneDelivery(...results: string[]): Promise<void> {
+  async function expectOneDelivery(
+    { threadWakes }: { threadWakes: number },
+    ...results: string[]
+  ): Promise<void> {
     await vi.waitFor(async () => {
       expect(await replies()).toHaveLength(1);
       expect((await turn())?.state).toBe('idle');
@@ -158,7 +162,7 @@ describe("thread results after the parent's server went away", () => {
     await settle();
 
     expect(wakes()).toHaveLength(1);
-    expect((await turn())?.threadWakes).toBe(1);
+    expect((await turn())?.threadWakes).toBe(threadWakes);
     expect((await notices()).map(({ status }) => status)).toEqual(results.map(() => 'active'));
 
     for (const result of results) {
@@ -197,7 +201,7 @@ describe("thread results after the parent's server went away", () => {
       expect(wakes()).toHaveLength(0);
 
       await sweep();
-      await expectOneDelivery('RESULT-A');
+      await expectOneDelivery({ threadWakes: 1 }, 'RESULT-A');
     },
   );
 
@@ -221,7 +225,7 @@ describe("thread results after the parent's server went away", () => {
     });
 
     await sweep();
-    await expectOneDelivery('RESULT-A');
+    await expectOneDelivery({ threadWakes: 1 }, 'RESULT-A');
 
     expect(JSON.stringify(wakes()[0].messages)).not.toContain('RESULT-LATER');
   });
@@ -267,6 +271,90 @@ describe("thread results after the parent's server went away", () => {
     await vi.waitFor(() => expect(vi.isMockFunction(booted.frogbot.jobs.queue)).toBe(false), wait);
   }
 
+  async function setWakes(threadWakes: number): Promise<void> {
+    await booted.payload.db.updateOne({
+      collection: turnsSlug,
+      where: { id: { equals: String(parent) } },
+      data: { threadWakes },
+    });
+  }
+
+  it.each([
+    ['its first wake-up', 0],
+    ['its last wake-up', 2],
+  ])(
+    'counts %s once when the server died after counting it and before reading a result',
+    async (_, used) => {
+      const req = await ownerRequest();
+      const claim = await claimTurn({ req, chatId: parent, from: 'idle' });
+
+      model.respond(
+        { text: 'RESULT-A' },
+        { text: 'RESULT-B' },
+        { when: coordinator, text: 'Received both.' },
+      );
+
+      await setWakes(used);
+      await start('api');
+      await start('web');
+      await vi.waitFor(async () => expect(await notices()).toHaveLength(2), wait);
+
+      expect(await chargeThreadWake({ req: req as never, claim: claim!, maxWakes: 3 })).toBe(true);
+      expect(await turn()).toMatchObject({
+        state: 'running',
+        job: null,
+        wakeTurn: claim!.attempt,
+        threadWakes: used + 1,
+      });
+      expect((await notices()).map(({ status }) => status)).toEqual(['queued', 'queued']);
+
+      await sweep();
+
+      expect(wakes()).toHaveLength(0);
+
+      await expireLease();
+      await Promise.all([sweep(), sweep()]);
+      await expectOneDelivery({ threadWakes: used + 1 }, 'RESULT-A', 'RESULT-B');
+    },
+  );
+
+  it('gives the last wake-up back when the result changed before the chat could read it', async () => {
+    const findByID = booted.frogbot.findByID.bind(booted.frogbot);
+    const claim = await claimTurn({ req: await ownerRequest(), chatId: parent, from: 'idle' });
+    let changed = false;
+
+    await releaseTurn({ req: await ownerRequest(), claim: claim!, state: 'idle' });
+    await setWakes(2);
+
+    vi.spyOn(booted.frogbot, 'findByID').mockImplementation(
+      async (args: Parameters<typeof findByID>[0]) => {
+        const doc = await findByID(args);
+
+        if (!changed && args.collection === turnsSlug && args.id === String(parent)) {
+          const [notice] = doc && 'state' in doc && doc.state === 'running' ? await notices() : [];
+
+          if (notice) {
+            changed = true;
+
+            await booted.payload.db.updateOne({
+              collection: messagesSlug,
+              id: notice.id,
+              data: { version: (notice.version ?? 0) + 1 },
+            });
+          }
+        }
+
+        return doc;
+      },
+    );
+
+    model.respond({ text: 'RESULT-A' }, { when: coordinator, text: 'Received.' });
+    await start();
+    await expectOneDelivery({ threadWakes: 3 }, 'RESULT-A');
+
+    expect(changed).toBe(true);
+  });
+
   it('runs a wake-up whose job never started, and counts it once', async () => {
     model.respond({ text: 'RESULT-A' }, { when: coordinator, text: 'Received.' });
     await dieBeforeParentJob();
@@ -279,7 +367,7 @@ describe("thread results after the parent's server went away", () => {
 
     await expireLease();
     await Promise.all([sweep(), sweep()]);
-    await expectOneDelivery('RESULT-A');
+    await expectOneDelivery({ threadWakes: 1 }, 'RESULT-A');
   });
 
   it('keeps the results of a stopped wake-up whose job never started held', async () => {
@@ -390,7 +478,7 @@ describe("thread results after the parent's server went away", () => {
     model.respond({ text: 'RESULT-A' }, { when: coordinator, text: 'Received.' });
     const thread = await start();
 
-    await expectOneDelivery('RESULT-A');
+    await expectOneDelivery({ threadWakes: 1 }, 'RESULT-A');
     model.respond({ text: 'RESULT-B' }, { when: coordinator, text: 'Received again.' });
     await exchange(thread, 'worker', 1);
     await vi.waitFor(async () => expect(await replies()).toHaveLength(2), wait);

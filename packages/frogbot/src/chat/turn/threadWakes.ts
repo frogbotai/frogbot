@@ -13,7 +13,12 @@ export const THREAD_NOTICE_NONCE = 'thread-notice:';
 
 const CHARGE_ATTEMPTS = 3;
 
-type WakeRow = { threadWakes?: number | null; threadsHeld?: boolean | null };
+type WakeRow = {
+  threadWakes?: number | null;
+  threadsHeld?: boolean | null;
+  attempt?: string | null;
+  wakeTurn?: string | null;
+};
 
 /** Whether some agent has `threads`, so the turn rows keep the wake count and the hold. */
 export function usesThreads({
@@ -59,18 +64,9 @@ export async function chargeThreadWake({
   maxWakes: number;
 }): Promise<boolean> {
   for (let attempt = 0; attempt < CHARGE_ATTEMPTS; attempt += 1) {
-    const turn = (await req.frogbot.findByID({
-      collection: CHAT_TURNS_SLUG,
-      id: String(claim.chatId),
-      depth: 0,
-      disableErrors: true,
-      req,
-      overrideAccess: true,
-    })) as (WakeRow & { attempt?: string | null }) | null;
+    const turn = await findWakeRow({ req, claim });
 
-    if (!turn || turn.attempt !== claim.attempt || holdsThreadResults({ turn, maxWakes })) {
-      return false;
-    }
+    if (!turn || holdsThreadResults({ turn, maxWakes })) return false;
 
     const wakes = turn.threadWakes ?? 0;
 
@@ -94,6 +90,57 @@ export async function chargeThreadWake({
   }
 
   return false;
+}
+
+/** Gives back the wake-up counted for `claim`, whose turn read no result, while it still holds the chat. */
+export async function refundThreadWake({
+  req,
+  claim,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+}): Promise<void> {
+  for (let attempt = 0; attempt < CHARGE_ATTEMPTS; attempt += 1) {
+    const turn = await findWakeRow({ req, claim });
+    const wakes = turn?.threadWakes ?? 0;
+
+    if (turn?.wakeTurn !== claim.attempt || wakes === 0) return;
+
+    const refunded = await compareAndSet({
+      req,
+      collection: CHAT_TURNS_SLUG,
+      where: {
+        and: [
+          { id: { equals: String(claim.chatId) } },
+          { attempt: { equals: claim.attempt } },
+          { wakeTurn: { equals: claim.attempt } },
+          { threadWakes: { equals: wakes } },
+        ],
+      },
+      data: { threadWakes: wakes - 1, wakeTurn: null },
+    });
+
+    if (refunded) return;
+  }
+}
+
+async function findWakeRow({
+  req,
+  claim,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+}): Promise<WakeRow | undefined> {
+  const turn = (await req.frogbot.findByID({
+    collection: CHAT_TURNS_SLUG,
+    id: String(claim.chatId),
+    depth: 0,
+    disableErrors: true,
+    req,
+    overrideAccess: true,
+  })) as WakeRow | null;
+
+  return turn?.attempt === claim.attempt ? turn : undefined;
 }
 
 /**

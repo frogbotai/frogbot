@@ -21,6 +21,7 @@ import {
   DEFAULT_MAX_WAKES,
   holdsThreadResults,
   isThreadNotice,
+  refundThreadWake,
   resetThreadWakes,
   usesThreads,
 } from './threadWakes.js';
@@ -113,6 +114,7 @@ export async function runQueuedTurn({
   if (!claim) return;
 
   let started = false;
+  let unreadWake = false;
   let promoteNext = false;
   let ranNothing = false;
 
@@ -141,8 +143,10 @@ export async function runQueuedTurn({
     const wake = isThreadNotice(message);
     const notices = wake || isPersonMessage(message) ? queued.filter(isThreadNotice) : [];
 
-    if (wake && !attended && !(await chargeThreadWake({ req: baseReq, claim, maxWakes }))) {
-      return;
+    if (wake && !attended) {
+      if (!(await chargeThreadWake({ req: baseReq, claim, maxWakes }))) return;
+
+      unreadWake = true;
     }
 
     const createdAt = new Date().toISOString();
@@ -157,6 +161,8 @@ export async function runQueuedTurn({
 
       return;
     }
+
+    unreadWake = false;
 
     await activateNotices({
       req: baseReq,
@@ -188,6 +194,8 @@ export async function runQueuedTurn({
     await turn?.persistence;
   } finally {
     if (!started) {
+      if (unreadWake) await refundThreadWake({ req: baseReq, claim });
+
       const released = await releaseTurn({ req: baseReq, claim, state: 'idle' });
 
       if (released && promoteNext) await promoteQueuedMessage({ req: baseReq, chatId });
