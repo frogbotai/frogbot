@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { ChatPlatformAdapter } from '../../../../packages/ui/src/chat/adapter';
@@ -87,7 +88,8 @@ describe('data and boundary parts', () => {
 describe('CompactionPart', () => {
   const registered = [{ kind: 'compaction', render: CompactionPart }];
 
-  it('shows the summary between the dividers with the usage once completed', () => {
+  it('keeps the summary and usage inside one keyboard-accessible divider', async () => {
+    const user = userEvent.setup();
     const { container } = renderWith(
       registered,
       compaction({
@@ -98,15 +100,31 @@ describe('CompactionPart', () => {
       }),
     );
 
-    const dividers = [...container.querySelectorAll('.fb-separator-text__label')].map(
-      (label) => label.textContent,
-    );
+    const toggle = screen.getByRole('button', { name: 'Chat compacted', expanded: false });
 
-    expect(dividers).toEqual(['Compaction started', 'Chat compacted · 12K in · 1.2K out']);
+    expect(container.querySelectorAll('.fb-separator-text__label')).toHaveLength(1);
+    expect(screen.queryByText('Compaction started')).toBeNull();
+    expect(screen.queryByText('deploying')).toBeNull();
+    expect(screen.queryByText('12K in · 1.2K out')).toBeNull();
+
+    await user.tab();
+
+    expect(document.activeElement).toBe(toggle);
+
+    await user.keyboard('{Enter}');
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText('deploying').tagName).toBe('STRONG');
+    expect(screen.getByText('12K in · 1.2K out')).toBeTruthy();
+
+    await user.keyboard(' ');
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('deploying')).toBeNull();
   });
 
-  it('omits the usage without tokens', () => {
+  it('opens a manual summary without showing zero token usage', async () => {
+    const user = userEvent.setup();
     const { container } = renderWith(
       registered,
       compaction({
@@ -117,18 +135,33 @@ describe('CompactionPart', () => {
       }),
     );
 
-    expect(container.querySelectorAll('.fb-separator-text__label')[1].textContent).toBe(
-      'Chat compacted',
-    );
+    await user.click(screen.getByRole('button', { name: 'Chat compacted', expanded: false }));
+
+    expect(screen.getByText('Done')).toBeTruthy();
+    expect(container.textContent).not.toContain(' in · ');
+  });
+
+  it('renders a static divider when there is nothing to expand', () => {
+    renderWith(registered, compaction({ status: 'completed', reason: 'auto', summary: '  ' }));
+
+    expect(screen.getByText('Chat compacted')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('shows Compacting… without usage or a closing divider while running', () => {
     const { container } = renderWith(
       registered,
-      compaction({ status: 'running', reason: 'auto', tokens: { input: 5, output: 5 } }),
+      compaction({
+        status: 'running',
+        reason: 'auto',
+        summary: 'Partial',
+        tokens: { input: 5, output: 5 },
+      }),
     );
 
     expect(screen.getByRole('status').textContent).toBe('Compacting…');
+    expect(container.querySelector('.fb-glow-spinner')).toBeTruthy();
+    expect(screen.queryByText('Partial')).toBeNull();
     expect(container.querySelectorAll('.fb-separator-text__label')).toHaveLength(1);
     expect(container.textContent).not.toContain(' in · ');
   });
