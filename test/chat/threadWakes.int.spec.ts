@@ -577,15 +577,18 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     expect(await heldResults(parent)).toBe(1);
 
     model.respond({ when: threader, text: 'Read it.' });
+    model.respond({ when: threader, text: 'Now answering the queued message.' });
 
     expect(await resume(parent)).toBe(202);
 
-    await vi.waitFor(() => expect(wakes()).toBe(2));
+    await vi.waitFor(() => expect(wakes()).toBe(3));
+    await idle(parent.id);
 
-    const resumed = model.requests.filter(threader)[1];
+    const [, resumed, next] = model.requests.filter(threader);
 
     expect(lastUserText(resumed)).toContain('Closed T-1.');
     expect(JSON.stringify(resumed.messages)).not.toContain('Queued before stop.');
+    expect(lastUserText(next)).toContain('Queued before stop.');
   });
 
   it('answers 409 to a resume while the parent is busy, and keeps the results held', async () => {
