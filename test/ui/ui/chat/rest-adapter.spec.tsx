@@ -108,6 +108,63 @@ function problem(code: string, detail: string, data?: Record<string, unknown>) {
 describe('createRestChatAdapter', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it('steers via the native send endpoint with the same nonce on retry', async () => {
+    const { adapter, calls } = adapterFor({
+      'POST /agents/developer?wait=false': () =>
+        Response.json({ status: 'queued', delivery: 'steer', chatId: 7 }, { status: 202 }),
+    });
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await adapter.steerMessage!(7, message, {
+        agent: 'developer',
+        model: 'test',
+        reasoning: 'low',
+      });
+    }
+
+    expect(calls).toHaveLength(2);
+    expect(calls[0].body).toEqual({
+      chatId: 7,
+      messages: [message],
+      model: 'test',
+      reasoning: 'low',
+      delivery: 'steer',
+      clientNonce: message.id,
+    });
+    expect(calls[1].body).toEqual(calls[0].body);
+    expect(calls[0].path).toBe('/agents/developer?wait=false');
+    expect(calls[0].headers.get('authorization')).toBe('Bearer runtime');
+  });
+
+  it('resolves the agent from the chat for legacy two-argument calls', async () => {
+    const { adapter, calls } = adapterFor({
+      'GET /conversations/7?depth=0': () => Response.json({ id: 7, agent: 'developer' }),
+      'POST /agents/developer?wait=false': () => Response.json({ status: 'started', chatId: 7 }),
+    });
+
+    await adapter.steerMessage!(7, message);
+
+    expect(calls.map(({ path }) => path)).toEqual([
+      '/conversations/7?depth=0',
+      '/agents/developer?wait=false',
+    ]);
+  });
+
+  it('checks steer attachments before sending and propagates server refusals', async () => {
+    const { adapter, calls } = adapterFor({
+      'POST /agents/developer?wait=false': sdkError(403, { errors: [{ message: 'Forbidden' }] }),
+    });
+
+    const context = { agent: 'developer' };
+    const file = { type: 'file', mediaType: 'text/plain', url: 'data:text/plain,test' } as const;
+
+    await expect(adapter.steerMessage!(7, { ...message, parts: [file] }, context)).rejects.toThrow(
+      'stable FrogBot file reference',
+    );
+    expect(calls).toHaveLength(0);
+    await expect(adapter.steerMessage!(7, message, context)).rejects.toThrow();
+  });
+
   it('merges /frogbot profiles into the /agents list and reads transcription', async () => {
     const { adapter, calls } = adapterFor(undefined, false);
 

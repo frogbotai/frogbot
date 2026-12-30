@@ -21,7 +21,7 @@ import type { ArtifactSaveResult, StoredArtifact } from '../artifacts/types.js';
 import { kindFrom } from '../attachment-kind.js';
 import { type MessageDocument, messageDocumentToUIMessage, messageSummaries } from '../messages.js';
 import { dictateLive } from './dictate.js';
-import { FrogBotChatTransport, prepareChatRequest } from './transport.js';
+import { chatRequestBody, FrogBotChatTransport, prepareChatRequest } from './transport.js';
 
 export type RestChatAdapterOptions = {
   apiBase?: string;
@@ -216,6 +216,18 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         stopTurn: (chatId, turnId) => stopTurn(agent, chatId, turnId),
         prepareSendMessagesRequest: prepareChatRequest(request),
       }),
+    steerMessage: async (chatId, message, context) => {
+      const agent =
+        context?.agent ??
+        (await chatRequest<ChatDocument>(sdk, `${await chatPath(chatId)}?depth=0`)).agent;
+
+      const body = chatRequestBody([message], { ...context, chatId });
+
+      await chatRequest(sdk, `/agents/${encodeURIComponent(agent)}?wait=false`, {
+        method: 'POST',
+        json: { ...body, delivery: 'steer', clientNonce: message.id },
+      });
+    },
     listChats: async ({ agent, page, limit }) => {
       const params = new URLSearchParams({
         depth: '0',

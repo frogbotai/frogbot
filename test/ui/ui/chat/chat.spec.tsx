@@ -2548,6 +2548,7 @@ describe('Chat queue', () => {
   });
 
   it('offers Steer only when the adapter can steer', async () => {
+    setAdapter(undefined, ['steerMessage']);
     render(<Chat {...props} defaultChatId="one" />);
 
     await queue('Later');
@@ -2624,6 +2625,107 @@ describe('Chat queue', () => {
     await act(() => Promise.resolve());
 
     expect(rows()).toEqual([]);
+    expect(state.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['before', ['accept', 'finish']],
+    ['after', ['finish', 'accept']],
+  ] as const)(
+    'reconciles a steer acknowledged %s the turn closes without sending it again',
+    async (_timing, order) => {
+      const accepted = Promise.withResolvers<void>();
+      const loadMessages = vi.fn(() => Promise.resolve({ messages: [message], queued: [] }));
+
+      state.adapter = {
+        ...state.adapter,
+        steerMessage: () => accepted.promise,
+        loadMessages,
+        loadTurnState: () => Promise.resolve('idle'),
+      };
+
+      render(<Chat {...props} defaultChatId="one" />);
+
+      await queue('Skip the footer');
+      fireEvent.click(row('Skip the footer').getByRole('button', { name: 'Steer' }));
+      const actions = {
+        accept: () => accepted.resolve(),
+        finish: () =>
+          state.options?.onFinish?.({
+            message,
+            messages: [message],
+            isAbort: false,
+            isDisconnect: false,
+            isError: false,
+          }),
+      };
+
+      for (const action of order) {
+        await act(() => Promise.resolve(actions[action]()));
+      }
+
+      await waitFor(() => expect(loadMessages).toHaveBeenCalledOnce());
+
+      expect(rows()).toEqual([]);
+      expect(state.sendMessage).not.toHaveBeenCalled();
+    },
+  );
+
+  it('shows a steered message once the first turn of a new chat closes', async () => {
+    const created = captureChatId();
+    const loadMessages = vi.fn(() => Promise.resolve({ messages: [message], queued: [] }));
+
+    state.adapter = {
+      ...state.adapter,
+      steerMessage: () => Promise.resolve(),
+      loadMessages,
+      loadTurnState: () => Promise.resolve('idle'),
+    };
+
+    render(<Chat {...props} />);
+    act(() => created.report?.('new-chat'));
+
+    await queue('Skip the footer');
+    fireEvent.click(row('Skip the footer').getByRole('button', { name: 'Steer' }));
+    await act(() => Promise.resolve());
+
+    act(() =>
+      state.options?.onFinish?.({
+        message,
+        messages: [message],
+        isAbort: false,
+        isDisconnect: false,
+        isError: false,
+      }),
+    );
+
+    await waitFor(() => expect(state.setMessages).toHaveBeenCalledWith([message]));
+
+    expect(loadMessages).toHaveBeenCalledWith('new-chat');
+    expect(rows()).toEqual([]);
+  });
+
+  it('keeps a rejected steer when the running turn closes first', async () => {
+    const accepted = Promise.withResolvers<void>();
+    state.adapter = { ...state.adapter, steerMessage: () => accepted.promise };
+    render(<Chat {...props} defaultChatId="one" />);
+
+    await queue('Skip the footer');
+    fireEvent.click(row('Skip the footer').getByRole('button', { name: 'Steer' }));
+
+    act(() =>
+      state.options?.onFinish?.({
+        message,
+        messages: [message],
+        isAbort: false,
+        isDisconnect: false,
+        isError: false,
+      }),
+    );
+
+    await act(() => Promise.resolve(accepted.reject(new Error('Try again'))));
+
+    expect(rows()).toEqual(['Paused Skip the footer']);
     expect(state.sendMessage).not.toHaveBeenCalled();
   });
 
