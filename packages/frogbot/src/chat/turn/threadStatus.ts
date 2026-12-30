@@ -5,10 +5,7 @@ import { CHAT_TURNS_SLUG } from '../collections/turns.js';
 import { messagesConfig } from './messages.js';
 import type { TurnState } from './types.js';
 
-/**
- * Where a thread stands, strongest first: when one status stands for several threads, the first
- * one any of them has wins.
- */
+/** Where a thread stands. */
 export const THREAD_STATUSES = ['blocked', 'failed', 'working', 'done', 'stopped'] as const;
 
 export type ThreadStatus = (typeof THREAD_STATUSES)[number];
@@ -36,19 +33,6 @@ export function threadStatus({
   if (state === 'awaiting') return 'blocked';
 
   return IDLE_STATUS[lastOutcome ?? 'stopped'];
-}
-
-/** The one status that stands for all of `statuses`, as a parent's summary shows it. */
-export function topThreadStatus(statuses: Iterable<ThreadStatus>): ThreadStatus | undefined {
-  let top: number | undefined;
-
-  for (const status of statuses) {
-    const rank = THREAD_STATUSES.indexOf(status);
-
-    if (top === undefined || rank < top) top = rank;
-  }
-
-  return top === undefined ? undefined : THREAD_STATUSES[top];
 }
 
 type StatusChat = {

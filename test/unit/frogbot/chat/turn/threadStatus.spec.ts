@@ -6,7 +6,6 @@ vi.mock('../../../../../packages/frogbot/src/database/compareAndSet.js', () => (
 
 import {
   threadStatus,
-  topThreadStatus,
   writeThreadStatus,
 } from '../../../../../packages/frogbot/src/chat/turn/threadStatus.js';
 import type { FrogBotRequest } from '../../../../../packages/frogbot/src/types/request.js';
@@ -55,20 +54,6 @@ describe('threadStatus', () => {
     ['idle', undefined, 'stopped'],
   ] as const)('reads a %s turn whose last turn %s as %s', (state, lastOutcome, status) => {
     expect(threadStatus({ state, lastOutcome })).toBe(status);
-  });
-});
-
-describe('topThreadStatus', () => {
-  it('ranks blocked over failed over working over done over stopped', () => {
-    expect(topThreadStatus(['done', 'working', 'stopped'])).toBe('working');
-    expect(topThreadStatus(['working', 'failed'])).toBe('failed');
-    expect(topThreadStatus(['failed', 'blocked', 'working'])).toBe('blocked');
-    expect(topThreadStatus(['stopped', 'done'])).toBe('done');
-    expect(topThreadStatus(['stopped'])).toBe('stopped');
-  });
-
-  it('has no status for no threads', () => {
-    expect(topThreadStatus([])).toBeUndefined();
   });
 });
 
