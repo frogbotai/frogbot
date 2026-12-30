@@ -673,9 +673,9 @@ describe('thread tools: start, list, read and message background threads', () =>
       });
     }
 
-    const { threads } = await call<ListThreadsResult>('list_threads', parent, {});
+    const result = await call<ListThreadsResult>('list_threads', parent, {});
 
-    expect(threads).toHaveLength(51);
+    expect('threads' in result && result.threads).toHaveLength(51);
   });
 
   it('lists only the agents the person may use in the start_thread description', async () => {
