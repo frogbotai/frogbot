@@ -1,6 +1,12 @@
+import { compactedHistory, isCompactionPart } from '../../chat/compaction/history.js';
 import { finalText } from '../../chat/finalText.js';
 import { messagesToUIMessages } from '../../chat/messagesToUIMessages.js';
-import { findTurnMessage, getPendingCalls, messagesConfig } from '../../chat/turn/messages.js';
+import {
+  findTurnMessage,
+  getPendingCalls,
+  loadChatHistory,
+  messagesConfig,
+} from '../../chat/turn/messages.js';
 import { findTurn } from '../../chat/turn/state.js';
 import type { ThreadStatus } from '../../chat/turn/threadStatus.js';
 import type { ToolCtx } from '../../tools/types.js';
@@ -59,8 +65,25 @@ export async function readThread(
   ]);
 
   const status = savedStatus(thread, turn?.state ?? 'idle');
-  const answer =
-    status === 'working' ? '' : finalText(message && messagesToUIMessages([message])[0]);
+  let reply = message && messagesToUIMessages([message])[0];
+
+  if (
+    status === 'done' &&
+    reply?.parts.length === 1 &&
+    isCompactionPart(reply.parts[0]) &&
+    reply.parts[0].data.reason === 'manual' &&
+    reply.parts[0].data.status === 'completed'
+  ) {
+    const history = await loadChatHistory({
+      req,
+      chatId: thread.id,
+      tools: req.frogbot.agents[thread.agent ?? '']?.aiAgent.tools ?? {},
+    });
+
+    reply = compactedHistory(history).messages.at(-1);
+  }
+
+  const answer = status !== 'working' && reply?.role === 'assistant' ? finalText(reply) : '';
 
   const pending =
     status === 'blocked' && message
