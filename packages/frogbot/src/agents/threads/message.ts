@@ -2,14 +2,29 @@ import { resolveChatContext } from '../../chat/chatContext.js';
 import { findTurn } from '../../chat/turn/state.js';
 import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { ToolCtx } from '../../tools/types.js';
-import { findThread, notFound, runThreadTurn, textMessage, threadRequest } from './chats.js';
+import {
+  findThread,
+  notFound,
+  oneAtATime,
+  runThreadTurn,
+  textMessage,
+  threadRequest,
+} from './chats.js';
 import type { MessageThreadInput, MessageThreadResult } from './types.js';
 
 /**
  * Sends `message` to a thread of the calling chat as its person would: an idle thread starts a
- * turn, a busy or blocked one gets it queued, or steered into the running turn.
+ * turn, a busy or blocked one gets it queued, or steered into the running turn. Messages to one
+ * thread go one at a time in this process, so `expectedTurnId` holds for parallel calls.
  */
-export async function messageThread(
+export function messageThread(
+  input: MessageThreadInput,
+  ctx: ToolCtx,
+): Promise<MessageThreadResult> {
+  return oneAtATime(`message:${String(input.threadId)}`, () => send(input, ctx));
+}
+
+async function send(
   { threadId, message, delivery = 'queue', expectedTurnId }: MessageThreadInput,
   ctx: ToolCtx,
 ): Promise<MessageThreadResult> {

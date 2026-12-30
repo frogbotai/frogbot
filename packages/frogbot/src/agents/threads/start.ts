@@ -9,6 +9,7 @@ import { assertAgentAccess } from '../service.js';
 import type { ThreadChat } from './chats.js';
 import {
   findThreadParent,
+  oneAtATime,
   runThreadTurn,
   savedStatus,
   textMessage,
@@ -19,8 +20,6 @@ import type { StartThreadInput, StartThreadResult } from './types.js';
 /** How many threads of one chat may be working or blocked at once when `threads.maxActive` is unset. */
 export const DEFAULT_MAX_ACTIVE_THREADS = 4;
 
-const starting = new Map<string, Promise<unknown>>();
-
 /**
  * Starts a thread and returns before its turn ends. Starts of one chat run one at a time in this
  * process, so `maxActive` holds for parallel calls. Every refusal comes back as `{ error }`.
@@ -29,15 +28,8 @@ export async function startThread(
   input: StartThreadInput,
   ctx: ToolCtx,
 ): Promise<StartThreadResult> {
-  const key = String(ctx.agent.chatId);
-  const before = starting.get(key) ?? Promise.resolve();
-  const run = before.then(() => start(input, ctx));
-  const settled = run.catch(() => {});
-
-  starting.set(key, settled);
-
   try {
-    return await run;
+    return await oneAtATime(`start:${String(ctx.agent.chatId)}`, () => start(input, ctx));
   } catch (error) {
     if (!isFrogBotError(error)) {
       ctx.req.frogbot.logger.error(
@@ -52,8 +44,6 @@ export async function startThread(
           ? error.message
           : 'The thread failed to start.',
     };
-  } finally {
-    if (starting.get(key) === settled) starting.delete(key);
   }
 }
 
