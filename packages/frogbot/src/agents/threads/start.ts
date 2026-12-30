@@ -5,11 +5,11 @@ import type { DocID } from '../../collections/config/types.js';
 import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { ToolCtx } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { oneAtATime } from '../../utilities/oneAtATime.js';
 import { assertAgentAccess } from '../service.js';
 import type { ThreadChat } from './chats.js';
 import {
   findThreadParent,
-  oneAtATime,
   runThreadTurn,
   savedStatus,
   textMessage,

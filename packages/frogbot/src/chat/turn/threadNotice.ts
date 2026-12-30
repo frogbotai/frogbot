@@ -1,14 +1,14 @@
 import { generateId } from 'ai';
 
-import { finalText } from '../../agents/askAgent/run.js';
 import type { ThreadChat } from '../../agents/threads/chats.js';
-import { oneAtATime, threadRequest } from '../../agents/threads/chats.js';
 import type { DocID } from '../../collections/config/types.js';
 import { transactionEnded } from '../../jobs/transactions.js';
 import type { FrogBotRequest } from '../../types/request.js';
+import { oneAtATime } from '../../utilities/oneAtATime.js';
 import { relationID } from '../../utilities/relationID.js';
+import { chatOwnerId } from '../access/canWriteChat.js';
+import { finalText } from '../finalText.js';
 import { messagesToUIMessages } from '../messagesToUIMessages.js';
-import { actorFromRequest } from './actor.js';
 import { findTurnMessage, messagesConfig } from './messages.js';
 import { promoteQueuedMessage } from './queue.js';
 import type { TurnOutcome } from './threadStatus.js';
@@ -80,9 +80,9 @@ async function sendNotice({
   const sent = await oneAtATime(`notice:${String(parentId)}`, async () => {
     if ((await findNotices({ req, parentId, clientNonce })).length > 0) return false;
 
-    const ownerReq = await threadRequest({ req, chat: parent });
+    const owner = chatOwnerId(parent);
 
-    if (!ownerReq) return false;
+    if (owner === null) return false;
 
     const reply = await findTurnMessage({ req, chatId: thread.id });
     const answer = finalText(reply && messagesToUIMessages([reply])[0]);
@@ -96,7 +96,7 @@ async function sendNotice({
         chat: parentId,
         role: 'user',
         parts: [{ type: 'text', text: noticeText({ thread, outcome, answer }) }],
-        author: actorFromRequest(ownerReq, { via: 'code' }),
+        author: { user: { collection: req.frogbot.config.admin.user, id: owner }, via: 'code' },
         status: 'queued',
         delivery: 'queue',
         clientNonce,

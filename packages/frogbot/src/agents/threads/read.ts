@@ -1,9 +1,9 @@
+import { finalText } from '../../chat/finalText.js';
 import { messagesToUIMessages } from '../../chat/messagesToUIMessages.js';
 import { findTurnMessage, getPendingCalls, messagesConfig } from '../../chat/turn/messages.js';
 import { findTurn } from '../../chat/turn/state.js';
 import type { ThreadStatus } from '../../chat/turn/threadStatus.js';
 import type { ToolCtx } from '../../tools/types.js';
-import { finalText } from '../askAgent/run.js';
 import type { ThreadChat } from './chats.js';
 import { findThread, findThreadParent, notFound, savedStatus } from './chats.js';
 import type { ListThreadsResult, ReadThreadResult, ThreadSummary } from './types.js';
