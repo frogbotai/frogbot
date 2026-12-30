@@ -13,6 +13,7 @@ import {
 import { Dialog, DialogContent, DialogTitle } from '../../../components/dialog.js';
 import { Shortcut } from '../../../components/shortcut.js';
 import { useNavAdapter } from '../../../nav/adapter.js';
+import type { Translate } from '../../views/notify.js';
 import type { PaletteModel } from './buildPaletteModel.js';
 import { filterRows } from './fuzzyMatch.js';
 import { type RecordResult, searchCollection } from './searchRecords.js';
@@ -121,17 +122,16 @@ export function RecordPalette({ collections, rows }: RecordPaletteProps) {
 
   const targets = new Map<string, Target>();
 
-  const rowGroups: CommandMenuGroup[] = filterRows(rows, value).map(({ group, rows: matched }) => ({
-    id: `rows:${group ?? ''}`,
-    items: matched.map((row) => {
+  const rowGroup: CommandMenuGroup = {
+    id: 'rows',
+    items: filterRows(rows, value).map((row) => {
       const id = `row:${row.path}`;
 
       targets.set(id, { createPath: row.createPath, path: row.path });
 
-      return { id, label: highlight(row.label, row.matchIndices) };
+      return { icon: row.icon, id, label: highlight(row.label, row.matchIndices) };
     }),
-    label: group ?? undefined,
-  }));
+  };
 
   const recordGroups: CommandMenuGroup[] = text
     ? collections.flatMap(({ label, slug }) => {
@@ -155,7 +155,7 @@ export function RecordPalette({ collections, rows }: RecordPaletteProps) {
 
               return { id, label: record.title };
             }),
-            label,
+            label: (t as Translate)('frogbot:commandPaletteResultsIn', { label }),
             loading: state === 'loading',
           },
         ];
@@ -217,7 +217,7 @@ export function RecordPalette({ collections, rows }: RecordPaletteProps) {
                 </span>
               </>
             )}
-            groups={[...rowGroups, ...recordGroups]}
+            groups={[rowGroup, ...recordGroups]}
             label={title}
             placeholder={t('commandPalette:placeholder')}
             value={value}

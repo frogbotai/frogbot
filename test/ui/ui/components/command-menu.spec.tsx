@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -59,6 +59,44 @@ describe('CommandMenu', () => {
     expect(screen.getByRole('option', { name: 'Home' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('option', { name: 'Home' }).className).toContain(
       'fb-command-menu__item--active',
+    );
+  });
+
+  it('draws an item icon before its label, hidden from screen readers, and none when unset', () => {
+    render(
+      <Harness
+        groups={[
+          {
+            id: 'go',
+            items: [
+              { icon: <svg data-testid="icon" />, id: 'home', label: 'Home' },
+              { id: 'plain', label: 'Plain' },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    const home = screen.getByRole('option', { name: 'Home' });
+    const icon = home.querySelector('.fb-command-menu__icon');
+
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.nextElementSibling?.className).toBe('fb-command-menu__label');
+    expect(
+      screen.getByRole('option', { name: 'Plain' }).querySelector('.fb-command-menu__icon'),
+    ).toBeNull();
+  });
+
+  it.each<[string, ReactNode]>([
+    ['undefined', undefined],
+    ['null', null],
+    ['false', false],
+    ['an empty string', ''],
+  ])('draws no icon slot for an icon of %s, as before icons existed', (_, icon) => {
+    render(<Harness groups={[{ id: 'go', items: [{ icon, id: 'home', label: 'Home' }] }]} />);
+
+    expect(screen.getByRole('option', { name: 'Home' }).innerHTML).toBe(
+      '<span class="fb-command-menu__label">Home</span>',
     );
   });
 

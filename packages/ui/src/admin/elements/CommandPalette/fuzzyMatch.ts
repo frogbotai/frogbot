@@ -7,11 +7,6 @@ export type FuzzyMatchResult = {
 
 export type PaletteRowMatch = PaletteRow & { matchIndices?: number[] };
 
-export type PaletteRowGroup = {
-  group: string | null;
-  rows: PaletteRowMatch[];
-};
-
 const START_BONUS = 12;
 const WORD_BOUNDARY_BONUS = 10;
 const CONSECUTIVE_BONUS = 8;
@@ -61,25 +56,17 @@ export function fuzzyMatch(query: string, target: string): FuzzyMatchResult | nu
   return { indices, score };
 }
 
-/** Groups rows in order, then fuzzy-filters and ranks each group, dropping empty ones. */
-export function filterRows(rows: PaletteRow[], query: string): PaletteRowGroup[] {
-  const groups = new Map<string | null, PaletteRow[]>();
-
-  for (const row of rows) groups.set(row.group, [...(groups.get(row.group) ?? []), row]);
-
+/** Fuzzy-filters rows by label and ranks the matches; an empty query keeps every row in order. */
+export function filterRows(rows: PaletteRow[], query: string): PaletteRowMatch[] {
   const text = query.trim();
 
-  return [...groups].flatMap(([group, groupRows]) => {
-    if (!text) return [{ group, rows: groupRows }];
+  if (!text) return rows;
 
-    const matched = groupRows
-      .map((row) => ({ match: fuzzyMatch(text, row.label), row }))
-      .filter((scored): scored is { match: FuzzyMatchResult; row: PaletteRow } =>
-        Boolean(scored.match),
-      )
-      .sort((a, b) => b.match.score - a.match.score)
-      .map(({ match, row }) => ({ ...row, matchIndices: match.indices }));
-
-    return matched.length ? [{ group, rows: matched }] : [];
-  });
+  return rows
+    .map((row) => ({ match: fuzzyMatch(text, row.label), row }))
+    .filter((scored): scored is { match: FuzzyMatchResult; row: PaletteRow } =>
+      Boolean(scored.match),
+    )
+    .sort((a, b) => b.match.score - a.match.score)
+    .map(({ match, row }) => ({ ...row, matchIndices: match.indices }));
 }

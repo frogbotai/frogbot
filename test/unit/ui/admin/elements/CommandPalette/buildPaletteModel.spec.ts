@@ -100,19 +100,17 @@ describe('buildPaletteModel', () => {
 
   it('lists rows in sidebar order, with create paths only where the user can create', () => {
     expect(model.rows).toEqual([
-      { group: null, label: 'Home', path: '/control' },
-      { group: null, label: 'Projects', path: '/control/collections/projects' },
+      { label: 'Home', path: '/control' },
+      { label: 'Projects', path: '/control/collections/projects' },
       {
         createPath: '/control/collections/posts/create',
-        group: 'Collections',
         label: 'Posts',
         path: '/control/collections/posts',
       },
-      { group: 'Collections', label: 'Guarded', path: '/control/collections/guarded' },
-      { group: 'Globals', label: 'Settings', path: '/control/globals/settings' },
+      { label: 'Guarded', path: '/control/collections/guarded' },
+      { label: 'Settings', path: '/control/globals/settings' },
       {
         createPath: '/control/collections/users/create',
-        group: 'Accounts',
         label: 'Users',
         path: '/control/collections/users',
       },
@@ -144,13 +142,13 @@ describe('buildPaletteModel', () => {
     const result = buildPaletteModel({ config: withDuplicate, i18n, permissions, visibleEntities });
 
     expect(result.rows.filter(({ path }) => path === '/control/collections/projects')).toEqual([
-      { group: null, label: 'All projects', path: '/control/collections/projects' },
+      { label: 'All projects', path: '/control/collections/projects' },
     ]);
 
     expect(result.collections[0]?.slug).toBe('projects');
   });
 
-  it('finds Settings collections under a Settings group, only when readable', () => {
+  it('lists readable Settings collections after the sidebar pages', () => {
     const withSettings = config();
     const settingsView = { Component: '@frogbotai/ui/admin/rsc#SettingsView' };
 
@@ -175,10 +173,9 @@ describe('buildPaletteModel', () => {
       },
     });
 
-    expect(result.rows.filter(({ group }) => group === 'Settings')).toEqual([
+    expect(result.rows.slice(6)).toEqual([
       {
         createPath: '/control/collections/members/create',
-        group: 'Settings',
         label: 'Members',
         path: '/control/collections/members',
       },
@@ -211,39 +208,55 @@ describe('buildPaletteModel', () => {
       },
     });
 
-    expect(result.rows.filter(({ group }) => group === 'Settings')).toEqual([
-      { group: 'Settings', label: 'Members', path: '/control/collections/members' },
-      { group: 'Settings', label: 'Robot', path: '/control/settings/robot' },
-      { group: 'Settings', label: 'Billing', path: '/control/settings/billing' },
+    expect(result.rows.slice(6)).toEqual([
+      { label: 'Members', path: '/control/collections/members' },
+      { label: 'Robot', path: '/control/settings/robot' },
+      { label: 'Billing', path: '/control/settings/billing' },
     ]);
     expect(result.collections.map(({ slug }) => slug)).not.toContain('robot');
   });
 
-  it('translates the Settings group label', () => {
+  it('gives each row its own icon, or the sidebar fallback for its kind', () => {
     const withSettings = config();
 
     (withSettings.admin.components as { views?: unknown }).views = {
       settings: { Component: '@frogbotai/ui/admin/rsc#SettingsView' },
     };
 
+    (withSettings.admin.components as { navItems: unknown[] }).navItems = [
+      { icon: 'home', label: 'Home', path: '/control' },
+    ];
+
     withSettings.collections.push(
-      collection('members', { admin: { group: false, settings: true } }) as never,
+      collection('members', { admin: { group: false, icon: 'users', settings: true } }) as never,
     );
 
     const result = buildPaletteModel({
       config: withSettings,
-      i18n: {
-        ...i18n,
-        t: (key) => (key === 'general:settings' ? 'Réglages' : i18n.t(key)),
-      },
+      i18n,
       permissions: permissionsFor({ ...permissions.collections, members: { read: true } }),
+      renderIcon: (icon, fallback) => `${String(icon ?? '-')}/${fallback}`,
+      settingsEntries: [{ Component: '/Robot#Robot', label: 'Robot', path: 'robot' }],
       visibleEntities: {
         ...visibleEntities,
         collections: [...visibleEntities.collections, 'members'],
       },
     });
 
-    expect(result.rows.find(({ label }) => label === 'Members')?.group).toBe('Réglages');
+    expect(result.rows.map(({ icon, label }) => [label, icon])).toEqual([
+      ['Home', 'home/collection'],
+      ['Projects', '-/collection'],
+      ['Posts', '-/collection'],
+      ['Guarded', '-/collection'],
+      ['Settings', '-/collection'],
+      ['Users', '-/collection'],
+      ['Members', 'users/collection'],
+      ['Robot', '-/entry'],
+    ]);
+  });
+
+  it('leaves rows without an icon when no renderer is given', () => {
+    expect(model.rows.some((row) => 'icon' in row)).toBe(false);
   });
 });
 
