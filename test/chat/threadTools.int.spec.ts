@@ -24,6 +24,7 @@ import {
   chatsSlug,
   messagesSlug,
   modelPort,
+  refunderName,
   threaderAgentSlug,
   usersSlug,
   vaultAgentSlug,
@@ -142,27 +143,56 @@ describe('thread tools: start, list, read and message background threads', () =>
     return docs;
   }
 
-  function call<T>(slug: string, parent: Chat, input: unknown, toolCallId = 'call-1'): Promise<T> {
+  function call<T>(
+    slug: string,
+    parent: Chat,
+    input: unknown,
+    toolCallId = 'call-1',
+    {
+      caller = req,
+      overrideAccess = false,
+    }: { caller?: FrogBotRequest; overrideAccess?: boolean } = {},
+  ): Promise<T> {
     const tool = booted.frogbot.agents[threaderAgentSlug].config.tools?.find(
       (candidate) => candidate.slug === slug,
     ) as Tool;
 
     const ctx: ToolCtx = {
-      req,
+      req: caller,
       agent: { slug: threaderAgentSlug, runId: 'run-1', chatId: parent.id, toolCallId },
-      overrideAccess: false,
+      overrideAccess,
     };
 
     return Promise.resolve(tool.execute(tool.inputSchema.parse(input), ctx)) as Promise<T>;
   }
 
-  const start = (parent: Chat, toolCallId = 'call-1', agent = approverAgentSlug) =>
+  const start = (
+    parent: Chat,
+    toolCallId = 'call-1',
+    agent = approverAgentSlug,
+    options?: { caller?: FrogBotRequest; overrideAccess?: boolean },
+  ) =>
     call<StartThreadResult>(
       'start_thread',
       parent,
       { agent, title: 'Close the ticket', prompt: 'Close T-1.', context: 'The person asked.' },
       toolCallId,
+      options,
     );
+
+  async function otherPerson(): Promise<FrogBotRequest> {
+    const user = await booted.frogbot.create({
+      collection: usersSlug,
+      data: {
+        email: 'other@thread-tools.test',
+        password: 'frogbot-int-password',
+        name: refunderName,
+      },
+      overrideAccess: true,
+    });
+
+    return booted.frogbot.createRequest({ user: { ...user, collection: usersSlug } });
+  }
 
   const threadIdOf = (result: StartThreadResult) => {
     if (!('threadId' in result)) throw new Error(`Expected a thread: ${result.error}`);
@@ -549,5 +579,119 @@ describe('thread tools: start, list, read and message background threads', () =>
       error: expect.any(String),
     });
     expect(await threadsOf(parent)).toEqual([]);
+  });
+
+  it("refuses start_thread from someone who doesn't own the chat, and creates nothing", async () => {
+    const parent = await parentChat();
+    const other = await otherPerson();
+
+    expect(await start(parent, 'call-other', approverAgentSlug, { caller: other })).toEqual({
+      error: expect.any(String),
+    });
+    expect(await threadsOf(parent)).toEqual([]);
+  });
+
+  it("refuses message_thread and read_thread from someone who doesn't own the chat, and runs nothing", async () => {
+    const parent = await parentChat();
+
+    model.respond({ when: approver, text: 'Closed T-1.' });
+
+    const threadId = threadIdOf(await start(parent));
+
+    await vi.waitFor(async () => expect((await stored(threadId)).status).toBe('done'));
+
+    model.reset();
+
+    const other = await otherPerson();
+    const options = { caller: other };
+
+    expect(
+      await call<MessageThreadResult>(
+        'message_thread',
+        parent,
+        { threadId, message: 'Refund T-1.' },
+        'call-other',
+        options,
+      ),
+    ).toEqual(expect.objectContaining({ error: expect.any(String) }));
+    expect(
+      await call<ReadThreadResult>('read_thread', parent, { threadId }, 'call-read', options),
+    ).toEqual(expect.objectContaining({ error: expect.any(String) }));
+    expect(await call<ListThreadsResult>('list_threads', parent, {}, 'call-list', options)).toEqual(
+      { threads: [] },
+    );
+    expect(model.requests.filter(approver)).toHaveLength(0);
+  });
+
+  it("refuses a thread whose agent the person can't use on a trusted parent run", async () => {
+    const parent = await parentChat();
+
+    expect(await start(parent, 'call-vault', vaultAgentSlug, { overrideAccess: true })).toEqual({
+      error: expect.any(String),
+    });
+    expect(await threadsOf(parent)).toEqual([]);
+  });
+
+  it("refuses to message a thread whose agent the person can't use, and runs nothing", async () => {
+    const parent = await parentChat();
+    const thread = await booted.frogbot.create({
+      collection: chatsSlug,
+      data: {
+        user: req.user!.id,
+        agent: vaultAgentSlug,
+        title: 'Vault work',
+        kind: 'thread',
+        parentChat: parent.id,
+      },
+      overrideAccess: true,
+    });
+
+    expect(
+      await call<MessageThreadResult>('message_thread', parent, {
+        threadId: thread.id,
+        message: 'Open the vault.',
+      }),
+    ).toEqual({ error: expect.any(String) });
+    expect(await messages(thread.id)).toHaveLength(0);
+  });
+
+  it('lists every thread of the chat, past 50', async () => {
+    const parent = await parentChat();
+
+    for (let index = 0; index < 51; index += 1) {
+      await booted.frogbot.create({
+        collection: chatsSlug,
+        data: {
+          user: req.user!.id,
+          agent: approverAgentSlug,
+          title: `Thread ${index}`,
+          kind: 'thread',
+          parentChat: parent.id,
+          status: 'done',
+        },
+        overrideAccess: true,
+      });
+    }
+
+    const { threads } = await call<ListThreadsResult>('list_threads', parent, {});
+
+    expect(threads).toHaveLength(51);
+  });
+
+  it('lists only the agents the person may use in the start_thread description', async () => {
+    const parent = await parentChat();
+
+    model.respond({ when: threader, text: 'Done.' });
+
+    await parentTurn(parent, 'Hello.');
+
+    const startTool = model.requests
+      .find(threader)!
+      .tools!.find(({ function: f }) => f.name === 'start_thread') as {
+      function: { description?: string };
+    };
+
+    expect(startTool.function.description).toContain(`- ${approverAgentSlug}`);
+    expect(startTool.function.description).not.toContain(`- ${vaultAgentSlug}`);
   });
 });
