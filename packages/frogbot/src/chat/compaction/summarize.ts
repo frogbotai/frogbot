@@ -4,6 +4,7 @@ import type { ModelId } from '../../ai/types.js';
 import { frogbotError } from '../../errors/catalog.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { estimateTokens } from './estimate.js';
+import { isOverflowError } from './overflow.js';
 import {
   fillsTemplate,
   SUMMARY_MAX_CHARS,
@@ -11,6 +12,7 @@ import {
   SUMMARY_NUDGE,
   summaryPrompt,
 } from './prompt.js';
+import { shortenToolText } from './toolOutput.js';
 
 export const SUMMARY_SHORTENED = '[Summary shortened]';
 
@@ -19,7 +21,7 @@ export type Summary = { text: string; tokens: { input: number; output: number } 
 /**
  * Asks the chat's model for a summary of `messages` in the template, with one nudge when the reply
  * skips it. A reply over `SUMMARY_MAX_TOKENS` is cut at a heading, since some providers ignore
- * `maxOutputTokens`.
+ * `maxOutputTokens`. An overflow retries once with just the large tool results shortened.
  */
 export async function summarize({
   req,
@@ -34,17 +36,16 @@ export async function summarize({
   update: boolean;
   abortSignal?: AbortSignal;
 }): Promise<Summary> {
-  const prompted: ModelMessage[] = [
-    ...toolPartsAsText(messages),
-    { role: 'user', content: summaryPrompt({ update }) },
-  ];
+  const instructions: ModelMessage[] = [{ role: 'user', content: summaryPrompt({ update }) }];
+  let history = toolPartsAsText(messages);
+  let shortened = false;
 
-  const send = async (input: ModelMessage[]) => {
+  const send = async () => {
     const result = await req.frogbot.generateText({
       model: model as ModelId,
       req,
       overrideAccess: true,
-      messages: input,
+      messages: [...history, ...instructions],
       maxOutputTokens: SUMMARY_MAX_TOKENS,
       abortSignal,
     });
@@ -52,11 +53,32 @@ export async function summarize({
     return { text: result.text.trim(), usage: result.usage };
   };
 
-  let reply = await send(prompted);
+  const ask = async () => {
+    try {
+      return await send();
+    } catch (error) {
+      if (shortened || abortSignal?.aborted || !isOverflowError(error)) throw error;
+
+      history = toolPartsAsText(messages, (text) => {
+        const reduced = shortenToolText(text);
+
+        if (reduced !== text) shortened = true;
+
+        return reduced;
+      });
+
+      if (!shortened) throw error;
+
+      return send();
+    }
+  };
+
+  let reply = await ask();
   let input = reply.usage.inputTokens ?? 0;
 
   if (!fillsTemplate(reply.text)) {
-    reply = await send([...prompted, { role: 'user', content: SUMMARY_NUDGE }]);
+    instructions.push({ role: 'user', content: SUMMARY_NUDGE });
+    reply = await ask();
     input += reply.usage.inputTokens ?? 0;
   }
 
@@ -93,11 +115,14 @@ function shorten(text: string): string {
  * Tool calls and results as text. The summary request has no tools, and some providers drop tool
  * content from such a request (Bedrock) or reject it.
  */
-export function toolPartsAsText(messages: readonly ModelMessage[]): ModelMessage[] {
+export function toolPartsAsText(
+  messages: readonly ModelMessage[],
+  formatOutput: (value: string) => string = (value) => value,
+): ModelMessage[] {
   return messages.flatMap((message): ModelMessage[] => {
     if (message.role === 'tool') {
       const text = message.content.flatMap((part) =>
-        part.type === 'tool-result' ? [toolResultText(part)] : [],
+        part.type === 'tool-result' ? [toolResultText(part, formatOutput)] : [],
       );
 
       return text.length === 0 ? [] : [{ role: 'user', content: text.join('\n\n') }];
@@ -113,7 +138,7 @@ export function toolPartsAsText(messages: readonly ModelMessage[]): ModelMessage
       }
 
       if (part.type === 'tool-result') {
-        return [{ type: 'text' as const, text: toolResultText(part) }];
+        return [{ type: 'text' as const, text: toolResultText(part, formatOutput) }];
       }
 
       return part.type === 'tool-approval-request' ? [] : [part];
@@ -123,7 +148,10 @@ export function toolPartsAsText(messages: readonly ModelMessage[]): ModelMessage
   });
 }
 
-function toolResultText({ toolName, output }: ToolResultPart): string {
+function toolResultText(
+  { toolName, output }: ToolResultPart,
+  formatOutput: (value: string) => string,
+): string {
   const text = (() => {
     switch (output.type) {
       case 'text':
@@ -141,7 +169,7 @@ function toolResultText({ toolName, output }: ToolResultPart): string {
     }
   })();
 
-  return `[Tool result ${toolName}${output.type.startsWith('error') ? ' (error)' : ''}: ${text}]`;
+  return `[Tool result ${toolName}${output.type.startsWith('error') ? ' (error)' : ''}: ${formatOutput(text)}]`;
 }
 
 function json(value: unknown): string {

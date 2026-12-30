@@ -69,7 +69,13 @@ import type { BuildSections } from './context/chat.js';
 import { rebuildBaseline, startChatContext } from './context/chat.js';
 import { noticeRule, promptSections, renderSections } from './context/sections.js';
 import type { ChatBaseline, TurnContextFilter } from './context/store.js';
-import { isTurnContext, resolveTurnContexts, scopeKey, turnContextsOf } from './context/store.js';
+import {
+  isTurnContext,
+  resolveTurnContexts,
+  saveTurnContext,
+  scopeKey,
+  turnContextsOf,
+} from './context/store.js';
 import type { CacheTtl } from './promptCache.js';
 import {
   cachedInstructions,
@@ -260,23 +266,19 @@ export function createAgentInstance(
       const contexts = turnContextsOf(call.messages ?? []);
       let filter: TurnContextFilter = { readable: new Set(readable) };
 
-      const refresh = async (id: DocID, compaction?: string) => {
-        run.baseline = await rebuildBaseline({
-          req,
-          chatId: id,
-          compaction,
-          scopes: readable,
-          build,
-        });
-
-        run.instructions = renderSections(run.baseline.sections);
-        run.instructionsTail = [noticeRule(run.baseline.id)];
-        run.turnContext = undefined;
-
-        return [run.instructions, ...run.instructionsTail];
-      };
-
       if (chatId !== undefined && history) {
+        const readRepo = repo
+          ? () =>
+              loadRepoContext({
+                req,
+                chatId,
+                overrideAccess: ctx.overrideAccess,
+                appSkills: agentConfig.skills ?? [],
+                ...(agentConfig.environment ? { prepare: () => chatVMId(ctx) } : {}),
+                ...(run.abortSignal ? { signal: run.abortSignal } : {}),
+              })
+          : undefined;
+
         const chat = await startChatContext({
           req,
           agent: agentConfig.slug,
@@ -291,19 +293,7 @@ export function createAgentInstance(
                   recallHits(memory, query, { exclude, abortSignal: run.abortSignal }),
               }
             : {}),
-          ...(repoContext
-            ? {
-                repo: () =>
-                  loadRepoContext({
-                    req,
-                    chatId,
-                    overrideAccess: ctx.overrideAccess,
-                    appSkills: agentConfig.skills ?? [],
-                    ...(agentConfig.environment ? { prepare: () => chatVMId(ctx) } : {}),
-                    ...(run.abortSignal ? { signal: run.abortSignal } : {}),
-                  }),
-              }
-            : {}),
+          repo: readRepo,
         });
 
         if (repo) {
@@ -323,13 +313,48 @@ export function createAgentInstance(
         if (run.compaction) {
           const compaction = run.compaction;
 
-          compaction.contexts = new Map(chat.saved ? [...contexts, chat.saved] : contexts);
-          compaction.replay = { readable: chat.readable, stale: chat.stale };
+          const saved = new Map(chat.saved ? [...contexts, chat.saved] : contexts);
+          compaction.contexts = saved;
 
-          compaction.rebuild = () => {
-            repo?.sent.clear();
+          compaction.rebuild = async () => {
+            const baseline = await rebuildBaseline({
+              req,
+              chatId,
+              compaction: compactionEpoch(compaction.history),
+              scopes: readable,
+              build,
+            });
 
-            return refresh(chatId, compactionEpoch(compaction.history));
+            run.baseline = baseline;
+            run.instructions = renderSections(baseline.sections);
+            run.instructionsTail = [noticeRule(baseline.id)];
+            run.turnContext = undefined;
+
+            if (repo && readRepo) {
+              repo.sent.clear();
+
+              const turn = compaction.history.messages.findLast(({ role }) => role === 'user');
+              const current = turn && (await readRepo());
+
+              if (turn && current) {
+                const context = {
+                  baseline: baseline.id,
+                  actor: baseline.actor,
+                  recalled: saved.get(turn.id)?.recalled,
+                  repo: current,
+                };
+
+                await saveTurnContext({ req, messageId: turn.id, context });
+                saved.set(turn.id, context);
+
+                for (const file of current.checkouts ?? []) repo.sent.add(deliveryKey(file));
+              }
+            }
+
+            return {
+              instructions: [run.instructions, ...run.instructionsTail],
+              filter: { ...filter, baseline: baseline.id },
+            };
           };
         }
       } else {
@@ -447,7 +472,10 @@ export function createAgentInstance(
           const chatModel = run.op.chatModel(model);
           const shape = (stepMessages: ModelMessage[]) => {
             const reasoned = stepReasoning({
-              messages: stepMessages,
+              messages:
+                options?.resumed && stepNumber === 0
+                  ? [...stepMessages, { role: 'user', content: RESTART_NOTE }]
+                  : stepMessages,
               promptModel: run.promptModel,
               model,
               resolve: (name) => resolveModel(name, config),
@@ -501,32 +529,20 @@ export function createAgentInstance(
               ? loaded
               : [...loaded, ...steeredMessages];
 
-          const compaction = run.compaction ? compactionEpoch(run.compaction.history) : undefined;
-          if (
-            chatId !== undefined &&
-            run.baseline !== undefined &&
-            compaction !== run.baseline.compaction
-          ) {
-            await refresh(chatId, compaction);
-          }
-
           const recalledMessages = withRecalled(
             compacted,
             run.turnContext ?? (await run.recalled),
             lastUserIndex(compacted.slice(0, compacted.length - steeredMessages.length)),
           );
 
-          const stepMessages: ModelMessage[] =
-            options?.resumed && stepNumber === 0
-              ? [...recalledMessages, { role: 'user', content: RESTART_NOTE }]
-              : recalledMessages;
-
           const middleware = [
             reasoningAuthor(model),
-            ...(run.compaction && config.compaction.auto ? [overflowRetry(run.compaction)] : []),
+            ...(run.compaction && config.compaction.auto
+              ? [overflowRetry(run.compaction, agentConfig.tools)]
+              : []),
           ];
 
-          const shaped = shape(stepMessages);
+          const shaped = shape(recalledMessages);
           const ttl = cacheTtl(shaped, run.cacheTtl);
           const fit = coreBreakpoints(shaped);
 
