@@ -22,6 +22,10 @@ const running = new Map<string, number>();
 
 /** Runs one consult. Every failure comes back as `{ error }`, so parallel asks never fail the turn. */
 export async function runConsult(input: AskAgentInput, ctx: ToolCtx): Promise<AskAgentResult> {
+  if (typeof input.chatId === 'string' && !input.chatId.trim()) {
+    input = { ...input, chatId: undefined };
+  }
+
   const limit = askParallelLimit(ctx.req);
   const { runId } = ctx.agent;
   const count = running.get(runId) ?? 0;

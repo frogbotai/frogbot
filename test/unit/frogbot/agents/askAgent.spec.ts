@@ -248,6 +248,18 @@ describe('runConsult refusals', () => {
     });
   });
 
+  it.each([0, ' c1 '])(
+    'checks the exact nonblank consult ID %j before resuming',
+    async (chatId) => {
+      const { req, findByID } = fakeRequest([{ id: 'top', agent: 'a' }], { agents });
+
+      await expect(runConsult(ask({ chatId }), ctx(req, 'a', 'top'))).resolves.toEqual({
+        error: `Chat '${chatId}' is not a consult with 'b' from this chat.`,
+      });
+      expect(findByID).toHaveBeenCalledWith(expect.objectContaining({ id: chatId }));
+    },
+  );
+
   it('refuses to resume a consult that another chat started', async () => {
     const { req } = fakeRequest(
       [
@@ -270,7 +282,7 @@ describe('runConsult reply', () => {
     b: { ...instance('b', { mode: 'subagent' }), aiAgent: { tools: {} } } as AgentInstance,
   };
 
-  function consult(chunks: UIMessageChunk[], persistence = Promise.resolve()) {
+  function consult(chunks: UIMessageChunk[], persistence = Promise.resolve(), chatId?: string) {
     void persistence.catch(() => {});
 
     streamTurn.mockResolvedValue({
@@ -286,7 +298,7 @@ describe('runConsult reply', () => {
     const { req } = fakeRequest([{ id: 'top', agent: 'a' }], { agents });
 
     return runConsult(
-      { agent: 'b', message: 'Hi' },
+      { agent: 'b', message: 'Hi', chatId },
       { req, agent: { slug: 'a', runId: 'run-1', chatId: 'top' }, overrideAccess: true },
     );
   }
@@ -316,6 +328,19 @@ describe('runConsult reply', () => {
   const finish: UIMessageChunk = { type: 'finish', messageMetadata: { usage: {} } };
 
   afterEach(() => vi.restoreAllMocks());
+
+  it.each(['', ' \t\n'])(
+    'starts a new consult when the model supplies a blank chatId %j',
+    async (chatId) => {
+      await expect(
+        consult([start, ...answerStep(['Done.']), finish], undefined, chatId),
+      ).resolves.toEqual({
+        answer: 'Done.',
+        sources: [],
+        chatId: 'c1',
+      });
+    },
+  );
 
   it('copies the reply no more often when the answer has more tokens', async () => {
     const clone = vi.spyOn(globalThis, 'structuredClone');
