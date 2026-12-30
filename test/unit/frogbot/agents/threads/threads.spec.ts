@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { startThread } from '../../../../../packages/frogbot/src/agents/threads/start.js';
+import { threadTools } from '../../../../../packages/frogbot/src/agents/threads/tools.js';
 import type {
   AgentConfig,
   AgentInstance,
 } from '../../../../../packages/frogbot/src/agents/types.js';
+import {
+  type RunPart,
+  summarizeRuns,
+} from '../../../../../packages/frogbot/src/chat/turn/summaries.js';
 import { sanitize } from '../../../../../packages/frogbot/src/config/sanitize.js';
 import type { FrogBotConfig } from '../../../../../packages/frogbot/src/config/types.js';
 import type { Tool, ToolCtx } from '../../../../../packages/frogbot/src/tools/types.js';
@@ -28,6 +33,113 @@ const config = (agents: AgentConfig[]): FrogBotConfig => ({
 
 const toolSlugs = (config: { tools?: readonly { slug: string }[] }) =>
   (config.tools ?? []).map(({ slug }) => slug);
+
+describe('thread summaries', () => {
+  const tools = new Map(
+    threadTools({ targets: [{ slug: 'builder' }] }).map((tool) => [tool.slug, tool]),
+  );
+
+  const error = { error: 'Access to the private repository was denied.' };
+  const api = { threadId: 1, status: 'working' };
+  const web = { threadId: 2, status: 'working' };
+
+  function summarize(parts: RunPart[]) {
+    const warn = vi.fn();
+    const summaries = summarizeRuns({
+      parts: parts.map((part, i) => ({
+        state: 'output-available',
+        toolCallId: String(i),
+        input: { message: 'Private instructions', title: String(i) },
+        ...part,
+      })),
+      tools,
+      i18n: { language: 'en' } as Parameters<typeof summarizeRuns>[0]['i18n'],
+      logger: { warn } as unknown as FrogBotRequest['frogbot']['logger'],
+    });
+
+    expect(warn).not.toHaveBeenCalled();
+
+    return Object.values(summaries);
+  }
+
+  it('names the work once per thread, even when a start is replayed', () => {
+    expect(
+      summarize([
+        { type: 'tool-start_thread', output: api },
+        { type: 'tool-start_thread', output: web },
+        {
+          type: 'tool-start_thread',
+          input: { message: 'Private instructions', title: '1' },
+          output: { ...web, status: 'done' },
+        },
+      ]),
+    ).toEqual(['Started 2 threads']);
+  });
+
+  it('groups repeated checks by thread and leaves private replies out', () => {
+    expect(
+      summarize([
+        { type: 'tool-list_threads', output: { threads: [api, web] } },
+        { type: 'tool-read_thread', output: api },
+        { type: 'tool-read_thread', output: { ...api, status: 'done', answer: 'Private reply' } },
+      ]),
+    ).toEqual(['Listed 2 threads, checked a thread']);
+  });
+
+  it('counts separate messages to the same worker and distinguishes queued work', () => {
+    expect(
+      summarize([
+        { type: 'tool-message_thread', output: { threadId: 1, sent: 'started' } },
+        { type: 'tool-message_thread', output: { threadId: 1, sent: 'queued' } },
+        { type: 'tool-message_thread', output: { threadId: 1, sent: 'queued' } },
+        { type: 'tool-message_thread', output: { ...error, code: 'thread.turn-changed' } },
+      ]),
+    ).toEqual(['Sent a message, queued 2 messages, 1 failed']);
+  });
+
+  it('counts distinct calls with identical message text, even to the same thread', () => {
+    const input = { threadId: 1, message: 'Please continue.' };
+    const message = {
+      type: 'tool-message_thread',
+      input,
+      output: { threadId: 1, sent: 'started' },
+    };
+
+    const refused = { ...message, output: error };
+
+    expect(summarize([message, message])).toEqual(['Sent 2 messages']);
+    expect(summarize([refused, refused])).toEqual(['2 attempts to send a message failed']);
+  });
+
+  it.each([
+    ['start_thread', 'Couldn’t start a thread'],
+    ['list_threads', 'Couldn’t list threads'],
+    ['read_thread', 'Couldn’t check a thread'],
+    ['message_thread', 'Couldn’t send a message'],
+  ])('does not claim success for a refused %s call', (slug, words) => {
+    expect(summarize([{ type: 'tool-' + slug, output: error }])).toEqual([words]);
+  });
+
+  it('makes partial failures explicit and excludes running, denied and failed tool cards', () => {
+    expect(
+      summarize([
+        { type: 'tool-start_thread', output: api },
+        { type: 'tool-start_thread', output: error },
+        { type: 'tool-start_thread', state: 'input-available' },
+        { type: 'tool-start_thread', state: 'output-denied' },
+        { type: 'tool-start_thread', state: 'output-error' },
+      ]),
+    ).toEqual(['Started a thread, 1 failed']);
+  });
+
+  it('distinguishes empty results, repeated lists and missing results', () => {
+    const list = { type: 'tool-list_threads', output: { threads: [] } };
+
+    expect(summarize([list])).toEqual(['Found no matching threads']);
+    expect(summarize([list, list])).toEqual(['Listed threads 2 times']);
+    expect(summarize([{ type: 'tool-message_thread' }])).toEqual(['1 result unconfirmed']);
+  });
+});
 
 describe('threads config', () => {
   it('gives an agent with threads the four thread tools, listing each agent a thread can run', () => {
