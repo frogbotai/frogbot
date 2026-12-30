@@ -13,6 +13,7 @@ import type { ThreadStatus } from '../../chat/turn/threadStatus.js';
 import { threadStatus } from '../../chat/turn/threadStatus.js';
 import type { TurnState } from '../../chat/turn/types.js';
 import type { DocID } from '../../collections/config/types.js';
+import type { ToolCtx } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { AgentInstance } from '../types.js';
 import type { ThreadError } from './types.js';
@@ -23,7 +24,11 @@ export type ThreadChat = ChatDocument & {
   parentChat?: DocID | { id: DocID } | null;
 };
 
-/** The chat a run is in, when it is a person's own chat of that run's agent: the only chat that may start threads. */
+/**
+ * The chat a run is in, when it is a top-level chat of that run's agent and the person calling owns
+ * it: the only chat whose threads a run may start, list, read or message. A thread runs as the
+ * chat's owner, so anyone else, such as another author in a channel chat, gets none of this.
+ */
 export async function findThreadParent({
   req,
   chatId,
@@ -33,30 +38,37 @@ export async function findThreadParent({
   chatId: DocID | undefined;
   agent: string;
 }): Promise<ThreadChat | undefined> {
-  if (chatId === undefined) return undefined;
+  if (chatId === undefined || !req.user) return undefined;
 
   const chat = await findChat({ req, id: chatId });
+  const owner = chat && chatOwnerId(chat);
 
-  return chat && !chat.kind && chat.agent === agent ? chat : undefined;
+  return chat && !chat.kind && chat.agent === agent && String(owner) === String(req.user.id)
+    ? chat
+    : undefined;
 }
 
-/** `threadId` when it is a thread `parentId` started, else `undefined`. */
+/** `threadId` when it is a thread of the calling run's chat, as `findThreadParent` finds it. */
 export async function findThread({
-  req,
+  ctx,
   threadId,
-  parentId,
 }: {
-  req: FrogBotRequest;
+  ctx: ToolCtx;
   threadId: DocID;
-  parentId: DocID | undefined;
 }): Promise<ThreadChat | undefined> {
-  if (parentId === undefined) return undefined;
+  const parentChat = await findThreadParent({
+    req: ctx.req,
+    chatId: ctx.agent.chatId,
+    agent: ctx.agent.slug,
+  });
 
-  const chat = await findChat({ req, id: threadId });
+  if (!parentChat) return undefined;
+
+  const chat = await findChat({ req: ctx.req, id: threadId });
   const parent = chat?.parentChat;
   const parentOf = typeof parent === 'object' && parent !== null ? parent.id : parent;
 
-  return chat?.kind === 'thread' && parentOf != null && String(parentOf) === String(parentId)
+  return chat?.kind === 'thread' && parentOf != null && String(parentOf) === String(parentChat.id)
     ? chat
     : undefined;
 }

@@ -76,7 +76,11 @@ async function start(input: StartThreadInput, ctx: ToolCtx): Promise<StartThread
 
   if (started) return started;
 
-  if (!ctx.overrideAccess) await assertAgentAccess({ req, agent: target });
+  const threadReq = await threadRequest({ req, chat: parent });
+
+  if (!threadReq) return { error: 'The person who owns this chat no longer exists.' };
+
+  await assertAgentAccess({ req: threadReq, agent: target });
 
   const maxActive = threads.maxActive ?? DEFAULT_MAX_ACTIVE_THREADS;
 
@@ -86,10 +90,6 @@ async function start(input: StartThreadInput, ctx: ToolCtx): Promise<StartThread
       code: 'thread.limit',
     };
   }
-
-  const threadReq = await threadRequest({ req, chat: parent });
-
-  if (!threadReq) return { error: 'The person who owns this chat no longer exists.' };
 
   ctx.abortSignal?.throwIfAborted();
 

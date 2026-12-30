@@ -5,31 +5,29 @@ import type { ThreadStatus } from '../../chat/turn/threadStatus.js';
 import type { ToolCtx } from '../../tools/types.js';
 import { finalText } from '../askAgent/run.js';
 import type { ThreadChat } from './chats.js';
-import { findThread, notFound, savedStatus } from './chats.js';
+import { findThread, findThreadParent, notFound, savedStatus } from './chats.js';
 import type { ListThreadsResult, ReadThreadResult, ThreadSummary } from './types.js';
-
-const LIST_LIMIT = 50;
 
 export async function listThreads(
   { status }: { status?: ThreadStatus[] },
   ctx: ToolCtx,
 ): Promise<ListThreadsResult> {
   const { req } = ctx;
-  const parentId = ctx.agent.chatId;
+  const parent = await findThreadParent({ req, chatId: ctx.agent.chatId, agent: ctx.agent.slug });
 
-  if (parentId === undefined) return { threads: [] };
+  if (!parent) return { threads: [] };
 
   const { docs } = await req.frogbot.find({
     collection: messagesConfig(req).chatsSlug,
     where: {
       and: [
-        { parentChat: { equals: parentId } },
+        { parentChat: { equals: parent.id } },
         { kind: { equals: 'thread' } },
         ...(status?.length ? [{ status: { in: status } }] : []),
       ],
     },
     sort: ['-createdAt', '-id'],
-    limit: LIST_LIMIT,
+    pagination: false,
     depth: 0,
     select: { title: true, agent: true, status: true, lastOutcome: true },
     req,
@@ -51,7 +49,7 @@ export async function readThread(
   ctx: ToolCtx,
 ): Promise<ReadThreadResult> {
   const { req } = ctx;
-  const thread = await findThread({ req, threadId, parentId: ctx.agent.chatId });
+  const thread = await findThread({ ctx, threadId });
 
   if (!thread) return notFound(threadId);
 

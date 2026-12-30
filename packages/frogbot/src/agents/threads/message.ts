@@ -2,6 +2,7 @@ import { resolveChatContext } from '../../chat/chatContext.js';
 import { findTurn } from '../../chat/turn/state.js';
 import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { ToolCtx } from '../../tools/types.js';
+import { assertAgentAccess } from '../service.js';
 import {
   findThread,
   notFound,
@@ -29,7 +30,7 @@ async function send(
   ctx: ToolCtx,
 ): Promise<MessageThreadResult> {
   const { req } = ctx;
-  const thread = await findThread({ req, threadId, parentId: ctx.agent.chatId });
+  const thread = await findThread({ ctx, threadId });
   const agent = thread?.agent ? req.frogbot.agents[thread.agent] : undefined;
 
   if (!thread || !agent) return notFound(threadId);
@@ -51,6 +52,8 @@ async function send(
   if (!threadReq) return { error: 'The person who owns this thread no longer exists.' };
 
   try {
+    await assertAgentAccess({ req: threadReq, agent });
+
     const context = await resolveChatContext({
       req: threadReq,
       agentSlug: agent.slug,

@@ -26,44 +26,53 @@ const threadId = z
   .union([z.string(), z.number()])
   .describe('The `threadId` start_thread or list_threads returned.');
 
+/** `start_thread`, listing `targets`: the agents a thread may run, as the run may use them. */
+export function startThreadTool({
+  targets,
+}: {
+  targets: readonly [AskTarget, ...AskTarget[]];
+}): AnyTool {
+  const lines = targets.map(
+    ({ slug, name, description }) =>
+      `- ${slug}${name && name !== slug ? ` (${name})` : ''}: ${description?.trim() || NO_DESCRIPTION}`,
+  );
+
+  return {
+    slug: START_THREAD_SLUG,
+    label: 'Start a thread',
+    description: [
+      'Hand a longer job to another agent in a new thread, a chat of its own that works in the background while you carry on. It returns `threadId` at once, before the work is done.',
+      'The thread sees only `prompt` and `context`, never this conversation, so put everything it needs in them.',
+      'Check on it with read_thread, and send it more with message_thread. The person can open the thread and answer it too.',
+      'A result with `error` means nothing started.',
+      'Agents a thread can run:',
+      ...lines,
+    ].join('\n'),
+    inputSchema: z.object({
+      agent: z
+        .string()
+        .describe('The slug of the agent to run, exactly as the list above shows it.'),
+      title: z.string().trim().min(1).max(80).describe('A short title for the thread.'),
+      prompt: z
+        .string()
+        .min(1)
+        .describe("The job. Put the person's exact words first, never paraphrased."),
+      context: z.string().optional().describe('Anything else the thread needs.'),
+    }),
+    annotations: { readOnlyHint: false, openWorldHint: false },
+    resumable: true,
+    execute: startThread,
+  };
+}
+
 /** `start_thread`, `list_threads`, `read_thread` and `message_thread`, for an agent with `threads`. */
 export function threadTools({
   targets,
 }: {
   targets: readonly [AskTarget, ...AskTarget[]];
 }): AnyTool[] {
-  const lines = targets.map(
-    ({ slug, name, description }) =>
-      `- ${slug}${name && name !== slug ? ` (${name})` : ''}: ${description?.trim() || NO_DESCRIPTION}`,
-  );
-
   return [
-    {
-      slug: START_THREAD_SLUG,
-      label: 'Start a thread',
-      description: [
-        'Hand a longer job to another agent in a new thread, a chat of its own that works in the background while you carry on. It returns `threadId` at once, before the work is done.',
-        'The thread sees only `prompt` and `context`, never this conversation, so put everything it needs in them.',
-        'Check on it with read_thread, and send it more with message_thread. The person can open the thread and answer it too.',
-        'A result with `error` means nothing started.',
-        'Agents a thread can run:',
-        ...lines,
-      ].join('\n'),
-      inputSchema: z.object({
-        agent: z
-          .string()
-          .describe('The slug of the agent to run, exactly as the list above shows it.'),
-        title: z.string().trim().min(1).max(80).describe('A short title for the thread.'),
-        prompt: z
-          .string()
-          .min(1)
-          .describe("The job. Put the person's exact words first, never paraphrased."),
-        context: z.string().optional().describe('Anything else the thread needs.'),
-      }),
-      annotations: { readOnlyHint: false, openWorldHint: false },
-      resumable: true,
-      execute: startThread,
-    },
+    startThreadTool({ targets }),
     {
       slug: LIST_THREADS_SLUG,
       label: 'List threads',
