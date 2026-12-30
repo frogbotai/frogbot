@@ -113,6 +113,8 @@ export type ChatProps = {
   initialChat?: ChatDocument;
   chatId?: string | number;
   defaultChatId?: string | number;
+  /** Change when another client or worker updates this chat to reconnect once the local stream is idle. */
+  syncKey?: string | number;
   onChatIdChange?: (chatId: string | number | undefined) => void;
   throttle?: number;
   emptyContent?: ReactNode;
@@ -262,6 +264,7 @@ function ChatInner({
   providerDetail,
   savedDetail,
   speak,
+  syncKey,
   throttle,
   toolRenderers,
   userName,
@@ -844,6 +847,26 @@ function ChatInner({
     cutOff;
 
   const pending = chat.status === 'submitted' || chat.status === 'streaming';
+  const synced = useRef({ chatId: activeChatId, syncKey });
+  const { resumeStream } = chat;
+
+  useEffect(() => {
+    if (
+      activeChatId === undefined ||
+      activeChatId !== synced.current.chatId ||
+      syncKey === undefined
+    ) {
+      synced.current = { chatId: activeChatId, syncKey };
+
+      return;
+    }
+
+    if (syncKey === synced.current.syncKey || pending || history.loading) return;
+
+    synced.current = { chatId: activeChatId, syncKey };
+    void resumeStream();
+  }, [activeChatId, history.loading, pending, resumeStream, syncKey]);
+
   const lastMessage = chat.messages.at(-1);
   const readAloud = useMessageReadAloud({
     speak,

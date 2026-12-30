@@ -218,6 +218,32 @@ describe('createRestChatAdapter', () => {
     expect(calls.filter(({ path }) => path === '/frogbot')).toHaveLength(2);
   });
 
+  it('keeps worker control messages out of chat and the steer queue, even on reconnect', async () => {
+    const report = {
+      role: 'user',
+      author: { via: 'code' },
+      clientNonce: 'thread-notice:2:turn:completed',
+      parts: [{ type: 'text', text: 'A worker report' }],
+    };
+
+    const { adapter } = adapterFor({
+      'GET /turns?depth=0&limit=0&sort=createdAt,id&where[chat][equals]=chat+1': () =>
+        Response.json({
+          docs: [
+            { ...report, id: 'report' },
+            { ...report, id: 'queued', status: 'queued' },
+            { ...report, id: 'person', author: { via: 'web' } },
+            { ...report, id: 'other', clientNonce: 'job:2', status: 'queued' },
+          ],
+        }),
+    });
+
+    const { messages, queued } = await adapter.loadMessages('chat 1');
+
+    expect(messages.map(({ id }) => id)).toEqual(['person']);
+    expect(queued?.map(({ id }) => id)).toEqual(['other']);
+  });
+
   it('sends each request with the method, path, query and body the server expects', async () => {
     const { adapter, calls } = adapterFor({
       'POST /frogbot/chat/branch': () => Response.json({ chatId: 'branched' }),

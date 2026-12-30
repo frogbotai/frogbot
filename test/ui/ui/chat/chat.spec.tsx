@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   error: undefined as Error | undefined,
   messages: [] as UIMessage[],
   sendMessage: vi.fn(),
+  resumeStream: vi.fn(),
   stop: vi.fn(),
   setMessages: vi.fn(),
   addToolOutput: vi.fn(),
@@ -161,6 +162,7 @@ describe('Chat', () => {
     state.error = undefined;
     state.messages = [];
     state.sendMessage.mockReset();
+    state.resumeStream.mockReset();
     state.stop.mockReset();
     state.setMessages.mockReset();
     state.addToolOutput.mockReset();
@@ -191,6 +193,45 @@ describe('Chat', () => {
       await state.options?.transport?.reconnectToStream({ chatId: 'chat-1', metadata: undefined }),
     ).toBeNull();
     expect(String(state.fetch.mock.calls[0][0])).toContain('/agents/support/chats/chat-1/stream');
+  });
+
+  it('checks for external updates once when an idle chat changes, preserving the draft', () => {
+    const { rerender } = render(<Chat {...props} chatId="chat-1" syncKey="a" />);
+
+    type('Unsent review');
+    rerender(<Chat {...props} chatId="chat-1" syncKey="a" />);
+
+    expect(state.resumeStream).not.toHaveBeenCalled();
+
+    rerender(<Chat {...props} chatId="chat-1" syncKey="b" />);
+    rerender(<Chat {...props} chatId="chat-1" syncKey="b" />);
+
+    expect(state.resumeStream).toHaveBeenCalledOnce();
+    expect(composerText()).toBe('Unsent review');
+    expect(state.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('coalesces external changes during a local stream and ignores a previous chat', () => {
+    state.status = 'streaming';
+    const { rerender } = render(<Chat {...props} chatId="chat-1" syncKey={1} />);
+
+    rerender(<Chat {...props} chatId="chat-1" syncKey={2} />);
+    rerender(<Chat {...props} chatId="chat-1" syncKey={3} />);
+
+    expect(state.resumeStream).not.toHaveBeenCalled();
+
+    state.status = 'ready';
+    rerender(<Chat {...props} chatId="chat-1" syncKey={3} />);
+
+    expect(state.resumeStream).toHaveBeenCalledOnce();
+
+    state.history.loading = true;
+    rerender(<Chat {...props} chatId="chat-1" syncKey={4} />);
+    rerender(<Chat {...props} chatId="chat-2" syncKey={5} />);
+    state.history.loading = false;
+    rerender(<Chat {...props} chatId="chat-2" syncKey={5} />);
+
+    expect(state.resumeStream).toHaveBeenCalledOnce();
   });
 
   it('leaves messages that are still loading alone when no reply is in progress', async () => {
