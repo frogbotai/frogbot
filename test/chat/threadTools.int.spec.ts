@@ -474,6 +474,74 @@ describe('thread tools: start, list, read and message background threads', () =>
     );
   });
 
+  it('sends only one of two parallel messages that expect the same turn', async () => {
+    const parent = await parentChat();
+    const threadId = threadIdOf(await start(parent));
+
+    await vi.waitFor(async () => expect((await stored(threadId)).status).toBe('done'));
+
+    const turnId = turnIdOf(await call<ReadThreadResult>('read_thread', parent, { threadId }));
+    const hold = gate();
+
+    model.respond({ when: approver, text: 'One.', hold: hold.hold });
+
+    const send = (message: string, toolCallId: string) =>
+      call<MessageThreadResult>(
+        'message_thread',
+        parent,
+        { threadId, message, expectedTurnId: turnId },
+        toolCallId,
+      );
+
+    const results = await Promise.all([send('A', 'call-a'), send('B', 'call-b')]);
+
+    hold.release();
+
+    expect(results).toEqual(
+      expect.arrayContaining([
+        { threadId, sent: 'started' },
+        {
+          error: expect.stringContaining('moved on to another turn'),
+          code: 'thread.turn-changed',
+          currentTurnId: expect.any(String),
+        },
+      ]),
+    );
+
+    await vi.waitFor(async () => expect((await stored(threadId)).status).toBe('done'));
+  });
+
+  it('steers a message into a working thread', async () => {
+    const parent = await parentChat();
+    const hold = gate();
+
+    model.respond(
+      { when: approver, text: 'Working.', hold: hold.hold },
+      { when: approver, text: 'Steered.' },
+    );
+
+    const threadId = threadIdOf(await start(parent));
+
+    await vi.waitFor(() => expect(model.requests.filter(approver)).toHaveLength(1));
+
+    expect(
+      await call<MessageThreadResult>('message_thread', parent, {
+        threadId,
+        message: 'Also this.',
+        delivery: 'steer',
+      }),
+    ).toEqual({ threadId, sent: 'queued' });
+
+    hold.release();
+
+    await vi.waitFor(async () =>
+      expect(await call('read_thread', parent, { threadId })).toMatchObject({
+        status: 'done',
+        answer: 'Steered.',
+      }),
+    );
+  });
+
   it("refuses an agent the person can't use, and creates nothing", async () => {
     const parent = await parentChat();
 
