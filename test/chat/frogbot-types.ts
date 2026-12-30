@@ -459,6 +459,8 @@ export interface FrogBotChatTurn {
   attempt?: string | null;
   leaseUntil?: string | null;
   stopRequestedAt?: string | null;
+  threadWakes?: number | null;
+  threadsHeld?: boolean | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -750,6 +752,8 @@ export interface FrogBotChatTurnsSelect {
   attempt?: boolean;
   leaseUntil?: boolean;
   stopRequestedAt?: boolean;
+  threadWakes?: boolean;
+  threadsHeld?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }

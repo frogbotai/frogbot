@@ -137,6 +137,12 @@ export type AgentThreads = {
    * @default 4
    */
   maxActive?: number;
+  /**
+   * Most turns this agent's chat runs on its own, to read thread results, since a person last
+   * wrote in it. Results that come after that wait until a person writes or resumes the chat.
+   * @default 3
+   */
+  maxWakes?: number;
 };
 
 /** Builds an agent's instructions once per run from that run's request. */

@@ -3,6 +3,7 @@ import { compareAndSet } from '../../database/compareAndSet.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
 import { messagesConfig } from './messages.js';
+import { reportThreadEnd } from './threadNotice.js';
 import type { TurnState } from './types.js';
 
 /** Where a thread stands. */
@@ -66,12 +67,17 @@ export async function writeThreadStatus({
   chatId,
   state,
   outcome,
+  turnId,
 }: {
   req: FrogBotRequest;
   chatId: DocID;
   state: TurnState;
   outcome?: TurnOutcome;
+  /** The turn that ended with `outcome`; a thread's parent hears of that end once. */
+  turnId?: string;
 }): Promise<void> {
+  let isThread = false;
+
   try {
     const req =
       (await turnReq.transactionID) == null ? await turnReq.frogbot.createRequest({}) : turnReq;
@@ -83,7 +89,7 @@ export async function writeThreadStatus({
 
       if (!chat) return;
 
-      const isThread = chat.kind === 'thread';
+      isThread = chat.kind === 'thread';
       const turn = isThread ? await findStatusTurn({ req, chatId }) : null;
       const status = isThread
         ? threadStatus({
@@ -97,7 +103,7 @@ export async function writeThreadStatus({
         ...(status && status !== chat.status ? { status } : {}),
       };
 
-      if (Object.keys(data).length === 0) return;
+      if (Object.keys(data).length === 0) break;
 
       await compareAndSet({
         req,
@@ -112,6 +118,10 @@ export async function writeThreadStatus({
       { err: error, chatId },
       "[frogbot] Failed to save a chat's status.",
     );
+  }
+
+  if (isThread && outcome && turnId) {
+    await reportThreadEnd({ req: turnReq, threadId: chatId, turnId, outcome });
   }
 }
 

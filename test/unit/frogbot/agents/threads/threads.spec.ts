@@ -86,6 +86,7 @@ describe('threads config', () => {
     [['b'], 'must be `{ agents: [...] }`'],
     [{ agents: ['b'], maxActive: 0 }, '`maxActive` must be a whole number of 1 or more.'],
     [{ agents: ['b'], maxActive: 2.5 }, '`maxActive` must be a whole number of 1 or more.'],
+    [{ agents: ['b'], maxWakes: 0 }, '`maxWakes` must be a whole number of 1 or more.'],
   ])('rejects threads %j', (threads, message) => {
     expect(() => sanitize(config([agent('a', { threads: threads as never }), agent('b')]))).toThrow(
       `[frogbot] Agent 'a' threads ${message}`,

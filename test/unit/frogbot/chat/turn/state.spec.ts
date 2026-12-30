@@ -396,6 +396,7 @@ describe("saving a chat's status when its turn changes", () => {
       chatId: 7,
       state: 'idle',
       outcome: 'stopped',
+      turnId: claim.attempt,
     });
   });
 
@@ -423,16 +424,26 @@ describe("saving a chat's status when its turn changes", () => {
   });
 
   it('saves a turn a denied call closed as stopped', async () => {
-    const { req } = makeReq();
+    const { req } = makeReq({ turn: { id: '7', state: 'awaiting', attempt: 'attempt-3' } });
 
-    await closeAwaitingTurn({ req, chatId: 7 });
+    await expect(closeAwaitingTurn({ req, chatId: 7 })).resolves.toBe(true);
 
     expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
       req,
       chatId: 7,
       state: 'idle',
       outcome: 'stopped',
+      turnId: 'attempt-3',
     });
+  });
+
+  it('closes nothing when the turn no longer waits on a person', async () => {
+    const { req } = makeReq({ turn: { id: '7', state: 'running', attempt: 'attempt-3' } });
+
+    await expect(closeAwaitingTurn({ req, chatId: 7 })).resolves.toBe(false);
+
+    expect(compareAndSet).not.toHaveBeenCalled();
+    expect(writeThreadStatus).not.toHaveBeenCalled();
   });
 });
 

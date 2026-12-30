@@ -1,0 +1,443 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { FrogBotRequest, StartThreadResult, Tool, ToolCtx } from 'frogbot';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { reportThreadEnd } from '../../packages/frogbot/src/chat/turn/threadNotice.js';
+import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
+import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
+import { clearAndSeed } from '../__helpers/shared/clearAndSeed';
+import type { StubChatModel, StubChatRequest } from '../__helpers/shared/StubChatModel';
+import { startStubChatModel } from '../__helpers/shared/StubChatModel';
+import type { Chat } from './frogbot-types.js';
+import {
+  approverAgentSlug,
+  chatsSlug,
+  messagesSlug,
+  modelPort,
+  threaderAgentSlug,
+  usersSlug,
+} from './shared.js';
+
+const dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const turnsSlug = 'frogbot-chat-turns';
+
+const close = { id: 'call-close', name: 'close_ticket', input: { ticket: 'T-1' } };
+
+const from = (instructions: string) => (request: StubChatRequest) =>
+  request.messages.some(
+    ({ role, content }) => role === 'system' && JSON.stringify(content).includes(instructions),
+  );
+
+const threader = from('Hand work to threads.');
+const approver = from('Ask before changing tickets.');
+
+const lastUserText = (request: StubChatRequest) =>
+  JSON.stringify(request.messages.filter(({ role }) => role === 'user').at(-1)?.content ?? '');
+
+function gate(): { hold: Promise<void>; release: () => void } {
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  return { hold, release };
+}
+
+describe('thread results: telling the parent, and how often it wakes', () => {
+  let booted: BootedFrogBot;
+  let model: StubChatModel;
+  let req: FrogBotRequest;
+  let headers: Record<string, string>;
+
+  beforeAll(async () => {
+    model = await startStubChatModel(modelPort);
+    booted = await bootFrogBot(dirname, 'thread-wakes');
+  });
+
+  beforeEach(async () => {
+    await clearAndSeed(booted.frogbot, 'empty');
+
+    const user = await booted.frogbot.create({
+      collection: usersSlug,
+      data: { email: 'owner@thread-wakes.test', password: 'frogbot-int-password' },
+      overrideAccess: true,
+    });
+
+    req = await booted.frogbot.createRequest({ user: { ...user, collection: usersSlug } });
+
+    const login = await fetch(`${booted.baseUrl}/api/${usersSlug}/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@thread-wakes.test', password: 'frogbot-int-password' }),
+    });
+
+    const { token } = (await login.json()) as { token: string };
+
+    headers = { 'content-type': 'application/json', Authorization: `JWT ${token}` };
+  });
+
+  afterEach(async () => {
+    await vi.waitFor(async () => {
+      const { docs } = await booted.frogbot.find({
+        collection: turnsSlug,
+        where: { state: { equals: 'running' } },
+        depth: 0,
+        pagination: false,
+        overrideAccess: true,
+      });
+
+      if (docs.length > 0) throw new Error('A turn is still running.');
+    });
+
+    model.reset();
+  });
+
+  afterAll(async () => {
+    await booted.shutdown();
+    await model.close();
+  });
+
+  async function parentChat(): Promise<Chat> {
+    return booted.frogbot.create({
+      collection: chatsSlug,
+      data: { user: req.user!.id, agent: threaderAgentSlug, title: 'Plan the release' },
+      overrideAccess: true,
+    });
+  }
+
+  async function stored(id: number | string): Promise<Chat> {
+    return booted.frogbot.findByID({ collection: chatsSlug, id, depth: 0, overrideAccess: true });
+  }
+
+  async function turnOf(id: number | string) {
+    return booted.frogbot.findByID({
+      collection: turnsSlug,
+      id: String(id),
+      depth: 0,
+      disableErrors: true,
+      overrideAccess: true,
+    });
+  }
+
+  async function messages(chatId: number | string) {
+    const { docs } = await booted.frogbot.find({
+      collection: messagesSlug,
+      where: { chat: { equals: chatId } },
+      sort: ['createdAt', 'id'],
+      pagination: false,
+      depth: 0,
+      overrideAccess: true,
+    });
+
+    return docs;
+  }
+
+  const notices = async (chatId: number | string) =>
+    (await messages(chatId)).filter(({ clientNonce }) => clientNonce?.startsWith('thread-notice:'));
+
+  async function start(parent: Chat, toolCallId: string): Promise<number | string> {
+    const tool = booted.frogbot.agents[threaderAgentSlug].config.tools?.find(
+      (candidate) => candidate.slug === 'start_thread',
+    ) as Tool;
+
+    const ctx: ToolCtx = {
+      req,
+      agent: { slug: threaderAgentSlug, runId: 'run-1', chatId: parent.id, toolCallId },
+      overrideAccess: false,
+    };
+
+    const result = (await tool.execute(
+      tool.inputSchema.parse({
+        agent: approverAgentSlug,
+        title: `Close ${toolCallId}`,
+        prompt: 'Close T-1.',
+      }),
+      ctx,
+    )) as StartThreadResult;
+
+    if (!('threadId' in result)) throw new Error(`Expected a thread: ${result.error}`);
+
+    return result.threadId;
+  }
+
+  async function idle(chatId: number | string): Promise<void> {
+    await vi.waitFor(async () => expect((await turnOf(chatId))?.state ?? 'idle').toBe('idle'));
+  }
+
+  async function parentTurn(parent: Chat, prompt: string): Promise<void> {
+    const turn = await booted.frogbot.agents[threaderAgentSlug].streamMessage({
+      req,
+      chatId: parent.id,
+      prompt,
+    });
+
+    if (!('persistence' in turn)) throw new Error('Expected the turn to start.');
+
+    await turn.consumeStream();
+    await turn.persistence;
+  }
+
+  const wakes = () => model.requests.filter(threader).length;
+
+  it('tells an idle parent once when a thread is done, and wakes it to read the result', async () => {
+    const parent = await parentChat();
+
+    model.respond(
+      { when: approver, text: 'Closed T-1.' },
+      { when: threader, text: 'The ticket is closed.' },
+    );
+
+    const threadId = await start(parent, 'call-1');
+
+    await vi.waitFor(() => expect(wakes()).toBe(1));
+    await idle(parent.id);
+
+    const [notice, ...rest] = await notices(parent.id);
+
+    expect(rest).toEqual([]);
+    expect(notice).toMatchObject({
+      role: 'user',
+      status: 'active',
+      author: { user: { id: req.user!.id }, via: 'code' },
+      clientNonce: expect.stringMatching(new RegExp(`^thread-notice:${threadId}:.+:completed$`)),
+    });
+    expect(notice.parts).toEqual([
+      {
+        type: 'text',
+        text: expect.stringContaining(
+          `(threadId ${threadId}) is done.\n\nIts last reply:\nClosed T-1.`,
+        ),
+      },
+    ]);
+    expect(lastUserText(model.requests.filter(threader)[0])).toContain('Closed T-1.');
+    expect((await messages(parent.id)).at(-1)).toMatchObject({ role: 'assistant' });
+    expect((await turnOf(parent.id))?.threadWakes).toBe(1);
+  });
+
+  it('changes only the status of a thread that blocks, and tells the parent when it ends', async () => {
+    const parent = await parentChat();
+
+    model.respond({ when: approver, toolCalls: [close] });
+
+    const threadId = await start(parent, 'call-1');
+
+    await vi.waitFor(async () => expect((await stored(threadId)).status).toBe('blocked'));
+
+    expect(await notices(parent.id)).toEqual([]);
+    expect(wakes()).toBe(0);
+
+    const denied = await fetch(
+      `${booted.baseUrl}/api/agents/${approverAgentSlug}/chats/${threadId}/settle`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ toolCallId: 'call-close', approved: false, reason: 'No.' }),
+      },
+    );
+
+    expect(denied.status).toBe(200);
+
+    await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(1));
+    await vi.waitFor(() => expect(wakes()).toBe(1));
+    await idle(parent.id);
+  });
+
+  it('sends one notice for a repeat of the same end', async () => {
+    const parent = await parentChat();
+
+    model.respond({ when: approver, text: 'Closed T-1.' });
+
+    const threadId = await start(parent, 'call-1');
+
+    await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(1));
+    await idle(parent.id);
+
+    const [{ clientNonce }] = await notices(parent.id);
+    const turnId = clientNonce!.split(':').at(-2)!;
+
+    const repeat = () =>
+      reportThreadEnd({ req: req as never, threadId, turnId, outcome: 'completed' });
+
+    await Promise.all([repeat(), repeat()]);
+
+    expect(await notices(parent.id)).toHaveLength(1);
+    expect(wakes()).toBe(1);
+  });
+
+  it('gives a busy parent every result that came in, in one turn', async () => {
+    const parent = await parentChat();
+    const busy = gate();
+
+    model.respond({ when: threader, text: 'Thinking.', hold: busy.hold });
+
+    const running = parentTurn(parent, 'Plan it.');
+
+    await vi.waitFor(() => expect(wakes()).toBe(1));
+
+    model.respond({ when: approver, text: 'First.' }, { when: approver, text: 'Second.' });
+
+    await start(parent, 'call-1');
+    await start(parent, 'call-2');
+
+    await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(2));
+
+    model.respond({ when: threader, text: 'Both are done.' });
+    busy.release();
+    await running;
+
+    await vi.waitFor(() => expect(wakes()).toBe(2));
+    await idle(parent.id);
+
+    const woken = model.requests.filter(threader)[1];
+    const read = woken.messages.filter(({ role }) => role === 'user').map(({ content }) => content);
+
+    expect(JSON.stringify(read)).toContain('First.');
+    expect(JSON.stringify(read)).toContain('Second.');
+    expect((await notices(parent.id)).map(({ status }) => status)).toEqual(['active', 'active']);
+    expect((await turnOf(parent.id))?.threadWakes).toBe(1);
+  });
+
+  it('runs three unattended parent turns, keeps the fourth result, and delivers it on resume', async () => {
+    const parent = await parentChat();
+
+    for (const [index, toolCallId] of ['call-1', 'call-2', 'call-3', 'call-4'].entries()) {
+      model.respond({ when: approver, text: `Result ${index + 1}.` });
+
+      await start(parent, toolCallId);
+
+      await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(index + 1));
+      await idle(parent.id);
+    }
+
+    expect(wakes()).toBe(3);
+    expect((await notices(parent.id)).map(({ status }) => status)).toEqual([
+      'active',
+      'active',
+      'active',
+      'queued',
+    ]);
+
+    const resumed = await fetch(
+      `${booted.baseUrl}/api/agents/${threaderAgentSlug}/chats/${parent.id}/threads/resume`,
+      { method: 'POST', headers },
+    );
+
+    expect(resumed.status).toBe(202);
+
+    await vi.waitFor(() => expect(wakes()).toBe(4));
+    await idle(parent.id);
+
+    expect(lastUserText(model.requests.filter(threader)[3])).toContain('Result 4.');
+    expect((await turnOf(parent.id))?.threadWakes).toBe(1);
+  });
+
+  it('counts again from zero once the person writes', async () => {
+    const parent = await parentChat();
+
+    for (const [index, toolCallId] of ['call-1', 'call-2', 'call-3', 'call-4'].entries()) {
+      model.respond({ when: approver, text: `Result ${index + 1}.` });
+
+      await start(parent, toolCallId);
+
+      await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(index + 1));
+      await idle(parent.id);
+    }
+
+    expect(wakes()).toBe(3);
+
+    const sent = await fetch(`${booted.baseUrl}/api/agents/${threaderAgentSlug}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ chatId: parent.id, prompt: 'Keep going.' }),
+    });
+
+    expect(sent.status).toBe(200);
+
+    await vi.waitFor(() => expect(wakes()).toBe(5));
+    await idle(parent.id);
+
+    expect(lastUserText(model.requests.filter(threader)[4])).toContain('Result 4.');
+    expect((await turnOf(parent.id))?.threadWakes).toBe(1);
+  });
+
+  it('holds results after the person stops the parent, until a resume', async () => {
+    const parent = await parentChat();
+    const busy = gate();
+
+    model.respond({ when: threader, text: 'Thinking.', hold: busy.hold });
+
+    const running = parentTurn(parent, 'Plan it.');
+
+    await vi.waitFor(() => expect(wakes()).toBe(1));
+
+    const stopped = await fetch(
+      `${booted.baseUrl}/api/agents/${threaderAgentSlug}/chats/${parent.id}/stop`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ turnId: (await turnOf(parent.id))?.attempt }),
+      },
+    );
+
+    expect(stopped.status).toBe(202);
+
+    busy.release();
+    await running;
+    await idle(parent.id);
+
+    model.respond({ when: approver, text: 'Closed T-1.' });
+
+    await start(parent, 'call-1');
+
+    await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(1));
+    await idle(parent.id);
+
+    expect(wakes()).toBe(1);
+    expect((await notices(parent.id))[0].status).toBe('queued');
+    expect((await turnOf(parent.id))?.threadsHeld).toBe(true);
+
+    const resumed = await fetch(
+      `${booted.baseUrl}/api/agents/${threaderAgentSlug}/chats/${parent.id}/threads/resume`,
+      { method: 'POST', headers },
+    );
+
+    expect(resumed.status).toBe(202);
+
+    await vi.waitFor(() => expect(wakes()).toBe(2));
+    await idle(parent.id);
+
+    expect((await turnOf(parent.id))?.threadsHeld).toBe(false);
+  });
+
+  it('tells the parent that a thread failed', async () => {
+    const parent = await parentChat();
+
+    model.respond({ when: approver, error: { status: 400, body: { error: { message: 'Bad.' } } } });
+
+    const threadId = await start(parent, 'call-1');
+
+    await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(1));
+    await idle(parent.id);
+
+    expect((await notices(parent.id))[0].parts).toEqual([
+      {
+        type: 'text',
+        text: expect.stringContaining(`(threadId ${threadId}) failed before it finished.`),
+      },
+    ]);
+  });
+
+  it('refuses a resume from someone who may not write to the chat', async () => {
+    const parent = await parentChat();
+
+    const resumed = await fetch(
+      `${booted.baseUrl}/api/agents/${threaderAgentSlug}/chats/${parent.id}/threads/resume`,
+      { method: 'POST', headers: { 'content-type': 'application/json' } },
+    );
+
+    expect(resumed.status).toBeGreaterThanOrEqual(400);
+  });
+});

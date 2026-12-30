@@ -20,10 +20,12 @@ export function withThreadTools(
       throw fail('must be `{ agents: [...] }`, the slugs of the agents a thread may run');
     }
 
-    const { maxActive } = threads;
+    for (const key of ['maxActive', 'maxWakes'] as const) {
+      const value = threads[key];
 
-    if (maxActive !== undefined && (!Number.isInteger(maxActive) || maxActive < 1)) {
-      throw fail('`maxActive` must be a whole number of 1 or more');
+      if (value !== undefined && (!Number.isInteger(value) || value < 1)) {
+        throw fail(`\`${key}\` must be a whole number of 1 or more`);
+      }
     }
 
     for (const [index, slug] of threads.agents.entries()) {

@@ -14,8 +14,14 @@ import { hostTurn, isRunningElsewhere } from './hostTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { loadChatHistory, messagesConfig, updateMessageIfVersion } from './messages.js';
 import { readSelection } from './selection.js';
-import { claimTurn, releaseTurn } from './state.js';
+import { claimTurn, findTurn, releaseTurn } from './state.js';
 import { allClientTools } from './streamTurn.js';
+import {
+  chargeThreadWake,
+  DEFAULT_MAX_WAKES,
+  holdsThreadResults,
+  isThreadNotice,
+} from './threadWakes.js';
 import type { MessageDelivery, TurnActor, TurnClaim } from './types.js';
 
 export type TurnRunnerArgs = {
@@ -84,9 +90,9 @@ export async function runQueuedTurn({
   after?: string;
 }): Promise<void> {
   const baseReq = await frogbot.createRequest({});
-  const message = await findQueuedMessages({ req: baseReq, chatId, after }).then((docs) => docs[0]);
+  const queued = await findQueuedMessages({ req: baseReq, chatId, after });
 
-  if (!message) return;
+  if (queued.length === 0) return;
 
   const claim = await claimTurn({ req: baseReq, chatId, from: 'idle' });
 
@@ -109,6 +115,17 @@ export async function runQueuedTurn({
 
     if (!chat || !agent) return;
 
+    const maxWakes = agent.config.threads?.maxWakes ?? DEFAULT_MAX_WAKES;
+    const held = queued.some(isThreadNotice)
+      ? holdsThreadResults({ turn: await findTurn({ req: baseReq, chatId }), maxWakes })
+      : false;
+
+    const message = held
+      ? queued.find((queuedMessage) => !isThreadNotice(queuedMessage))
+      : queued[0];
+
+    if (!message) return;
+
     const req = await requestForActor({ frogbot, chat, actor: message.author });
 
     if (
@@ -121,16 +138,31 @@ export async function runQueuedTurn({
       return;
     }
 
+    const notices = isThreadNotice(message) ? queued.filter(isThreadNotice) : [];
+
+    if (notices.length > 0 && !(await chargeThreadWake({ req: baseReq, claim, maxWakes }))) {
+      return;
+    }
+
+    const createdAt = new Date().toISOString();
     const activated = await updateMessageIfVersion({
       req: baseReq,
       message,
-      data: { status: 'active', delivery: null, createdAt: new Date().toISOString() },
+      data: { status: 'active', delivery: null, createdAt },
     });
 
     if (!activated) {
       promoteNext = true;
 
       return;
+    }
+
+    for (const notice of notices.filter((queuedMessage) => queuedMessage !== message)) {
+      await updateMessageIfVersion({
+        req: baseReq,
+        message: notice,
+        data: { status: 'active', delivery: null, createdAt },
+      });
     }
 
     const uiMessages = await loadChatHistory({ req, chatId, tools: agent.aiAgent.tools });

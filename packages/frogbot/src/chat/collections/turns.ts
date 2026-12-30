@@ -5,11 +5,14 @@ export const CHAT_TURNS_SLUG = 'frogbot-chat-turns';
 /**
  * The chat turn rows. With `jobs`, set when some turn can run as a job, each row also names the
  * job running its turn, counts the times the turn resumed, and lists the tool calls that started
- * since the reply was last saved and the turn ids it resumed from.
+ * since the reply was last saved and the turn ids it resumed from. With `threads`, set when some
+ * agent has `threads`, it counts the turns its chat ran on its own for thread results since a
+ * person last wrote, and says whether a Stop holds those results.
  */
 export function defaultChatTurnsCollection({
   jobs = false,
-}: { jobs?: boolean } = {}): CollectionConfig {
+  threads = false,
+}: { jobs?: boolean; threads?: boolean } = {}): CollectionConfig {
   return {
     slug: CHAT_TURNS_SLUG,
     versions: false,
@@ -42,6 +45,12 @@ export function defaultChatTurnsCollection({
             { name: 'resumes', type: 'number', defaultValue: 0 },
             { name: 'startedCalls', type: 'json' },
             { name: 'resumedFrom', type: 'json' },
+          ] as const)
+        : []),
+      ...(threads
+        ? ([
+            { name: 'threadWakes', type: 'number', defaultValue: 0 },
+            { name: 'threadsHeld', type: 'checkbox', defaultValue: false },
           ] as const)
         : []),
     ],

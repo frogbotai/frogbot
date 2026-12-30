@@ -18,10 +18,16 @@ import { findTurnReplay, replayTurnEvents } from './events.js';
 import { runningElsewhere } from './hostTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { findMessage } from './messages.js';
-import { discardQueuedMessage, isSameActor, updateQueuedMessage } from './queue.js';
+import {
+  discardQueuedMessage,
+  isSameActor,
+  promoteQueuedMessage,
+  updateQueuedMessage,
+} from './queue.js';
 import { listPendingCalls, settleClientToolCall } from './settle.js';
 import { findTurnState, requestStop } from './state.js';
 import { allClientTools } from './streamTurn.js';
+import { resetThreadWakes } from './threadWakes.js';
 
 const settleSchema = z.union([
   z.object({ toolCallId: z.string().min(1), output: z.unknown() }).strict(),
@@ -173,6 +179,18 @@ export function buildTurnEndpoints(): Endpoint[] {
           { status: 'stopping', chatId, turnId: body.data.turnId },
           { status: 202 },
         );
+      },
+    },
+    {
+      path: '/agents/:slug/chats/:chatId/threads/resume',
+      method: 'post',
+      handler: async (req: FrogBotRequest) => {
+        const { chatId } = await resolveChatRoute(req, { write: true });
+
+        await resetThreadWakes({ req, chatId });
+        await promoteQueuedMessage({ req, chatId });
+
+        return Response.json({ status: 'resumed', chatId }, { status: 202 });
       },
     },
     {
