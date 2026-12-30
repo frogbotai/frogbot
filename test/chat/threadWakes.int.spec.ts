@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { FrogBotRequest, StartThreadResult, Tool, ToolCtx } from 'frogbot';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { findTurnState } from '../../packages/frogbot/src/chat/turn/state.js';
 import { reportThreadEnd } from '../../packages/frogbot/src/chat/turn/threadNotice.js';
 import type { BootedFrogBot } from '../__helpers/shared/bootFrogBot';
 import { bootFrogBot } from '../__helpers/shared/bootFrogBot';
@@ -93,6 +94,7 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     });
 
     model.reset();
+    delete booted.frogbot.agents[threaderAgentSlug].config.threads!.maxWakes;
   });
 
   afterAll(async () => {
@@ -100,10 +102,10 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     await model.close();
   });
 
-  async function parentChat(): Promise<Chat> {
+  async function parentChat(data: Record<string, unknown> = {}): Promise<Chat> {
     return booted.frogbot.create({
       collection: chatsSlug,
-      data: { user: req.user!.id, agent: threaderAgentSlug, title: 'Plan the release' },
+      data: { user: req.user!.id, agent: threaderAgentSlug, title: 'Plan the release', ...data },
       overrideAccess: true,
     });
   }
@@ -181,6 +183,54 @@ describe('thread results: telling the parent, and how often it wakes', () => {
   }
 
   const wakes = () => model.requests.filter(threader).length;
+
+  const settle = () =>
+    // eslint-disable-next-line no-restricted-syntax -- proves no turn starts: a drain that runs nothing leaves no event to wait on
+    new Promise((resolve) => setTimeout(resolve, 300));
+
+  async function send(parent: Chat, prompt: string, extra: Record<string, unknown> = {}) {
+    const response = await fetch(`${booted.baseUrl}/api/agents/${threaderAgentSlug}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ chatId: parent.id, prompt, ...extra }),
+    });
+
+    return response.status;
+  }
+
+  async function stop(parent: Chat): Promise<number> {
+    const response = await fetch(
+      `${booted.baseUrl}/api/agents/${threaderAgentSlug}/chats/${parent.id}/stop`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ turnId: (await turnOf(parent.id))?.attempt }),
+      },
+    );
+
+    return response.status;
+  }
+
+  async function resume(parent: Chat, agent = threaderAgentSlug): Promise<number> {
+    const response = await fetch(
+      `${booted.baseUrl}/api/agents/${agent}/chats/${parent.id}/threads/resume`,
+      { method: 'POST', headers },
+    );
+
+    return response.status;
+  }
+
+  async function finishThread(parent: Chat, toolCallId: string, text: string, wakesAfter: number) {
+    const before = (await notices(parent.id)).length;
+
+    model.respond({ when: approver, text });
+
+    await start(parent, toolCallId);
+
+    await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(before + 1));
+    await vi.waitFor(() => expect(wakes()).toBe(wakesAfter));
+    await idle(parent.id);
+  }
 
   async function heldResults(parent: Chat): Promise<number> {
     const response = await fetch(
@@ -460,5 +510,164 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     );
 
     expect(resumed.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("keeps a thread's result in a parent that came from a channel, and wakes it", async () => {
+    const parent = await parentChat({
+      channel: 'slack',
+      externalId: 'wakes-thread',
+      channelKey: `wakes-${Date.now()}`,
+    });
+
+    model.respond({ when: approver, text: 'Closed T-1.' }, { when: threader, text: 'Noted.' });
+
+    await start(parent, 'call-1');
+
+    await vi.waitFor(() => expect(wakes()).toBe(1));
+    await idle(parent.id);
+
+    const [notice] = await notices(parent.id);
+
+    expect(notice.deletedAt ?? null).toBeNull();
+    expect(notice.status).toBe('active');
+  });
+
+  it('runs nothing for a thread result after a Stop, not even a message queued before it', async () => {
+    const parent = await parentChat();
+    const busy = gate();
+    const work = gate();
+
+    model.respond({ when: approver, text: 'Closed T-1.', hold: work.hold });
+
+    await start(parent, 'call-1');
+    await vi.waitFor(() => expect(model.requests.filter(approver)).toHaveLength(1));
+
+    model.respond({ when: threader, text: 'Thinking.', hold: busy.hold });
+
+    const running = parentTurn(parent, 'Plan it.');
+
+    await vi.waitFor(() => expect(wakes()).toBe(1));
+
+    expect(await send(parent, 'Queued before stop.', { delivery: 'queue' })).toBe(202);
+    expect(await stop(parent)).toBe(202);
+
+    busy.release();
+    await running;
+    await idle(parent.id);
+
+    work.release();
+
+    await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(1));
+    await idle(parent.id);
+    await settle();
+    await idle(parent.id);
+
+    const queuedBefore = (await messages(parent.id)).find(({ parts }) =>
+      JSON.stringify(parts).includes('Queued before stop.'),
+    );
+
+    expect(wakes()).toBe(1);
+    expect(queuedBefore?.status).toBe('queued');
+    expect((await notices(parent.id))[0].status).toBe('queued');
+    expect(await heldResults(parent)).toBe(1);
+
+    model.respond({ when: threader, text: 'Read it.' });
+
+    expect(await resume(parent)).toBe(202);
+
+    await vi.waitFor(() => expect(wakes()).toBe(2));
+
+    const resumed = model.requests.filter(threader)[1];
+
+    expect(lastUserText(resumed)).toContain('Closed T-1.');
+    expect(JSON.stringify(resumed.messages)).not.toContain('Queued before stop.');
+  });
+
+  it('answers 409 to a resume while the parent is busy, and keeps the results held', async () => {
+    const parent = await parentChat();
+    const threads = booted.frogbot.agents[threaderAgentSlug].config.threads!;
+
+    threads.maxWakes = 1;
+
+    await finishThread(parent, 'call-1', 'Result 1.', 1);
+    await finishThread(parent, 'call-2', 'Result 2.', 1);
+
+    expect(await heldResults(parent)).toBe(1);
+
+    const busy = gate();
+
+    model.respond({ when: threader, text: 'Code turn.', hold: busy.hold });
+
+    const running = parentTurn(parent, 'From code.');
+
+    await vi.waitFor(() => expect(wakes()).toBe(2));
+
+    expect(await resume(parent)).toBe(409);
+
+    busy.release();
+    await running;
+    await idle(parent.id);
+    await settle();
+
+    expect(wakes()).toBe(2);
+    expect(await heldResults(parent)).toBe(1);
+
+    model.respond({ when: threader, text: 'Read held.' });
+
+    expect(await resume(parent)).toBe(202);
+
+    await vi.waitFor(() => expect(wakes()).toBe(3));
+    await idle(parent.id);
+
+    expect(lastUserText(model.requests.filter(threader)[2])).toContain('Result 2.');
+    expect((await turnOf(parent.id))?.threadWakes).toBe(0);
+  });
+
+  it('answers 404 to a resume for an agent without threads', async () => {
+    const chat = await booted.frogbot.create({
+      collection: chatsSlug,
+      data: { user: req.user!.id, agent: approverAgentSlug },
+      overrideAccess: true,
+    });
+
+    expect(await resume(chat, approverAgentSlug)).toBe(404);
+  });
+
+  it('tells the parent once when a stale lease is read as failed and the turn then finishes', async () => {
+    const parent = await parentChat();
+    const work = gate();
+
+    model.respond(
+      { when: approver, text: 'Closed T-1.', hold: work.hold },
+      { when: threader, text: 'Read.' },
+    );
+
+    const threadId = await start(parent, 'call-1');
+
+    await vi.waitFor(() => expect(model.requests.filter(approver)).toHaveLength(1));
+    await vi.waitFor(async () => expect((await turnOf(threadId))?.state).toBe('running'));
+
+    await booted.frogbot.update({
+      collection: turnsSlug,
+      id: String(threadId),
+      data: { leaseUntil: new Date(Date.now() - 60_000).toISOString() },
+      overrideAccess: true,
+    });
+
+    expect(
+      await findTurnState({ req: await booted.frogbot.createRequest({}), chatId: threadId }),
+    ).toBe('idle');
+
+    await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(1));
+
+    work.release();
+
+    await idle(threadId);
+    await idle(parent.id);
+    await settle();
+    await idle(parent.id);
+
+    expect(await notices(parent.id)).toHaveLength(1);
+    expect((await stored(threadId)).lastOutcome).toBe('failed');
   });
 });
