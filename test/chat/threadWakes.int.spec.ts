@@ -655,7 +655,10 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     });
 
     expect(
-      await findTurnState({ req: await booted.frogbot.createRequest({}), chatId: threadId }),
+      await findTurnState({
+        req: (await booted.frogbot.createRequest({})) as never,
+        chatId: threadId,
+      }),
     ).toBe('idle');
 
     await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(1));
