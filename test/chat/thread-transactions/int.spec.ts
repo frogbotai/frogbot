@@ -26,7 +26,8 @@ const within = <T>(promise: Promise<T>, ms: number, what: string): Promise<T> =>
 describe("a turn run inside its caller's transaction", () => {
   let booted: BootedFrogBot;
   let model: StubChatModel;
-  let ownerId: number | string;
+  let ownerId: number;
+  let ownerUser: FrogBotRequest['user'];
   let open: FrogBotRequest | undefined;
 
   beforeAll(async () => {
@@ -44,6 +45,7 @@ describe("a turn run inside its caller's transaction", () => {
     });
 
     ownerId = owner.id;
+    ownerUser = { ...owner, collection: usersSlug };
   });
 
   afterEach(async () => {
@@ -72,9 +74,7 @@ describe("a turn run inside its caller's transaction", () => {
   }
 
   async function ownerTransaction(): Promise<FrogBotRequest> {
-    const req = await booted.frogbot.createRequest({
-      user: { id: ownerId, email: 'owner@thread-transactions.test', collection: usersSlug },
-    });
+    const req = await booted.frogbot.createRequest({ user: ownerUser });
 
     await initTransaction(req);
     open = req;

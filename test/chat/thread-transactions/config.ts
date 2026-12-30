@@ -26,20 +26,20 @@ export default await buildTestConfig({
     : {}),
   collections: [Users, { slug: chatsSlug, chat: true, fields: [] }],
   ai: {
-    defaultModel: 'test/model',
+    defaultModel: 'test/small-window',
     providers: {
       test: {
         type: 'openai-compatible',
         baseUrl: `http://127.0.0.1:${modelPort}/v1`,
         apiKey: 'test-key',
-        models: [{ id: 'model', mode: 'chat', limit: { context: 100_000 } }],
+        models: [{ id: 'small-window', mode: 'chat', limit: { context: 100_000 } }],
       },
     },
   },
   agents: [
     {
       slug: agentSlug,
-      model: 'test/model',
+      model: 'test/small-window',
       instructions: 'Help the user.',
       access: () => true,
       tools: [...todoTools],
