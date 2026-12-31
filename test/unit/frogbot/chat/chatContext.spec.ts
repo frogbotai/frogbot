@@ -241,6 +241,30 @@ describe('resolveChatContext', () => {
       expect(create).not.toHaveBeenCalled();
     });
 
+    it('refuses a consult continuing a thread before claiming or writing', async () => {
+      const findByID = vi.fn(() =>
+        Promise.resolve({ id: 'chat-7', user: 'user-1', agent: 'support', kind: 'thread' }),
+      );
+
+      const { req, create } = makeReq({ findByID });
+
+      await expect(
+        resolveChatContext({
+          req,
+          agentSlug: 'support',
+          chatId: 'chat-7',
+          incoming,
+          tools: {},
+          kind: 'consult',
+        }),
+      ).rejects.toMatchObject({
+        code: 'turn.not-found',
+        message: "Chat 'chat-7' is a thread, not a consult, so a consult can't continue it.",
+      });
+      expect(claimTurn).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+    });
+
     it('refuses a person settling a pending call in a consult chat', async () => {
       const findByID = vi.fn(() =>
         Promise.resolve({ id: 'chat-9', user: 'user-1', agent: 'finance', kind: 'consult' }),

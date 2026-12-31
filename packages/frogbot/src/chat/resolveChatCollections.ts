@@ -8,8 +8,15 @@ import { collectArtifactKinds } from '../artifacts/sanitize.js';
 import { resolveUserSlug } from '../auth/resolveUserSlug.js';
 import { cascadeDelete } from '../collections/config/cascadeDelete.js';
 import { resolveMarkedCollection } from '../collections/config/resolveMarkedCollection.js';
-import type { CollectionBeforeDeleteHook, CollectionConfig } from '../collections/config/types.js';
+import type {
+  CollectionAfterChangeHook,
+  CollectionBeforeChangeHook,
+  CollectionBeforeDeleteHook,
+  CollectionConfig,
+} from '../collections/config/types.js';
 import type { FrogBotConfig } from '../config/types.js';
+import { transactionEnded } from '../jobs/transactions.js';
+import type { Where } from '../types/payload.js';
 import { cascadeTrash } from './cascadeTrash.js';
 import { CHAT_ASSETS_SLUG, defaultChatAssetsCollection } from './collections/assets.js';
 import { defaultChatsCollection, PERSON_CHATS } from './collections/chats.js';
@@ -21,6 +28,7 @@ import {
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
 import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
+import { findTurn, requestStop } from './turn/state.js';
 import { usesJobTurns } from './turn/usesJobTurns.js';
 import type { SanitizedChatConfig } from './types.js';
 
@@ -79,7 +87,12 @@ function chatLifecycle({
     field: 'chat',
   });
 
-  const withConsults = cascadeDelete(withReplyLogs, { collection: chatsSlug, field: 'parentChat' });
+  const withConsults = cascadeDelete(withReplyLogs, {
+    collection: chatsSlug,
+    field: 'parentChat',
+    where: OWN_CHATS,
+  });
+
   const withArtifacts = hasArtifacts
     ? cascadeDelete(withConsults, { collection: CHAT_ARTIFACTS_SLUG, field: 'chat' })
     : withConsults;
@@ -96,10 +109,58 @@ function chatLifecycle({
     }),
   ]);
 
-  return withoutConsults(cascadeTrash(withCleanup, { field: 'parentChat' }));
+  const withTrash = cascadeTrash(withCleanup, { field: 'parentChat', where: OWN_CHATS });
+
+  return withoutServerChats({
+    ...withTrash,
+    hooks: {
+      ...withTrash.hooks,
+      beforeChange: [...(withTrash.hooks?.beforeChange ?? []), keepTrashState],
+      afterChange: [...(withTrash.hooks?.afterChange ?? []), stopTrashedThread],
+    },
+  });
 }
 
-function withoutConsults(collection: CollectionConfig): CollectionConfig {
+const OWN_CHATS: Where = { or: [{ kind: { equals: 'consult' } }, { kind: { equals: 'thread' } }] };
+
+const keepTrashState: CollectionBeforeChangeHook = ({ data, operation, originalDoc }) => {
+  if (operation !== 'update' || !originalDoc) return data;
+  if ((data.deletedAt ?? null) !== (originalDoc.deletedAt ?? null)) return data;
+
+  const { deletedAt: _unchanged, ...rest } = data;
+
+  return rest;
+};
+
+const stopTrashedThread: CollectionAfterChangeHook = ({ doc, previousDoc, operation, req }) => {
+  if (operation !== 'update' || doc.kind !== 'thread' || !doc.deletedAt || previousDoc?.deletedAt) {
+    return doc;
+  }
+
+  const chatId = doc.id;
+
+  void transactionEnded(req)
+    .then(async (committed) => {
+      if (!committed) return;
+
+      const stopReq = await req.frogbot.createRequest({});
+      const turn = await findTurn({ req: stopReq, chatId });
+
+      if (turn?.state === 'running' && turn.attempt) {
+        await requestStop({ req: stopReq, chatId, turnId: turn.attempt });
+      }
+    })
+    .catch((error: unknown) => {
+      req.frogbot.logger.error(
+        { err: error, chatId },
+        '[frogbot] Failed to stop a trashed thread.',
+      );
+    });
+
+  return doc;
+};
+
+function withoutServerChats(collection: CollectionConfig): CollectionConfig {
   const views: CollectionView[] = (collection.admin?.views ?? []).map((view) => ({
     ...view,
     filter: view.filter ? { and: [view.filter, PERSON_CHATS] } : PERSON_CHATS,
@@ -157,6 +218,8 @@ export function resolveChatCollections(config: FrogBotConfig): ResolvedChat {
       'user',
       'parentChat',
       'kind',
+      'status',
+      'lastOutcome',
       'channel',
       'externalId',
       'channelKey',

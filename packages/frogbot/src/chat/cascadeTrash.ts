@@ -1,7 +1,10 @@
 import type { CollectionConfig } from '../collections/config/types.js';
+import type { Where } from '../types/payload.js';
 
 export type CascadeTrashProps = {
   field: string;
+  /** Limits the cascade to the documents that also match it. */
+  where?: Where;
 };
 
 /**
@@ -10,7 +13,7 @@ export type CascadeTrashProps = {
  */
 export function cascadeTrash(
   config: CollectionConfig,
-  { field }: CascadeTrashProps,
+  { field, where }: CascadeTrashProps,
 ): CollectionConfig {
   return {
     ...config,
@@ -27,11 +30,12 @@ export function cascadeTrash(
 
           if (Boolean(deletedAt) === Boolean(previous)) return doc;
 
-          await req.frogbot.update({
+          const result = await req.frogbot.update({
             collection: config.slug,
             where: {
               and: [
                 { [field]: { equals: doc.id } },
+                ...(where ? [where] : []),
                 deletedAt ? { deletedAt: { exists: false } } : { deletedAt: { equals: previous } },
               ],
             },
@@ -41,6 +45,14 @@ export function cascadeTrash(
             req,
             overrideAccess: true,
           });
+
+          const [error] = result.errors;
+
+          if (error) {
+            throw new Error(
+              `[frogbot] Could not ${deletedAt ? 'trash' : 'restore'} ${config.slug} ${String(error.id)} with ${String(doc.id)}: ${error.message}`,
+            );
+          }
 
           return doc;
         },

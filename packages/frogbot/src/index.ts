@@ -255,6 +255,7 @@ export type { CanWriteChatProps, WritableChat } from './chat/access/canWriteChat
 export { canWriteChat } from './chat/access/canWriteChat.js';
 export type { PersistedMessage } from './chat/messagesToUIMessages.js';
 export { messagesToUIMessages } from './chat/messagesToUIMessages.js';
+export type { ThreadStatus, TurnOutcome } from './chat/turn/threadStatus.js';
 export type {
   ClientToolSettlement,
   ClientToolsOption,

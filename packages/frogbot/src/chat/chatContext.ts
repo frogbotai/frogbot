@@ -199,12 +199,13 @@ export async function findSentMessage({
 
 function assertSameKind({ chat, kind }: { chat: ChatDocument; kind?: ChatKind }): void {
   if ((chat.kind ?? undefined) === kind) return;
+  if (chat.kind === 'thread' && kind === undefined) return;
 
   throw frogbotError(
     'turn.not-found',
     chat.kind === 'consult'
       ? `Chat '${chat.id}' is a consult another chat's run started, so only that run can continue it. Branch it into a new chat to keep going, unless its agent is mode 'subagent'.`
-      : `Chat '${chat.id}' is a person's chat, not a consult, so a consult can't continue it.`,
+      : `Chat '${chat.id}' is ${chat.kind === 'thread' ? 'a thread' : "a person's chat"}, not a ${kind}, so a ${kind} can't continue it.`,
   );
 }
 

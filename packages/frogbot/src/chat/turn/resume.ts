@@ -131,7 +131,7 @@ export async function endStoppedTurn({
     stopped: true,
   });
 
-  if (await releaseTurn({ req: jobReq, claim, state: 'idle' })) {
+  if (await releaseTurn({ req: jobReq, claim, state: 'idle', outcome: 'stopped' })) {
     await promoteQueuedMessage({
       req: jobReq,
       chatId: claim.chatId,
