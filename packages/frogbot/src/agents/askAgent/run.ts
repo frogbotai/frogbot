@@ -204,7 +204,8 @@ function consultMessage({ message, context }: AskAgentInput, caller: string): UI
   };
 }
 
-function finalText(reply: UIMessage | undefined): string {
+/** The text after the reply's last tool call or other non-text part: its final answer. */
+export function finalText(reply: UIMessage | undefined): string {
   const parts = reply?.parts ?? [];
   const last = [...parts]
     .reverse()

@@ -84,6 +84,8 @@ import {
   userDefaultModel,
   withAgentAccessChecked,
 } from './service.js';
+import { findThreadParent } from './threads/chats.js';
+import { START_THREAD_SLUG, startThreadTool, THREAD_TOOL_SLUGS } from './threads/tools.js';
 import { toAISDKTools, toAISDKToolsContext } from './tools.js';
 import type {
   AgentCallOptions,
@@ -122,7 +124,7 @@ type AgentRun = {
   toolFiles: ToolFileCache;
   mcpTools: ToolSet;
   mcpApprovals: ReadonlyMap<string, ToolApprovalOption>;
-  askTool?: ToolSet[string];
+  runTools: ToolSet;
   autoApprove: boolean;
   denied: ReadonlySet<string>;
   compaction?: CompactionRun;
@@ -193,6 +195,20 @@ export function createAgentInstance(
     return toAISDKTools([askAgentTool({ targets: [first, ...rest] })], {
       skip: (messages) => clientSteps.has(messages),
     })[ASK_AGENT_SLUG];
+  };
+
+  const runStartThreadTool = async (req: FrogBotRequest): Promise<ToolSet[string] | undefined> => {
+    const [first, ...rest] = await usableAskTargets({
+      req,
+      slugs: agentConfig.coordinator?.agents ?? [],
+      overrideAccess: false,
+    });
+
+    if (!first) return undefined;
+
+    return toAISDKTools([startThreadTool({ targets: [first, ...rest] })], {
+      skip: (messages) => clientSteps.has(messages),
+    })[START_THREAD_SLUG];
   };
 
   const runs = new WeakMap<AgentCallOptions, AgentRun>();
@@ -292,15 +308,9 @@ export function createAgentInstance(
         instructions: cachedInstructions(run.instructions, run.cacheTtl, run.instructionsTail),
         model: run.op.chatModel(run.selection.model),
         runtimeContext: { agent: ctx.agent },
-        ...(mcpToolNames.length === 0 && !run.askTool
+        ...(mcpToolNames.length === 0 && Object.keys(run.runTools).length === 0
           ? {}
-          : {
-              tools: {
-                ...tools,
-                ...run.mcpTools,
-                ...(run.askTool ? { [ASK_AGENT_SLUG]: run.askTool } : {}),
-              },
-            }),
+          : { tools: { ...tools, ...run.mcpTools, ...run.runTools } }),
         toolsContext: toAISDKToolsContext(agentConfig.tools, ctx, options),
         ...(clientTools.length === 0 && run.denied.size === 0
           ? {}
@@ -603,6 +613,18 @@ export function createAgentInstance(
 
     if (toolSlugs.has(ASK_AGENT_SLUG) && !askTool) denied.add(ASK_AGENT_SLUG);
 
+    const threadParent = toolSlugs.has(START_THREAD_SLUG)
+      ? await findThreadParent({ req, chatId: options.chatId, agent: agentConfig.slug })
+      : undefined;
+
+    const startTool = threadParent ? await runStartThreadTool(req) : undefined;
+
+    if (toolSlugs.has(START_THREAD_SLUG) && !threadParent) {
+      for (const slug of THREAD_TOOL_SLUGS) denied.add(slug);
+    } else if (toolSlugs.has(START_THREAD_SLUG) && !startTool) {
+      denied.add(START_THREAD_SLUG);
+    }
+
     const op = gateway.operation({
       operation: 'chat.completions',
       model: selection.model,
@@ -630,7 +652,10 @@ export function createAgentInstance(
       toolFiles,
       mcpTools: mcp.tools,
       mcpApprovals: mcp.approvals,
-      ...(askTool ? { askTool } : {}),
+      runTools: {
+        ...(askTool ? { [ASK_AGENT_SLUG]: askTool } : {}),
+        ...(startTool ? { [START_THREAD_SLUG]: startTool } : {}),
+      },
       autoApprove,
       denied,
       cacheTtl,

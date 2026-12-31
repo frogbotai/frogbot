@@ -26,6 +26,7 @@ export const readerHandlerSlug = 'nightly-handler';
 export const readerHandlerRuns: Array<number | string> = [];
 /** Asks `reader` and `vault` with `ask_agent`. */
 export const coordinatorAgentSlug = 'coordinator';
+export const threaderAgentSlug = 'threader';
 /** A `subagent` no person may use. */
 export const vaultAgentSlug = 'vault';
 /** Has `show_file`, whose `modelOutput` shows the model the file a pointer names. */
