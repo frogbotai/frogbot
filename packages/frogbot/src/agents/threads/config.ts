@@ -34,7 +34,9 @@ export function withThreadTools(
           ? 'is not a configured agent'
           : threads.agents.indexOf(slug) !== index
             ? 'is listed twice'
-            : undefined;
+            : bySlug.get(slug)!.mode === 'primary'
+              ? "is mode 'primary', so other agents can't start it"
+              : undefined;
 
       if (problem) throw fail(`names '${String(slug)}', which ${problem}`);
     }

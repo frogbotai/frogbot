@@ -1139,6 +1139,17 @@ describe('agent tool access', () => {
     };
   }
 
+  it("keeps an app's own tools that share a name with a feature the agent doesn't use", async () => {
+    const names = ['ask_agent', 'start_thread', 'list_threads', 'read_thread', 'message_thread'];
+
+    const { prepared } = await prepare([
+      ...names.map((name) => tool(name)),
+      tool('closed', () => false),
+    ]);
+
+    expect(prepared.activeTools).toEqual(names);
+  });
+
   it('leaves a denied tool out of activeTools and keeps an allowed one', async () => {
     const { prepared } = await prepare([
       tool('open', () => true),

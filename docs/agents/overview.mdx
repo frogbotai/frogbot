@@ -362,7 +362,7 @@ export default buildConfig({
 | Mode | In pickers and the manifest | A person's chat turn | A call from another agent |
 | --- | --- | --- | --- |
 | `'all'` (default) | Listed | Runs | Runs |
-| `'primary'` | Listed | Runs | Refused at startup when another agent lists it in `asks` |
+| `'primary'` | Listed | Runs | Refused at startup when another agent lists it in `asks` or `threads` |
 | `'subagent'` | Left out | Refused with [`agent.subagent-only`](/errors#agent.subagent-only) | Runs |
 
 To let one agent call another, see [Consult other agents](#consult-other-agents).

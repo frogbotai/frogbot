@@ -26,7 +26,7 @@ export default buildConfig({
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `agents` | `string[]` | required | The agents a thread may run. Each must be a configured agent. |
+| `agents` | `string[]` | required | The agents a thread may run. Each must be a configured agent that isn't `mode: 'primary'`. |
 | `maxActive` | `number` | `4` | Most threads of one chat that may be `working` or `blocked` at once. |
 | `maxWakes` | `number` | `3` | Most turns the chat runs on its own to read thread results since a person last wrote. See [Wake-ups](#wake-ups). |
 
