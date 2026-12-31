@@ -3,6 +3,7 @@ import { compareAndSet } from '../../database/compareAndSet.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
 import { messagesConfig } from './messages.js';
+import { reportThreadEnds } from './threadNotice.js';
 import type { TurnState } from './types.js';
 
 /** Where a thread stands. */
@@ -72,6 +73,8 @@ export async function writeThreadStatus({
   state: TurnState;
   outcome?: TurnOutcome;
 }): Promise<void> {
+  let isThread = false;
+
   try {
     const req =
       (await turnReq.transactionID) == null ? await turnReq.frogbot.createRequest({}) : turnReq;
@@ -83,7 +86,7 @@ export async function writeThreadStatus({
 
       if (!chat) return;
 
-      const isThread = chat.kind === 'thread';
+      isThread = chat.kind === 'thread';
       const turn = isThread ? await findStatusTurn({ req, chatId }) : null;
       const status = isThread
         ? threadStatus({
@@ -97,7 +100,7 @@ export async function writeThreadStatus({
         ...(status && status !== chat.status ? { status } : {}),
       };
 
-      if (Object.keys(data).length === 0) return;
+      if (Object.keys(data).length === 0) break;
 
       await compareAndSet({
         req,
@@ -113,6 +116,8 @@ export async function writeThreadStatus({
       "[frogbot] Failed to save a chat's status.",
     );
   }
+
+  if (isThread && outcome) await reportThreadEnds({ req: turnReq, threadId: chatId });
 }
 
 async function findStatusChat({

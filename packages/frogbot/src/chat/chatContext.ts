@@ -23,10 +23,11 @@ import {
   type ToolPart,
   type TurnMessageDocument,
 } from './turn/messages.js';
-import { isSameActor } from './turn/queue.js';
+import { deliverThreadNotices, isSameActor } from './turn/queue.js';
 import { findGoverningSelection, selectionData } from './turn/selection.js';
 import { settleCall } from './turn/settle.js';
 import { claimTurn, releaseTurn } from './turn/state.js';
+import { resetThreadWakes } from './turn/threadWakes.js';
 import type { MessageDelivery, TurnActor, TurnClaim } from './turn/types.js';
 
 export type TurnStart =
@@ -143,10 +144,14 @@ export async function resolveChatContext({
       clientNonce,
     });
 
+    if (via !== 'code') await resetThreadWakes({ req, chatId: resolvedChatId });
+
     return { status: 'queued', chatId: resolvedChatId, messageId: last.id, delivery };
   }
 
   try {
+    if (via !== 'code') await deliverThreadNotices({ req, chatId: resolvedChatId });
+
     await persistIncoming({
       req,
       chatId: resolvedChatId,
@@ -155,6 +160,8 @@ export async function resolveChatContext({
       via,
       clientNonce,
     });
+
+    if (via !== 'code') await resetThreadWakes({ req, chatId: resolvedChatId });
 
     const uiMessages = await loadChatHistory({ req, chatId: resolvedChatId, tools });
 

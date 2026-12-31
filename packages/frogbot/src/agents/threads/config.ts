@@ -36,10 +36,12 @@ export function withThreadTools(
     const fail = (problem: string) =>
       new Error(`[frogbot] Agent '${agent.slug}' coordinator ${problem}.`);
 
-    const { maxActive } = coordinator;
+    for (const key of ['maxActive', 'maxWakes'] as const) {
+      const value = coordinator[key];
 
-    if (maxActive !== undefined && (!Number.isInteger(maxActive) || maxActive < 1)) {
-      throw fail('`maxActive` must be a whole number of 1 or more');
+      if (value !== undefined && (!Number.isInteger(value) || value < 1)) {
+        throw fail(`\`${key}\` must be a whole number of 1 or more`);
+      }
     }
 
     for (const [index, slug] of coordinator.agents.entries()) {

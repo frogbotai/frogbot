@@ -99,7 +99,7 @@ declare module 'frogbot' {
 
 const coordinators: AgentConfig['coordinator'][] = [
   ['developer'],
-  { agents: ['developer'], maxActive: 2 },
+  { agents: ['developer'], maxActive: 2, maxWakes: 3 },
   // @ts-expect-error `developre` isn't one of the app's agents.
   ['developre'],
   // @ts-expect-error The object form checks the same slugs.

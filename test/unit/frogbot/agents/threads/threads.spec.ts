@@ -90,6 +90,7 @@ describe('coordinator config', () => {
     [null, 'must be an array of agent slugs or `{ agents: [...] }`.'],
     [{ agents: ['b'], maxActive: 0 }, '`maxActive` must be a whole number of 1 or more.'],
     [{ agents: ['b'], maxActive: 2.5 }, '`maxActive` must be a whole number of 1 or more.'],
+    [{ agents: ['b'], maxWakes: 0 }, '`maxWakes` must be a whole number of 1 or more.'],
   ])('rejects coordinator %j', (coordinator, message) => {
     expect(() =>
       sanitize(config([agent('a', { coordinator: coordinator as never }), agent('b')])),

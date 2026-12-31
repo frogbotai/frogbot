@@ -19,7 +19,8 @@ export type CompactionSplit = {
 
 /**
  * Keeps the newest messages within `keep` tokens, starting at a user message so a reply stays with
- * its tool calls and results, and always keeps the latest exchange. Everything older is summarized.
+ * its tool calls and results. Consecutive inputs, including thread reports delivered in the same
+ * turn, stay together so the agent sees each one before it can be summarized.
  */
 export function splitHistory(
   { checkpoint, messages }: CompactedHistory,
@@ -28,7 +29,9 @@ export function splitHistory(
   const sizes = messages.map((message) => estimateUIMessages([message]));
   const dropped = Math.min(oldestToKeep(sizes, keep), messages.length - 1);
   const boundary = messages.findLastIndex((message, index) => index <= dropped && isUser(message));
-  const start = boundary > 0 ? boundary : messages.findLastIndex(isUser);
+  let start = boundary > 0 ? boundary : messages.findLastIndex(isUser);
+
+  while (start > 0 && isUser(messages[start - 1])) start--;
 
   if (start <= 0) return { older: [], kept: [...messages] };
 

@@ -1,0 +1,113 @@
+---
+title: "Threads"
+sidebarTitle: "Threads"
+description: "Let an agent hand work to other agents in background chats, follow their status, and hear when they finish."
+keywords: ["agents", "threads", "coordinator", "start_thread", "list_threads", "read_thread", "message_thread", "background", "status", "maxActive", "maxWakes", "resume"]
+---
+
+A thread is a chat that works in the background. An agent with `coordinator` starts one with `start_thread`, carries on, and is told in its own chat when the thread finishes.
+
+```ts
+export default buildConfig({
+  // required options omitted
+  ai: { turn: { job: true } },
+  agents: [
+    {
+      slug: 'lead',
+      instructions: 'Plan, then hand off.',
+      coordinator: ['builder'],
+    },
+    { slug: 'builder', instructions: 'Build what you are asked to.', tools: [runBuild] },
+  ],
+})
+```
+
+## Options
+
+List the agents to use the defaults, or pass an object to set the limits: `coordinator: { agents: ['builder'], maxActive: 2, maxWakes: 5 }`.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `agents` | `AgentSlug[]` | required | The agents a thread may run. Each must be a configured agent. |
+| `maxActive` | `number` | `4` | Most threads of one chat that may be `working` or `blocked` at once. |
+| `maxWakes` | `number` | `3` | Most turns the chat runs on its own to read thread results since a person last wrote. See [Wake-ups](#wake-ups). |
+
+Threads run with nobody watching, so turn on [job turns](/chat/turns#run-turns-as-jobs) with `ai.turn.job`: a thread then resumes after a redeploy instead of failing.
+
+---
+
+## The four tools
+
+In a person's own chat, the agent gets four tools. Only the chat's owner gets them: in a channel chat, such as one in [Slack](/pieces/slack), a turn by anyone else has none.
+
+| Tool | Input | Returns |
+| --- | --- | --- |
+| `start_thread` | `{ agent, title, prompt, context? }` | `{ threadId, status: 'working' }`, before the thread's turn ends |
+| `list_threads` | `{ status? }` | `{ threads: [{ threadId, title, agent, status }] }`, newest first |
+| `read_thread` | `{ threadId }` | `{ threadId, status, turnId, answer?, pending? }` |
+| `message_thread` | `{ threadId, message, delivery?, expectedTurnId? }` | `{ threadId, sent: 'started' \| 'queued' }` |
+
+A refusal comes back as `{ error, code? }`, and nothing was started or sent: `thread.limit` when `maxActive` threads of the chat are `working` or `blocked`, `thread.not-found` for a chat that isn't a thread of the calling chat, and `thread.turn-changed`, with `currentTurnId`, when `expectedTurnId` is no longer the thread's turn.
+
+- **A thread is a chat.** It is stored in `chats` with `kind: 'thread'`, `parentChat` set to the chat that started it and the same owner. Its first message is `prompt`, then `context`; it never sees the parent's messages. The chat list leaves it out, and its person can open it by URL and write to it.
+- **It runs as its person,** the chat's owner, who must be allowed to use its agent when it starts and on every message, with their access, every client tool and approvals on, so a [question](/chat/questions) or an [approval](/agents/overview#ask-before-a-tool-runs) blocks it until the person answers in the thread. `read_thread` shows the parent what it waits on in `pending`.
+- **`start_thread` lists only the agents its person may use,** and is idempotent on its tool call: a retry of the same call returns the same thread.
+- **`answer` is the final text only** of the thread's last reply, never its tool output.
+- **`message_thread`** starts a turn on an idle thread, and queues the message on a busy or blocked one: `delivery: 'queue'`, the default, runs it after the current turn, and `'steer'` adds it to the running turn.
+- **Depth is 1.** A thread, a consult and a run outside a chat get none of the four tools, and the tools act only on the calling chat's own threads.
+- **Threads follow their chat** to Trash, back, and into deletion. Trashing the chat stops its threads' running turns.
+
+---
+
+## Status
+
+Each thread's `status` is saved on its chat, so a list needs no messages. Every chat also saves `lastOutcome`, how its last turn ended: `completed`, `failed` or `stopped`.
+
+| `status` | When |
+| --- | --- |
+| `blocked` | Its turn waits on a person: an approval or a question. |
+| `failed` | Its last turn ended with an error, or its server died and the turn could not resume. |
+| `working` | A turn is running. |
+| `done` | Its last turn finished. |
+| `stopped` | Its last turn was stopped, or a pending call was dismissed. |
+
+When one status stands for several threads, as on a parent's summary, the order is `blocked`, then `failed`, `working`, `done` and `stopped`: the first one any thread has wins. Filter `chats` by `parentChat` and `status` under the person's own access to build your own view, such as a board:
+
+```ts
+const waiting = await frogbot.find({
+  collection: 'chats',
+  where: { parentChat: { equals: chatId }, status: { equals: 'blocked' } },
+  req,
+  overrideAccess: false,
+})
+```
+
+---
+
+## Telling the parent
+
+When a thread's turn ends `done`, `failed` or `stopped`, its parent chat gets one message from code with the thread's id, how it ended and the final text of its reply. The same end never sends a second message, whether the turn finished, was settled, ran from a queue or resumed after a redeploy. A thread that starts working or blocks only changes its `status`: it tells the parent nothing and never wakes it.
+
+The message is queued in the parent. An idle parent with nothing waiting on the person runs a turn to read it. A busy parent, or one waiting on an approval or a question, reads it after that turn, and every result that came in meanwhile arrives in that one turn. A message a person sends to an idle parent carries every result waiting at that moment into the turn that answers it. One the person queues behind a running turn waits its turn: results queued before it run first, as a wake-up.
+
+A redeploy or a crash loses no result. The turn's end and the message it owes the parent are saved together, and `frogbot-resume-turns` runs every minute on the `frogbot` queue to finish what a stopped server left:
+
+| The server stopped | What happens |
+| ------------------ | ------------ |
+| After the thread ended, before its parent had the message | The message is sent, with the reply that turn left. |
+| Before the parent's wake-up started | With [job turns](/chat/turns), the wake-up runs, and counts once. Without them, its results arrive with the person's next message. |
+| While the parent was being compacted | The compaction is dropped once its lease runs out, after about a minute, and the parent then reads every waiting result in one turn. |
+
+Results held by a Stop or by `maxWakes` stay held.
+
+## Wake-ups
+
+A turn the parent runs on its own to read results is a wake-up. At most `maxWakes` of them, `3` by default, run since a person last wrote in the chat. The count is parent turns, not results: every result already waiting when the parent wakes arrives in that one turn, and results that come in while it runs arrive together in the next. A message from a person sets the count back to zero.
+
+After the limit, or after the person stops the parent's turn, results wait in the parent's chat. Nothing is lost, and after a Stop nothing runs on its own, not even a message the person queued before it. `GET /api/agents/<slug>/chats/<chatId>/pending` says how many with `heldThreadResults`, which is `0` when none are held. They arrive with the turn that answers the person's next message to the idle chat, or on a resume:
+
+```http
+POST /api/agents/lead/chats/CHAT_ID/threads/resume
+```
+
+It needs the same access as sending a message to the chat. It sets the count back to zero, runs the waiting results in one turn that counts as the person's, not a wake-up, and answers `202` with `{ "status": "resumed", "chatId": "CHAT_ID" }`. That turn reads only the results: a message the person queued before a Stop stays queued, and runs after it as after any turn. While the chat runs a turn or waits on a person it answers `409` with `code: "turn.in-progress"` and changes nothing, so resume once the chat is idle. An agent without `coordinator` answers `404`. A message sent with `frogbot.agents[slug].generate` or `streamMessage` comes from code, so it neither resets the count nor carries held results.
