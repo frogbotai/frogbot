@@ -106,4 +106,18 @@ describe('runQueuedTurn and agent modes', () => {
 
     expect(mocks.streamTurn).toHaveBeenCalledOnce();
   });
+
+  it('runs a message sent while it held the chat for one that was gone', async () => {
+    const frogbot = makeFrogBot({ mode: 'all' });
+
+    mocks.releaseTurn.mockResolvedValue(true);
+
+    vi.mocked(frogbot.find)
+      .mockResolvedValueOnce({ docs: [message] } as never)
+      .mockResolvedValueOnce({ docs: [] } as never);
+
+    await runQueuedTurn({ frogbot, chatId: 'chat-1' });
+
+    expect(mocks.streamTurn).toHaveBeenCalledOnce();
+  });
 });

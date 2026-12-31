@@ -479,6 +479,31 @@ describe('thread tools: start, list, read and message background threads', () =>
     ]);
   });
 
+  it('reads the latest answer through a manual checkpoint without reviving an earlier turn', async () => {
+    const parent = await parentChat();
+    model.respond({ when: approver, text: 'Closed T-1.' }, { when: approver, text: 'Closed T-2.' });
+    const threadId = threadIdOf(await start(parent));
+    const read = () => call<ReadThreadResult>('read_thread', parent, { threadId });
+
+    await vi.waitFor(async () => expect(await read()).toMatchObject({ answer: 'Closed T-1.' }));
+    await call('message_thread', parent, { threadId, message: 'Now close T-2.' });
+    await vi.waitFor(async () => expect(await read()).toMatchObject({ answer: 'Closed T-2.' }));
+
+    const reply = (await messages(threadId)).at(-1)!;
+    const response = await fetch(`${booted.baseUrl}/api/frogbot/chat/compact`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify({ chatId: threadId }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await read()).toMatchObject({ status: 'done', answer: 'Closed T-2.' });
+
+    await booted.frogbot.delete({ collection: messagesSlug, id: reply.id, overrideAccess: true });
+
+    expect(await read()).not.toHaveProperty('answer');
+  });
+
   it('queues a message for a blocked thread, which runs it after the person answers', async () => {
     const parent = await parentChat();
 

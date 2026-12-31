@@ -172,21 +172,58 @@ describe('findTurnState', () => {
     await expect(findTurnState({ req, chatId: 7 })).resolves.toBe('idle');
   });
 
-  it('treats a running turn with an expired lease and nothing pending as idle', async () => {
+  it('ends a running turn with an expired lease and nothing pending, then reports it failed', async () => {
     findTurnMessage.mockResolvedValue(undefined);
+    compareAndSet.mockResolvedValue(true);
 
     const { req } = makeReq({
-      turn: { id: '7', state: 'running', leaseUntil: new Date(Date.now() - 1).toISOString() },
+      turn: {
+        id: '7',
+        state: 'running',
+        attempt: 'attempt-1',
+        leaseUntil: new Date(Date.now() - 1).toISOString(),
+      },
     });
 
     await expect(findTurnState({ req, chatId: 7 })).resolves.toBe('idle');
-    expect(compareAndSet).not.toHaveBeenCalled();
+    expect(compareAndSet).toHaveBeenCalledExactlyOnceWith({
+      req,
+      collection: CHAT_TURNS_SLUG,
+      where: {
+        and: [
+          { id: { equals: '7' } },
+          { state: { equals: 'running' } },
+          { attempt: { equals: 'attempt-1' } },
+        ],
+      },
+      data: { state: 'idle', attempt: expect.any(String), leaseUntil: null, stopRequestedAt: null },
+    });
     expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
       req,
       chatId: 7,
       state: 'idle',
       outcome: 'failed',
     });
+  });
+
+  it('reports nothing for an expired turn whose row another server changed first', async () => {
+    findTurnMessage.mockResolvedValue(undefined);
+    compareAndSet.mockResolvedValue(false);
+
+    const { req, findByID } = makeReq({
+      turn: { id: '7', state: 'running', leaseUntil: new Date(Date.now() - 1).toISOString() },
+    });
+
+    findByID.mockResolvedValueOnce({
+      id: '7',
+      state: 'running',
+      leaseUntil: new Date(Date.now() - 1).toISOString(),
+    });
+
+    findByID.mockResolvedValueOnce({ id: '7', state: 'idle' });
+
+    await expect(findTurnState({ req, chatId: 7 })).resolves.toBe('idle');
+    expect(writeThreadStatus).not.toHaveBeenCalled();
   });
 
   it('recovers a running turn whose lease expired after its question was checkpointed', async () => {
@@ -423,9 +460,9 @@ describe("saving a chat's status when its turn changes", () => {
   });
 
   it('saves a turn a denied call closed as stopped', async () => {
-    const { req } = makeReq();
+    const { req } = makeReq({ turn: { id: '7', state: 'awaiting', attempt: 'attempt-3' } });
 
-    await closeAwaitingTurn({ req, chatId: 7 });
+    await expect(closeAwaitingTurn({ req, chatId: 7 })).resolves.toBe(true);
 
     expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
       req,
@@ -433,6 +470,15 @@ describe("saving a chat's status when its turn changes", () => {
       state: 'idle',
       outcome: 'stopped',
     });
+  });
+
+  it('closes nothing when the turn no longer waits on a person', async () => {
+    const { req } = makeReq({ turn: { id: '7', state: 'running', attempt: 'attempt-3' } });
+
+    await expect(closeAwaitingTurn({ req, chatId: 7 })).resolves.toBe(false);
+
+    expect(compareAndSet).not.toHaveBeenCalled();
+    expect(writeThreadStatus).not.toHaveBeenCalled();
   });
 });
 

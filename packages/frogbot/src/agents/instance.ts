@@ -607,11 +607,23 @@ export function createAgentInstance(
       overrideAccess ? new Set<string>() : deniedTools({ req, agent }),
     ]);
 
-    const askTool = toolSlugs.has(ASK_AGENT_SLUG)
+    const askTool = agentConfig.asks?.length
       ? await runAskTool({ req, chatId: options.chatId, overrideAccess })
       : undefined;
 
-    if (toolSlugs.has(ASK_AGENT_SLUG) && !askTool) denied.add(ASK_AGENT_SLUG);
+    if (agentConfig.asks?.length && !askTool) denied.add(ASK_AGENT_SLUG);
+
+    const threadParent = agentConfig.coordinator
+      ? await findThreadParent({ req, chatId: options.chatId, agent: agentConfig.slug })
+      : undefined;
+
+    const startTool = threadParent ? await runStartThreadTool(req) : undefined;
+
+    if (agentConfig.coordinator && !threadParent) {
+      for (const slug of THREAD_TOOL_SLUGS) denied.add(slug);
+    } else if (agentConfig.coordinator && !startTool) {
+      denied.add(START_THREAD_SLUG);
+    }
 
     const threadParent = toolSlugs.has(START_THREAD_SLUG)
       ? await findThreadParent({ req, chatId: options.chatId, agent: agentConfig.slug })
