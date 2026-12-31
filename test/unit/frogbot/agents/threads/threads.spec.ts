@@ -106,7 +106,7 @@ describe('coordinator config', () => {
         ]),
       ),
     ).toThrow(
-      "[frogbot] Agent 'lead' threads names 'builder', which is mode 'primary', so other agents can't start it.",
+      "[frogbot] Agent 'lead' coordinator names 'builder', which is mode 'primary', so other agents can't start it.",
     );
   });
 
