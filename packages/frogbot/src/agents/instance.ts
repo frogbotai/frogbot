@@ -200,7 +200,7 @@ export function createAgentInstance(
   const runStartThreadTool = async (req: FrogBotRequest): Promise<ToolSet[string] | undefined> => {
     const [first, ...rest] = await usableAskTargets({
       req,
-      slugs: agentConfig.threads?.agents ?? [],
+      slugs: agentConfig.coordinator?.agents ?? [],
       overrideAccess: false,
     });
 
@@ -613,15 +613,15 @@ export function createAgentInstance(
 
     if (agentConfig.asks?.length && !askTool) denied.add(ASK_AGENT_SLUG);
 
-    const threadParent = agentConfig.threads
+    const threadParent = agentConfig.coordinator
       ? await findThreadParent({ req, chatId: options.chatId, agent: agentConfig.slug })
       : undefined;
 
     const startTool = threadParent ? await runStartThreadTool(req) : undefined;
 
-    if (agentConfig.threads && !threadParent) {
+    if (agentConfig.coordinator && !threadParent) {
       for (const slug of THREAD_TOOL_SLUGS) denied.add(slug);
-    } else if (agentConfig.threads && !startTool) {
+    } else if (agentConfig.coordinator && !startTool) {
       denied.add(START_THREAD_SLUG);
     }
 

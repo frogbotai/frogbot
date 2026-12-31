@@ -188,7 +188,7 @@ async function mayWake({ req, chatId }: { req: FrogBotRequest; chatId: DocID }):
 
   return !holdsThreadResults({
     turn,
-    maxWakes: agent.config.threads?.maxWakes ?? DEFAULT_MAX_WAKES,
+    maxWakes: agent.config.coordinator?.maxWakes ?? DEFAULT_MAX_WAKES,
   });
 }
 

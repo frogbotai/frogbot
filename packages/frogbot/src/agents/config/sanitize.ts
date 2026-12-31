@@ -19,7 +19,7 @@ import { toAskTarget } from '../askAgent/targets.js';
 import { ASK_AGENT_SLUG, askAgentTool } from '../askAgent/tool.js';
 import { assertAgentCallSettings } from '../callSettings.js';
 import { resolveScheduleCron } from '../resolveScheduleTasks.js';
-import { withThreadTools } from '../threads/config.js';
+import { resolveCoordinator, withThreadTools } from '../threads/config.js';
 import type { AgentConfig, AgentModelId, SanitizedAgentConfig } from '../types.js';
 
 const CHAT_DETAILS: readonly unknown[] = ['verbose', 'normal', 'focus'];
@@ -482,6 +482,7 @@ function sanitizeAgentList({
 
     return {
       ...agent,
+      coordinator: resolveCoordinator(agent),
       model: {
         default: modelId,
         options: [...new Set([modelId, ...modelOptions])] as AgentModelId[],

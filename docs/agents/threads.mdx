@@ -2,10 +2,10 @@
 title: "Threads"
 sidebarTitle: "Threads"
 description: "Let an agent hand work to other agents in background chats, follow their status, and hear when they finish."
-keywords: ["agents", "threads", "start_thread", "list_threads", "read_thread", "message_thread", "background", "status", "maxActive", "maxWakes", "resume"]
+keywords: ["agents", "threads", "coordinator", "start_thread", "list_threads", "read_thread", "message_thread", "background", "status", "maxActive", "maxWakes", "resume"]
 ---
 
-A thread is a chat that works in the background. An agent with `threads` starts one with `start_thread`, carries on, and is told in its own chat when the thread finishes.
+A thread is a chat that works in the background. An agent with `coordinator` starts one with `start_thread`, carries on, and is told in its own chat when the thread finishes.
 
 ```ts
 export default buildConfig({
@@ -13,9 +13,9 @@ export default buildConfig({
   ai: { turn: { job: true } },
   agents: [
     {
-      slug: 'coordinator',
+      slug: 'lead',
       instructions: 'Plan, then hand off.',
-      threads: { agents: ['builder'], maxActive: 4, maxWakes: 3 },
+      coordinator: ['builder'],
     },
     { slug: 'builder', instructions: 'Build what you are asked to.', tools: [runBuild] },
   ],
@@ -24,9 +24,11 @@ export default buildConfig({
 
 ## Options
 
+List the agents to use the defaults, or pass an object to set the limits: `coordinator: { agents: ['builder'], maxActive: 2, maxWakes: 5 }`.
+
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `agents` | `string[]` | required | The agents a thread may run. Each must be a configured agent that isn't `mode: 'primary'`. |
+| `agents` | `AgentSlug[]` | required | The agents a thread may run. Each must be a configured agent that isn't `mode: 'primary'`. |
 | `maxActive` | `number` | `4` | Most threads of one chat that may be `working` or `blocked` at once. |
 | `maxWakes` | `number` | `3` | Most turns the chat runs on its own to read thread results since a person last wrote. See [Wake-ups](#wake-ups). |
 
@@ -105,7 +107,7 @@ A turn the parent runs on its own to read results is a wake-up. At most `maxWake
 After the limit, or after the person stops the parent's turn, results wait in the parent's chat. Nothing is lost, and after a Stop nothing runs on its own, not even a message the person queued before it. `GET /api/agents/<slug>/chats/<chatId>/pending` says how many with `heldThreadResults`, which is `0` when none are held. They arrive with the turn that answers the person's next message to the idle chat, or on a resume:
 
 ```http
-POST /api/agents/coordinator/chats/CHAT_ID/threads/resume
+POST /api/agents/lead/chats/CHAT_ID/threads/resume
 ```
 
-It needs the same access as sending a message to the chat. It sets the count back to zero, runs the waiting results in one turn that counts as the person's, not a wake-up, and answers `202` with `{ "status": "resumed", "chatId": "CHAT_ID" }`. That turn reads only the results: a message the person queued before a Stop stays queued, and runs after it as after any turn. While the chat runs a turn or waits on a person it answers `409` with `code: "turn.in-progress"` and changes nothing, so resume once the chat is idle. An agent without `threads` answers `404`. A message sent with `frogbot.agents[slug].generate` or `streamMessage` comes from code, so it neither resets the count nor carries held results.
+It needs the same access as sending a message to the chat. It sets the count back to zero, runs the waiting results in one turn that counts as the person's, not a wake-up, and answers `202` with `{ "status": "resumed", "chatId": "CHAT_ID" }`. That turn reads only the results: a message the person queued before a Stop stays queued, and runs after it as after any turn. While the chat runs a turn or waits on a person it answers `409` with `code: "turn.in-progress"` and changes nothing, so resume once the chat is idle. An agent without `coordinator` answers `404`. A message sent with `frogbot.agents[slug].generate` or `streamMessage` comes from code, so it neither resets the count nor carries held results.

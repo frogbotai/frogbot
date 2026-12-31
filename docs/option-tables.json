@@ -112,7 +112,7 @@
   {
     "page": "agents/threads",
     "heading": "Options",
-    "type": "import('frogbot').AgentThreads"
+    "type": "import('frogbot').AgentCoordinator"
   },
   {
     "page": "agents/overview",
