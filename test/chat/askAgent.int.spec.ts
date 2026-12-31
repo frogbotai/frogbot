@@ -196,6 +196,33 @@ describe('ask_agent: an agent consults another in a linked chat', () => {
     expect(JSON.stringify(model.requests[1]?.messages)).not.toContain('SECRET-PARENT-HISTORY');
   });
 
+  it('leaves no turn row of the chat or its consults behind when the chat is deleted', async () => {
+    const chat = await createChat();
+
+    model.respond(
+      { toolCalls: ask('call-ask', { agent: readerAgentSlug, message: QUESTION }) },
+      { text: 'Fridays.' },
+      { text: 'Members meet on Fridays.' },
+    );
+
+    await turn(chat);
+
+    const turnRows = async () => {
+      const { totalDocs } = await booted.frogbot.count({
+        collection: turnsSlug,
+        overrideAccess: true,
+      });
+
+      return totalDocs;
+    };
+
+    expect(await turnRows()).toBe(2);
+
+    await booted.frogbot.delete({ collection: chatsSlug, id: chat.id, overrideAccess: true });
+
+    await vi.waitFor(async () => expect(await turnRows()).toBe(0));
+  });
+
   it('continues a consult from the chat that started it, and refuses it from another chat', async () => {
     const chat = await createChat();
 

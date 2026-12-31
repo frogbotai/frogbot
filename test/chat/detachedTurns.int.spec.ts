@@ -15,6 +15,7 @@ import {
   builderAgentSlug,
   buildGate,
   buildSignals,
+  chatsSlug,
   messagesSlug,
   modelPort,
   turnsSlug,
@@ -158,6 +159,78 @@ describe('chat turns: detached turns, Stop and timeouts', () => {
   function stop(chatId: string, turnId: string | undefined, agent = builderAgentSlug) {
     return post(`/agents/${agent}/chats/${chatId}/stop`, { turnId });
   }
+
+  describe('a deleted chat', () => {
+    async function turnRows() {
+      const { docs } = await booted.frogbot.find({
+        collection: turnsSlug,
+        depth: 0,
+        overrideAccess: true,
+      });
+
+      return docs.map(({ id }) => id);
+    }
+
+    function setTrashed(chatId: string, deletedAt: string | null) {
+      return booted.frogbot.update({
+        collection: chatsSlug,
+        id: chatId,
+        data: { deletedAt },
+        trash: true,
+        overrideAccess: true,
+      });
+    }
+
+    function deleteChat(chatId: string) {
+      return booted.frogbot.delete({
+        collection: chatsSlug,
+        id: chatId,
+        trash: true,
+        overrideAccess: true,
+      });
+    }
+
+    it('keeps its turn row through Trash and restore, and loses it when deleted for good', async () => {
+      model.respond({ text: 'Hi.' });
+
+      const chat = await booted.frogbot.create({
+        collection: chatsSlug,
+        data: { agent: builderAgentSlug, title: 'Greeting' },
+        overrideAccess: true,
+      });
+
+      const id = String(chat.id);
+
+      await (
+        await post(`/agents/${builderAgentSlug}`, { prompt: 'Hello.', chatId: chat.id })
+      ).text();
+
+      await setTrashed(id, new Date().toISOString());
+
+      expect(await turnRows()).toEqual([id]);
+
+      await setTrashed(id, null);
+
+      expect(await turnRows()).toEqual([id]);
+
+      await deleteChat(id);
+      await vi.waitFor(async () => expect(await turnRows()).toEqual([]));
+    });
+
+    it('leaves nothing behind when a turn was still running', async () => {
+      const build = await startBuild();
+
+      await deleteChat(build.chatId);
+      build.gate.resolve();
+      await build.readUntil(() => false).catch(() => undefined);
+      await vi.waitFor(() => expect(buildSignals).toHaveLength(1));
+      await serverCaughtUp();
+
+      await vi.waitFor(async () => expect(await turnRows()).toEqual([]));
+
+      expect(await assistantParts(build.chatId)).toEqual([]);
+    });
+  });
 
   describe('a closed tab', () => {
     it('keeps an event-stream turn running to a saved end, with a live req.signal', async () => {

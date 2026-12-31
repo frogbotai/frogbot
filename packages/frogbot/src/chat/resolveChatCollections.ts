@@ -20,6 +20,7 @@ import {
 } from './collections/turnEvents.js';
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
+import { withTurnRowDelete } from './deleteTurnRow.js';
 import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
 import { usesJobTurns } from './turn/usesJobTurns.js';
 import type { SanitizedChatConfig } from './types.js';
@@ -77,6 +78,7 @@ function chatLifecycle({
   const withReplyLogs = cascadeDelete(withMessages, {
     collection: CHAT_TURN_EVENTS_SLUG,
     field: 'chat',
+    text: true,
   });
 
   const withConsults = cascadeDelete(withReplyLogs, { collection: chatsSlug, field: 'parentChat' });
@@ -96,7 +98,7 @@ function chatLifecycle({
     }),
   ]);
 
-  return withoutConsults(cascadeTrash(withCleanup, { field: 'parentChat' }));
+  return withTurnRowDelete(withoutConsults(cascadeTrash(withCleanup, { field: 'parentChat' })));
 }
 
 function withoutConsults(collection: CollectionConfig): CollectionConfig {
