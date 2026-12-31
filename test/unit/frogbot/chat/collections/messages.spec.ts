@@ -228,6 +228,7 @@ describe('defaultMessagesCollection', () => {
         expect(await collection.access?.[op]?.({ slug: 'test', req: reqWithUser('u1') })).toEqual({
           'chat.user': { equals: 'u1' },
           'chat.channelKey': { exists: false },
+          'chat.kind': { not_equals: 'consult' },
         });
         expect(await collection.access?.[op]?.({ slug: 'test', req: reqWithUser() })).toBe(false);
         expect(
@@ -254,6 +255,7 @@ describe('defaultMessagesCollection', () => {
       expect(await configured.access?.update?.({ slug: 'test', req: reqWithUser('u1') })).toEqual({
         'chat.user': { equals: 'u1' },
         'chat.channelKey': { exists: false },
+        'chat.kind': { not_equals: 'consult' },
       });
     });
   });

@@ -190,6 +190,7 @@ export interface Config {
     tasks: {
       'plugin-ai-policy-reset-spend': TaskPluginAiPolicyResetSpend;
       'frogbot-sweep-waitpoints': TaskFrogBotSweepWaitpoints;
+      'frogbot-resume-turns': TaskFrogBotResumeTurns;
       'frogbot-run-agent-schedule': TaskFrogBotRunAgentSchedule;
       'frogbot-cleanup-kv': TaskFrogBotCleanupKv;
       inline: {
@@ -309,7 +310,9 @@ export interface Chat {
   user?: (number | null) | User;
   agent?: string | null;
   parentChat?: (number | null) | Chat;
-  kind?: 'consult' | null;
+  kind?: ('consult' | 'thread') | null;
+  status?: ('blocked' | 'failed' | 'working' | 'done' | 'stopped') | null;
+  lastOutcome?: ('completed' | 'failed' | 'stopped') | null;
   channel?: string | null;
   externalId?: string | null;
   channelKey?: string | null;
@@ -457,6 +460,20 @@ export interface FrogBotChatTurn {
   attempt?: string | null;
   leaseUntil?: string | null;
   stopRequestedAt?: string | null;
+  threadWakes?: number | null;
+  threadsHeld?: boolean | null;
+  wakeTurn?: string | null;
+  compacting?: boolean | null;
+  threadEnds?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  threadEndsVersion?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -614,6 +631,8 @@ export interface ChatsSelect {
   agent?: boolean;
   parentChat?: boolean;
   kind?: boolean;
+  status?: boolean;
+  lastOutcome?: boolean;
   channel?: boolean;
   externalId?: boolean;
   channelKey?: boolean;
@@ -746,6 +765,12 @@ export interface FrogBotChatTurnsSelect {
   attempt?: boolean;
   leaseUntil?: boolean;
   stopRequestedAt?: boolean;
+  threadWakes?: boolean;
+  threadsHeld?: boolean;
+  wakeTurn?: boolean;
+  compacting?: boolean;
+  threadEnds?: boolean;
+  threadEndsVersion?: boolean;
   updatedAt?: boolean;
   createdAt?: boolean;
 }
@@ -894,6 +919,14 @@ export interface TaskFrogBotSweepWaitpoints {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskFrogBotResumeTurns".
+ */
+export interface TaskFrogBotResumeTurns {
+  input?: unknown;
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TaskFrogBotRunAgentSchedule".
  */
 export interface TaskFrogBotRunAgentSchedule {
@@ -926,6 +959,7 @@ declare module 'frogbot' {
       reader: unknown;
       compactor: unknown;
       coordinator: unknown;
+      threader: unknown;
       vault: unknown;
       builder: unknown;
       'attached-builder': unknown;

@@ -129,6 +129,22 @@ export type AgentTurnOptions = {
   maxDurationMs?: number | false;
 };
 
+export type AgentCoordinator = {
+  /** Slugs of the configured agents a thread may run. */
+  agents: readonly AgentSlug[];
+  /**
+   * Most threads of one chat that may be working or waiting on a person at once.
+   * @default 4
+   */
+  maxActive?: number;
+  /**
+   * Most turns this agent's chat runs on its own, to read thread results, since a person last
+   * wrote in it. Results that come after that wait until a person writes or resumes the chat.
+   * @default 3
+   */
+  maxWakes?: number;
+};
+
 /** Builds an agent's instructions once per run from that run's request. */
 export type AgentInstructions = ({ req }: { req: FrogBotRequest }) => string | Promise<string>;
 
@@ -158,6 +174,12 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
    * configured agent whose `mode` is `subagent` or `all`.
    */
   asks?: readonly string[];
+  /**
+   * Agents this agent may hand work to in background threads: their slugs, or an object with
+   * `agents` and the limits. Gives it `start_thread`, `list_threads`, `read_thread` and
+   * `message_thread` in a person's own chat, never in a thread or a consult.
+   */
+  coordinator?: readonly AgentSlug[] | AgentCoordinator;
   /** Gives the agent the memory tools and its memories in the prompt. Needs the root `memory` adapter. */
   memory?: boolean;
   /**
@@ -199,7 +221,8 @@ export type AgentConfig<TTrigger extends PieceTriggerReference = PieceTriggerRef
   triggers?: readonly (AgentPieceTrigger<TTrigger> | AgentScheduleTrigger)[];
 };
 
-export type SanitizedAgentConfig = Omit<AgentConfig, 'model' | 'tools'> & {
+export type SanitizedAgentConfig = Omit<AgentConfig, 'model' | 'tools' | 'coordinator'> & {
+  coordinator?: AgentCoordinator;
   model: { default: AgentModelId; options: readonly AgentModelId[] };
   tools?: readonly AnyTool[];
   /** MCP servers from `tools`, the agent's own after the root ones it inherits. */

@@ -5,10 +5,15 @@ import type { FrogBotRequest } from '../../types/request.js';
 /** How many consults deep a chain may go when `ai.chat.asks.depth` is unset. */
 export const DEFAULT_ASK_DEPTH = 3;
 
-type ChainChat = { id: DocID; agent?: string | null; parentChat?: DocID | { id: DocID } | null };
+type ChainChat = {
+  id: DocID;
+  agent?: string | null;
+  kind?: string | null;
+  parentChat?: DocID | { id: DocID } | null;
+};
 
 export type ConsultChain = {
-  /** Consults above the chat: 0 for a person's own chat, 1 for a consult it started. */
+  /** Consults above the chat: 0 for a person's own chat or a thread, 1 for a consult either started. */
   depth: number;
   /** The agents of the chat and every chat above it. */
   agents: ReadonlySet<string>;
@@ -27,7 +32,7 @@ export function askDepthLimit(req: FrogBotRequest): number {
   return req.frogbot.config.ai?.chat?.asks?.depth ?? DEFAULT_ASK_DEPTH;
 }
 
-/** Walks `parentChat` up from `chatId`, stopping one hop past the depth limit. */
+/** Walks `parentChat` up from `chatId`, stopping at a thread or one hop past the depth limit. */
 export async function consultChain({
   req,
   chatId,
@@ -60,7 +65,7 @@ export async function consultChain({
 
     if (chat.agent) agents.add(chat.agent);
 
-    next = parentID(chat.parentChat);
+    next = chat.kind === 'thread' ? undefined : parentID(chat.parentChat);
   }
 
   return { depth: Math.max(depth, 0), agents, ...(agent ? { agent } : {}) };
