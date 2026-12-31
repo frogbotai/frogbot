@@ -37,7 +37,7 @@ export default await buildTestConfig({
       slug: 'coordinator',
       instructions: 'Coordinate.',
       access: ({ req }) => (req.user as { name?: string } | null)?.name !== 'Suspended',
-      threads: { agents: ['worker'] },
+      coordinator: ['worker' as never],
     },
     { slug: 'worker', instructions: 'Verify.', tools: [lookUp] },
   ],

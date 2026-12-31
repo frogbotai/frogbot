@@ -40,7 +40,7 @@ export type TurnDocument = {
   startedCalls?: StartedCall[] | null;
   /** The turn ids it resumed from, oldest first, so a Stop that names one still stops it. */
   resumedFrom?: string[] | null;
-  /** Turns the chat ran on its own for thread results since a person last wrote, when the app has `threads`. */
+  /** Turns the chat ran on its own for thread results since a person last wrote, when an agent has `coordinator`. */
   threadWakes?: number | null;
   /** Set by a Stop: the chat's thread results wait for a person. */
   threadsHeld?: boolean | null;

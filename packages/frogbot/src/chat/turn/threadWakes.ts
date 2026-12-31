@@ -5,7 +5,7 @@ import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
 import type { TurnClaim } from './types.js';
 
-/** How many turns a chat runs on its own for thread results when `threads.maxWakes` is unset. */
+/** How many turns a chat runs on its own for thread results when `coordinator.maxWakes` is unset. */
 export const DEFAULT_MAX_WAKES = 3;
 
 /** Starts the `clientNonce` of a parent's message that reports a thread's result. */
@@ -13,15 +13,20 @@ export const THREAD_NOTICE_NONCE = 'thread-notice:';
 
 const CHARGE_ATTEMPTS = 3;
 
-type WakeRow = { threadWakes?: number | null; threadsHeld?: boolean | null };
+type WakeRow = {
+  threadWakes?: number | null;
+  threadsHeld?: boolean | null;
+  attempt?: string | null;
+  wakeTurn?: string | null;
+};
 
-/** Whether some agent has `threads`, so the turn rows keep the wake count and the hold. */
+/** Whether some agent has `coordinator`, so the turn rows keep the wake count and the hold. */
 export function usesThreads({
   agents,
 }: {
-  agents?: readonly Pick<AgentConfig, 'threads'>[];
+  agents?: readonly Pick<AgentConfig, 'coordinator'>[];
 }): boolean {
-  return (agents ?? []).some((agent) => agent.threads !== undefined);
+  return (agents ?? []).some((agent) => agent.coordinator !== undefined);
 }
 
 /** A message the turn engine sent a parent for a thread's result: sent as code, with the notice nonce. */
@@ -59,18 +64,9 @@ export async function chargeThreadWake({
   maxWakes: number;
 }): Promise<boolean> {
   for (let attempt = 0; attempt < CHARGE_ATTEMPTS; attempt += 1) {
-    const turn = (await req.frogbot.findByID({
-      collection: CHAT_TURNS_SLUG,
-      id: String(claim.chatId),
-      depth: 0,
-      disableErrors: true,
-      req,
-      overrideAccess: true,
-    })) as (WakeRow & { attempt?: string | null }) | null;
+    const turn = await findWakeRow({ req, claim });
 
-    if (!turn || turn.attempt !== claim.attempt || holdsThreadResults({ turn, maxWakes })) {
-      return false;
-    }
+    if (!turn || holdsThreadResults({ turn, maxWakes })) return false;
 
     const wakes = turn.threadWakes ?? 0;
 
@@ -96,9 +92,60 @@ export async function chargeThreadWake({
   return false;
 }
 
+/** Gives back the wake-up counted for `claim`, whose turn read no result, while it still holds the chat. */
+export async function refundThreadWake({
+  req,
+  claim,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+}): Promise<void> {
+  for (let attempt = 0; attempt < CHARGE_ATTEMPTS; attempt += 1) {
+    const turn = await findWakeRow({ req, claim });
+    const wakes = turn?.threadWakes ?? 0;
+
+    if (turn?.wakeTurn !== claim.attempt || wakes === 0) return;
+
+    const refunded = await compareAndSet({
+      req,
+      collection: CHAT_TURNS_SLUG,
+      where: {
+        and: [
+          { id: { equals: String(claim.chatId) } },
+          { attempt: { equals: claim.attempt } },
+          { wakeTurn: { equals: claim.attempt } },
+          { threadWakes: { equals: wakes } },
+        ],
+      },
+      data: { threadWakes: wakes - 1, wakeTurn: null },
+    });
+
+    if (refunded) return;
+  }
+}
+
+async function findWakeRow({
+  req,
+  claim,
+}: {
+  req: FrogBotRequest;
+  claim: TurnClaim;
+}): Promise<WakeRow | undefined> {
+  const turn = (await req.frogbot.findByID({
+    collection: CHAT_TURNS_SLUG,
+    id: String(claim.chatId),
+    depth: 0,
+    disableErrors: true,
+    req,
+    overrideAccess: true,
+  })) as WakeRow | null;
+
+  return turn?.attempt === claim.attempt ? turn : undefined;
+}
+
 /**
  * Clears the wake count and the hold, as a person writing in the chat or resuming it does. Writes
- * nothing when the app has no `threads`, or when the chat has nothing to clear.
+ * nothing when no agent has `coordinator`, or when the chat has nothing to clear.
  */
 export async function resetThreadWakes({
   req,

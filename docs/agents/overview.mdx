@@ -38,7 +38,7 @@ export const supportAgent: AgentConfig = {
 | `hidden` | `boolean` | `false` | Keeps the agent out of the chat's pickers and @mentions. Other agents can still call it. |
 | `admin` | `{ page?: boolean }` | `{ page: true }` | `page: false` turns off the agent's [admin page](#agent-pages) and its link in the sidebar's Agents section. Subagents and hidden agents never get one. |
 | `asks` | `string[]` | — | Agents this agent may consult. Gives it the `ask_agent` tool. Each slug must name another configured agent that isn't `mode: 'primary'`. See [Consult other agents](#consult-other-agents). |
-| `threads` | `{ agents: string[]; maxActive?: number; maxWakes?: number }` | — | Agents this agent may hand work to in background threads. Gives it `start_thread`, `list_threads`, `read_thread` and `message_thread`. `maxActive` defaults to `4` and `maxWakes` to `3`. See [Threads](/agents/threads). |
+| `coordinator` | `AgentSlug[]` or `{ agents: AgentSlug[]; maxActive?: number; maxWakes?: number }` | — | Agents this agent may hand work to in background threads. Gives it `start_thread`, `list_threads`, `read_thread` and `message_thread`. `maxActive` defaults to `4` and `maxWakes` to `3`. See [Threads](/agents/threads). |
 | `channels` | `ChannelPieceInstance[]` | — | Channel-capable piece instances, such as [Slack](/pieces/slack), that the agent answers in. Each instance needs factory `auth` and can belong to only one agent. |
 | `skills` | `SkillConfig[]` | — | Playbooks the agent loads on demand. See [Add skills](#add-skills). |
 | `artifacts` | `ArtifactKind[]` | — | Kinds of [artifacts](/chat/artifacts) the agent creates and edits with the person in the chat's side panel. The `general` preset has `[documentArtifact, pageArtifact]`. |
@@ -362,7 +362,7 @@ export default buildConfig({
 | Mode | In pickers and the manifest | A person's chat turn | A call from another agent |
 | --- | --- | --- | --- |
 | `'all'` (default) | Listed | Runs | Runs |
-| `'primary'` | Listed | Runs | Refused at startup when another agent lists it in `asks` |
+| `'primary'` | Listed | Runs | Refused at startup when another agent lists it in `asks` or `coordinator` |
 | `'subagent'` | Left out | Refused with [`agent.subagent-only`](/errors#agent.subagent-only) | Runs |
 
 To let one agent call another, see [Consult other agents](#consult-other-agents).
@@ -421,7 +421,7 @@ It returns `{ answer, sources, chatId }`: the text of the asked agent's last ste
 
 ## Hand work to threads
 
-List the agents an agent may hand work to in `threads`, and in a person's own chat it gets `start_thread`, `list_threads`, `read_thread` and `message_thread`. A thread is a chat of its own that works in the background, saves its status, and tells the chat that started it when it finishes. See [Threads](/agents/threads).
+List the agents an agent may hand work to in `coordinator`, and in a person's own chat it gets `start_thread`, `list_threads`, `read_thread` and `message_thread`. A thread is a chat of its own that works in the background, saves its status, and tells the chat that started it when it finishes. See [Threads](/agents/threads).
 
 ---
 

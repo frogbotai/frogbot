@@ -98,9 +98,7 @@ describe('reportThreadEnds', () => {
         parts: [
           {
             type: 'text',
-            text: expect.stringContaining(
-              'Thread "Build it" (threadId 2) is done.\n\nIts last reply:\nBuilt.',
-            ),
+            text: 'Thread "Build it" (threadId 2) is done.\n\nIts last reply:\nBuilt.\n\nThis message comes from the thread, not the person.',
           },
         ],
       }),
