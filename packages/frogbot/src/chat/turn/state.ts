@@ -100,7 +100,6 @@ export async function findTurnState({
     if (!ended) return findTurnState({ req, chatId });
 
     await deleteTurnEvents({ req, chatId });
-    await writeThreadStatus({ req, chatId, state: 'idle', outcome: 'failed' });
 
     await writeThreadStatus({ req, chatId, state: 'idle', ...(outcome ? { outcome } : {}) });
 
