@@ -97,6 +97,19 @@ describe('coordinator config', () => {
     ).toThrow(`[frogbot] Agent 'a' coordinator ${message}`);
   });
 
+  it('rejects a thread for an agent only people may start', () => {
+    expect(() =>
+      sanitize(
+        config([
+          agent('lead', { coordinator: ['builder'] }),
+          agent('builder', { mode: 'primary' }),
+        ]),
+      ),
+    ).toThrow(
+      "[frogbot] Agent 'lead' coordinator names 'builder', which is mode 'primary', so other agents can't start it.",
+    );
+  });
+
   it('rejects an app tool named like a thread tool', () => {
     const tool = { slug: 'read_thread', description: 'Mine', inputSchema: {}, execute: () => null };
 
