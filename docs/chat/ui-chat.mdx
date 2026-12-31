@@ -52,6 +52,7 @@ Chat renders no sidebar by default because the FrogBot admin navigation already 
 | `initialChat` | `ChatDocument` | — | The active chat's document, when your server already has it. Used only when its `id` matches the active chat. See [Channel conversations](#channel-conversations). |
 | `chatId` | `string \| number` | — | Controlled active chat ID. Passing the prop, even as `undefined`, makes selection controlled; `undefined` shows a new conversation. |
 | `defaultChatId` | `string \| number` | — | Initial chat ID when selection is uncontrolled. |
+| `syncKey` | `string \| number` | — | Change it when something outside this browser updates the open chat, such as a [background thread](/agents/threads) waking it. The chat then loads the new messages and follows a reply in progress, once its own reply is done. The draft stays. |
 | `onChatIdChange` | `(chatId: string \| number \| undefined) => void` | — | Called when the active chat changes, including when a first message creates a chat. |
 | `throttle` | `number` | No throttling | Milliseconds between UI updates while a reply streams. |
 | `emptyContent` | `ReactNode` | The greeting | Content shown when the conversation has no messages. Replaces `greeting`. |

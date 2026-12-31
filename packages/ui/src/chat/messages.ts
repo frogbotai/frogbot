@@ -6,6 +6,8 @@ export type MessageDocument = {
   parts: UIMessage['parts'];
   metadata?: unknown;
   status?: 'active' | 'queued' | null;
+  author?: { via?: string } | null;
+  clientNonce?: string | null;
   createdAt?: string;
   /** The message's run summaries by run key, computed on read in the reader's language. */
   summaries?: Record<string, string> | null;

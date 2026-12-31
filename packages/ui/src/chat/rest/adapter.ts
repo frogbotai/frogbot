@@ -247,14 +247,17 @@ export function createRestChatAdapter(options: RestChatAdapterOptions): ChatPlat
         `/${encodeURIComponent(await slug('messagesSlug'))}?${params}`,
       );
 
+      const visible = page.docs.filter(
+        ({ author, clientNonce }) =>
+          !(author?.via === 'code' && clientNonce?.startsWith('thread-notice:')),
+      );
+
       return {
-        messages: page.docs
+        messages: visible
           .filter(({ status }) => status !== 'queued')
           .map(messageDocumentToUIMessage),
-        queued: page.docs
-          .filter(({ status }) => status === 'queued')
-          .map(messageDocumentToUIMessage),
-        summaries: messageSummaries(page.docs),
+        queued: visible.filter(({ status }) => status === 'queued').map(messageDocumentToUIMessage),
+        summaries: messageSummaries(visible),
       };
     },
     renameChat: (chatId, title) => patchChat(chatId, { title }),
