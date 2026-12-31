@@ -178,7 +178,7 @@ A stopped turn doesn't start the messages queued before the Stop. They wait unti
 
 `GET /api/agents/<slug>/chats/<chatId>/stream` follows the reply in progress from another tab or device. It needs the same access as reading the chat, checked on every call. The response is the same event stream the sending tab gets: every part of the reply from its first, then each new part as the turn produces it, until the turn ends. Live tool output and the `data-turn` part are included, so the second tab can show the output so far and [stop the turn](#stop-a-turn). It answers `204 No Content` when no reply is in progress, for example when the turn has ended or is waiting at a question; read the messages then.
 
-A reply that continues after a question or an approval is replayed whole: the steps before the pause, the answer, then the continuation. The `@frogbotai/ui` chat reconnects this way when it opens a chat, and when a tab that lost its connection becomes visible again; after a `204` it reloads the messages.
+A reply that continues after a question or an approval is replayed whole: the steps before the pause, the answer, then the continuation. The `@frogbotai/ui` chat reconnects this way when it opens a chat, and when a tab that lost its connection becomes visible again; after a `204` it reloads the messages. When the stream breaks off before the reply ends, the chat keeps showing the reply as running and asks `pending` once a second, for up to two minutes: it follows the stream again while the turn is `running`, and otherwise loads the saved messages.
 
 This works with the AI SDK's `DefaultChatTransport`, whose `resumeStreamIsReplay` default rebuilds the message from the first part:
 
@@ -269,7 +269,7 @@ When the server running a job turn goes away mid-turn, its lease runs out after 
 - A call cut off mid-run reads as interrupted, with "Interrupted before the tool call completed.", and the model decides what to do. A tool with `resumable: true` runs again instead, with the same input and `ctx.agent.toolCallId`, so it can reconnect to the work it started, such as a VM command keyed by the call's id. Set it only when a second run with the same `toolCallId` does no more than the first. A tool with an `approval` rule never runs again on a resume, because the call may not have been approved: it reads as interrupted.
 - A job turn records each call on the chat's turn row before the tool runs, so a resume knows the call may have run even when the reply's log lost it. A call whose record can't be saved doesn't run, and the model reads that as the call's error.
 - The resumed model call ends with a note that the server restarted, which isn't saved.
-- A tab following the reply ends when the turn resumes. Opening the stream again replays the reply once, then follows the resumed turn.
+- The stream a tab follows ends when the turn resumes. Opening it again replays the reply once, then follows the resumed turn; the `@frogbotai/ui` chat does this by itself.
 
 When a resume can't be queued, such as while the database is unreachable, the turn stays running and the next sweep tries again. A turn resumes at most 10 times. The next time ends it with a `turn.resume-limit` error part. A resume that couldn't be queued doesn't count. A turn someone stopped doesn't resume.
 

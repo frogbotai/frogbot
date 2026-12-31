@@ -34,6 +34,15 @@ export function interruptCalls(parts: UIMessage['parts']): UIMessage['parts'] {
   );
 }
 
+/** Whether a saved reply ran to its end: its last visible part is text, not a call or nothing. */
+export function endsWithAnswer(message: UIMessage): boolean {
+  const last = message.parts
+    .filter((part) => part.type !== 'step-start' && !part.type.startsWith('data-'))
+    .at(-1);
+
+  return message.role === 'assistant' && last?.type === 'text';
+}
+
 /** The notice for a reply whose stream closed before it finished, with no error to show. */
 export const CUT_OFF_REPLY_ERROR = 'The reply was interrupted before it finished.';
 
