@@ -319,6 +319,7 @@ function ChatInner({
   const turnId = useRef<string | undefined>(undefined);
   const composerHandle = useRef<ComposerHandle>(null);
   const queuedRequest = useRef(false);
+  const steering = useRef(new Map<string, { ended: boolean }>());
   const toolOutputAdded = useRef(false);
   const turnSync = useRef<AbortController | undefined>(undefined);
   const noReply = useRef<(() => void) | undefined>(undefined);
@@ -441,7 +442,11 @@ function ChatInner({
         return;
       }
 
-      if (queued.length > 0) void syncTurn();
+      const accepted = queue.entries.some(
+        (entry) => entry.steering && !steering.current.has(entry.id),
+      );
+
+      if (queued.length > 0 || accepted) void syncTurn();
     },
     onError: (error) => {
       endTurn(true);
@@ -490,7 +495,10 @@ function ChatInner({
     stopped.current = false;
     turnId.current = undefined;
     liveOutput.clear();
-    queue.drop((entry) => entry.steering);
+
+    for (const request of steering.current.values()) request.ended = true;
+
+    queue.drop((entry) => entry.steering && !steering.current.has(entry.id));
 
     if (paused) queue.pause();
   }
@@ -526,13 +534,29 @@ function ChatInner({
 
     if (!adapter.steerMessage || chatId === undefined) return false;
 
-    const message = userMessage(id, prompt, attachments);
+    const pending = { ended: false };
 
-    const metadata = await adapter.buildMetadata?.(message);
+    steering.current.set(id, pending);
 
-    await adapter.steerMessage(chatId, { ...message, metadata });
+    try {
+      const message = userMessage(id, prompt, attachments);
+      const metadata = await adapter.buildMetadata?.(message);
 
-    return true;
+      await adapter.steerMessage(chatId, { ...message, metadata }, { agent, model, reasoning });
+
+      if (pending.ended) {
+        queue.drop((entry) => entry.id === id);
+        if (String(chatId) === String(request.current.chatId)) void syncTurn();
+      }
+
+      return true;
+    } catch (error) {
+      if (pending.ended) queue.pause();
+
+      throw error;
+    } finally {
+      steering.current.delete(id);
+    }
   }
 
   function failAction(error: unknown, fallback: string) {
@@ -648,6 +672,7 @@ function ChatInner({
     queue.moveNewChat(created);
     reportedChatId.current = created;
     todoView.move(newChatKey, created);
+    request.current = { ...request.current, chatId: createdChatId.current };
     setActiveChatId(createdChatId.current);
     createdChatId.current = undefined;
     chats.refresh();

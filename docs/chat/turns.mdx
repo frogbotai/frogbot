@@ -43,6 +43,8 @@ In the chat UI, a queued message shows a queued indicator, and the chat reloads 
 
 Send `delivery: "steer"` to add a message to the turn that is already running instead of waiting for it to finish.
 
+In the admin chat, and in any chat on the REST adapter, a message you send during a reply waits in the queue. Press **Steer** on it to hand it to the running turn.
+
 ```bash
 curl http://localhost:3000/api/agents/support \
   --request POST \

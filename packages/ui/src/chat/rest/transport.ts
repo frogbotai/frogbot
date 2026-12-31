@@ -32,20 +32,24 @@ export type FrogBotChatTransportOptions<UI_MESSAGE extends UIMessage> = Omit<
 export function prepareChatRequest<UI_MESSAGE extends UIMessage>(
   request: () => ChatRequestState,
 ): PrepareSendMessagesRequest<UI_MESSAGE> {
-  return ({ messages }) => {
-    const { chatId, model, reasoning } = request();
-    const sent = chatId === undefined ? messages : messages.slice(-1);
+  return ({ messages }) => ({ body: chatRequestBody(messages, request()) });
+}
 
-    const unsafe = sent.some((message) =>
-      message.parts.some(
-        (part) => part.type === 'file' && (part.url.startsWith('data:') || part.providerReference),
-      ),
-    );
+export function chatRequestBody(
+  messages: UIMessage[],
+  { chatId, model, reasoning }: ChatRequestState,
+) {
+  const sent = chatId === undefined ? messages : messages.slice(-1);
 
-    if (unsafe) throw new Error('Chat attachments require a stable FrogBot file reference');
+  const unsafe = sent.some((message) =>
+    message.parts.some(
+      (part) => part.type === 'file' && (part.url.startsWith('data:') || part.providerReference),
+    ),
+  );
 
-    return { body: { messages: sent, chatId, model, reasoning } };
-  };
+  if (unsafe) throw new Error('Chat attachments require a stable FrogBot file reference');
+
+  return { messages: sent, chatId, model, reasoning };
 }
 
 const NEW_CHAT_PREFIX = 'new:';
