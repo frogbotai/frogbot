@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Calendar } from '../../../packages/ui/src/calendar/Calendar.js';
 
@@ -22,6 +22,13 @@ const cal = (props: Partial<Parameters<typeof Calendar<Row>>[0]>) =>
       {...props}
     />,
   );
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-09T17:00:00.000Z'));
+});
+
+afterEach(() => vi.useRealTimers());
 
 describe('phone calendar mode menu and compact month paging', () => {
   it('the phone mode menu reads "3 days" for week while Day is shown', () => {
