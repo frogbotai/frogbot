@@ -142,7 +142,7 @@ function noticeText({
   return [
     `Thread ${title}(threadId ${String(thread.id)}) ${ENDED[outcome]}.`,
     ...(answer ? [`Its last reply:\n${answer}`] : []),
-    'This message comes from the thread, not the person. Follow up with read_thread or message_thread.',
+    'This message comes from the thread, not the person.',
   ].join('\n\n');
 }
 
