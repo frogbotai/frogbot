@@ -200,7 +200,7 @@ export function createAgentInstance(
   const runStartThreadTool = async (req: FrogBotRequest): Promise<ToolSet[string] | undefined> => {
     const [first, ...rest] = await usableAskTargets({
       req,
-      slugs: agentConfig.threads?.agents ?? [],
+      slugs: agentConfig.coordinator?.agents ?? [],
       overrideAccess: false,
     });
 

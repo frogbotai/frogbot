@@ -68,12 +68,12 @@ export function buildTurnEndpoints(): Endpoint[] {
           chatId,
           state: await findTurnState({ req, chatId }),
           pending: await listPendingCalls({ req, chatId }),
-          ...(agent.config.threads
+          ...(agent.config.coordinator
             ? {
                 heldThreadResults: await countHeldThreadResults({
                   req,
                   chatId,
-                  maxWakes: agent.config.threads.maxWakes ?? DEFAULT_MAX_WAKES,
+                  maxWakes: agent.config.coordinator.maxWakes ?? DEFAULT_MAX_WAKES,
                 }),
               }
             : {}),
@@ -197,8 +197,8 @@ export function buildTurnEndpoints(): Endpoint[] {
       handler: async (req: FrogBotRequest) => {
         const { agent, chatId } = await resolveChatRoute(req, { write: true });
 
-        if (!agent.config.threads) {
-          throw frogbotError('route.not-found', 'This agent has no `threads`.');
+        if (!agent.config.coordinator) {
+          throw frogbotError('route.not-found', 'This agent has no `coordinator`.');
         }
 
         if (!(await resumeThreadResults({ req, chatId }))) {

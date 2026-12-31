@@ -6,7 +6,7 @@ export const CHAT_TURNS_SLUG = 'frogbot-chat-turns';
  * The chat turn rows. With `jobs`, set when some turn can run as a job, each row also names the
  * job running its turn, counts the times the turn resumed, and lists the tool calls that started
  * since the reply was last saved and the turn ids it resumed from. With `threads`, set when some
- * agent has `threads`, it counts the turns its chat ran on its own for thread results since a
+ * agent has `coordinator`, it counts the turns its chat ran on its own for thread results since a
  * person last wrote, names the turn it last counted, says whether a Stop holds those results, and
  * marks a chat that is only being compacted. A thread's row holds the ends its parent has yet to hear.
  */

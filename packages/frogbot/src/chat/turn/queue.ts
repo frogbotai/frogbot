@@ -244,7 +244,7 @@ async function findNextQueued({
 
   if (!chat || !agent) return undefined;
 
-  const maxWakes = agent.config.threads?.maxWakes ?? DEFAULT_MAX_WAKES;
+  const maxWakes = agent.config.coordinator?.maxWakes ?? DEFAULT_MAX_WAKES;
   const row = attended || !usesThreads(frogbot.config) ? null : await findTurn({ req, chatId });
 
   if (row?.threadsHeld === true && !after) return undefined;

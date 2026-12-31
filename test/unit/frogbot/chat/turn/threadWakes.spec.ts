@@ -31,7 +31,7 @@ describe('thread wake-ups', () => {
   });
 
   it('keeps the wake columns only when some agent has threads', () => {
-    expect(usesThreads({ agents: [{ threads: { agents: ['b'] } }, {}] })).toBe(true);
+    expect(usesThreads({ agents: [{ coordinator: ['b'] }, {}] })).toBe(true);
     expect(usesThreads({ agents: [{}] })).toBe(false);
     expect(usesThreads({})).toBe(false);
   });

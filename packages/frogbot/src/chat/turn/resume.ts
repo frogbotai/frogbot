@@ -325,7 +325,7 @@ export function withResumeTask<T extends JobsConfig>(jobs: T): T {
 
 /**
  * Resumes every job turn whose lease ran out and delivers the thread results left behind, unless this
- * process is draining. When the app has `threads`, it also ends any other turn whose lease ran out, so
+ * process is draining. When an agent has `coordinator`, it also ends any other turn whose lease ran out, so
  * its chat can read them. Returns how many chats it moved on.
  */
 export async function resumeExpiredTurns(req: FrogBotRequest): Promise<number> {

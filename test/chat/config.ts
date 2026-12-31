@@ -356,7 +356,7 @@ export default await buildTestConfig({
       instructions: 'Hand work to threads.',
       hidden: true,
       access: () => true,
-      threads: { agents: [approverAgentSlug, vaultAgentSlug], maxActive: 2 },
+      coordinator: { agents: [approverAgentSlug, vaultAgentSlug], maxActive: 2 },
     },
     {
       slug: vaultAgentSlug,
