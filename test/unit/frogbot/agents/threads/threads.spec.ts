@@ -29,11 +29,11 @@ const config = (agents: AgentConfig[]): FrogBotConfig => ({
 const toolSlugs = (config: { tools?: readonly { slug: string }[] }) =>
   (config.tools ?? []).map(({ slug }) => slug);
 
-describe('threads config', () => {
-  it('gives an agent with threads the four thread tools, listing each agent a thread can run', () => {
+describe('coordinator config', () => {
+  it('gives a coordinator the four thread tools, listing each agent a thread can run', () => {
     const [coordinator, builder] = sanitize(
       config([
-        agent('coordinator', { threads: { agents: ['builder', 'coordinator'] } }),
+        agent('coordinator', { coordinator: ['builder', 'coordinator'] }),
         agent('builder', {
           mode: 'subagent',
           profile: { name: 'Builder', description: 'Runs the build.' },
@@ -41,6 +41,7 @@ describe('threads config', () => {
       ]),
     ).agents!;
 
+    expect(coordinator.coordinator).toEqual({ agents: ['builder', 'coordinator'] });
     expect(toolSlugs(coordinator)).toEqual(THREAD_TOOLS);
     expect(toolSlugs(builder)).toEqual([]);
 
@@ -62,7 +63,7 @@ describe('threads config', () => {
 
   it('defaults message_thread to queue, and takes steer and an expected turn', () => {
     const [coordinator] = sanitize(
-      config([agent('coordinator', { threads: { agents: ['builder'] } }), agent('builder')]),
+      config([agent('coordinator', { coordinator: { agents: ['builder'] } }), agent('builder')]),
     ).agents!;
 
     const message = coordinator.tools!.find(({ slug }) => slug === 'message_thread') as Tool;
@@ -81,25 +82,26 @@ describe('threads config', () => {
   it.each([
     [{ agents: ['unknown'] }, "names 'unknown', which is not a configured agent."],
     [{ agents: ['b', 'b'] }, "names 'b', which is listed twice."],
-    [{ agents: [] }, 'needs at least one agent in `agents`.'],
-    [{ agents: 'b' }, 'must be `{ agents: [...] }`'],
-    [['b'], 'must be `{ agents: [...] }`'],
+    [{ agents: [] }, 'needs at least one agent.'],
+    [['unknown'], "names 'unknown', which is not a configured agent."],
+    [[], 'needs at least one agent.'],
+    [{ agents: 'b' }, 'must be an array of agent slugs or `{ agents: [...] }`.'],
+    [true, 'must be an array of agent slugs or `{ agents: [...] }`.'],
+    [null, 'must be an array of agent slugs or `{ agents: [...] }`.'],
     [{ agents: ['b'], maxActive: 0 }, '`maxActive` must be a whole number of 1 or more.'],
     [{ agents: ['b'], maxActive: 2.5 }, '`maxActive` must be a whole number of 1 or more.'],
-  ])('rejects threads %j', (threads, message) => {
-    expect(() => sanitize(config([agent('a', { threads: threads as never }), agent('b')]))).toThrow(
-      `[frogbot] Agent 'a' threads ${message}`,
-    );
+  ])('rejects coordinator %j', (coordinator, message) => {
+    expect(() =>
+      sanitize(config([agent('a', { coordinator: coordinator as never }), agent('b')])),
+    ).toThrow(`[frogbot] Agent 'a' coordinator ${message}`);
   });
 
   it('rejects an app tool named like a thread tool', () => {
     const tool = { slug: 'read_thread', description: 'Mine', inputSchema: {}, execute: () => null };
 
     expect(() =>
-      sanitize(
-        config([agent('a', { threads: { agents: ['b'] }, tools: [tool as never] }), agent('b')]),
-      ),
-    ).toThrow("[frogbot] Tool slug 'read_thread' is reserved for agent `threads`.");
+      sanitize(config([agent('a', { coordinator: ['b'], tools: [tool as never] }), agent('b')])),
+    ).toThrow("[frogbot] Tool slug 'read_thread' is reserved for agent `coordinator`.");
   });
 });
 
@@ -126,7 +128,7 @@ function instance(slug: string, config: Partial<AgentConfig> = {}): AgentInstanc
 
 describe('start_thread refusals', () => {
   const agents = {
-    coordinator: instance('coordinator', { threads: { agents: ['builder'] } }),
+    coordinator: instance('coordinator', { coordinator: { agents: ['builder'] } }),
     builder: instance('builder'),
   };
 

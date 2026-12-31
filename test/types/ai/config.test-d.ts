@@ -1,4 +1,4 @@
-import type { AIConfig } from 'frogbot';
+import type { AgentConfig, AIConfig } from 'frogbot';
 
 const config = {
   providers: { openai: true },
@@ -90,3 +90,22 @@ const allowlistFromEnv = {
 } satisfies AIConfig;
 
 void allowlistFromEnv;
+
+declare module 'frogbot' {
+  export interface GeneratedTypes {
+    agents: { engineer: unknown; developer: unknown };
+  }
+}
+
+const coordinators: AgentConfig['coordinator'][] = [
+  ['developer'],
+  { agents: ['developer'], maxActive: 2 },
+  // @ts-expect-error `developre` isn't one of the app's agents.
+  ['developre'],
+  // @ts-expect-error The object form checks the same slugs.
+  { agents: ['developre'] },
+  // @ts-expect-error A coordinator names the agents it may start.
+  true,
+];
+
+void coordinators;

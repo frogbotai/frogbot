@@ -115,6 +115,7 @@ export type {
   AgentAccess,
   AgentChatOptions,
   AgentConfig,
+  AgentCoordinator,
   AgentGenerateOpts,
   AgentGenerateResult,
   AgentInstance,
@@ -141,7 +142,6 @@ export type {
   AgentStreamMessageStartedResult,
   AgentStreamOpts,
   AgentStreamResult,
-  AgentThreads,
 } from './agents/types.js';
 export type {
   AggregateDateGroup,
