@@ -18,7 +18,7 @@ export const LIST_THREADS_SLUG = 'list_threads';
 export const READ_THREAD_SLUG = 'read_thread';
 export const MESSAGE_THREAD_SLUG = 'message_thread';
 
-/** The tools agent `threads` adds; no other tool may use these slugs. */
+/** The tools agent `coordinator` adds; no other tool may use these slugs. */
 export const THREAD_TOOL_SLUGS: readonly string[] = [
   START_THREAD_SLUG,
   LIST_THREADS_SLUG,
@@ -163,7 +163,7 @@ export function startThreadTool({
   };
 }
 
-/** `start_thread`, `list_threads`, `read_thread` and `message_thread`, for an agent with `threads`. */
+/** `start_thread`, `list_threads`, `read_thread` and `message_thread`, for an agent with `coordinator`. */
 export function threadTools({
   targets,
 }: {

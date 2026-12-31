@@ -38,7 +38,7 @@ export const supportAgent: AgentConfig = {
 | `hidden` | `boolean` | `false` | Keeps the agent out of the chat's pickers and @mentions. Other agents can still call it. |
 | `admin` | `{ page?: boolean }` | `{ page: true }` | `page: false` turns off the agent's [admin page](#agent-pages) and its link in the sidebar's Agents section. Subagents and hidden agents never get one. |
 | `asks` | `string[]` | — | Agents this agent may consult. Gives it the `ask_agent` tool. Each slug must name another configured agent that isn't `mode: 'primary'`. See [Consult other agents](#consult-other-agents). |
-| `threads` | `{ agents: string[]; maxActive?: number }` | — | Agents this agent may hand work to in background threads. Gives it `start_thread`, `list_threads`, `read_thread` and `message_thread`. `maxActive` defaults to `4`. See [Hand work to threads](#hand-work-to-threads). |
+| `coordinator` | `AgentSlug[]` or `{ agents: AgentSlug[]; maxActive?: number }` | — | Agents this agent may hand work to in background threads. Gives it `start_thread`, `list_threads`, `read_thread` and `message_thread`. `maxActive` defaults to `4`. See [Hand work to threads](#hand-work-to-threads). |
 | `channels` | `ChannelPieceInstance[]` | — | Channel-capable piece instances, such as [Slack](/pieces/slack), that the agent answers in. Each instance needs factory `auth` and can belong to only one agent. |
 | `skills` | `SkillConfig[]` | — | Playbooks the agent loads on demand. See [Add skills](#add-skills). |
 | `artifacts` | `ArtifactKind[]` | — | Kinds of [artifacts](/chat/artifacts) the agent creates and edits with the person in the chat's side panel. The `general` preset has `[documentArtifact, pageArtifact]`. |
@@ -421,14 +421,14 @@ It returns `{ answer, sources, chatId }`: the text of the asked agent's last ste
 
 ## Hand work to threads
 
-List the agents an agent may hand work to in `threads`, and in a person's own chat it gets four tools. Only the chat's owner gets them: in a channel chat, such as one in [Slack](/pieces/slack), a turn by anyone else has none. A thread is a chat of its own that works in the background: `start_thread` returns at once, and the agent carries on.
+List the agents an agent may hand work to in `coordinator`, and in a person's own chat it gets four tools. Only the chat's owner gets them: in a channel chat, such as one in [Slack](/pieces/slack), a turn by anyone else has none. A thread is a chat of its own that works in the background: `start_thread` returns at once, and the agent carries on.
 
 ```ts
 export default buildConfig({
   // required options omitted
   ai: { turn: { job: true } },
   agents: [
-    { slug: 'coordinator', threads: { agents: ['builder'], maxActive: 4 }, instructions: 'Plan, then hand off.' },
+    { slug: 'lead', coordinator: ['builder'], instructions: 'Plan, then hand off.' },
     { slug: 'builder', instructions: 'Build what you are asked to.', tools: [runBuild] }
   ]
 })

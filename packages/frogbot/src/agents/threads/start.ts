@@ -17,7 +17,7 @@ import {
 } from './chats.js';
 import type { StartThreadInput, StartThreadResult } from './types.js';
 
-/** How many threads of one chat may be working or blocked at once when `threads.maxActive` is unset. */
+/** How many threads of one chat may be working or blocked at once when `coordinator.maxActive` is unset. */
 export const DEFAULT_MAX_ACTIVE_THREADS = 4;
 
 /**
@@ -49,12 +49,12 @@ export async function startThread(
 
 async function start(input: StartThreadInput, ctx: ToolCtx): Promise<StartThreadResult> {
   const { req } = ctx;
-  const threads = req.frogbot.agents[ctx.agent.slug]?.config.threads;
-  const target = threads?.agents.includes(input.agent)
+  const coordinator = req.frogbot.agents[ctx.agent.slug]?.config.coordinator;
+  const target = coordinator?.agents.some((slug) => slug === input.agent)
     ? req.frogbot.agents[input.agent]
     : undefined;
 
-  if (!threads || !target) {
+  if (!coordinator || !target) {
     return {
       error: `You can't start a thread with agent '${input.agent}'. Use a slug from the start_thread tool's list.`,
     };
@@ -82,7 +82,7 @@ async function start(input: StartThreadInput, ctx: ToolCtx): Promise<StartThread
 
   await assertAgentAccess({ req: threadReq, agent: target });
 
-  const maxActive = threads.maxActive ?? DEFAULT_MAX_ACTIVE_THREADS;
+  const maxActive = coordinator.maxActive ?? DEFAULT_MAX_ACTIVE_THREADS;
 
   if ((await countActive({ req, parentId: parent.id })) >= maxActive) {
     return {
