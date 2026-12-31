@@ -625,18 +625,6 @@ export function createAgentInstance(
       denied.add(START_THREAD_SLUG);
     }
 
-    const threadParent = toolSlugs.has(START_THREAD_SLUG)
-      ? await findThreadParent({ req, chatId: options.chatId, agent: agentConfig.slug })
-      : undefined;
-
-    const startTool = threadParent ? await runStartThreadTool(req) : undefined;
-
-    if (toolSlugs.has(START_THREAD_SLUG) && !threadParent) {
-      for (const slug of THREAD_TOOL_SLUGS) denied.add(slug);
-    } else if (toolSlugs.has(START_THREAD_SLUG) && !startTool) {
-      denied.add(START_THREAD_SLUG);
-    }
-
     const op = gateway.operation({
       operation: 'chat.completions',
       model: selection.model,

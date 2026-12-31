@@ -142,7 +142,6 @@ export type {
   AgentStreamMessageStartedResult,
   AgentStreamOpts,
   AgentStreamResult,
-  AgentThreads,
 } from './agents/types.js';
 export type {
   AggregateDateGroup,
