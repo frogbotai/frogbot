@@ -6,6 +6,8 @@ import type { CollectionConfig } from './types.js';
 export type CascadeDeleteProps = {
   collection: string;
   field: string;
+  /** Set when `field` is text that holds the id, not a relationship. SQLite never matches a number to text. */
+  text?: boolean;
   /** Limits the cascade to the documents that also match it. */
   where?: Where;
 };
@@ -13,7 +15,7 @@ export type CascadeDeleteProps = {
 /** Appends a `beforeDelete` hook, after the collection's own, that deletes every `collection` document whose `field` points at the deleted document, in the same transaction. */
 export function cascadeDelete(
   config: CollectionConfig,
-  { collection, field, where }: CascadeDeleteProps,
+  { collection, field, text = false, where }: CascadeDeleteProps,
 ): CollectionConfig {
   return {
     ...config,
@@ -22,11 +24,10 @@ export function cascadeDelete(
       beforeDelete: [
         ...(config.hooks?.beforeDelete ?? []),
         async ({ id, req }) => {
+          const owned: Where = { [field]: { equals: text ? String(id) : id } };
           const result = await pagedDelete(toPayloadRequest(req).payload)({
             collection,
-            where: where
-              ? { and: [{ [field]: { equals: id } }, where] }
-              : { [field]: { equals: id } },
+            where: where ? { and: [owned, where] } : owned,
             req,
             overrideAccess: true,
             trash: true,

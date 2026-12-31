@@ -27,6 +27,7 @@ import {
 } from './collections/turnEvents.js';
 import { defaultChatTurnsCollection } from './collections/turns.js';
 import { deleteChatAssets } from './deleteChatAssets.js';
+import { withTurnRowDelete } from './deleteTurnRow.js';
 import { usesChatSearch, withChatSearchIndexes } from './search/indexes.js';
 import { findTurn, requestStop } from './turn/state.js';
 import { usesThreads } from './turn/threadWakes.js';
@@ -86,6 +87,7 @@ function chatLifecycle({
   const withReplyLogs = cascadeDelete(withMessages, {
     collection: CHAT_TURN_EVENTS_SLUG,
     field: 'chat',
+    text: true,
   });
 
   const withConsults = cascadeDelete(withReplyLogs, {
@@ -112,14 +114,16 @@ function chatLifecycle({
 
   const withTrash = cascadeTrash(withCleanup, { field: 'parentChat', where: OWN_CHATS });
 
-  return withoutServerChats({
-    ...withTrash,
-    hooks: {
-      ...withTrash.hooks,
-      beforeChange: [...(withTrash.hooks?.beforeChange ?? []), keepTrashState],
-      afterChange: [...(withTrash.hooks?.afterChange ?? []), stopTrashedThread],
-    },
-  });
+  return withTurnRowDelete(
+    withoutServerChats({
+      ...withTrash,
+      hooks: {
+        ...withTrash.hooks,
+        beforeChange: [...(withTrash.hooks?.beforeChange ?? []), keepTrashState],
+        afterChange: [...(withTrash.hooks?.afterChange ?? []), stopTrashedThread],
+      },
+    }),
+  );
 }
 
 const OWN_CHATS: Where = { or: [{ kind: { equals: 'consult' } }, { kind: { equals: 'thread' } }] };

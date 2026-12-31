@@ -417,7 +417,17 @@ describe('chat turns: replay and retry safety', () => {
 
       expect(await logCount(chatId)).toBeGreaterThan(0);
 
-      await booted.frogbot.delete({ collection: chatsSlug, id: chatId, overrideAccess: true });
+      const { docs } = await booted.frogbot.find({
+        collection: chatsSlug,
+        depth: 0,
+        overrideAccess: true,
+      });
+
+      await booted.frogbot.delete({
+        collection: chatsSlug,
+        id: docs[0].id,
+        overrideAccess: true,
+      });
 
       expect(await logCount(chatId)).toBe(0);
     });
