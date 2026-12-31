@@ -9,7 +9,7 @@ const worker: AgentConfig = { slug: 'worker', instructions: 'Verify.' };
 const coordinator: AgentConfig = {
   slug: 'coordinator',
   instructions: 'Coordinate.',
-  threads: { agents: ['worker'] },
+  coordinator: ['worker'],
 };
 
 function resumeTasks(agents: AgentConfig[], ai?: FrogBotConfig['ai']): string[] {

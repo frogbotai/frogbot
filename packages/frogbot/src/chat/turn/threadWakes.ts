@@ -5,7 +5,7 @@ import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
 import type { TurnClaim } from './types.js';
 
-/** How many turns a chat runs on its own for thread results when `threads.maxWakes` is unset. */
+/** How many turns a chat runs on its own for thread results when `coordinator.maxWakes` is unset. */
 export const DEFAULT_MAX_WAKES = 3;
 
 /** Starts the `clientNonce` of a parent's message that reports a thread's result. */
@@ -20,13 +20,13 @@ type WakeRow = {
   wakeTurn?: string | null;
 };
 
-/** Whether some agent has `threads`, so the turn rows keep the wake count and the hold. */
+/** Whether some agent has `coordinator`, so the turn rows keep the wake count and the hold. */
 export function usesThreads({
   agents,
 }: {
-  agents?: readonly Pick<AgentConfig, 'threads'>[];
+  agents?: readonly Pick<AgentConfig, 'coordinator'>[];
 }): boolean {
-  return (agents ?? []).some((agent) => agent.threads !== undefined);
+  return (agents ?? []).some((agent) => agent.coordinator !== undefined);
 }
 
 /** A message the turn engine sent a parent for a thread's result: sent as code, with the notice nonce. */
@@ -145,7 +145,7 @@ async function findWakeRow({
 
 /**
  * Clears the wake count and the hold, as a person writing in the chat or resuming it does. Writes
- * nothing when the app has no `threads`, or when the chat has nothing to clear.
+ * nothing when no agent has `coordinator`, or when the chat has nothing to clear.
  */
 export async function resetThreadWakes({
   req,

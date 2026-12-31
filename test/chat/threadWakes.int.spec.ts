@@ -94,7 +94,7 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     });
 
     model.reset();
-    delete booted.frogbot.agents[threaderAgentSlug].config.threads!.maxWakes;
+    delete booted.frogbot.agents[threaderAgentSlug].config.coordinator!.maxWakes;
   });
 
   afterAll(async () => {
@@ -593,9 +593,9 @@ describe('thread results: telling the parent, and how often it wakes', () => {
 
   it('answers 409 to a resume while the parent is busy, and keeps the results held', async () => {
     const parent = await parentChat();
-    const threads = booted.frogbot.agents[threaderAgentSlug].config.threads!;
+    const coordinator = booted.frogbot.agents[threaderAgentSlug].config.coordinator!;
 
-    threads.maxWakes = 1;
+    coordinator.maxWakes = 1;
 
     await finishThread(parent, 'call-1', 'Result 1.', 1);
     await finishThread(parent, 'call-2', 'Result 2.', 1);
