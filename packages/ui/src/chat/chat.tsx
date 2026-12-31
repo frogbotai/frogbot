@@ -6,6 +6,7 @@ import type {
   ChatDetail,
   ChatManifest,
   TurnErrorCode,
+  TurnState,
 } from '@frogbotai/protocol';
 import {
   generateId,
@@ -46,7 +47,12 @@ import { composerParts, type ComposerPrompt } from './composer/prompt.js';
 import { ChannelConversationNotice } from './composer-notice.js';
 import type { ChatContextPart } from './context-parts.js';
 import { Greeting, type GreetingProps } from './greeting.js';
-import { CUT_OFF_REPLY_ERROR, interruptCalls, watchStreamEnd } from './interrupted.js';
+import {
+  CUT_OFF_REPLY_ERROR,
+  endsWithAnswer,
+  interruptCalls,
+  watchStreamEnd,
+} from './interrupted.js';
 import { useLiveToolOutput } from './live-tool-output.js';
 import { MessageList, type MessageListProps } from './message-list.js';
 import { ChatDetailContext, type ChatDetailState } from './message-parts.js';
@@ -68,6 +74,7 @@ import { emitChatMutation, useChatDocument, useChats } from './use-chats.js';
 import { useMessageReadAloud } from './use-read-aloud.js';
 import { NEW_CHAT_KEY, useSendQueue } from './use-send-queue.js';
 import { useTurnClock } from './use-turn-clock.js';
+import { isConnectionError, useTurnReconnect } from './use-turn-reconnect.js';
 import { useWaitingCalls, WAITING_SELECTOR, WaitingDecisionsContext } from './waiting-decisions.js';
 
 const TURN_SYNC_ATTEMPTS = 120;
@@ -320,6 +327,7 @@ function ChatInner({
   const composerHandle = useRef<ComposerHandle>(null);
   const queuedRequest = useRef(false);
   const toolOutputAdded = useRef(false);
+  const connectionLost = useRef(false);
   const turnSync = useRef<AbortController | undefined>(undefined);
   const noReply = useRef<(() => void) | undefined>(undefined);
   const liveOutput = useLiveToolOutput();
@@ -419,18 +427,25 @@ function ChatInner({
       const stoppedByPerson = isAbort && stopped.current;
       const end = streamEnd.end();
       const closedEarly = !isAbort && !isError && end === 'open' && !queuedRequest.current;
+      const dropped = connectionLost.current;
 
+      connectionLost.current = false;
+
+      if ((closedEarly || dropped) && canReconnect()) {
+        if (dropped) chat.clearError();
+        if (flushChatId()) window.setTimeout(emitChatMutation, 2_500);
+
+        reconnect.start();
+
+        return;
+      }
+
+      reconnect.end();
       endTurn(isError || closedEarly || (isAbort && !stoppedByPerson));
       setCutOff(closedEarly ? new Error(CUT_OFF_REPLY_ERROR) : undefined);
 
       if ((isAbort || isError || closedEarly || end === 'abort') && message.role === 'assistant') {
-        chat.setMessages((messages) =>
-          messages.map((candidate) =>
-            candidate.id === message.id
-              ? { ...candidate, parts: interruptCalls(candidate.parts) }
-              : candidate,
-          ),
-        );
+        interruptMessage(message.id);
       }
 
       if (flushChatId()) window.setTimeout(emitChatMutation, 2_500);
@@ -444,6 +459,13 @@ function ChatInner({
       if (queued.length > 0) void syncTurn();
     },
     onError: (error) => {
+      if (isConnectionError(error) && canReconnect()) {
+        connectionLost.current = true;
+
+        return;
+      }
+
+      reconnect.end();
       endTurn(true);
       flushChatId();
 
@@ -455,8 +477,20 @@ function ChatInner({
     },
   });
 
+  const reconnect = useTurnReconnect(runtimeChatId, {
+    loadState: async () => {
+      const chatId = request.current.chatId;
+
+      return chatId === undefined || !adapter.loadTurnState
+        ? 'idle'
+        : adapter.loadTurnState(agent, chatId);
+    },
+    resume: chat.resumeStream,
+    onSettled: settleLostReply,
+  });
+
   noReply.current = () => {
-    if (history.loading) return;
+    if (history.loading || reconnect.isActive()) return;
 
     const failed = chat.status === 'error';
 
@@ -484,6 +518,47 @@ function ChatInner({
 
       return messages.filter(({ id }) => id !== messageId);
     });
+  }
+
+  function canReconnect() {
+    const chatId = createdChatId.current ?? request.current.chatId;
+
+    return (
+      chatId !== undefined &&
+      adapter.loadTurnState !== undefined &&
+      (turnId.current !== undefined || reconnect.isActive())
+    );
+  }
+
+  async function settleLostReply(state: TurnState | undefined) {
+    let messages = chat.messages;
+
+    if (state !== undefined) {
+      try {
+        ({ messages } = await reloadMessages());
+      } catch (error) {
+        failAction(error, 'Failed to reload chat');
+      }
+    }
+
+    const last = messages.at(-1);
+    const cut = state !== 'awaiting' && !(last && endsWithAnswer(last));
+
+    chat.clearError();
+    endTurn(cut);
+    setCutOff(cut ? new Error(CUT_OFF_REPLY_ERROR) : undefined);
+
+    if (cut && last?.role === 'assistant') interruptMessage(last.id);
+  }
+
+  function interruptMessage(messageId: string) {
+    chat.setMessages((messages) =>
+      messages.map((candidate) =>
+        candidate.id === messageId
+          ? { ...candidate, parts: interruptCalls(candidate.parts) }
+          : candidate,
+      ),
+    );
   }
 
   function endTurn(paused: boolean) {
@@ -800,9 +875,18 @@ function ChatInner({
       });
     }
 
+    const streaming = chat.status === 'submitted' || chat.status === 'streaming';
+
     setAborted(true);
     stopped.current = true;
     queue.pause();
+    reconnect.end();
+
+    if (!streaming) {
+      endTurn(true);
+      if (lastMessage?.role === 'assistant') interruptMessage(lastMessage.id);
+    }
+
     void chat.stop();
   };
 
@@ -843,7 +927,9 @@ function ChatInner({
     (turnError && toChatError(turnError)) ??
     cutOff;
 
-  const pending = chat.status === 'submitted' || chat.status === 'streaming';
+  const pending =
+    chat.status === 'submitted' || chat.status === 'streaming' || reconnect.reconnecting;
+
   const lastMessage = chat.messages.at(-1);
   const readAloud = useMessageReadAloud({
     speak,
