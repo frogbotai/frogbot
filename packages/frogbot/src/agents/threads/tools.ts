@@ -1,11 +1,17 @@
 import { z } from 'zod';
 
 import { THREAD_STATUSES } from '../../chat/turn/threadStatus.js';
-import type { AnyTool } from '../../tools/types.js';
+import type { AnyTool, ToolSummaryCall } from '../../tools/types.js';
 import type { AskTarget } from '../askAgent/tool.js';
 import { messageThread } from './message.js';
 import { listThreads, readThread } from './read.js';
 import { startThread } from './start.js';
+import type {
+  ListThreadsResult,
+  MessageThreadResult,
+  ReadThreadResult,
+  StartThreadResult,
+} from './types.js';
 
 export const START_THREAD_SLUG = 'start_thread';
 export const LIST_THREADS_SLUG = 'list_threads';
@@ -26,6 +32,97 @@ const threadId = z
   .union([z.string(), z.number()])
   .describe('The `threadId` start_thread or list_threads returned.');
 
+function count(n: number, noun: 'thread' | 'message') {
+  return n === 1 ? `a ${noun}` : `${n} ${noun}s`;
+}
+
+function report(calls: ToolSummaryCall[], confirmed: number, words: string, action: string) {
+  const failed = calls.filter(
+    ({ output }) => output && typeof output === 'object' && 'error' in output,
+  ).length;
+
+  const missing = calls.length - confirmed - failed;
+
+  if (failed === calls.length) {
+    return failed === 1 ? `couldn’t ${action}` : `${failed} attempts to ${action} failed`;
+  }
+
+  return [
+    confirmed && words,
+    failed && `${failed} failed`,
+    missing && `${missing} result${missing === 1 ? '' : 's'} unconfirmed`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+function threadsSummary(verb: 'start' | 'check') {
+  return ({
+    calls,
+  }: {
+    calls: ToolSummaryCall<unknown, StartThreadResult | ReadThreadResult>[];
+  }) => {
+    const ids = calls.flatMap(({ output }) =>
+      output && typeof output === 'object' && !('error' in output) && output.threadId != null
+        ? [String(output.threadId)]
+        : [],
+    );
+
+    return report(
+      calls,
+      ids.length,
+      `${verb === 'start' ? 'started' : 'checked'} ${count(new Set(ids).size, 'thread')}`,
+      `${verb} a thread`,
+    );
+  };
+}
+
+function listSummary({ calls }: { calls: ToolSummaryCall<unknown, ListThreadsResult>[] }) {
+  const lists = calls.flatMap(({ output }) =>
+    output && typeof output === 'object' && !('error' in output) && Array.isArray(output.threads)
+      ? [output.threads.length]
+      : [],
+  );
+
+  const words =
+    lists.length > 1
+      ? `listed threads ${lists.length} times`
+      : lists[0]
+        ? `listed ${count(lists[0], 'thread')}`
+        : 'found no matching threads';
+
+  return report(calls, lists.length, words, 'list threads');
+}
+
+function messageSummary({ calls }: { calls: ToolSummaryCall<unknown, MessageThreadResult>[] }) {
+  const sent: string[] = [];
+  const queued: string[] = [];
+
+  for (const { output } of calls) {
+    if (!output || typeof output !== 'object' || 'error' in output || output.threadId == null) {
+      continue;
+    }
+
+    if (output.sent === 'started') sent.push(String(output.threadId));
+    if (output.sent === 'queued') queued.push(String(output.threadId));
+  }
+
+  function messages(ids: string[]) {
+    const targets = new Set(ids).size;
+
+    return count(ids.length, 'message') + (targets > 1 ? ` to ${targets} threads` : '');
+  }
+
+  const words = [
+    sent.length && `sent ${messages(sent)}`,
+    queued.length && `queued ${messages(queued)}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  return report(calls, sent.length + queued.length, words, 'send a message');
+}
+
 /** `start_thread`, listing `targets`: the agents a thread may run, as the run may use them. */
 export function startThreadTool({
   targets,
@@ -40,6 +137,7 @@ export function startThreadTool({
   return {
     slug: START_THREAD_SLUG,
     label: 'Start a thread',
+    summary: threadsSummary('start'),
     description: [
       'Hand a longer job to another agent in a new thread, a chat of its own that works in the background while you carry on. It returns `threadId` at once, before the work is done.',
       'The thread sees only `prompt` and `context`, never this conversation, so put everything it needs in them.',
@@ -76,6 +174,7 @@ export function threadTools({
     {
       slug: LIST_THREADS_SLUG,
       label: 'List threads',
+      summary: listSummary,
       description:
         "List this chat's threads, newest first, with each one's status: `blocked` (waiting on the person), `failed`, `working`, `done` or `stopped`.",
       inputSchema: z.object({
@@ -91,6 +190,7 @@ export function threadTools({
     {
       slug: READ_THREAD_SLUG,
       label: 'Read a thread',
+      summary: threadsSummary('check'),
       description:
         "Read one of this chat's threads: its status, its `turnId`, the final `answer` once it is no longer working, and the calls it waits on while it is blocked. The person answers those in the thread.",
       inputSchema: z.object({ threadId }),
@@ -101,6 +201,7 @@ export function threadTools({
     {
       slug: MESSAGE_THREAD_SLUG,
       label: 'Message a thread',
+      summary: messageSummary,
       description: [
         "Send a message to one of this chat's threads. An idle thread starts working on it.",
         "`delivery: 'queue'` (the default) runs it after the thread's current turn; `'steer'` adds it to the turn that is running.",
