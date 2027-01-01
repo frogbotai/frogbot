@@ -17,13 +17,23 @@ vi.mock('../../../../../packages/frogbot/src/chat/turn/messages.js', () => ({
   hasPendingCalls,
 }));
 
+const { writeThreadStatus } = vi.hoisted(() => ({ writeThreadStatus: vi.fn() }));
+
+vi.mock('../../../../../packages/frogbot/src/chat/turn/threadStatus.js', () => ({
+  writeThreadStatus,
+}));
+
 const {
   TURN_HEARTBEAT_INTERVAL,
   TURN_LEASE_DURATION,
   TURN_STOP_POLL_INTERVAL,
+  claimTurn,
+  closeAwaitingTurn,
   findTurnState,
   holdTurn,
+  releaseTurn,
   requestStop,
+  saveStartedCalls,
 } = await import('../../../../../packages/frogbot/src/chat/turn/state.js');
 
 const claim = { chatId: 7, attempt: 'attempt-1' };
@@ -38,6 +48,7 @@ function makeReq({
 
   const req = {
     frogbot: {
+      config: {},
       createRequest: vi.fn().mockResolvedValue(detached),
       delete: vi.fn(),
       findByID,
@@ -137,6 +148,7 @@ describe('findTurnState', () => {
     compareAndSet.mockReset();
     findTurnMessage.mockReset();
     hasPendingCalls.mockReset();
+    writeThreadStatus.mockReset();
   });
 
   it('reads the turn document keyed by the stringified chat id', async () => {
@@ -160,15 +172,58 @@ describe('findTurnState', () => {
     await expect(findTurnState({ req, chatId: 7 })).resolves.toBe('idle');
   });
 
-  it('treats a running turn with an expired lease and nothing pending as idle', async () => {
+  it('ends a running turn with an expired lease and nothing pending, then reports it failed', async () => {
     findTurnMessage.mockResolvedValue(undefined);
+    compareAndSet.mockResolvedValue(true);
 
     const { req } = makeReq({
-      turn: { id: '7', state: 'running', leaseUntil: new Date(Date.now() - 1).toISOString() },
+      turn: {
+        id: '7',
+        state: 'running',
+        attempt: 'attempt-1',
+        leaseUntil: new Date(Date.now() - 1).toISOString(),
+      },
     });
 
     await expect(findTurnState({ req, chatId: 7 })).resolves.toBe('idle');
-    expect(compareAndSet).not.toHaveBeenCalled();
+    expect(compareAndSet).toHaveBeenCalledExactlyOnceWith({
+      req,
+      collection: CHAT_TURNS_SLUG,
+      where: {
+        and: [
+          { id: { equals: '7' } },
+          { state: { equals: 'running' } },
+          { attempt: { equals: 'attempt-1' } },
+        ],
+      },
+      data: { state: 'idle', attempt: expect.any(String), leaseUntil: null, stopRequestedAt: null },
+    });
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
+      req,
+      chatId: 7,
+      state: 'idle',
+      outcome: 'failed',
+    });
+  });
+
+  it('reports nothing for an expired turn whose row another server changed first', async () => {
+    findTurnMessage.mockResolvedValue(undefined);
+    compareAndSet.mockResolvedValue(false);
+
+    const { req, findByID } = makeReq({
+      turn: { id: '7', state: 'running', leaseUntil: new Date(Date.now() - 1).toISOString() },
+    });
+
+    findByID.mockResolvedValueOnce({
+      id: '7',
+      state: 'running',
+      leaseUntil: new Date(Date.now() - 1).toISOString(),
+    });
+
+    findByID.mockResolvedValueOnce({ id: '7', state: 'idle' });
+
+    await expect(findTurnState({ req, chatId: 7 })).resolves.toBe('idle');
+    expect(writeThreadStatus).not.toHaveBeenCalled();
   });
 
   it('recovers a running turn whose lease expired after its question was checkpointed', async () => {
@@ -202,6 +257,11 @@ describe('findTurnState', () => {
         leaseUntil: null,
         stopRequestedAt: null,
       },
+    });
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
+      req,
+      chatId: 7,
+      state: 'awaiting',
     });
   });
 
@@ -332,6 +392,123 @@ describe('stopping a turn', () => {
     await expect(requestStop({ req, chatId: 7, turnId: 'attempt-1' })).resolves.toEqual({
       stopped: false,
       currentTurnId: 'attempt-2',
+    });
+  });
+});
+
+describe("saving a chat's status when its turn changes", () => {
+  beforeEach(() => {
+    compareAndSet.mockReset().mockResolvedValue(true);
+    findTurnMessage.mockReset();
+    writeThreadStatus.mockReset();
+  });
+
+  it('saves a claimed turn as running', async () => {
+    const { req } = makeReq({ turn: { id: '7', state: 'idle' } });
+
+    await expect(claimTurn({ req, chatId: 7, from: 'idle' })).resolves.toMatchObject({
+      chatId: 7,
+    });
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({ req, chatId: 7, state: 'running' });
+  });
+
+  it('saves nothing when the claim is lost', async () => {
+    compareAndSet.mockResolvedValue(false);
+
+    const { req } = makeReq({ turn: { id: '7', state: 'awaiting' } });
+
+    findTurnMessage.mockResolvedValue({ id: 'a1', parts: [] });
+
+    await expect(claimTurn({ req, chatId: 7, from: 'awaiting' })).resolves.toBeUndefined();
+    expect(writeThreadStatus).not.toHaveBeenCalled();
+  });
+
+  it('saves how a released turn ended', async () => {
+    const { req } = makeReq();
+
+    await releaseTurn({ req, claim, state: 'idle', outcome: 'stopped' });
+
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
+      req,
+      chatId: 7,
+      state: 'idle',
+      outcome: 'stopped',
+    });
+  });
+
+  it('saves a turn that waits on a person without an outcome', async () => {
+    const { req } = makeReq();
+
+    await releaseTurn({ req, claim, state: 'awaiting', outcome: 'completed' });
+
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
+      req,
+      chatId: 7,
+      state: 'awaiting',
+    });
+  });
+
+  it('saves nothing when another runner holds the turn', async () => {
+    compareAndSet.mockResolvedValue(false);
+
+    const { req } = makeReq();
+
+    await expect(releaseTurn({ req, claim, state: 'idle', outcome: 'failed' })).resolves.toBe(
+      false,
+    );
+    expect(writeThreadStatus).not.toHaveBeenCalled();
+  });
+
+  it('saves a turn a denied call closed as stopped', async () => {
+    const { req } = makeReq({ turn: { id: '7', state: 'awaiting', attempt: 'attempt-3' } });
+
+    await expect(closeAwaitingTurn({ req, chatId: 7 })).resolves.toBe(true);
+
+    expect(writeThreadStatus).toHaveBeenCalledExactlyOnceWith({
+      req,
+      chatId: 7,
+      state: 'idle',
+      outcome: 'stopped',
+    });
+  });
+
+  it('closes nothing when the turn no longer waits on a person', async () => {
+    const { req } = makeReq({ turn: { id: '7', state: 'running', attempt: 'attempt-3' } });
+
+    await expect(closeAwaitingTurn({ req, chatId: 7 })).resolves.toBe(false);
+
+    expect(compareAndSet).not.toHaveBeenCalled();
+    expect(writeThreadStatus).not.toHaveBeenCalled();
+  });
+});
+
+describe('saveStartedCalls', () => {
+  beforeEach(() => {
+    compareAndSet.mockReset().mockResolvedValue(true);
+  });
+
+  it('saves a tool start only for a turn nobody stopped', async () => {
+    const { req } = makeReq();
+    const calls = [{ toolCallId: 'call-1', toolName: 'run_build' }];
+
+    await saveStartedCalls({ req, claim, calls: calls as never });
+
+    expect(compareAndSet).toHaveBeenCalledExactlyOnceWith({
+      req,
+      collection: CHAT_TURNS_SLUG,
+      where: {
+        and: [
+          {
+            and: [
+              { id: { equals: '7' } },
+              { state: { equals: 'running' } },
+              { attempt: { equals: 'attempt-1' } },
+            ],
+          },
+          { stopRequestedAt: { exists: false } },
+        ],
+      },
+      data: { startedCalls: calls },
     });
   });
 });

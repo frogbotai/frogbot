@@ -61,13 +61,13 @@ describe('chat search config', () => {
 });
 
 describe('ownChats', () => {
-  it('leaves out consult chats', async () => {
+  it('leaves out consult and thread chats', async () => {
     const ctx = { agent: { slug: 'a' } } as unknown as ToolCtx;
 
     expect(await ownChats(ctx, 1, 'agent')).toEqual([
       { user: { equals: 1 } },
       { agent: { equals: 'a' } },
-      { kind: { not_equals: 'consult' } },
+      { and: [{ kind: { not_equals: 'consult' } }, { kind: { not_equals: 'thread' } }] },
     ]);
   });
 });

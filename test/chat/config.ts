@@ -29,6 +29,7 @@ import {
   readerHandlerSlug,
   readerScheduleSlug,
   refunderName,
+  threaderAgentSlug,
   unavailableTopic,
   usersSlug,
   vaultAgentSlug,
@@ -348,6 +349,14 @@ export default await buildTestConfig({
       hidden: true,
       access: () => true,
       asks: [readerAgentSlug, vaultAgentSlug],
+    },
+    {
+      slug: threaderAgentSlug,
+      model: 'test/gpt-4.1-mini',
+      instructions: 'Hand work to threads.',
+      hidden: true,
+      access: () => true,
+      coordinator: { agents: [approverAgentSlug, vaultAgentSlug], maxActive: 2 },
     },
     {
       slug: vaultAgentSlug,
