@@ -17,11 +17,11 @@ FrogBot injects both collections when agents are configured and no collection cl
 
 | Collection | Stored fields |
 | --- | --- |
-| `chats` | `title`, `user`, `agent`, `lastMessageAt`, [`autoApprove`](/chat/tool-approval#auto-approve), for a [consult](/agents/overview#consult-other-agents) another chat's run started, `parentChat` and `kind: 'consult'`, and for a chat started in a channel, `channel`, `externalId`, `channelKey`, and `channelThread` |
+| `chats` | `title`, `user`, `agent`, `lastMessageAt`, [`autoApprove`](/chat/tool-approval#auto-approve), `lastOutcome` (how its last turn ended: `completed`, `failed` or `stopped`; a turn run inside its caller's transaction saves it, and a thread's `status`, in that transaction), for a [consult](/agents/overview#consult-other-agents) another chat's run started, `parentChat` and `kind: 'consult'`, for a thread that works in the background for another chat, `parentChat`, `kind: 'thread'` and `status`, and for a chat started in a channel, `channel`, `externalId`, `channelKey`, and `channelThread` |
 | `messages` | Text `id`, `chat`, `role`, `parts`, `metadata`, `usage`, `status`, `delivery`, `model`, `reasoning`, `author`, `settlements`, `version`, `clientNonce` |
 
-- **Soft deletion.** Chat and message collections use soft deletion. Moving a chat to the trash keeps its messages and [assets](#chat-assets), and also moves the consult chats its run started to the trash; restoring it restores them. Deleting a chat permanently also deletes all of its messages and the consult chats it started, with their messages, trashed ones included, whatever the collections' `delete` access says, and its assets with their stored files. An asset that another chat of the same person still uses, such as a branch that copied it or a chat that sent it again, moves to that chat instead.
-- **Admin.** Chats appear under **Collections** in the admin panel. Every chats view leaves out consult chats, including the views of a collection you mark `chat: true`. Messages is hidden from the admin by default (see [show messages in the admin](#show-messages-in-the-admin)).
+- **Soft deletion.** Chat and message collections use soft deletion. Moving a chat to the trash keeps its messages and [assets](#chat-assets), and also moves the consults and threads its runs started to the trash, and stops a trashed thread's running turn once the trash is saved; restoring it restores them and starts nothing. Deleting a chat permanently also deletes all of its messages and the consults and threads it started, with their messages, trashed ones included, whatever the collections' `delete` access says, and its assets with their stored files. An asset that another chat of the same person still uses, such as a branch that copied it or a chat that sent it again, moves to that chat instead.
+- **Admin.** Chats appear under **Collections** in the admin panel. Every chats view leaves out consults and threads, including the views of a collection you mark `chat: true`. Messages is hidden from the admin by default (see [show messages in the admin](#show-messages-in-the-admin)).
 - **Access.** Access is owner-scoped through the chat's `user` relationship, and a channel chat is written only from its channel. See [who can write a chat](#who-can-write-a-chat).
 
 Messages store the AI SDK `UIMessage.parts` array. Tool calls, tool results, reasoning, and custom data parts therefore remain available on later turns instead of being flattened into text.
@@ -46,6 +46,8 @@ Every chat has one home, and it is written only from there.
 | --- | --- |
 | Web chat, created in the admin chat, `@frogbotai/ui`, over HTTP, or with `generate({ chatId })` | Its owner, the chat's `user`. A chat without an owner can be written by any anonymous caller who knows its ID |
 | Channel chat, started in a channel such as a Slack thread | Only that channel thread |
+| Thread, started in the background by another chat's agent | Its owner, the starting chat's `user`, as for a web chat. A consult can't write it |
+| Consult, started by `ask_agent` | Only the run that started it |
 
 Writing covers sending a message, answering or dismissing a question, continuing a turn, and running a queued message. The owner of a channel chat can still read it, and the admin chat shows it [read-only with Branch](/chat/questions#channel-conversations).
 
@@ -87,7 +89,7 @@ The field needs `channel`, `channelKey`, and `channelThread` from the same docum
 | --- | --- | --- |
 | `chats` | Create | Any signed-in user |
 | `chats` | Read, update, delete | The chat's owner |
-| `chats` | `parentChat`, `kind`, `channel`, `externalId`, `channelKey`, `channelThread`, `channelLabel` | No one through the API. Written values are ignored |
+| `chats` | `parentChat`, `kind`, `status`, `lastOutcome`, `channel`, `externalId`, `channelKey`, `channelThread`, `channelLabel` | No one through the API. Written values are ignored |
 | `messages` | Create | A signed-in user who can write the target `chat` under `canWriteChat`, which means the owner of a web chat |
 | `messages` | Read | The chat's owner |
 | `messages` | Update, delete | The owner, in their own web chats |
@@ -683,7 +685,7 @@ export const Turns: CollectionConfig = {
 
 Your field definitions win when they are compatible with the base schema. FrogBot appends missing base fields and combines hooks. It rejects incompatible field types and protects these fields:
 
-- `chats.user`, `chats.parentChat`, `chats.kind`, `chats.channel`, `chats.externalId`, `chats.channelKey`, `chats.channelThread`, and `chats.channelLabel`
+- `chats.user`, `chats.parentChat`, `chats.kind`, `chats.status`, `chats.lastOutcome`, `chats.channel`, `chats.externalId`, `chats.channelKey`, `chats.channelThread`, and `chats.channelLabel`
 - `messages.id`
 - `messages.chat`
 - `messages.parts`

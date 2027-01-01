@@ -11,7 +11,7 @@ import { findWritableChat } from '../findChat.js';
 import { loadChatHistory, persistTurnMessage } from '../turn/messages.js';
 import { releaseIdleTurn } from '../turn/releaseIdleTurn.js';
 import { assertStoredSelection, findGoverningSelection } from '../turn/selection.js';
-import { claimTurn, holdTurn } from '../turn/state.js';
+import { claimTurn, holdsClaim, holdTurn } from '../turn/state.js';
 import type { CompactionPart } from './history.js';
 import { compact, createCompactionRun } from './run.js';
 
@@ -34,7 +34,7 @@ export async function compactChat({
   await assertAgentAccess({ req, agent });
   assertChattable({ agent });
 
-  const claim = await claimTurn({ req, chatId: chat.id, from: 'idle' });
+  const claim = await claimTurn({ req, chatId: chat.id, from: 'idle', compacting: true });
 
   if (!claim) {
     throw frogbotError(
@@ -90,7 +90,19 @@ export async function compactChat({
 
     const message: UIMessage = { id: generateId(), role: 'assistant', parts: [part!] };
 
-    await persistTurnMessage({ req, chatId: chat.id, message });
+    const saved = await persistTurnMessage({
+      req,
+      chatId: chat.id,
+      message,
+      fence: () => holdsClaim({ req, claim }),
+    });
+
+    if (!saved) {
+      throw frogbotError(
+        'turn.in-progress',
+        'This chat moved on while it was being compacted, so the summary was dropped. Compact it again.',
+      );
+    }
 
     return { message };
   } finally {

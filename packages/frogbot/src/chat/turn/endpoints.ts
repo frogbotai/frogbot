@@ -18,10 +18,17 @@ import { findTurnReplay, replayTurnEvents } from './events.js';
 import { runningElsewhere } from './hostTurn.js';
 import type { TurnMessageDocument } from './messages.js';
 import { findMessage } from './messages.js';
-import { discardQueuedMessage, isSameActor, updateQueuedMessage } from './queue.js';
+import {
+  countHeldThreadResults,
+  discardQueuedMessage,
+  isSameActor,
+  resumeThreadResults,
+  updateQueuedMessage,
+} from './queue.js';
 import { listPendingCalls, settleClientToolCall } from './settle.js';
 import { findTurnState, requestStop } from './state.js';
 import { allClientTools } from './streamTurn.js';
+import { DEFAULT_MAX_WAKES } from './threadWakes.js';
 
 const settleSchema = z.union([
   z.object({ toolCallId: z.string().min(1), output: z.unknown() }).strict(),
@@ -55,12 +62,21 @@ export function buildTurnEndpoints(): Endpoint[] {
       path: '/agents/:slug/chats/:chatId/pending',
       method: 'get',
       handler: async (req: FrogBotRequest) => {
-        const { chatId } = await resolveChatRoute(req);
+        const { agent, chatId } = await resolveChatRoute(req);
 
         return Response.json({
           chatId,
           state: await findTurnState({ req, chatId }),
           pending: await listPendingCalls({ req, chatId }),
+          ...(agent.config.coordinator
+            ? {
+                heldThreadResults: await countHeldThreadResults({
+                  req,
+                  chatId,
+                  maxWakes: agent.config.coordinator.maxWakes ?? DEFAULT_MAX_WAKES,
+                }),
+              }
+            : {}),
         });
       },
     },
@@ -173,6 +189,26 @@ export function buildTurnEndpoints(): Endpoint[] {
           { status: 'stopping', chatId, turnId: body.data.turnId },
           { status: 202 },
         );
+      },
+    },
+    {
+      path: '/agents/:slug/chats/:chatId/threads/resume',
+      method: 'post',
+      handler: async (req: FrogBotRequest) => {
+        const { agent, chatId } = await resolveChatRoute(req, { write: true });
+
+        if (!agent.config.coordinator) {
+          throw frogbotError('route.not-found', 'This agent has no `coordinator`.');
+        }
+
+        if (!(await resumeThreadResults({ req, chatId }))) {
+          throw frogbotError('turn.in-progress', {
+            detail: 'This chat is running a turn or waiting on a person.',
+            hint: 'Resume once the chat is idle. Results that arrive meanwhile wait for it.',
+          });
+        }
+
+        return Response.json({ status: 'resumed', chatId }, { status: 202 });
       },
     },
     {
