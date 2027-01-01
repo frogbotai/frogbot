@@ -99,6 +99,43 @@ describe('DeleteChatDialog', () => {
     expect(deleteChat).toHaveBeenCalledExactlyOnceWith(7);
   });
 
+  it('refreshes the counts when choosing permanent deletion and names the affected threads', async () => {
+    const deleteChat = vi.fn(done);
+    const clean = entry({ files: 0, commits: 0 }, 'workspace:7');
+    const worker = {
+      ...entry({ files: 2, commits: 0 }, 'workspace:8'),
+      chat: { id: 8, title: 'Update delivery UI' },
+    };
+
+    const other = {
+      ...entry({ files: 0, commits: 1 }, 'workspace:9'),
+      chat: { id: 9, title: 'Fix rate rounding' },
+    };
+
+    const unsavedWork = vi
+      .fn()
+      .mockResolvedValueOnce([clean, worker, other])
+      .mockResolvedValueOnce([clean, { ...worker, work: { files: 3, commits: 0 } }, other]);
+
+    const { user } = open({ trashChat: done, deleteChat, unsavedWork });
+
+    await screen.findByText(/restore the chat and its threads/);
+    await user.click(screen.getByRole('checkbox', { name: 'Delete permanently' }));
+    await screen.findByText('3 uncommitted files');
+
+    expect(screen.getByText('Update delivery UI').parentElement?.textContent).toContain(
+      '3 uncommitted files',
+    );
+    expect(screen.getByText('Fix rate rounding').parentElement?.textContent).toContain(
+      '1 unpushed commit',
+    );
+    expect(screen.getByRole('alert').textContent).not.toMatch(/workspace:|Fix the build/);
+
+    await user.click(button('Cancel'));
+
+    expect(deleteChat).not.toHaveBeenCalled();
+  });
+
   it('waits for the check before it can delete for good, and warns when the check fails', async () => {
     let fail = () => {};
 

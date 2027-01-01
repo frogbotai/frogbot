@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '../components/dialog.js';
 import type { ChatDocument, ChatPlatformAdapter, ChatVMWork } from './adapter.js';
+import { losesWork, workCounts } from './unsaved-work.js';
 import { UnsavedWorkAlert } from './unsaved-work-alert.js';
 import { emitChatMutation } from './use-chats.js';
 
@@ -52,14 +53,22 @@ export function DeleteChatDialog({
   const permanent = ticked || !adapter.trashChat;
   const checking = permanent && Boolean(adapter.unsavedWork) && vms === undefined;
 
+  const threads =
+    Array.isArray(vms) && vms.some((entry) => String(entry.chat.id) !== String(chat.id));
+
+  const atRisk = threads ? vms.filter(losesWork) : [];
+
+  useEffect(() => {
+    setTicked(false);
+    setError(undefined);
+  }, [chat.id, open]);
+
   useEffect(() => {
     if (!open) return;
 
     let current = true;
 
-    setTicked(false);
     setVMs(undefined);
-    setError(undefined);
 
     void adapter.unsavedWork?.(chat.id).then(
       (found) => {
@@ -73,7 +82,7 @@ export function DeleteChatDialog({
     return () => {
       current = false;
     };
-  }, [adapter, chat.id, open]);
+  }, [adapter, chat.id, open, permanent]);
 
   const confirm = async () => {
     setPending(true);
@@ -100,10 +109,14 @@ export function DeleteChatDialog({
           </DialogTitle>
           <DialogDescription>
             {permanent
-              ? 'This deletes the chat and its messages. It can’t be undone.'
-              : Array.isArray(vms) && vms.length > 0
-                ? 'You can restore it later. Its VM stops and keeps its files.'
-                : 'You can restore it later.'}
+              ? threads
+                ? 'This deletes the chat, its threads and their files. It can’t be undone.'
+                : 'This deletes the chat and its messages. It can’t be undone.'
+              : threads
+                ? 'You can restore the chat and its threads later. Their VMs stop and keep their files.'
+                : Array.isArray(vms) && vms.length > 0
+                  ? 'You can restore it later. Its VM stops and keeps its files.'
+                  : 'You can restore it later.'}
           </DialogDescription>
         </DialogHeader>
         {adapter.trashChat && adapter.deleteChat && (
@@ -112,7 +125,11 @@ export function DeleteChatDialog({
               checked={ticked}
               disabled={pending}
               id={checkbox}
-              onCheckedChange={(checked) => setTicked(checked === true)}
+              onCheckedChange={(checked) => {
+                setVMs(undefined);
+                setError(undefined);
+                setTicked(checked === true);
+              }}
             />
             <label htmlFor={checkbox}>Delete permanently</label>
           </div>
@@ -122,7 +139,20 @@ export function DeleteChatDialog({
             Checking for unsaved work…
           </p>
         )}
-        {permanent && vms && <UnsavedWorkAlert vms={vms} />}
+        {permanent && atRisk.length > 0 && (
+          <Alert className="fb-unsaved-work" variant="warning">
+            <AlertDescription>
+              {atRisk.map(({ chat: owner, vm, work }) => (
+                <p key={vm.id}>
+                  <strong>{owner.title || 'Untitled'}</strong>
+                  <br />
+                  {work ? workCounts(work) : 'We couldn’t check for unpublished work.'}
+                </p>
+              ))}
+            </AlertDescription>
+          </Alert>
+        )}
+        {permanent && !threads && vms && <UnsavedWorkAlert vms={vms} />}
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>

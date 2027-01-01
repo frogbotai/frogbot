@@ -105,11 +105,29 @@ export async function unsavedChatWork({
     chats.map(({ id, title }) => ({ id, title: title ?? null })),
   );
 
+  const ids = vms.flatMap(({ chat, vm }) => {
+    const id = vm.contextRefs[0]?.id;
+
+    return id && id !== String(chat.id) ? [id] : [];
+  });
+
+  const threads = ids.length
+    ? await findChats(req, config.chatsSlug, {
+        where: { id: { in: ids }, kind: { equals: 'thread' } },
+        trash: true,
+        overrideAccess: false,
+      })
+    : [];
+
+  const labels = new Map(
+    threads.map(({ id, title }) => [String(id), { id, title: title ?? null }]),
+  );
+
   return Promise.all(
     vms
       .filter(({ vm }) => vm.binding && vm.state !== 'lost')
       .map(async ({ chat, vm }) => ({
-        chat,
+        chat: labels.get(vm.contextRefs[0].id) ?? chat,
         vm: { id: vm.id, environment: vm.environment },
         work: await unsavedWork(req, vm),
       })),
