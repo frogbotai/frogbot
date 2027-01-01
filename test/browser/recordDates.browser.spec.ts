@@ -3,8 +3,9 @@ import { expect, type Page, test } from '@playwright/test';
 test.use({ timezoneId: 'America/New_York' });
 
 const title = 'Evening handoff in New York';
-const dueDate = '2027-03-10T02:30:00.000Z';
-const storedDay = 'Mar 10, 2027';
+const year = new Date().getFullYear() + 2;
+const dueDate = `${year}-03-10T02:30:00.000Z`;
+const storedDay = `Mar 10, ${year}`;
 
 let taskId: number | undefined;
 const extraTasks: number[] = [];
