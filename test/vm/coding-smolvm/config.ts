@@ -6,14 +6,35 @@ import { buildTestConfig, openAccess } from '../../__helpers/shared/buildTestCon
 
 const Users: CollectionConfig = { slug: 'users', auth: true, access: openAccess, fields: [] };
 
-const Chats: CollectionConfig = { slug: 'chats', chat: true, access: openAccess, fields: [] };
+const Chats: CollectionConfig = {
+  slug: 'chats',
+  chat: true,
+  access: openAccess,
+  fields: [{ name: 'environmentKey', type: 'text' }],
+};
 
 export default await buildTestConfig({
   collections: [Users, Chats],
   ai: { providers: { openai: { apiKey: 'test-key' } }, defaultModel: 'openai/gpt-5.5' },
-  agents: [{ slug: 'coder', instructions: 'Help.', environment: 'shell' }],
+  agents: [
+    {
+      slug: 'coder',
+      instructions: 'Help.',
+      environment: async ({ req, chatId }) => {
+        const chat = await req.frogbot.findByID({
+          collection: 'chats',
+          id: chatId,
+          req,
+          overrideAccess: false,
+        });
+
+        return typeof chat?.environmentKey === 'string' ? chat.environmentKey : 'shell';
+      },
+    },
+  ],
   plugins: [
     environmentsPlugin({
+      saved: true,
       environments: [
         {
           name: 'shell',

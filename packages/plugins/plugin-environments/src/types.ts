@@ -1,3 +1,4 @@
+import type { CollectionOverrides, FrogBotRequest } from 'frogbot';
 import type { PieceInstance } from 'frogbot/pieces';
 import type { VMNetwork, VMSize } from 'frogbot/vm';
 
@@ -6,10 +7,13 @@ export type EnvironmentEnvSource = { env: string };
 
 /**
  * Where a credential's value comes from, looked up fresh on every start and resume and stored nowhere: a piece (the
- * VM owner's own linked account), `{ piece, as }` (an app account from `connections`), or `env('NAME')`.
+ * VM owner's own linked account), `{ piece, as }` (an app account), `env('NAME')` or a server-side lookup.
  */
 export type EnvironmentCredentialSource =
-  PieceInstance | { piece: PieceInstance; as: string } | EnvironmentEnvSource;
+  | PieceInstance
+  | { piece: PieceInstance; as: string }
+  | EnvironmentEnvSource
+  | { resolve: (args: { req: FrogBotRequest }) => string | Promise<string> };
 
 /** A secret env var of the VM, keyed by its name. */
 export type EnvironmentCredential = {
@@ -20,7 +24,15 @@ export type EnvironmentCredential = {
   inVm?: boolean;
 };
 
-/** A machine a VM starts from, defined in config. */
+/** A checkout in a child directory of the VM's working directory. */
+export type Repository = {
+  url: string;
+  branch?: string;
+  /** A unique folder name. Defaults to the repository's name without its .git suffix. */
+  directory?: string;
+};
+
+/** A machine a VM starts from. */
 export type Environment = {
   /** What `frogbot.vm.create({ environment })` and an agent's `environment` name. */
   name: string;
@@ -44,6 +56,8 @@ export type Environment = {
     /** Runs on every cold start, never on a resume. */
     start?: string;
   };
+  /** Cloned into separate folders under `workdir` before setup. Use this or `repo`. */
+  repositories?: Repository[];
   /** Cloned into `workdir` on the first start, over HTTPS. */
   repo?: {
     url: string;
@@ -54,5 +68,10 @@ export type Environment = {
 };
 
 export type EnvironmentsPluginOptions = {
-  environments: Environment[];
+  /** Optional fixed definitions checked at startup. */
+  environments?: Environment[];
+  /** Allow signed-in people to create, edit and select their own versioned VM environments. */
+  saved?: boolean;
+  /** Overrides for the internal collection when saved environments are enabled. */
+  savedOverrides?: Omit<CollectionOverrides, 'slug'>;
 };

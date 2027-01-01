@@ -33,12 +33,15 @@ function usable({ binding, state }: VM): boolean {
   return state !== 'lost' && !(state === 'failed' && !binding);
 }
 
-async function environmentOf(ctx: ToolCtx): Promise<string | undefined> {
+async function environmentOf(
+  ctx: ToolCtx,
+  chatId: VMContextRef['id'],
+): Promise<string | undefined> {
   const agent = ctx.req.frogbot.config.agents?.find(({ slug }) => slug === ctx.agent.slug);
 
   if (typeof agent?.environment !== 'function') return agent?.environment;
 
-  const value = await agent.environment({ req: ctx.req });
+  const value = await agent.environment({ req: ctx.req, chatId });
   const environment = typeof value === 'string' ? value : value?.name;
 
   if (typeof environment !== 'string' || !environment) {
@@ -186,7 +189,7 @@ async function createFor(
   await requireStarter(ctx, ref, chat);
   await deleteUnmade(ctx, ref);
 
-  const environment = await environmentOf(ctx);
+  const environment = await environmentOf(ctx, ref.id);
   const created = await vm.create({
     ...caller,
     ...(environment ? { environment } : {}),

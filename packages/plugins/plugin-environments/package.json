@@ -1,7 +1,7 @@
 {
   "name": "@frogbotai/plugin-environments",
   "version": "0.46.2",
-  "description": "VM environments for FrogBot: image, size, setup scripts, network rules and credentials, defined in config.",
+  "description": "VM environments for FrogBot with optional user-managed settings, startup scripts, network rules and credentials.",
   "license": "MIT",
   "author": "Colby Gilbert",
   "repository": {
@@ -18,14 +18,21 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./client": {
+      "import": "./dist/client/index.js",
+      "types": "./dist/client/index.d.ts",
+      "default": "./dist/client/index.js"
     }
   },
   "files": [
     "dist"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "scripts": {
-    "build": "node ../../../scripts/build-package.mjs",
+    "build": "node ../../../scripts/build-package.mjs --assets css",
     "clean": "rm -rf dist",
     "typecheck": "tsc --noEmit"
   },
@@ -33,13 +40,29 @@
     "node": ">=24.22.3"
   },
   "peerDependencies": {
-    "frogbot": "workspace:*"
+    "@frogbotai/ui": "workspace:*",
+    "frogbot": "workspace:*",
+    "react": "^19.0.1 || ^19.1.2 || ^19.2.1"
   },
   "devDependencies": {
+    "@frogbotai/ui": "workspace:*",
+    "@types/react": "19.2.14",
     "frogbot": "workspace:*",
+    "react": "catalog:",
     "typescript": "catalog:"
   },
   "publishConfig": {
     "access": "public"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  },
+  "peerDependenciesMeta": {
+    "@frogbotai/ui": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
   }
 }

@@ -136,13 +136,15 @@ export type AgentTurnOptions = {
 export type AgentEnvironmentValue = string | ({ name: string } & Record<string, unknown>);
 
 /**
- * The environment the VM of each chat with an agent starts from: a name, or a function of the run's request that
- * returns one, such as one per team or the environment a person set up for their project. A plugin defines
- * environments.
+ * The environment the VM of each chat with an agent starts from: a name, or a function of the request and chat ID.
+ * Read a saved selection on the chat to keep the same revision until the VM is created.
  */
 export type AgentEnvironment =
   | string
-  | ((args: { req: FrogBotRequest }) => AgentEnvironmentValue | Promise<AgentEnvironmentValue>);
+  | ((args: {
+      req: FrogBotRequest;
+      chatId: number | string;
+    }) => AgentEnvironmentValue | Promise<AgentEnvironmentValue>);
 
 export type AgentCoordinator = {
   /** Slugs of the configured agents a thread may run. */

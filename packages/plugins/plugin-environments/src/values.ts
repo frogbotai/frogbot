@@ -1,13 +1,9 @@
-import { type FrogBot, frogbotError } from 'frogbot';
+import { type FrogBot, frogbotError, type FrogBotRequest } from 'frogbot';
 import type { PieceInstance } from 'frogbot/pieces';
 import type { VM, VMCredentials } from 'frogbot/vm';
 
-import { GIT_CREDENTIAL, machineFor, repoCredential } from './config.js';
+import { machineFor, repositoryPlan } from './config.js';
 import type { Environment, EnvironmentCredentialSource } from './types.js';
-
-function ownerRequest(frogbot: FrogBot, vm: VM) {
-  return frogbot.createRequest(vm.owner ? { user: vm.owner } : {});
-}
 
 function tokenOf(auth: unknown, name: string, piece: string): string {
   if (typeof auth === 'string' && auth) return auth;
@@ -33,8 +29,23 @@ async function valueOf({
   frogbot: FrogBot;
   from: EnvironmentCredentialSource;
   name: string;
-  req: () => ReturnType<FrogBot['createRequest']>;
+  req: () => Promise<FrogBotRequest>;
 }): Promise<string> {
+  if ('resolve' in from) {
+    try {
+      const value = await from.resolve({ req: await req() });
+
+      if (typeof value === 'string' && value) return value;
+    } catch {
+      throw frogbotError(
+        'vm.invalid',
+        `Couldn't load the credential '${name}'. Check access and try again.`,
+      );
+    }
+
+    throw frogbotError('vm.invalid', `The credential '${name}' needs a non-empty value.`);
+  }
+
   if ('env' in from && typeof from.env === 'string') {
     const value = process.env[from.env];
 
@@ -65,14 +76,14 @@ async function valueOf({
 export async function lookUpValues({
   environment,
   frogbot,
+  req,
   vm,
 }: {
   environment: Environment;
   frogbot: FrogBot;
+  req: () => Promise<FrogBotRequest>;
   vm: VM;
 }): Promise<VMCredentials> {
-  let request: ReturnType<FrogBot['createRequest']> | undefined;
-  const req = () => (request ??= ownerRequest(frogbot, vm));
   const declared = vm.machine.credentials ?? {};
   const credentials = environment.credentials ?? {};
   const values: VMCredentials = {};
@@ -100,10 +111,10 @@ export async function lookUpValues({
     if (Object.hasOwn(declared, name)) values[name] = await lookUp(name);
   }
 
-  const git = repoCredential(environment);
-
-  if (git && Object.hasOwn(declared, GIT_CREDENTIAL) && Object.hasOwn(values, git)) {
-    values[GIT_CREDENTIAL] = Buffer.from(`x-access-token:${values[git]}`).toString('base64');
+  for (const { key, source } of repositoryPlan(environment).credentials.values()) {
+    if (Object.hasOwn(declared, key) && Object.hasOwn(values, source)) {
+      values[key] = Buffer.from(`x-access-token:${values[source]}`).toString('base64');
+    }
   }
 
   return values;

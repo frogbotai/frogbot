@@ -1,6 +1,7 @@
 import type { AgentConfig } from 'frogbot';
-import { machineOf, type VMMachine, type VMNetwork } from 'frogbot/vm';
+import { machineOf, specOf, type VMMachine, type VMNetwork } from 'frogbot/vm';
 
+import { resolveRepositories } from './repositories.js';
 import type {
   Environment,
   EnvironmentCredential,
@@ -59,6 +60,7 @@ const KEYS = [
   'network',
   'scripts',
   'repo',
+  'repositories',
 ];
 
 const REPO_WORKDIR = '/workspace';
@@ -83,7 +85,18 @@ function checkSource(name: string, key: string, from: unknown): void {
   const source = from as Record<string, unknown> | null;
 
   if (typeof source !== 'object' || source === null) {
-    fail(name, `credential '${key}' needs \`from\`: a piece, { piece, as } or env('NAME').`);
+    fail(
+      name,
+      `credential '${key}' needs \`from\`: a piece, { piece, as }, env('NAME') or { resolve }.`,
+    );
+  }
+
+  if ('resolve' in source) {
+    if (typeof source.resolve !== 'function' || Object.keys(source).some((k) => k !== 'resolve')) {
+      fail(name, `credential '${key}' needs a single resolve function.`);
+    }
+
+    return;
   }
 
   if (isEnvSource(source as EnvironmentCredentialSource)) return;
@@ -91,7 +104,10 @@ function checkSource(name: string, key: string, from: unknown): void {
   const piece = 'as' in source ? source.piece : source;
 
   if (typeof (piece as { piece?: unknown } | null)?.piece !== 'string') {
-    fail(name, `credential '${key}' needs \`from\`: a piece, { piece, as } or env('NAME').`);
+    fail(
+      name,
+      `credential '${key}' needs \`from\`: a piece, { piece, as }, env('NAME') or { resolve }.`,
+    );
   }
 
   if ('as' in source && (typeof source.as !== 'string' || !source.as)) {
@@ -112,7 +128,9 @@ function checkCredential(name: string, key: string, credential: EnvironmentCrede
 }
 
 function checkKey(name: string, key: string, where: string): void {
-  if (key === GIT_CREDENTIAL) fail(name, `can't use '${key}' in \`${where}\`: the plugin sets it.`);
+  if (key === GIT_CREDENTIAL || key.startsWith(`${GIT_CREDENTIAL}_`)) {
+    fail(name, `can't use '${key}' in \`${where}\`: the plugin sets it.`);
+  }
 
   if (RESERVED.some((pattern) => pattern.test(key))) {
     fail(
@@ -128,19 +146,44 @@ function covers(host: string, pattern: string): boolean {
   return plain === host || (plain.startsWith('*.') && host.endsWith(plain.slice(1)));
 }
 
-function repoCredentials(environment: Environment): string[] {
-  if (!environment.repo) return [];
+/** A host has one Git credential even when several repositories use it. */
+export function repositoryPlan(environment: Environment) {
+  if (environment.repo !== undefined && environment.repositories !== undefined) {
+    throw new Error('Choose either repo or repositories.');
+  }
 
-  const host = new URL(environment.repo.url).hostname.toLowerCase();
+  if (environment.repo && 'directory' in environment.repo) {
+    throw new Error('Use repositories to select a directory. The repo option clones into workdir.');
+  }
 
-  return Object.entries(environment.credentials ?? {})
-    .filter(([, { hosts }]) => hosts.some((pattern) => covers(host, pattern)))
-    .map(([name]) => name);
-}
+  const repositories = environment.repo
+    ? [environment.repo]
+    : resolveRepositories(environment.repositories === undefined ? [] : environment.repositories);
 
-/** The credential that covers the repo's host, which git authenticates with. */
-export function repoCredential(environment: Environment): string | undefined {
-  return repoCredentials(environment)[0];
+  const credentials = new Map<string, { key: string; source: string }>();
+
+  for (const { url } of repositories) {
+    const { host } = new URL(url);
+    if (credentials.has(host)) continue;
+
+    const matches = Object.entries(environment.credentials ?? {})
+      .filter(([, { hosts }]) => hosts.some((pattern) => covers(host, pattern)))
+      .map(([name]) => name);
+
+    if (matches.length > 1) {
+      throw new Error(
+        `the credentials ${matches.map((each) => `'${each}'`).join(' and ')} both cover the repo's host. Keep one, so git knows which to send.`,
+      );
+    }
+
+    if (matches.length) {
+      const key = credentials.size ? `${GIT_CREDENTIAL}_${credentials.size + 1}` : GIT_CREDENTIAL;
+
+      credentials.set(host, { key, source: matches[0] });
+    }
+  }
+
+  return { repositories, credentials };
 }
 
 /** The machine an environment makes, with `network.agent` as its network. */
@@ -149,21 +192,15 @@ export function machineFor(environment: Environment): VMMachine {
     ([key, { hosts, inVm }]) => [key, { hosts, ...(inVm === undefined ? {} : { inVm }) }] as const,
   );
 
-  const git = repoCredential(environment);
+  const plan = repositoryPlan(environment);
 
-  if (git && environment.repo) {
-    const { inVm } = environment.credentials![git];
+  for (const [host, { key, source }] of plan.credentials) {
+    const { inVm } = environment.credentials![source];
 
-    credentials.push([
-      GIT_CREDENTIAL,
-      {
-        hosts: [new URL(environment.repo.url).hostname],
-        ...(inVm === undefined ? {} : { inVm }),
-      },
-    ]);
+    credentials.push([key, { hosts: [host], ...(inVm === undefined ? {} : { inVm }) }]);
   }
 
-  const workdir = environment.workdir ?? (environment.repo ? REPO_WORKDIR : undefined);
+  const workdir = environment.workdir ?? (plan.repositories.length ? REPO_WORKDIR : undefined);
 
   return {
     ...(environment.image ? { image: environment.image } : {}),
@@ -185,10 +222,17 @@ export function setupNetwork(environment: Environment): VMNetwork {
 
 /** Whether the environment has work to do on its first start, which runs under `network.setup`. */
 export function hasSetup(environment: Environment): boolean {
-  return Boolean(environment.repo || environment.scripts?.setup);
+  return Boolean(
+    environment.repo || environment.repositories?.length || environment.scripts?.setup,
+  );
 }
 
-function checkEnvironment(environment: Environment): void {
+/** Checks one definition before saving it, without reading credentials or provisioning a VM. */
+export function validateEnvironment(environment: Environment): void {
+  if (typeof environment?.name !== 'string' || !environment.name) {
+    throw new Error('[plugin-environments] Every environment needs a `name`.');
+  }
+
   const { name } = environment;
 
   const unknown = Object.keys(environment).find((key) => !KEYS.includes(key));
@@ -243,16 +287,31 @@ function checkEnvironment(environment: Environment): void {
   }
 
   try {
-    const git = repoCredentials(environment);
+    const machine = machineOf(machineFor(environment));
+    const setup = setupNetwork(environment);
 
-    if (git.length > 1) {
-      throw new Error(
-        `the credentials ${git.map((each) => `'${each}'`).join(' and ')} both cover the repo's host. Keep one, so git knows which to send.`,
-      );
+    machineOf({ network: setup });
+
+    if (environment.repositories?.length && setup !== 'open') {
+      if (setup === 'none') {
+        throw new Error('Cloning repositories requires network access during setup.');
+      }
+
+      const { network } = specOf({ ...machine, network: setup });
+
+      for (const [index, { url }] of environment.repositories.entries()) {
+        const { host } = new URL(url);
+
+        if (
+          !Array.isArray(network) ||
+          !network.some((rule) => covers(host, typeof rule === 'string' ? rule : rule.host))
+        ) {
+          throw new Error(
+            `Repository ${index + 1} needs access to ${host}. Allow this host during setup.`,
+          );
+        }
+      }
     }
-
-    machineOf(machineFor(environment));
-    machineOf({ network: setupNetwork(environment) });
   } catch (error) {
     fail(name, `is invalid: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -270,15 +329,12 @@ export function checkEnvironments(
   const byName = new Map<string, Environment>();
 
   for (const environment of environments) {
-    if (typeof environment?.name !== 'string' || !environment.name) {
-      throw new Error('[plugin-environments] Every environment needs a `name`.');
-    }
+    validateEnvironment(environment);
 
     if (byName.has(environment.name)) {
       throw new Error(`[plugin-environments] Two environments are named '${environment.name}'.`);
     }
 
-    checkEnvironment(environment);
     byName.set(environment.name, environment);
   }
 

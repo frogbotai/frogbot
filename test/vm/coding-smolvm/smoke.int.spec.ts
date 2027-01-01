@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
+import type { SavedEnvironment, SavedEnvironmentInput } from '@frogbotai/plugin-environments';
 import type { FrogBot } from 'frogbot';
 import type { BashBackground, BashOutputResult, BashResult, ReadText } from 'frogbot/tools';
 import { bash, bashKill, bashOutput, edit, read, write } from 'frogbot/tools';
@@ -66,6 +67,71 @@ describe.skipIf(!process.env.SMOLVM_URL)('coding tools on a real smolvm server',
 
     await Promise.all(docs.map(({ id }) => frogbot.vm.delete({ id })));
   }, 120_000);
+
+  it('starts a saved revision chosen before an edit and keeps it across a restart', async () => {
+    const login = await booted.restClient.post<{ token: string }>('/api/users/login', {
+      email: 'smoke@example.com',
+      password: 'frogbot-test-password',
+    });
+
+    const save = async (input: SavedEnvironmentInput) => {
+      const response = await booted.restClient.post<{ environment: SavedEnvironment }>(
+        '/api/environments',
+        input,
+        { headers: { Authorization: `JWT ${login.body.token}` } },
+      );
+
+      expect(response.status).toBe(200);
+
+      return response.body.environment;
+    };
+
+    const selected = await save({
+      name: 'Store',
+      image: 'buildpack-deps:bookworm-scm',
+      cpus: 1,
+      memoryMb: 1024,
+      diskGb: 10,
+      source: 'blank',
+      repo: '',
+      branch: '',
+      setup: 'echo once >> /workspace/setup-log',
+      start: '',
+      env: { BUILD_LABEL: 'first' },
+      setupNetwork: 'none',
+      network: 'none',
+      hosts: [],
+      secrets: [],
+    });
+
+    await frogbot.update({
+      collection: 'chats',
+      id: chatId,
+      data: { environmentKey: selected.key },
+      overrideAccess: true,
+    });
+
+    const other = await save({ ...selected, env: { BUILD_LABEL: 'second' } });
+
+    expect(other.key).not.toBe(selected.key);
+
+    const inspect = async () =>
+      (await bash().execute(
+        { command: 'echo "$BUILD_LABEL"; cat /workspace/setup-log' },
+        await ctx(),
+      )) as BashResult;
+
+    expect(await inspect()).toMatchObject({ exit: 0, output: 'first\nonce\n' });
+
+    const { docs } = await frogbot.vm.find({ contextRef: { collection: 'chats', id: chatId } });
+
+    expect(docs).toHaveLength(1);
+    expect(docs[0].environment).toBe(selected.key);
+
+    await frogbot.vm.stop({ id: docs[0].id });
+
+    expect(await inspect()).toMatchObject({ exit: 0, output: 'first\nonce\n' });
+  }, 180_000);
 
   it('runs commands, in the foreground and the background, in the chat VM it creates', async () => {
     const ran = (await bash().execute(
