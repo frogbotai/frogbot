@@ -51,6 +51,10 @@ describe('coordinator config', () => {
     expect(start.description).toContain(
       '- coordinator: No description. Start it only when the person names it.',
     );
+    expect(start.description).not.toContain('read_thread');
+    expect(start.inputSchema.shape.prompt.description).toContain(
+      'Leave out jobs for other threads',
+    );
     expect(start.resumable).toBe(true);
     expect(
       start.inputSchema.safeParse({ agent: 'builder', title: 'Build', prompt: 'Run it.' }).success,
