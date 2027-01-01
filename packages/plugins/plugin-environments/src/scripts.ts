@@ -9,6 +9,8 @@ import type { Environment } from './types.js';
 
 const OUTPUT_LIMIT = 4000;
 
+const DEFAULT_AUTHOR = { name: 'FrogBot', email: 'noreply@frogbot.ai' };
+
 const prefixOf = (kind: string) => `frogbot-environment-${kind}-`;
 
 function quote(value: string): string {
@@ -36,21 +38,27 @@ export function masker(values: VMCredentials): Mask {
 }
 
 /**
- * Clones the repo into the working directory, unless an earlier attempt did. With a credential for its host, git
- * sends `Authorization: Basic` with the credential's placeholder, which the adapter swaps for the real pair.
+ * Makes every git command in the VM authenticate to the repo's origin. It writes the credential's placeholder, which
+ * the adapter swaps for the real `Authorization: Basic` pair, and runs on each boot because a boot may change it.
  */
-export function cloneCommand(
-  repo: NonNullable<Environment['repo']>,
-  authenticated: boolean,
-): string {
-  const { origin } = new URL(repo.url);
-  const header = authenticated
-    ? `-c ${quote(`http.${origin}/.extraHeader=Authorization: Basic `)}"$${GIT_CREDENTIAL}" `
-    : '';
+export function gitAuthCommand(repo: NonNullable<Environment['repo']>): string {
+  const key = `http.${new URL(repo.url).origin}/.extraHeader`;
 
+  return `git config --global --replace-all ${quote(key)} "Authorization: Basic $${GIT_CREDENTIAL}"`;
+}
+
+/** Names who commits are by, on each boot, so a changed `repo.author` reaches a VM that is already set up. */
+export function gitAuthorCommand({
+  author = DEFAULT_AUTHOR,
+}: NonNullable<Environment['repo']>): string {
+  return `git config --global user.name ${quote(author.name)} && git config --global user.email ${quote(author.email)}`;
+}
+
+/** Clones the repo into the working directory, unless an earlier attempt did. */
+export function cloneCommand(repo: NonNullable<Environment['repo']>): string {
   const branch = repo.branch ? `--branch ${quote(repo.branch)} ` : '';
 
-  return `test -e .git || git ${header}clone ${branch}-- ${quote(repo.url)} .`;
+  return `test -e .git || git clone ${branch}-- ${quote(repo.url)} .`;
 }
 
 /**

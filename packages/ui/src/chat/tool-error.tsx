@@ -1,6 +1,10 @@
+import { Alert, AlertDescription } from '../components/alert.js';
 import { isRecord } from '../lib/isRecord.js';
+import type { ToolPartValue } from './tool-registry.js';
 
-type Problem = { title: string; detail?: string; retryable: boolean };
+const REPLACED = 'vm.replaced';
+
+type Problem = { code: string; title: string; detail?: string; retryable: boolean };
 
 function problemOf(errorText: string): Problem | undefined {
   const start = errorText.lastIndexOf('\n{');
@@ -14,6 +18,7 @@ function problemOf(errorText: string): Problem | undefined {
     if (typeof problem.title !== 'string') return undefined;
 
     return {
+      code: problem.code,
       title: problem.title,
       ...(typeof problem.detail === 'string' ? { detail: problem.detail } : {}),
       retryable: problem.retryable === true,
@@ -32,6 +37,19 @@ export function toolErrorLine(errorText: string): string {
   return errorText.replace(/^internal: /, '');
 }
 
+/** The warning under a failed call, whichever card draws it, when the chat's VM was replaced and its files are gone. */
+export function LostFilesNotice({ part }: { part: ToolPartValue }) {
+  const problem = part.state === 'output-error' ? problemOf(part.errorText) : undefined;
+
+  if (problem?.code !== REPLACED) return null;
+
+  return (
+    <Alert className="fb-lost-files" role="note" variant="warning">
+      <AlertDescription>{problem.title}</AlertDescription>
+    </Alert>
+  );
+}
+
 /**
  * A failed tool call in its card: what went wrong, or that trying again may work, with the whole error the model read
  * under Details.
@@ -41,11 +59,11 @@ export function ToolError({ errorText }: { errorText: string }) {
 
   if (!problem) return <p className="fb-tool-error">{toolErrorLine(errorText)}</p>;
 
-  const { detail, retryable, title } = problem;
+  const { code, detail, retryable, title } = problem;
 
   return (
     <div className="fb-tool-error">
-      <p>{retryable ? `${title} Trying again may work.` : title}</p>
+      {code !== REPLACED && <p>{retryable ? `${title} Trying again may work.` : title}</p>}
       {!retryable && detail !== undefined && detail !== title && (
         <p className="fb-tool-error__detail">{detail}</p>
       )}

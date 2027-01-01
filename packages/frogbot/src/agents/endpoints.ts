@@ -100,8 +100,10 @@ export function buildAgentEndpoints() {
 
           const eventStream = acceptsEventStream(req.headers.get('accept'));
 
-          const start = () =>
-            resolveChatContext({
+          const start = async () => {
+            if (messages && chatId === undefined) await assertNewMessages(req, incoming);
+
+            return resolveChatContext({
               req,
               agentSlug: agent.slug,
               chatId,
@@ -112,6 +114,7 @@ export function buildAgentEndpoints() {
               autoApprove,
               clientNonce,
             });
+          };
 
           const send = clientNonce
             ? await sendOnce({ req, agentSlug: agent.slug, chatId, clientNonce, start })
@@ -163,9 +166,14 @@ export function buildAgentEndpoints() {
                   }),
             });
           } catch (error) {
-            if (!isRunningElsewhere(error)) throw error;
-
             req.signal?.removeEventListener('abort', abortUnanswered);
+
+            if (!isRunningElsewhere(error)) {
+              req.responseHeaders ??= new Headers();
+              req.responseHeaders.set('X-FrogBot-Chat-Id', String(context.chatId));
+              req.responseHeaders.set('X-FrogBot-Turn-Id', context.claim.attempt);
+              throw error;
+            }
 
             if (!wait) return startedResponse({ chatId: context.chatId, headers });
 
@@ -291,6 +299,29 @@ function queuedResponse({
   });
 }
 
+async function assertNewMessages(req: FrogBotRequest, incoming: UIMessage[]) {
+  const ids = incoming.map(({ id }) => id);
+  if (!ids.length) return;
+
+  const { docs } = await req.frogbot.find({
+    collection: messagesConfig(req).messagesSlug,
+    where: { id: { in: ids } },
+    select: { id: true },
+    limit: 1,
+    pagination: false,
+    depth: 0,
+    req,
+    overrideAccess: true,
+  });
+
+  if (docs.length || new Set(ids).size !== ids.length) {
+    throw frogbotError('request.invalid', {
+      detail: 'Use a new message ID for each message in a new chat.',
+      hint: 'To retry a send, keep its original clientNonce. To edit a message, include its chatId.',
+    });
+  }
+}
+
 async function sentResponse({
   req,
   message,
@@ -317,6 +348,7 @@ async function sentResponse({
 
   const { messagesSlug } = messagesConfig(req);
 
+  const state = await findTurnState({ req, chatId });
   const [found] = (
     await req.frogbot.find({
       collection: messagesSlug,
@@ -361,6 +393,16 @@ async function sentResponse({
   const reply = superseded ? undefined : found;
   const latest = !superseded && (!reply || (await sentBetween(reply.createdAt)) === 0);
 
+  if (latest && !reply && state === 'idle') {
+    req.responseHeaders ??= new Headers();
+    req.responseHeaders.set('X-FrogBot-Chat-Id', String(chatId));
+    throw frogbotError('turn.not-running', {
+      detail: 'Your message was saved, but the turn ended without a reply.',
+      hint: 'Check the chat for any work already done before you send again.',
+      data: { chatId },
+    });
+  }
+
   if (eventStream) {
     const replay = latest ? await replayResponse({ req, chatId, headers }) : undefined;
 
@@ -372,7 +414,7 @@ async function sentResponse({
     });
   }
 
-  if (latest && (await findTurnState({ req, chatId })) === 'running') {
+  if (latest && state === 'running') {
     return Response.json({ status: 'running', chatId }, { status: 202, headers });
   }
 

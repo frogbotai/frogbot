@@ -43,6 +43,7 @@ export function vmsCollection(): CollectionConfig {
         defaultValue: 'provisioning',
       },
       { name: 'stateReason', type: 'text' },
+      { name: 'unsaved', type: 'json' },
     ],
   };
 }

@@ -45,7 +45,12 @@ export type Environment = {
     start?: string;
   };
   /** Cloned into `workdir` on the first start, over HTTPS. */
-  repo?: { url: string; branch?: string };
+  repo?: {
+    url: string;
+    branch?: string;
+    /** Who commits made in the VM are by. Defaults to `FrogBot <noreply@frogbot.ai>`. */
+    author?: { name: string; email: string };
+  };
 };
 
 export type EnvironmentsPluginOptions = {

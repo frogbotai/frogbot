@@ -156,7 +156,7 @@ describe('RecentsSection', () => {
     vi.unstubAllGlobals();
   });
 
-  it('confirms deletion and leaves an active recent document', async () => {
+  it('confirms a move to the trash and leaves an active recent document', async () => {
     const user = userEvent.setup();
     vi.stubGlobal('fetch', fetch);
 
@@ -189,9 +189,18 @@ describe('RecentsSection', () => {
 
     await user.click(screen.getByRole('button', { name: 'Chat actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Move to trash' }));
 
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/control/collections/conversations'));
+
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/conversations/seed',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: expect.stringContaining('deletedAt'),
+      }),
+    );
+
     vi.unstubAllGlobals();
   });
 
@@ -208,6 +217,7 @@ describe('RecentsSection', () => {
               page: 1,
               totalDocs: 1,
               totalPages: 1,
+              vms: [],
             }),
       ),
     );
@@ -221,10 +231,14 @@ describe('RecentsSection', () => {
 
     await user.click(screen.getByRole('button', { name: 'Chat actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Delete permanently' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete permanently' }));
 
     await vi.waitFor(() =>
-      expect(fetch).toHaveBeenCalledWith('/api/conversations/seed', expect.anything()),
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/conversations/seed',
+        expect.objectContaining({ method: 'DELETE' }),
+      ),
     );
 
     const paths = fetch.mock.calls.map(([input]) => String(input).split('?')[0]);

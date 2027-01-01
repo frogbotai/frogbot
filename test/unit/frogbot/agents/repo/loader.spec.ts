@@ -252,6 +252,34 @@ describe('formatRepoBlock', () => {
 });
 
 describe('loadRepoContext', () => {
+  it('does not start a VM for an aborted turn, and stops waiting on a shared boot without reading any files', async () => {
+    const repo = fakeRepo({ 'AGENTS.md': 'root' });
+    await repo.ready;
+
+    const boot = Promise.withResolvers<string>();
+    const prepare = vi.fn(() => boot.promise);
+    const args = { req: repo.req, chatId: 'c', overrideAccess: false, appSkills: [], prepare };
+    const reason = new Error('Stopped');
+
+    await expect(loadRepoContext({ ...args, signal: AbortSignal.abort(reason) })).rejects.toBe(
+      reason,
+    );
+    expect(prepare).not.toHaveBeenCalled();
+
+    const controller = new AbortController();
+    const pending = loadRepoContext({ ...args, signal: controller.signal });
+
+    controller.abort(reason);
+
+    await expect(pending).rejects.toBe(reason);
+    expect(prepare).toHaveBeenCalledOnce();
+
+    boot.resolve('vm-1');
+    await boot.promise;
+
+    expect(repo.reads).toEqual([]);
+  });
+
   it('sends a 100 KiB AGENTS.md and 60 skills whole, leaving out model-off skills and ids an app skill has', async () => {
     const big = `${'x'.repeat(100 * 1024)}\nEND`;
     const tree: Record<string, string> = { 'AGENTS.md': big };

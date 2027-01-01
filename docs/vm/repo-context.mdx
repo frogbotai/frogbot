@@ -5,7 +5,7 @@ description: An agent with coding tools follows the repo's own AGENTS.md and ski
 keywords: [agents.md, claude.md, skills, skill.md, repo, instructions, coding tools, vm]
 ---
 
-An agent with [coding tools](/vm/overview) works in its chat's VM. When that VM holds a repo, the agent follows the repo's own rules: its `AGENTS.md` and its skills, as Claude Code and OpenCode do. Nothing to set up: it's on for every agent with a coding tool.
+An agent with [coding tools](/agents/coding-tools) works in its chat's VM. When that VM holds a repo, the agent follows the repo's own rules: its `AGENTS.md` and its skills, as Claude Code and OpenCode do. Nothing to set up: it's on for every agent with a coding tool.
 
 ```ts
 import { codingTools } from 'frogbot/tools'
@@ -19,7 +19,9 @@ export default buildConfig({
 
 ## What the agent reads
 
-Everything is read from the VM's files as they are when it reads them, relative to the VM's working directory. The root instructions are read again whenever the chat's system prompt is rebuilt: after a compaction, or when the person chatting, their memory scopes or the agent's instructions change. A turn that finds nothing, for example because the VM isn't running yet, looks again on the next turn.
+When a chat agent has an [environment](/vm/environments) and a coding tool, FrogBot prepares the chat's VM before the first model call. Setup finishes first, so even a direct edit sees the project's instructions. If setup fails, the turn reports the error before the model runs. Someone who [may not use the VM](/vm/overview#access) still gets an answer, without the project's instructions. Without an environment, a coding tool starts the VM on demand. The next turn can read its instructions.
+
+Files are relative to the VM's working directory. The root instructions are read again whenever the chat's system prompt is rebuilt: after a compaction, or when the person chatting, their memory scopes or the agent's instructions change. A turn that finds nothing, for example because the VM isn't running yet, looks again on the next turn.
 
 | What | From | When |
 | --- | --- | --- |
@@ -28,9 +30,7 @@ Everything is read from the VM's files as they are when it reads them, relative 
 | Skill list | `.agents/skills/<id>/SKILL.md`, then `.claude/skills/<id>/SKILL.md` | With the root instructions |
 | A folder's own instructions | `AGENTS.md`, else `CLAUDE.md`, in each folder from the one `read` went into up to the working directory | After a `read` there, once per file and version until the next compaction |
 
-A chat's first turn doesn't start a VM. When a tool call creates the VM partway through a turn, the root instructions arrive on the next turn.
-
-For example, when setup clones into `api/` and `web/`, the first turn with a running VM sees the workspace rules and each checkout's rules. A later `read` sends a checkout's instructions again only if the file changed. Ordinary folders stay on demand.
+For example, when setup clones into `api/` and `web/`, the first model call sees the workspace rules and each checkout's rules. A later `read` sends a checkout's instructions again only if the file changed. Ordinary folders stay on demand.
 
 FrogBot checks up to 32 immediate folders in name order, skipping `.git` and symbolic links. Child instructions have a combined limit of 1 MiB. FrogBot logs omissions, and `read` still checks the folder it enters.
 

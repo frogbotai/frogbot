@@ -170,6 +170,12 @@ export const vmErrors = {
     hint: 'Delete it and create a new one. Its `stateReason` says what failed.',
     docs: '/vm/overview#errors',
   },
+  'vm.replaced': {
+    status: 409,
+    title: "This chat's VM is gone, with every file that wasn't pushed. A new VM took its place.",
+    hint: 'Tell the person their unpushed work is gone. Then look at what the new VM has before you run anything again.',
+    docs: '/vm/overview#errors',
+  },
   'vm.start-failed': {
     status: 409,
     title: "The VM couldn't start.",

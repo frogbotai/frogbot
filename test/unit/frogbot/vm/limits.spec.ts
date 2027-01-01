@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { fakeVMAdapter } from '../../../../packages/frogbot/src/exports/vm-testing.js';
-import { specOf } from '../../../../packages/frogbot/src/vm/machine.js';
+import { checkNetwork, specOf } from '../../../../packages/frogbot/src/vm/machine.js';
 import { sanitizeVM } from '../../../../packages/frogbot/src/vm/sanitize.js';
 
 describe('rule limits', () => {
@@ -39,6 +39,27 @@ describe('rule limits', () => {
     });
 
     expect(spec.network).toEqual([{ host: 'github.com', methods: 'get' }]);
+  });
+
+  it('refuses a plain wildcard that lifts a limited rule, and allows a narrower one', () => {
+    const limited = { host: 'api.github.com', methods: 'get-post' };
+
+    for (const plain of ['*.github.com', { host: '*.GitHub.com.' }]) {
+      expect(() => checkNetwork([limited, plain], 'network')).toThrow('lifts the limits');
+    }
+
+    expect(() => checkNetwork([limited, 'github.com', limited], 'network')).not.toThrow();
+  });
+
+  it('lets a limited rule replace a plain rule for the same host', () => {
+    const limited = { host: 'api.github.com', methods: 'get' as const, paths: ['/repos/acme/'] };
+
+    for (const plain of ['api.github.com', { host: 'API.github.com.' }, 'api.github.com:443']) {
+      const network = ['registry.npmjs.org', plain, limited];
+
+      expect(() => checkNetwork(network, 'network')).not.toThrow();
+      expect(specOf({ network }).network).toEqual(['registry.npmjs.org', limited]);
+    }
   });
 
   it('refuses a wildcard credential host that would lift a limited rule', () => {

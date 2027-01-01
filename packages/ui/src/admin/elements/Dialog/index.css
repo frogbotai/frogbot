@@ -28,4 +28,11 @@
     padding-block: var(--spacer-3);
     padding-inline: var(--spacer-4);
   }
+
+  .fb-confirm-delete--permanent .dialog__footer .btn--style-primary {
+    --color-bg-brand: var(--color-bg-danger);
+    --color-bg-brand-hover: var(--color-bg-danger-hover);
+    --color-bg-brand-pressed: var(--color-bg-danger-pressed);
+    --color-text-onbrand: var(--color-text-ondanger);
+  }
 }

@@ -18,7 +18,7 @@ describe.skipIf(!process.env.SMOLVM_URL)('coding tools on a real smolvm server',
   let frogbot: FrogBot;
   let user: Ctx['req']['user'];
   let calls = 0;
-  const chatId = `smoke-${Date.now()}`;
+  let chatId: string;
 
   async function ctx(): Promise<Ctx> {
     const req = await frogbot.createRequest({});
@@ -47,11 +47,18 @@ describe.skipIf(!process.env.SMOLVM_URL)('coding tools on a real smolvm server',
 
     const created = await frogbot.create({
       collection: 'users',
-      data: { email: `${chatId}@example.com`, password: 'frogbot-test-password' },
+      data: { email: 'smoke@example.com', password: 'frogbot-test-password' },
       overrideAccess: true,
     });
 
     user = { ...created, collection: 'users' } as Ctx['req']['user'];
+    const chat = await frogbot.create({
+      collection: 'chats',
+      data: { user: created.id },
+      overrideAccess: true,
+    });
+
+    chatId = String(chat.id);
   }, 120_000);
 
   afterEach(async () => {

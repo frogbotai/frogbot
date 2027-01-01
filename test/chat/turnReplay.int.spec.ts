@@ -682,6 +682,31 @@ describe('chat turns: replay and retry safety', () => {
       expect((await messages(sent.chatId)).map(({ role }) => role)).toEqual(['user', 'assistant']);
     });
 
+    it('leaves no empty chat if a new send reuses a saved message ID without its chat ID', async () => {
+      model.respond({ text: 'Only answer.' });
+      const route = '/agents/' + builderAgentSlug;
+      const body = {
+        messages: [{ id: 'same-message', role: 'user', parts: [{ type: 'text', text: 'Hello.' }] }],
+      };
+
+      const first = await post(route, { ...body, clientNonce: 'new-a' });
+
+      expect(first.status).toBe(200);
+
+      const { chatId } = (await first.json()) as { chatId: string };
+
+      const repeated = await post(route, { ...body, clientNonce: 'new-b' });
+
+      expect(repeated.status).toBe(400);
+
+      await repeated.text();
+      const chats = await booted.frogbot.find({ collection: chatsSlug, overrideAccess: true });
+
+      expect(chats.docs.map((doc) => String(doc.id))).toEqual([String(chatId)]);
+      expect((await messages(chatId)).map(({ role }) => role)).toEqual(['user', 'assistant']);
+      expect(model.requests).toHaveLength(1);
+    });
+
     it('does not create a second chat for a retried first send', async () => {
       model.respond({ text: 'Only answer.' });
 

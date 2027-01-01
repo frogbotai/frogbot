@@ -183,7 +183,9 @@ function makeRequest({
     routeParams: { slug },
     frogbot: {
       agents: { support: agent },
+      find: vi.fn().mockResolvedValue({ docs: [] }),
       config: {
+        chat: { enabled: true, messagesSlug: 'messages' },
         ai: allowed
           ? {
               ...ai,

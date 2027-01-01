@@ -8,8 +8,9 @@ import { buildChatViewProps, loadChatThread, toInitialChat } from './chatViewPro
 export async function ChatView({ doc, payload, routeSegments, user }: DocumentViewServerProps) {
   const segments = routeSegments ?? [];
   const isDashboard = segments.length === 0;
-  const [, collectionSlug, documentID] = segments;
-  const routeID = isDashboard ? 'create' : documentID;
+  const [, collectionSlug, documentID, trashedID] = segments;
+  const trashed = documentID === 'trash';
+  const routeID = isDashboard ? 'create' : trashed ? trashedID : documentID;
   const frogbot = getCachedFrogBot();
   const chatsSlug = frogbot?.config.chat.enabled ? frogbot.config.chat.chatsSlug : undefined;
   const messagesSlug = frogbot?.config.chat.enabled ? frogbot.config.chat.messagesSlug : undefined;
@@ -54,6 +55,7 @@ export async function ChatView({ doc, payload, routeSegments, user }: DocumentVi
       chatId={routeID}
       documentPath={documentPath}
       initialChat={initialChat}
+      {...(trashed ? { trashed } : {})}
       {...thread}
       {...componentProps}
     />

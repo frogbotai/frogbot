@@ -24,7 +24,7 @@ export type ChatHistoryProps = {
   className?: string;
   adapter?: ChatPlatformAdapter;
   onNewChat?: () => void;
-  /** Called when renaming, exporting or deleting a chat fails. */
+  /** Called when renaming or exporting a chat fails. A failed delete shows in its dialog. */
   onError?: (error: Error) => void;
 };
 

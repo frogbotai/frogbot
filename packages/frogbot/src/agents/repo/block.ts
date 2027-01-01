@@ -1,3 +1,4 @@
+import { toProblem } from '../../errors/toProblem.js';
 import type { SkillConfig } from '../../skills/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { untilAborted } from '../../utilities/untilAborted.js';
@@ -41,27 +42,50 @@ export function formatRepoBlock({
   ].join('\n');
 }
 
-/** Reads workspace and checkout instructions and skills from a running chat VM. Skips missing or unreadable files. */
+/**
+ * Reads the workspace and immediate checkout instructions for the chat. Preparing an opted-in environment must succeed
+ * before the model runs, except for someone who may not use the chat's VM: their turn runs without it. Once the VM is
+ * ready, a missing or unreadable file is still optional.
+ */
 export async function loadRepoContext({
   req,
   chatId,
   overrideAccess,
   appSkills,
+  prepare,
   signal,
 }: {
   req: FrogBotRequest;
   chatId: number | string;
   overrideAccess: boolean;
   appSkills: readonly SkillConfig[];
+  prepare?: () => Promise<string>;
   signal?: AbortSignal;
 }): Promise<TurnContext['repo']> {
   signal?.throwIfAborted();
 
+  let id: string | undefined;
+
+  if (prepare) {
+    try {
+      id = await untilAborted(prepare(), signal);
+    } catch (error) {
+      signal?.throwIfAborted();
+
+      if (toProblem(error).code !== 'auth.forbidden') throw error;
+
+      logSkipped(req, 'instructions', error);
+
+      return undefined;
+    }
+  }
+
+  signal?.throwIfAborted();
+
   try {
-    const target = await untilAborted(
-      runningChatVM({ req, agent: { chatId }, overrideAccess }),
-      signal,
-    );
+    const target = id
+      ? { req, overrideAccess, id }
+      : await untilAborted(runningChatVM({ req, agent: { chatId }, overrideAccess }), signal);
 
     if (!target) return undefined;
 

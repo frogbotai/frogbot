@@ -28,6 +28,15 @@ const missing = {
   retryable: false,
 };
 
+const replaced = {
+  type: 'https://docs.frogbot.ai/errors#vm.replaced',
+  code: 'vm.replaced',
+  title: "This chat's VM is gone, with every file that wasn't pushed. A new VM took its place.",
+  status: 409,
+  detail: "The old VM no longer exists. This call didn't run.",
+  retryable: false,
+};
+
 const textOf = (problem: { code: string; detail: string }) =>
   `${problem.code}: ${problem.detail}\n${JSON.stringify(problem)}`;
 
@@ -55,6 +64,39 @@ function shown(container: HTMLElement) {
 }
 
 describe('a failed tool call', () => {
+  it.each(['read', 'bash'])('says files are gone without opening the %s card', (tool) => {
+    render(
+      <ToolPart
+        part={failed(tool, { command: 'pwd' }, textOf(replaced))}
+        renderers={[{ kind: 'bash', render: BashToolRender }]}
+      />,
+    );
+
+    expect(screen.getByRole('button', { expanded: false })).toBeTruthy();
+    expect(screen.getByText(replaced.title)).toBeTruthy();
+  });
+
+  it('says files are gone under a card the app draws itself', () => {
+    render(
+      <ToolPart
+        part={failed('bash', { command: 'pwd' }, textOf(replaced))}
+        renderers={[{ kind: 'bash', render: () => <p>My own card</p> }]}
+      />,
+    );
+
+    expect(screen.getByText('My own card')).toBeTruthy();
+    expect(screen.getByText(replaced.title)).toBeTruthy();
+  });
+
+  it('says files are gone once when its card is open', () => {
+    const { container } = render(
+      <ToolPart part={failed('read', { path: 'a.ts' }, textOf(replaced))} renderers={[]} />,
+    );
+
+    expect(shown(container).text).toContain("This call didn't run.");
+    expect(screen.getAllByText(replaced.title)).toHaveLength(1);
+  });
+
   it('says what happened and that trying again helps, with the raw error only under Details', () => {
     const { container } = render(
       <ToolPart part={failed('read', { path: '/workspace/a.ts' }, textOf(busy))} renderers={[]} />,

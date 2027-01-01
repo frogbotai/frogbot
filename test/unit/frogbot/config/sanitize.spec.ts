@@ -5069,6 +5069,7 @@ describe('frogbot sanitize', () => {
         'post /frogbot/chat/branch',
         'post /frogbot/chat/compact',
         'post /frogbot/chat/suggest-title',
+        'get /frogbot/chat/unsaved-work',
       ]);
     });
 
