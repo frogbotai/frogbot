@@ -38,6 +38,10 @@ async function shoot(page: Page, name: string) {
   await page.screenshot({ path: path.join(shots, `${name}.png`) });
 }
 
+const laterYear = new Date().getFullYear() + 2;
+
+const dayAt = (day: string) => new RegExp(`${day}, ${laterYear},? 12:02 PM`);
+
 const local = (year: number, month: number, day: number, hours = 12, minutes = 2) =>
   new Date(year, month - 1, day, hours, minutes).toISOString();
 
@@ -100,8 +104,8 @@ test('moving the start past the end keeps the duration, and an end before the st
   page,
 }) => {
   const id = await create(page, 'contacts', {
-    closeBy: local(2027, 12, 7),
-    followUp: local(2027, 12, 1),
+    closeBy: local(laterYear, 12, 7),
+    followUp: local(laterYear, 12, 1),
     title: 'Range pair',
   });
 
@@ -111,19 +115,19 @@ test('moving the start past the end keeps the duration, and an end before the st
 
   await open(page, 'contacts', id, 'Range pair');
 
-  await typeDate(page, 'followUp', 'dec 10 2027');
-  await expect(dateRow(page, 'followUp')).toHaveText(/Dec 10, 2027,? 12:02 PM/);
-  await expect(dateRow(page, 'closeBy')).toHaveText(/Dec 16, 2027,? 12:02 PM/);
+  await typeDate(page, 'followUp', `dec 10 ${laterYear}`);
+  await expect(dateRow(page, 'followUp')).toHaveText(dayAt('Dec 10'));
+  await expect(dateRow(page, 'closeBy')).toHaveText(dayAt('Dec 16'));
 
-  await typeDate(page, 'closeBy', 'dec 3 2027');
-  await expect(dateRow(page, 'followUp')).toHaveText(/Dec 3, 2027,? 12:02 PM/);
-  await expect(dateRow(page, 'closeBy')).toHaveText(/Dec 10, 2027,? 12:02 PM/);
+  await typeDate(page, 'closeBy', `dec 3 ${laterYear}`);
+  await expect(dateRow(page, 'followUp')).toHaveText(dayAt('Dec 3'));
+  await expect(dateRow(page, 'closeBy')).toHaveText(dayAt('Dec 10'));
 });
 
 test('on a 390 px phone the date menu and the person picker fit the screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const id = await create(page, 'contacts', {
-    followUp: local(2027, 12, 1),
+    followUp: local(laterYear, 12, 1),
     title: 'Phone pickers',
   });
 
