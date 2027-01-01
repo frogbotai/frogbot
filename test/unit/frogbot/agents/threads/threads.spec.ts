@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import { startThread } from '../../../../../packages/frogbot/src/agents/threads/start.js';
 import type {
@@ -52,7 +53,7 @@ describe('coordinator config', () => {
       '- coordinator: No description. Start it only when the person names it.',
     );
     expect(start.description).not.toContain('read_thread');
-    expect(start.inputSchema.shape.prompt.description).toContain(
+    expect(JSON.stringify(z.toJSONSchema(start.inputSchema))).toContain(
       'Leave out jobs for other threads',
     );
     expect(start.resumable).toBe(true);
