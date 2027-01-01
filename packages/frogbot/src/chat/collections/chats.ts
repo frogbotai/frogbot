@@ -6,14 +6,29 @@ import { FIELD_CELL_PATH } from '../../fields/config/fieldCell.js';
 import type { FieldHook } from '../../fields/config/types.js';
 import type { Where } from '../../types/payload.js';
 import { resolveChannelLabel } from '../channelLabel.js';
+import { THREAD_STATUSES, TURN_OUTCOMES } from '../turn/threadStatus.js';
 
-/** Why server code started a chat. A chat with no `kind` is a person's own conversation. */
-export const CHAT_KINDS = ['consult'] as const;
+/**
+ * Why server code started a chat. A chat with no `kind` is a person's own conversation. A `consult`
+ * answers one question for the run that started it; a `thread` works in the background for the
+ * chat that started it, and its person can open and write to it.
+ */
+export const CHAT_KINDS = ['consult', 'thread'] as const;
 
 export type ChatKind = (typeof CHAT_KINDS)[number];
 
-/** Matches a person's own chats, leaving out the consults server code started. */
-export const PERSON_CHATS: Where = { kind: { not_equals: 'consult' } };
+/** Matches a person's own chats, leaving out the consults and threads server code started. */
+export const PERSON_CHATS: Where = {
+  and: [{ kind: { not_equals: 'consult' } }, { kind: { not_equals: 'thread' } }],
+};
+
+const writtenByTurns: FieldHook = ({ field, operation, siblingData, value }) => {
+  if (operation === 'create' || !('name' in field)) return value;
+
+  delete siblingData[field.name];
+
+  return undefined;
+};
 
 export type DefaultChatsCollectionProps = {
   slug: string;
@@ -112,6 +127,23 @@ export function defaultChatsCollection({
         index: true,
         access: readOnly,
         admin: { readOnly: true },
+      },
+      {
+        name: 'status',
+        type: 'select',
+        options: [...THREAD_STATUSES],
+        index: true,
+        access: readOnly,
+        admin: { readOnly: true },
+        hooks: { beforeChange: [writtenByTurns] },
+      },
+      {
+        name: 'lastOutcome',
+        type: 'select',
+        options: [...TURN_OUTCOMES],
+        access: readOnly,
+        admin: { readOnly: true },
+        hooks: { beforeChange: [writtenByTurns] },
       },
       {
         name: 'channel',

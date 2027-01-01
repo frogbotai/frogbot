@@ -23,10 +23,11 @@ import {
   type ToolPart,
   type TurnMessageDocument,
 } from './turn/messages.js';
-import { isSameActor } from './turn/queue.js';
+import { deliverThreadNotices, isSameActor } from './turn/queue.js';
 import { findGoverningSelection, selectionData } from './turn/selection.js';
 import { settleCall } from './turn/settle.js';
 import { claimTurn, releaseTurn } from './turn/state.js';
+import { resetThreadWakes } from './turn/threadWakes.js';
 import type { MessageDelivery, TurnActor, TurnClaim } from './turn/types.js';
 
 export type TurnStart =
@@ -57,6 +58,8 @@ export type ResolveChatContextProps = {
   parentChat?: DocID;
   /** Stored on a chat this call creates: why server code started it. */
   kind?: ChatKind;
+  /** Stored on a chat this call creates, in place of a placeholder from its first message. */
+  title?: string;
   /** Stored on the sent message, so `findSentMessage` finds a retry of this send. */
   clientNonce?: string;
 };
@@ -75,6 +78,7 @@ export async function resolveChatContext({
   autoApprove,
   parentChat,
   kind,
+  title,
   clientNonce,
 }: ResolveChatContextProps): Promise<TurnStart> {
   const newMessages = chatId !== undefined ? incoming.slice(-1) : incoming;
@@ -105,7 +109,15 @@ export async function resolveChatContext({
 
   const resolvedChatId = chat
     ? chat.id
-    : await createChat({ req, agentSlug, messages: newMessages, autoApprove, parentChat, kind });
+    : await createChat({
+        req,
+        agentSlug,
+        messages: newMessages,
+        autoApprove,
+        parentChat,
+        kind,
+        title,
+      });
 
   const claim = await claimTurn({ req, chatId: resolvedChatId, from: 'idle' });
 
@@ -132,10 +144,14 @@ export async function resolveChatContext({
       clientNonce,
     });
 
+    if (via !== 'code') await resetThreadWakes({ req, chatId: resolvedChatId });
+
     return { status: 'queued', chatId: resolvedChatId, messageId: last.id, delivery };
   }
 
   try {
+    if (via !== 'code') await deliverThreadNotices({ req, chatId: resolvedChatId });
+
     await persistIncoming({
       req,
       chatId: resolvedChatId,
@@ -144,6 +160,8 @@ export async function resolveChatContext({
       via,
       clientNonce,
     });
+
+    if (via !== 'code') await resetThreadWakes({ req, chatId: resolvedChatId });
 
     const uiMessages = await loadChatHistory({ req, chatId: resolvedChatId, tools });
 
@@ -199,12 +217,13 @@ export async function findSentMessage({
 
 function assertSameKind({ chat, kind }: { chat: ChatDocument; kind?: ChatKind }): void {
   if ((chat.kind ?? undefined) === kind) return;
+  if (chat.kind === 'thread' && kind === undefined) return;
 
   throw frogbotError(
     'turn.not-found',
     chat.kind === 'consult'
       ? `Chat '${chat.id}' is a consult another chat's run started, so only that run can continue it. Branch it into a new chat to keep going, unless its agent is mode 'subagent'.`
-      : `Chat '${chat.id}' is a person's chat, not a consult, so a consult can't continue it.`,
+      : `Chat '${chat.id}' is ${chat.kind === 'thread' ? 'a thread' : "a person's chat"}, not a ${kind}, so a ${kind} can't continue it.`,
   );
 }
 
@@ -215,10 +234,14 @@ async function createChat({
   autoApprove,
   parentChat,
   kind,
-}: Pick<ResolveChatContextProps, 'req' | 'agentSlug' | 'autoApprove' | 'parentChat' | 'kind'> & {
+  title: given,
+}: Pick<
+  ResolveChatContextProps,
+  'req' | 'agentSlug' | 'autoApprove' | 'parentChat' | 'kind' | 'title'
+> & {
   messages: UIMessage[];
 }): Promise<DocID> {
-  const title = placeholderChatTitle(messages);
+  const title = given?.trim() || placeholderChatTitle(messages);
 
   const chat = await req.frogbot.create({
     collection: messagesConfig(req).chatsSlug,

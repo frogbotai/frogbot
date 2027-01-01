@@ -162,6 +162,25 @@ describe('consultChain', () => {
     });
   });
 
+  it('counts depth from a thread, not from the chat that started it', async () => {
+    const { req } = fakeRequest([
+      { id: 'top', agent: 'a' },
+      { id: 't1', agent: 'b', parentChat: 'top', kind: 'thread' },
+      { id: 'c1', agent: 'c', parentChat: 't1', kind: 'consult' },
+    ]);
+
+    await expect(consultChain({ req, chatId: 't1' })).resolves.toEqual({
+      depth: 0,
+      agents: new Set(['b']),
+      agent: 'b',
+    });
+    await expect(consultChain({ req, chatId: 'c1' })).resolves.toEqual({
+      depth: 1,
+      agents: new Set(['b', 'c']),
+      agent: 'c',
+    });
+  });
+
   it('stops one hop past the depth limit', async () => {
     const { req, findByID } = fakeRequest(chats, { depth: 1 });
 

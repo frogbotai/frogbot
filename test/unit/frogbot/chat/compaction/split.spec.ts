@@ -45,6 +45,21 @@ describe('splitHistory', () => {
     expect(split.keepFrom).toBe('u3');
   });
 
+  it.each([0, 100, 100_000])('keeps all inputs of the newest turn together at keep %i', (keep) => {
+    const reports = [message('api', 'user'), message('web', 'user'), message('owner', 'user')];
+    const split = splitHistory({ messages: [...history, ...reports] }, keep);
+
+    expect(split.older).toEqual(history);
+    expect(split.keepFrom).toBe('api');
+    expect(split.kept).toEqual(reports);
+  });
+
+  it('does not summarize the first input in a turn that has no previous exchange', () => {
+    const reports = [message('api', 'user'), message('web', 'user')];
+
+    expect(splitHistory({ messages: reports }, 10)).toEqual({ older: [], kept: reports });
+  });
+
   it('keeps a reply with its tool calls after the user message', () => {
     const tool = {
       id: 'a2',
