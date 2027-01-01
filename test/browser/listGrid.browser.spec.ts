@@ -954,8 +954,9 @@ test('a day-only date near midnight keeps its stored day in every zone, with no 
   page,
 }) => {
   const name = 'Late-evening renewal';
+  const year = new Date().getFullYear() + 2;
   const created = await page.request.post('/api/deals', {
-    data: { closeDate: '2027-03-10T02:30:00.000Z', name },
+    data: { closeDate: `${year}-03-10T02:30:00.000Z`, name },
   });
 
   const id = ((await created.json()) as { doc: { id: number } }).doc.id;
@@ -979,9 +980,7 @@ test('a day-only date near midnight keeps its stored day in every zone, with no 
 
   await page.goto(path);
 
-  await expect(page.locator('td.cell-closeDate time').first()).toHaveText(
-    new Date().getFullYear() === 2027 ? 'Mar 10' : 'Mar 10, 2027',
-  );
+  await expect(page.locator('td.cell-closeDate time').first()).toHaveText(`Mar 10, ${year}`);
 
   await expect
     .poll(async () => (await page.context().cookies()).find((c) => c.name === 'frogbot-tz')?.value)
