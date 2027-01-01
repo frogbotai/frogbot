@@ -126,16 +126,14 @@ test('edits money, select, date and relationship cells, and Esc restores', async
 
   await closeDate.click();
   await expect(page.locator('.fb-date-menu')).toBeVisible();
-  await page.keyboard.type('jun 20 2026');
+  await page.keyboard.type('jun 20 2020');
   await page.keyboard.press('Enter');
   await expect(page.locator('.fb-date-menu')).toHaveCount(0);
 
   await expect
     .poll(async () => String((await stored(page, 'deals', deal.id)).closeDate))
-    .toBe('2026-06-20T12:00:00.000Z');
-  await expect(closeDate).toContainText(
-    new Date().getFullYear() === 2026 ? 'Jun 20' : 'Jun 20, 2026',
-  );
+    .toBe('2020-06-20T12:00:00.000Z');
+  await expect(closeDate).toContainText('Jun 20, 2020');
 
   const relation = cell(page, name, 'company');
 
