@@ -19,6 +19,7 @@ import { frogbotError } from '../../errors/catalog.js';
 import { isFrogBotError } from '../../errors/isFrogBotError.js';
 import type { CompactionInput } from '../../memory/agent.js';
 import type { MemoryCompactionTurn } from '../../memory/types.js';
+import type { AnyTool } from '../../tools/types.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import type { ToolFileCache } from '../../uploads/toolFiles.js';
 import { SENT_MESSAGES } from '../collections/messages.js';
@@ -35,6 +36,7 @@ import type { CompactedHistory } from './split.js';
 import { splitHistory } from './split.js';
 import type { CompactionEvent } from './stream.js';
 import { summarize } from './summarize.js';
+import { type ProviderPrompt, smallerToolPrompt } from './toolOutput.js';
 import { contextWindow } from './window.js';
 
 /** What a chat run needs to compact: the chat's stored messages and where to send parts. */
@@ -70,13 +72,13 @@ export type CompactionRun = {
   beforeCompaction?: (input: CompactionInput) => void;
   /** The turn contexts in the history, by message ID, so a compaction replays them without reading them again. */
   contexts?: Map<string, TurnContext>;
-  /** Which recalled lines a compaction replays: only those from scopes the run can read, and not stale. */
-  replay?: Omit<TurnContextFilter, 'baseline'>;
-  /** Builds the chat's new baseline after a compaction, returning the text of each system message, in order. */
-  rebuild?: () => Promise<string[]>;
+  /** Refreshes the baseline before replay, including the system messages for a provider retry. */
+  rebuild?: () => Promise<{ instructions: string[]; filter: TurnContextFilter }>;
   step: number;
   model: string;
   overflowRetried: boolean;
+  /** Tool results shortened after the provider rejected an exchange with no older history. */
+  shortenedCalls?: ReadonlySet<string>;
   /** The run's base prompt cache TTL, which the overflow retry's breakpoint keeps. */
   cacheTtl: CacheTtl;
 };
@@ -197,15 +199,15 @@ export async function compactionStep({
 
 /**
  * Summarizes the run's older history and makes the checkpoint the new prefix. Emits the part as
- * `running`, then `completed` or `failed`. Returns `false` when there is nothing to compact.
+ * `running`, then `completed` or `failed`. Returns the refreshed system messages when compacted.
  */
 export async function compact(
   run: CompactionRun,
   reason: CompactionPartData['reason'],
-): Promise<boolean> {
+): Promise<{ instructions: string[] } | undefined> {
   const split = splitHistory(run.history, run.config.compaction.keep);
 
-  if (split.older.length === 0) return false;
+  if (split.older.length === 0) return undefined;
 
   const id = generateId();
   const emit = (data: CompactionPartData) =>
@@ -242,6 +244,8 @@ export async function compact(
       messages: split.kept,
     };
 
+    const rebuilt = await run.rebuild?.();
+
     run.prefix = resolveTurnContexts(
       await convert(
         run,
@@ -252,7 +256,7 @@ export async function compact(
           ...(run.contexts ? { contexts: run.contexts } : {}),
         }),
       ),
-      run.replay ?? { readable: new Set() },
+      rebuilt?.filter ?? { readable: new Set() },
     );
 
     run.prefixSent = false;
@@ -265,7 +269,7 @@ export async function compact(
       keepFrom: split.keepFrom,
     });
 
-    return true;
+    return { instructions: rebuilt?.instructions ?? [] };
   } catch (error) {
     if (run.abortSignal?.aborted) {
       emit({ status: 'failed', reason, error: 'Compaction stopped.' });
@@ -273,7 +277,7 @@ export async function compact(
       throw error;
     }
 
-    const failure = isFrogBotError(error, 'turn.compaction-failed')
+    const failure = isFrogBotError(error)
       ? error
       : frogbotError('turn.compaction-failed', {
           detail: `Compaction failed. ${
@@ -290,29 +294,48 @@ export async function compact(
 }
 
 /**
- * Model middleware that answers the first "too long" rejection of a run with one compaction and
- * one retry of the same step. Any later rejection is thrown.
+ * Retries one rejected step after compaction. If there is no older history, the retry can
+ * shorten large tool results instead. Any later rejection ends the run.
  */
-export function overflowRetry(run: CompactionRun): LanguageModelMiddleware {
+export function overflowRetry(
+  run: CompactionRun,
+  tools: readonly AnyTool[] = [],
+): LanguageModelMiddleware {
   const retry = async <T>(
     call: () => PromiseLike<T>,
-    again: (prompt: Prompt) => PromiseLike<T>,
-    prompt: Prompt,
+    again: (prompt: ProviderPrompt) => PromiseLike<T>,
+    prompt: ProviderPrompt,
     supportedUrls: Record<string, RegExp[]> | PromiseLike<Record<string, RegExp[]>>,
     provider: string,
   ): Promise<T> => {
+    if (run.shortenedCalls) {
+      const carried = smallerToolPrompt(prompt, tools, run.shortenedCalls);
+
+      return carried ? again(carried.prompt) : call();
+    }
+
     try {
       return await call();
     } catch (error) {
-      if (run.overflowRetried || !isOverflowError(error)) throw error;
+      if (run.overflowRetried || run.abortSignal?.aborted || !isOverflowError(error)) throw error;
 
       run.overflowRetried = true;
 
-      if (!(await compact(run, 'auto'))) throw error;
+      const rebuilt = await compact(run, 'auto');
+
+      if (!rebuilt) {
+        const smaller = smallerToolPrompt(prompt, tools);
+
+        if (!smaller) throw error;
+
+        run.shortenedCalls = smaller.calls;
+
+        return again(smaller.prompt);
+      }
 
       const first = prompt.findIndex(({ role }) => role !== 'system');
       const stale = first < 0 ? prompt : prompt.slice(0, first);
-      const instructions = (await run.rebuild?.()) ?? [];
+      const { instructions } = rebuilt;
       const system = stale.map((message, index) =>
         message.role === 'system' && instructions[index] !== undefined
           ? { ...message, content: instructions[index] }
@@ -354,8 +377,6 @@ export function overflowRetry(run: CompactionRun): LanguageModelMiddleware {
       ),
   };
 }
-
-type Prompt = Parameters<NonNullable<LanguageModelMiddleware['wrapStream']>>[0]['params']['prompt'];
 
 function convert(run: CompactionRun, messages: UIMessage[]): Promise<ModelMessage[]> {
   return toAgentModelMessages({

@@ -102,6 +102,14 @@ describe('splitHistory', () => {
 });
 
 describe('checkpointText', () => {
+  it('separates the old decision from later corrections after the summary', () => {
+    const text = checkpointText('Awaiting the original owner.');
+    const guidance = text.indexOf('latest user update');
+
+    expect(guidance).toBeGreaterThan(text.indexOf('</summary>'));
+    expect(guidance).toBeLessThan(text.indexOf('</conversation-checkpoint>'));
+  });
+
   it('gives the model the checkpoint as one user message', () => {
     expect(checkpointMessage({ id: 'part-1', summary: 'Earlier.' })).toEqual({
       id: 'checkpoint-part-1',

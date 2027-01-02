@@ -1,4 +1,5 @@
 import type { ModelMessage } from 'ai';
+import { APICallError } from 'ai';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -24,7 +25,108 @@ function section(index: number, chars: number) {
   return `## Important Context\n- Fact ${index}: ${'x'.repeat(chars)}`;
 }
 
+const overflow = new APICallError({
+  message: 'Request too large.',
+  url: 'https://example.test/chat/completions',
+  requestBodyValues: {},
+  statusCode: 413,
+  isRetryable: false,
+});
+
+const report: ModelMessage[] = [
+  {
+    role: 'user',
+    content: '<conversation-checkpoint>Earlier decisions.</conversation-checkpoint>',
+  },
+  ...messages,
+  {
+    role: 'assistant',
+    content: [
+      { type: 'tool-call', toolCallId: 'lookup', toolName: 'lookup', input: { id: 'T-1' } },
+    ],
+  },
+  {
+    role: 'tool',
+    content: [
+      {
+        type: 'tool-result',
+        toolCallId: 'lookup',
+        toolName: 'lookup',
+        output: { type: 'text', value: `Header ${'x'.repeat(10_000)} Footer` },
+      },
+    ],
+  },
+];
+
 describe('summarize', () => {
+  it('keeps the checkpoint, input and ends of a long tool result on retry and nudge', async () => {
+    const { req, generateText } = fakeRequest(
+      { text: 'Malformed', usage: { inputTokens: 3 } },
+      { text: '## Objective\n- Keep going.', usage: { inputTokens: 5, outputTokens: 7 } },
+    );
+
+    generateText.mockRejectedValueOnce(overflow);
+
+    const summary = await summarize({ req, model: 'test/model', messages: report, update: true });
+
+    expect(summary.tokens).toEqual({ input: 8, output: 7 });
+    expect(generateText).toHaveBeenCalledTimes(3);
+
+    const [full, retry, nudge] = generateText.mock.calls.map(([request]) => request.messages);
+
+    expect(full[3].content).toContain('x'.repeat(10_000));
+    expect(retry.slice(0, 3)).toEqual(full.slice(0, 3));
+    expect(retry[3].content).toContain('Header ');
+    expect(retry[3].content).toContain('[Tool output shortened]');
+    expect(retry[3].content).toContain(' Footer');
+    expect(retry[3].content).not.toContain('x'.repeat(1_250));
+    expect(nudge.slice(0, -1)).toEqual(retry);
+  });
+
+  it('only retries an oversized summary once', async () => {
+    const { req, generateText } = fakeRequest();
+
+    generateText.mockRejectedValue(overflow);
+
+    await expect(
+      summarize({ req, model: 'test/model', messages: report, update: true }),
+    ).rejects.toBe(overflow);
+    expect(generateText).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['no tool output', messages, overflow, undefined],
+    [
+      'short tool output',
+      [
+        {
+          role: 'tool',
+          content: [
+            {
+              type: 'tool-result',
+              toolCallId: 'lookup',
+              toolName: 'lookup',
+              output: { type: 'text', value: 'Complete.' },
+            },
+          ],
+        },
+      ] as ModelMessage[],
+      overflow,
+      undefined,
+    ],
+    ['unrelated provider error', report, new Error('unavailable'), undefined],
+    ['cancelled', report, overflow, AbortSignal.abort()],
+  ] as const)('does not retry when %s', async (_, history, error, abortSignal) => {
+    const { req, generateText } = fakeRequest();
+
+    generateText.mockRejectedValue(error);
+
+    await expect(
+      summarize({ req, model: 'test/model', messages: history, update: true, abortSignal }),
+    ).rejects.toBe(error);
+    expect(generateText).toHaveBeenCalledTimes(1);
+  });
+
   it('cuts a reply over 32,000 tokens at a heading within 128,000 characters', async () => {
     const text = Array.from({ length: 16 }, (_, index) => section(index, 9_970)).join('\n\n');
     const { req } = fakeRequest({ text, usage: { inputTokens: 900, outputTokens: 40_000 } });

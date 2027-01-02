@@ -14,6 +14,7 @@ import type { StubChatModel, StubChatRequest } from '../__helpers/shared/StubCha
 import { defaultSummary, startStubChatModel } from '../__helpers/shared/StubChatModel';
 import {
   approvedCalls,
+  chatsSlug,
   compactorAgentSlug,
   lookupCalls,
   messagesSlug,
@@ -25,6 +26,13 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const password = 'frogbot-int-password';
 
 const OVER = { prompt_tokens: 3_700, completion_tokens: 5 };
+
+const tooLong = {
+  error: {
+    status: 400,
+    body: { error: { code: 'context_length_exceeded', message: 'Too long.' } },
+  },
+};
 
 const questionInput = {
   questions: [
@@ -400,12 +408,6 @@ describe('chat compaction', () => {
       model.respond({ text: 'Frogs sing to attract mates.' });
 
       const { chatId } = (await turn('Why do frogs sing?')).body;
-      const tooLong = {
-        error: {
-          status: 400,
-          body: { error: { code: 'context_length_exceeded', message: 'Too long.' } },
-        },
-      };
 
       model.respond(tooLong, { text: 'At night.' });
 
@@ -427,6 +429,104 @@ describe('chat compaction', () => {
       });
       expect(model.summaryRequests).toHaveLength(2);
     });
+
+    it('shortens only the rejected tool result on the first turn and carries it through later steps', async () => {
+      const topic = `start-${'x'.repeat(7_700)}-end`;
+      const next = 'y'.repeat(1_700);
+
+      model.respond(
+        { toolCalls: [{ id: 'original', name: 'lookup', input: { topic } }] },
+        tooLong,
+        { toolCalls: [{ id: 'next', name: 'lookup', input: { topic: next } }] },
+        { text: 'Both reports are ready.' },
+      );
+
+      const result = await turn('Check both reports.');
+
+      expect(result.status).toBe(200);
+      expect(model.requests).toHaveLength(4);
+      expect(model.summaryRequests).toHaveLength(0);
+      expect(sent(model.requests[1])).toContain(`Found ${topic}.`);
+
+      for (const retry of model.requests.slice(2)) {
+        expectPairedToolCalls(retry);
+
+        expect(retry.tools).toEqual(model.requests[1].tools);
+        expect(sent(retry)).toContain('Check both reports.');
+        expect(sent(retry)).not.toContain(`Found ${topic}.`);
+        expect(sent(retry)).toContain('Found start-');
+        expect(sent(retry)).toContain('[Tool output shortened]');
+        expect(sent(retry)).toContain('-end.');
+        expect(sent(retry)).not.toContain('<conversation-checkpoint>');
+      }
+
+      expect(sent(model.requests[3])).toContain(`Found ${next}.`);
+      expect(lookupCalls).toEqual([topic, next]);
+
+      const history = await stored(result.body.chatId);
+
+      expect(history.at(-1)?.parts).toContainEqual(
+        expect.objectContaining({ output: `Found ${topic}.` }),
+      );
+      expect(history.at(-1)?.parts).toContainEqual(
+        expect.objectContaining({ output: `Found ${next}.` }),
+      );
+      expect(JSON.stringify(history)).not.toContain('[Tool output shortened]');
+      expect(compactionParts(history)).toEqual([]);
+    });
+
+    it('keeps the full first turn result in agent.generate and stored history', async () => {
+      const req = await booted.frogbot.createRequest({
+        user: { id: ownerId, collection: usersSlug } as never,
+      });
+
+      const chat = await booted.frogbot.create({
+        collection: chatsSlug,
+        data: { user: req.user!.id, agent: compactorAgentSlug },
+        overrideAccess: true,
+      });
+
+      const topic = 'x'.repeat(7_700);
+
+      model.respond({ toolCalls: [{ id: 'report', name: 'lookup', input: { topic } }] }, tooLong, {
+        text: 'Done.',
+      });
+
+      const result = await booted.frogbot.agents[compactorAgentSlug].generate({
+        prompt: 'Check the report.',
+        chatId: chat.id,
+        req,
+      });
+
+      expect(result.text).toBe('Done.');
+      expect(result.steps[0].toolResults[0].output).toBe(`Found ${topic}.`);
+      expect(model.requests).toHaveLength(3);
+      expect(sent(model.requests[2])).toContain('[Tool output shortened]');
+      expect(lookupCalls).toEqual([topic]);
+      expect(JSON.stringify(await stored(chat.id))).toContain(`Found ${topic}.`);
+    });
+
+    it.each([
+      { topic: 'short', attempts: 2 },
+      { topic: 'x'.repeat(7_700), attempts: 3 },
+    ])(
+      'stops after $attempts requests when the first turn still overflows',
+      async ({ topic, attempts }) => {
+        model.respond(
+          { toolCalls: [{ id: 'original', name: 'lookup', input: { topic } }] },
+          tooLong,
+          tooLong,
+          { text: 'Must not retry.' },
+        );
+
+        const result = await turn('Check the report.');
+
+        expect(result.body.code).toBe('ai.context-overflow');
+        expect(model.requests).toHaveLength(attempts);
+        expect(model.summaryRequests).toHaveLength(0);
+        expect(lookupCalls).toEqual([topic]);
+      },
+    );
 
     it('puts a mid-turn part between steps and streams running before completed', async () => {
       model.respond({ text: 'Frogs sing to attract mates.' });
@@ -550,6 +650,53 @@ describe('chat compaction', () => {
         '[Tool call lookup: {\\"topic\\":\\"frogs\\"}]',
       );
       expect(sent(model.summaryRequests[0])).toContain('[Tool result lookup: Found frogs.]');
+    });
+
+    it('recovers from an oversized summary request without rerunning the tool or changing its stored output', async () => {
+      const topic = `start-${'x'.repeat(6_900)}-end`;
+
+      model.respond(
+        { toolCalls: [{ id: 'call-lookup', name: 'lookup', input: { topic } }] },
+        { text: 'I found the report.', usage: OVER },
+        { text: 'The report is ready.' },
+        { text: 'Ready to continue.' },
+      );
+
+      const { chatId } = (await turn('Look up the report.')).body;
+
+      model.respondSummary(
+        {
+          text: '',
+          error: {
+            status: 400,
+            body: { error: { code: 'context_length_exceeded', message: 'Too long.' } },
+          },
+        },
+        { text: '## Objective\n- Finish the report.' },
+      );
+
+      const result = await turn('Is it ready?', chatId);
+
+      expect(result.status).toBe(200);
+      expect(model.summaryRequests).toHaveLength(2);
+      expect(sent(model.summaryRequests[0])).toContain(`Found ${topic}.`);
+      expect(sent(model.summaryRequests[1])).not.toContain(`Found ${topic}.`);
+      expect(sent(model.summaryRequests[1])).toContain('Look up the report.');
+      expect(sent(model.summaryRequests[1])).toContain('I found the report.');
+      expect(sent(model.summaryRequests[1])).toContain('Found start-');
+      expect(sent(model.summaryRequests[1])).toContain('-end.]');
+      expect(sent(model.summaryRequests[1])).not.toContain('Is it ready?');
+      expect(opening(model.requests[2])).toContain('Finish the report.');
+      expect(sent(model.requests[2])).toContain('Is it ready?');
+      expect((await turn('Continue.', chatId)).status).toBe(200);
+      expect(opening(model.requests[3])).toContain('Finish the report.');
+      expect(model.summaryRequests).toHaveLength(2);
+      expect(lookupCalls).toEqual([topic]);
+
+      const history = await stored(chatId);
+
+      expect(JSON.stringify(history)).toContain(`Found ${topic}.`);
+      expect(compactionParts(history)).toEqual([expect.objectContaining({ status: 'completed' })]);
     });
 
     it('resumes a tool approved at step 2 over the ceiling with both steps after the checkpoint', async () => {

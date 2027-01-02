@@ -103,11 +103,14 @@ describe('resuming job turns', () => {
     await model.close();
   });
 
-  async function start(prompt: string): Promise<{ chatId: string; turnId: string }> {
+  async function start(
+    prompt: string,
+    chatId?: string,
+  ): Promise<{ chatId: string; turnId: string }> {
     const response = await fetch(`${booted.baseUrl}/api/agents/${agentSlug}?wait=false`, {
       method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json', ...headers },
-      body: JSON.stringify({ prompt }),
+      body: JSON.stringify({ prompt, chatId }),
     });
 
     expect(response.status).toBe(202);
@@ -248,6 +251,57 @@ describe('resuming job turns', () => {
     expect(
       (await logged(chatId)).flatMap((chunk) => (chunk.type === 'text-delta' ? [chunk.delta] : [])),
     ).toEqual(['Done.']);
+  });
+
+  it('keeps the restart note and completed tool result once when a resumed job overflows', async () => {
+    const hold = deferred();
+
+    release.push(hold.resolve);
+
+    model.respond(
+      { text: 'Ready.' },
+      { toolCalls: [{ id: 'check', name: 'quick_lookup', input: { task: 'build' } }] },
+      { text: 'Never sent.', hold: hold.promise },
+      {
+        error: {
+          status: 400,
+          body: { error: { code: 'context_length_exceeded', message: 'Too long.' } },
+        },
+      },
+      { text: 'Done.' },
+    );
+
+    const { chatId } = await start('Earlier message.');
+
+    await settled(chatId, 1);
+    await start('Finish the work.', chatId);
+    await vi.waitFor(() => expect(model.requests).toHaveLength(3), { timeout: 5_000 });
+    await kill(chatId);
+    await sweep();
+    await settled(chatId, 3);
+    hold.resolve();
+
+    await vi.waitFor(async () => expect((await turnJobs())[1]?.completedAt).toBeTruthy(), {
+      timeout: 10_000,
+    });
+
+    expect(model.requests).toHaveLength(5);
+    expect(model.summaryRequests).toHaveLength(1);
+    expect(JSON.stringify(lastModelMessage(3))).toContain(RESTART_NOTE);
+    expect(JSON.stringify(lastModelMessage(4))).toContain(RESTART_NOTE);
+
+    const retried = JSON.stringify(model.requests[4].messages);
+
+    expect(retried).toContain('<conversation-checkpoint>');
+    expect(retried.split(RESTART_NOTE)).toHaveLength(2);
+    expect(retried.split('Found build.')).toHaveLength(2);
+    expect(work.lookupCalls).toEqual(['build']);
+
+    const saved = await replies(chatId);
+
+    expect(saved).toHaveLength(2);
+    expect(texts(saved[1])).toEqual(['Done.']);
+    expect(JSON.stringify(saved)).not.toContain(RESTART_NOTE);
   });
 
   it('marks a call cut off mid-run interrupted and runs it once', async () => {

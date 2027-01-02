@@ -19,7 +19,7 @@ export default await buildTestConfig({
         type: 'openai-compatible',
         baseUrl: `http://127.0.0.1:${testPort(3978)}/v1`,
         apiKey: 'test-key',
-        models: [{ id: 'gpt-4.1-mini', mode: 'chat' }],
+        models: [{ id: 'gpt-4.1-mini', mode: 'chat', limit: { context: 4_000 } }],
       },
     },
   },
