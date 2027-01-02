@@ -23,7 +23,8 @@ const ENDED: Record<TurnOutcome, string> = {
 
 /**
  * Tells a thread's parent chat how the thread's turns ended: for each end its turn row still holds,
- * one queued message, sent as code, with the thread's id, how it ended and the reply that turn left.
+ * one queued message, sent as code, with the thread's id, how it ended, the reply that turn left and
+ * which of the parent's other threads still work.
  * The end leaves the row once the message is saved, so an end whose server died first is told by the
  * sweep, and a repeat sends nothing. The parent reads it in its next turn, or now when it is idle;
  * `runQueuedTurn` decides whether it may wake. A turn run inside its caller's transaction reports
@@ -102,6 +103,7 @@ async function saveNotice({
 
   const reply = replyId ? await findMessage({ req, id: replyId }) : undefined;
   const answer = finalText(reply && messagesToUIMessages([reply])[0]);
+  const working = await findWorkingThreads({ req, parent, except: thread });
 
   try {
     await req.frogbot.create({
@@ -110,7 +112,7 @@ async function saveNotice({
         id,
         chat: parent.id,
         role: 'user',
-        parts: [{ type: 'text', text: noticeText({ thread, outcome, answer }) }],
+        parts: [{ type: 'text', text: noticeText({ thread, outcome, answer, working }) }],
         author: { user: { collection: req.frogbot.config.admin.user, id: owner }, via: 'code' },
         status: 'queued',
         delivery: 'queue',
@@ -132,18 +134,57 @@ function noticeText({
   thread,
   outcome,
   answer,
+  working,
 }: {
   thread: ThreadChat;
   outcome: TurnOutcome;
   answer: string;
+  working: ThreadChat[];
 }): string {
-  const title = thread.title?.trim() ? `"${thread.title.trim()}" ` : '';
-
   return [
-    `Thread ${title}(threadId ${String(thread.id)}) ${ENDED[outcome]}.`,
+    `Thread ${nameOf(thread)} ${ENDED[outcome]}.`,
     ...(answer ? [`Its last reply:\n${answer}`] : []),
+    ...(working.length
+      ? [
+          `Still working: ${working.map(nameOf).join(', ')}. Each result comes to this chat by itself, so don't read those threads or do their jobs yourself. If your answer needs them, end your turn now.`,
+        ]
+      : []),
     'This message comes from the thread, not the person.',
   ].join('\n\n');
+}
+
+function nameOf({ id, title }: ThreadChat): string {
+  return `${title?.trim() ? `"${title.trim()}" ` : ''}(threadId ${String(id)})`;
+}
+
+async function findWorkingThreads({
+  req,
+  parent,
+  except,
+}: {
+  req: FrogBotRequest;
+  parent: ThreadChat;
+  except: ThreadChat;
+}): Promise<ThreadChat[]> {
+  const { docs } = await req.frogbot.find({
+    collection: messagesConfig(req).chatsSlug,
+    where: {
+      and: [
+        { parentChat: { equals: parent.id } },
+        { kind: { equals: 'thread' } },
+        { status: { equals: 'working' } },
+        { id: { not_equals: except.id } },
+      ],
+    },
+    sort: 'createdAt',
+    pagination: false,
+    depth: 0,
+    select: { title: true },
+    req,
+    overrideAccess: true,
+  });
+
+  return docs;
 }
 
 async function noticeExists({ req, id }: { req: FrogBotRequest; id: string }): Promise<boolean> {

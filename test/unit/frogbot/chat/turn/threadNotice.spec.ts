@@ -22,7 +22,7 @@ import type { FrogBotRequest } from '../../../../../packages/frogbot/src/types/r
 
 type Row = Record<string, unknown> & { id: string | number };
 
-function makeApp() {
+function makeApp({ working = [] }: { working?: Row[] } = {}) {
   const chats: Row[] = [
     { id: 1, user: 'u1', agent: 'coordinator' },
     { id: 2, user: 'u1', agent: 'builder', kind: 'thread', parentChat: 1, title: 'Build it' },
@@ -50,6 +50,7 @@ function makeApp() {
     findByID: vi.fn(({ id }: { id: string | number }) =>
       Promise.resolve([...chats, ...messages].find((row) => row.id === id) ?? null),
     ),
+    find: vi.fn(() => Promise.resolve({ docs: working })),
     count: vi.fn(({ where }: { where: { id: { equals: string } } }) =>
       Promise.resolve({ totalDocs: messages.filter(({ id }) => id === where.id.equals).length }),
     ),
@@ -105,6 +106,40 @@ describe('reportThreadEnds', () => {
     ]);
     expect(promoteQueuedMessage).toHaveBeenCalledExactlyOnceWith({ req, chatId: 1 });
     expect(row.ends).toEqual([]);
+  });
+
+  it('names the threads still working, so the parent waits for them', async () => {
+    const { req, frogbot, notices } = makeApp({
+      working: [{ id: 4, title: 'Web page' }, { id: 5 }],
+    });
+
+    row.ends = [done];
+    await reportThreadEnds({ req, threadId: 2 });
+
+    expect(notices()[0].parts).toEqual([
+      {
+        type: 'text',
+        text: [
+          'Thread "Build it" (threadId 2) is done.',
+          'Its last reply:\nBuilt.',
+          'Still working: "Web page" (threadId 4), (threadId 5). Each result comes to this chat by itself, so don\'t read those threads or do their jobs yourself. If your answer needs them, end your turn now.',
+          'This message comes from the thread, not the person.',
+        ].join('\n\n'),
+      },
+    ]);
+
+    expect(frogbot.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          and: [
+            { parentChat: { equals: 1 } },
+            { kind: { equals: 'thread' } },
+            { status: { equals: 'working' } },
+            { id: { not_equals: 2 } },
+          ],
+        },
+      }),
+    );
   });
 
   it('keeps an end it could not save a message for, so it is tried again', async () => {
