@@ -184,11 +184,11 @@ It reads `CompactionPartData`:
 | --- | --- | --- |
 | `status` | `'running' \| 'completed' \| 'failed'` | Where the compaction is. |
 | `reason` | `'auto' \| 'manual'` | Why it ran. |
-| `summary` | `string` | The summary, shown as Markdown between a "Compaction started" and a "Chat compacted" divider. |
+| `summary` | `string` | The summary, shown as Markdown when the **Chat compacted** divider is opened. It starts closed. |
 | `error` | `string` | Shown under "Compaction failed". |
-| `tokens` | `{ input: number, output: number }` | The summary call's usage, shown as `12K in · 1.2K out` on the closing divider. Left out when missing or zero. |
+| `tokens` | `{ input: number, output: number }` | The summary call's usage, shown as `12K in · 1.2K out` under the summary. Left out when missing or zero. |
 
-While `status` is `running`, it shows **Compacting…** with a spinner and no closing divider. Data in any other shape shows as JSON.
+While `status` is `running`, it shows **Compacting…** with a spinner. Data in any other shape shows as JSON.
 
 `SteeredPart` renders a `data-steered` part as a user bubble where the reply took it. A `data-steered` part is a message that the user [steered](/chat/ui-chat#queued-messages) into a running reply.
 

@@ -484,7 +484,10 @@ describe('ChatViewClient', () => {
     );
 
     expect(container.querySelector('[data-part="compaction"]')).toBeTruthy();
-    expect(container.textContent).toContain('Chat compacted');
+    expect(container.textContent).not.toContain('Talk about frogs.');
+
+    fireEvent.click(within(container).getByRole('button', { name: 'Chat compacted' }));
+
     expect(container.textContent).toContain('Talk about frogs.');
   });
 

@@ -1,5 +1,7 @@
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../components/collapsible.js';
 import { GlowSpinner } from '../components/glow-spinner.js';
 import { HorizontalSeparatorWithText } from '../components/separator.js';
+import ChevronDownIcon from '../icons/icons/ChevronDownIcon.js';
 import { DataPartJson, type DataPartValue } from './data-part.js';
 import { Markdown } from './markdown.js';
 
@@ -49,37 +51,39 @@ export function CompactionPart({ part }: { part: DataPartValue }) {
   if (!isCompactionPartData(part.data)) return <DataPartJson part={part} />;
 
   const { error, status, summary, tokens } = part.data;
-  const label =
-    status === 'failed'
-      ? 'Compaction failed'
-      : status === 'completed'
-        ? ['Chat compacted', usage(tokens)].filter(Boolean).join(' · ')
-        : undefined;
+  const counts = status === 'completed' ? usage(tokens) : undefined;
+  const details = status === 'completed' && (summary?.trim() || counts);
 
   return (
     <div data-part="compaction" data-state={status} className="fb-compaction">
-      <HorizontalSeparatorWithText className="fb-compaction__divider">
-        Compaction started
-      </HorizontalSeparatorWithText>
-      {status !== 'failed' && summary !== undefined && summary.trim() !== '' && (
-        <div className="fb-compaction__summary">
-          <Markdown>{summary}</Markdown>
-        </div>
-      )}
-      {status === 'running' && (
-        <div role="status" className="fb-compaction__running">
-          <GlowSpinner size={14} />
-          Compacting…
-        </div>
-      )}
-      {label && (
+      {details ? (
+        <Collapsible>
+          <HorizontalSeparatorWithText className="fb-compaction__divider">
+            <CollapsibleTrigger className="fb-compaction__toggle">
+              Chat compacted
+              <ChevronDownIcon className="fb-compaction__chevron" aria-hidden />
+            </CollapsibleTrigger>
+          </HorizontalSeparatorWithText>
+          <CollapsibleContent className="fb-compaction__summary">
+            {summary?.trim() && <Markdown>{summary}</Markdown>}
+            {counts && <div className="fb-compaction__usage">{counts}</div>}
+          </CollapsibleContent>
+        </Collapsible>
+      ) : (
         <HorizontalSeparatorWithText className="fb-compaction__divider">
-          {label}
+          {status === 'running' ? (
+            <span role="status" className="fb-compaction__running">
+              <GlowSpinner size={14} />
+              Compacting…
+            </span>
+          ) : status === 'failed' ? (
+            'Compaction failed'
+          ) : (
+            'Chat compacted'
+          )}
         </HorizontalSeparatorWithText>
       )}
-      {status === 'failed' && error !== undefined && error !== '' && (
-        <p className="fb-compaction__error">{error}</p>
-      )}
+      {status === 'failed' && error && <p className="fb-compaction__error">{error}</p>}
     </div>
   );
 }
