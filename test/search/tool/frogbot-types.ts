@@ -312,7 +312,9 @@ export interface Chat {
   user?: (number | null) | SearchUser;
   agent?: string | null;
   parentChat?: (number | null) | Chat;
-  kind?: 'consult' | null;
+  kind?: ('consult' | 'thread') | null;
+  status?: ('blocked' | 'failed' | 'working' | 'done' | 'stopped') | null;
+  lastOutcome?: ('completed' | 'failed' | 'stopped') | null;
   channel?: string | null;
   externalId?: string | null;
   channelKey?: string | null;
@@ -579,6 +581,8 @@ export interface ChatsSelect {
   agent?: boolean;
   parentChat?: boolean;
   kind?: boolean;
+  status?: boolean;
+  lastOutcome?: boolean;
   channel?: boolean;
   externalId?: boolean;
   channelKey?: boolean;

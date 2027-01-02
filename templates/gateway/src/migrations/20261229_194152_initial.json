@@ -1448,6 +1448,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "status": {
+          "name": "status",
+          "type": "enum_chats_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_outcome": {
+          "name": "last_outcome",
+          "type": "enum_chats_last_outcome",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
         "channel": {
           "name": "channel",
           "type": "varchar",
@@ -1569,6 +1583,21 @@
           "columns": [
             {
               "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "chats_status_idx": {
+          "name": "chats_status_idx",
+          "columns": [
+            {
+              "expression": "status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4369,7 +4398,17 @@
     "public.enum_chats_kind": {
       "name": "enum_chats_kind",
       "schema": "public",
-      "values": ["consult"]
+      "values": ["consult", "thread"]
+    },
+    "public.enum_chats_status": {
+      "name": "enum_chats_status",
+      "schema": "public",
+      "values": ["blocked", "failed", "working", "done", "stopped"]
+    },
+    "public.enum_chats_last_outcome": {
+      "name": "enum_chats_last_outcome",
+      "schema": "public",
+      "values": ["completed", "failed", "stopped"]
     },
     "public.enum_messages_role": {
       "name": "enum_messages_role",
@@ -4452,6 +4491,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "ce2d28b1-af7c-4aca-9fb6-12b4c8edaff9",
+  "id": "8da283bd-6a30-463c-97ca-303edfb57dc4",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

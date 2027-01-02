@@ -571,7 +571,7 @@ describe('agent generate turns', () => {
     expect(agentState.generateCall).toBeUndefined();
     expect(turn.persistAssistantMessage).not.toHaveBeenCalled();
     expect(turn.stop).toHaveBeenCalledOnce();
-    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle', outcome: 'failed' });
   });
 
   it('rejects a stored model removed from the agent options before generating', async () => {
@@ -603,7 +603,7 @@ describe('agent generate turns', () => {
     expect(agentState.generateCall).toBeUndefined();
     expect(turn.persistAssistantMessage).not.toHaveBeenCalled();
     expect(turn.stop).toHaveBeenCalledOnce();
-    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle', outcome: 'failed' });
   });
 
   it('runs a stream on the model it is given', async () => {
@@ -798,7 +798,12 @@ describe('agent generate turns', () => {
     await agent.generate({ prompt: 'Hello', req });
 
     expect(turn.holdTurn).toHaveBeenCalledWith({ req, claim });
-    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.releaseTurn).toHaveBeenCalledWith({
+      req,
+      claim,
+      state: 'idle',
+      outcome: 'completed',
+    });
     expect(turn.persistAssistantMessage.mock.invocationCallOrder[0]).toBeLessThan(
       turn.releaseTurn.mock.invocationCallOrder[0],
     );
@@ -843,7 +848,12 @@ describe('agent generate turns', () => {
 
     await agent.generate({ prompt: 'Hello', req });
 
-    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.releaseTurn).toHaveBeenCalledWith({
+      req,
+      claim,
+      state: 'idle',
+      outcome: 'stopped',
+    });
     expect(turn.promoteQueuedMessage).not.toHaveBeenCalled();
   });
 
@@ -863,7 +873,7 @@ describe('agent generate turns', () => {
     await expect(agent.generate({ prompt: 'Hello', req })).rejects.toThrow('Model unavailable');
     expect(turn.persistAssistantMessage).not.toHaveBeenCalled();
     expect(turn.stop).toHaveBeenCalledOnce();
-    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle' });
+    expect(turn.releaseTurn).toHaveBeenCalledWith({ req, claim, state: 'idle', outcome: 'failed' });
   });
 
   it('aborts the model call when the turn lease is lost', async () => {
@@ -1128,6 +1138,17 @@ describe('agent tool access', () => {
       logger: (deps as { frogbot: { logger: { warn: ReturnType<typeof vi.fn> } } }).frogbot.logger,
     };
   }
+
+  it("keeps an app's own tools that share a name with a feature the agent doesn't use", async () => {
+    const names = ['ask_agent', 'start_thread', 'list_threads', 'read_thread', 'message_thread'];
+
+    const { prepared } = await prepare([
+      ...names.map((name) => tool(name)),
+      tool('closed', () => false),
+    ]);
+
+    expect(prepared.activeTools).toEqual(names);
+  });
 
   it('leaves a denied tool out of activeTools and keeps an allowed one', async () => {
     const { prepared } = await prepare([

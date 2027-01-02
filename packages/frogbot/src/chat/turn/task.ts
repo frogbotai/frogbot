@@ -86,7 +86,7 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
         : 'fresh';
 
       if (stopped) {
-        await releaseIdleTurn({ req: base, claim });
+        await releaseIdleTurn({ req: base, claim, outcome: 'stopped' });
 
         return { output: { outcome: 'stopped' } };
       }
@@ -128,7 +128,7 @@ export function resolveTurnTask<T extends JobsConfig>(jobs: T): T {
       if (!streaming) await logTurnError({ req: base, claim, error });
 
       try {
-        await releaseIdleTurn({ req: base, claim });
+        await releaseIdleTurn({ req: base, claim, outcome: 'failed' });
       } finally {
         if (waiter) {
           waiter.reject(error);

@@ -2,6 +2,7 @@ import type { UIMessage } from 'ai';
 import { createUIMessageStream, generateId } from 'ai';
 
 import { resolveChatContext } from '../../chat/chatContext.js';
+import { finalText } from '../../chat/finalText.js';
 import { messagesConfig } from '../../chat/turn/messages.js';
 import { isToolSource } from '../../chat/turn/sources.js';
 import { streamTurn } from '../../chat/turn/streamTurn.js';
@@ -202,18 +203,6 @@ function consultMessage({ message, context }: AskAgentInput, caller: string): UI
         : []),
     ],
   };
-}
-
-function finalText(reply: UIMessage | undefined): string {
-  const parts = reply?.parts ?? [];
-  const last = [...parts]
-    .reverse()
-    .findIndex(({ type }) => type !== 'text' && type !== 'reasoning');
-
-  return parts
-    .slice(last === -1 ? 0 : parts.length - last)
-    .flatMap((part) => (part.type === 'text' && part.text.trim() ? [part.text] : []))
-    .join('\n\n');
 }
 
 function replySources(reply: UIMessage | undefined): ToolSource[] {

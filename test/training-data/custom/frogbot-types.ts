@@ -257,7 +257,9 @@ export interface Conversation {
   user?: (number | null) | User;
   agent?: string | null;
   parentChat?: (number | null) | Conversation;
-  kind?: 'consult' | null;
+  kind?: ('consult' | 'thread') | null;
+  status?: ('blocked' | 'failed' | 'working' | 'done' | 'stopped') | null;
+  lastOutcome?: ('completed' | 'failed' | 'stopped') | null;
   channel?: string | null;
   externalId?: string | null;
   channelKey?: string | null;
@@ -444,6 +446,8 @@ export interface ConversationsSelect {
   agent?: boolean;
   parentChat?: boolean;
   kind?: boolean;
+  status?: boolean;
+  lastOutcome?: boolean;
   channel?: boolean;
   externalId?: boolean;
   channelKey?: boolean;

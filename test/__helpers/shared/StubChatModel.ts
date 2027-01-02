@@ -17,6 +17,8 @@ export type StubChatResponse = {
   usage?: StubUsage;
   /** Ends the reply with `finish_reason: 'length'`, as a model that hit its output limit does. */
   length?: boolean;
+  /** Answers only a request this matches, such as one agent's of several running at once. */
+  when?: (request: StubChatRequest) => boolean;
 };
 
 export type StubTitleResponse = {
@@ -101,6 +103,7 @@ function listen(server: Server, port: number): Promise<void> {
  * the tool-less ones whose last message holds the summary template, consume
  * `respondSummary` responses instead and are recorded in `summaryRequests`.
  * Each response can set its own `usage`, and `reasoning` streams as `reasoning_content`.
+ * A response with `when` waits for the first request it matches.
  */
 export async function startStubChatModel(port: number): Promise<StubChatModel> {
   const requests: StubChatRequest[] = [];
@@ -109,6 +112,12 @@ export async function startStubChatModel(port: number): Promise<StubChatModel> {
   const titles: StubTitleResponse[] = [];
   const summaryRequests: StubChatRequest[] = [];
   const summaries: StubTitleResponse[] = [];
+
+  const takeResponse = (body: StubChatRequest) => {
+    const index = responses.findIndex(({ when }) => !when || when(body));
+
+    return index === -1 ? undefined : responses.splice(index, 1)[0];
+  };
 
   const server = createServer(async (req, res) => {
     if (req.method !== 'POST' || !req.url?.endsWith('/chat/completions')) {
@@ -125,7 +134,7 @@ export async function startStubChatModel(port: number): Promise<StubChatModel> {
 
     const response: StubChatResponse =
       kind === 'agent'
-        ? (responses.shift() ?? { text: 'Done.' })
+        ? (takeResponse(body) ?? { text: 'Done.' })
         : kind === 'summary'
           ? (summaries.shift() ?? { text: defaultSummary })
           : (titles.shift() ?? { text: 'Done.' });

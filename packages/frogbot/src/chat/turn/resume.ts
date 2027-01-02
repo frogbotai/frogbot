@@ -22,6 +22,8 @@ import { promoteQueuedMessage } from './queue.js';
 import { resumeMessage } from './resumeMessage.js';
 import type { TurnDocument } from './state.js';
 import { findTurn, findTurnState, leaseUntil, releaseTurn } from './state.js';
+import { recoverThreadResults } from './threadRecovery.js';
+import { usesThreads } from './threadWakes.js';
 import type { TurnClaim } from './types.js';
 
 /** How many times a job turn resumes before it ends with an error. */
@@ -131,7 +133,7 @@ export async function endStoppedTurn({
     stopped: true,
   });
 
-  if (await releaseTurn({ req: jobReq, claim, state: 'idle' })) {
+  if (await releaseTurn({ req: jobReq, claim, state: 'idle', outcome: 'stopped' })) {
     await promoteQueuedMessage({
       req: jobReq,
       chatId: claim.chatId,
@@ -297,7 +299,7 @@ export async function prepareResume({
 
 /**
  * Adds `frogbot-resume-turns`, which every minute resumes the job turns whose server went away
- * without anyone opening their chat.
+ * without anyone opening their chat, and delivers the thread results that server left behind.
  */
 export function withResumeTask<T extends JobsConfig>(jobs: T): T {
   if (jobs.tasks?.some((task) => task.slug === RESUME_TASK_SLUG)) {
@@ -321,7 +323,11 @@ export function withResumeTask<T extends JobsConfig>(jobs: T): T {
   return { ...jobs, tasks: [...(jobs.tasks ?? []), task] };
 }
 
-/** Resumes every job turn whose lease ran out, unless this process is draining. Returns how many it resumed. */
+/**
+ * Resumes every job turn whose lease ran out and delivers the thread results left behind, unless this
+ * process is draining. When an agent has `coordinator`, it also ends any other turn whose lease ran out, so
+ * its chat can read them. Returns how many chats it moved on.
+ */
 export async function resumeExpiredTurns(req: FrogBotRequest): Promise<number> {
   if (isDraining()) return 0;
 
@@ -339,12 +345,18 @@ export async function resumeExpiredTurns(req: FrogBotRequest): Promise<number> {
     overrideAccess: true,
   });
 
+  const endOthers = usesThreads(req.frogbot.config);
   let resumed = 0;
 
   for (const turn of docs as TurnDocument[]) {
-    if (!turn.job) continue;
+    if (!turn.job && !endOthers) continue;
 
     try {
+      if (!turn.job) {
+        await findTurnState({ req, chatId: turn.id });
+        continue;
+      }
+
       const result = await resumeTurn({ req, turn });
 
       if (result === 'claimed') resumed++;
@@ -357,5 +369,5 @@ export async function resumeExpiredTurns(req: FrogBotRequest): Promise<number> {
     }
   }
 
-  return resumed;
+  return resumed + (await recoverThreadResults(req));
 }

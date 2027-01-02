@@ -28,6 +28,7 @@ export type TurnMessageDocument = {
   model?: string | null;
   reasoning?: string | null;
   author?: TurnActor | null;
+  clientNonce?: string | null;
   settlements?: Record<string, ClientToolSettlement> | null;
   version?: number | null;
   usage?: MessageUsage | null;

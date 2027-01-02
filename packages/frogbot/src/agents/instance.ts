@@ -37,6 +37,7 @@ import { releaseIdleTurn } from '../chat/turn/releaseIdleTurn.js';
 import { assertStoredSelection } from '../chat/turn/selection.js';
 import { holdTurn } from '../chat/turn/state.js';
 import type { TurnStream } from '../chat/turn/streamTurn.js';
+import type { TurnOutcome } from '../chat/turn/threadStatus.js';
 import { validateChatMessages } from '../chat/validateMessages.js';
 import type { DocID } from '../collections/config/types.js';
 import { frogbotError } from '../errors/catalog.js';
@@ -83,6 +84,8 @@ import {
   userDefaultModel,
   withAgentAccessChecked,
 } from './service.js';
+import { findThreadParent } from './threads/chats.js';
+import { START_THREAD_SLUG, startThreadTool, THREAD_TOOL_SLUGS } from './threads/tools.js';
 import { toAISDKTools, toAISDKToolsContext } from './tools.js';
 import type {
   AgentCallOptions,
@@ -121,7 +124,7 @@ type AgentRun = {
   toolFiles: ToolFileCache;
   mcpTools: ToolSet;
   mcpApprovals: ReadonlyMap<string, ToolApprovalOption>;
-  askTool?: ToolSet[string];
+  runTools: ToolSet;
   autoApprove: boolean;
   denied: ReadonlySet<string>;
   compaction?: CompactionRun;
@@ -192,6 +195,20 @@ export function createAgentInstance(
     return toAISDKTools([askAgentTool({ targets: [first, ...rest] })], {
       skip: (messages) => clientSteps.has(messages),
     })[ASK_AGENT_SLUG];
+  };
+
+  const runStartThreadTool = async (req: FrogBotRequest): Promise<ToolSet[string] | undefined> => {
+    const [first, ...rest] = await usableAskTargets({
+      req,
+      slugs: agentConfig.coordinator?.agents ?? [],
+      overrideAccess: false,
+    });
+
+    if (!first) return undefined;
+
+    return toAISDKTools([startThreadTool({ targets: [first, ...rest] })], {
+      skip: (messages) => clientSteps.has(messages),
+    })[START_THREAD_SLUG];
   };
 
   const runs = new WeakMap<AgentCallOptions, AgentRun>();
@@ -291,15 +308,9 @@ export function createAgentInstance(
         instructions: cachedInstructions(run.instructions, run.cacheTtl, run.instructionsTail),
         model: run.op.chatModel(run.selection.model),
         runtimeContext: { agent: ctx.agent },
-        ...(mcpToolNames.length === 0 && !run.askTool
+        ...(mcpToolNames.length === 0 && Object.keys(run.runTools).length === 0
           ? {}
-          : {
-              tools: {
-                ...tools,
-                ...run.mcpTools,
-                ...(run.askTool ? { [ASK_AGENT_SLUG]: run.askTool } : {}),
-              },
-            }),
+          : { tools: { ...tools, ...run.mcpTools, ...run.runTools } }),
         toolsContext: toAISDKToolsContext(agentConfig.tools, ctx, options),
         ...(clientTools.length === 0 && run.denied.size === 0
           ? {}
@@ -596,11 +607,23 @@ export function createAgentInstance(
       overrideAccess ? new Set<string>() : deniedTools({ req, agent }),
     ]);
 
-    const askTool = toolSlugs.has(ASK_AGENT_SLUG)
+    const askTool = agentConfig.asks?.length
       ? await runAskTool({ req, chatId: options.chatId, overrideAccess })
       : undefined;
 
-    if (toolSlugs.has(ASK_AGENT_SLUG) && !askTool) denied.add(ASK_AGENT_SLUG);
+    if (agentConfig.asks?.length && !askTool) denied.add(ASK_AGENT_SLUG);
+
+    const threadParent = agentConfig.coordinator
+      ? await findThreadParent({ req, chatId: options.chatId, agent: agentConfig.slug })
+      : undefined;
+
+    const startTool = threadParent ? await runStartThreadTool(req) : undefined;
+
+    if (agentConfig.coordinator && !threadParent) {
+      for (const slug of THREAD_TOOL_SLUGS) denied.add(slug);
+    } else if (agentConfig.coordinator && !startTool) {
+      denied.add(START_THREAD_SLUG);
+    }
 
     const op = gateway.operation({
       operation: 'chat.completions',
@@ -629,7 +652,10 @@ export function createAgentInstance(
       toolFiles,
       mcpTools: mcp.tools,
       mcpApprovals: mcp.approvals,
-      ...(askTool ? { askTool } : {}),
+      runTools: {
+        ...(askTool ? { [ASK_AGENT_SLUG]: askTool } : {}),
+        ...(startTool ? { [START_THREAD_SLUG]: startTool } : {}),
+      },
       autoApprove,
       denied,
       cacheTtl,
@@ -944,6 +970,7 @@ export function createAgentInstance(
 
     const lease = holdTurn({ req, claim });
     const compaction = createCompactionParts();
+    let outcome: TurnOutcome = 'failed';
 
     try {
       const result = await runGenerate(
@@ -1003,11 +1030,13 @@ export function createAgentInstance(
         mainModel,
       });
 
+      outcome = 'completed';
+
       return result;
     } finally {
       lease.stop();
 
-      await releaseIdleTurn({ req, claim, lease });
+      await releaseIdleTurn({ req, claim, lease, outcome: lease.stopped() ? 'stopped' : outcome });
     }
   };
 

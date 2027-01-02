@@ -28,6 +28,7 @@ import { toolSources } from './sources.js';
 import { recordStartedCalls } from './startedCalls.js';
 import { handOverTurn, holdsClaim, holdTurn, releaseTurn } from './state.js';
 import { runSummaries } from './summaries.js';
+import type { TurnOutcome } from './threadStatus.js';
 import { turnWatchdog } from './timeouts.js';
 import { liveToolOutput } from './toolOutput.js';
 import type { ClientToolsOption, TurnClaim } from './types.js';
@@ -69,6 +70,14 @@ export type StreamTurnProps = {
  * on an `error`, or it was cut off (`interrupted`) by a lost lease or an abort.
  */
 export type TurnEnd = 'finished' | 'awaiting' | 'stopped' | 'error' | 'interrupted';
+
+const END_OUTCOMES: Record<TurnEnd, TurnOutcome> = {
+  finished: 'completed',
+  awaiting: 'completed',
+  stopped: 'stopped',
+  error: 'failed',
+  interrupted: 'stopped',
+};
 
 export type TurnStream = {
   result: AgentStreamResult;
@@ -132,7 +141,8 @@ export async function streamTurn({
     watchdog?.stop();
   };
 
-  const releaseIdle = () => releaseIdleTurn({ req: turnReq, claim, lease });
+  const releaseIdle = (outcome: TurnOutcome) =>
+    releaseIdleTurn({ req: turnReq, claim, lease, outcome });
 
   const last = uiMessages.at(-1);
   const messageId = last?.role === 'assistant' ? last.id : generateId();
@@ -201,10 +211,14 @@ export async function streamTurn({
     });
   } catch (error) {
     endHold();
-    await releaseIdle();
+    await releaseIdle(lease.stopped() || turnSignal.aborted ? 'stopped' : 'failed');
 
     throw error;
   }
+
+  let awaiting = false;
+  let failed = false;
+  let superseded = false;
 
   let lastStepInputTokens: number | undefined;
 
@@ -215,6 +229,7 @@ export async function streamTurn({
           watchdog?.part(part);
 
           if (part.type === 'error') {
+            failed = true;
             controller.error(part.error);
 
             return;
@@ -243,10 +258,6 @@ export async function streamTurn({
         ...(last?.role === 'assistant' ? { resumed: last } : {}),
       }),
     );
-
-  let awaiting = false;
-  let failed = false;
-  let superseded = false;
 
   const holdsTurn = async () => {
     superseded ||= !(await holdsClaim({ req: turnReq, claim }));
@@ -395,21 +406,21 @@ export async function streamTurn({
       } finally {
         await log.drain();
 
-        if (!awaiting && !superseded) await releaseIdle();
+        const end: TurnEnd = awaiting
+          ? 'awaiting'
+          : superseded
+            ? 'interrupted'
+            : lease.stopped()
+              ? 'stopped'
+              : failed
+                ? 'error'
+                : turnSignal.aborted
+                  ? 'interrupted'
+                  : 'finished';
 
-        endTurn(
-          awaiting
-            ? 'awaiting'
-            : superseded
-              ? 'interrupted'
-              : lease.stopped()
-                ? 'stopped'
-                : failed
-                  ? 'error'
-                  : turnSignal.aborted
-                    ? 'interrupted'
-                    : 'finished',
-        );
+        if (!awaiting && !superseded) await releaseIdle(END_OUTCOMES[end]);
+
+        endTurn(end);
       }
     },
   });
