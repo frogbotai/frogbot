@@ -1,6 +1,7 @@
 import type { UIMessageChunk } from 'ai';
 
 import type { DocID } from '../../collections/config/types.js';
+import type { FrogBot } from '../../frogbot.js';
 import type { FrogBotRequest } from '../../types/request.js';
 import { CHAT_TURN_EVENTS_SLUG } from '../collections/turnEvents.js';
 import { CHAT_TURNS_SLUG } from '../collections/turns.js';
@@ -449,22 +450,54 @@ export async function deleteTurnEvents({
   });
 }
 
+type Expiries = { timers: Set<NodeJS.Timeout>; running: Set<Promise<void>> };
+
+const expiries = new WeakMap<FrogBot, Expiries>();
+
 /** Deletes `chatId`'s log after the grace period, unless a turn has started again by then. */
 export function expireTurnEvents({ req, chatId }: { req: FrogBotRequest; chatId: DocID }): void {
+  const { frogbot } = req;
+  const { timers, running } = expiries.get(frogbot) ?? { timers: new Set(), running: new Set() };
+
+  expiries.set(frogbot, { timers, running });
+
   const timer = setTimeout(() => {
-    void (async () => {
-      const detached = await req.frogbot.createRequest({});
-      const turn = await findTurnRow({ req: detached, chat: String(chatId) });
+    const expiry = deleteIdleLog({ frogbot, chatId })
+      .catch((error: unknown) => {
+        frogbot.logger.error({ err: error, chatId }, '[frogbot] Failed to expire a reply log.');
+      })
+      .finally(() => running.delete(expiry));
 
-      if (turn && turn.state !== 'idle') return;
-
-      await deleteTurnEvents({ req: detached, chatId });
-    })().catch((error: unknown) => {
-      req.frogbot.logger.error({ err: error, chatId }, '[frogbot] Failed to expire a reply log.');
-    });
+    timers.delete(timer);
+    running.add(expiry);
   }, TURN_EVENT_TIMING.graceMs);
 
   timer.unref?.();
+  timers.add(timer);
+}
+
+/**
+ * Drops the log deletions `frogbot` still has planned and waits for those under way, so none runs
+ * against a closed database. A dropped log goes when its chat's next turn ends.
+ */
+export async function cancelTurnEventExpiry(frogbot: FrogBot): Promise<void> {
+  const planned = expiries.get(frogbot);
+
+  if (!planned) return;
+
+  expiries.delete(frogbot);
+  planned.timers.forEach((timer) => clearTimeout(timer));
+
+  await Promise.all(planned.running);
+}
+
+async function deleteIdleLog({ frogbot, chatId }: { frogbot: FrogBot; chatId: DocID }) {
+  const req = await frogbot.createRequest({});
+  const turn = await findTurnRow({ req, chat: String(chatId) });
+
+  if (turn && turn.state !== 'idle') return;
+
+  await deleteTurnEvents({ req, chatId });
 }
 
 async function ownsTurn({ req, claim }: { req: FrogBotRequest; claim: TurnClaim }) {
