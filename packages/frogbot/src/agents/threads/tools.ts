@@ -43,7 +43,8 @@ export function startThreadTool({
     description: [
       'Hand a longer job to another agent in a new thread, a chat of its own that works in the background while you carry on. It returns `threadId` at once, before the work is done.',
       'The thread sees only `prompt` and `context`, never this conversation, so put everything it needs in them.',
-      'Check on it with read_thread, and send it more with message_thread. The person can open the thread and answer it too.',
+      "Its result comes to this chat by itself when it ends, so don't check whether it is done. Send it more with message_thread. The person can open the thread and answer it too.",
+      'For two jobs, start two threads, each with only its own job.',
       'A result with `error` means nothing started.',
       'Agents a thread can run:',
       ...lines,
@@ -56,7 +57,9 @@ export function startThreadTool({
       prompt: z
         .string()
         .min(1)
-        .describe("The job. Put the person's exact words first, never paraphrased."),
+        .describe(
+          "Only this thread's job, in the person's exact words where they describe it. Leave out jobs for other threads and any request to start threads.",
+        ),
       context: z.string().optional().describe('Anything else the thread needs.'),
     }),
     annotations: { readOnlyHint: false, openWorldHint: false },

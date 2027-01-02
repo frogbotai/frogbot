@@ -276,6 +276,28 @@ describe('thread results: telling the parent, and how often it wakes', () => {
     expect((await turnOf(parent.id))?.threadWakes).toBe(1);
   });
 
+  it('names the other threads still working, and only those of this chat', async () => {
+    const parent = await parentChat();
+    const other = await parentChat();
+    const thread = { kind: 'thread', agent: approverAgentSlug, status: 'working' };
+    const working = await parentChat({ ...thread, parentChat: parent.id, title: 'Web page' });
+
+    await parentChat({ ...thread, parentChat: parent.id, title: 'Finished', status: 'done' });
+    await parentChat({ ...thread, parentChat: other.id, title: 'Elsewhere' });
+    model.respond({ when: approver, text: 'Closed T-1.' });
+
+    await start(parent, 'call-1');
+    await vi.waitFor(async () => expect(await notices(parent.id)).toHaveLength(1));
+    await vi.waitFor(() => expect(wakes()).toBe(1));
+    await idle(parent.id);
+
+    const [notice] = await notices(parent.id);
+
+    expect(JSON.stringify(notice.parts)).toContain(
+      `Still working: \\"Web page\\" (threadId ${working.id}). Each result`,
+    );
+  });
+
   it('changes only the status of a thread that blocks, and tells the parent when it ends', async () => {
     const parent = await parentChat();
 

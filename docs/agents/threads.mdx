@@ -86,7 +86,7 @@ const waiting = await frogbot.find({
 
 ## Telling the parent
 
-When a thread's turn ends `done`, `failed` or `stopped`, its parent chat gets one message from code with the thread's id, how it ended and the final text of its reply. The same end never sends a second message, whether the turn finished, was settled, ran from a queue or resumed after a redeploy. A thread that starts working or blocks only changes its `status`: it tells the parent nothing and never wakes it.
+When a thread's turn ends `done`, `failed` or `stopped`, its parent chat gets one message from code with the thread's id, how it ended, the final text of its reply and which of the chat's other threads still work. The same end never sends a second message, whether the turn finished, was settled, ran from a queue or resumed after a redeploy. A thread that starts working or blocks only changes its `status`: it tells the parent nothing and never wakes it.
 
 The message is queued in the parent. An idle parent with nothing waiting on the person runs a turn to read it. A busy parent, or one waiting on an approval or a question, reads it after that turn, and every result that came in meanwhile arrives in that one turn. A message a person sends to an idle parent carries every result waiting at that moment into the turn that answers it. One the person queues behind a running turn waits its turn: results queued before it run first, as a wake-up.
 
