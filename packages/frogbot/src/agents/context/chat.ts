@@ -159,6 +159,7 @@ export async function startChatContext({
   scopes,
   build,
   recall,
+  repo,
 }: {
   req: FrogBotRequest;
   /** The agent's slug, named in the warning when its instructions rebuild the prompt. */
@@ -172,6 +173,8 @@ export async function startChatContext({
   build: BuildSections;
   /** Recalls memories for the query, leaving out the ones whose line, by ID, is already in the chat. */
   recall?: (query: string, exclude: ReadonlyMap<string, string>) => Promise<Memory[]>;
+  /** Reads the chat repo's context. Called only when no turn context sent with the baseline holds it yet. */
+  repo?: () => Promise<TurnContext['repo']>;
 }): Promise<ChatContext> {
   const compacted = compactedHistory(history);
   const compaction = compactionEpoch(compacted);
@@ -228,9 +231,15 @@ export async function startChatContext({
       )
     : [];
 
+  const repoContext =
+    repo && !earlier.some((context) => context.repo && context.baseline === baseline.id)
+      ? await repo()
+      : undefined;
+
   const context: TurnContext = {
     baseline: baseline.id,
     ...(actor === undefined ? {} : { actor }),
+    ...(repoContext ? { repo: repoContext } : {}),
     ...(Object.keys(notices).length === 0 ? {} : { notices }),
     ...(recalled.length === 0
       ? {}

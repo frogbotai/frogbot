@@ -12,9 +12,17 @@ export type ToolCtx = {
   req: FrogBotRequest;
   /**
    * The agent running the call. `toolCallId` is this call's ID inside a model's turn, which
-   * `updateToolOutput` takes to change the call's stored result later.
+   * `updateToolOutput` takes to change the call's stored result later. `repo` is set when the
+   * agent's `repoContext` is on: `sent` holds the folder instruction files `read` has shown since
+   * the chat's latest compaction, by path and SHA-256, so each is shown once.
    */
-  agent: { slug: string; runId: string; chatId?: number | string; toolCallId?: string };
+  agent: {
+    slug: string;
+    runId: string;
+    chatId?: number | string;
+    toolCallId?: string;
+    repo?: { sent: Set<string> };
+  };
   /**
    * Whether the run is trusted: `true` on code-started runs such as schedules, `false` when a
    * person is chatting. Forward it to Local API calls so they skip access only on trusted runs.
