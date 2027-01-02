@@ -182,6 +182,39 @@ describe("the unsaved work in a chat's VM", () => {
     });
   });
 
+  it('names readable threads without exposing titles hidden by chat access', async () => {
+    const parent = await createChat(ada, 'Ship it');
+
+    async function thread(person: Person, title: string) {
+      const { id } = await frogbot.create({
+        collection: 'chats',
+        overrideAccess: true,
+        data: { title, kind: 'thread', parentChat: parent, user: person.id },
+      });
+
+      const vm = await createVM(Number(id));
+
+      return { id, vm };
+    }
+
+    const visible = await thread(ada, 'Fix rounding');
+    const hidden = await thread(ben, 'Private review');
+    const { body } = await check(ada, only(parent));
+
+    expect(body).toMatchObject({
+      vms: expect.arrayContaining([
+        expect.objectContaining({
+          chat: { id: visible.id, title: 'Fix rounding' },
+          vm: expect.objectContaining({ id: visible.vm.id }),
+        }),
+        expect.objectContaining({
+          chat: { id: parent, title: 'Ship it' },
+          vm: expect.objectContaining({ id: hidden.vm.id }),
+        }),
+      ]),
+    });
+  });
+
   it('refuses a request that names no chats or nobody sent', async () => {
     expect((await check(ada, 'trash=true')).status).toBe(400);
     expect((await check({ id: 0, headers: {} }, only(1))).status).toBe(401);
