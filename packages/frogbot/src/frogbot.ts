@@ -54,6 +54,7 @@ import type {
 import { generateImportMap } from './bin/generateImportMap/index.js';
 import { initializeChannelHost, shutdownChannelHost } from './channels/host.js';
 import { queueChatSearchBackfill } from './chat/search/backfill.js';
+import { cancelTurnEventExpiry } from './chat/turn/events.js';
 import type { Collection } from './collections/config/types.js';
 import type {
   BulkResult,
@@ -226,6 +227,7 @@ export class FrogBot {
     await shutdownChannelHost(this);
     await state(this).mcp?.closeAll();
     await closeVMDrivers(this);
+    await cancelTurnEventExpiry(this);
     await state(this).payload.destroy();
   }
 
