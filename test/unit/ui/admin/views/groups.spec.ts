@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { formatRecordDate } from '../../../../../packages/ui/src/admin/fields/formatRecordDate.js';
 import {
+  filterBoardColumns,
   getCollapsedKey,
   getGroupKey,
 } from '../../../../../packages/ui/src/admin/views/groups/keys.js';
@@ -29,6 +30,21 @@ const stage = {
 } as never;
 
 const req = { i18n: { t: (key: string) => key } } as never;
+
+describe('fixed board columns', () => {
+  const columns = [{ value: 'idea' }, { value: 'ready' }, { value: 'filming' }];
+
+  it('uses the configured range and preserves option order', () => {
+    expect(filterBoardColumns(columns, 'stage', { stage: { in: ['ready', 'idea'] } })).toEqual(
+      columns.slice(0, 2),
+    );
+    expect(filterBoardColumns(columns, 'stage', { stage: { equals: 'filming' } })).toEqual(
+      columns.slice(2),
+    );
+    expect(filterBoardColumns(columns, 'stage', { project: { equals: 'studio' } })).toBe(columns);
+    expect(filterBoardColumns(columns, 'stage', { stage: { in: [] } })).toEqual([]);
+  });
+});
 
 describe('list groups', () => {
   afterEach(() => {

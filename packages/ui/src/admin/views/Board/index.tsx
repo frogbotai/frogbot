@@ -12,7 +12,7 @@ import { findActiveView, withPageProps } from '../collectionViews.js';
 import { CollectionViewShell } from '../CollectionViewShell.js';
 import { deleteAccess } from '../deleteAccess.js';
 import { canUpdateField } from '../fieldPermissions.js';
-import { getCollapsedKey } from '../groups/keys.js';
+import { filterBoardColumns, getCollapsedKey } from '../groups/keys.js';
 import {
   groupByPath,
   resolveGroupBy,
@@ -159,7 +159,7 @@ export async function BoardView(input: AdminViewServerProps) {
             ? (board.collapsed ?? []).map((value) => getCollapsedKey(groupField, value))
             : [],
         )}
-        columns={columns}
+        columns={filterBoardColumns(columns, groupBy, board.filter)}
         deleteMode={deleteMode}
         filter={board.filter}
         groupBy={groupBy}
@@ -174,7 +174,7 @@ export async function BoardView(input: AdminViewServerProps) {
         searchIndex={pickLexicalIndex(collectionConfig)}
         thumbnail={thumbnail}
         viewSlug={board.slug}
-        canCreate={Boolean(permissions?.create)}
+        canCreate={!board.hideCreate && Boolean(permissions?.create)}
         canToggleDone={Boolean(
           permissions?.update && useAsDone && canUpdateField(permissions.fields, useAsDone),
         )}

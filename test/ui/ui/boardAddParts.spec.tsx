@@ -117,7 +117,7 @@ describe('InlineAddCard keys', () => {
   it('stays open when a click lands on the card beside its controls', async () => {
     const card = renderCard('');
 
-    await userEvent.click(card.view.getByText(/Esc to cancel/));
+    await userEvent.click(card.view.container.querySelector('.frog-board__inline')!);
 
     expect(card.onCancel).not.toHaveBeenCalled();
   });

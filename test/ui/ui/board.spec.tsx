@@ -274,7 +274,7 @@ describe('InlineAddCard', () => {
     const untried = renderCard('Ship it', { pickers: [picker] });
 
     expect(untried.view.queryByRole('alert')).toBeNull();
-    expect(untried.view.getByText('Enter to add another · Esc to cancel')).toBeTruthy();
+    expect(untried.view.queryByText(/Enter to add another/)).toBeNull();
 
     untried.view.unmount();
 

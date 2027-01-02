@@ -560,10 +560,13 @@
     }
   }
 
+  .frog-board__column-scroll > .frog-board__card {
+    margin-bottom: 8px;
+  }
+
   .frog-board__inline {
     cursor: text;
     gap: 6px;
-    margin-bottom: 8px;
     padding: 8px 10px;
   }
 
@@ -601,11 +604,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-  }
-
-  .frog-board__inline-hint {
-    color: var(--color-text-tertiary);
-    font-size: 11px;
   }
 
   .frog-board__inline-error {

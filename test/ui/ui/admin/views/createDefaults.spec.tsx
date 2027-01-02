@@ -54,6 +54,19 @@ describe('create defaults', () => {
     expect(create).toHaveBeenLastCalledWith({});
   });
 
+  it('prefills the project alongside defaults supplied by the current view', () => {
+    render(
+      <CreateDefaultsProvider initial={{ project: 'studio' }}>
+        <CreateRecordButton label="New task" />
+        <Calendar defaults={due} />
+      </CreateDefaultsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+
+    expect(create).toHaveBeenLastCalledWith({ project: 'studio', ...due() });
+  });
+
   it('creates a blank record outside a frame', () => {
     render(<CreateRecordButton label="New task" />);
 

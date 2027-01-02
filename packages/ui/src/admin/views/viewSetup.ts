@@ -245,7 +245,11 @@ export async function resolveViewSetup({
   saved: ViewSetup;
 }> {
   const preferenceKey = getViewPreferenceKey(collectionSlug, viewSlug);
-  const fresh = isFreshQuery(query);
+  const fromTab =
+    query.viewFilters === '1' &&
+    VIEW_SETUP_KEYS.every((key) => key === 'where' || query[key] === undefined);
+
+  const fresh = !fromTab && isFreshQuery(query);
   const base = config ? configBase(config) : undefined;
   const current = (value: StoredViewPreference | undefined) =>
     base ? dropStale(value, base) : value;
@@ -326,17 +330,19 @@ export async function resolveViewSetup({
     value: mergeViewSetup(undefined, incoming, defaultLimit, base),
   });
 
+  const saved = withoutDefaultLimit(
+    pickViewSetup(refused ? mergeViewSetup(preference, {}) : preference),
+    defaultLimit,
+  );
+
   return {
     ...done(preference),
     ...(dropped.length ? { dropped } : {}),
     fresh,
     preference,
     preferenceKey,
-    query,
+    query: fromTab ? { ...saved, ...query } : query,
     ...(refused ? { refusedWhere: refused.paths } : {}),
-    saved: withoutDefaultLimit(
-      pickViewSetup(refused ? mergeViewSetup(preference, {}) : preference),
-      defaultLimit,
-    ),
+    saved,
   };
 }

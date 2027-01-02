@@ -80,6 +80,10 @@ export type ViewConfig = {
    * @example { status: { not_equals: 'archived' } }
    */
   filter?: ViewFilter;
+  /** Group title. Only sibling views in this group share a tab strip, search and filters. */
+  group?: string;
+  /** Hide creation in this view's toolbar, empty state and board or list. Leaves access unchanged. */
+  hideCreate?: boolean;
   /** The view's tab icon, by name. @default the view type's icon */
   icon?: AdminIcon;
   /** The view's tab label. @default the view type, such as `Board` */

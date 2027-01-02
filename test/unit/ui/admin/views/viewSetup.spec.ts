@@ -93,6 +93,28 @@ describe('view setups', () => {
     });
   });
 
+  it('uses the target tab layout while replacing or clearing a previous filter', async () => {
+    const layout = { sort: '-title', groupBy: 'stage', columns: '["title"]' };
+    const where = { priority: { equals: 'high' } };
+
+    mocks.upsertPreferences.mockImplementation(({ customMerge }) =>
+      Promise.resolve(customMerge({ ...layout, where: { old: { equals: 'A' } } })),
+    );
+
+    for (const filters of [{ where, search: 'blue' }, {}]) {
+      const query = { viewFilters: '1', ...filters };
+      const result = await resolveViewSetup({
+        collectionSlug: 'tasks',
+        query,
+        req,
+        viewSlug: 'studio-list',
+      });
+
+      expect(result.query).toEqual({ ...layout, ...query });
+      expect(result.saved.where).toEqual(filters.where);
+    }
+  });
+
   it("saves the URL's setup and renders the URL as it is", async () => {
     mocks.upsertPreferences.mockImplementation(({ customMerge, value }) =>
       Promise.resolve(customMerge({ where: { old: { equals: 1 } }, collapsed: [] }, value)),

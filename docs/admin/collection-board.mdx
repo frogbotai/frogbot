@@ -21,7 +21,7 @@ Add a board entry to `admin.views` to show documents as cards grouped into colum
 | `defaultFields` | `string[]` | No | Dot paths to the fields rendered on each card, in display order. |
 | `useAsThumbnail` | `string \| false` | No; the collection's `useAsThumbnail` | Upload field shown as each card's image, or `false` for none. See [Card images](/configuration/collections#card-images). |
 | `thumbnailFit` | `'cover' \| 'contain'` | No; `'cover'` | `'cover'` fills the image area and crops. `'contain'` fits the whole image, for logos. |
-| `filter` | `Where` | No | Invisible base filter applied to every board query, as plain data. |
+| `filter` | `Where` | No | Fixed filter applied to every board query. A direct `equals` or `in` on the grouping field limits the columns too. For example, `{ stage: { in: ['ready', 'filming'] } }` keeps just those two stages in their configured order. |
 | `defaultSort` | `Sort` (`string \| string[]`) | No | Initial card order within columns. Prefix a field with `-` for descending order. |
 | `inlineAdd` | `false` | No; on when a card can be saved from its title | `false` makes **+ Add** open the create form instead of a card typed into the column. Same key as the list. |
 | `pagination` | `ViewPagination` | No; `defaultLimit: 50` | Sets the documents fetched per column. Each column lazy-loads additional pages and virtualizes rendered cards. `limits` only drives list page-size choices. |

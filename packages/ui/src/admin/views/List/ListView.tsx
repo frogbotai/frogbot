@@ -151,8 +151,13 @@ async function renderList(props: ListViewServerProps, inDrawer: boolean) {
   const req = await createViewRequest({ i18n, payload, searchParams, user });
   const { views } = await resolveCollectionViews({ collectionConfig, req });
   const runtime = getRuntimeViews({ collectionConfig });
-  const view = runtime.find((item): item is ListRuntimeView => item.type === 'list');
+  const slug = (params?.segments as string[] | undefined)?.at(-1);
+  const lists = runtime.filter((item): item is ListRuntimeView => item.type === 'list');
+  const view =
+    lists.find((item) => item.slug === slug) ?? lists.find((item) => !item.group) ?? lists[0];
+
   const isList = clientProps.viewType === 'list' && view !== undefined;
+  if (isList && view.hideCreate) clientProps.hasCreatePermission = false;
   const navigationLabel = collectionConfig.orderable
     ? undefined
     : getTranslation(collectionConfig.labels.plural, i18n);

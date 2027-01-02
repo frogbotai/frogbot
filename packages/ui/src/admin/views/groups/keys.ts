@@ -117,3 +117,24 @@ export function pinnedValues(where: unknown): Record<string, unknown> {
 
   return pinned;
 }
+
+/** Fixed option columns outside the board's configured range cannot hold records or accept drops. */
+export function filterBoardColumns<T extends { value: unknown }>(
+  columns: T[],
+  groupBy: string,
+  filter?: Record<string, unknown>,
+): T[] {
+  const condition = filter?.[groupBy] as { in?: unknown; equals?: unknown } | undefined;
+  const within = condition?.in;
+  const values =
+    condition?.equals !== undefined
+      ? [condition.equals]
+      : typeof within === 'string'
+        ? within.split(',')
+        : within;
+
+  if (!Array.isArray(values)) return columns;
+  const allowed = new Set(values.map(getGroupKey));
+
+  return columns.filter(({ value }) => allowed.has(getGroupKey(value)));
+}

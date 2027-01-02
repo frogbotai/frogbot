@@ -10,10 +10,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const plural: Record<string, string> = { tasks: 'Tasks', notes: 'Notes' };
+  const query: Record<string, unknown> = {};
   const stepNav = { listeners: new Set<() => void>(), nav: [] as unknown[] };
 
   return {
     panelMode: 'closed',
+    query,
     pathname: '/admin/collections/tasks/board',
     plural,
     push: vi.fn(),
@@ -69,6 +71,7 @@ vi.mock('@payloadcms/ui', () => ({
     }),
   }),
   usePathname: () => mocks.pathname,
+  useListQuery: () => ({ query: mocks.query }),
   usePreferences: () => ({ setPreference: mocks.setPreference }),
   useRouter: () => ({ push: mocks.push }),
   useRouteTransition: () => ({
@@ -155,12 +158,39 @@ function frame({
 describe('CollectionViewFrame', () => {
   beforeEach(() => {
     mocks.panelMode = 'closed';
+    mocks.query = {};
     mocks.pathname = '/admin/collections/tasks/board';
     mocks.push.mockClear();
     mocks.setPreference.mockClear();
     mocks.setStepNav.mockClear();
     mocks.smallBreak = false;
     mocks.ViewControls.mockClear();
+  });
+
+  it('carries only the project search and filters when switching tabs, including a clear', () => {
+    mocks.query = {
+      search: 'alpha & beta',
+      where: { priority: { equals: 'high' } },
+      page: 4,
+      sort: 'time',
+    };
+
+    const props = { createDefaults: { channel: 'studio' }, tabs: tabs.slice(0, 2) };
+    const { getByRole, rerender } = render(frame(props));
+    const params = () =>
+      new URL(getByRole('link', { name: 'List' }).getAttribute('href')!, 'https://example.org')
+        .searchParams;
+
+    expect(Object.fromEntries(params())).toEqual({
+      viewFilters: '1',
+      'where[priority][equals]': 'high',
+      search: 'alpha & beta',
+    });
+
+    mocks.query = {};
+    rerender(frame(props));
+
+    expect(Object.fromEntries(params())).toEqual({ viewFilters: '1' });
   });
 
   it('opens no records from the trash view', () => {

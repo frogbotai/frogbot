@@ -498,8 +498,10 @@ export function compileCollectionViews({
   }
 
   const listViews = views.filter((view) => view.type === 'list');
-  if (listViews.length > 1) {
-    throw new Error(`[frogbot] Collection "${collection.slug}" supports only one list view.`);
+  if (new Set(listViews.map((view) => view.group ?? '')).size < listViews.length) {
+    throw new Error(
+      `[frogbot] Collection "${collection.slug}" supports only one list view per group.`,
+    );
   }
 
   onRuntimeViews?.(views);
@@ -519,7 +521,8 @@ export function compileCollectionViews({
 
   for (const view of views) {
     const isDefault = view === views[0];
-    const key = isDefault ? 'list' : view.type === 'list' ? LIST_ROUTE_KEY : view.slug;
+    const listKey = view.group ? `${LIST_ROUTE_KEY}-${view.slug}` : LIST_ROUTE_KEY;
+    const key = isDefault ? 'list' : view.type === 'list' ? listKey : view.slug;
     const path = isDefault ? '' : `/${view.slug}`;
     const { access: _access, components, filter: _filter, icon: _icon, ...clientView } = view;
     const { component: _component, ...safeView } = clientView as typeof clientView & {
@@ -541,7 +544,7 @@ export function compileCollectionViews({
       : { Component: VIEW_COMPONENTS[view.type], exact: true, path };
   }
 
-  const list = views.find((view) => view.type === 'list');
+  const list = listViews.find((view) => !view.group) ?? listViews[0];
   const searchableFields = getSearchableFields(collection);
   const listComponents = list?.components;
   const components = {
@@ -570,7 +573,9 @@ export function compileCollectionViews({
     ...adminSource,
     ...(list?.defaultFields ? { defaultColumns: list.defaultFields } : {}),
     ...(list?.defaultSort ? { defaultSort: list.defaultSort } : {}),
-    ...(list?.filter ? { baseFilter: () => list.filter } : {}),
+    ...(list?.filter && (!list.group || list === views[0])
+      ? { baseFilter: () => list.filter }
+      : {}),
     pagination: {
       ...collectionPagination,
       ...list?.pagination,

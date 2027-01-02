@@ -99,6 +99,7 @@ export function InlineAddCard({
     >
       <input
         aria-invalid={Boolean(error)}
+        aria-keyshortcuts="Enter Escape"
         aria-label="Card title"
         className="frog-board__inline-input"
         onChange={(event) => onChange(event.target.value)}
@@ -143,9 +144,7 @@ export function InlineAddCard({
             </button>
           </span>
         </div>
-      ) : (
-        <div className="frog-board__inline-hint">Enter to add another · Esc to cancel</div>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { BoardView } from '../Board/index.js';
 import { CalendarView } from '../Calendar/index.js';
-import { getRuntimeViews, withPageProps } from '../collectionViews.js';
+import { getRuntimeViews, resolveCollectionViews, withPageProps } from '../collectionViews.js';
 import { CustomCollectionView } from '../CustomCollectionView.js';
 import { GalleryView } from '../Gallery/index.js';
 import { TimelineView } from '../Timeline/index.js';
@@ -46,6 +46,14 @@ export async function renderFirstView(
   return FIRST_VIEWS[type](await withPageProps(props));
 }
 
+function routeList(props: AdminViewServerProps) {
+  const views = getRuntimeViews({ collectionConfig: props.initPageResult.collectionConfig });
+  const slug = (props.params?.segments as string[] | undefined)?.at(-1);
+  const lists = views.filter((view) => view.type === 'list');
+
+  return lists.find((view) => view.slug === slug) ?? (lists.length === 1 ? lists[0] : undefined);
+}
+
 /**
  * The query a later list renders with: its own saved setup or the URL's, with every setting left
  * unset filled from the list's defaults. Payload otherwise fills them from its shared
@@ -57,7 +65,7 @@ export async function resolveListRouteQuery(
   const { collectionConfig, permissions, req } = props.initPageResult;
   if (!collectionConfig || !permissions?.collections?.[collectionConfig.slug]?.read) return;
 
-  const view = getRuntimeViews({ collectionConfig }).find(({ type }) => type === 'list');
+  const view = routeList(props);
   if (view?.type !== 'list') return;
 
   const defaultLimit = collectionConfig.admin.pagination?.defaultLimit ?? LIST_DEFAULT_LIMIT;
@@ -88,9 +96,53 @@ export async function resolveListRouteQuery(
  */
 export async function renderListRoute(props: AdminViewServerProps): Promise<ReactNode> {
   try {
+    const view = routeList(props);
+    const config = props.initPageResult.collectionConfig;
+
+    if (config && !view) return props.server.notFound();
+
+    if (view?.access && config) {
+      const { views } = await resolveCollectionViews({
+        collectionConfig: config,
+        req: props.initPageResult.req,
+      });
+
+      if (!views.some((item) => item.slug === view.slug)) return props.server.notFound();
+    }
+
+    const scoped =
+      view?.group && config
+        ? {
+            ...config,
+            admin: {
+              ...config.admin,
+              baseFilter: () => view.filter ?? null,
+              defaultColumns: view.defaultFields,
+              pagination: { ...config.admin.pagination, ...view.pagination },
+              components: {
+                ...config.admin.components,
+                beforeList: view.components?.beforeView,
+                afterList: view.components?.afterView,
+                beforeListTable: view.components?.beforeTable,
+                afterListTable: view.components?.afterTable,
+                listMenuItems: view.components?.menuItems,
+              },
+            },
+            defaultSort: view.defaultSort ?? config.defaultSort,
+          }
+        : config;
+
+    const page =
+      scoped === config
+        ? props
+        : {
+            ...props,
+            initPageResult: { ...props.initPageResult, collectionConfig: scoped },
+          };
+
     const { List } = await renderListView({
-      ...props,
-      query: await resolveListRouteQuery(props),
+      ...page,
+      query: await resolveListRouteQuery(page),
       ComponentOverride: '@frogbotai/ui/admin/rsc#ListView',
       enableRowSelections: true,
       viewType: 'list',
